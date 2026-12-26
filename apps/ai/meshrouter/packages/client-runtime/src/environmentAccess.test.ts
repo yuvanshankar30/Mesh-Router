@@ -67,7 +67,7 @@ describe("canRevokeOtherClients", () => {
 
 describe("resolveDirectPairingUrl", () => {
   it.each([
-    ["https://gate.test/env/ypc/", "https://gate.test/env/ypc/pair#token=code"],
+    ["https://gate.test/env/pc/", "https://gate.test/env/pc/pair#token=code"],
     ["https://host.test/settings", "https://host.test/pair#token=code"],
   ])("keeps only a gate mount from %s", (endpoint, expected) => {
     expect(resolveDirectPairingUrl(endpoint, "code")).toBe(expected);
@@ -146,7 +146,7 @@ describe("connectedPairingEndpoints", () => {
     pairingShareOptions({
       endpoints: connectedPairingEndpoints(input),
       credential: "CODE",
-      hostedAppUrl: "https://ai.yshankar.com",
+      hostedAppUrl: "https://meshrouter.example.com",
     }).map(({ url }) => url);
 
   it("offers the address in use first, then each other address once", () => {
@@ -166,7 +166,7 @@ describe("connectedPairingEndpoints", () => {
         connectHttpBaseUrl: "https://host.t3.example/",
       }),
     ).toEqual([
-      "https://ai.yshankar.com/pair?host=https%3A%2F%2Fhost.t3.example%2F#token=CODE",
+      "https://meshrouter.example.com/pair?host=https%3A%2F%2Fhost.t3.example%2F#token=CODE",
       "http://192.168.1.5:3773/pair#token=CODE",
       "http://100.80.1.2:3773/pair#token=CODE",
     ]);

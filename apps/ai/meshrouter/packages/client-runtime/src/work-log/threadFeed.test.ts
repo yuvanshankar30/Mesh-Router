@@ -3866,10 +3866,10 @@ describe("createWorkRowCopyCoordinator", () => {
     });
     deferredQueued.resolve(fullA);
     await Promise.resolve();
-    copyOtherClipboardAction("https://ai.yshankar.com/thread/123");
+    copyOtherClipboardAction("https://meshrouter.example.com/thread/123");
     await pendingQueued;
     expect(commitCopy).not.toHaveBeenCalled();
-    expect(clipboard).toBe("https://ai.yshankar.com/thread/123");
+    expect(clipboard).toBe("https://meshrouter.example.com/thread/123");
 
     // Subsequent uninterrupted work-row copies still commit even when commitCopy triggers cancel().
     const deferredNext = createDeferred<OrchestrationV2TurnItem | null>();

@@ -180,7 +180,7 @@ describe("browser API CORS", () => {
         new Request("https://backend.example/api/environment", {
           method: "OPTIONS",
           headers: {
-            origin: "https://ai.yshankar.com",
+            origin: "https://meshrouter.example.com",
             "access-control-request-method": "GET",
             "access-control-request-headers": [
               ORCHESTRATION_PROTOCOL_HEADER,
@@ -209,7 +209,7 @@ describe("browser API CORS", () => {
       const getResponse = await handler(
         new Request("https://backend.example/api/environment", {
           method: "GET",
-          headers: { origin: "https://ai.yshankar.com" },
+          headers: { origin: "https://meshrouter.example.com" },
         }),
       );
       const exposedHeaders = getResponse.headers

@@ -7,7 +7,7 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
     const desktop = ["t3code:", "t3code-dev:"].includes(url.protocol) && url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
-      (isLoopbackHost(url.hostname) || url.origin === "https://ai.yshankar.com");
+      (isLoopbackHost(url.hostname) || url.origin === "https://meshrouter.example.com");
     if (
       url.username ||
       url.password ||

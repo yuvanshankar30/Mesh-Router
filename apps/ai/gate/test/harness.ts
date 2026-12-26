@@ -7,7 +7,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as MiniResponse } from "miniflare";
 import { buildAssets } from "../scripts/build-assets.mjs";
 
-export const ORIGIN = "https://ai.yshankar.com";
+export const ORIGIN = "https://meshrouter.example.com";
 export const OWNER = "owner@kite.example";
 export const INLINE = "document.documentElement.dataset.boot = '1';";
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -51,8 +51,8 @@ export const publicJwk = jwk;
 export function claims(overrides: JWTPayload & Record<string, unknown> = {}) {
   const now = Math.floor(Date.now() / 1000);
   return {
-    iss: "https://securetoken.google.com/yshankar",
-    aud: "yshankar",
+    iss: "https://securetoken.google.com/example",
+    aud: "example",
     sub: "user-1",
     iat: now,
     exp: now + 3600,
@@ -112,12 +112,12 @@ export async function startGate({ assetsDir, bindings, durable = true }: Options
           durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},
           bindings: bindings ?? {
             FIREBASE_API_KEY: "public-key",
-            FIREBASE_AUTH_DOMAIN: "yshankar.com",
-            T3_TOKEN_YPC: "token-ypc",
+            FIREBASE_AUTH_DOMAIN: "example.com",
+            T3_TOKEN_PC: "token-pc",
             GROQ_API_KEY: "groq-key",
           },
           // mac has a service but no token, so it is offline.
-          serviceBindings: { COMPUTER_YPC: "computer", COMPUTER_MAC: "computer" },
+          serviceBindings: { COMPUTER_PC: "computer", COMPUTER_MAC: "computer" },
           assets: {
             directory: assetsDir,
             binding: "ASSETS",

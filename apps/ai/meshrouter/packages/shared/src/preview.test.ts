@@ -43,8 +43,8 @@ describe("previewPdfAssetUrl", () => {
   });
 
   it("loads a PDF under the computer's gate mount", () => {
-    const base = "https://gate.test/env/ypc/";
-    const mounted = "https://gate.test/env/ypc/api/assets/token/guide.pdf#page=2";
+    const base = "https://gate.test/env/pc/";
+    const mounted = "https://gate.test/env/pc/api/assets/token/guide.pdf#page=2";
     expect(previewPdfAssetUrl(mounted, base)).toBe(mounted);
     expect(
       previewPdfAssetUrl("http://127.0.0.1:14537/api/assets/token/guide.pdf#page=2", base),
@@ -53,26 +53,26 @@ describe("previewPdfAssetUrl", () => {
 
   it.each([
     "https://gate.test/env/mac/api/assets/token/guide.pdf",
-    "https://other.test/env/ypc/api/assets/token/guide.pdf",
-    "http://127.0.0.1:14537/env/ypc/api/assets/token/guide.pdf",
-    "https://gate.test/other/ypc/api/assets/token/guide.pdf",
-    "https://gate.test/env/ypc/x/api/assets/token/guide.pdf",
+    "https://other.test/env/pc/api/assets/token/guide.pdf",
+    "http://127.0.0.1:14537/env/pc/api/assets/token/guide.pdf",
+    "https://gate.test/other/pc/api/assets/token/guide.pdf",
+    "https://gate.test/env/pc/x/api/assets/token/guide.pdf",
   ])("refuses a PDF outside the computer's gate mount: %s", (url) => {
-    expect(previewPdfAssetUrl(url, "https://gate.test/env/ypc/")).toBeNull();
+    expect(previewPdfAssetUrl(url, "https://gate.test/env/pc/")).toBeNull();
   });
 });
 
 describe("previewExternalAssetUrl", () => {
-  const gate = "https://gate.test/env/ypc/";
+  const gate = "https://gate.test/env/pc/";
 
   it.each(["127.0.0.1:14537", "[::1]:14537"])("maps a %s asset to the computer's mount", (host) => {
     expect(
       previewExternalAssetUrl(`http://${host}/api/assets/token/report.html?v=2#top`, gate),
-    ).toBe("https://gate.test/env/ypc/api/assets/token/report.html?v=2#top");
+    ).toBe("https://gate.test/env/pc/api/assets/token/report.html?v=2#top");
   });
 
   it.each([
-    "https://gate.test/env/ypc/api/assets/token/report.html",
+    "https://gate.test/env/pc/api/assets/token/report.html",
     "https://example.com/api/assets/token/report.html",
     "http://127.0.0.1:14537/api/other",
     "http://127.0.0.1:14537/api/assets/../other",

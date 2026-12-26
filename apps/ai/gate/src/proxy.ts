@@ -68,7 +68,7 @@ export function requestHeaders(incoming: Headers, token: string): Headers {
 }
 
 export function computer<E extends Env>(config: GateConfig<E>, env: E, id: ComputerId) {
-  const token = id === "ypc" ? env.T3_TOKEN_YPC : env.T3_TOKEN_MAC;
+  const token = id === "pc" ? env.T3_TOKEN_PC : env.T3_TOKEN_MAC;
   const send = config.computer(env, id);
   return token && send ? { token, send } : null;
 }

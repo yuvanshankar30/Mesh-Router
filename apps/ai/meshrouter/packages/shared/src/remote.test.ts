@@ -31,7 +31,7 @@ describe("remote", () => {
     expect(
       resolveRemotePairingTarget({
         pairingUrl:
-          "https://ai.yshankar.com/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%3A44342%2F#token=pairing-token",
+          "https://meshrouter.example.com/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%3A44342%2F#token=pairing-token",
       }),
     ).toEqual({
       credential: "pairing-token",
@@ -86,13 +86,13 @@ describe("remote", () => {
 describe("remote behind a gate mount", () => {
   it("keeps the computer's mount path and drops any page under it", () => {
     for (const input of [
-      { pairingUrl: "https://ai.example.com/env/ypc/pair#token=abc" },
-      { host: "https://ai.example.com/env/ypc", pairingCode: "abc" },
+      { pairingUrl: "https://ai.example.com/env/pc/pair#token=abc" },
+      { host: "https://ai.example.com/env/pc", pairingCode: "abc" },
     ]) {
       expect(resolveRemotePairingTarget(input)).toEqual({
         credential: "abc",
-        httpBaseUrl: "https://ai.example.com/env/ypc/",
-        wsBaseUrl: "wss://ai.example.com/env/ypc/",
+        httpBaseUrl: "https://ai.example.com/env/pc/",
+        wsBaseUrl: "wss://ai.example.com/env/pc/",
       });
     }
   });
