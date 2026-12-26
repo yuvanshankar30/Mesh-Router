@@ -184,6 +184,7 @@ import {
   taskPrompt,
   withoutAgentModePicks,
 } from "./delegatedTaskModes.ts";
+import { TASK_EVIDENCE_TURN_ITEM_TYPES, taskVerification } from "./delegatedTaskProof.ts";
 import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -924,6 +925,25 @@ function taskResultTransfer(
       transfer.targetThreadId === parentThreadId &&
       ((transfer.sourcePoint.runId !== undefined && resultRunIds.has(transfer.sourcePoint.runId)) ||
         (transfer.sourcePoint.runId === undefined && originalRun?.delegatedTaskId === undefined)),
+  );
+}
+
+/** The runs that can prove a task: its own, up to the one that answered it. */
+function taskProofRuns(
+  childRuns: ReadonlyArray<OrchestrationV2Run>,
+  task: OrchestrationV2Subagent,
+  resultRun: OrchestrationV2Run | undefined,
+  followupRuns: ReadonlyArray<OrchestrationV2Run> | undefined,
+): ReadonlyArray<OrchestrationV2Run> {
+  if (resultRun === undefined) return [];
+  const ownRuns =
+    followupRuns ??
+    childRuns.filter(
+      (run) => run.delegatedTaskId === undefined || run.delegatedTaskId === task.id,
+    );
+  return ownRuns.filter(
+    (run) =>
+      run.status !== "rolled_back" && (run.id === resultRun.id || !runRanAfter(run, resultRun)),
   );
 }
 
@@ -2409,6 +2429,29 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** The child's own record of the task's runs. Commands are read only when a check needs them. */
+  const loadTaskEvidence = Effect.fn("OrchestratorMcpService.loadTaskEvidence")(function* (
+    task: OrchestrationV2Subagent,
+    runs: ReadonlyArray<OrchestrationV2Run>,
+  ) {
+    if (task.childThreadId === null || runs.length === 0) {
+      return { runs, turnItems: [], checkpoints: [], checkpointScopes: [] };
+    }
+    const { checkpoints, checkpointScopes } = yield* threadManagement
+      .getThreadRecords(task.childThreadId, ["checkpoints", "checkpointScopes"])
+      .pipe(Effect.mapError(threadManagementFailure));
+    const { turnItems } =
+      task.checks === undefined || task.checks.length === 0
+        ? { turnItems: [] }
+        : yield* threadManagement
+            .getThreadRecords(task.childThreadId, ["turnItems"], {
+              turnItemRunIds: runs.map((run) => run.id),
+              turnItemTypes: TASK_EVIDENCE_TURN_ITEM_TYPES,
+            })
+            .pipe(Effect.mapError(threadManagementFailure));
+    return { runs, turnItems, checkpoints, checkpointScopes };
+  });
+
   const readTask = Effect.fn("OrchestratorMcpService.readTask")(function* (
     scope: McpThreadInvocationScope,
     taskId: NodeId,
@@ -2565,6 +2608,16 @@ const make = Effect.gen(function* () {
         instanceId: task.providerInstanceId,
         model: task.model,
       };
+    const verification = isTerminalTaskStatus(status)
+      ? taskVerification({
+          status,
+          checks: task.checks ?? [],
+          evidence: yield* loadTaskEvidence(
+            task,
+            taskProofRuns(childControls.runs, task, executionRun, followupRuns),
+          ),
+        })
+      : undefined;
     const result = {
       taskId: task.id,
       childThreadId: task.childThreadId,
@@ -2582,6 +2635,7 @@ const make = Effect.gen(function* () {
       executedModel: runExecutedModel(childControls, executionRun),
       options: modelSelection.options ?? [],
       summary: derivedResult,
+      ...(verification === undefined ? {} : { verification }),
       resultContextTransferId,
       latestTerminalRunId: terminalRun?.id ?? null,
       latestTerminalStatus:
@@ -2784,6 +2838,15 @@ const make = Effect.gen(function* () {
       executedModel: task.executedModel ?? null,
       options: task.modelSelection?.options ?? [],
       summary: task.result,
+      ...(terminal
+        ? {
+            verification: taskVerification({
+              status,
+              checks: task.checks ?? [],
+              evidence: undefined,
+            }),
+          }
+        : {}),
       resultContextTransferId: null,
       latestTerminalRunId: null,
       latestTerminalStatus: terminal

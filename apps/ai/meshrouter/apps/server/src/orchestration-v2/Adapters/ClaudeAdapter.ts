@@ -5207,6 +5207,18 @@ function claudeCommandExitCode(outputText: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
+// A nonzero exit is a tool error, except those Claude Code explains in `returnCodeInterpretation`,
+// such as `grep` finding nothing. A command moved to the background has not exited yet.
+function claudeCommandExitedCleanly(output: ClaudeNativeToolOutput): boolean {
+  return (
+    output.type === "structured_tool_use_result" &&
+    isClaudeCommandResult(output.value) &&
+    field(output.value, "interrupted") === false &&
+    field(output.value, "backgroundTaskId") === undefined &&
+    field(output.value, "returnCodeInterpretation") === undefined
+  );
+}
+
 // WebFetch's structured result carries the fetched summary in `result` beside HTTP metadata.
 function claudeWebFetchOutputText(output: ClaudeNativeToolOutput): string {
   const value = claudeNativeToolOutputValue(output);
@@ -9378,9 +9390,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   ? claudeWebFetchOutputText(input.output)
                   : claudeNativeToolOutputText(input.output);
           const exitCode =
-            itemType === "command_execution" && input.status === "failed"
-              ? claudeCommandExitCode(outputText)
-              : undefined;
+            itemType !== "command_execution"
+              ? undefined
+              : input.status === "failed"
+                ? claudeCommandExitCode(outputText)
+                : input.status === "completed" && claudeCommandExitedCleanly(input.output)
+                  ? 0
+                  : undefined;
           const turnItem: OrchestrationV2TurnItem =
             itemType === "command_execution"
               ? {

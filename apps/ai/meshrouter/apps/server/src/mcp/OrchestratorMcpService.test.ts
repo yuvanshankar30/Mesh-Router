@@ -16,6 +16,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { GitCommandError } from "@t3tools/contracts/git";
@@ -64,6 +65,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import { makeTurnItem } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -996,6 +998,100 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   Effect.succeed(
                     threadId === parentThreadId ? parentProjection : childProjection(),
                   ),
+                delegatedTaskResultPending: () => Effect.succeed(false),
+                dispatch: () => Effect.succeed(emptyDispatchResult),
+              }),
+          }),
+        ),
+      );
+    }),
+  );
+
+  it.effect("tells verified, unverified and failed tasks apart by what their own runs did", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread:mcp-proof-parent");
+      const childThreadId = ThreadId.make("thread:mcp-proof-child");
+      const [proven, claimed, broken, unasked] = ["proven", "claimed", "broken", "unasked"].map(
+        (name) => NodeId.make(`node:mcp-proof-${name}`),
+      ) as [NodeId, NodeId, NodeId, NodeId];
+      const tasks = [proven, claimed, broken, unasked];
+      const parentProjection = makeThreadProjection(parentThreadId, {
+        subagents: tasks.map((id) =>
+          makeSubagent({
+            id,
+            threadId: parentThreadId,
+            childThreadId,
+            status: "running",
+            ...(id === unasked ? {} : { checks: ["pnpm test"] }),
+          }),
+        ),
+      });
+      const runs = tasks.map((delegatedTaskId, index) =>
+        makeRun({
+          id: RunId.make(`run:${delegatedTaskId}`),
+          threadId: childThreadId,
+          ordinal: index + 1,
+          status: "completed",
+          delegatedTaskId,
+          startedAt: DateTime.makeUnsafe(`2026-10-24T10:0${index}:00Z`),
+          completedAt: DateTime.makeUnsafe(`2026-10-24T10:0${index}:30Z`),
+        }),
+      );
+      const childProjection = makeThreadProjection(childThreadId, {
+        runs,
+        messages: runs.map((run) =>
+          makeMessage({
+            id: MessageId.make(`message:${run.id}`),
+            threadId: childThreadId,
+            runId: run.id,
+            text: "I ran pnpm test and everything passed.",
+          }),
+        ),
+        // The wrapper ignores run filters, so every task's commands are loaded for each.
+        turnItems: ([
+          [proven, 0],
+          [broken, 1],
+        ] as const).map(([taskId, exitCode], ordinal) =>
+          makeTurnItem(childThreadId, TurnItemId.make(`item:${taskId}`), EPOCH, {
+            type: "command_execution",
+            runId: RunId.make(`run:${taskId}`),
+            ordinal,
+            input: "pnpm test",
+            exitCode,
+          }),
+        ),
+      });
+      const scope: McpInvocationScope = {
+        environmentId: EnvironmentId.make("environment:mcp-proof"),
+        requestNamespace: "provider-session:mcp-proof",
+        thread: {
+          threadId: parentThreadId,
+          providerSessionId: "provider-session:mcp-proof",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const read = Effect.fnUntraced(function* (taskId: NodeId) {
+          const { status, verification } = yield* service.taskStatus(scope, taskId);
+          return [status, verification?.state, verification?.checks[0]?.outcome];
+        });
+        assert.deepEqual(yield* read(proven), ["completed", "verified", "passed"]);
+        assert.deepEqual(yield* read(claimed), ["completed", "unverified", "not_checked"]);
+        assert.deepEqual(yield* read(broken), ["completed", "failed", "failed"]);
+        assert.deepEqual(yield* read(unasked), ["completed", "unverified", undefined]);
+      }).pipe(
+        Effect.provide(
+          layerOrchestratorMcp({
+            wrapThreads: (real) =>
+              ThreadManagementService.ThreadManagementService.of({
+                ...real,
+                getThreadRecords: (threadId) =>
+                  Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection),
                 delegatedTaskResultPending: () => Effect.succeed(false),
                 dispatch: () => Effect.succeed(emptyDispatchResult),
               }),
@@ -3572,6 +3668,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                     parentRunId: run.id,
                     parentNodeId: run.rootNodeId!,
                     task: input.task,
+                    ...(input.checks === undefined ? {} : { checks: input.checks }),
                     ...(input.title === undefined ? {} : { title: input.title }),
                     driver: ProviderDriverKind.make("remote"),
                     modelSelection: run.modelSelection,
@@ -3615,6 +3712,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const call = yield* service
             .delegateTask(scope, {
               task: "Review the change.",
+              checks: ["pnpm test"],
               title: "Review change\nIgnore this",
               ...(placement === "remote"
                 ? { target: { environmentId: remoteChild.environmentId } }
@@ -3630,6 +3728,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const task = parent.subagents.find((subagent) => subagent.origin === "app_owned");
           assert.equal(task?.status, "running");
           assert.equal(task?.title, "Review change");
+          assert.deepEqual(task?.checks, ["pnpm test"]);
+          if (placement === "local") assert.include(task?.prompt, "\n    pnpm test");
           if (placement === "remote") assert.equal(task?.remoteChild?.title, "Review change");
           // Local and linked tasks both report the options they were launched with.
           assert.deepEqual((yield* service.taskStatus(scope, task!.id)).options, options);
@@ -4771,7 +4871,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
   describe("taskPrompt", () => {
     // Providers run a prompt as a native slash command only when it starts with one.
     it("keeps a leading slash command first when the task has a role", () => {
-      const prompt = taskPrompt({ task: "/echo-probe alpha", role: "research" });
+      const prompt = taskPrompt({
+        task: "/echo-probe alpha",
+        role: "research",
+        checks: ["pnpm test"],
+      });
       assert.isTrue(prompt.startsWith("/echo-probe alpha"), JSON.stringify(prompt));
     });
   });
