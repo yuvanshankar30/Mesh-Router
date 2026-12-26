@@ -45,10 +45,12 @@ describe("AppRouteModal", () => {
     // The app redirects /settings, and the router skips onBeforeNavigate after a redirect.
     screen.router!.routeTree.update({
       beforeLoad: ({ location }: { location: { pathname: string } }) => {
-        if (location.pathname === "/settings") throw redirect({ to: "/settings/general" });
+        if (location.pathname === "/settings") {
+          throw redirect({ to: "/settings/$", params: { _splat: "general" } });
+        }
       },
     });
-    await screen.router!.navigate({ to: "/settings" });
+    await screen.router!.navigate({ to: "/settings/$", params: { _splat: "" } });
 
     await page.getByRole("textbox", { name: "Instructions" }).fill("Keep titles short");
     screen.router!.history.back();
