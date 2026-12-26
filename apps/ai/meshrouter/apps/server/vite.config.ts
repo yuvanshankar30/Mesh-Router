@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
 
 import baseConfig from "../../vite.config.ts";
+import { loadHostingSettings } from "../../scripts/lib/hosting-settings.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
@@ -21,6 +22,7 @@ import {
 
 export { shouldBundleCliDependency };
 
+const hosting = loadHostingSettings();
 const sourceDir = NodePath.join(import.meta.dirname, "src");
 const serverAssets = Object.fromEntries(
   NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
@@ -201,6 +203,7 @@ export default mergeConfig(
             "utf8",
           ),
         ),
+        ...(hosting && { __MESHROUTER_SITE__: JSON.stringify(hosting.origin) }),
         __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
         __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
         __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),

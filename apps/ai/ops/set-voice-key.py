@@ -36,9 +36,19 @@ def check(key):
     return sorted(set(re.findall(r'"(whisper[^"]*)"', body))), None
 
 
+def settings(*command):
+    """Runs the gate's settings command. Its own message says what is wrong with them."""
+    done = subprocess.run(["node", "scripts/settings.mjs", *command], cwd=GATE, text=True, stdout=subprocess.PIPE)
+    if done.returncode != 0:
+        sys.exit("Stopped. No key was asked for or saved.")
+    return done.stdout.strip()
+
+
 def main():
     if not sys.stdin.isatty():
         sys.exit("Run this in a Terminal window, so the key can be typed.")
+    settings()  # wrangler reads the Worker's name from the file this makes.
+    site = settings("get", "origin")
     print("\nMeshRouter voice mode: Groq API key")
     print("Make one at https://console.groq.com/keys, then paste it here.")
     print("Nothing shows while you paste. Press Return when done.\n")
@@ -67,7 +77,7 @@ def main():
     )
     print("  saved" if saved.returncode == 0 else "  NOT saved (the live site can still use it)")
 
-    print("Saving it to meshrouter.example.com...")
+    print(f"Saving it to {site}...")
     put = subprocess.run(
         [str(GATE / "node_modules/.bin/wrangler"), "secret", "put", "GROQ_API_KEY"],
         input=key,

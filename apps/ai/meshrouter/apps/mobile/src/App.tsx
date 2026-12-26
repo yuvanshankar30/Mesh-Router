@@ -20,7 +20,6 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import * as Function from "effect/Function";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
@@ -80,6 +79,7 @@ import {
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import {
+  GATE_ORIGIN,
   gateSessionAtom,
   installGateSession,
   readKnownComputers,
@@ -181,7 +181,7 @@ const appLinking = {
     "meshrouter://",
     "meshrouter-dev://",
     "meshrouter-preview://",
-    DEFAULT_HOSTED_APP_URL,
+    GATE_ORIGIN,
   ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),

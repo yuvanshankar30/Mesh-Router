@@ -26,7 +26,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { environmentShell } from "../../state/shell";
 import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
 import {
-  COMPUTERS,
   computerFromUrl,
   deletedIds,
   documentId,
@@ -203,9 +202,10 @@ export async function run(): Promise<void> {
       if (!auth.currentUser) return useOfflineRows.setState({ rows: [] });
       const state = readState();
       // For a browser that has no environment for a computer yet.
-      const gateOffline = appAtomRegistry.get(offlineComputersAtom).split(",");
+      const gateOffline = appAtomRegistry.get(offlineComputersAtom).split(",").filter(Boolean);
+      const known = new Set([...gateOffline, ...state.flatMap((entry) => entry.computer ?? [])]);
       const offline = new Set(
-        COMPUTERS.filter((computer) => {
+        [...known].sort().filter((computer) => {
           const own = state.filter((entry) => entry.computer === computer);
           if (own.length === 0) return gateOffline.includes(computer);
           return own.every((e) => e.phase !== "connected" && e.phase !== "connecting");

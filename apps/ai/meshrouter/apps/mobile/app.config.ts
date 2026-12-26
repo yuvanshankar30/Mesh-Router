@@ -1,5 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
+import { loadHostingSettings } from "../../scripts/lib/hosting-settings.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -10,6 +11,15 @@ Object.assign(process.env, repoEnv);
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
+const hosting = loadHostingSettings();
+// The app is only a window on one hosted copy, so without an address there is nothing to build.
+const gateUrl = repoEnv.MESHROUTER_GATE_URL || hosting?.origin;
+const appBundleId = repoEnv.MESHROUTER_APP_BUNDLE_ID || hosting?.appBundleId;
+if (!gateUrl || !appBundleId) {
+  throw new Error(
+    `The app needs ${gateUrl ? '"appBundleId"' : '"origin"'}. Copy apps/ai/settings.example.json to apps/ai/settings.json and fill it in, or set MESHROUTER_GATE_URL and MESHROUTER_APP_BUNDLE_ID.`,
+  );
+}
 const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
@@ -45,20 +55,20 @@ const VARIANT_CONFIG = {
   development: {
     appName: "MeshRouter Dev",
     scheme: "meshrouter-dev",
-    iosBundleIdentifier: "com.example.meshrouter.dev",
-    androidPackage: "com.example.meshrouter.dev",
+    iosBundleIdentifier: `${appBundleId}.dev`,
+    androidPackage: `${appBundleId}.dev`,
   },
   preview: {
     appName: "MeshRouter",
     scheme: "meshrouter-preview",
-    iosBundleIdentifier: "com.example.meshrouter.preview",
-    androidPackage: "com.example.meshrouter.preview",
+    iosBundleIdentifier: `${appBundleId}.preview`,
+    androidPackage: `${appBundleId}.preview`,
   },
   production: {
     appName: "MeshRouter",
     scheme: "meshrouter",
-    iosBundleIdentifier: "com.example.meshrouter",
-    androidPackage: "com.example.meshrouter",
+    iosBundleIdentifier: appBundleId,
+    androidPackage: appBundleId,
   },
 } as const;
 
@@ -225,7 +235,7 @@ const config: ExpoConfig = {
     },
     infoPlist: {
       // For the native code that signs the watch app in.
-      MeshRouterGateURL: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
+      MeshRouterGateURL: gateUrl,
       UISupportedInterfaceOrientations: [
         "UIInterfaceOrientationPortrait",
         "UIInterfaceOrientationLandscapeLeft",
@@ -437,7 +447,7 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
-    gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
+    gateUrl,
     // T3 Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
     relay: {
       url: null,

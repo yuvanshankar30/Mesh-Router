@@ -30,11 +30,13 @@ struct Computer: Codable, Equatable, Identifiable {
         var title: String
     }
     var id: String
+    /// What the gate's settings call it. An older gate does not say.
+    var label: String?
     var online: Bool
     var projects: [Project]
     var threads: [ChatSummary]
 
-    var name: String { id == "pc" ? "PC" : id == "mac" ? "MacBook" : id }
+    var name: String { label ?? id }
 }
 
 enum ChatState: String, Codable {
@@ -191,7 +193,11 @@ final class Gate {
             return url
         }
         #endif
-        return URL(string: "https://meshrouter.example.com")!
+        // From the hosting settings, through the build setting MESHROUTER_GATE_URL.
+        guard let live = Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String,
+              let url = URL(string: live), url.host() != nil
+        else { fatalError("This build has no gate address. Build it with MESHROUTER_GATE_URL set.") }
+        return url
     }()
 
     private let session: URLSession = {

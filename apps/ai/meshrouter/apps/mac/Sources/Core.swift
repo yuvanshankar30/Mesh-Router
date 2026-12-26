@@ -36,18 +36,22 @@ struct Origin: Equatable, Sendable {
 }
 
 enum Gate {
-    static let live = "https://meshrouter.example.com"
+    /// Where build.sh put the address from the hosting settings.
+    static var live: String? {
+        Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String
+    }
 
     /// Only a debug build reads MESHROUTER_GATE_URL. A release build does not contain the name.
-    static func origin(environment: [String: String] = ProcessInfo.processInfo.environment)
-        -> Origin {
+    static func origin(
+        environment: [String: String] = ProcessInfo.processInfo.environment, live: String? = live
+    ) -> Origin? {
         #if DEBUG
         if let text = environment["MESHROUTER_GATE_URL"], let url = URL(string: text),
            let origin = Origin(url: url) {
             return origin
         }
         #endif
-        return Origin(url: URL(string: live)!)!
+        return live.flatMap { URL(string: $0) }.flatMap { Origin(url: $0) }
     }
 }
 

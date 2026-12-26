@@ -6,9 +6,21 @@ import { build } from "esbuild";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as MiniResponse } from "miniflare";
 import { buildAssets } from "../scripts/build-assets.mjs";
+import type { Settings } from "../src/settings.ts";
 
-export const ORIGIN = "https://meshrouter.example.com";
+export const ORIGIN = "https://ai.kite.example";
 export const OWNER = "owner@kite.example";
+export const SETTINGS: Settings = {
+  origin: ORIGIN,
+  workerName: "kite-gate",
+  allowedEmails: [OWNER, "owner.two@example.net"],
+  firebase: { projectId: "kite", apiKey: "public-key", authDomain: "kite.example" },
+  computers: [
+    { id: "pc", label: "pc", vpcServiceId: "service-1" },
+    { id: "mac", label: "MacBook", vpcServiceId: "service-2" },
+    { id: "lab-2", label: "Lab", vpcServiceId: "service-3" },
+  ],
+};
 export const INLINE = "document.documentElement.dataset.boot = '1';";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -51,8 +63,8 @@ export const publicJwk = jwk;
 export function claims(overrides: JWTPayload & Record<string, unknown> = {}) {
   const now = Math.floor(Date.now() / 1000);
   return {
-    iss: "https://securetoken.google.com/meshrouter",
-    aud: "meshrouter",
+    iss: "https://securetoken.google.com/kite",
+    aud: "kite",
     sub: "user-1",
     iat: now,
     exp: now + 3600,
@@ -93,7 +105,7 @@ async function groq(request: Request) {
 }
 
 export interface Options {
-  bindings?: Record<string, string>;
+  bindings?: Record<string, unknown>;
   durable?: boolean;
   assetsDir: string;
 }
@@ -110,14 +122,18 @@ export async function startGate({ assetsDir, bindings, durable = true }: Options
           compatibilityDate: "2026-12-01",
           compatibilityFlags: flags,
           durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},
-          bindings: bindings ?? {
-            FIREBASE_API_KEY: "public-key",
-            FIREBASE_AUTH_DOMAIN: "example.com",
+          bindings: (bindings as Record<string, string>) ?? {
+            GATE_SETTINGS: SETTINGS,
             T3_TOKEN_PC: "token-pc",
+            T3_TOKEN_LAB_2: "token-lab",
             GROQ_API_KEY: "groq-key",
           },
           // mac has a service but no token, so it is offline.
-          serviceBindings: { COMPUTER_PC: "computer", COMPUTER_MAC: "computer" },
+          serviceBindings: {
+            COMPUTER_PC: "computer",
+            COMPUTER_MAC: "computer",
+            COMPUTER_LAB_2: "computer",
+          },
           assets: {
             directory: assetsDir,
             binding: "ASSETS",

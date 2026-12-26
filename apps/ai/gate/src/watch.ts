@@ -2,8 +2,9 @@
  * The Apple Watch app's calls. watchOS allows apps plain HTTPS but no WebSocket, and T3 takes
  * messages only over one, so these answer in a few small lists and send in one request.
  */
-import { COMPUTERS, type ComputerId, type Env, type GateConfig } from "./config.ts";
+import type { Env, GateConfig } from "./config.ts";
 import { computer, requestHeaders } from "./proxy.ts";
+import type { Computer } from "./settings.ts";
 
 export type WatchInput = Record<string, unknown>;
 export type WatchReply = { status: number; body: unknown };
@@ -148,16 +149,21 @@ function state(thread: Thread): "working" | "waiting" | "failed" | "done" {
   return thread.status === "failed" || thread.lastError ? "failed" : "done";
 }
 
-async function home<E extends Env>(config: GateConfig<E>, env: E): Promise<WatchReply> {
+async function home<E extends Env>(
+  config: GateConfig<E>,
+  env: E,
+  computers: readonly Computer[],
+): Promise<WatchReply> {
   const list = await Promise.all(
-    COMPUTERS.map(async (id) => {
+    computers.map(async ({ id, label }) => {
       const upstream = computer(config, env, id);
-      const off = { id, online: false, projects: [], threads: [] };
+      const off = { id, label, online: false, projects: [], threads: [] };
       if (!upstream) return off;
       try {
         const shell = (await read(upstream, "/api/orchestration/shell")) as Shell;
         return {
           id,
+          label,
           online: true,
           projects: shell.projects
             .filter((project) => !project.archivedAt)
@@ -385,12 +391,13 @@ async function stop(upstream: Upstream, input: WatchInput): Promise<WatchReply> 
 export async function watchCall<E extends Env>(
   config: GateConfig<E>,
   env: E,
+  computers: readonly Computer[],
   action: string,
   input: WatchInput,
 ): Promise<WatchReply> {
   try {
-    if (action === "GET home") return await home(config, env);
-    const id = COMPUTERS.find((known): known is ComputerId => known === input.computer);
+    if (action === "GET home") return await home(config, env, computers);
+    const id = computers.find((known) => known.id === input.computer)?.id;
     if (!id) throw new Refused(404, "unknown_computer");
     const upstream = computer(config, env, id);
     if (!upstream) throw new Refused(503, "computer_offline");

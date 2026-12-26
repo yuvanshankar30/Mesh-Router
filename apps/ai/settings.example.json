@@ -1,0 +1,16 @@
+{
+  "origin": "https://ai.example.com",
+  "workerName": "meshrouter-gate",
+  "allowedEmails": ["you@example.com"],
+  "firebase": {
+    "projectId": "YOUR_FIREBASE_PROJECT_ID",
+    "apiKey": "YOUR_FIREBASE_WEB_API_KEY",
+    "authDomain": "YOUR_FIREBASE_AUTH_DOMAIN",
+    "appId": "YOUR_FIREBASE_APP_ID"
+  },
+  "computers": [
+    { "id": "pc", "label": "PC", "vpcServiceId": "YOUR_VPC_SERVICE_ID" },
+    { "id": "mac", "label": "MacBook", "vpcServiceId": "YOUR_VPC_SERVICE_ID" }
+  ],
+  "appBundleId": "com.example.meshrouter"
+}

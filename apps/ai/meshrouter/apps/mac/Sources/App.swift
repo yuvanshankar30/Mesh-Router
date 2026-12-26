@@ -8,7 +8,10 @@ import WebKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private enum Shown { case nothing, loading, web, signIn, offline }
 
-    private let gate = Gate.origin()
+    private let gate: Origin = {
+        guard let gate = Gate.origin() else { fatalError("Build the app with build.sh: it has no gate address.") }
+        return gate
+    }()
     private lazy var client = GateClient(origin: gate)
     private lazy var web = WebController(gate: gate, dataStore: .default())
     private let signInModel = SignInModel()

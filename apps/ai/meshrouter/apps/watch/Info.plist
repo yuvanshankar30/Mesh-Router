@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>MeshRouter</string>
+	<key>MeshRouterGateURL</key>
+	<string>$(MESHROUTER_GATE_URL)</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Lets you speak your prompts.</string>
 	<key>WKApplication</key>

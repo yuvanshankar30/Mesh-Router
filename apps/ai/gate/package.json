@@ -2,13 +2,15 @@
   "name": "@meshrouter/ai-gate",
   "version": "0.1.0",
   "private": true,
-  "description": "meshrouter.example.com (MeshRouter): a Cloudflare Worker that signs the owner in and proxies to T3 servers",
+  "description": "MeshRouter's sign-in gate: a Cloudflare Worker that signs the owner in and proxies to T3 servers",
   "type": "module",
   "scripts": {
+    "settings": "node scripts/settings.mjs",
     "assets": "node scripts/build-assets.mjs",
     "dev": "wrangler dev -c wrangler.dev.jsonc",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.signin.json && tsc -p tsconfig.test.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "release": "node scripts/settings.mjs && vitest run && wrangler deploy"
   },
   "dependencies": {
     "firebase": "^13.5.0",

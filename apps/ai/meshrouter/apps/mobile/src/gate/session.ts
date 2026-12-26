@@ -8,9 +8,7 @@ import { AppState } from "react-native";
 import { appAtomRegistry } from "../state/atom-registry";
 
 /** The sign-in gate in front of every computer. The session is a cookie iOS keeps and sends. */
-export const GATE_ORIGIN: string = new URL(
-  (Constants.expoConfig?.extra?.gateUrl as string | undefined) ?? "https://meshrouter.example.com",
-).origin;
+export const GATE_ORIGIN: string = new URL(Constants.expoConfig?.extra?.gateUrl as string).origin;
 
 const COMPUTERS_KEY = "meshrouter.computers";
 const CALLBACK_URL = "meshrouter://signin";

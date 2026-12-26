@@ -5,7 +5,16 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
 }));
 
+vi.mock("../../scripts/lib/hosting-settings.ts", () => ({
+  loadHostingSettings: () => hosting.settings,
+}));
+const hosting = vi.hoisted(() => {
+  const settings = { origin: "https://ai.kite.example", appBundleId: "com.kite.meshrouter" };
+  return { complete: settings, settings: settings as typeof settings | null };
+});
+
 afterEach(() => {
+  hosting.settings = hosting.complete;
   vi.unstubAllEnvs();
 });
 
@@ -22,12 +31,17 @@ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", asyn
 });
 
 it.each([
-  [undefined, "com.example.meshrouter"],
-  ["production", "com.example.meshrouter"],
+  [undefined, "com.kite.meshrouter"],
+  ["production", "com.kite.meshrouter"],
 ])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
+});
+
+it("stops without the hosting settings", async () => {
+  hosting.settings = null;
+  await expect(loadConfig("production")).rejects.toThrow("settings.example.json");
 });
 
 it("never points at T3's updates, team or cloud", async () => {
@@ -36,7 +50,7 @@ it("never points at T3's updates, team or cloud", async () => {
   expect(config.ios?.appleTeamId).toBeUndefined();
   expect(config.ios?.associatedDomains).toBeUndefined();
   expect(config.owner).toBeUndefined();
-  expect(config.extra?.gateUrl).toBe("https://meshrouter.example.com");
+  expect(config.extra?.gateUrl).toBe("https://ai.kite.example");
   expect(config.extra?.relay.url).toBeNull();
   expect(config.extra?.observability.tracesUrl).toBeNull();
 });

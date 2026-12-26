@@ -11,6 +11,10 @@ case "$mode" in
   *) echo "usage: ./build.sh [debug]" >&2; exit 2 ;;
 esac
 
+setting() { node ../../../gate/scripts/settings.mjs get "$1"; }
+gate=$(setting origin)
+bundle=$(setting appBundleId)
+
 app=build/MeshRouter.app
 rm -rf "$app" build/AppIcon.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/AppIcon.iconset
@@ -36,7 +40,7 @@ cat > "$plist" <<'PLIST'
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>MeshRouter</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIdentifier</key><string>com.example.meshrouter.mac</string>
+  <key>CFBundleIdentifier</key><string></string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>MeshRouter</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -50,6 +54,8 @@ cat > "$plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+plutil -replace CFBundleIdentifier -string "$bundle.mac" "$plist"
+plutil -insert MeshRouterGateURL -string "$gate" "$plist"
 # The test gate is plain http.
 if [ "$mode" = debug ]; then
   plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$plist"

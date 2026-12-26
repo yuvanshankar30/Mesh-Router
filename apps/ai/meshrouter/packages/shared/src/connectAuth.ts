@@ -7,7 +7,11 @@ const CONNECT_LOOPBACK_CALLBACK_PATH = "/callback";
 
 const CONNECT_AUTHORIZE_PATH = "/connect";
 
-export const DEFAULT_HOSTED_APP_URL = "https://meshrouter.example.com";
+declare const __MESHROUTER_SITE__: string | undefined;
+
+/** The hosted copy's address: `origin` in the settings file when the app was built, if there was one. */
+export const DEFAULT_HOSTED_APP_URL =
+  typeof __MESHROUTER_SITE__ === "undefined" ? "https://meshrouter.example.com" : __MESHROUTER_SITE__;
 
 export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
 

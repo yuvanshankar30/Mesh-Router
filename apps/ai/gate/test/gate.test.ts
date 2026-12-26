@@ -12,6 +12,7 @@ import {
   idToken,
   ORIGIN,
   OWNER,
+  SETTINGS,
   publicJwk,
   startGate,
 } from "./harness.ts";
@@ -196,7 +197,7 @@ describe("sign-in", () => {
       otherKey: await idToken({}, other.privateKey),
       issuer: await idToken({ iss: "https://securetoken.google.com/other" }),
       audience: await idToken({ aud: "other" }),
-      audienceList: await idToken({ aud: ["meshrouter", "other"] }),
+      audienceList: await idToken({ aud: ["kite", "other"] }),
       expired: await idToken({ exp: now - 1 }),
       noExpiry: await idToken({ exp: undefined }),
       noIat: await idToken({ iat: undefined }),
@@ -249,7 +250,7 @@ describe("sign-in", () => {
     ).json()) as Record<string, unknown>;
     expect(info).toMatchObject({
       email: OWNER,
-      firebase: { apiKey: "public-key", authDomain: "example.com", projectId: "meshrouter" },
+      firebase: { apiKey: "public-key", authDomain: "kite.example", projectId: "kite" },
     });
     expect(Date.parse(info.expiresAt as string) - Date.now()).toBeGreaterThan(23 * 3600_000);
   });
@@ -411,7 +412,7 @@ describe("relay", () => {
     const cookie = await session();
     for (const origin of [
       "https://evil.example",
-      "http://meshrouter.example.com",
+      "http://ai.kite.example",
       "null",
       `${ORIGIN}.evil.com`,
     ])
@@ -454,7 +455,7 @@ describe("origin and host", () => {
     for (const host of [
       "https://evil.example",
       "http://evil.example",
-      "https://meshrouter-ai.example.workers.dev",
+      "https://kite-gate.example.workers.dev",
     ]) {
       const response = await get(`${host}/`, { headers: { cookie, accept: "text/html" } });
       expect(response.status).toBe(404);
@@ -464,14 +465,14 @@ describe("origin and host", () => {
 
   it("sends plain http to https and nothing else", async () => {
     const cookie = await session();
-    const response = await get("http://meshrouter.example.com/a?b=1", {
+    const response = await get("http://ai.kite.example/a?b=1", {
       headers: { cookie, accept: "text/html" },
       redirect: "manual",
     });
     expect(response.status).toBe(308);
     expect(response.headers.get("location")).toBe(`${ORIGIN}/a?b=1`);
     expect(await response.text()).toBe("");
-    const post = await get("http://meshrouter.example.com/gate/signout-all", {
+    const post = await get("http://ai.kite.example/gate/signout-all", {
       method: "POST",
       headers: { cookie, origin: ORIGIN },
       redirect: "manual",
@@ -647,11 +648,16 @@ describe("proxy", () => {
     expect(await (await get("/gate/computers", { headers: { cookie } })).json()).toEqual({
       computers: [
         { id: "pc", label: "pc", online: true },
-        { id: "mac", label: "mac", online: false },
+        { id: "mac", label: "MacBook", online: false },
+        { id: "lab-2", label: "Lab", online: true },
       ],
     });
     const response = await get("/env/mac/echo", { headers: { cookie } });
     expect([response.status, await response.text()]).toEqual([503, '{"error":"computer_offline"}']);
+    // Each computer gets its own token, however many there are.
+    const third = await get("/env/lab-2/echo", { headers: { cookie } });
+    const seen = (await third.json()) as { headers: Record<string, string> };
+    expect(seen.headers.authorization).toBe("Bearer token-lab");
   });
 });
 
@@ -664,9 +670,9 @@ describe("signed out", () => {
       expect(html).toContain("Sign in with Google");
       expect(html).not.toContain("PRIVATE");
       expect(html).not.toMatch(/pc|T3 Code/);
-      expect(html).toContain("&quot;projectId&quot;:&quot;meshrouter&quot;");
+      expect(html).toContain("&quot;projectId&quot;:&quot;kite&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
-      expect(csp).toContain("frame-src https://example.com");
+      expect(csp).toContain("frame-src https://kite.example");
       expect(csp).toContain("script-src 'self' https://apis.google.com;");
       expect(response.headers.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
     }
@@ -751,7 +757,10 @@ describe("signed-in files", () => {
 describe("fail closed", () => {
   it.each([
     ["no Durable Object", { durable: false }],
-    ["no Firebase settings", { bindings: {} }],
+    ["no settings", { bindings: {} }],
+    ["no allowed emails", { bindings: { GATE_SETTINGS: { ...SETTINGS, allowedEmails: [] } } }],
+    ["no Firebase settings", { bindings: { GATE_SETTINGS: { ...SETTINGS, firebase: {} } } }],
+    ["settings that are not JSON", { bindings: { GATE_SETTINGS: "{" } }],
   ])("%s", async (_name, options) => {
     const broken = await startGate({ assetsDir: assets.out, ...options });
     try {
@@ -762,6 +771,12 @@ describe("fail closed", () => {
       expect(await response.text()).not.toContain("PRIVATE");
       const api = await broken.dispatchFetch(`${ORIGIN}/env/pc/echo`);
       expect([401, 503]).toContain(api.status);
+      const signedIn = await broken.dispatchFetch(`${ORIGIN}/gate/signin`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      expect([signedIn.status, signedIn.headers.get("set-cookie")]).toEqual([503, null]);
     } finally {
       await broken.dispose();
     }
@@ -831,7 +846,7 @@ describe("voice typing", () => {
   it("is off without a key", async () => {
     const other = await startGate({
       assetsDir: assets.out,
-      bindings: { FIREBASE_API_KEY: "k", FIREBASE_AUTH_DOMAIN: "example.com" },
+      bindings: { GATE_SETTINGS: SETTINGS },
     });
     try {
       const signedIn = await other.dispatchFetch(`${ORIGIN}/gate/signin`, {
@@ -946,11 +961,12 @@ describe("Apple Watch", () => {
   it("lists computers and chats, newest first, without archived ones or sub-agents", async () => {
     const cookie = await session();
     const { computers } = (await (await watch(cookie, "home")).json()) as {
-      computers: { id: string; online: boolean; threads: { id: string; state: string }[] }[];
+      computers: { id: string; label: string; online: boolean; threads: { id: string; state: string }[] }[];
     };
-    expect(computers.map((c) => [c.id, c.online])).toEqual([
-      ["pc", true],
-      ["mac", false],
+    expect(computers.map((c) => [c.id, c.label, c.online])).toEqual([
+      ["pc", "pc", true],
+      ["mac", "MacBook", false],
+      ["lab-2", "Lab", true],
     ]);
     expect(computers[0]?.threads.map((t) => [t.id, t.state])).toEqual([
       ["busy", "working"],

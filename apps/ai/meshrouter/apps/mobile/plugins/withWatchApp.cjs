@@ -60,6 +60,8 @@ module.exports = function withWatchApp(config) {
         GENERATE_INFOPLIST_FILE: "YES",
         INFOPLIST_FILE: quoted(`${WATCH_PATH}/Info.plist`),
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: quoted(modConfig.ios.bundleIdentifier),
+        // Into its Info.plist, as the iPhone app has it.
+        MESHROUTER_GATE_URL: quoted(modConfig.extra.gateUrl),
         LD_RUNPATH_SEARCH_PATHS: quoted("$(inherited) @executable_path/Frameworks"),
         SDKROOT: "watchos",
         SUPPORTED_PLATFORMS: quoted("watchos watchsimulator"),

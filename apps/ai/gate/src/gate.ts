@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { ALLOWED_EMAILS, COMPUTERS, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
 import { json } from "./http.ts";
 import { computer, offline, requestHeaders } from "./proxy.ts";
+import type { Settings } from "./settings.ts";
 import { type WatchInput, type WatchReply, watchCall } from "./watch.ts";
 
 export type Use =
@@ -57,9 +58,13 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     readonly sockets = new Map<WebSocket, Live>();
     readonly busy = new Map<string, { start: number; n: number }>();
     connecting = 0;
+    readonly settings: Settings;
 
     constructor(ctx: DurableObjectState, env: E) {
       super(ctx, env);
+      const settings = settingsOf(env);
+      if (!settings) throw new Error("The settings are missing or wrong");
+      this.settings = settings;
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS children (hash TEXT PRIMARY KEY, parent TEXT NOT NULL);
@@ -169,7 +174,9 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .toArray()[0];
       if (!row || row.challenge !== challenge) return null;
       if (Date.now() - row.created >= LIMITS.appCodeMs) return null;
-      return ALLOWED_EMAILS.includes(row.email) ? { email: row.email, parent: row.parent } : null;
+      return this.settings.allowedEmails.includes(row.email)
+        ? { email: row.email, parent: row.parent }
+        : null;
     }
 
     voiceAllowed(): boolean {
@@ -183,7 +190,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         return { status: 503, body: { error: "too_many_sockets" } };
       this.connecting++;
       try {
-        return await watchCall(config, this.env, action, input);
+        return await watchCall(config, this.env, this.settings.computers, action, input);
       } finally {
         this.connecting--;
       }
@@ -195,7 +202,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", hash)
         .toArray()[0];
       if (!session) return null;
-      if (expiry(session) > Date.now() && ALLOWED_EMAILS.includes(session.email)) {
+      if (expiry(session) > Date.now() && this.settings.allowedEmails.includes(session.email)) {
         const parent = this.parentOf(hash);
         if (parent === null || this.find(parent)) return session;
       }
@@ -293,7 +300,9 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     /** WebSocket relay. Only the Worker can call this; it has checked Origin and the path. */
     override async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
-      const id = COMPUTERS.find((known) => url.pathname.startsWith(`/${known}/`));
+      const id = this.settings.computers.find((known) =>
+        url.pathname.startsWith(`/${known.id}/`),
+      )?.id;
       const hash = request.headers.get("x-gate-session");
       if (!id || !hash || !this.find(hash)) return json(401, { error: "signed_out" });
       if (this.sockets.size + this.connecting >= LIMITS.sockets)

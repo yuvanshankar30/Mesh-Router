@@ -2,12 +2,13 @@
 """Copies this Mac's agent skills and Claude agents to the PC's shared folder, for every account there.
 
   python3 send-skills.py --dry-run  sends nothing, shows what would go
-  python3 send-skills.py            sends them (needs `ssh pc`)
+  python3 send-skills.py            sends them (needs `ssh pc`, or the name in MESHROUTER_PC)
 
 A skill that is already in E:\\ai\\skills is left as it is. Codex, OpenCode and Antigravity read that
 folder; each Claude account gets a link per skill. Never sends a file that holds a key.
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -17,6 +18,7 @@ from pathlib import Path
 
 HOME = Path.home()
 HERE = Path(__file__).resolve().parent
+PC = os.environ.get("MESHROUTER_PC", "pc")
 # Work only inside the app they came with; the ChatGPT ones still show up in the ChatGPT accounts.
 APP_ONLY = {
     "Claude app": "android-widget-builder iphone-widget-builder built-in-browser chrome-browser computer-use import-memory morning",
@@ -85,7 +87,7 @@ for root in roots():
             chosen.setdefault(name, folder)
 
 ask = "(Get-ChildItem E:\\ai\\skills -Directory).Name -join ' '"
-there = set(subprocess.run(["ssh", "pc", ask], capture_output=True, text=True, check=True).stdout.split())
+there = set(subprocess.run(["ssh", PC, ask], capture_output=True, text=True, check=True).stdout.split())
 new = {name: folder for name, folder in chosen.items() if name not in there}
 print(f"{len(chosen)} skills, {len(new)} new: {' '.join(sorted(new))}")
 for why in sorted(set(left_out.values())):
@@ -128,6 +130,6 @@ with tempfile.TemporaryDirectory() as temp:
     pack = Path(temp) / "skills.tgz"
     subprocess.run(["tar", "--no-xattrs", "-czf", pack, "-C", out, "."], check=True, env={"COPYFILE_DISABLE": "1", "PATH": "/usr/bin:/bin"})
     print(f"sending {pack.stat().st_size // 1024} KB")
-    subprocess.run(["scp", "-q", pack, "pc:E:/ai/dl/skills.tgz"], check=True)
-    subprocess.run(["scp", "-q", HERE / "receive-skills.ps1", "pc:E:/ai/dl/receive-skills.ps1"], check=True)
-subprocess.run(["ssh", "pc", "powershell -NoProfile -ExecutionPolicy Bypass -File E:\\ai\\dl\\receive-skills.ps1"], check=True)
+    subprocess.run(["scp", "-q", pack, f"{PC}:E:/ai/dl/skills.tgz"], check=True)
+    subprocess.run(["scp", "-q", HERE / "receive-skills.ps1", f"{PC}:E:/ai/dl/receive-skills.ps1"], check=True)
+subprocess.run(["ssh", PC, "powershell -NoProfile -ExecutionPolicy Bypass -File E:\\ai\\dl\\receive-skills.ps1"], check=True)

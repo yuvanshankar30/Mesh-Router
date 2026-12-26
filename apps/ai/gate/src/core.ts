@@ -1,7 +1,8 @@
-import { COMPUTERS, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
 import { gateClass, sha256 } from "./gate.ts";
 import { appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
 import { computer, proxy, requestHeaders, target } from "./proxy.ts";
+import type { Settings } from "./settings.ts";
 import { transcribe } from "./voice.ts";
 import type { WatchInput } from "./watch.ts";
 
@@ -78,17 +79,13 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     );
   };
 
-  async function signInPage(env: E, request: Request): Promise<Response> {
-    const { FIREBASE_API_KEY: apiKey, FIREBASE_AUTH_DOMAIN: authDomain } = env;
-    if (!apiKey || !authDomain) throw new Error("Firebase web config is missing");
+  async function signInPage(
+    env: E,
+    request: Request,
+    { firebase }: Settings,
+  ): Promise<Response> {
     const extra = config.extra?.(env);
-    const settings = JSON.stringify({
-      apiKey,
-      authDomain,
-      projectId: config.projectId,
-      ...(env.FIREBASE_APP_ID ? { appId: env.FIREBASE_APP_ID } : {}),
-      ...extra?.page,
-    });
+    const settings = JSON.stringify({ ...firebase, ...extra?.page });
     const page = await env.ASSETS.fetch(new URL("/signin/index.html", request.url));
     if (!page.ok) throw new Error("The sign-in page is missing");
     const escaped = settings
@@ -96,7 +93,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       .replaceAll('"', "&quot;")
       .replaceAll("<", "&lt;");
     const headers = secure(new Headers({ "content-type": "text/html; charset=utf-8" }), {
-      csp: signInCsp(authDomain, extra?.connect),
+      csp: signInCsp(firebase.authDomain, extra?.connect),
     });
     const html = (await page.text()).replace("{{CONFIG}}", () => escaped);
     return new Response(request.method === "HEAD" ? null : html, { headers });
@@ -150,9 +147,9 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     );
   }
 
-  async function computers(env: E): Promise<Response> {
+  async function computers(env: E, settings: Settings): Promise<Response> {
     const list = await Promise.all(
-      COMPUTERS.map(async (id) => {
+      settings.computers.map(async ({ id, label }) => {
         const upstream = computer(config, env, id);
         let online = false;
         if (upstream) {
@@ -168,25 +165,25 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
             online = false;
           }
         }
-        return { id, label: id, online };
+        return { id, label, online };
       }),
     );
     return json(200, { computers: list });
   }
 
-  /** http://meshrouter.example.com/x typed into a browser goes to https. Anything else stays refused. */
-  function secureAddress(request: Request, url: URL): Response | null {
+  /** http://ai.example.com/x typed into a browser goes to https. Anything else stays refused. */
+  function secureAddress(request: Request, url: URL, settings: Settings): Response | null {
     if (!config.upgradeHttp || url.protocol !== "http:") return null;
     if (request.method !== "GET" && request.method !== "HEAD") return null;
     const next = new URL(url);
     next.protocol = "https:";
-    return config.origin(next) ? empty(308, { location: next.href }) : null;
+    return config.origin(next, settings) ? empty(308, { location: next.href }) : null;
   }
 
-  async function route(request: Request, env: E): Promise<Response> {
+  async function route(request: Request, env: E, settings: Settings): Promise<Response> {
     const url = new URL(request.url);
-    const origin = config.origin(url);
-    if (!origin) return secureAddress(request, url) ?? notFound();
+    const origin = config.origin(url, settings);
+    if (!origin) return secureAddress(request, url, settings) ?? notFound();
     const path = url.pathname;
     const { method } = request;
     const read = method === "GET" || method === "HEAD";
@@ -211,7 +208,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     if (path === "/gate/signin" && method === "POST") {
       if (!(await stub.signInAllowed(ip))) return limited();
       const body = await readBody(request, "idToken");
-      const email = body ? await config.verify(body.idToken) : null;
+      const email = body ? await config.verify(body.idToken, settings) : null;
       if (!email) return refused();
       const fresh = await stub.create(email, hash);
       if (!fresh) return refused();
@@ -224,7 +221,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       if (!(await stub.signInAllowed(ip))) return limited();
       const body = await readBody(request, "idToken", "challenge");
       if (!body || !TOKEN.test(body.challenge)) return refused();
-      const email = await config.verify(body.idToken);
+      const email = await config.verify(body.idToken, settings);
       if (!email) return refused();
       return json(200, { code: await stub.createAppCode(email, body.challenge) });
     }
@@ -248,30 +245,25 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       return empty(204, { "set-cookie": cookie("", 0) });
     }
 
-    if (path === APP_SIGN_IN && read && !upgrade) return signInPage(env, request);
+    if (path === APP_SIGN_IN && read && !upgrade) return signInPage(env, request, settings);
 
     if (session.state !== "ok") {
       if (!read || upgrade || isGate || isEnv) return signedOut();
       if (SIGN_IN_FILES.has(path))
         return withHeaders(await asset(env, request, path), NO_CONTENT_CSP, path);
-      return path === "/" || isPage(request) ? signInPage(env, request) : signedOut();
+      return path === "/" || isPage(request) ? signInPage(env, request, settings) : signedOut();
     }
 
     if (isGate) {
       if (path === "/gate/session" && method === "GET") {
         return json(200, {
           email: session.email,
-          firebase: {
-            apiKey: env.FIREBASE_API_KEY,
-            authDomain: env.FIREBASE_AUTH_DOMAIN,
-            projectId: config.projectId,
-            ...(env.FIREBASE_APP_ID ? { appId: env.FIREBASE_APP_ID } : {}),
-          },
+          firebase: settings.firebase,
           expiresAt: new Date(session.expiresAt).toISOString(),
         });
       }
       if (active) return empty(204);
-      if (path === "/gate/computers" && method === "GET") return computers(env);
+      if (path === "/gate/computers" && method === "GET") return computers(env, settings);
       // The phone, signed in, vouches for its own watch: same exchange, no second Google sign-in.
       if (path === "/gate/app/watch" && method === "POST" && hash) {
         if (!(await stub.signInAllowed(ip))) return limited();
@@ -301,7 +293,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     }
 
     if (isEnv) {
-      const to = target(path, url.search);
+      const to = target(path, url.search, settings.computers);
       if (!to.ok) return json(to.status, { error: to.error });
       if (!upgrade) return proxy(config, env, request, to);
       if (method !== "GET" || !hash) return json(400, { error: "bad_request" });
@@ -321,7 +313,9 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
   const handler = {
     async fetch(request: Request, env: E): Promise<Response> {
       try {
-        return await route(request, env);
+        const settings = settingsOf(env);
+        if (!settings) return json(503, { error: "not_configured" });
+        return await route(request, env, settings);
       } catch (error) {
         // Name only: a message can carry request details.
         console.error("gate_error", error instanceof Error ? error.name : "unknown");
