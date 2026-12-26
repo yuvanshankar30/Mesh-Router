@@ -45,20 +45,20 @@ const VARIANT_CONFIG = {
   development: {
     appName: "MeshRouter Dev",
     scheme: "meshrouter-dev",
-    iosBundleIdentifier: "com.yshankar.meshrouter.dev",
-    androidPackage: "com.yshankar.meshrouter.dev",
+    iosBundleIdentifier: "com.example.meshrouter.dev",
+    androidPackage: "com.example.meshrouter.dev",
   },
   preview: {
     appName: "MeshRouter",
     scheme: "meshrouter-preview",
-    iosBundleIdentifier: "com.yshankar.meshrouter.preview",
-    androidPackage: "com.yshankar.meshrouter.preview",
+    iosBundleIdentifier: "com.example.meshrouter.preview",
+    androidPackage: "com.example.meshrouter.preview",
   },
   production: {
     appName: "MeshRouter",
     scheme: "meshrouter",
-    iosBundleIdentifier: "com.yshankar.meshrouter",
-    androidPackage: "com.yshankar.meshrouter",
+    iosBundleIdentifier: "com.example.meshrouter",
+    androidPackage: "com.example.meshrouter",
   },
 } as const;
 
@@ -225,7 +225,7 @@ const config: ExpoConfig = {
     },
     infoPlist: {
       // For the native code that signs the watch app in.
-      MeshRouterGateURL: repoEnv.MESHROUTER_GATE_URL ?? "https://ai.yshankar.com",
+      MeshRouterGateURL: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
       UISupportedInterfaceOrientations: [
         "UIInterfaceOrientationPortrait",
         "UIInterfaceOrientationLandscapeLeft",
@@ -437,7 +437,7 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
-    gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://ai.yshankar.com",
+    gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
     // T3 Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
     relay: {
       url: null,

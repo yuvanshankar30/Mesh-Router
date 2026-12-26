@@ -34,7 +34,7 @@ struct Computer: Codable, Equatable, Identifiable {
     var projects: [Project]
     var threads: [ChatSummary]
 
-    var name: String { id == "ypc" ? "PC" : id == "mac" ? "MacBook" : id }
+    var name: String { id == "pc" ? "PC" : id == "mac" ? "MacBook" : id }
 }
 
 enum ChatState: String, Codable {
@@ -191,7 +191,7 @@ final class Gate {
             return url
         }
         #endif
-        return URL(string: "https://ai.yshankar.com")!
+        return URL(string: "https://meshrouter.example.com")!
     }()
 
     private let session: URLSession = {

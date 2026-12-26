@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.yshankar.meshrouter.server</string>
+  <string>com.example.meshrouter.server</string>
   <key>ProgramArguments</key>
   <array>
     <string>__RUNNER__/MeshRouter</string>

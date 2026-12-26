@@ -274,7 +274,7 @@ it.effect("serves a thread only to a link's own session", () =>
       expect(yield* statusOf({ authorization: `Bearer ${agent.token}` })).toBe(403);
       // A browser page never holds a link's token, so no page's request is served.
       expect(
-        yield* statusOf({ authorization: linkBearer, origin: "https://ai.yshankar.com" }),
+        yield* statusOf({ authorization: linkBearer, origin: "https://meshrouter.example.com" }),
       ).toBe(403);
     }),
   ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, FetchHttpClient.layer))),

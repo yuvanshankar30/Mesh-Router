@@ -20,7 +20,7 @@ const session = (patch: Partial<SavedSession> = {}): SavedSession => ({
   sessionId: "t1",
   title: "Fix the build",
   status: "working",
-  computer: "ypc",
+  computer: "pc",
   provider: "codex",
   accountLabel: "Codex",
   createdAt: "2026-12-01T00:00:00.000Z",
@@ -128,9 +128,9 @@ describe("secret filter", () => {
 
 describe("merge", () => {
   it("maps only the two computers and safe ids", () => {
-    expect(computerFromUrl("https://ai.yshankar.com/env/ypc/")).toBe("ypc");
-    expect(computerFromUrl("https://ai.yshankar.com/env/other/")).toBeNull();
-    expect(computerFromUrl("https://ai.yshankar.com/")).toBeNull();
+    expect(computerFromUrl("https://meshrouter.example.com/env/pc/")).toBe("pc");
+    expect(computerFromUrl("https://meshrouter.example.com/env/other/")).toBeNull();
+    expect(computerFromUrl("https://meshrouter.example.com/")).toBeNull();
     expect(documentId("mac", "thread:import:ab12")).toBe("mac_thread:import:ab12");
     expect(documentId("mac", "a/b")).toBeNull();
   });
@@ -141,7 +141,7 @@ describe("merge", () => {
       session({ sessionId: "t2" }),
       session({ sessionId: "t3", computer: "mac" }),
     ];
-    const rows = offlineSessions(saved, new Set<Computer>(["ypc"]), new Set(["t2"]));
+    const rows = offlineSessions(saved, new Set<Computer>(["pc"]), new Set(["t2"]));
     expect(rows.map((row) => row.sessionId)).toEqual(["t1"]);
   });
 
@@ -154,7 +154,7 @@ describe("merge", () => {
     const live = (patch: Partial<LiveComputer>) =>
       new Map<Computer, LiveComputer>([
         [
-          "ypc",
+          "pc",
           {
             present: new Set(["kept"]),
             removed: new Set(),

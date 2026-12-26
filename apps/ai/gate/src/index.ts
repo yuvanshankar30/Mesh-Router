@@ -3,8 +3,8 @@ import { checkClaims } from "./claims.ts";
 import type { GateConfig } from "./config.ts";
 import { createGate } from "./core.ts";
 
-const PROJECT_ID = "yshankar";
-const ORIGIN = "https://ai.yshankar.com";
+const PROJECT_ID = "example";
+const ORIGIN = "https://meshrouter.example.com";
 
 const JWKS = createRemoteJWKSet(
   new URL(
@@ -26,7 +26,7 @@ const config: GateConfig = {
     }
   },
   computer(env, id) {
-    const service = id === "ypc" ? env.COMPUTER_YPC : env.COMPUTER_MAC;
+    const service = id === "pc" ? env.COMPUTER_PC : env.COMPUTER_MAC;
     // The VPC service decides where this goes; the host name is only a label.
     return service ? (path, init) => service.fetch(`http://t3.internal${path}`, init) : null;
   },

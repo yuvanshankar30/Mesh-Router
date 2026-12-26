@@ -4,7 +4,7 @@
 #   install-runner.sh <folder made by: pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts DIR>
 set -eu
 
-label=com.yshankar.meshrouter.server
+label=com.example.meshrouter.server
 port=47821
 runner="$HOME/Library/Application Support/MeshRouter/runner"
 plist="$HOME/Library/LaunchAgents/$label.plist"

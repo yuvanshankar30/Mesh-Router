@@ -1,6 +1,6 @@
 # MeshRouter for Mac
 
-A small app that shows https://ai.yshankar.com in its own window, with Google sign-in in the
+A small app that shows https://meshrouter.example.com in its own window, with Google sign-in in the
 system's sign-in sheet, the microphone for spoken prompts, and the usual Mac menus. Swift, AppKit,
 SwiftUI and WebKit only. Needs macOS 15 or later on Apple silicon.
 

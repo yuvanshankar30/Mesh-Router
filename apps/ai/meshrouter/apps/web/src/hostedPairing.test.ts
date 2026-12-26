@@ -8,7 +8,7 @@ import {
 
 describe("hostedPairing", () => {
   it("reads hosted pairing host and query token parameters", () => {
-    const url = new URL("https://ai.yshankar.com/pair?host=100.64.1.2:3773&token=ABCD1234");
+    const url = new URL("https://meshrouter.example.com/pair?host=100.64.1.2:3773&token=ABCD1234");
 
     expect(readHostedPairingRequest(url)).toEqual({
       host: "100.64.1.2:3773",

@@ -1,6 +1,6 @@
 # Registers the MeshRouter background tasks. Run as administrator. Safe to run again.
 $ErrorActionPreference = 'Stop'
-$root = 'E:\ai'
+$root = 'C:\meshrouter'
 # Over SSH, USERDOMAIN is not the computer name, so ask Windows who this is.
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 icacls $root /inheritance:r /grant:r "${me}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null

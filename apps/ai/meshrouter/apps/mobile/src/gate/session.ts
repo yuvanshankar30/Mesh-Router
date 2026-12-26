@@ -9,7 +9,7 @@ import { appAtomRegistry } from "../state/atom-registry";
 
 /** The sign-in gate in front of every computer. The session is a cookie iOS keeps and sends. */
 export const GATE_ORIGIN: string = new URL(
-  (Constants.expoConfig?.extra?.gateUrl as string | undefined) ?? "https://ai.yshankar.com",
+  (Constants.expoConfig?.extra?.gateUrl as string | undefined) ?? "https://meshrouter.example.com",
 ).origin;
 
 const COMPUTERS_KEY = "meshrouter.computers";

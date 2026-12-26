@@ -479,7 +479,7 @@ export default defineConfig(({ command, mode }) => {
     },
     define: {
       // Tests keep the upstream behavior and stub this flag where they need the gate.
-      // MESHROUTER_GATE=0 builds a client for one computer, without the ai.yshankar.com sign-in.
+      // MESHROUTER_GATE=0 builds a client for one computer, without the meshrouter.example.com sign-in.
       ...(mode === "test"
         ? {}
         : {

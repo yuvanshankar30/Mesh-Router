@@ -6,7 +6,7 @@ import { resolveAssetUrl } from "../state/assetUrlMinter.ts";
 import { environmentEndpointUrl, resolveEnvironmentUrl } from "./endpoint.ts";
 
 const root = "https://host.example.com/";
-const mounted = "https://ai.example.com/env/ypc/";
+const mounted = "https://ai.example.com/env/pc/";
 
 describe("environment base URLs with a mount path", () => {
   it("keeps endpoint, API and asset URLs under the mount", () => {
@@ -21,8 +21,8 @@ describe("environment base URLs with a mount path", () => {
       "https://cdn.example.com/a.png",
     );
     expect(resolveEnvironmentUrl(mounted, "//cdn.example.com/a.png").host).toBe("cdn.example.com");
-    expect(rpcSocketUrl("wss://ai.example.com/env/ypc/").href).toBe(
-      "wss://ai.example.com/env/ypc/ws",
+    expect(rpcSocketUrl("wss://ai.example.com/env/pc/").href).toBe(
+      "wss://ai.example.com/env/pc/ws",
     );
   });
 

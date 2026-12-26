@@ -3,7 +3,7 @@
 # MESHROUTER_NO_LAUNCHCTL=1 writes the files without loading anything.
 set -eu
 
-label=com.yshankar.meshrouter.tunnel
+label=com.example.meshrouter.tunnel
 app="$HOME/Library/Application Support/MeshRouter"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 here=$(cd "$(dirname "$0")" && pwd)

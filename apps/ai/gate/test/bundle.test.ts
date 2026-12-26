@@ -4,7 +4,7 @@ import { bundle } from "./harness.ts";
 describe("bundles", () => {
   it("production holds nothing from local development", async () => {
     const code = await bundle("src/index.ts");
-    expect(code).toContain("https://ai.yshankar.com");
+    expect(code).toContain("https://meshrouter.example.com");
     for (const forbidden of [
       /emulator/i,
       /demo-/,
@@ -18,6 +18,6 @@ describe("bundles", () => {
   });
 
   it("the local entry still bundles", async () => {
-    expect(await bundle("src/dev.ts")).toContain("demo-yshankar");
+    expect(await bundle("src/dev.ts")).toContain("demo-meshrouter");
   });
 });

@@ -36,7 +36,7 @@ struct Origin: Equatable, Sendable {
 }
 
 enum Gate {
-    static let live = "https://ai.yshankar.com"
+    static let live = "https://meshrouter.example.com"
 
     /// Only a debug build reads MESHROUTER_GATE_URL. A release build does not contain the name.
     static func origin(environment: [String: String] = ProcessInfo.processInfo.environment)

@@ -1,4 +1,4 @@
-export const COMPUTERS = ["ypc", "mac"] as const;
+export const COMPUTERS = ["pc", "mac"] as const;
 export type ComputerId = (typeof COMPUTERS)[number];
 
 /** The only accounts that may sign in. Exact match after lowercasing. */
@@ -31,9 +31,9 @@ export interface Env {
   FIREBASE_API_KEY?: string;
   FIREBASE_AUTH_DOMAIN?: string;
   FIREBASE_APP_ID?: string;
-  COMPUTER_YPC?: Fetcher;
+  COMPUTER_PC?: Fetcher;
   COMPUTER_MAC?: Fetcher;
-  T3_TOKEN_YPC?: string;
+  T3_TOKEN_PC?: string;
   T3_TOKEN_MAC?: string;
   GROQ_API_KEY?: string;
 }

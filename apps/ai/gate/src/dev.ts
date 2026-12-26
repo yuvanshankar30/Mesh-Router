@@ -7,11 +7,11 @@ import { createGate } from "./core.ts";
 interface DevEnv extends Env {
   DEV_AUTH_EMULATOR_URL?: string;
   DEV_FIRESTORE_EMULATOR_URL?: string;
-  DEV_COMPUTER_YPC?: string;
+  DEV_COMPUTER_PC?: string;
   DEV_COMPUTER_MAC?: string;
 }
 
-const PROJECT_ID = "demo-yshankar";
+const PROJECT_ID = "demo-meshrouter";
 
 const config: GateConfig<DevEnv> = {
   origin: (url) => (url.protocol === "http:" && url.hostname === "127.0.0.1" ? url.origin : null),
@@ -26,7 +26,7 @@ const config: GateConfig<DevEnv> = {
     }
   },
   computer(env, id) {
-    const base = id === "ypc" ? env.DEV_COMPUTER_YPC : env.DEV_COMPUTER_MAC;
+    const base = id === "pc" ? env.DEV_COMPUTER_PC : env.DEV_COMPUTER_MAC;
     return base ? (path, init) => fetch(new URL(path, base), init) : null;
   },
   extra(env) {
