@@ -1,6 +1,6 @@
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
-export const COMPUTERS = ["ypc", "mac"] as const;
+export const COMPUTERS = ["pc", "mac"] as const;
 export type Computer = (typeof COMPUTERS)[number];
 export type SessionStatus = "working" | "waiting" | "ready" | "failed";
 

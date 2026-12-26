@@ -1706,7 +1706,7 @@ it("folds large logs containing thread links in both focused and redirected past
     const clipboardData = new DataTransfer();
     clipboardData.setData(
       "text/plain",
-      `see https://ai.yshankar.com/threads/${environment}/${thread.id}\n${log}`,
+      `see https://meshrouter.example.com/threads/${environment}/${thread.id}\n${log}`,
     );
     target.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),

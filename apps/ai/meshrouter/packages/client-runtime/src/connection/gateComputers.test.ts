@@ -3,21 +3,21 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { gateBaseUrls, gateRegistration, nextKnownComputers } from "./gateComputers.ts";
 
-const ypc = { id: "ypc", label: "ypc", environmentId: EnvironmentId.make("env-ypc") };
+const pc = { id: "pc", label: "pc", environmentId: EnvironmentId.make("env-pc") };
 
 describe("gate computers", () => {
   it("mounts each computer under its own path", () => {
-    expect(gateBaseUrls("https://ai.example.com", "ypc")).toEqual({
-      httpBaseUrl: "https://ai.example.com/env/ypc/",
-      wsBaseUrl: "wss://ai.example.com/env/ypc/",
+    expect(gateBaseUrls("https://ai.example.com", "pc")).toEqual({
+      httpBaseUrl: "https://ai.example.com/env/pc/",
+      wsBaseUrl: "wss://ai.example.com/env/pc/",
     });
-    expect(gateRegistration(ypc, "https://ai.example.com").target.connectionId).toBe("gate:ypc");
+    expect(gateRegistration(pc, "https://ai.example.com").target.connectionId).toBe("gate:pc");
   });
 
   it("keeps an offline computer registered", () => {
-    expect(
-      nextKnownComputers([ypc], [{ id: "ypc", label: "ypc", online: false }], new Map()),
-    ).toEqual([ypc]);
+    expect(nextKnownComputers([pc], [{ id: "pc", label: "pc", online: false }], new Map())).toEqual(
+      [pc],
+    );
   });
 
   it("registers a computer only once its environment is known", () => {
@@ -29,6 +29,6 @@ describe("gate computers", () => {
   });
 
   it("drops a computer the gate no longer lists", () => {
-    expect(nextKnownComputers([ypc], [], new Map())).toEqual([]);
+    expect(nextKnownComputers([pc], [], new Map())).toEqual([]);
   });
 });

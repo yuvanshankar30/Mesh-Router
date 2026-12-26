@@ -67,7 +67,7 @@ def main():
     )
     print("  saved" if saved.returncode == 0 else "  NOT saved (the live site can still use it)")
 
-    print("Saving it to ai.yshankar.com...")
+    print("Saving it to meshrouter.example.com...")
     put = subprocess.run(
         [str(GATE / "node_modules/.bin/wrangler"), "secret", "put", "GROQ_API_KEY"],
         input=key,

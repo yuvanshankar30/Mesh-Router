@@ -190,7 +190,7 @@ describe("McpAppFrame", () => {
   });
 
   it("opens a same-environment thread link in MeshRouter instead of a browser tab", async () => {
-    const target = "https://ai.yshankar.com/threads/environment/other-thread";
+    const target = "https://meshrouter.example.com/threads/environment/other-thread";
     setup(
       injectMcpAppDocumentBootstrap(
         `<script>

@@ -14,7 +14,7 @@ var checks = 0
 
 func url(_ text: String) -> URL { URL(string: text)! }
 
-let gate = Origin(url: url("https://ai.yshankar.com"))!
+let gate = Origin(url: url("https://meshrouter.example.com"))!
 
 // Gate address
 #if DEBUG
@@ -24,9 +24,9 @@ check(Gate.origin(environment: ["MESHROUTER_GATE_URL": "file:///tmp/x"]) == gate
 check(Gate.origin(environment: ["MESHROUTER_GATE_URL": "http://127.0.0.1:47890"]) == gate, "release ignores override")
 #endif
 check(Gate.origin(environment: [:]) == gate, "default gate")
-check(Origin(url: url("https://AI.yshankar.com:443/x")) == gate, "case and default port")
-check(Origin(url: url("https://user@ai.yshankar.com/")) == nil, "no user info")
-check(gate.string == "https://ai.yshankar.com", "origin string")
+check(Origin(url: url("https://AI.example.com:443/x")) == gate, "case and default port")
+check(Origin(url: url("https://user@meshrouter.example.com/")) == nil, "no user info")
+check(gate.string == "https://meshrouter.example.com", "origin string")
 
 // PKCE, RFC 7636 appendix B
 check(PKCE.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "challenge")
@@ -49,21 +49,21 @@ for bad in [
 func decide(_ text: String, main: Bool = true, new: Bool = false, download: Bool = false) -> NavigationDecision {
     navigationDecision(url: url(text), gate: gate, isMainFrame: main, newWindow: new, wantsDownload: download)
 }
-check(decide("https://ai.yshankar.com/c/1?x=2") == .allow, "gate page")
+check(decide("https://meshrouter.example.com/c/1?x=2") == .allow, "gate page")
 check(decide("about:blank") == .allow, "blank")
-check(decide("blob:https://ai.yshankar.com/1234") == .allow, "gate blob")
+check(decide("blob:https://meshrouter.example.com/1234") == .allow, "gate blob")
 for other in [
-    "https://example.com/", "http://ai.yshankar.com/", "https://ai.yshankar.com:8443/",
-    "https://ai.yshankar.com.evil.example/", "https://ai.yshankar.com@evil.example/", "https://yshankar.com/",
+    "https://example.com/", "http://meshrouter.example.com/", "https://meshrouter.example.com:8443/",
+    "https://meshrouter.example.com.evil.example/", "https://meshrouter.example.com@evil.example/", "https://example.com/",
 ] {
     check(decide(other) == .openExternal, "external \(other)")
 }
 for refused in ["file:///etc/passwd", "mailto:a@b.c", "javascript:alert(1)", "data:text/html,x", "meshrouter://signin?code=a", "blob:https://example.com/1"] {
     check(decide(refused) == .refuse, "refused \(refused)")
 }
-check(decide("blob:https://ai.yshankar.com/1", download: true) == .download, "blob download")
+check(decide("blob:https://meshrouter.example.com/1", download: true) == .download, "blob download")
 check(decide("data:text/plain,x", download: true) == .download, "data download")
-check(decide("https://ai.yshankar.com/env/mac/f", download: true) == .download, "gate download")
+check(decide("https://meshrouter.example.com/env/mac/f", download: true) == .download, "gate download")
 check(decide("https://example.com/f", download: true) == .openExternal, "external download")
 check(decide("file:///etc/passwd", download: true) == .refuse, "file download")
 check(decide("about:srcdoc", main: false) == .allow, "frame srcdoc")
@@ -78,7 +78,7 @@ check(!allowsCapture(origin: gate, frameOrigin: gate, microphoneOnly: false, gat
 check(!allowsCapture(origin: other, frameOrigin: other, microphoneOnly: true, gate: gate), "other origin")
 check(!allowsCapture(origin: gate, frameOrigin: other, microphoneOnly: true, gate: gate), "other frame")
 check(!allowsCapture(origin: gate, frameOrigin: nil, microphoneOnly: true, gate: gate), "sandboxed frame")
-check(Origin(scheme: "https", host: "ai.yshankar.com", port: 0) == gate, "WebKit port 0")
+check(Origin(scheme: "https", host: "meshrouter.example.com", port: 0) == gate, "WebKit port 0")
 check(Origin(scheme: "", host: "", port: 0) == nil, "opaque origin")
 
 // Session cookie, with made-up values
@@ -88,7 +88,7 @@ func cookies(_ header: String, _ origin: Origin) -> [HTTPCookie] {
     return GateClient.cookies(GateClient.responseCookies(response, url: address), for: origin)
 }
 let live = cookies("__Host-mr_session=test; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400; Secure", gate)
-check(live.count == 1 && live[0].isHTTPOnly && live[0].isSecure && live[0].domain == "ai.yshankar.com", "live cookie")
+check(live.count == 1 && live[0].isHTTPOnly && live[0].isSecure && live[0].domain == "meshrouter.example.com", "live cookie")
 let local = Origin(url: url("http://127.0.0.1:47890"))!
 check(cookies("mr_session=test; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400", local).count == 1, "test cookie")
 check(GateClient.cookies(live, for: local).isEmpty, "live cookie stays with the live gate")

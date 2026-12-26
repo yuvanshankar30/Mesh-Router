@@ -2,7 +2,7 @@
 # Read-only: the LaunchAgent, whether T3 Code answers, the tunnel process and the last log lines.
 set -u
 
-label=com.yshankar.meshrouter.tunnel
+label=com.example.meshrouter.tunnel
 app="$HOME/Library/Application Support/MeshRouter"
 config="$app/config.json"
 

@@ -64,7 +64,7 @@ it.layer(layer)("PreviewManager", (it) => {
     Effect.gen(function* () {
       const manager = yield* PreviewManager.PreviewManager;
       const threadId = freshThreadId();
-      const url = "https://gate.example/env/ypc/api/assets/t/a.pdf";
+      const url = "https://gate.example/env/pc/api/assets/t/a.pdf";
       const openedUrl = (input: { readonly runtime?: "server"; readonly openerTabId?: string }) =>
         manager
           .open({ ...input, threadId, url })

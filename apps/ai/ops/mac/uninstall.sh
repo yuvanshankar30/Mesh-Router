@@ -4,10 +4,10 @@
 # T3 Code is not touched.
 set -eu
 
-label=com.yshankar.meshrouter.tunnel
+label=com.example.meshrouter.tunnel
 app="$HOME/Library/Application Support/MeshRouter"
 plist="$HOME/Library/LaunchAgents/$label.plist"
-server=com.yshankar.meshrouter.server
+server=com.example.meshrouter.server
 
 case "${1:-}" in
   '' | --remove-token) ;;

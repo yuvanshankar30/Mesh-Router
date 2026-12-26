@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.yshankar.meshrouter.tunnel</string>
+  <string>com.example.meshrouter.tunnel</string>
   <key>ProgramArguments</key>
   <array>
     <string>__NODE__</string>

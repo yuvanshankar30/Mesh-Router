@@ -52,7 +52,7 @@ async function session(): Promise<string> {
 const post = (url: string, cookie: string, extra: Record<string, string> = {}) =>
   get(url, { method: "POST", headers: { cookie, origin: ORIGIN, ...extra } });
 
-async function open(cookie: string, url = "/env/ypc/ws", headers: Record<string, string> = {}) {
+async function open(cookie: string, url = "/env/pc/ws", headers: Record<string, string> = {}) {
   const response = await get(url, {
     headers: { upgrade: "websocket", origin: ORIGIN, cookie, ...headers },
   });
@@ -196,7 +196,7 @@ describe("sign-in", () => {
       otherKey: await idToken({}, other.privateKey),
       issuer: await idToken({ iss: "https://securetoken.google.com/other" }),
       audience: await idToken({ aud: "other" }),
-      audienceList: await idToken({ aud: ["yshankar", "other"] }),
+      audienceList: await idToken({ aud: ["example", "other"] }),
       expired: await idToken({ exp: now - 1 }),
       noExpiry: await idToken({ exp: undefined }),
       noIat: await idToken({ iat: undefined }),
@@ -249,7 +249,7 @@ describe("sign-in", () => {
     ).json()) as Record<string, unknown>;
     expect(info).toMatchObject({
       email: OWNER,
-      firebase: { apiKey: "public-key", authDomain: "yshankar.com", projectId: "yshankar" },
+      firebase: { apiKey: "public-key", authDomain: "example.com", projectId: "example" },
     });
     expect(Date.parse(info.expiresAt as string) - Date.now()).toBeGreaterThan(23 * 3600_000);
   });
@@ -350,7 +350,7 @@ describe("sessions", () => {
 describe("relay", () => {
   it("forwards text and binary in order with only the computer's token", async () => {
     const cookie = await session();
-    const live = await open(cookie, "/env/ypc/ws?wsTicket=t", {
+    const live = await open(cookie, "/env/pc/ws?wsTicket=t", {
       authorization: "Bearer browser",
       dpop: "proof",
       "x-forwarded-for": "1.2.3.4",
@@ -363,7 +363,7 @@ describe("relay", () => {
     await until(() => live.messages.length === 4);
     const seen = JSON.parse(live.messages[0] as string);
     expect(seen.path).toBe("/ws?wsTicket=t");
-    expect(seen.headers.authorization).toBe("Bearer token-ypc");
+    expect(seen.headers.authorization).toBe("Bearer token-pc");
     for (const name of [
       "cookie",
       "origin",
@@ -379,7 +379,7 @@ describe("relay", () => {
     live.socket.close(4002, "done");
     let codes: number[] = [];
     for (let i = 0; i < 100 && !codes.includes(4002); i++) {
-      codes = (await (await get("/env/ypc/closes", { headers: { cookie } })).json()) as number[];
+      codes = (await (await get("/env/pc/closes", { headers: { cookie } })).json()) as number[];
       await sleep(25);
     }
     expect(codes).toContain(4002);
@@ -393,7 +393,7 @@ describe("relay", () => {
 
   it("fails plainly when the computer refuses or is offline", async () => {
     const cookie = await session();
-    const refusedUpgrade = await open(cookie, "/env/ypc/ws/refuse");
+    const refusedUpgrade = await open(cookie, "/env/pc/ws/refuse");
     expect(refusedUpgrade.response.status).toBe(502);
     expect(await refusedUpgrade.response.text()).toBe('{"error":"computer_refused"}');
     expect((await open(cookie, "/env/mac/ws")).response.status).toBe(503);
@@ -411,18 +411,18 @@ describe("relay", () => {
     const cookie = await session();
     for (const origin of [
       "https://evil.example",
-      "http://ai.yshankar.com",
+      "http://meshrouter.example.com",
       "null",
       `${ORIGIN}.evil.com`,
     ])
-      expect((await open(cookie, "/env/ypc/ws", { origin })).response.status).toBe(403);
-    expect((await get("/env/ypc/ws", { headers: { upgrade: "websocket", cookie } })).status).toBe(
+      expect((await open(cookie, "/env/pc/ws", { origin })).response.status).toBe(403);
+    expect((await get("/env/pc/ws", { headers: { upgrade: "websocket", cookie } })).status).toBe(
       403,
     );
     expect(
-      (await open(cookie, "/env/ypc/ws", { "sec-fetch-site": "same-site" })).response.status,
+      (await open(cookie, "/env/pc/ws", { "sec-fetch-site": "same-site" })).response.status,
     ).toBe(403);
-    expect((await open("", "/env/ypc/ws")).response.status).toBe(401);
+    expect((await open("", "/env/pc/ws")).response.status).toBe(401);
     expect((await open("", "/ws")).response.status).toBe(401);
   });
 });
@@ -433,7 +433,7 @@ describe("origin and host", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
       for (const origin of [undefined, "https://evil.example", "null"]) {
         const headers: Record<string, string> = origin ? { cookie, origin } : { cookie };
-        for (const url of ["/env/ypc/api/x", "/gate/signout-all", "/"])
+        for (const url of ["/env/pc/api/x", "/gate/signout-all", "/"])
           expect((await get(url, { method, headers })).status).toBe(403);
       }
     expect((await get("/gate/session", { headers: { cookie } })).status).toBe(200);
@@ -442,10 +442,10 @@ describe("origin and host", () => {
   it("refuses cross-site reads of /gate and /env but lets the user open an asset", async () => {
     const cookie = await session();
     for (const site of ["cross-site", "same-site", "none"])
-      for (const url of ["/gate/session", "/env/ypc/echo"])
+      for (const url of ["/gate/session", "/env/pc/echo"])
         expect((await get(url, { headers: { cookie, "sec-fetch-site": site } })).status).toBe(403);
     expect(
-      (await get("/env/ypc/echo", { headers: { cookie, "sec-fetch-site": "same-origin" } })).status,
+      (await get("/env/pc/echo", { headers: { cookie, "sec-fetch-site": "same-origin" } })).status,
     ).toBe(200);
   });
 
@@ -454,7 +454,7 @@ describe("origin and host", () => {
     for (const host of [
       "https://evil.example",
       "http://evil.example",
-      "https://yshankar-ai.example.workers.dev",
+      "https://meshrouter-gate.example.workers.dev",
     ]) {
       const response = await get(`${host}/`, { headers: { cookie, accept: "text/html" } });
       expect(response.status).toBe(404);
@@ -464,14 +464,14 @@ describe("origin and host", () => {
 
   it("sends plain http to https and nothing else", async () => {
     const cookie = await session();
-    const response = await get("http://ai.yshankar.com/a?b=1", {
+    const response = await get("http://meshrouter.example.com/a?b=1", {
       headers: { cookie, accept: "text/html" },
       redirect: "manual",
     });
     expect(response.status).toBe(308);
     expect(response.headers.get("location")).toBe(`${ORIGIN}/a?b=1`);
     expect(await response.text()).toBe("");
-    const post = await get("http://ai.yshankar.com/gate/signout-all", {
+    const post = await get("http://meshrouter.example.com/gate/signout-all", {
       method: "POST",
       headers: { cookie, origin: ORIGIN },
       redirect: "manual",
@@ -484,7 +484,7 @@ describe("origin and host", () => {
 describe("proxy", () => {
   it("strips the browser's credentials and adds the computer's", async () => {
     const cookie = await session();
-    const response = await get("/env/ypc/api/thing?a=1", {
+    const response = await get("/env/pc/api/thing?a=1", {
       method: "POST",
       body: "payload",
       headers: {
@@ -508,7 +508,7 @@ describe("proxy", () => {
       method: string;
     };
     expect(seen).toMatchObject({ method: "POST", path: "/api/thing?a=1", body: "payload" });
-    expect(seen.headers.authorization).toBe("Bearer token-ypc");
+    expect(seen.headers.authorization).toBe("Bearer token-pc");
     expect(seen.headers["x-keep"]).toBe("kept");
     for (const name of [
       "cookie",
@@ -526,7 +526,7 @@ describe("proxy", () => {
   });
 
   it("strips cookies, server, CORS and other powerful reply headers", async () => {
-    const response = await get("/env/ypc/noisy", { headers: { cookie: await session() } });
+    const response = await get("/env/pc/noisy", { headers: { cookie: await session() } });
     expect(await response.text()).toBe("ok");
     for (const name of [
       "set-cookie",
@@ -545,7 +545,7 @@ describe("proxy", () => {
   it("sandboxes documents without allow-same-origin", async () => {
     const cookie = await session();
     for (const file of ["page.html", "bare.html", "image.svg", "feed.xml", "echo"]) {
-      const response = await get(`/env/ypc/${file}`, { headers: { cookie } });
+      const response = await get(`/env/pc/${file}`, { headers: { cookie } });
       const policies = (response.headers.get("content-security-policy") ?? "").split(",");
       // Policies intersect, so ours alone guarantees an opaque origin.
       expect(policies.at(-1)?.trim()).toBe(
@@ -554,16 +554,16 @@ describe("proxy", () => {
       expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
       await response.body?.cancel();
     }
-    const pdf = await get("/env/ypc/file.pdf", { headers: { cookie } });
+    const pdf = await get("/env/pc/file.pdf", { headers: { cookie } });
     expect(pdf.headers.get("content-security-policy")).toBeNull();
   });
 
   it("keeps redirects on the computer and refuses others", async () => {
     const cookie = await session();
     const to = (target: string) =>
-      get(`/env/ypc/redirect?to=${encodeURIComponent(target)}`, { headers: { cookie } });
-    expect((await to("/next?x=1")).headers.get("location")).toBe("/env/ypc/next?x=1");
-    expect((await to("../../../up")).headers.get("location")).toBe("/env/ypc/up");
+      get(`/env/pc/redirect?to=${encodeURIComponent(target)}`, { headers: { cookie } });
+    expect((await to("/next?x=1")).headers.get("location")).toBe("/env/pc/next?x=1");
+    expect((await to("../../../up")).headers.get("location")).toBe("/env/pc/up");
     for (const bad of [
       "https://evil.example/",
       "//evil.example/",
@@ -580,22 +580,22 @@ describe("proxy", () => {
     const status = async (url: string) => (await get(url, { headers: { cookie } })).status;
     for (const url of [
       "/env/other/x",
-      "/env/YPC/x",
+      "/env/PC/x",
       "/env/",
       "/env",
-      "/env/ypc.evil/x",
-      "/env/ypc/../../env/nope/x",
-      "/env/ypc/%2e%2e/x",
+      "/env/pc.evil/x",
+      "/env/pc/../../env/nope/x",
+      "/env/pc/%2e%2e/x",
     ])
       expect([url, await status(url)]).toEqual([url, 404]);
     for (const url of [
-      "/env/ypc//evil.example/x",
-      "/env/ypc/a%2f..%2fb",
-      "/env/ypc/a%2Fb",
-      "/env/ypc/a%5cb",
-      "/env/ypc/a%00",
-      "/env/ypc/%ff",
-      "/env/ypc/a//b",
+      "/env/pc//evil.example/x",
+      "/env/pc/a%2f..%2fb",
+      "/env/pc/a%2Fb",
+      "/env/pc/a%5cb",
+      "/env/pc/a%00",
+      "/env/pc/%ff",
+      "/env/pc/a//b",
     ])
       expect([url, await status(url)]).toEqual([url, 400]);
   });
@@ -625,7 +625,7 @@ describe("proxy", () => {
       ".well-known/oauth-authorization-server",
       ".well-known/oauth-protected-resource/mcp",
     ]) {
-      const response = await post(`/env/ypc/${blocked}`, cookie);
+      const response = await post(`/env/pc/${blocked}`, cookie);
       expect([blocked, response.status]).toEqual([blocked, 403]);
       await response.body?.cancel();
     }
@@ -636,7 +636,7 @@ describe("proxy", () => {
       "mcpx",
       ".well-known/t3/environment",
     ]) {
-      const response = await post(`/env/ypc/${allowed}`, cookie);
+      const response = await post(`/env/pc/${allowed}`, cookie);
       expect([allowed, response.status]).toEqual([allowed, 200]);
       await response.body?.cancel();
     }
@@ -646,7 +646,7 @@ describe("proxy", () => {
     const cookie = await session();
     expect(await (await get("/gate/computers", { headers: { cookie } })).json()).toEqual({
       computers: [
-        { id: "ypc", label: "ypc", online: true },
+        { id: "pc", label: "pc", online: true },
         { id: "mac", label: "mac", online: false },
       ],
     });
@@ -663,10 +663,10 @@ describe("signed out", () => {
       expect([url, response.status]).toEqual([url, 200]);
       expect(html).toContain("Sign in with Google");
       expect(html).not.toContain("PRIVATE");
-      expect(html).not.toMatch(/ypc|T3 Code/);
-      expect(html).toContain("&quot;projectId&quot;:&quot;yshankar&quot;");
+      expect(html).not.toMatch(/pc|T3 Code/);
+      expect(html).toContain("&quot;projectId&quot;:&quot;example&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
-      expect(csp).toContain("frame-src https://yshankar.com");
+      expect(csp).toContain("frame-src https://example.com");
       expect(csp).toContain("script-src 'self' https://apis.google.com;");
       expect(response.headers.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
     }
@@ -682,8 +682,8 @@ describe("signed out", () => {
       "/gate/session",
       "/gate/computers",
       "/gate/nothing",
-      "/env/ypc/echo",
-      "/env/ypc/.well-known/t3/environment",
+      "/env/pc/echo",
+      "/env/pc/.well-known/t3/environment",
       "/env/nope/x",
     ]) {
       const response = await get(url);
@@ -693,7 +693,7 @@ describe("signed out", () => {
         '{"error":"signed_out"}',
       ]);
     }
-    for (const url of ["/env/ypc/api/x", "/gate/signout-all", "/assets/app-abc.js"])
+    for (const url of ["/env/pc/api/x", "/gate/signout-all", "/assets/app-abc.js"])
       expect((await post(url, "")).status).toBe(401);
     expect((await post("/gate/signout", "")).status).toBe(204);
   });
@@ -701,7 +701,7 @@ describe("signed out", () => {
   it("is rate limited on /gate and /env", async () => {
     const headers = { "cf-connecting-ip": "203.0.113.50" };
     for (let i = 0; i < 60; i++) await (await get("/gate/session", { headers })).text();
-    expect((await get("/env/ypc/echo", { headers })).status).toBe(429);
+    expect((await get("/env/pc/echo", { headers })).status).toBe(429);
     const cookie = await session();
     expect((await get("/gate/session", { headers: { ...headers, cookie } })).status).toBe(200);
   });
@@ -760,7 +760,7 @@ describe("fail closed", () => {
       });
       expect(response.status).toBe(503);
       expect(await response.text()).not.toContain("PRIVATE");
-      const api = await broken.dispatchFetch(`${ORIGIN}/env/ypc/echo`);
+      const api = await broken.dispatchFetch(`${ORIGIN}/env/pc/echo`);
       expect([401, 503]).toContain(api.status);
     } finally {
       await broken.dispose();
@@ -831,7 +831,7 @@ describe("voice typing", () => {
   it("is off without a key", async () => {
     const other = await startGate({
       assetsDir: assets.out,
-      bindings: { FIREBASE_API_KEY: "k", FIREBASE_AUTH_DOMAIN: "yshankar.com" },
+      bindings: { FIREBASE_API_KEY: "k", FIREBASE_AUTH_DOMAIN: "example.com" },
     });
     try {
       const signedIn = await other.dispatchFetch(`${ORIGIN}/gate/signin`, {
@@ -859,7 +859,7 @@ describe("Apple Watch", () => {
       ? get(`/gate/watch/${path}`, { headers: { cookie } })
       : appPost(`/gate/watch/${path}`, body, { cookie });
   const calls = async (cookie: string) =>
-    (await (await get("/env/ypc/calls", { headers: { cookie } })).json()) as {
+    (await (await get("/env/pc/calls", { headers: { cookie } })).json()) as {
       tag: string;
       payload: Record<string, unknown>;
       auth: string;
@@ -927,7 +927,7 @@ describe("Apple Watch", () => {
   it("takes a long spoken prompt, up to a limit", async () => {
     const cookie = await session();
     const say = async (text: string) =>
-      (await watch(cookie, "send", { computer: "ypc", id: ID, thread: "busy", text })).status;
+      (await watch(cookie, "send", { computer: "pc", id: ID, thread: "busy", text })).status;
     expect(await say("\u0ba4".repeat(10_000))).toBe(200);
     expect(await say("x".repeat(70_000))).toBe(400);
   });
@@ -949,7 +949,7 @@ describe("Apple Watch", () => {
       computers: { id: string; online: boolean; threads: { id: string; state: string }[] }[];
     };
     expect(computers.map((c) => [c.id, c.online])).toEqual([
-      ["ypc", true],
+      ["pc", true],
       ["mac", false],
     ]);
     expect(computers[0]?.threads.map((t) => [t.id, t.state])).toEqual([
@@ -961,7 +961,7 @@ describe("Apple Watch", () => {
 
   it("reads one chat in short", async () => {
     const cookie = await session();
-    const chat = (await (await watch(cookie, "thread?computer=ypc&thread=busy")).json()) as {
+    const chat = (await (await watch(cookie, "thread?computer=pc&thread=busy")).json()) as {
       state: string;
       run: string;
       options: unknown;
@@ -973,12 +973,12 @@ describe("Apple Watch", () => {
       [true, 2, false],
       [false, 4000, true],
     ]);
-    expect((await watch(cookie, "thread?computer=ypc&thread=nope")).status).toBe(404);
+    expect((await watch(cookie, "thread?computer=pc&thread=nope")).status).toBe(404);
   });
 
   it("lists only accounts that can be used, with each model's options", async () => {
     const cookie = await session();
-    expect(await (await watch(cookie, "accounts?computer=ypc")).json()).toEqual({
+    expect(await (await watch(cookie, "accounts?computer=pc")).json()).toEqual({
       accounts: [
         {
           id: "claude",
@@ -1020,7 +1020,7 @@ describe("Apple Watch", () => {
     const cookie = await session();
     await calls(cookie);
     const started = await watch(cookie, "send", {
-      computer: "ypc",
+      computer: "pc",
       id: ID,
       project: "p1",
       account: "claude",
@@ -1033,16 +1033,16 @@ describe("Apple Watch", () => {
     });
     expect(await started.json()).toEqual({ thread: ID });
     const answered = await watch(cookie, "send", {
-      computer: "ypc",
+      computer: "pc",
       id: ID,
       thread: "busy",
       text: "yes",
     });
     expect(await answered.json()).toEqual({ thread: "busy" });
-    const stopped = await watch(cookie, "stop", { computer: "ypc", thread: "busy", run: "run:1" });
+    const stopped = await watch(cookie, "stop", { computer: "pc", thread: "busy", run: "run:1" });
     expect(stopped.status).toBe(200);
     const [, launch, message, interrupt] = await calls(cookie);
-    expect(launch?.auth).toBe("Bearer token-ypc");
+    expect(launch?.auth).toBe("Bearer token-pc");
     expect([launch?.tag, launch?.payload.threadId, launch?.payload.title]).toEqual([
       "orchestration.launchThread",
       ID,
@@ -1069,7 +1069,7 @@ describe("Apple Watch", () => {
   it("starts chats with the access the computer is set to, within its limit", async () => {
     const cookie = await session();
     await calls(cookie);
-    const chat = { computer: "ypc", id: ID, account: "claude", model: "opus", text: "hi" };
+    const chat = { computer: "pc", id: ID, account: "claude", model: "opus", text: "hi" };
     for (const project of ["p1", "careful", "open"])
       expect((await watch(cookie, "send", { ...chat, project })).status).toBe(200);
     const launches = (await calls(cookie)).filter((c) => c.tag === "orchestration.launchThread");
@@ -1082,7 +1082,7 @@ describe("Apple Watch", () => {
 
   it("refuses strangers, other sites, bad fields and unknown calls", async () => {
     const cookie = await session();
-    const good = { computer: "ypc", id: ID, thread: "busy", text: "yes" };
+    const good = { computer: "pc", id: ID, thread: "busy", text: "yes" };
     expect((await watch("", "home")).status).toBe(401);
     expect((await watch("", "send", good)).status).toBe(401);
     expect(

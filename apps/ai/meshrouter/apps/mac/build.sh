@@ -36,7 +36,7 @@ cat > "$plist" <<'PLIST'
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleExecutable</key><string>MeshRouter</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIdentifier</key><string>com.yshankar.meshrouter.mac</string>
+  <key>CFBundleIdentifier</key><string>com.example.meshrouter.mac</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>MeshRouter</string>
   <key>CFBundlePackageType</key><string>APPL</string>

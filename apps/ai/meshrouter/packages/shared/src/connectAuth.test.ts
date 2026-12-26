@@ -9,14 +9,14 @@ import {
 describe("connectAuth", () => {
   it("round-trips state, challenge, and loopback port through the authorize URL fragment", () => {
     const url = buildConnectAuthorizeRequestUrl({
-      hostedAppUrl: "https://ai.yshankar.com",
+      hostedAppUrl: "https://meshrouter.example.com",
       state: "q7mK9xV2pL4nR8sT6wYzAQ",
       challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
       loopbackPort: 34338,
     });
     const parsed = new URL(url);
 
-    expect(parsed.origin).toBe("https://ai.yshankar.com");
+    expect(parsed.origin).toBe("https://meshrouter.example.com");
     expect(parsed.pathname).toBe("/connect");
     expect(parsed.search).toBe("");
     expect(readConnectAuthorizeRequest(parsed)).toEqual({
@@ -28,18 +28,22 @@ describe("connectAuth", () => {
   });
 
   it("rejects authorize requests missing state, challenge, or port", () => {
-    expect(readConnectAuthorizeRequest(new URL("https://ai.yshankar.com/connect"))).toBeNull();
     expect(
-      readConnectAuthorizeRequest(new URL("https://ai.yshankar.com/connect#state=abc&port=34338")),
+      readConnectAuthorizeRequest(new URL("https://meshrouter.example.com/connect")),
     ).toBeNull();
     expect(
       readConnectAuthorizeRequest(
-        new URL("https://ai.yshankar.com/connect#challenge=abc&port=34338"),
+        new URL("https://meshrouter.example.com/connect#state=abc&port=34338"),
       ),
     ).toBeNull();
     expect(
       readConnectAuthorizeRequest(
-        new URL("https://ai.yshankar.com/connect#state=abc&challenge=abc"),
+        new URL("https://meshrouter.example.com/connect#challenge=abc&port=34338"),
+      ),
+    ).toBeNull();
+    expect(
+      readConnectAuthorizeRequest(
+        new URL("https://meshrouter.example.com/connect#state=abc&challenge=abc"),
       ),
     ).toBeNull();
   });
@@ -47,7 +51,7 @@ describe("connectAuth", () => {
   it("rejects authorize requests whose loopback port is corrupted", () => {
     for (const port of ["", "abc", "-1", "0", "65536", "34338x", "34 38"]) {
       const url = new URL(
-        `https://ai.yshankar.com/connect#state=state-1&challenge=challenge-1&port=${encodeURIComponent(port)}`,
+        `https://meshrouter.example.com/connect#state=state-1&challenge=challenge-1&port=${encodeURIComponent(port)}`,
       );
       expect(readConnectAuthorizeRequest(url), port).toBeNull();
     }

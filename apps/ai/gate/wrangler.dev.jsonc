@@ -1,7 +1,7 @@
 // LOCAL USE ONLY: Auth emulator tokens and plain-http computers. Never deploy this file.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "yshankar-ai-dev",
+  "name": "meshrouter-gate-dev",
   "main": "src/dev.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["no_websocket_standard_binary_type"],

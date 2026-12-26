@@ -47,7 +47,7 @@ const describeClient = (client: AuthClientPresentationMetadata) =>
     client.appVersion === undefined ? undefined : `version ${client.appVersion}`,
     client.os === undefined ? undefined : `on ${client.os}`,
     client.browser === undefined ? undefined : `in ${client.browser}`,
-    client.webDeployment === "hosted" ? "(ai.yshankar.com)" : undefined,
+    client.webDeployment === "hosted" ? "(meshrouter.example.com)" : undefined,
   ]
     .filter((part) => part !== undefined)
     .join(" ");

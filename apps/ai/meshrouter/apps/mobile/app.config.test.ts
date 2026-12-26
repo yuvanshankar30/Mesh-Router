@@ -22,8 +22,8 @@ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", asyn
 });
 
 it.each([
-  [undefined, "com.yshankar.meshrouter"],
-  ["production", "com.yshankar.meshrouter"],
+  [undefined, "com.example.meshrouter"],
+  ["production", "com.example.meshrouter"],
 ])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
@@ -36,7 +36,7 @@ it("never points at T3's updates, team or cloud", async () => {
   expect(config.ios?.appleTeamId).toBeUndefined();
   expect(config.ios?.associatedDomains).toBeUndefined();
   expect(config.owner).toBeUndefined();
-  expect(config.extra?.gateUrl).toBe("https://ai.yshankar.com");
+  expect(config.extra?.gateUrl).toBe("https://meshrouter.example.com");
   expect(config.extra?.relay.url).toBeNull();
   expect(config.extra?.observability.tracesUrl).toBeNull();
 });

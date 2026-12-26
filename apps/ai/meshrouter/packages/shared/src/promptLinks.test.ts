@@ -160,19 +160,19 @@ describe("link round trips", () => {
   it("maps app scheme and hosted links to in-app paths, and nothing else", () => {
     expect(promptLinkAppPath("t3code://new?prompt=hi")).toBe("/new?prompt=hi");
     expect(promptLinkAppPath("t3code-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
-    expect(promptLinkAppPath("https://ai.yshankar.com/env-1/thread-1?prompt=go")).toBe(
+    expect(promptLinkAppPath("https://meshrouter.example.com/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
-    expect(promptLinkAppPath("https://ai.yshankar.com/threads/env-1/thread-1")).toBe(
+    expect(promptLinkAppPath("https://meshrouter.example.com/threads/env-1/thread-1")).toBe(
       "/env-1/thread-1",
     );
-    expect(promptLinkAppPath("https://ai.yshankar.com/threads/env-1/thread-1?prompt=go")).toBe(
-      "/env-1/thread-1?prompt=go",
-    );
+    expect(
+      promptLinkAppPath("https://meshrouter.example.com/threads/env-1/thread-1?prompt=go"),
+    ).toBe("/env-1/thread-1?prompt=go");
     // The web app's own thread route, reloaded, is no link.
-    expect(promptLinkAppPath("https://ai.yshankar.com/env-1/thread-1")).toBeNull();
-    expect(promptLinkAppPath("https://ai.yshankar.com/threads/env-1")).toBeNull();
-    expect(promptLinkAppPath("https://ai.yshankar.com/settings/general")).toBeNull();
+    expect(promptLinkAppPath("https://meshrouter.example.com/env-1/thread-1")).toBeNull();
+    expect(promptLinkAppPath("https://meshrouter.example.com/threads/env-1")).toBeNull();
+    expect(promptLinkAppPath("https://meshrouter.example.com/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
   });
@@ -181,8 +181,10 @@ describe("link round trips", () => {
     const canParse = URL.canParse;
     Reflect.deleteProperty(URL, "canParse");
     try {
-      expect(promptLinkAppPath("https://ai.yshankar.com/new?prompt=hi")).toBe("/new?prompt=hi");
-      expect(promptLinkAppPath("https://ai.yshankar.com/")).toBeNull();
+      expect(promptLinkAppPath("https://meshrouter.example.com/new?prompt=hi")).toBe(
+        "/new?prompt=hi",
+      );
+      expect(promptLinkAppPath("https://meshrouter.example.com/")).toBeNull();
       expect(promptLinkAppPath("not a url")).toBeNull();
     } finally {
       URL.canParse = canParse;

@@ -174,7 +174,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     return json(200, { computers: list });
   }
 
-  /** http://ai.yshankar.com/x typed into a browser goes to https. Anything else stays refused. */
+  /** http://meshrouter.example.com/x typed into a browser goes to https. Anything else stays refused. */
   function secureAddress(request: Request, url: URL): Response | null {
     if (!config.upgradeHttp || url.protocol !== "http:") return null;
     if (request.method !== "GET" && request.method !== "HEAD") return null;

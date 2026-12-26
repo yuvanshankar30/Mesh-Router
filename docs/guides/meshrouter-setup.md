@@ -1,7 +1,7 @@
 # Set up MeshRouter (the new app)
 
-MeshRouter is in [`apps/ai`](../../apps/ai/README.md). You run it on your own computer, with your own AI accounts. You don't need Yuvan's sign-in, keys or
-computers, and this repo contains none of them.
+MeshRouter is in [`apps/ai`](../../apps/ai/README.md). You run it on your own computer, with your own AI accounts. This repo contains nobody's sign-in, keys or
+computers. Keep yours out of it too.
 
 ## What you need
 
@@ -35,7 +35,7 @@ MESHROUTER_GATE=0 pnpm build
 pnpm start
 ```
 
-`MESHROUTER_GATE=0` builds the app without the ai.yshankar.com sign-in. Without it you get the version
+`MESHROUTER_GATE=0` builds the app without the meshrouter.example.com sign-in. Without it you get the version
 that only works behind that sign-in. In Windows PowerShell, run `$env:MESHROUTER_GATE = "0"` first and
 then `pnpm build`.
 
@@ -69,8 +69,8 @@ Use a branch and a pull request for every change.
 | Sign-in and proxy | `apps/ai/gate` | A Cloudflare Worker. Use your own Cloudflare and Firebase projects |
 | Background services | `apps/ai/ops` | Keep the server and its tunnel running on a Mac or a Windows PC |
 
-The Mac, iPhone and Watch apps point at `https://ai.yshankar.com`, where only Yuvan can sign in. To use
-them, host your own gate:
+The Mac, iPhone and Watch apps point at an example address, `https://meshrouter.example.com`. To use them,
+host your own gate:
 
 1. In `apps/ai/gate/src/config.ts`, replace the example emails with your own. Only those can sign in.
 2. In `apps/ai/gate/wrangler.jsonc`, set your own domain, Firebase values and Workers VPC service ids.
@@ -78,4 +78,4 @@ them, host your own gate:
 3. Follow [`apps/ai/gate/README.md`](../../apps/ai/gate/README.md) and
    [`apps/ai/ops/README.md`](../../apps/ai/ops/README.md).
 
-Never commit a key, token or `.env` file.
+Never commit a key, token, `.env` file, or your own emails, computer names and account names.
