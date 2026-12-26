@@ -15,38 +15,40 @@ This repo is public, so this page doesn't write out the live names. Fill in thes
 |---|---|
 | `WORKER` | The live Worker's name in Cloudflare |
 | `VERSION_ID` | The live version from before the switch |
+| `COMMIT` | The commit of this repo that goes live |
 
 ## What must be ready first
 
 | Needed | Why |
 |---|---|
 | [#42](https://github.com/yuvanshankar30/Mesh-Router/issues/42), first box | The private repo has an open pull request that saved session records need. Merge it before comparing |
-| [Pull request 46](https://github.com/yuvanshankar30/Mesh-Router/pull/46), merged or closed | It changes names that this plan depends on. See the next section |
 | [#8](https://github.com/yuvanshankar30/Mesh-Router/issues/8) checks | They include a lockfile for `apps/ai/gate`. Without one, a build can pick up other package versions than the live one |
 | [#10](https://github.com/yuvanshankar30/Mesh-Router/issues/10) hosting settings | Real settings stay outside the repo |
 | [#12](https://github.com/yuvanshankar30/Mesh-Router/issues/12) test site | The place to practise |
 | [#13](https://github.com/yuvanshankar30/Mesh-Router/issues/13) install, update and undo | Changes a computer's server and goes back |
 | [#31](https://github.com/yuvanshankar30/Mesh-Router/issues/31) backups | Going back may need the chats from before the update (step 6) |
 
-None of the work in this repo was merged when this was written. Commands marked **(draft)** come from the unfinished
-work on #10 and #13, so check them again. There was nothing to read yet for #12 and #31, so this page names no commands
-for them.
+None of the work on #8, #10, #12, #13 and #31 was merged when this page was last checked, on 26 December 2026. Commands
+marked **(draft)** come from the unfinished work on #10 and #13, so check them again. There was nothing to read yet for
+#12 and #31, so this page names no commands for them.
 
-### What pull request 46 changes
+### What pull request 46 changed
 
-It replaces the real names in this repo with examples. The live site and computers still use the old names, so after
-it is merged, these need care:
+[Pull request 46](https://github.com/yuvanshankar30/Mesh-Router/pull/46) was merged on 26 December 2026. It replaced the
+real names in this repo with examples. A live site or computer set up before that still has the old names, so these need
+care:
 
 | Changed in this repo | What goes wrong on a live computer or site | What to do |
 |---|---|---|
-| The PC's id | The site looks for another key and link name, and saved session records keep the old id | Keep the live ids in the settings file (#10). Don't rename them during the switch |
-| The names of the Mac's background services | The old services keep running next to the new ones. The old server still answers on the port, so the installer says that all is well | Stop the old ones first (step 6) |
-| The PC's folder | An install in a new folder starts with no chats | Check the folder that the installer prints (step 6) |
-| The site address built into the servers | Signing in to a tool that an agent uses can send you to the example address | Build each server with the live settings file (step 6) |
-| The app ids | A second app appears beside the old one | Set the id that today's app has (step 7) |
-| The scripts that send accounts and skills or sign in are deleted | Retiring the private copy would lose them | Keep them somewhere private (decision 4) |
+| The PC's id is now `pc` | The site looks for another key and link name, and saved session records keep the old id | Keep the live ids in the settings file (#10). Don't rename them during the switch |
+| The Mac's background services are now called `com.example.meshrouter...` | The old services keep running next to the new ones. The old server still answers on the port, so the installer says that all is well | Stop the old ones first (step 6) |
+| The PC's folder is now `C:\meshrouter` | An install in a new folder starts with no chats | Check the folder that the installer prints (step 6) |
+| The site address built into the servers is an example | Signing in to a tool that an agent uses can send you to the example address | Build each server with the live settings file (step 6) |
+| The app ids are examples | A second app appears beside the old one | Set the id that today's app has (step 7) |
+| The scripts that send accounts and skills or sign in are gone | Retiring the private copy would lose them | Keep them somewhere private (decision 4) |
 
-It also changes many of the same files as #10 and #13, so those need another look after it is merged.
+The drafts for #10 and #13 were written before that and change many of the same files. They must be redone on top of it
+first, so names in their commands can still change.
 
 ## Four decisions for Yuvan
 
@@ -61,6 +63,9 @@ It also changes many of the same files as #10 and #13, so those need another loo
 
 First stop new work in the private copy. Then list what differs. `a5af8b3` is the commit that put the app in this
 repo, so later work here doesn't get in the way. Nothing here changes either repo.
+
+That commit is older than pull request 46, so it can still hold live names. Where both copies have the same one, the
+list below doesn't show it. Take the values for step 2 from the private copy and the live site, not from this list.
 
 `meshrouter/SNAPSHOT.md` says that the app part came from a local T3 Code fork and included edits that were not
 committed. If the live app is still built from that fork, and not from a folder in the private repo, compare it too.
@@ -129,6 +134,8 @@ Search that text for your domain, emails, computer names and account names, and 
 git commit && git fetch origin && git merge origin/main
 ```
 
+If Git reports conflicts with what pull request 46 changed, keep the example names, and leave the deleted scripts out.
+
 Open a pull request as usual. **Going back:** nothing is live yet. Close the pull request.
 
 ## 2. Make the real settings file (Yuvan)
@@ -159,8 +166,8 @@ These values must be **the same as the live ones**, or you make a new, empty sit
 Keys are not in this file. They stay in the Worker, and a new version of the same Worker keeps them.
 
 Compare the `wrangler.jsonc` it writes with the private one. Only `build` and `vars` should be different, apart from
-comments and order. We tried the draft with made-up values against the file in this repo: only those two and the
-made-up VPC ids were different.
+comments and order. We tried the draft with made-up values against the example file in this repo: only those two and
+the made-up name, address and VPC ids were different.
 
 **Going back:** delete the new file. Nothing is live yet.
 
@@ -189,8 +196,12 @@ everywhere.
 
 ## 4. Practise on the test site (Raymond prepares, Yuvan makes the keys and approves)
 
-The test site needs its own Worker name, address, Firebase project, allowed list, keys, app id and test computer. It
+The test site needs its own Worker name, address, Firebase project, allowed list, keys, app id and test computers. It
 must not have the live computers' links or keys. Use made-up chats only.
+
+**Practise on both a Mac and a Windows PC,** and not on the live ones. They have different installers and go back in
+different ways. If there is no spare PC, write "not practised" in the table. Then the live PC is the first real try, so
+switch it last, and only with a backup that you have opened.
 
 **Before every wrangler, `release` or `renew` command, check that the settings file and Worker name are the test
 ones.** With the live ones, a practice run changes the live site.
@@ -199,12 +210,12 @@ Start from the old code, because the step from old to new is the risky one. The 
 and ids written in it, so Yuvan makes a throwaway copy with the test values and never commits it. If that isn't
 possible, start from an older version of this repo, and note that the real step was not practised.
 
-1. Put the old version on the test site and the test computer. Sign in, make a few chats and save the version id.
+1. Put the old version on the test site and both test computers. Sign in, make a few chats and save the version id.
 2. Do step 5 with the test settings. Before step 6, check that the new site works with the old server, because that
    will also happen live. If it doesn't, stop: the live order must change.
-3. Do step 6 on the test computer, with the test settings file.
-4. Go back in the opposite order: the computer first, then the site. Check that the chats are there.
-5. Go forward and back again, this time with the backup, as if the old server would not start.
+3. Do step 6 on each test computer, with the test settings file.
+4. Go back in the opposite order: the computers first, then the site. Check that the chats are there.
+5. Go forward and back again, this time with the backup on each computer, as if the old server would not start.
 6. Go forward again. Fill in the table at the end.
 
 The apps on the test site **(draft)**, with `MESHROUTER_SETTINGS` naming the test settings and their own `appBundleId`:
@@ -213,7 +224,7 @@ The apps on the test site **(draft)**, with `MESHROUTER_SETTINGS` naming the tes
 - **iPhone and Watch:** `apps/ai/ops/install-iphone.sh`. It prints the address that the app will use. With another
   app id it doesn't replace the live app. Delete the test app afterwards.
 
-**Don't continue until going back worked for both the site and the computer.**
+**Don't continue until going back worked for the site and for each kind of computer you could practise on.**
 
 ## 5. Switch the site (Yuvan)
 
@@ -275,7 +286,13 @@ Start with the one you use less, so that the other keeps working. Updating stops
 
 1. Make a backup (#31) and check that it opens.
 2. Put this repo in a new folder, at the same commit as the site. **Leave the old server's folder alone:** on the PC,
-   `undo` starts the old server from there.
+   `undo` starts the old server from there. After `git clone`, run this in the new folder:
+
+   ```bash
+   git switch -C main COMMIT
+   ```
+
+   Don't check the commit out by itself: `update` runs `git pull` and stops if you aren't on a branch.
 3. Put a copy of the live settings file on this computer, and name it in the window you use for the next steps
    **(draft)**. The build puts the site's address in the server. On the Mac:
 
@@ -289,8 +306,14 @@ Start with the one you use less, so that the other keeps working. Updating stops
    $env:MESHROUTER_SETTINGS = "$HOME\.config\meshrouter\live.json"
    ```
 
-4. **Mac:** if the names of the background services changed (pull request 46), stop the old ones and keep their files.
-   `launchctl list | grep -i meshrouter` shows them. For each name:
+4. **Mac:** pull request 46 changed the names of the background services, so stop the old ones and keep their files.
+   This lists them, without the open Mac app:
+
+   ```bash
+   launchctl list | awk '{ print $3 }' | grep -i meshrouter | grep -v '^application\.'
+   ```
+
+   For each name:
 
    ```bash
    launchctl bootout "gui/$(id -u)/NAME"
@@ -308,21 +331,75 @@ Start with the one you use less, so that the other keeps working. Updating stops
 7. Do the checks below. Wait a day before you do the other computer.
 
 The tunnel, its token, the gate's token, the AI sign-ins and the chats stay where they are. Don't make new ones.
-From now on, run `update` from this new folder, with the settings file named as above.
+From now on, run `update` from this new folder, with the settings file named as above. It gets the newest `main`, which
+can be newer than the site.
 
-**Before the first `renew` on a computer,** check that `apps/ai/gate/wrangler.jsonc` there has the live Worker name.
-#10 takes that file out of Git, so run `node scripts/settings.mjs` in `apps/ai/gate` first.
-With a wrong name, wrangler makes a new Worker and puts the key there, and the live site keeps the old key.
+**Before the first `renew` on a computer,** run `node scripts/settings.mjs` in `apps/ai/gate`, and check two things
+**(draft)**:
+
+- `wrangler.jsonc` there has the live Worker name. #10 takes that file out of Git. With a wrong name, wrangler makes a
+  new Worker and puts the key there.
+- The secret name for this computer in `apps/ai/ops/gate-token.mjs` is one of the names that the command printed. The
+  draft of #13 has fixed names in that file and doesn't read the settings.
+
+If either is wrong, `renew` can say that it worked while the live site keeps the old key. The computer then goes offline
+when that key runs out.
 
 **Going back:** run it with `undo` **(draft)**. It keeps only one earlier version, so don't install another update until
 you are sure of this one.
 
 - If this repo's server upgraded the chat database, the old server can't start. `undo` then puts the new one back
-  and says so. Stop the server, restore the backup from step 1 and run `undo` again. **Chats made after that backup
-  are lost**, so copy anything you need first. This is why the computers go one at a time.
+  and says so. Go back with the backup, as below.
 - If you stopped old Mac services in step 4, `undo` starts the old server under the new name. That is fine for a while.
   To go back fully, run this repo's `uninstall`, which keeps the chats, and install from the private copy the way
   you do today.
+
+### Going back with the backup
+
+**Chats made after the backup are lost**, so copy anything you need first. This is why the computers go one at a time.
+
+1. Stop the server. **Never replace the database while a server has it open.** Ending the program isn't enough, because
+   it starts again by itself. If the restore command from #31 stops the server and checks that, use that instead.
+
+   Mac: `NAME` is the one ending in `.server` in the list from step 4 above.
+
+   ```bash
+   launchctl bootout "gui/$(id -u)/NAME"
+   ```
+
+   Then run this until it prints nothing:
+
+   ```bash
+   pgrep -fl 'MeshRouter/runner/app/dist/bin.mjs'; lsof -nP -iTCP:47821 -sTCP:LISTEN
+   ```
+
+   Windows, in PowerShell as administrator. `FOLDER` is the folder that `status` shows:
+
+   ```powershell
+   $Root = 'FOLDER'
+   Disable-ScheduledTask 'MeshRouter Server'
+   Stop-ScheduledTask 'MeshRouter Server'
+   function Find-Server {
+     Get-CimInstance Win32_Process | Where-Object {
+       $_.ExecutablePath -eq "$Root\node\node.exe" -and $_.CommandLine -like '*\dist\bin.mjs" serve*'
+     }
+   }
+   Find-Server | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+   ```
+
+   Then run this until it prints nothing:
+
+   ```powershell
+   Find-Server; Get-NetTCPConnection -LocalPort 47820 -State Listen -ErrorAction SilentlyContinue
+   ```
+
+2. Restore the backup from step 1 (#31). The database is `statev2.sqlite`. The `-wal` and `-shm` files next to it belong
+   to the newer one, so they must be replaced or removed too.
+3. Run `undo` again straight away. **Don't run `status` or `renew`, or turn the Windows task on, before that.** Each one
+   opens the database with the new version, which upgrades it again. The daily token check at 10:00 does too, so don't
+   do this around that time.
+4. Run `status`. It must show the old version, or `unknown version` for one from the private copy. `undo` should turn the
+   Windows task on again. If `status` says that it is disabled, run `Enable-ScheduledTask 'MeshRouter Server'`.
 
 ## 7. Rebuild the phone, Watch and Mac apps (Yuvan)
 
@@ -348,7 +425,7 @@ After the waiting time, with every check still good:
 3. Replace its MeshRouter folder with a note that points here. Leave its other sites, and the database rules if they
    live there, alone.
 4. Remove access keys that only the old deploy used.
-5. Update `apps/ai/README.md` and `apps/ai/gate/README.md`, which describe this repo as the copy with placeholders.
+5. Update what `apps/ai/README.md` and `apps/ai/gate/README.md` say about the hosted copy and who deploys it.
 
 `apps/ai/gate/README.md` also names a script on Yuvan's Mac that restores the page from before MeshRouter. Check if it
 needs the private folder before you remove anything.
@@ -375,9 +452,12 @@ Fill this in with real results only.
 | Old version to this repo: site | not done | not done |
 | New site with the old server | not done | not done |
 | Going back: site | not done | not done |
-| Old version to this repo: computer | not done | not done |
-| Going back: computer, with `undo` | not done | not done |
-| Going back: computer, with the backup | not done | don't practise on real chats |
+| Old version to this repo: Mac | not done | not done |
+| Old version to this repo: Windows PC | not done | not done |
+| Going back: Mac, with `undo` | not done | not done |
+| Going back: Windows PC, with `undo` | not done | not done |
+| Going back: Mac, with the backup | not done | don't practise on real chats |
+| Going back: Windows PC, with the backup | not done | don't practise on real chats |
 | Database rules: publish, then put back | not done | only if they must change |
 | iPhone, Watch and Mac apps | not done | not done |
 
