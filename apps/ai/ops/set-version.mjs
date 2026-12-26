@@ -18,7 +18,7 @@ const places = [
 ];
 
 const wanted = process.argv[2];
-if (process.argv.length > 3 || (wanted && !/^\d+\.\d+\.\d+$/.test(wanted))) {
+if (process.argv.length > 3 || (wanted !== undefined && !/^\d+\.\d+\.\d+$/.test(wanted))) {
   console.error("usage: node set-version.mjs [X.Y.Z]");
   process.exit(2);
 }

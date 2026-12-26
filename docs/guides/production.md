@@ -266,8 +266,8 @@ Worker's name before each command: it must be the test one.
 1. Make a new backup. On the practice branch, add one harmless database change and update the test computer to
    it. Send a message.
 2. Undo without the backup. The older server must refuse to start. If it starts, stop and find out why.
-3. Stop the server, restore the backup and undo again. Everything from before the backup must be there. The last message is
-   gone, and that is expected.
+3. Stop the server, restore the backup and undo again. Everything from before the backup must be there. The last
+   message is gone, and that is expected.
 
 Never merge the practice branch. Then fill this in, and fix any step above that was wrong:
 
