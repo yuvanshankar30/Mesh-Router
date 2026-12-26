@@ -89,6 +89,8 @@ export const ServerProviderAuth = Schema.Struct({
   endpoint: Schema.optional(TrimmedNonEmptyString),
   /** The instance's routing could not be read, so it may send its requests to a custom endpoint. */
   endpointUnknown: Schema.optional(Schema.Boolean),
+  /** Set only when the sign-in ends soon or has ended; `message` then says what to do. */
+  signInEndsAt: Schema.optional(IsoDateTime),
 });
 export type ServerProviderAuth = typeof ServerProviderAuth.Type;
 

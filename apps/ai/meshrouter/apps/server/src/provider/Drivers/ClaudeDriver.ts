@@ -36,11 +36,13 @@ import { claudeUsageReader } from "./claudeUsage.ts";
 import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
+import { makeSignInEndWatch, parseClaudeAuthStatusEnd, readClaudeSignInEnd } from "../signInEnd.ts";
 import {
   checkClaudeProviderStatus,
   makePendingClaudeProvider,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
+  runClaudeCommand,
   type ClaudeCapabilitiesProbe,
 } from "../ClaudeProvider.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
@@ -320,6 +322,34 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       Effect.map((result) => result.capabilities),
     );
 
+    // macOS keeps the sign-in in the Keychain, so there Claude itself is asked when it ends.
+    const inKeychain = (yield* HostProcess.Platform) === "darwin";
+    const signInEnd = makeSignInEndWatch({
+      rereads: !inKeychain,
+      // The sign-in file is read only with usage access, and a token in the environment replaces it.
+      read: usageAccess.pipe(
+        Effect.flatMap((allowed) =>
+          !allowed || processEnv.CLAUDE_CODE_OAUTH_TOKEN?.trim()
+            ? Effect.undefined
+            : inKeychain
+              ? runClaudeCommand(
+                  effectiveConfig,
+                  ["auth", "status", "--json"],
+                  processEnv,
+                  stateDir,
+                ).pipe(
+                  Effect.timeout("10 seconds"),
+                  Effect.flatMap(({ stdout }) => parseClaudeAuthStatusEnd(stdout)),
+                  Effect.orElseSucceed(() => undefined),
+                )
+              : readClaudeSignInEnd(configDir),
+        ),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      ),
+    });
+
     const checkProvider = catalogService.refreshInBackground.pipe(
       Effect.andThen(
         modelCatalog.pipe(
@@ -351,6 +381,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               : Effect.void,
           ),
           Effect.map(stampIdentity),
+          Effect.flatMap(signInEnd.stamp),
         ),
       ),
       // Disabled checks never reach the probe; failed version checks and interruption stop it early.
@@ -468,16 +499,18 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       ),
     );
     readCurrentSnapshot = snapshot.getSnapshot;
+    const recheck = Cache.invalidateAll(capabilitiesProbeCache).pipe(
+      Effect.andThen(snapshot.refresh),
+      Effect.ignore,
+    );
+    if (effectiveConfig.enabled) yield* signInEnd.watch(recheck).pipe(Effect.forkScoped);
 
     const auth = yield* makeClaudeAuth({
       instanceId,
       credentialKey: continuationGroupKey,
       binaryPath: effectiveConfig.binaryPath,
       environment: yield* makeClaudeEnvironment(effectiveConfig, processEnv),
-      onChanged: Cache.invalidateAll(capabilitiesProbeCache).pipe(
-        Effect.andThen(snapshot.refresh),
-        Effect.ignore,
-      ),
+      onChanged: recheck,
     });
 
     // Same rules as Codex: serialised on the config directory that holds the

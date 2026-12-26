@@ -9,6 +9,7 @@ Click **Set up** next to Codex on the Welcome page, or select Codex in **Setting
 - **Same computer**: OpenAI's sign-in page opens in your browser. Sign in with your ChatGPT account and T3 Code updates.
 - **Another device**: T3 Code shows a code. Open the link, enter the code, and sign in. The first time, turn on device code sign-in in your ChatGPT security settings.
 - **API key**: Choose **Use API key** instead of **Sign in** and paste your key.
+- **Copied login**: A login copied from another computer without its renewal key stops working within days. With [usage access](./usage.md) allowed, T3 Code warns a day before. Sign in on that computer instead.
 - **Your own login**: You can also run `codex login` on the environment's machine. To use a custom binary or `CODEX_HOME`, set **Command** or **Config folder** in a Codex provider's settings. See [provider setup](./install.md#providers).
 
 If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` in the server environment and restart. See [Provider check timeouts](./install.md#provider-check-timeouts).

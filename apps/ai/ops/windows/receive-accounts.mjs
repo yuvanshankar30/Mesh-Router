@@ -40,6 +40,9 @@ const read = (file) => {
     return null;
   }
 };
+/** OpenCode keeps keys and sign-ins in one file. Only keys are sent, so sign-ins stay as they are. */
+const ownSignIns = (auth) =>
+  Object.fromEntries(Object.entries(auth ?? {}).filter(([, value]) => value?.type !== "api"));
 const save = (file, text) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(`${file}.new`, text);
@@ -64,7 +67,9 @@ for (const { to, text, login, merge, base64 } of files) {
       ? Buffer.from(text, "base64")
       : merge === "keys"
         ? JSON.stringify({ ...old, ...JSON.parse(text) }, null, 2)
-        : text,
+        : merge === "signins"
+          ? JSON.stringify({ ...JSON.parse(text), ...ownSignIns(old) }, null, 2)
+          : text,
   );
   console.log(`saved ${to}`);
 }
@@ -110,5 +115,38 @@ if (instances) {
     copyFileSync(SETTINGS, `${SETTINGS}.before-accounts`);
     save(SETTINGS, JSON.stringify(next, null, 2));
     console.log(`registered ${Object.keys(instances).length} accounts`);
+  }
+}
+
+/** When a sign-in ends (ms), and whether this PC can renew it. Never returns or prints a token. */
+function signIn(home, driver) {
+  if (driver === "claudeAgent") {
+    const login = read(path.join(home, ".credentials.json"))?.claudeAiOauth;
+    if (login?.refreshToken) return { renews: true, ends: login.refreshTokenExpiresAt };
+    return login?.accessToken ? { renews: false, ends: login.expiresAt } : null;
+  }
+  const tokens = read(path.join(home, "auth.json"))?.tokens;
+  if (tokens?.refresh_token) return { renews: true };
+  if (!tokens?.access_token) return null;
+  try {
+    const claims = Buffer.from(tokens.access_token.split(".")[1], "base64url").toString();
+    return { renews: false, ends: JSON.parse(claims).exp * 1000 };
+  } catch {
+    return { renews: false };
+  }
+}
+const day = (ms) => new Date(ms).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+for (const { driver, displayName, config } of Object.values(instances ?? {})) {
+  const service = { claudeAgent: "claude", codex: "chatgpt" }[driver];
+  if (!service) continue;
+  const found = signIn(config.homePath, driver);
+  const command = `sign-in.sh pc ${service} ${path.basename(config.homePath)}`;
+  if (found?.renews && !(found.ends <= Date.now())) {
+    const end = found.ends ? `, sign in again before ${day(found.ends)}` : "";
+    console.log(`${displayName}: this PC's own sign-in${end}`);
+  } else if (found?.ends > Date.now()) {
+    console.log(`${displayName}: copied sign-in, STOPS ${day(found.ends)}. To make it last: ${command}`);
+  } else {
+    console.log(`${displayName}: ${found ? "sign-in ENDED" : "NOT signed in"}. Run: ${command}`);
   }
 }

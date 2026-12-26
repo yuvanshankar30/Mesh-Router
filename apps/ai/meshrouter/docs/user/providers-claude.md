@@ -9,6 +9,7 @@ Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
 - Sign-in happens at claude.ai in your browser. T3 Code never asks for your Claude password.
 - **Another device**: claude.ai shows a code after you sign in. Paste it into T3 Code.
 - **Sign-in method**: Choose **Claude subscription** or **Anthropic Console**.
+- **Sign-in end**: Claude ends a subscription sign-in on a fixed date. With [usage access](./usage.md) allowed, T3 Code warns 7 days before. Choose **Sign in** again to renew it.
 - You can still run `claude auth login` yourself, or choose **Do it in a terminal instead**. See [provider setup](./install.md#providers).
 
 ## Multiple accounts and presets

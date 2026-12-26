@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Run on the Mac: gives the Windows PC this Mac's AI accounts for MeshRouter. Prints no secret.
 
-  python3 send-accounts.py            every account's sign-in, its settings and the skills
-  python3 send-accounts.py --logins   sign-ins only (run again when they expire)
+  python3 send-accounts.py            every account's settings, the OpenCode keys and the skills
+  python3 send-accounts.py --logins   stopgap: lends the PC short Claude and ChatGPT sign-ins
   python3 send-accounts.py --dry-run  sends nothing, shows what would go
   python3 send-accounts.py --here     registers the same accounts in this Mac's own runner instead
 
-Claude and ChatGPT: only the short-lived access token goes over, inside SSH. The refresh token
-stays here, because two computers that share one sign each other out. A sign-in made on the PC
-itself is never replaced. Antigravity: the whole Google sign-in, which two computers can share.
-OpenCode: API keys, which do not expire. Skills go to one shared folder, E:\\ai\\skills, that every
+Claude, ChatGPT and Antigravity: the PC signs in by itself, once per account (../sign-in.sh, or the
+account's settings in MeshRouter). The list printed at the end says which ones still need it.
+--logins sends only the short-lived access token, inside SSH, which works for hours (Claude) or days
+(ChatGPT). The refresh token stays here, because two computers that share one sign each other out. A
+sign-in made on the PC itself is never replaced.
+OpenCode: API keys, which do not expire. Its other sign-ins renew themselves, so they stay here. Skills go to one shared folder, E:\\ai\\skills, that every
 agent on the PC reads.
 """
 import base64
@@ -66,7 +68,7 @@ def when(seconds):
 
 def usable(name, expires):
     if expires > time.time() + 300:
-        notes.append(f"{name}: works until {when(expires)}")
+        notes.append(f"{name}: the Mac's short sign-in lasts until {when(expires)}")
         return True
     notes.append(f"{name}: EXPIRED on this Mac, not sent. Use it here once, then run this again")
     return False
@@ -97,7 +99,7 @@ for name, folder, config in claude_accounts():
     about = read(config) or {}
     label = (about.get("oauthAccount") or {}).get("emailAddress", name)
     home = f"claude/{name}"
-    if usable(f"Claude {label}", login["expiresAt"] / 1000):
+    if logins_only and usable(f"Claude {label}", login["expiresAt"] / 1000):
         keep = ("accessToken", "expiresAt", "scopes", "subscriptionType", "rateLimitTier")
         add(f"{home}/.credentials.json", {"claudeAiOauth": {k: login[k] for k in keep if k in login}}, login=True)
     instances["claudeAgent" if name == "default" else f"claude_{name}"] = {
@@ -143,7 +145,7 @@ for name, folder in codex:
     )
     if not works:
         notes.append(f"Codex {label}: SIGNED OUT on this Mac too, so it is hidden. Sign in to it here, then run this again")
-    elif usable(f"Codex {label}", claims["exp"]):
+    elif logins_only and usable(f"Codex {label}", claims["exp"]):
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         add(f"{home}/auth.json", {**auth, "tokens": {**tokens, "refresh_token": ""}, "last_refresh": now}, login=True)
     instances["codex" if name == "default" else f"codex_{name}"] = {
@@ -169,7 +171,9 @@ for name, auth, config in sources:
     if name in SKIP_OPENCODE:
         continue
     for provider, value in (read(auth) or {}).items():
-        if provider == "openrouter" and provider not in keys and not accepts(
+        if value.get("type") != "api":
+            notes.append(f"OpenCode {provider} of '{name}' is a sign-in, not a key: not sent. Sign in to it on the PC")
+        elif provider == "openrouter" and provider not in keys and not accepts(
             "https://openrouter.ai/api/v1/key", {"Authorization": f"Bearer {value.get('key')}"}
         ):
             notes.append(f"OpenRouter key of '{name}' no longer works, skipped")
@@ -181,7 +185,7 @@ for name, auth, config in sources:
         if "localhost" not in json.dumps(value) and "127.0.0.1" not in json.dumps(value):
             providers.setdefault(provider, value)
 if keys:
-    add("opencode/data/opencode/auth.json", keys)
+    add("opencode/data/opencode/auth.json", keys, merge="signins")
     add("opencode/config/opencode/opencode.json", {"$schema": "https://opencode.ai/config.json", "provider": providers})
     notes.append(f"OpenCode: {len(keys)} services ({', '.join(sorted(keys))}); {spare} spare keys for the same services not sent")
     instances["opencode"] = {
@@ -198,6 +202,14 @@ AGY = {
     "google_two": ("owner.two@example.net", HOME / ".agy2/Library/Keychains/login.keychain-db"),
 }
 for name, (email, keychain) in AGY.items():
+    instances[f"antigravity_{name}"] = {
+        "driver": "antigravity", "displayName": email, "enabled": True, "usageAccess": "allowed",
+        "config": {"enabled": True, "authMethod": "oauth-personal", "binaryPath": AGY_EXE},
+    }
+    if not here:
+        # The sign-in holds the renewal key, so it stays on this Mac.
+        notes.append(f"Antigravity {email}: sign in once in its settings in MeshRouter, on the PC")
+        continue
     for item in ("antigravity", "antigravity-unified"):
         found = subprocess.run(
             ["security", "find-generic-password", "-s", "gemini", "-a", item, "-w", *([str(keychain)] if keychain else [])],
@@ -216,13 +228,9 @@ for name, (email, keychain) in AGY.items():
         add(f"{home}/{token}", login, merge="missing")
         if item.endswith("unified"):
             add(f"{home}/{token}-session", "", merge="missing")
-        instances[f"antigravity_{name}"] = {
-            "driver": "antigravity", "displayName": email, "enabled": True, "usageAccess": "allowed",
-            "config": {"enabled": True, "authMethod": "oauth-personal", "binaryPath": AGY_EXE},
-        }
-        notes.append(f"Antigravity {email}: sent, renews itself")
         break
     else:
+        del instances[f"antigravity_{name}"]
         notes.append(f"Antigravity {email}: NOT signed in on this Mac")
 
 skills = {}

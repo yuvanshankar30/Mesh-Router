@@ -63,6 +63,16 @@ describe("compatibility banners", () => {
 
 describe("banner dismissal", () => {
   const { compatibilityAdvisory: _advisory, ...healthy } = provider;
+  it("warns about a working sign-in that ends soon", () => {
+    const ending: ServerProvider = {
+      ...healthy,
+      auth: { ...healthy.auth, signInEndsAt: "2026-09-23T00:00:00Z" },
+      message: "This sign-in ends by 2026-09-23 00:00 UTC.",
+    };
+    expect(getProviderStatusBannerKey(healthy)).toBeNull();
+    expect(getProviderStatusBannerKey(ending)).toContain(ending.message);
+  });
+
   const failing: ServerProvider = {
     ...healthy,
     instanceId: ProviderInstanceId.make("codex-dismissal"),

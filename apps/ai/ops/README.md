@@ -69,5 +69,7 @@ revoke that token.
 - `set-voice-key.py`: saves the Groq key for voice typing (see `../gate/README.md`).
 - `install-iphone.sh`: builds the iPhone app, with the watch app inside, and installs it on the
   connected iPhone. Needs an Apple ID in Xcode. With a free one, run it again every 7 days.
-- `sign-in.sh`: signs a ChatGPT or Claude account in on the PC, or a ChatGPT account for this Mac's
-  runner. You finish it in your browser. Run it alone to see its options.
+- `sign-in.sh`: signs a ChatGPT or Claude account in on the PC or on this Mac. You finish it in your
+  browser. Run it alone to see its options. Each computer keeps its own sign-in: see
+  [AI accounts](windows/README.md#ai-accounts-and-skills) for how long each one lasts and when
+  MeshRouter warns.

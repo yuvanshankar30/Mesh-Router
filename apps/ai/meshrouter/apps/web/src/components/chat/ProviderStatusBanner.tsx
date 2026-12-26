@@ -43,7 +43,7 @@ export function getProviderStatusBannerKey(status: ServerProvider | null): strin
       incompatible.message ?? "",
     ].join("\u0000");
   }
-  if (status.status === "ready") return null;
+  if (status.status === "ready" && status.auth.signInEndsAt === undefined) return null;
   // Antigravity validates credentials at session start; unknown restart auth is not failure.
   if (
     status.driver === "antigravity" &&
@@ -286,8 +286,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
         : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
       : gt`${{ provider: providerName }} provider status`;
   const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
-  const isWarning =
-    incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
+  const isWarning = incompatible?.status !== "broken" && status.status !== "error";
 
   return (
     <>
