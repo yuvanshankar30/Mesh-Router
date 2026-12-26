@@ -14,3 +14,5 @@ reaches each computer's server through a Cloudflare tunnel with no public hostna
 
 Sign-in emails, Firebase values and Cloudflare ids are
 placeholders here. Left out: the older `node/` daemon and its plan, which MeshRouter doesn't use.
+
+To release a new version, or go back to an old one, follow [the production list](../../docs/guides/production.md).
