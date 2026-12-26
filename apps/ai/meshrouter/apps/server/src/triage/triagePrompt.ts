@@ -1,6 +1,6 @@
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 
-/** Keep TRIAGE_PLAYBOOK byte-identical to .github/triage/PLAYBOOK.md after unescaping backticks and backslashes. */
+/** T3 Code's triage playbook. Its original, .github/triage/PLAYBOOK.md, is in the T3 Code repo and not in this one. */
 
 export const TRIAGE_PLAYBOOK = `# T3 Code triage playbook
 
