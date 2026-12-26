@@ -1,4 +1,4 @@
-$root = 'E:\ai'
+$root = 'C:\meshrouter'
 Get-ScheduledTask 'MeshRouter *' -ErrorAction SilentlyContinue | Format-Table TaskName, State -AutoSize
 Get-NetTCPConnection -LocalPort 47820 -State Listen -ErrorAction SilentlyContinue | Format-Table LocalAddress, LocalPort, OwningProcess -AutoSize
 foreach ($name in 'server', 'tunnel') {

@@ -196,7 +196,7 @@ describe("sign-in", () => {
       otherKey: await idToken({}, other.privateKey),
       issuer: await idToken({ iss: "https://securetoken.google.com/other" }),
       audience: await idToken({ aud: "other" }),
-      audienceList: await idToken({ aud: ["meshrouter", "other"] }),
+      audienceList: await idToken({ aud: ["example", "other"] }),
       expired: await idToken({ exp: now - 1 }),
       noExpiry: await idToken({ exp: undefined }),
       noIat: await idToken({ iat: undefined }),
@@ -249,7 +249,7 @@ describe("sign-in", () => {
     ).json()) as Record<string, unknown>;
     expect(info).toMatchObject({
       email: OWNER,
-      firebase: { apiKey: "public-key", authDomain: "example.com", projectId: "meshrouter" },
+      firebase: { apiKey: "public-key", authDomain: "example.com", projectId: "example" },
     });
     expect(Date.parse(info.expiresAt as string) - Date.now()).toBeGreaterThan(23 * 3600_000);
   });
@@ -454,7 +454,7 @@ describe("origin and host", () => {
     for (const host of [
       "https://evil.example",
       "http://evil.example",
-      "https://meshrouter-ai.example.workers.dev",
+      "https://meshrouter-gate.example.workers.dev",
     ]) {
       const response = await get(`${host}/`, { headers: { cookie, accept: "text/html" } });
       expect(response.status).toBe(404);
@@ -664,7 +664,7 @@ describe("signed out", () => {
       expect(html).toContain("Sign in with Google");
       expect(html).not.toContain("PRIVATE");
       expect(html).not.toMatch(/pc|T3 Code/);
-      expect(html).toContain("&quot;projectId&quot;:&quot;meshrouter&quot;");
+      expect(html).toContain("&quot;projectId&quot;:&quot;example&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
       expect(csp).toContain("frame-src https://example.com");
       expect(csp).toContain("script-src 'self' https://apis.google.com;");
