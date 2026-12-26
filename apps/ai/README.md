@@ -8,7 +8,7 @@ reaches each computer's server through a Cloudflare tunnel with no public hostna
 
 | Folder | What is here |
 |---|---|
-| [`meshrouter/`](meshrouter/) | The app: server, web, Mac, iPhone and Watch. Based on T3 Code (see [`SNAPSHOT.md`](meshrouter/SNAPSHOT.md)) |
+| [`meshrouter/`](meshrouter/) | The app: server, web, Mac, iPhone and Watch. Based on T3 Code (see [`SNAPSHOT.md`](meshrouter/SNAPSHOT.md) and [how to bring in updates](../../docs/guides/update-from-t3-code.md)) |
 | [`gate/`](gate/) | The Worker: sign-in and proxy to the computers |
 | [`ops/`](ops/README.md) | Background services and tunnels for a Windows PC and a Mac |
 
