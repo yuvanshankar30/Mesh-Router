@@ -2,6 +2,7 @@
 # Installs (or updates) this Mac's own MeshRouter server as a LaunchAgent, so the Mac can be chosen
 # as a runner whenever it is awake. T3 Code, its data and its port are not touched.
 #   install-runner.sh <folder made by: pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts DIR>
+# meshrouter.sh builds that folder and runs this. The version it replaces is kept in runner/app.old.
 set -eu
 
 label=com.example.meshrouter.server
@@ -20,9 +21,17 @@ chmod 700 "$runner"
 rm -rf "$runner/app.new"
 cp -cR "$source" "$runner/app.new"
 # Its own copy, so an nvm upgrade cannot break it and macOS asks about folders under its own name.
-cp "$node" "$runner/MeshRouter"
+# Moved into place, because macOS can stop a program whose file is overwritten while it runs.
+cp "$node" "$runner/MeshRouter.new"
+[ -n "$("$runner/MeshRouter.new" -v 2>/dev/null)" ] || { rm -rf "$runner/MeshRouter.new" "$runner/app.new"; echo "$node does not work as a copy. Use Node from https://nodejs.org" >&2; exit 1; }
+mv -f "$runner/MeshRouter.new" "$runner/MeshRouter"
 
 launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+# Installing the same version again must not replace the earlier version kept for undo.
+if [ -d "$runner/app" ] && ! cmp -s "$runner/app/meshrouter-version" "$runner/app.new/meshrouter-version"; then
+  rm -rf "$runner/app.old"
+  mv "$runner/app" "$runner/app.old"
+fi
 rm -rf "$runner/app"
 mv "$runner/app.new" "$runner/app"
 RUNNER=$runner PORT=$port AGENT_PATH=$path "$node" -e '

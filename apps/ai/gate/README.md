@@ -67,6 +67,7 @@ Two Worker secrets, one T3 bearer token per computer. There are no defaults: wit
 1. On each computer, issue a session token for the gate with the T3 server's CLI:
    `t3 auth session issue --label gate --ttl <lifetime> --token-only` (the default scopes are the
    standard client ones; narrow them with `--scopes`). When it expires, issue and put a new one.
+   `apps/ai/ops` does steps 1 and 2 with one command: see `renew` in its README.
 2. From `apps/ai/gate`, paste each when asked (never on the command line):
    `pnpm exec wrangler secret put T3_TOKEN_PC` and `pnpm exec wrangler secret put T3_TOKEN_MAC`.
 

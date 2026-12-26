@@ -67,7 +67,7 @@ Use a branch and a pull request for every change.
 | iPhone app | `apps/ai/meshrouter/apps/mobile` | Needs Xcode, and a gate to sign in to |
 | Apple Watch app | `apps/ai/meshrouter/apps/watch` | Built inside the iPhone app |
 | Sign-in and proxy | `apps/ai/gate` | A Cloudflare Worker. Use your own Cloudflare and Firebase projects |
-| Background services | `apps/ai/ops` | Keep the server and its tunnel running on a Mac or a Windows PC |
+| Background services | `apps/ai/ops` | Keep the server and its tunnel running on a Mac or a Windows PC. One command installs or updates them |
 
 The Mac, iPhone and Watch apps point at an example address, `https://meshrouter.example.com`. To use them,
 host your own gate:
