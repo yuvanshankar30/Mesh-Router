@@ -1,0 +1,148 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
+import { convertV4MiniflareOptions, Miniflare, Response as MiniResponse } from "miniflare";
+import { buildAssets } from "../scripts/build-assets.mjs";
+
+export const ORIGIN = "https://meshrouter.example.com";
+export const OWNER = "owner@kite.example";
+export const INLINE = "document.documentElement.dataset.boot = '1';";
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+export async function bundle(entry: string): Promise<string> {
+  const result = await build({
+    entryPoints: [path.join(root, entry)],
+    bundle: true,
+    write: false,
+    format: "esm",
+    target: "es2023",
+    conditions: ["workerd", "worker", "browser"],
+    external: ["cloudflare:workers"],
+    logLevel: "warning",
+  });
+  return result.outputFiles[0]?.text ?? "";
+}
+
+export async function fixtureAssets() {
+  const dir = await mkdtemp(path.join(tmpdir(), "gate-test-"));
+  const app = path.join(dir, "app");
+  await mkdir(path.join(app, "assets"), { recursive: true });
+  await writeFile(
+    path.join(app, "index.html"),
+    `<!doctype html><link rel="manifest" href="/manifest.webmanifest" /><!-- <script>no</script> --><script>${INLINE}</script><script type="module" src="/assets/app-abc.js"></script><p>PRIVATE-APP</p>`,
+  );
+  await writeFile(path.join(app, "assets/app-abc.js"), "console.log('PRIVATE-APP')");
+  await writeFile(path.join(app, "assets/app-abc.js.map"), "{}");
+  await writeFile(path.join(app, "assets/inter-latin-wght-normal-x.woff2"), "font");
+  await writeFile(path.join(app, "manifest.webmanifest"), "{}");
+  await writeFile(path.join(app, "epub-preview.html"), "<p>epub</p>");
+  const out = path.join(dir, "out");
+  await buildAssets({ appDist: app, out });
+  return { dir, app, out };
+}
+
+const keys = await generateKeyPair("RS256", { extractable: true });
+const jwk = { ...(await exportJWK(keys.publicKey)), kid: "test", alg: "RS256", use: "sig" };
+export const publicJwk = jwk;
+
+export function claims(overrides: JWTPayload & Record<string, unknown> = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    iss: "https://securetoken.google.com/meshrouter",
+    aud: "meshrouter",
+    sub: "user-1",
+    iat: now,
+    exp: now + 3600,
+    auth_time: now,
+    email: OWNER,
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
+    ...overrides,
+  };
+}
+
+export const idToken = (overrides: Record<string, unknown> = {}, key = keys.privateKey) =>
+  new SignJWT(claims(overrides)).setProtectedHeader({ alg: "RS256", kid: "test" }).sign(key);
+
+export const heard: { key: string | null; cookie: string | null; form: Record<string, string> }[] =
+  [];
+
+/** A stand-in Groq. The "audio" says how it should answer. */
+async function groq(request: Request) {
+  const form = await request.formData();
+  const file = form.get("file") as File;
+  const said = await file.text();
+  heard.push({
+    key: request.headers.get("authorization"),
+    cookie: request.headers.get("cookie"),
+    form: {
+      name: file.name,
+      model: String(form.get("model")),
+      format: String(form.get("response_format")),
+    },
+  });
+  if (/^\d+$/.test(said)) return new MiniResponse("secret detail", { status: Number(said) });
+  const segments =
+    said === "silence"
+      ? [{ text: " Thank you.", no_speech_prob: 0.9, avg_logprob: -1.2 }]
+      : [{ text: ` ${said}`, no_speech_prob: 0.01, avg_logprob: -0.1 }];
+  return MiniResponse.json({ text: said, segments });
+}
+
+export interface Options {
+  bindings?: Record<string, string>;
+  durable?: boolean;
+  assetsDir: string;
+}
+
+export async function startGate({ assetsDir, bindings, durable = true }: Options) {
+  const flags = ["no_websocket_standard_binary_type"];
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      workers: [
+        {
+          name: "gate",
+          modules: true,
+          script: await bundle("test/worker.ts"),
+          compatibilityDate: "2026-12-01",
+          compatibilityFlags: flags,
+          durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},
+          bindings: bindings ?? {
+            FIREBASE_API_KEY: "public-key",
+            FIREBASE_AUTH_DOMAIN: "example.com",
+            T3_TOKEN_PC: "token-pc",
+            GROQ_API_KEY: "groq-key",
+          },
+          // mac has a service but no token, so it is offline.
+          serviceBindings: { COMPUTER_PC: "computer", COMPUTER_MAC: "computer" },
+          assets: {
+            directory: assetsDir,
+            binding: "ASSETS",
+            run_worker_first: true,
+            routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
+            assetConfig: { html_handling: "none", not_found_handling: "none" },
+          },
+          outboundService: async (request) => {
+            if (request.url.startsWith("https://www.googleapis.com/service_accounts/v1/jwk/"))
+              return MiniResponse.json({ keys: [jwk] });
+            if (request.url === "https://api.groq.com/openai/v1/audio/transcriptions")
+              return groq(request as unknown as Request);
+            return new MiniResponse("no network", { status: 500 });
+          },
+        },
+        {
+          name: "computer",
+          modules: true,
+          script: await readFile(path.join(root, "test/computer.js"), "utf8"),
+          compatibilityDate: "2026-12-01",
+          compatibilityFlags: flags,
+        },
+      ],
+    }),
+  );
+  await mf.ready;
+  return mf;
+}

@@ -1,0 +1,43 @@
+# Registers the MeshRouter background tasks. Run as administrator. Safe to run again.
+$ErrorActionPreference = 'Stop'
+$root = 'E:\ai'
+# Over SSH, USERDOMAIN is not the computer name, so ask Windows who this is.
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+icacls $root /inheritance:r /grant:r "${me}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not limit the folder permissions' }
+foreach ($path in "$root\node\node.exe", "$root\bin\cloudflared.exe", "$root\app\src\apps\server\dist\bin.mjs") {
+  if (-not (Test-Path $path)) { throw "Missing $path" }
+}
+# This account's command prompt has an AutoRun entry that opens WSL. npm's own launchers start a
+# second prompt, which then waits forever, so this private Node gets launchers that do not.
+foreach ($tool in 'npm', 'npx') {
+  Set-Content "$root\node\$tool.cmd" "@`"%~dp0node.exe`" `"%~dp0node_modules\npm\bin\$tool-cli.js`" %*"
+}
+New-Item -ItemType Directory -Force "$root\secrets", "$root\logs", "$root\projects" | Out-Null
+Copy-Item "$PSScriptRoot\supervise.ps1" "$root\bin\supervise.ps1" -Force
+$tools = foreach ($tool in 'claude', 'git', 'gh') {
+  $found = Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($found) { Split-Path $found.Source } else { Write-Warning "$tool was not found" }
+}
+# MeshRouter's own Claude Code comes first, so the copy other programs use stays as it is.
+$own = "$root\claude\node_modules\@anthropic-ai\claude-code\bin"
+if (Test-Path "$own\claude.exe") { $tools = @($own) + $tools }
+Set-Content "$root\bin\tool-path.txt" (($tools | Select-Object -Unique) -join ';')
+
+function Register-MeshRouterTask([string]$TaskName, [string]$Name) {
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory "$root\projects" `
+    -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$root\bin\supervise.ps1`" -Name $Name"
+  # The repeating trigger starts the task again if its supervisor is ever killed.
+  $boot = New-ScheduledTaskTrigger -AtStartup
+  $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)
+  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+    -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 5 -Hidden
+  $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
+  if (Get-ScheduledTask $TaskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask $TaskName }
+  Register-ScheduledTask $TaskName -Action $action -Trigger $boot, $repeat -Settings $settings -Principal $principal -Force | Out-Null
+  Start-ScheduledTask $TaskName
+  "$TaskName registered and started"
+}
+Register-MeshRouterTask 'MeshRouter Server' 'server'
+if (Test-Path "$root\secrets\tunnel-token") { Register-MeshRouterTask 'MeshRouter Tunnel' 'tunnel' }
+else { 'No tunnel token yet: the tunnel task was not registered' }

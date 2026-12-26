@@ -1,0 +1,230 @@
+// Removes thread content and computer data from this browser when the gate session ends.
+// Anything not listed here as a view preference goes, so a new store is cleared by default.
+
+const KEPT_LOCAL_KEYS = new Set([
+  "t3code:theme",
+  "t3code:theme-appearance-mode",
+  "t3code:theme-follow-system",
+  "t3code:theme-halves:v1",
+  "t3code:themes:v1",
+  "t3code:typography-advanced",
+  "chat_thread_sidebar_open",
+  "chat_thread_sidebar_width",
+  "t3code:preview-panel-width",
+  "t3code:pull-request-panel-width",
+  "t3code:issue-panel-width",
+  "t3code:diff-file-tree-width",
+  "t3code.diffFileTreeOpen",
+  "t3code.pullRequestFileTreeOpen",
+  "t3code.fileExplorerOpen",
+  "t3code.renderMarkdown",
+  "t3code.renderMarkdownInDialog",
+  "t3code.renderMermaid",
+  "t3code.renderTable",
+  "t3code.renderBrowserFile",
+  "t3code.diffHideTestFiles",
+  "t3code.resizeImageAttachments",
+  "t3code:sidebar:settled-expanded",
+  "t3code:sidebar:snoozed-expanded",
+  "t3code:sidebar:working-expanded",
+  // A count of Firestore writes, no content.
+  "meshrouter.savedSessions.writes",
+]);
+
+// Client settings share one blob with per-project and custom-text entries, so only these survive.
+const CLIENT_SETTINGS_KEY = "t3code:client-settings:v1";
+const KEPT_SETTINGS = [
+  "appearanceContrast",
+  "chatWidth",
+  "diffColorScheme",
+  "diffLayout",
+  "fontFamilyCode",
+  "fontFamilyComposer",
+  "fontFamilySans",
+  "fontFamilyTerminal",
+  "fontSizeCode",
+  "fontSizeInterface",
+  "fontSizePrompt",
+  "fontSizeTerminal",
+  "fontSmoothing",
+  "glassOpacity",
+  "language",
+  "onboardingCompletedAt",
+  "panelAnimationDurationMs",
+  "sendShortcut",
+  "telemetryTier",
+  "telemetryTierUpdatedAt",
+  "timestampFormat",
+  "wordWrap",
+];
+
+const KEPT_SESSION_KEYS = new Set(["meshrouter:signed-out-reload"]);
+const FIREBASE_AUTH_DATABASE = "firebaseLocalStorageDb";
+// Only for browsers that cannot list their databases.
+const KNOWN_DATABASES = [
+  "t3code:connection-runtime",
+  "t3code:browser-history:v1",
+  "t3code:project-favicons",
+  "t3code:voice-recordings",
+  "t3code:thread-triage-outbox",
+  "t3code:cloud-auth",
+  FIREBASE_AUTH_DATABASE,
+];
+const DATABASE_TIMEOUT_MS = 600;
+const WIPE_TIMEOUT_MS = 1_200;
+
+export function within(work: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    work.then(done, done);
+  });
+}
+
+function settingsToKeep(raw: string): string | null {
+  try {
+    const settings = JSON.parse(raw) as Record<string, unknown>;
+    return JSON.stringify(
+      Object.fromEntries(
+        KEPT_SETTINGS.flatMap((key) => (key in settings ? [[key, settings[key]]] : [])),
+      ),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stops the app from writing back what is about to be removed: pending debounced saves, open
+ * database connections and the flush-on-unload handlers. Only a reload undoes this.
+ */
+function stopWrites() {
+  const prototype = globalThis.Storage?.prototype;
+  const storage = prototype && { set: prototype.setItem, remove: prototype.removeItem };
+  if (prototype) prototype.setItem = prototype.removeItem = prototype.clear = () => {};
+
+  const factory = window.indexedDB;
+  const open = factory?.open.bind(factory);
+  const transaction = globalThis.IDBDatabase?.prototype.transaction;
+  const refuse = () => {
+    throw new Error("Signed out.");
+  };
+  if (factory) factory.open = refuse;
+  if (globalThis.IDBDatabase) globalThis.IDBDatabase.prototype.transaction = refuse;
+  if (globalThis.CacheStorage) {
+    globalThis.CacheStorage.prototype.open = () => Promise.reject(new Error("Signed out."));
+  }
+  // Capture runs first at the target, so no flush or "unsaved changes" prompt runs.
+  window.addEventListener?.("beforeunload", (event) => event.stopImmediatePropagation(), true);
+  return { storage, open, transaction };
+}
+
+type Originals = ReturnType<typeof stopWrites>;
+
+function clearStorage(
+  name: "localStorage" | "sessionStorage",
+  keep: { has(key: string): boolean },
+  originals: Originals,
+): void {
+  try {
+    const storage = window[name];
+    const set = originals.storage?.set ?? storage.setItem;
+    const remove = originals.storage?.remove ?? storage.removeItem;
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+    for (const key of keys) {
+      if (key === null || keep.has(key)) continue;
+      const kept = key === CLIENT_SETTINGS_KEY ? settingsToKeep(storage.getItem(key) ?? "") : null;
+      if (kept === null) remove.call(storage, key);
+      else set.call(storage, key, kept);
+    }
+  } catch {
+    // Storage can be blocked, and then holds nothing.
+  }
+}
+
+/** Empties every store first: a delete stays blocked while another tab holds the database. */
+function removeDatabase(name: string, originals: Originals): Promise<void> {
+  const remove = () =>
+    new Promise<void>((resolve) => {
+      const request = window.indexedDB.deleteDatabase(name);
+      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    });
+  const empty = new Promise<void>((resolve) => {
+    const request = originals.open!(name);
+    request.onerror = request.onblocked = () => resolve();
+    request.onsuccess = () => {
+      const database = request.result;
+      const stores = Array.from(database.objectStoreNames);
+      const close = () => {
+        database.close();
+        resolve();
+      };
+      if (stores.length === 0) return close();
+      try {
+        const write = originals.transaction!.call(database, stores, "readwrite");
+        for (const store of stores) write.objectStore(store).clear();
+        write.oncomplete = write.onerror = write.onabort = close;
+      } catch {
+        close();
+      }
+    };
+  });
+  return within(empty, DATABASE_TIMEOUT_MS).then(() => within(remove(), DATABASE_TIMEOUT_MS));
+}
+
+async function removeDatabases(keepSignIn: boolean, originals: Originals): Promise<void> {
+  if (!window.indexedDB) return;
+  const names = window.indexedDB.databases
+    ? (await window.indexedDB.databases()).flatMap(({ name }) => (name ? [name] : []))
+    : KNOWN_DATABASES;
+  await Promise.all(
+    names
+      .filter((name) => !(keepSignIn && name === FIREBASE_AUTH_DATABASE))
+      .map((name) => removeDatabase(name, originals)),
+  );
+}
+
+async function removeCaches(): Promise<void> {
+  if (!window.caches) return;
+  await Promise.all((await window.caches.keys()).map((name) => window.caches.delete(name)));
+}
+
+/**
+ * Clears this browser's copy of threads and computers, within a time limit. The caller must
+ * reload afterwards. `keepSignIn` leaves the Firebase user, for a session that only expired.
+ */
+export function wipeBrowserData({ keepSignIn }: { keepSignIn: boolean }): Promise<void> {
+  const originals = stopWrites();
+  clearStorage("localStorage", KEPT_LOCAL_KEYS, originals);
+  clearStorage("sessionStorage", KEPT_SESSION_KEYS, originals);
+  return within(
+    Promise.allSettled([removeDatabases(keepSignIn, originals), removeCaches()]),
+    WIPE_TIMEOUT_MS,
+  );
+}
+
+/**
+ * For the sign-in page, which the gate serves only without a session: clears what a session that
+ * ended with no tab open left behind. Firebase's own keys stay, a sign-in may be under way.
+ */
+export function wipeLeftovers(): Promise<void> {
+  const factory = window.indexedDB;
+  const { setItem: set, removeItem: remove } = globalThis.Storage.prototype;
+  const originals: Originals = {
+    storage: { set, remove },
+    open: factory?.open.bind(factory),
+    transaction: globalThis.IDBDatabase?.prototype.transaction,
+  };
+  const keeping = (keys: ReadonlySet<string>) => ({
+    has: (key: string) => keys.has(key) || key.startsWith("firebase:"),
+  });
+  clearStorage("localStorage", keeping(KEPT_LOCAL_KEYS), originals);
+  clearStorage("sessionStorage", keeping(KEPT_SESSION_KEYS), originals);
+  return within(
+    Promise.allSettled([removeDatabases(true, originals), removeCaches()]),
+    WIPE_TIMEOUT_MS,
+  );
+}

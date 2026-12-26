@@ -1,0 +1,28 @@
+# Removes the MeshRouter background tasks. Never deletes your work: E:\ai\projects, E:\ai\worktrees, or
+# projects, scratch, workflows and worktrees in E:\ai\t3.
+param([switch]$RemoveFiles, [switch]$RemoveData)
+$root = 'E:\ai'
+foreach ($task in 'MeshRouter Server', 'MeshRouter Tunnel') {
+  if (Get-ScheduledTask $task -ErrorAction SilentlyContinue) {
+    Stop-ScheduledTask $task
+    Unregister-ScheduledTask $task -Confirm:$false
+    "$task removed"
+  }
+}
+# Ending a task can leave its children: stop only programs that run from E:\ai's own node and cloudflared.
+Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in "$root\node\node.exe", "$root\bin\cloudflared.exe" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# rd removes a junction itself; Remove-Item in Windows PowerShell can follow it into other folders.
+function Remove-Folder([string]$Path) {
+  if (-not (Test-Path -LiteralPath $Path)) { return }
+  # cmd would run part of a name with these characters as a command.
+  if ($Path -match '[&|<>^%()!,;=]') { Write-Warning "Not removed, unusual name: $Path"; return }
+  & "$env:SystemRoot\System32\cmd.exe" /d /c rd /s /q "$Path"
+}
+if ($RemoveFiles) { foreach ($dir in 'app', 'claude', 'node', 'bin', 'dl', 'logs', 'secrets', 'accounts', 'tools') { Remove-Folder "$root\$dir" } }
+if ($RemoveData) {
+  # T3 keeps new projects, threads without a project, workflows and worktrees here, so they stay.
+  Get-ChildItem "$root\t3" -Force -ErrorAction SilentlyContinue | Where-Object Name -notin 'projects', 'scratch', 'workflows', 'worktrees' | ForEach-Object {
+    if ($_.PSIsContainer) { Remove-Folder $_.FullName } else { Remove-Item -LiteralPath $_.FullName -Force }
+  }
+}

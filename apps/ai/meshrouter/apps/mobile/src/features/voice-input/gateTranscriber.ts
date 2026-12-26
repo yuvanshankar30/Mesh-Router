@@ -1,0 +1,37 @@
+import { translatableMessage } from "@t3tools/client-runtime/errors";
+import {
+  throwIfVoiceTranscriptionAborted,
+  transcribeWithGate,
+  VoiceTranscriptionError,
+  type VoiceTranscriber,
+} from "@t3tools/client-runtime/voice-input";
+import { File } from "expo-file-system";
+import { msg } from "gt-react-native";
+
+import { GATE_ORIGIN, gateFetch } from "../../gate/session";
+
+/** Sends the recorder's M4A file as it is to the gate, which has Groq transcribe it. */
+export const gateTranscriber: VoiceTranscriber = {
+  async prepare({ signal }) {
+    throwIfVoiceTranscriptionAborted(signal);
+    return {
+      locale: "auto",
+      async transcribe(uri, { signal }) {
+        throwIfVoiceTranscriptionAborted(signal);
+        const audio = await new File(uri).bytes();
+        if (!audio.length)
+          throw new VoiceTranscriptionError({
+            code: "transcription-failed",
+            ...translatableMessage(msg("This recording couldn’t be read. Try recording again.")),
+          });
+        return transcribeWithGate({
+          fetch: gateFetch,
+          origin: GATE_ORIGIN,
+          audio,
+          contentType: "audio/mp4",
+          signal,
+        });
+      },
+    };
+  },
+};

@@ -1,0 +1,334 @@
+import { COMPUTERS, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { gateClass, sha256 } from "./gate.ts";
+import { appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
+import { computer, proxy, requestHeaders, target } from "./proxy.ts";
+import { transcribe } from "./voice.ts";
+import type { WatchInput } from "./watch.ts";
+
+const SIGN_IN_FILES = new Set(["/signin/signin.js", "/signin/signin.css", "/signin/inter.woff2"]);
+const MAX_BODY = 8192;
+const WATCH_SEND = "/gate/watch/send";
+/** A prompt spoken on the watch for its full five minutes, in any script. */
+const MAX_PROMPT = 65_536;
+/** The phone app opens this page in the system's sign-in sheet, also while a browser is signed in. */
+const APP_SIGN_IN = "/signin/app";
+/** 32 random bytes as base64url: session tokens, app codes, and the app's secret and its hash. */
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+const signedOut = () => json(401, { error: "signed_out" });
+const limited = () => json(429, { error: "rate_limited" });
+const notFound = () => json(404, { error: "not_found" });
+const refused = () => json(403, { error: "refused" });
+
+export function createGate<E extends Env>(config: GateConfig<E>) {
+  const Gate = gateClass(config);
+  type Stub = DurableObjectStub & InstanceType<typeof Gate>;
+  let scriptHashes: Promise<string[]> | undefined;
+
+  const cookie = (value: string, maxAge: number) =>
+    `${config.cookie.name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${config.cookie.secure ? "; Secure" : ""}`;
+
+  function readToken(request: Request): string | null {
+    for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+      const [name, value] = part.trim().split("=", 2);
+      if (name === config.cookie.name) return value && TOKEN.test(value) ? value : null;
+    }
+    return null;
+  }
+
+  /** The named strings of a small JSON body, or null if any is missing. Other fields stay unchecked. */
+  async function readBody<K extends string>(
+    request: Request,
+    ...names: K[]
+  ): Promise<Record<K, string> | null> {
+    if (!request.body) return null;
+    const max = new URL(request.url).pathname === WATCH_SEND ? MAX_PROMPT : MAX_BODY;
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel();
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    try {
+      const body = JSON.parse(text) as Record<string, unknown> | null;
+      return names.every((name) => typeof body?.[name] === "string")
+        ? (body as Record<K, string>)
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const asset = (env: E, request: Request, path: string) => {
+    const headers = new Headers();
+    for (const name of ["if-none-match", "range"]) {
+      const value = request.headers.get(name);
+      if (value !== null) headers.set(name, value);
+    }
+    return env.ASSETS.fetch(
+      new Request(new URL(path, request.url), { method: request.method, headers }),
+    );
+  };
+
+  async function signInPage(env: E, request: Request): Promise<Response> {
+    const { FIREBASE_API_KEY: apiKey, FIREBASE_AUTH_DOMAIN: authDomain } = env;
+    if (!apiKey || !authDomain) throw new Error("Firebase web config is missing");
+    const extra = config.extra?.(env);
+    const settings = JSON.stringify({
+      apiKey,
+      authDomain,
+      projectId: config.projectId,
+      ...(env.FIREBASE_APP_ID ? { appId: env.FIREBASE_APP_ID } : {}),
+      ...extra?.page,
+    });
+    const page = await env.ASSETS.fetch(new URL("/signin/index.html", request.url));
+    if (!page.ok) throw new Error("The sign-in page is missing");
+    const escaped = settings
+      .replaceAll("&", "&amp;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("<", "&lt;");
+    const headers = secure(new Headers({ "content-type": "text/html; charset=utf-8" }), {
+      csp: signInCsp(authDomain, extra?.connect),
+    });
+    const html = (await page.text()).replace("{{CONFIG}}", () => escaped);
+    return new Response(request.method === "HEAD" ? null : html, { headers });
+  }
+
+  async function hashes(env: E, request: Request): Promise<string[]> {
+    scriptHashes ??= env.ASSETS.fetch(new URL("/_gate/csp.json", request.url)).then(
+      async (response) => {
+        if (!response.ok) throw new Error("The script hashes are missing");
+        return ((await response.json()) as { scripts: string[] }).scripts;
+      },
+    );
+    try {
+      return await scriptHashes;
+    } catch (error) {
+      scriptHashes = undefined;
+      throw error;
+    }
+  }
+
+  function withHeaders(response: Response, csp: string, path: string): Response {
+    const headers = new Headers(response.headers);
+    // The one document the app itself frames.
+    const framed = path === "/epub-preview.html";
+    const hashed = path.startsWith("/assets/") && (response.ok || response.status === 304);
+    secure(headers, {
+      csp: framed ? csp.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : csp,
+      frame: framed ? "SAMEORIGIN" : "DENY",
+      cache: hashed ? "private, max-age=31536000, immutable" : "no-store",
+    });
+    return new Response(response.body, { status: response.status, headers });
+  }
+
+  async function appFile(env: E, request: Request, path: string, origin: string) {
+    if (path === "/_gate" || path.startsWith("/_gate/")) return notFound();
+    const csp = appCsp(origin, await hashes(env, request), config.extra?.(env).connect);
+    let file = path === "/" ? "/index.html" : path;
+    let response = await asset(env, request, file);
+    if (response.status === 404 && isPage(request) && !path.startsWith("/assets/")) {
+      file = "/index.html";
+      response = await asset(env, request, file);
+    }
+    if (response.status === 404) return notFound();
+    return withHeaders(response, csp, file);
+  }
+
+  function isPage(request: Request): boolean {
+    return (
+      request.headers.get("sec-fetch-dest") === "document" ||
+      (request.headers.get("accept") ?? "").includes("text/html")
+    );
+  }
+
+  async function computers(env: E): Promise<Response> {
+    const list = await Promise.all(
+      COMPUTERS.map(async (id) => {
+        const upstream = computer(config, env, id);
+        let online = false;
+        if (upstream) {
+          try {
+            const response = await upstream.send("/.well-known/t3/environment", {
+              headers: requestHeaders(new Headers(), upstream.token),
+              redirect: "manual",
+              signal: AbortSignal.timeout(3000),
+            });
+            online = response.ok;
+            await response.body?.cancel();
+          } catch {
+            online = false;
+          }
+        }
+        return { id, label: id, online };
+      }),
+    );
+    return json(200, { computers: list });
+  }
+
+  /** http://meshrouter.example.com/x typed into a browser goes to https. Anything else stays refused. */
+  function secureAddress(request: Request, url: URL): Response | null {
+    if (!config.upgradeHttp || url.protocol !== "http:") return null;
+    if (request.method !== "GET" && request.method !== "HEAD") return null;
+    const next = new URL(url);
+    next.protocol = "https:";
+    return config.origin(next) ? empty(308, { location: next.href }) : null;
+  }
+
+  async function route(request: Request, env: E): Promise<Response> {
+    const url = new URL(request.url);
+    const origin = config.origin(url);
+    if (!origin) return secureAddress(request, url) ?? notFound();
+    const path = url.pathname;
+    const { method } = request;
+    const read = method === "GET" || method === "HEAD";
+    const upgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
+    const isGate = path === "/gate" || path.startsWith("/gate/");
+    const isEnv = path === "/env" || path.startsWith("/env/");
+
+    if ((upgrade || !read) && request.headers.get("origin") !== origin)
+      return path === "/gate/signin" || path.startsWith("/gate/app/")
+        ? refused()
+        : json(403, { error: "forbidden" });
+    const site = request.headers.get("sec-fetch-site");
+    const typed = site === "none" && request.headers.get("sec-fetch-mode") === "navigate";
+    if ((isGate || isEnv) && site !== null && site !== "same-origin" && !typed)
+      return json(403, { error: "forbidden" });
+
+    const stub = env.GATE.get(env.GATE.idFromName("gate")) as Stub;
+    const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+    const token = readToken(request);
+    const hash = token ? await sha256(token) : null;
+
+    if (path === "/gate/signin" && method === "POST") {
+      if (!(await stub.signInAllowed(ip))) return limited();
+      const body = await readBody(request, "idToken");
+      const email = body ? await config.verify(body.idToken) : null;
+      if (!email) return refused();
+      const fresh = await stub.create(email, hash);
+      if (!fresh) return refused();
+      return empty(204, { "set-cookie": cookie(fresh, LIMITS.sessionMs / 1000) });
+    }
+
+    // The phone app's sign-in: the page trades a Google sign-in for a one-time code, and the app
+    // trades the code, with the secret only it holds, for the same session a browser gets.
+    if (path === "/gate/app/code" && method === "POST") {
+      if (!(await stub.signInAllowed(ip))) return limited();
+      const body = await readBody(request, "idToken", "challenge");
+      if (!body || !TOKEN.test(body.challenge)) return refused();
+      const email = await config.verify(body.idToken);
+      if (!email) return refused();
+      return json(200, { code: await stub.createAppCode(email, body.challenge) });
+    }
+    if (path === "/gate/app/session" && method === "POST") {
+      if (!(await stub.signInAllowed(ip))) return limited();
+      const body = await readBody(request, "code", "verifier");
+      if (!body || !TOKEN.test(body.code) || !TOKEN.test(body.verifier)) return refused();
+      const owner = await stub.redeemAppCode(body.code, body.verifier);
+      if (!owner) return refused();
+      const fresh = await stub.create(owner.email, hash, owner.parent);
+      if (!fresh) return refused();
+      return empty(204, { "set-cookie": cookie(fresh, LIMITS.sessionMs / 1000) });
+    }
+
+    const active = path === "/gate/active" && method === "POST";
+    const session = await stub.use(hash, ip, isGate || isEnv, active);
+    if (session.state === "limited") return limited();
+
+    if (path === "/gate/signout" && method === "POST") {
+      if (hash && session.state === "ok") await stub.end(hash);
+      return empty(204, { "set-cookie": cookie("", 0) });
+    }
+
+    if (path === APP_SIGN_IN && read && !upgrade) return signInPage(env, request);
+
+    if (session.state !== "ok") {
+      if (!read || upgrade || isGate || isEnv) return signedOut();
+      if (SIGN_IN_FILES.has(path))
+        return withHeaders(await asset(env, request, path), NO_CONTENT_CSP, path);
+      return path === "/" || isPage(request) ? signInPage(env, request) : signedOut();
+    }
+
+    if (isGate) {
+      if (path === "/gate/session" && method === "GET") {
+        return json(200, {
+          email: session.email,
+          firebase: {
+            apiKey: env.FIREBASE_API_KEY,
+            authDomain: env.FIREBASE_AUTH_DOMAIN,
+            projectId: config.projectId,
+            ...(env.FIREBASE_APP_ID ? { appId: env.FIREBASE_APP_ID } : {}),
+          },
+          expiresAt: new Date(session.expiresAt).toISOString(),
+        });
+      }
+      if (active) return empty(204);
+      if (path === "/gate/computers" && method === "GET") return computers(env);
+      // The phone, signed in, vouches for its own watch: same exchange, no second Google sign-in.
+      if (path === "/gate/app/watch" && method === "POST" && hash) {
+        if (!(await stub.signInAllowed(ip))) return limited();
+        const body = await readBody(request, "challenge");
+        if (!body || !TOKEN.test(body.challenge)) return refused();
+        return json(200, { code: await stub.createAppCode(session.email, body.challenge, hash) });
+      }
+      if (path === "/gate/transcribe" && method === "POST") {
+        if (!env.GROQ_API_KEY) return json(503, { error: "voice_unavailable" });
+        if (!(await stub.voiceAllowed())) return json(429, { error: "slow_down" });
+        return transcribe(request, env.GROQ_API_KEY);
+      }
+      if (path.startsWith("/gate/watch/") && hash) {
+        const input: WatchInput | null = read
+          ? Object.fromEntries(url.searchParams)
+          : await readBody(request, "computer");
+        if (!input) return json(400, { error: "bad_request" });
+        const action = `${read ? "GET" : method} ${path.slice("/gate/watch/".length)}`;
+        const reply = await stub.watch(hash, action, input);
+        return json(reply.status, reply.body);
+      }
+      if (path === "/gate/signout-all" && method === "POST") {
+        await stub.endAll();
+        return empty(204, { "set-cookie": cookie("", 0) });
+      }
+      return notFound();
+    }
+
+    if (isEnv) {
+      const to = target(path, url.search);
+      if (!to.ok) return json(to.status, { error: to.error });
+      if (!upgrade) return proxy(config, env, request, to);
+      if (method !== "GET" || !hash) return json(400, { error: "bad_request" });
+      // The object replaces these; only what it needs to reach the computer goes in.
+      const headers = new Headers(request.headers);
+      headers.delete("cookie");
+      headers.set("x-gate-session", hash);
+      return stub.fetch(`https://gate.internal/${to.id}${to.path}`, { headers });
+    }
+
+    if (!read || upgrade) return json(405, { error: "method_not_allowed" });
+    if (SIGN_IN_FILES.has(path))
+      return withHeaders(await asset(env, request, path), NO_CONTENT_CSP, path);
+    return appFile(env, request, path, origin);
+  }
+
+  const handler = {
+    async fetch(request: Request, env: E): Promise<Response> {
+      try {
+        return await route(request, env);
+      } catch (error) {
+        // Name only: a message can carry request details.
+        console.error("gate_error", error instanceof Error ? error.name : "unknown");
+        return json(503, { error: "unavailable" });
+      }
+    },
+  };
+
+  return { Gate, handler };
+}
