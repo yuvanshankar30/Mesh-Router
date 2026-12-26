@@ -8,6 +8,15 @@ covers the others.
 Goal: each person has their own account, computers and chats, nobody can reach another person's, and removing
 someone ends their access. "The host" is whoever runs the copy and owns its Cloudflare account.
 
+## Needed from you
+
+- **Yuvan:** the four answers in #36. This page recommends: invited people, each with their own computers and their own
+  AI accounts, and the host pays for hosting and voice.
+- **Yuvan or Raymond:** approve this page, and say yes or no to three choices:
+  1. [No invite links](#people-and-computers): the host adds each person by hand.
+  2. [The saved chat list moves](#what-is-stored) from Firestore into the gate.
+  3. People are told before they join that the host could use their computer.
+
 ## The rule everything rests on
 
 **One computer in the settings = one account on that machine = one owner.**
@@ -54,6 +63,10 @@ them**. Someone who doesn't want that should [run their own copy](meshrouter-set
 2. The host deletes their computers' Worker secrets, private links and tunnels.
 3. The person ends the gate's session on their computer. Their chats and files stay there and stay theirs.
 
+These steps are enough only when the computer belongs to the person who leaves. On someone else's machine their server
+keeps running, and so do the [doors beside the gate](#where-ownership-is-checked). [Sharing a machine](#sharing-a-machine)
+has the extra steps.
+
 Going back to an older version must use today's settings. A plain Cloudflare rollback also brings back the old list,
 and with it the person who was removed.
 
@@ -63,10 +76,11 @@ and with it the person who was removed.
 |---|---|---|
 | Settings file and Worker | Person ids, emails, computer names | Deleted by the host |
 | Worker secrets | One token per computer, the voice key | Their computers' tokens deleted |
-| Gate storage | Hashed sessions and one-time codes, with email and times; request counts | Deleted the first time the gate starts with the new settings |
-| Saved chat list (now in Firestore) | Title, status, AI service, account name, computer, times | Their rows deleted |
+| Gate storage: sign-ins | Hashed sessions and one-time codes, with email and times | Deleted the first time the gate starts with the new settings |
+| Gate storage: request counts | Counts per minute, some under the visitor's IP address | Nothing to do: a count over a minute old is deleted the next time the gate counts a request |
+| Saved chat list (now in Firestore) | Chat id, title, a summary (the title's first line, up to 280 characters), status, AI service, account name, computer, times | Their rows deleted |
 | Google sign-in (Firebase) | Their account in the Firebase project | Deleted by the host |
-| Their computer | Chats, files, AI sign-ins | Stays with them |
+| Their computer | Chats, files, AI sign-ins | Stays with them, unless the [machine is shared](#sharing-a-machine) |
 | Their browser, phone and watch | Copies of chats and drafts | Cleared at sign-out, and before another person's data is shown |
 
 The gate stores no messages, files or recordings. Voice recordings pass through it to Groq.
@@ -110,11 +124,12 @@ computers and devices of one owner.
 ## Tests that prove it
 
 Two people, each with a stand-in computer that is online and records every request it gets. Person A tries; each test
-also checks that **B's computer got no request**. Each test must fail when the ownership check is taken out.
+also checks that **B's computer got no request from A**. Tests 1 to 9 must each fail when the rule they cover is taken
+out. The table below the list names that rule.
 
 1. A's computer list, watch list and saved list hold only A's.
-2. For every route in the table: A asking for B's computer gets the same status and body as for a made-up name. This
-   covers reads, writes, uploads, file links, live connections and all watch calls.
+2. For every route in the table under "Where ownership is checked": A asking for B's computer gets the same status and
+   body as for a made-up name. This covers reads, writes, uploads, file links, live connections and all watch calls.
 3. Path tricks that start at A's computer (`..`, encoded slashes, capitals) never reach B's.
 4. B's chat id asked for on A's computer finds nothing. B's signed file link opened by A is refused.
 5. A one-time code made for A never gives B's session, and A's phone can't sign a watch in as B.
@@ -128,6 +143,18 @@ also checks that **B's computer got no request**. Each test must fail when the o
 10. By hand on the test copy (#12), with two real Google accounts and two test computers: tests 1, 2 and 7. This is
     the only proof that a real deploy closes live connections, and how fast.
 
+| Test | Fails when this is taken out |
+|---|---|
+| 1 | `computersOf`. For the saved list, the check that a row belongs to the caller |
+| 2, 3 | `computersOf` |
+| 4, chat id | A request goes only to the computer named in its address, never to one found by its chat id |
+| 4, file link | `computersOf` |
+| 5 | A code, and a watch, belong to the person who was signed in when they were made |
+| 6 | "Sign out everywhere" ends one person's sessions, and limits are counted per person |
+| 7 | An email that is no longer in the settings loses its sessions, codes, connections and saved rows |
+| 8 | The settings check |
+| 9 | The apps clear one person's data before showing another's |
+
 ## What each answer to #36 changes
 
 | Question | Answer | What changes |
@@ -136,12 +163,31 @@ also checks that **B's computer got no request**. Each test must fail when the o
 | | **Invited people (recommended)** | This page as written |
 | | Anyone | Not covered. Needs sign-up, computers added without a deploy, abuse limits, account deletion, a privacy policy, and strangers trusting the host with their computers. Needs a new design |
 | Computers | **Each brings their own (recommended)** | This page as written |
-| | Share Yuvan's, an account per person | Same gate. The installers must first allow two servers on one machine: they use one fixed port, and on Windows one fixed folder |
+| | Share Yuvan's, an account per person | Same gate, but **removing someone in the gate no longer ends their access**: see [Sharing a machine](#sharing-a-machine). The installers must also first allow two servers on one machine: they use one fixed port, and on Windows one fixed folder |
 | | Share one server | `owner` becomes a list. Everyone on it sees all its chats, files and AI accounts, so **#9's "Done when" can't be met between them**. Removing someone also means ending every session, link and scheduled task they made on it, and changing any key they could read |
 | AI accounts | **Each uses only their own (recommended)** | Nothing in the gate: accounts live on the owner's computer |
 | | Share | Whoever uses the server uses every account on it, with no limit per person. Check each provider's terms first (#36) |
 | Cost | **The host pays for hosting and voice (recommended)** | The voice limit per person above. Apple's developer account needs no change here |
 | | Each pays for their own voice | A voice key per person, and voice is off for people without one |
+
+### Sharing a machine
+
+This is only for the answer "Share Yuvan's, an account per person". The machine stays with Yuvan when someone leaves,
+and their server there starts again by itself. T3 Connect, paired devices, linked computers, guest links and
+scheduled tasks set up on it would keep working. So after the steps under "Removing", Yuvan also does this on the machine:
+
+1. Stops that person's server and tunnel, and removes them so that they don't start again.
+2. Closes their account on the machine, so that no password, key or running program of theirs still works.
+3. Unlinks that server from T3 Connect. Its sessions, paired devices, linked computers, guest links and scheduled tasks
+   stop with it, but they are saved in its data. If that data is kept, they must be ended before the server is ever
+   started again.
+
+**Their chats and files:** Yuvan controls the machine, so he decides, not the person who leaves. Proposal, agreed before
+they join: they get a copy and sign out of their AI accounts first, then Yuvan deletes the account and its files.
+
+Two more things come with this answer. Each person needs a standard account that can't read anyone else's files, because
+the gate can't check that. And test 10 also has to remove a second account on one real machine, and show that none of
+these ways in still work.
 
 ## Order of work, once approved
 
@@ -151,9 +197,3 @@ also checks that **B's computer got no request**. Each test must fail when the o
 4. Steps for adding and removing someone in the gate's README. Test 10.
 
 Nobody new is added before the security review (#15) is done and test 10 has passed.
-
-## Needed from you
-
-- **Yuvan:** the four answers in #36.
-- **Yuvan or Raymond:** approve this page, and say yes or no to three choices: no invite links, moving the saved chat
-  list into the gate, and telling people that the host could use their computer.
