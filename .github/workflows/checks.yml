@@ -1,0 +1,165 @@
+name: Checks
+
+# Pull requests can come from forks of this public repo, so this must stay `pull_request`
+# (never `pull_request_target`), read-only and without secrets.
+on:
+  pull_request:
+  # Also fills the package cache that pull requests read.
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Standard runners have 4 cores and 16 GB of memory. One check of the whole app can need about
+# 12 GB, so types and lint run per area, and the two largest test suites run in shards.
+jobs:
+  types-lint:
+    name: Types and lint (${{ matrix.area }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - area: server
+            paths: apps/server
+          - area: web
+            paths: apps/web
+          - area: phone
+            paths: apps/mobile
+          - area: shared
+            paths: packages oxlint-plugin-t3code native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - run: pnpm run check --no-fmt ${{ matrix.paths }}
+        working-directory: apps/ai/meshrouter
+
+  web:
+    name: Web tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
+        working-directory: apps/ai/meshrouter/apps/web
+      - run: pnpm exec vp test run --project unit --project browser --shard ${{ matrix.shard }}/4
+        working-directory: apps/ai/meshrouter/apps/web
+
+  # The server runs its test files one at a time, so only more runners make it faster.
+  server:
+    name: Server tests (${{ matrix.shard }}/8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - run: node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
+        working-directory: apps/ai/meshrouter/apps/server
+      - run: pnpm exec vp test run --shard ${{ matrix.shard }}/8
+        working-directory: apps/ai/meshrouter/apps/server
+
+  shared:
+    name: Shared tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      # Each package starts its own test workers, so only two packages run at once.
+      - run: >-
+          pnpm exec vp run --no-cache --fail-if-no-match --parallel --concurrency-limit 2
+          --filter './packages/*' --filter ./oxlint-plugin-t3code test
+        working-directory: apps/ai/meshrouter
+
+  phone:
+    name: Phone tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - run: pnpm exec vp test run --project unit --project react
+        working-directory: apps/ai/meshrouter/apps/mobile
+
+  # The gate is its own package with its own lockfile. It uses the app's Node and pnpm versions.
+  gate:
+    name: Gate types and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/ai/gate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/ai/meshrouter/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/ai/meshrouter/package.json
+          cache: pnpm
+          cache-dependency-path: apps/ai/gate/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  # Fails today, in the open, and does not block a merge: scripts/ still imports T3 Code folders that
+  # were left out of this repo (apps/desktop, scripts/scenarios, .github/scripts and its release.yml).
+  # Once it passes, remove `continue-on-error` and add it to `needs` below.
+  scripts:
+    name: T3 Code scripts (known failures, does not block)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - run: pnpm run check --no-fmt scripts
+        working-directory: apps/ai/meshrouter
+      - run: pnpm exec vp test run --config ../vite.config.ts --dir .
+        if: ${{ !cancelled() }}
+        working-directory: apps/ai/meshrouter/scripts
+
+  # The one check to require before merging: it passes only when every job in `needs` passed.
+  # A new job must be added to `needs`, or it will not block a merge.
+  checks-passed:
+    name: Checks passed
+    if: always()
+    needs: [types-lint, web, server, shared, phone, gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
