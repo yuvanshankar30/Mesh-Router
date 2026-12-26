@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const root = new URL("../meshrouter/", import.meta.url);
 const manifest = /(?<=^  "version": ")[^"]+/gm;
 const places = [
+  ["../gate/package.json", manifest],
   ["apps/server/package.json", manifest],
   ["apps/web/package.json", manifest],
   ["packages/contracts/package.json", manifest],

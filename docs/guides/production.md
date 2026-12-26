@@ -92,6 +92,8 @@ An agent can do this part.
 
   For 1.0 the live version is in the private repo, so this can't compare them. Yuvan compares the highest number
   in that `Migrations` folder in both repos. It is `186` here today.
+- [ ] `migrations` in `apps/ai/gate/wrangler.jsonc` is the same as in the live version. If it isn't, the site
+  [can't simply be undone](#the-site).
 - [ ] The same commit works on the test site ([#12]), with the whole of [step 4](#4-test).
 - [ ] Undo has been practised there: see [Practise undo](#practise-undo).
 - [ ] Yuvan approves and merges the pull request.
@@ -105,7 +107,8 @@ An agent can do this part.
     pnpm exec wrangler deployments list --name WORKER
     ```
 
-  - the commit each computer's server was built from.
+  - the commit the site was built from, and the commit each computer's server was built from.
+  - from now on, the name of every site secret you replace, such as `T3_TOKEN_MAC`. Never write down the value.
 - [ ] Back up the chats on **each** computer, and check that the backup is there ([#31]). There is no backup
   command yet. Don't copy the data folder while the server runs: the copy can be broken.
 - [ ] Keep backups private. They hold real chats. Never put one in this repo.
@@ -134,6 +137,12 @@ Use a browser first, then each app you have.
 
   ```bash
   curl -s http://127.0.0.1:47821/.well-known/t3/environment
+  ```
+
+  In PowerShell on the PC, `curl` can be a different command, so use `curl.exe`:
+
+  ```powershell
+  curl.exe -s http://127.0.0.1:47820/.well-known/t3/environment
   ```
 
 - [ ] A chat shows no "Version mismatch" warning.
@@ -184,12 +193,29 @@ From `apps/ai/gate`, with the version id from [step 2](#2-back-up):
 pnpm exec wrangler rollback VERSION_ID --name WORKER --message "Undo 1.0.0"
 ```
 
-It asks before it changes anything. Then do [step 4](#4-test) again.
+Run it in a terminal, because it asks before it changes anything. Then do [step 4](#4-test) again.
 
-- It changes only the Worker and the web app. Secrets, sign-in sessions, and Firebase settings and rules stay
-  as they are now. If the release changed one of those, change it back by hand.
-- Cloudflare keeps the 100 newest versions, can delete ones older than 30 days, and can't go back past a
-  change to the `Gate` Durable Object. If so, deploy the older tag again instead.
+- Everything in that version comes back: the Worker, the web app, the `FIREBASE_*` values, the links to the
+  computers, and **the secrets as they were then**.
+- Sign-in sessions, and settings and rules kept in Firebase, stay as they are now. If the release changed one of
+  those, change it back by hand.
+- Cloudflare keeps the 100 newest versions, and can delete ones older than 30 days.
+- It can't go back past a change to `migrations` in `wrangler.jsonc` (the `Gate` Durable Object). Deploying the
+  older code again isn't a safe way around that. Before you deploy such a release, make a way back and try it on
+  the test site, or plan to fix it with a new release.
+
+**If a secret was replaced since that version**, the command lists it and asks again. Going on brings the old
+value back: with an old token that computer can be offline, and with an old `GROQ_API_KEY` voice typing can stop.
+
+1. Answer no. Deploy the site again from the older commit, with the [gate's README](../../apps/ai/gate/README.md#deploy).
+   It is slower, but a deploy keeps the secrets that are live now.
+2. If you can't wait, answer yes, and then still do that deploy. After it, put in the current value of each
+   replaced secret: `pnpm exec wrangler secret put NAME --name WORKER`.
+3. Check that both computers are online and that voice typing works.
+
+Don't change a secret between the undo and that deploy. The newest version is still the bad release, so wrangler
+refuses, or could put the bad release back. These steps come from Cloudflare's documentation and wrangler's
+code. They have not been tried.
 
 ### A computer
 
@@ -225,6 +251,8 @@ Worker's name before each command: it must be the test one.
 
 5. Reload the private window until the old heading is back, and stop the timer.
 6. In the first window, check that you are still signed in, "Undo test" opens, and a new message gets an answer.
+7. Deploy the practice branch again and replace the test site's token for the test computer. Follow
+   [the steps for a replaced secret](#the-site). The computer must be online at the end.
 
 **A computer**
 
