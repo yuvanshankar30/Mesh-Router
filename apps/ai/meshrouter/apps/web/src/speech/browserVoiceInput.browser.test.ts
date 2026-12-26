@@ -346,7 +346,7 @@ it("sends a long gate recording in parts and joins the text", async () => {
   const sizes: number[] = [];
   using _fetch = stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input) === "blob:long") return new Response(minutes(9));
-    sizes.push((init?.body as Uint8Array).byteLength);
+    sizes.push((init!.body as Uint8Array).byteLength);
     return Response.json({ text: `part ${sizes.length}` });
   });
   const platform = createGateVoiceInputPlatform({
