@@ -431,39 +431,19 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
   const lockedOff = useTelemetryLockedOffMessage();
   const telemetryOff =
     managedTelemetryOffMessage(useManagedPolicy(environmentId), messages) ?? lockedOff;
+  // Only a computer whose owner set a telemetry endpoint sends any, so there is nothing to say.
+  if (telemetryOff === undefined) return null;
   return (
     <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
-      {telemetryOff === undefined ? (
-        <T>
-          The T3 Code authors receive pseudonymous product usage data from your computers. For
-          details, see their{" "}
-          <a
-            className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
-            href={PRIVACY_POLICY_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            privacy policy
-          </a>
-          .
-        </T>
-      ) : (
-        <>
-          {telemetryOff}{" "}
-          <T>
-            See the{" "}
-            <a
-              className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
-              href={PRIVACY_POLICY_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              privacy policy
-            </a>
-            .
-          </T>
-        </>
-      )}
+      {telemetryOff}{" "}
+      <a
+        className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
+        href={PRIVACY_POLICY_URL}
+        target="_blank"
+        rel="noreferrer noopener"
+      >
+        <T>Learn more</T>
+      </a>
     </p>
   );
 }

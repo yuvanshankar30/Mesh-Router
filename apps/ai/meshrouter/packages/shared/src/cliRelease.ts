@@ -1,10 +1,8 @@
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
-export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+export const CLI_RELEASES_PAGE_URL = `https://github.com/${MESHROUTER_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 
@@ -42,7 +40,7 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
   return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
-const CLI_RELEASE_DEFAULT_BASE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases/download`;
+const CLI_RELEASE_DEFAULT_BASE_URL = `${CLI_RELEASES_PAGE_URL}/download`;
 
 export function cliReleaseDownloadBaseUrl(
   version: string,
@@ -103,12 +101,6 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
-export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
-}
-
 /**
  * The update feed file a desktop app on this platform reads, which an update mirror publishes at
  * its root beside the release's CLI archives.
@@ -139,7 +131,7 @@ export function acceptsTrackSwitchRelease(
 
 /** Page until the channel matches; nightlies can push preview/stable releases past the first page. */
 export function cliReleaseIndexPageUrl(page: number, pageSize = 100): string {
-  return `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases?per_page=${pageSize}&page=${page}`;
+  return `https://api.github.com/repos/${MESHROUTER_REPOSITORY}/releases?per_page=${pageSize}&page=${page}`;
 }
 
 /** Draft assets are not publicly downloadable; include them only when authenticated. */
@@ -158,15 +150,4 @@ export function newestCliReleaseVersion(
     if (cliReleaseChannelOf(version) === channel) return version;
   }
   return undefined;
-}
-
-const NpmReleaseMigrationManifest = Schema.Struct({
-  t3code: Schema.Struct({ databaseMigration: Schema.Int }),
-});
-const decodeNpmReleaseMigrationManifest = Schema.decodeUnknownOption(NpmReleaseMigrationManifest);
-
-/** Highest database migration a release's server knows, from its npm `t3` manifest. */
-export function npmReleaseDatabaseMigration(manifest: unknown): number | undefined {
-  return Option.getOrUndefined(decodeNpmReleaseMigrationManifest(manifest))?.t3code
-    .databaseMigration;
 }

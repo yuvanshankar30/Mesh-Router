@@ -2,7 +2,7 @@
 
 The `t3` command runs and manages T3 Code servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
 
-See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx t3@latest`).
+MeshRouter runs from source and installs no `t3` command. Where this page shows `t3`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`. See [Command line](./install.md#command-line).
 
 ## Running and connecting
 
@@ -18,12 +18,12 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 
 ## Background service and updates
 
-| Command               | Description                                                                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update [version]` | Update `t3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                    |
-| `t3 install`          | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
-| `t3 uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
+| Command        | Description                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `t3 service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `t3 update`    | Refuses to run: published releases are T3 Code. See [Updating MeshRouter](./updating.md).                                                           |
+| `t3 install`   | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
+| `t3 uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
 
 ## Threads, projects, and workflows
 

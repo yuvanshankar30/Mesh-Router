@@ -20,6 +20,7 @@ import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { RELEASE_UPDATES_REFUSAL, ReleaseUpdatesEnabled } from "./releaseUpdates.ts";
 import { runStagedServicePreflight } from "./servicePreflight.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
@@ -38,7 +39,7 @@ import {
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
   type PinnedRuntimePaths,
-  type PinnedRuntimePreflightBlockedError,
+  PinnedRuntimePreflightBlockedError,
   type PinnedRuntimeProgress,
 } from "./pinnedRuntime.ts";
 import {
@@ -1569,6 +1570,13 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     readonly start?: boolean;
     readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
   }) {
+    // The service runs a published release, so stop before anything on this machine changes.
+    if (!(yield* ReleaseUpdatesEnabled)) {
+      return yield* new PinnedRuntimePreflightBlockedError({
+        version: input.cliVersion,
+        reason: RELEASE_UPDATES_REFUSAL,
+      });
+    }
     let manager = yield* requireManager;
     if (manager.kind === "systemd" && systemdUnsafeValue(plan)) {
       return yield* new BootServiceBaseDirUnsupportedError({ baseDir: input.baseDir });

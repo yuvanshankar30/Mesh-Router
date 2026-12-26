@@ -4,21 +4,19 @@ Run T3 Code as a background user service on Linux, macOS, or Windows so your hos
 
 ## Manage the service
 
-Install the `t3` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
+> **MeshRouter:** the background service runs a published `t3` release, and every one of those is T3 Code. So `t3 up`, `t3 service install` and `t3 update` refuse to run. Use the scripts in [`apps/ai/ops`](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/ops/README.md) instead. The other commands below manage a T3 Code service that is already installed.
+
+Run these commands on the host machine ([Command line](./install.md#command-line)):
 
 | Task                                    | Command                                                   |
 | --------------------------------------- | --------------------------------------------------------- |
-| Set up access from other devices        | `t3 up`                                                   |
 | Check how other devices reach it        | `t3 status`                                               |
-| Install and start (or repair)           | `t3 service install`                                      |
 | Check status and log path               | `t3 service status`                                       |
-| Update to a newer release               | `t3 update`                                               |
 | Restart                                 | `t3 service restart`                                      |
 | Stop and remove from startup            | `t3 service uninstall`                                    |
 | Remove service, launcher, and downloads | `t3 uninstall` (keeps `~/.t3/userdata` and `service.env`) |
 
-- Pairing codes are never written to logs; run `t3 pair` or `t3 up` on the host to connect a device.
-- `t3 update` asks before restarting (pass `--yes` in scripts). Pin a version with `t3 update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
+- Pairing codes are never written to logs; run `t3 pair` on the host to connect a device.
 
 ## Use the desktop app on the same computer
 
@@ -28,7 +26,7 @@ If your projects don't appear, sign in to T3 Connect, or run `t3 pair` and add t
 
 ## Local network access
 
-With T3 Connect on, your signed-in desktop and mobile apps connect directly over your LAN or Tailscale when they can reach the host there, and through T3 Connect otherwise. There is nothing to turn on. A Linux virtual machine opens only Tailscale by itself, because its other network can belong to a hosting provider. If it is on your own LAN, run `t3 up --lan`. Direct connections use plain HTTP, so on a network you don't trust, add `T3CODE_HOST=127.0.0.1` to `service.env` to keep every connection inside T3 Connect. Hosted `app.t3.codes` always uses T3 Connect.
+With T3 Connect on, your signed-in desktop and mobile apps connect directly over your LAN or Tailscale when they can reach the host there, and through T3 Connect otherwise. There is nothing to turn on. A Linux virtual machine opens only Tailscale by itself, because its other network can belong to a hosting provider. If it is on your own LAN, run `t3 up --lan`. Direct connections use plain HTTP, so on a network you don't trust, add `T3CODE_HOST=127.0.0.1` to `service.env` to keep every connection inside T3 Connect. Hosted `meshrouter.example.com` always uses T3 Connect.
 
 To pair devices over your LAN or tailnet without T3 Connect, run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`), or `t3 up --no-lan` to stop. `T3CODE_HOST` overrides `T3CODE_LAN`.
 

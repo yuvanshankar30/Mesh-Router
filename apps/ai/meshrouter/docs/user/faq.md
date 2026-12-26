@@ -23,7 +23,7 @@ Nothing. You pay your own model/agent providers. T3 Connect is free for up to 3 
 
 ## Can I fork or redistribute T3 Code?
 
-Yes, for the source code. The [MIT License](https://github.com/pingdotgg/t3code/blob/main/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
+Yes, for the source code. The [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/TRADEMARK.md).
 
 ## Can I connect more than 3 machines with T3 Connect?
 
@@ -35,7 +35,7 @@ Since v0.1.7, Claude in T3 Code drains your 5-hour limit at the same rate as Cla
 
 ## How do I use T3 Code remotely?
 
-Your agents run wherever the T3 Code server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via T3 Connect, LAN, Tailscale, or [app.t3.codes](https://app.t3.codes). See [Remote access](./remote-access.md).
+Your agents run wherever the T3 Code server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via T3 Connect, LAN, Tailscale, or [meshrouter.example.com](https://meshrouter.example.com). See [Remote access](./remote-access.md).
 
 ## How do I use T3 Code on my phone?
 

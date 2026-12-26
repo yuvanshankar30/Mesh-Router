@@ -12,6 +12,7 @@ import * as Command from "effect/cli/Command";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { ReleaseUpdatesEnabled } from "../cloud/releaseUpdates.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { serviceCommand } from "./service.ts";
 
@@ -50,7 +51,12 @@ function makeTestService(serviceStatus: BootService.BootServiceStatus) {
   return { service, installOptions, uninstalls };
 }
 
-const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer);
+const layerTest = Layer.mergeAll(
+  NodeServices.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+  Layer.succeed(ReleaseUpdatesEnabled, true),
+);
 
 it.layer(layerTest)("service commands", (it) => {
   it.effect.each(

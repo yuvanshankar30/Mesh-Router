@@ -49,6 +49,14 @@ share it. Then:
 Your chats and settings are saved in `~/.t3`. If you also use T3 Code, start MeshRouter with its own
 folder so that the two don't mix: `T3CODE_HOME=~/.meshrouter pnpm start`.
 
+MeshRouter sends no usage data to anyone. See [what it collects and contacts](../../apps/ai/meshrouter/docs/user/telemetry.md).
+
+## Update it
+
+Stop MeshRouter, then in `apps/ai/meshrouter` run `git pull`, `pnpm install`, the build command above and
+`pnpm start`. Don't use `npx t3` or T3 Code's installers: they install T3 Code, not MeshRouter.
+MeshRouter's own `update` and `service install` commands refuse to run for the same reason.
+
 ## Work on it
 
 | Task | Command, from `apps/ai/meshrouter` |

@@ -48,6 +48,7 @@ import {
 } from "./pinnedRuntime.ts";
 import { readAlwaysOn } from "./alwaysOn.ts";
 import { bootServiceProgramOf, bootServiceUnitPath } from "./bootService.ts";
+import { RELEASE_UPDATES_REFUSAL, ReleaseUpdatesEnabled } from "./releaseUpdates.ts";
 import { runStagedServicePreflight } from "./servicePreflight.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import {
@@ -168,6 +169,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     Option.getOrUndefined(yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option));
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const installing = yield* Ref.make(false);
+  const releaseUpdates = yield* ReleaseUpdatesEnabled;
 
   yield* pruneRuntimes({ baseDir: serverConfig.baseDir, managed: launcher.managed }).pipe(
     Effect.forkScoped,
@@ -191,6 +193,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
   const update: ServerSelfUpdate["Service"]["update"] = Effect.fn(
     "cloud.server_self_update.update",
   )(function* (input, reportProgress = () => Effect.void, onHandoffAccepted = () => Effect.void) {
+    if (!releaseUpdates) return yield* failWith(RELEASE_UPDATES_REFUSAL);
     const policyRefusal = managedUpdateRefusal(
       policy.document,
       capability === "boot-service" ? cliReleaseChannelOf(input.targetVersion.trim()) : undefined,
@@ -313,6 +316,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
 
   const channel = cliReleaseChannelOf(packageJson.version);
   if (
+    releaseUpdates &&
     capability === "boot-service" &&
     launcher.protocol !== undefined &&
     serverConfig.devUrl === undefined &&

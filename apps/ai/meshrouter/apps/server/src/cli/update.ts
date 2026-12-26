@@ -1,3 +1,4 @@
+import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CLI_RELEASE_BASE_URL_ENV,
@@ -50,6 +51,7 @@ import {
   decodeServiceUnit,
   isExactServiceVersion,
 } from "../cloud/serviceProtocol.ts";
+import { RELEASE_UPDATES_REFUSAL, ReleaseUpdatesEnabled } from "../cloud/releaseUpdates.ts";
 import { runStagedServicePreflight } from "../cloud/servicePreflight.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpdates.ts";
@@ -169,7 +171,7 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
       reason:
         githubToken === undefined
           ? `No published preview release was found. If it's behind auth, run \`${command}\`.`
-          : "No preview release was found. Make sure your GitHub token has access to pingdotgg/t3code.",
+          : `No preview release was found. Make sure your GitHub token has access to ${MESHROUTER_REPOSITORY}.`,
     });
   }
   return yield* new CliUpdateError({ reason: `No published ${channel} release was found.` });
@@ -466,6 +468,9 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   readonly assumeYes: boolean;
   readonly githubToken?: string | undefined;
 }) {
+  if (!(yield* ReleaseUpdatesEnabled)) {
+    return yield* new CliUpdateError({ reason: RELEASE_UPDATES_REFUSAL });
+  }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const runner = yield* ProcessRunner.ProcessRunner;
@@ -681,7 +686,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       }
       return Effect.fail(
         new CliUpdateError({
-          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to pingdotgg/t3code.`,
+          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to ${MESHROUTER_REPOSITORY}.`,
         }),
       );
     }),

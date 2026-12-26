@@ -260,6 +260,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
   const hints = yield* resolveHints(flags.baseDir);
   const before = yield* readSetup();
   // Before any question or write: install would refuse only after both.
+  if (before.service.supported) yield* CliService.requireReleaseUpdates;
   if (before.service.otherBaseDir !== undefined) {
     return yield* new BootService.BootServiceOtherBaseDirError({
       installedBaseDir: before.service.otherBaseDir,

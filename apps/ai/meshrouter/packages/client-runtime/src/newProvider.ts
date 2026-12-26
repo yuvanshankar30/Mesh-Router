@@ -1,6 +1,7 @@
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import { MESHROUTER_USER_DOCS_URL } from "@t3tools/contracts/meshrouterLinks";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -613,8 +614,7 @@ function describeNewProvider(
       };
 }
 
-export const MULTIPLE_ACCOUNTS_FAQ_URL =
-  "https://github.com/pingdotgg/t3code/blob/main/docs/user/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider";
+export const MULTIPLE_ACCOUNTS_FAQ_URL = `${MESHROUTER_USER_DOCS_URL}/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider`;
 
 /** Whether an environment already has a signed-in account of a provider that discourages several. */
 export const hasSignedInAccount = (

@@ -26,6 +26,7 @@ import {
 } from "./keybindings.ts";
 import { EditorId, FileManagerRevealKind, RemoteOpenTarget } from "./editor.ts";
 import { ManagedPolicySummary } from "./managedPolicy.ts";
+import { MESHROUTER_USER_DOCS_URL } from "./meshrouterLinks.ts";
 import { ModelCapabilities, ModelCapabilityProfiles, ProviderOptionDescriptor } from "./model.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { HostPressure } from "./resourceTelemetry.ts";
@@ -1830,7 +1831,7 @@ export type UpdatingTroubleshootingSection = (typeof UPDATING_TROUBLESHOOTING_SE
 
 /** Server update refusals link here as "More info". */
 export function updatingTroubleshootingUrl(section: UpdatingTroubleshootingSection): string {
-  return `https://github.com/pingdotgg/t3code/blob/main/docs/user/updating.md#${section}`;
+  return `${MESHROUTER_USER_DOCS_URL}/updating.md#${section}`;
 }
 
 export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateError>()(

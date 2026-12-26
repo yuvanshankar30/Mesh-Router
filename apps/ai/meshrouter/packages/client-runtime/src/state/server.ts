@@ -8,6 +8,7 @@ import {
 } from "../errors/translatable.ts";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
+import { MESHROUTER_USER_DOCS_URL } from "@t3tools/contracts/meshrouterLinks";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   type ServerConfig,
@@ -637,15 +638,15 @@ export function serverUpdateFailureText(
 }
 
 const MORE_INFO_TRAILER_RE = /\s+More info:\s+(https:\/\/\S+)\s*$/;
-const T3_DOCS_ORIGIN = "https://github.com";
-const T3_DOCS_PATH_PREFIX = "/pingdotgg/t3code/blob/main/docs/";
+const DOCS_ORIGIN = "https://github.com";
+const DOCS_PATH_PREFIX = `${new URL(MESHROUTER_USER_DOCS_URL).pathname}/`;
 
 export interface MoreInfoLinkParts {
   readonly text: string;
   readonly moreInfoUrl: string | null;
 }
 
-/** Splits a trailing `More info: https://...` T3 docs link from a server error string. */
+/** Splits a trailing `More info: https://...` docs link from a server error string. */
 export function splitMoreInfoLink(message: string): MoreInfoLinkParts {
   const match = MORE_INFO_TRAILER_RE.exec(message);
   if (match === null) return { text: message, moreInfoUrl: null };
@@ -653,10 +654,10 @@ export function splitMoreInfoLink(message: string): MoreInfoLinkParts {
   try {
     const parsed = new URL(candidate);
     if (
-      parsed.origin !== T3_DOCS_ORIGIN ||
+      parsed.origin !== DOCS_ORIGIN ||
       parsed.username !== "" ||
       parsed.password !== "" ||
-      !parsed.pathname.startsWith(T3_DOCS_PATH_PREFIX)
+      !parsed.pathname.startsWith(DOCS_PATH_PREFIX)
     ) {
       return { text: message, moreInfoUrl: null };
     }

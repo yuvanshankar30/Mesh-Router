@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
+import { MESHROUTER_USER_DOCS_URL } from "./meshrouterLinks.ts";
 import { ProjectScriptIcon } from "./project.ts";
 import type { ProjectScopedServerSettingKey, ServerSettings } from "./settings.ts";
 
@@ -150,8 +151,7 @@ export const T3ProjectFile = Schema.Struct({
   ),
 }).annotate({
   title: "T3 project file",
-  description:
-    "Checked-in project configuration for T3 Code (t3.json at the repository root). See https://t3.codes for documentation.",
+  description: `Checked-in project configuration for T3 Code (t3.json at the repository root). See ${MESHROUTER_USER_DOCS_URL}/t3-json.md for documentation.`,
 });
 export type T3ProjectFile = typeof T3ProjectFile.Type;
 

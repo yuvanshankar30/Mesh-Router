@@ -14,7 +14,11 @@ import * as Prompt from "effect/cli/Prompt";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
-import type { PinnedRuntimeProgress } from "../cloud/pinnedRuntime.ts";
+import {
+  PinnedRuntimePreflightBlockedError,
+  type PinnedRuntimeProgress,
+} from "../cloud/pinnedRuntime.ts";
+import { RELEASE_UPDATES_REFUSAL, ReleaseUpdatesEnabled } from "../cloud/releaseUpdates.ts";
 import * as ServiceProtection from "../cloud/serviceProtection.ts";
 import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
@@ -123,11 +127,22 @@ export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
   yield* fs.writeFileString(current.path, next);
 });
 
+/** Fails when this build cannot install or update the service, which runs a published release. */
+export const requireReleaseUpdates = Effect.gen(function* () {
+  if (yield* ReleaseUpdatesEnabled) return;
+  return yield* new PinnedRuntimePreflightBlockedError({
+    version: packageJson.version,
+    reason: RELEASE_UPDATES_REFUSAL,
+  });
+});
+
 export const reconcileService = Effect.fn("cli.service.reconcile")(function* (options?: {
   readonly allowDowngrade?: boolean;
   readonly start?: boolean;
   readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
 }) {
+  // Even an installed, current service is T3 Code's, and a new one would write service.env first.
+  yield* requireReleaseUpdates;
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
   const status = yield* service.status;

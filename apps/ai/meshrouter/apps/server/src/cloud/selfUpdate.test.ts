@@ -26,6 +26,7 @@ import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { UptimeHistory } from "./alwaysOn.ts";
+import { RELEASE_UPDATES_REFUSAL, ReleaseUpdatesEnabled } from "./releaseUpdates.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 import * as ServerSelfUpdate from "./selfUpdate.ts";
@@ -197,7 +198,9 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
   return { selfUpdate, order, urls, baseDir, preflightProtocols };
 });
 
-it.layer(NodeServices.layer)("server self update", (it) => {
+const withReleases = Layer.merge(NodeServices.layer, Layer.succeed(ReleaseUpdatesEnabled, true));
+
+it.layer(withReleases)("server self update", (it) => {
   it.effect.each([{ asset: "checksums", status: 504 }])(
     "reports an HTTP $status downloading $asset and allows retry",
     ({ asset, status }) =>
@@ -257,6 +260,17 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         ),
       ).toEqual({ startedAt: 5_000, expiresAt: 65_000 });
     }),
+  );
+
+  it.effect("never looks for, stages or installs a release by default", () =>
+    Effect.gen(function* () {
+      const { selfUpdate, urls, order } = yield* makeHarness();
+      const error = yield* selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip);
+      expect(error.reason).toBe(RELEASE_UPDATES_REFUSAL);
+      yield* TestClock.adjust("3 hours");
+      expect(urls).toEqual([]);
+      expect(order).toEqual([]);
+    }).pipe(Effect.provideService(ReleaseUpdatesEnabled, false)),
   );
 
   it.effect("refuses every update when the managed policy turns updates off", () =>

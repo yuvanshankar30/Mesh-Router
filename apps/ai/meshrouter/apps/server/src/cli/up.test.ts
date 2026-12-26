@@ -17,6 +17,7 @@ import * as Command from "effect/cli/Command";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { ReleaseUpdatesEnabled } from "../cloud/releaseUpdates.ts";
 import { upsertServiceEnv } from "./service.ts";
 import { connectEnabled, planRoutes, statusCommand, upCommand } from "./up.ts";
 
@@ -138,7 +139,13 @@ const answering = (text: string) =>
   });
 
 it.layer(
-  Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layer,
+    NetService.layer,
+    FetchHttpClient.layer,
+    Layer.succeed(ReleaseUpdatesEnabled, true),
+  ),
 )("t3 up", (it) => {
   it.effect.each<{
     readonly label: string;

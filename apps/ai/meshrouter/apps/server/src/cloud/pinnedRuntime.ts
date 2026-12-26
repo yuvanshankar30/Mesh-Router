@@ -32,6 +32,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
+import { RELEASE_UPDATES_REFUSAL, ReleaseUpdatesEnabled } from "./releaseUpdates.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import {
   compareExactServiceVersions,
@@ -704,8 +705,18 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
   );
 });
 
+/** Every install, update and service setup goes through here, whether it downloads or reuses. */
 export const ensurePinnedRuntimeInstalled = (input: PinnedRuntimeInstallInput) =>
-  pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input));
+  Effect.flatMap(ReleaseUpdatesEnabled, (enabled) =>
+    enabled
+      ? pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input))
+      : Effect.fail(
+          new PinnedRuntimePreflightBlockedError({
+            version: input.version,
+            reason: RELEASE_UPDATES_REFUSAL,
+          }),
+        ),
+  );
 
 const PINNED_RUNTIME_STAGING_PREFIX = ".staging-";
 const PINNED_RUNTIME_PRUNED_PREFIX = ".pruned-";
