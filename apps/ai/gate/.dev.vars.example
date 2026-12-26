@@ -1,0 +1,7 @@
+# Copy to .dev.vars (gitignored). Local use only.
+DEV_AUTH_EMULATOR_URL=http://127.0.0.1:9099
+DEV_FIRESTORE_EMULATOR_URL=http://127.0.0.1:8080
+DEV_COMPUTER_YPC=http://127.0.0.1:3000
+DEV_COMPUTER_MAC=
+T3_TOKEN_YPC=
+T3_TOKEN_MAC=

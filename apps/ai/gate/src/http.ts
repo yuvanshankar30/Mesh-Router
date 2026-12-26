@@ -1,0 +1,77 @@
+const BASE_HEADERS: Record<string, string> = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "same-origin",
+  "x-robots-tag": "noindex, nofollow",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "permissions-policy":
+    "camera=(), geolocation=(), microphone=(self), clipboard-read=(self), clipboard-write=(self)",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+};
+
+export const NO_CONTENT_CSP = "default-src 'none'; frame-ancestors 'none'";
+
+/** Agent-written documents under /env/ run in an opaque origin, whatever the computer said. */
+export const COMPUTER_CSP =
+  "sandbox allow-scripts allow-forms allow-popups allow-downloads; frame-ancestors 'self'";
+
+export function appCsp(origin: string, scriptHashes: string[], extraConnect = ""): string {
+  const scripts = scriptHashes.map((hash) => `'sha256-${hash}'`).join(" ");
+  const socket = origin.replace(/^http/, "ws");
+  return [
+    "default-src 'none'",
+    `script-src 'self' 'wasm-unsafe-eval' ${scripts}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    `connect-src 'self' ${socket} data: blob: https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://open-vsx.org ${extraConnect}`.trim(),
+    "worker-src 'self' blob:",
+    "frame-src 'self' blob:",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+export function signInCsp(authDomain: string, extraConnect = ""): string {
+  const frames = [`https://${authDomain}`, extraConnect].join(" ").trim();
+  return [
+    "default-src 'none'",
+    "script-src 'self' https://apis.google.com",
+    "style-src 'self'",
+    "img-src data:",
+    "font-src 'self'",
+    `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com ${extraConnect}`.trim(),
+    `frame-src ${frames}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+export function secure(
+  headers: Headers,
+  { csp, frame = "DENY", cache = "no-store" }: { csp?: string; frame?: string; cache?: string },
+): Headers {
+  for (const [name, value] of Object.entries(BASE_HEADERS)) headers.set(name, value);
+  if (csp) headers.set("content-security-policy", csp);
+  headers.set("x-frame-options", frame);
+  // Cloudflare adds its analytics script to pages unless they say no-transform.
+  const page = headers.get("content-type")?.toLowerCase().startsWith("text/html");
+  headers.set("cache-control", page ? `${cache}, no-transform` : cache);
+  return headers;
+}
+
+export function json(status: number, body: unknown, extra?: Record<string, string>): Response {
+  const headers = secure(new Headers(extra), { csp: NO_CONTENT_CSP });
+  headers.set("content-type", "application/json");
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+export function empty(status: number, extra?: Record<string, string>): Response {
+  return new Response(null, {
+    status,
+    headers: secure(new Headers(extra), { csp: NO_CONTENT_CSP }),
+  });
+}
