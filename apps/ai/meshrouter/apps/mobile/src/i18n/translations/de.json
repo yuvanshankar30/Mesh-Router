@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Originalaudio",
   "e5b62c3f63ffccc9": "Wenn das Modell Audio unterstützt, wird die Aufnahme angehängt statt transkribiert.",
+  "a3326a63bca9847b": "Mikrofone und Vorlesen",
   "a412efdadf33bfca": "Dieses Modell unterstützt Audio. Du kannst Originalaudio in den Spracheinstellungen aktivieren.",
   "86e2b95d33827ca8": "Spracheinstellungen",
   "20bcb51b72f81d18": "Trotzdem laden",
@@ -901,6 +902,13 @@
       }
     ]
   ],
+  "17ebcf8c84686f89": [
+    "Nutzung, ",
+    [
+      "percent"
+    ],
+    "% verbraucht"
+  ],
   "d39f4427827563b3": "Mehr laden",
   "e97a2d246812a23c": "Bild nicht verfügbar",
   "4349281c5fbbf97e": "Die Reaktion konnte nicht gespeichert werden",
@@ -1185,6 +1193,20 @@
   "b5c3f1ccd2e94ddb": "Du:",
   "94b8ad6efba40687": "Agent:",
   "3b5b5a99c61ce092": "Aufgeweckt",
+  "70b1946aa87eca2f": [
+    [
+      "tokens"
+    ],
+    " Tokens genutzt"
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " Tokens"
+  ],
+  "7925d13dd1086b70": "Angeheftet",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "ac0e7f48d9a9bd7e": "Zurückstellen",
@@ -3206,7 +3228,7 @@
     ]
   ],
   "c6dc5a0c83a29571": "Melde dich einmal an, um dich mit allen deinen Computern zu verbinden.",
-  "e46239b18e71d3f3": "Couldn't sign you in.",
+  "e46239b18e71d3f3": "Anmeldung fehlgeschlagen.",
   "51152091b17b1cf2": "Automatisch mit allen deinen Computern verbinden.",
   "f98291ef4a631feb": [
     "Öffne am Computer „Freigabe & Zugriff“ oder führe ",
@@ -4126,9 +4148,9 @@
   "6422aaf10e826a7a": "Verhindern, dass der Computer in den Ruhezustand wechselt, während Agenten arbeiten. Das Zuklappen eines Laptops versetzt ihn trotzdem in den Ruhezustand.",
   "b35682794f0edef1": "Verbindungen",
   "e629567149ce1724": "T3-Konto",
-  "d24ed5637f46e40e": "Couldn't sign out",
-  "3c7bc43755f39b53": "Check your connection and try again.",
-  "4f1c5a928c603dae": "Sign out everywhere",
+  "d24ed5637f46e40e": "Abmeldung fehlgeschlagen",
+  "3c7bc43755f39b53": "Prüfe deine Verbindung und versuche es erneut.",
+  "4f1c5a928c603dae": "Überall abmelden",
   "d29aa6295b2ed960": "anmelden",
   "15368ca423bc9cd5": "abmelden",
   "d84e696bb1658803": "login",
@@ -4592,6 +4614,13 @@
   "245c4473a9c5c88f": "Modelle",
   "bc80ec6e30170e5f": "Transkription auf dem Gerät",
   "5d91deb6e6c5cb88": "Bereit",
+  "14a6736a1ab8e9bc": [
+    "Die Spracheingabe verwendet ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "Auf diesem Gerät nicht verfügbar",
   "514df1d43762b1f4": "Wähle unter „Transkribieren auf“ eine Umgebung, um ihre Modelle und ihren Cloud-Anbieter zu verwalten.",
   "5e35e364facce359": "Mikrofone",
@@ -7331,11 +7360,11 @@
     " deaktiviert"
   ],
   "bc2cdbf2c9c30484": [
-    "Turn it on for ",
+    "Aktiviere die Funktion für ",
     [
       "via"
     ],
-    " to read threads on the machines it links to."
+    ", um Threads auf den verknüpften Rechnern zu lesen."
   ],
   "8c390d604223f58f": [
     [
@@ -7348,11 +7377,11 @@
     " verknüpft"
   ],
   "b42b121d64b95141": [
-    "Link it again on ",
+    "Verknüpfe die Umgebung auf ",
     [
       "via"
     ],
-    " to read its threads from here."
+    " erneut, um ihre Threads von hier aus zu lesen."
   ],
   "47719334d5ef34c0": [
     "Die Verknüpfung von ",
@@ -7366,11 +7395,11 @@
     " ist abgelaufen"
   ],
   "ef0b4f1176042637": [
-    "Link it again on ",
+    "Verknüpfe die Umgebung auf ",
     [
       "via"
     ],
-    " with a new pairing code."
+    " erneut mit einem neuen Kopplungscode."
   ],
   "f77fafdba4d1a4d0": [
     [
@@ -13269,12 +13298,12 @@
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Gib den vollständigen Namen im Format Besitzer/Repository ein.",
-  "1377adced139edb0": "Provider status unavailable. Check source control on that computer.",
+  "1377adced139edb0": "Anbieterstatus nicht verfügbar. Prüfe die Versionskontrolle auf jenem Computer.",
   "c4be5878ec9bff86": [
     [
       "provider"
     ],
-    " is not authenticated. Sign in to it on that computer."
+    " ist nicht authentifiziert. Melde dich auf jenem Computer dort an."
   ],
   "34edf13e0fbde802": "Gib einen Projektpfad ein.",
   "4959f93cc44b0b17": "Windows-Pfade werden nur in Windows-Umgebungen unterstützt.",
@@ -13313,7 +13342,7 @@
   ],
   "aefcdc73b5f1d4fe": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei MeshRouter Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
   "29e5d32216f8e90c": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
-  "b41f190eaaa394ab": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, turn MeshRouter Connect on.",
+  "b41f190eaaa394ab": "Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Aktiviere MeshRouter Connect auf jenem Computer.",
   "0185144978496216": [
     "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (",
     [
@@ -15074,6 +15103,13 @@
   "30ddc1e7b6b674a5": "Der Entwurf hat sich während der Spracheingabe geändert. Das Transkript wurde nicht eingefügt.",
   "b41988d3bac56d0c": "Es wurde keine Sprache erkannt.",
   "4250f1bc9600c13a": "Unter diesem Pfad passt keine Datei zu einer unterstützten Modellvariante, die noch nicht installiert ist.",
+  "3d7776964517e82d": "Die Spracheingabe ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "93be0a0da33e1ba3": "Melde dich erneut an, um die Spracheingabe zu verwenden.",
+  "5bc63d1c776fbe1e": "Diese Aufnahme ist zu lang. Versuche es mit einer kürzeren.",
+  "a4262aebe62b1aa0": "Dieses Aufnahmeformat wird nicht unterstützt.",
+  "f2c0bad29d027c4a": "Zu viele Sprachanfragen. Warte einen Moment und versuche es dann erneut.",
+  "0ac4f40c23714f6e": "Die Spracheingabe ist fehlgeschlagen. Versuche es erneut.",
+  "5379aa1ee3abc3dd": "Die Spracheingabe ist gerade nicht verfügbar.",
   "7f312331e19e4fea": "Die Live-Transkription reagiert nicht mehr.",
   "2dbbedc82a1e6f3b": "Die Sprachtranskription wurde abgebrochen.",
   "3fe7f357b504912f": "Die Einwilligung zur Spracheingabe wurde widerrufen.",
@@ -19421,10 +19457,11 @@
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
   "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
   "857c613f1c7bb186": [
-    "Continue with ",
+    "Mit ",
     [
       "provider"
-    ]
+    ],
+    " fortfahren"
   ],
   "98ea6718b81be04d": [
     "Die Berechtigungen für ",
@@ -20640,7 +20677,7 @@
   "e53efea34895f488": "Update bereit",
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "a1407ddfdd42a648": "Inoffizieller Fork auf Basis des Quellcodes von T3 Code",
   "89607fc089432360": [
     "Cache für ",
     [
@@ -21279,7 +21316,7 @@
   ],
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
-  "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
+  "5a014d5d76e75a76": "Laufende und überwachende Threads im Bereich „In Arbeit“ unter den anderen bündeln. Solange das aus ist, bleiben sie oben in der Liste.",
   "f5b1b8a844c0bd76": "Endpunkt-URL",
   "49d25a72875dfca5": "Hub-URL",
   "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
@@ -23714,34 +23751,34 @@
     " hat nicht geantwortet"
   ],
   "223de83399806c79": [
-    "On ",
+    "Führe auf ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    " `t3 connect status` aus."
   ],
   "a00e4fd5791e0731": "Verbinde dieses Gerät mit dem Internet. MeshRouter verbindet sich von selbst neu.",
   "807d8ef42718c456": "Warte einen Moment. MeshRouter versucht es von selbst erneut.",
   "83ac59976e71cdae": "Wenn es weiter wartet, lade MeshRouter auf diesem Gerät neu oder starte es neu.",
   "a013ca5f6cb25b03": "Lade MeshRouter auf diesem Gerät neu oder starte es neu.",
-  "2302450bc5dedffe": "If it still does not load, sign in to MeshRouter Connect again.",
+  "2302450bc5dedffe": "Wenn es weiterhin nicht lädt, melde dich erneut bei MeshRouter Connect an.",
   "be141a01f7af56b8": [
-    "On a device already connected to ",
+    "Genehmige auf einem Gerät, das bereits mit ",
     [
       "host"
     ],
-    ", approve the device showing ",
+    " verbunden ist, das Gerät mit dem Code ",
     [
       "code"
     ],
     "."
   ],
   "2618f373e3808ac3": [
-    "On a device already connected to ",
+    "Genehmige dieses Gerät auf einem Gerät, das bereits mit ",
     [
       "host"
     ],
-    ", approve this device."
+    " verbunden ist."
   ],
   "296de0abdaad2844": [
     "Die Sitzung dieses Geräts auf ",
@@ -23797,11 +23834,11 @@
   ],
   "20a8ff645fb9f0aa": "Prüfe, ob dieses Gerät beim selben T3-Connect-Konto angemeldet ist wie der Host.",
   "d9bcb8d10d3669c7": [
-    "On ",
+    "Aktiviere MeshRouter Connect auf ",
     [
       "host"
     ],
-    ", turn MeshRouter Connect on."
+    "."
   ],
   "c051ff93076d07f4": "Warte eine Minute. MeshRouter versucht es von selbst erneut.",
   "deb7810457c51244": "Warte ein paar Minuten. MeshRouter versucht es von selbst erneut.",
@@ -25070,6 +25107,28 @@
   "86542df2932ed704": "Ganzes Wischen löst die erste Taste aus. Bei „Zurückstellen“ wählst du eine Uhrzeit.",
   "a244ed9424fae977": "Wischaktionen zurücksetzen",
   "21b356f469c39669": "Ungelesen",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Subagent läuft. Agenten öffnen"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Subagenten laufen. Agenten öffnen"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Unterchats anzeigen",
+  "e3e914c4896a8570": "Unterchats ausblenden",
   "280f5129804c69ed": [
     [
       "label"
@@ -26609,5 +26668,15 @@
     ],
     ". Vor der Zählung gelöschte Chats fehlen."
   ],
-  "0c0f12aae5678e0e": ["Enthält etwa ", ["tokens"], " Tokens, aus Claudes Statistik geschätzt. Aufzeichnungen ab ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Enthält etwa ",
+    [
+      "tokens"
+    ],
+    " Tokens, aus Claudes Statistik geschätzt. Aufzeichnungen ab ",
+    [
+      "date"
+    ],
+    "."
+  ]
 }

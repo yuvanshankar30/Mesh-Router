@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Oryginalne audio",
   "e5b62c3f63ffccc9": "Jeśli model obsługuje dźwięk, załącz nagranie zamiast je transkrybować.",
+  "a3326a63bca9847b": "Mikrofony i czytanie na głos",
   "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
   "86e2b95d33827ca8": "Ustawienia głosu",
   "20bcb51b72f81d18": "Wczytaj mimo to",
@@ -1058,6 +1059,13 @@
       }
     ]
   ],
+  "17ebcf8c84686f89": [
+    "Użycie, wykorzystano ",
+    [
+      "percent"
+    ],
+    "%"
+  ],
   "d39f4427827563b3": "Wczytaj więcej",
   "e97a2d246812a23c": "Obraz niedostępny",
   "4349281c5fbbf97e": "Nie udało się zapisać reakcji",
@@ -1467,6 +1475,20 @@
   "b5c3f1ccd2e94ddb": "Ty:",
   "94b8ad6efba40687": "Agent:",
   "3b5b5a99c61ce092": "Obudzony",
+  "70b1946aa87eca2f": [
+    "Wykorzystane tokeny: ",
+    [
+      "tokens"
+    ]
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokenów"
+  ],
+  "7925d13dd1086b70": "Przypięte",
   "1afc6188772d29dd": "Nie udało się uśpić wątku",
   "feb74aaaa671c005": "Ten czas uśpienia już minął. Wybierz inny czas.",
   "ac0e7f48d9a9bd7e": "Uśpij",
@@ -3764,7 +3786,7 @@
     ]
   ],
   "c6dc5a0c83a29571": "Zaloguj się raz, aby połączyć się ze wszystkimi swoimi komputerami.",
-  "e46239b18e71d3f3": "Couldn't sign you in.",
+  "e46239b18e71d3f3": "Nie udało się zalogować.",
   "51152091b17b1cf2": "Połącz się automatycznie ze wszystkimi swoimi komputerami.",
   "f98291ef4a631feb": [
     "Na komputerze otwórz Udostępnianie i dostęp lub uruchom ",
@@ -4695,9 +4717,9 @@
   "6422aaf10e826a7a": "Powstrzymuj komputer przed usypianiem, gdy pracują agenci. Zamknięcie pokrywy laptopa nadal go usypia.",
   "b35682794f0edef1": "Połączenia",
   "e629567149ce1724": "Konto T3",
-  "d24ed5637f46e40e": "Couldn't sign out",
-  "3c7bc43755f39b53": "Check your connection and try again.",
-  "4f1c5a928c603dae": "Sign out everywhere",
+  "d24ed5637f46e40e": "Nie udało się wylogować",
+  "3c7bc43755f39b53": "Sprawdź połączenie i spróbuj ponownie.",
+  "4f1c5a928c603dae": "Wyloguj się wszędzie",
   "d29aa6295b2ed960": "zaloguj się",
   "15368ca423bc9cd5": "wyloguj się",
   "d84e696bb1658803": "logowanie",
@@ -5162,6 +5184,13 @@
   "245c4473a9c5c88f": "Modele",
   "bc80ec6e30170e5f": "Transkrypcja na urządzeniu",
   "5d91deb6e6c5cb88": "Gotowe",
+  "14a6736a1ab8e9bc": [
+    "Wprowadzanie głosowe używa ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "Niedostępne na tym urządzeniu",
   "514df1d43762b1f4": "Wybierz środowisko w sekcji Transkrybuj na, aby zarządzać jego modelami i dostawcą chmury.",
   "5e35e364facce359": "Mikrofony",
@@ -8165,11 +8194,11 @@
     ]
   ],
   "bc2cdbf2c9c30484": [
-    "Turn it on for ",
+    "Włącz tę funkcję dla ",
     [
       "via"
     ],
-    " to read threads on the machines it links to."
+    ", aby czytać wątki na połączonych z nim maszynach."
   ],
   "8c390d604223f58f": [
     [
@@ -8181,11 +8210,11 @@
     ]
   ],
   "b42b121d64b95141": [
-    "Link it again on ",
+    "Połącz je ponownie na ",
     [
       "via"
     ],
-    " to read its threads from here."
+    ", aby czytać stąd jego wątki."
   ],
   "47719334d5ef34c0": [
     "Link z ",
@@ -8199,11 +8228,11 @@
     " wygasł"
   ],
   "ef0b4f1176042637": [
-    "Link it again on ",
+    "Połącz je ponownie na ",
     [
       "via"
     ],
-    " with a new pairing code."
+    " nowym kodem parowania."
   ],
   "f77fafdba4d1a4d0": [
     [
@@ -17535,12 +17564,13 @@
   "43f8b64a91308514": "Git URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Podaj pełną nazwę właściciel/repozytorium.",
-  "1377adced139edb0": "Provider status unavailable. Check source control on that computer.",
+  "1377adced139edb0": "Status dostawcy jest niedostępny. Sprawdź kontrolę wersji na tamtym komputerze.",
   "c4be5878ec9bff86": [
+    "Brak uwierzytelnienia w ",
     [
       "provider"
     ],
-    " is not authenticated. Sign in to it on that computer."
+    ". Zaloguj się na tamtym komputerze."
   ],
   "34edf13e0fbde802": "Podaj ścieżkę projektu.",
   "4959f93cc44b0b17": "Ścieżki w stylu Windows są obsługiwane tylko w środowiskach Windows.",
@@ -17579,7 +17609,7 @@
   ],
   "aefcdc73b5f1d4fe": "Relay nie ma aktywnego linku dla tego środowiska. Jeśli został wyrejestrowany z MeshRouter Connect, połącz go ponownie na tej maszynie.",
   "29e5d32216f8e90c": "Tunel MeshRouter Connect tego środowiska jest nadal konfigurowany.",
-  "b41f190eaaa394ab": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, turn MeshRouter Connect on.",
+  "b41f190eaaa394ab": "To środowisko jest połączone tylko do publikowania aktywności agenta, więc nie może przyjmować połączeń. Włącz MeshRouter Connect na tamtym komputerze.",
   "0185144978496216": [
     "Relay odrzucił żądanie połączenia środowiska (",
     [
@@ -19610,6 +19640,13 @@
   "30ddc1e7b6b674a5": "Szkic zmienił się podczas działania wprowadzania głosowego. Transkrypt nie został dodany.",
   "b41988d3bac56d0c": "Nie wykryto mowy.",
   "4250f1bc9600c13a": "Żaden plik pod tą ścieżką nie pasuje do obsługiwanego wariantu modelu, który nie jest jeszcze zainstalowany.",
+  "3d7776964517e82d": "Nie udało się połączyć z wprowadzaniem głosowym. Sprawdź połączenie i spróbuj ponownie.",
+  "93be0a0da33e1ba3": "Zaloguj się ponownie, aby używać wprowadzania głosowego.",
+  "5bc63d1c776fbe1e": "To nagranie jest za długie. Spróbuj nagrać krótsze.",
+  "a4262aebe62b1aa0": "Ten format nagrania nie jest obsługiwany.",
+  "f2c0bad29d027c4a": "Za dużo żądań głosowych. Odczekaj chwilę i spróbuj ponownie.",
+  "0ac4f40c23714f6e": "Wprowadzanie głosowe nie powiodło się. Spróbuj ponownie.",
+  "5379aa1ee3abc3dd": "Wprowadzanie głosowe jest teraz niedostępne.",
   "7f312331e19e4fea": "Transkrypcja na żywo przestała odpowiadać.",
   "2dbbedc82a1e6f3b": "Transkrypcja głosowa została anulowana.",
   "3fe7f357b504912f": "Zgoda na głos została cofnięta.",
@@ -24430,7 +24467,7 @@
   "f7b7925a1f069786": "Spróbuj ponownie przed opuszczeniem tego ekranu.",
   "126e9cbfa92cec84": "Wybieraj środowiska, którym ufasz, aby udostępniać dane PR i korzystać z dostępu do kontroli wersji drugiej strony. Włącz oba środowiska. Dotyczy to tylko tego klienta.",
   "857c613f1c7bb186": [
-    "Continue with ",
+    "Kontynuuj z ",
     [
       "provider"
     ]
@@ -25810,7 +25847,7 @@
   "e53efea34895f488": "Aktualizacja gotowa",
   "e0f68c2e11d6a0a1": "Ponowne uruchamianie…",
   "18040c4f55f3b533": "Wersja",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "a1407ddfdd42a648": "Nieoficjalny fork oparty na kodzie źródłowym T3 Code",
   "89607fc089432360": [
     "Wyczyścić pamięć podręczną ",
     [
@@ -26463,7 +26500,7 @@
   ],
   "c8c52fccfab3ed12": "Dni bezczynności",
   "bd1801b4c1402c9f": "Domyślne automatyczne dokańczanie różni się",
-  "a39859173ceced06": "Składaj wątki robocze i monitorujące do Sekcji roboczej. Wracają na górę listy, gdy Cię potrzebują. Gdy to jest włączone, aktywne wątki są uporządkowane według czasu i nie można ich przenosić.",
+  "5a014d5d76e75a76": "Składaj wątki robocze i monitorujące do Sekcji roboczej pod pozostałymi. Gdy to jest wyłączone, pozostają na górze listy.",
   "f5b1b8a844c0bd76": "Adres URL punktu końcowego",
   "49d25a72875dfca5": "Adres URL huba",
   "3a260203f2c67208": "Raporty trafiają do zespołu T3. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
@@ -29102,34 +29139,34 @@
     " nie odpowiedział"
   ],
   "223de83399806c79": [
-    "On ",
+    "Na ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    " uruchom `t3 connect status`."
   ],
   "a00e4fd5791e0731": "Połącz to urządzenie z internetem. MeshRouter połączy się ponownie sam.",
   "807d8ef42718c456": "Odczekaj chwilę. MeshRouter ponowi próbę sam.",
   "83ac59976e71cdae": "Jeśli będzie dalej czekać, odśwież lub zrestartuj MeshRouter na tym urządzeniu.",
   "a013ca5f6cb25b03": "Odśwież lub uruchom ponownie MeshRouter na tym urządzeniu.",
-  "2302450bc5dedffe": "If it still does not load, sign in to MeshRouter Connect again.",
+  "2302450bc5dedffe": "Jeśli nadal się nie wczytuje, zaloguj się ponownie do MeshRouter Connect.",
   "be141a01f7af56b8": [
-    "On a device already connected to ",
+    "Na urządzeniu już połączonym z ",
     [
       "host"
     ],
-    ", approve the device showing ",
+    " zatwierdź urządzenie pokazujące ",
     [
       "code"
     ],
     "."
   ],
   "2618f373e3808ac3": [
-    "On a device already connected to ",
+    "Na urządzeniu już połączonym z ",
     [
       "host"
     ],
-    ", approve this device."
+    " zatwierdź to urządzenie."
   ],
   "296de0abdaad2844": [
     "Sesja tego urządzenia na ",
@@ -29185,11 +29222,11 @@
   ],
   "20a8ff645fb9f0aa": "Sprawdź, czy to urządzenie jest zalogowane do tego samego konta MeshRouter Connect co host.",
   "d9bcb8d10d3669c7": [
-    "On ",
+    "Na ",
     [
       "host"
     ],
-    ", turn MeshRouter Connect on."
+    " włącz MeshRouter Connect."
   ],
   "c051ff93076d07f4": "Odczekaj minutę. MeshRouter ponowi próbę sam.",
   "deb7810457c51244": "Odczekaj kilka minut. MeshRouter ponowi próbę sam.",
@@ -30736,6 +30773,40 @@
   "86542df2932ed704": "Przesunięcie do końca uruchamia pierwszy przycisk. Opcja „Uśpij” otwiera wybór godziny.",
   "a244ed9424fae977": "Przywróć domyślne akcje przesunięcia",
   "21b356f469c39669": "Nieczytane",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " subagenty działają. Otwórz agentów"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " subagentów działa. Otwórz agentów"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " subagent działa. Otwórz agentów"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " subagenta działa. Otwórz agentów"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Pokaż podczaty",
+  "e3e914c4896a8570": "Ukryj podczaty",
   "280f5129804c69ed": [
     [
       "label"
@@ -32531,5 +32602,15 @@
     ],
     ". Brakuje czatów usuniętych przed zliczeniem."
   ],
-  "0c0f12aae5678e0e": ["Obejmuje około ", ["tokens"], " oszacowanych na podstawie statystyk Claude. Zapisy zaczynają się ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Obejmuje około ",
+    [
+      "tokens"
+    ],
+    " oszacowanych na podstawie statystyk Claude. Zapisy zaczynają się ",
+    [
+      "date"
+    ],
+    "."
+  ]
 }

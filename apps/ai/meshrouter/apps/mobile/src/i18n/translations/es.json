@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Audio original",
   "e5b62c3f63ffccc9": "Adjunta la grabación sin transcribirla cuando el modelo admita audio.",
+  "a3326a63bca9847b": "Micrófonos y lectura en voz alta",
   "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",
   "86e2b95d33827ca8": "Ajustes de voz",
   "20bcb51b72f81d18": "Cargar de todos modos",
@@ -898,6 +899,13 @@
       }
     ]
   ],
+  "17ebcf8c84686f89": [
+    "Uso, ",
+    [
+      "percent"
+    ],
+    "% usado"
+  ],
   "d39f4427827563b3": "Cargar más",
   "e97a2d246812a23c": "Imagen no disponible",
   "4349281c5fbbf97e": "No se pudo guardar la reacción",
@@ -1184,6 +1192,20 @@
   "b5c3f1ccd2e94ddb": "Tú:",
   "94b8ad6efba40687": "Agente:",
   "3b5b5a99c61ce092": "Reactivado",
+  "70b1946aa87eca2f": [
+    [
+      "tokens"
+    ],
+    " tokens usados"
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokens"
+  ],
+  "7925d13dd1086b70": "Fijados",
   "1afc6188772d29dd": "No se pudo posponer el hilo",
   "feb74aaaa671c005": "Esa hora para posponer ya pasó. Elige otra.",
   "ac0e7f48d9a9bd7e": "Posponer",
@@ -3238,7 +3260,7 @@
     ]
   ],
   "c6dc5a0c83a29571": "Inicia sesión una vez para conectarte a todos tus ordenadores.",
-  "e46239b18e71d3f3": "Couldn't sign you in.",
+  "e46239b18e71d3f3": "No se pudo iniciar sesión.",
   "51152091b17b1cf2": "Conéctate a todos tus ordenadores automáticamente.",
   "f98291ef4a631feb": [
     "En el ordenador, abre Compartir y acceso o ejecuta ",
@@ -4156,9 +4178,9 @@
   "6422aaf10e826a7a": "Evita que el equipo entre en reposo mientras los agentes trabajan. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
   "b35682794f0edef1": "Conexiones",
   "e629567149ce1724": "Cuenta de T3",
-  "d24ed5637f46e40e": "Couldn't sign out",
-  "3c7bc43755f39b53": "Check your connection and try again.",
-  "4f1c5a928c603dae": "Sign out everywhere",
+  "d24ed5637f46e40e": "No se pudo cerrar sesión",
+  "3c7bc43755f39b53": "Revisa tu conexión e inténtalo de nuevo.",
+  "4f1c5a928c603dae": "Cerrar sesión en todas partes",
   "d29aa6295b2ed960": "iniciar sesión",
   "15368ca423bc9cd5": "cerrar sesión",
   "d84e696bb1658803": "login",
@@ -4623,6 +4645,13 @@
   "245c4473a9c5c88f": "Modelos",
   "bc80ec6e30170e5f": "Transcripción en el dispositivo",
   "5d91deb6e6c5cb88": "Listo",
+  "14a6736a1ab8e9bc": [
+    "El dictado por voz usa ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "No disponible en este dispositivo",
   "514df1d43762b1f4": "Elige un entorno en Transcribir en para gestionar sus modelos y su proveedor en la nube.",
   "5e35e364facce359": "Micrófonos",
@@ -7367,11 +7396,11 @@
     ]
   ],
   "bc2cdbf2c9c30484": [
-    "Turn it on for ",
+    "Activa la función en ",
     [
       "via"
     ],
-    " to read threads on the machines it links to."
+    " para leer hilos en las máquinas con las que está vinculado."
   ],
   "8c390d604223f58f": [
     [
@@ -7383,11 +7412,11 @@
     ]
   ],
   "b42b121d64b95141": [
-    "Link it again on ",
+    "Vuelve a vincularlo en ",
     [
       "via"
     ],
-    " to read its threads from here."
+    " para leer sus hilos desde aquí."
   ],
   "47719334d5ef34c0": [
     "El vínculo de ",
@@ -7401,11 +7430,11 @@
     " ha caducado"
   ],
   "ef0b4f1176042637": [
-    "Link it again on ",
+    "Vuelve a vincularlo en ",
     [
       "via"
     ],
-    " with a new pairing code."
+    " con un código de emparejamiento nuevo."
   ],
   "f77fafdba4d1a4d0": [
     [
@@ -13415,12 +13444,12 @@
   "43f8b64a91308514": "URL de Git",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Introduce el nombre completo propietario/repositorio.",
-  "1377adced139edb0": "Provider status unavailable. Check source control on that computer.",
+  "1377adced139edb0": "Estado del proveedor no disponible. Revisa el control de versiones en ese ordenador.",
   "c4be5878ec9bff86": [
     [
       "provider"
     ],
-    " is not authenticated. Sign in to it on that computer."
+    " no está autenticado. Inicia sesión en ese ordenador."
   ],
   "34edf13e0fbde802": "Introduce la ruta de un proyecto.",
   "4959f93cc44b0b17": "Las rutas de estilo Windows solo son compatibles en entornos Windows.",
@@ -13459,7 +13488,7 @@
   ],
   "aefcdc73b5f1d4fe": "El relay no tiene ningún vínculo activo para este entorno. Si se dio de baja de MeshRouter Connect, vuelve a vincularlo en esa máquina.",
   "29e5d32216f8e90c": "El túnel de MeshRouter Connect del entorno aún se está configurando.",
-  "b41f190eaaa394ab": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, turn MeshRouter Connect on.",
+  "b41f190eaaa394ab": "Este entorno está vinculado solo para publicar la actividad del agente, así que no puede aceptar conexiones. Activa MeshRouter Connect en ese ordenador.",
   "0185144978496216": [
     "El relay rechazó la solicitud de conexión al entorno (",
     [
@@ -15224,6 +15253,13 @@
   "30ddc1e7b6b674a5": "El borrador cambió mientras la entrada de voz estaba activa. No se añadió la transcripción.",
   "b41988d3bac56d0c": "No se detectó voz.",
   "4250f1bc9600c13a": "Ningún archivo de esa ruta coincide con una variante de modelo compatible que aún no esté instalada.",
+  "3d7776964517e82d": "No se pudo conectar con el dictado por voz. Revisa tu conexión e inténtalo de nuevo.",
+  "93be0a0da33e1ba3": "Vuelve a iniciar sesión para usar el dictado por voz.",
+  "5bc63d1c776fbe1e": "Esta grabación es demasiado larga. Prueba con una más corta.",
+  "a4262aebe62b1aa0": "Este formato de grabación no es compatible.",
+  "f2c0bad29d027c4a": "Demasiadas solicitudes de voz. Espera un momento y vuelve a intentarlo.",
+  "0ac4f40c23714f6e": "El dictado por voz falló. Inténtalo de nuevo.",
+  "5379aa1ee3abc3dd": "El dictado por voz no está disponible en este momento.",
   "7f312331e19e4fea": "La transcripción en directo dejó de responder.",
   "2dbbedc82a1e6f3b": "Se canceló la transcripción de voz.",
   "3fe7f357b504912f": "Se revocó el consentimiento de voz.",
@@ -19578,7 +19614,7 @@
   "f7b7925a1f069786": "Vuelve a intentarlo antes de salir de esta pantalla.",
   "126e9cbfa92cec84": "Elige los entornos en los que confías para compartir datos de PR y usar el acceso al control de versiones de los demás. Activa ambos entornos. Solo se aplica a este cliente.",
   "857c613f1c7bb186": [
-    "Continue with ",
+    "Continuar con ",
     [
       "provider"
     ]
@@ -20787,7 +20823,7 @@
   "e53efea34895f488": "Actualización lista",
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "18040c4f55f3b533": "Versión",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "a1407ddfdd42a648": "Fork no oficial basado en el código fuente de T3 Code",
   "89607fc089432360": [
     "¿Borrar la caché de ",
     [
@@ -21425,7 +21461,7 @@
   ],
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
-  "a39859173ceced06": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
+  "5a014d5d76e75a76": "Agrupa los hilos activos y en seguimiento en la sección En curso, debajo de los demás. Mientras esté desactivado, se quedan al principio de la lista.",
   "f5b1b8a844c0bd76": "URL del punto de conexión",
   "49d25a72875dfca5": "URL del hub",
   "3a260203f2c67208": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
@@ -23829,34 +23865,34 @@
     " no respondió"
   ],
   "223de83399806c79": [
-    "On ",
+    "En ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    ", ejecuta `t3 connect status`."
   ],
   "a00e4fd5791e0731": "Conecta este dispositivo a internet. MeshRouter se vuelve a conectar solo.",
   "807d8ef42718c456": "Espera un momento. MeshRouter lo reintenta solo.",
   "83ac59976e71cdae": "Si sigue esperando, recarga o reinicia MeshRouter en este dispositivo.",
   "a013ca5f6cb25b03": "Recarga o reinicia MeshRouter en este dispositivo.",
-  "2302450bc5dedffe": "If it still does not load, sign in to MeshRouter Connect again.",
+  "2302450bc5dedffe": "Si sigue sin cargar, vuelve a iniciar sesión en MeshRouter Connect.",
   "be141a01f7af56b8": [
-    "On a device already connected to ",
+    "En un dispositivo ya conectado a ",
     [
       "host"
     ],
-    ", approve the device showing ",
+    ", aprueba el dispositivo que muestra ",
     [
       "code"
     ],
     "."
   ],
   "2618f373e3808ac3": [
-    "On a device already connected to ",
+    "En un dispositivo ya conectado a ",
     [
       "host"
     ],
-    ", approve this device."
+    ", aprueba este dispositivo."
   ],
   "296de0abdaad2844": [
     "La sesión de este dispositivo en ",
@@ -23912,11 +23948,11 @@
   ],
   "20a8ff645fb9f0aa": "Comprueba que este dispositivo ha iniciado sesión en la misma cuenta de MeshRouter Connect que el host.",
   "d9bcb8d10d3669c7": [
-    "On ",
+    "En ",
     [
       "host"
     ],
-    ", turn MeshRouter Connect on."
+    ", activa MeshRouter Connect."
   ],
   "c051ff93076d07f4": "Espera un minuto. MeshRouter lo reintenta solo.",
   "deb7810457c51244": "Espera unos minutos. MeshRouter lo reintenta solo.",
@@ -25204,6 +25240,28 @@
   "86542df2932ed704": "Al deslizar hasta el final se activa el primer botón. Posponer abre el selector de hora.",
   "a244ed9424fae977": "Restablecer acciones al deslizar",
   "21b356f469c39669": "No leído",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " subagente en ejecución. Abrir agentes"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " subagentes en ejecución. Abrir agentes"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Mostrar subchats",
+  "e3e914c4896a8570": "Ocultar subchats",
   "280f5129804c69ed": [
     [
       "label"
@@ -26758,5 +26816,15 @@
     ],
     ". Faltan los chats borrados antes del recuento."
   ],
-  "0c0f12aae5678e0e": ["Incluye unos ", ["tokens"], " estimados a partir de las estadísticas de Claude. Los registros empiezan el ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Incluye unos ",
+    [
+      "tokens"
+    ],
+    " estimados a partir de las estadísticas de Claude. Los registros empiezan el ",
+    [
+      "date"
+    ],
+    "."
+  ]
 }

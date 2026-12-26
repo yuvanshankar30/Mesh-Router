@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Audio brut",
   "e5b62c3f63ffccc9": "Joignez un enregistrement sans le transcrire si le modèle accepte les fichiers audio.",
+  "a3326a63bca9847b": "Micros et lecture à voix haute",
   "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
   "86e2b95d33827ca8": "Paramètres vocaux",
   "20bcb51b72f81d18": "Charger quand même",
@@ -896,6 +897,13 @@
       }
     ]
   ],
+  "17ebcf8c84686f89": [
+    "Utilisation, ",
+    [
+      "percent"
+    ],
+    "% utilisés"
+  ],
   "d39f4427827563b3": "Charger plus",
   "e97a2d246812a23c": "Image indisponible",
   "4349281c5fbbf97e": "Impossible d’enregistrer la réaction",
@@ -1182,6 +1190,20 @@
   "b5c3f1ccd2e94ddb": "Vous :",
   "94b8ad6efba40687": "Agent :",
   "3b5b5a99c61ce092": "Réveillé",
+  "70b1946aa87eca2f": [
+    [
+      "tokens"
+    ],
+    " tokens utilisés"
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokens"
+  ],
+  "7925d13dd1086b70": "Épinglés",
   "1afc6188772d29dd": "Impossible de reporter le fil",
   "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
   "ac0e7f48d9a9bd7e": "Reporter",
@@ -3235,7 +3257,7 @@
     ]
   ],
   "c6dc5a0c83a29571": "Une seule connexion suffit pour accéder à tous vos ordinateurs.",
-  "e46239b18e71d3f3": "Couldn't sign you in.",
+  "e46239b18e71d3f3": "Impossible de vous connecter.",
   "51152091b17b1cf2": "Connectez-vous automatiquement à tous vos ordinateurs.",
   "f98291ef4a631feb": [
     "Sur l’ordinateur, ouvrez Partage et accès ou exécutez ",
@@ -4153,9 +4175,9 @@
   "6422aaf10e826a7a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Fermer le capot d’un portable le met quand même en veille.",
   "b35682794f0edef1": "Connexions",
   "e629567149ce1724": "Compte T3",
-  "d24ed5637f46e40e": "Couldn't sign out",
-  "3c7bc43755f39b53": "Check your connection and try again.",
-  "4f1c5a928c603dae": "Sign out everywhere",
+  "d24ed5637f46e40e": "Impossible de se déconnecter",
+  "3c7bc43755f39b53": "Vérifiez votre connexion et réessayez.",
+  "4f1c5a928c603dae": "Se déconnecter partout",
   "d29aa6295b2ed960": "se connecter",
   "15368ca423bc9cd5": "se déconnecter",
   "d84e696bb1658803": "identifiant",
@@ -4620,6 +4642,13 @@
   "245c4473a9c5c88f": "Modèles",
   "bc80ec6e30170e5f": "Transcription sur l’appareil",
   "5d91deb6e6c5cb88": "Prêt",
+  "14a6736a1ab8e9bc": [
+    "La saisie vocale utilise ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "Non disponible sur cet appareil",
   "514df1d43762b1f4": "Choisissez un environnement sous Transcrire sur pour gérer ses modèles et son fournisseur cloud.",
   "5e35e364facce359": "Micros",
@@ -7354,11 +7383,11 @@
     ]
   ],
   "bc2cdbf2c9c30484": [
-    "Turn it on for ",
+    "Activez cette fonction pour ",
     [
       "via"
     ],
-    " to read threads on the machines it links to."
+    " afin de lire les fils des machines auxquelles il est associé."
   ],
   "8c390d604223f58f": [
     [
@@ -7370,11 +7399,11 @@
     ]
   ],
   "b42b121d64b95141": [
-    "Link it again on ",
+    "Associez-le à nouveau sur ",
     [
       "via"
     ],
-    " to read its threads from here."
+    " pour lire ses fils depuis ici."
   ],
   "47719334d5ef34c0": [
     "L’association de ",
@@ -7388,11 +7417,11 @@
     " a expiré"
   ],
   "ef0b4f1176042637": [
-    "Link it again on ",
+    "Associez-le à nouveau sur ",
     [
       "via"
     ],
-    " with a new pairing code."
+    " avec un nouveau code d’appairage."
   ],
   "f77fafdba4d1a4d0": [
     [
@@ -13302,12 +13331,12 @@
   "43f8b64a91308514": "URL Git",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Saisissez le nom complet propriétaire/dépôt.",
-  "1377adced139edb0": "Provider status unavailable. Check source control on that computer.",
+  "1377adced139edb0": "État du fournisseur indisponible. Vérifiez la gestion de versions sur cet ordinateur-là.",
   "c4be5878ec9bff86": [
     [
       "provider"
     ],
-    " is not authenticated. Sign in to it on that computer."
+    " n’est pas authentifié. Connectez-vous-y sur cet ordinateur-là."
   ],
   "34edf13e0fbde802": "Saisissez le chemin d’un projet.",
   "4959f93cc44b0b17": "Les chemins de style Windows ne sont pris en charge que dans les environnements Windows.",
@@ -13346,7 +13375,7 @@
   ],
   "aefcdc73b5f1d4fe": "Le relais n’a aucune association active pour cet environnement. S’il a été désinscrit de MeshRouter Connect, associez-le à nouveau sur cette machine.",
   "29e5d32216f8e90c": "Le tunnel MeshRouter Connect de l’environnement est encore en cours de configuration.",
-  "b41f190eaaa394ab": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, turn MeshRouter Connect on.",
+  "b41f190eaaa394ab": "Cet environnement est associé uniquement pour publier l’activité de l’agent ; il ne peut donc pas accepter de connexions. Activez MeshRouter Connect sur cet ordinateur-là.",
   "0185144978496216": [
     "Le relais a rejeté la demande de connexion à l’environnement (",
     [
@@ -15107,6 +15136,13 @@
   "30ddc1e7b6b674a5": "Le brouillon a changé pendant la saisie vocale. La transcription n’a pas été ajoutée.",
   "b41988d3bac56d0c": "Aucune parole détectée.",
   "4250f1bc9600c13a": "Aucun fichier à cet emplacement ne correspond à une variante de modèle prise en charge qui n’est pas encore installée.",
+  "3d7776964517e82d": "Impossible de joindre la saisie vocale. Vérifiez votre connexion et réessayez.",
+  "93be0a0da33e1ba3": "Reconnectez-vous pour utiliser la saisie vocale.",
+  "5bc63d1c776fbe1e": "Cet enregistrement est trop long. Essayez-en un plus court.",
+  "a4262aebe62b1aa0": "Ce format d’enregistrement n’est pas pris en charge.",
+  "f2c0bad29d027c4a": "Trop de requêtes vocales. Patientez un instant, puis réessayez.",
+  "0ac4f40c23714f6e": "La saisie vocale a échoué. Réessayez.",
+  "5379aa1ee3abc3dd": "La saisie vocale n’est pas disponible pour le moment.",
   "7f312331e19e4fea": "La transcription en direct ne répond plus.",
   "2dbbedc82a1e6f3b": "La transcription vocale a été annulée.",
   "3fe7f357b504912f": "Le consentement vocal a été révoqué.",
@@ -19446,7 +19482,7 @@
   "f7b7925a1f069786": "Réessayez avant de quitter cet écran.",
   "126e9cbfa92cec84": "Choisissez les environnements auxquels vous faites confiance pour partager les données des PR et utiliser l’accès à la gestion de versions des uns et des autres. Activez les deux environnements. Ne s’applique qu’à ce client.",
   "857c613f1c7bb186": [
-    "Continue with ",
+    "Continuer avec ",
     [
       "provider"
     ]
@@ -20654,7 +20690,7 @@
   "e53efea34895f488": "Mise à jour prête",
   "e0f68c2e11d6a0a1": "Redémarrage…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "a1407ddfdd42a648": "Fork non officiel basé sur le code source de T3 Code",
   "89607fc089432360": [
     "Vider le cache de ",
     [
@@ -21292,7 +21328,7 @@
   ],
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
-  "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
+  "5a014d5d76e75a76": "Regroupe les fils en cours et en surveillance dans une section En cours, sous les autres. Tant que l’option est désactivée, ils restent en haut de la liste.",
   "f5b1b8a844c0bd76": "URL du point de terminaison",
   "49d25a72875dfca5": "URL du hub",
   "3a260203f2c67208": "Les rapports sont envoyés à l'équipe T3. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
@@ -23693,34 +23729,34 @@
     " n’a pas répondu"
   ],
   "223de83399806c79": [
-    "On ",
+    "Sur ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    ", exécutez `t3 connect status`."
   ],
   "a00e4fd5791e0731": "Connectez cet appareil à Internet. MeshRouter se reconnecte tout seul.",
   "807d8ef42718c456": "Patientez un instant. MeshRouter réessaie tout seul.",
   "83ac59976e71cdae": "Si l’attente se prolonge, rechargez ou redémarrez MeshRouter sur cet appareil.",
   "a013ca5f6cb25b03": "Rechargez ou redémarrez MeshRouter sur cet appareil.",
-  "2302450bc5dedffe": "If it still does not load, sign in to MeshRouter Connect again.",
+  "2302450bc5dedffe": "Si le chargement échoue toujours, reconnectez-vous à MeshRouter Connect.",
   "be141a01f7af56b8": [
-    "On a device already connected to ",
+    "Sur un appareil déjà connecté à ",
     [
       "host"
     ],
-    ", approve the device showing ",
+    ", approuvez l’appareil qui affiche ",
     [
       "code"
     ],
     "."
   ],
   "2618f373e3808ac3": [
-    "On a device already connected to ",
+    "Sur un appareil déjà connecté à ",
     [
       "host"
     ],
-    ", approve this device."
+    ", approuvez cet appareil."
   ],
   "296de0abdaad2844": [
     "La session de cet appareil sur ",
@@ -23776,11 +23812,11 @@
   ],
   "20a8ff645fb9f0aa": "Vérifiez que cet appareil est connecté au même compte MeshRouter Connect que l’hôte.",
   "d9bcb8d10d3669c7": [
-    "On ",
+    "Sur ",
     [
       "host"
     ],
-    ", turn MeshRouter Connect on."
+    ", activez MeshRouter Connect."
   ],
   "c051ff93076d07f4": "Patientez une minute. MeshRouter réessaie tout seul.",
   "deb7810457c51244": "Patientez quelques minutes. MeshRouter réessaie tout seul.",
@@ -25062,6 +25098,28 @@
   "86542df2932ed704": "Un balayage complet active le premier bouton. Reporter ouvre le sélecteur d’heure.",
   "a244ed9424fae977": "Réinitialiser les actions de balayage",
   "21b356f469c39669": "Non lu",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " sous-agent en cours. Ouvrir les agents"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " sous-agents en cours. Ouvrir les agents"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Afficher les sous-discussions",
+  "e3e914c4896a8570": "Masquer les sous-discussions",
   "280f5129804c69ed": [
     [
       "label"
@@ -26610,5 +26668,15 @@
     ],
     ". Les discussions supprimées avant le comptage manquent."
   ],
-  "0c0f12aae5678e0e": ["Comprend environ ", ["tokens"], " estimés d'après les statistiques de Claude. Les enregistrements commencent le ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Comprend environ ",
+    [
+      "tokens"
+    ],
+    " estimés d'après les statistiques de Claude. Les enregistrements commencent le ",
+    [
+      "date"
+    ],
+    "."
+  ]
 }

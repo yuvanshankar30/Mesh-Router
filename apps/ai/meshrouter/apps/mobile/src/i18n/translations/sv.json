@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Originalljud",
   "e5b62c3f63ffccc9": "Bifoga inspelningen utan att transkribera den när modellen stöder ljud.",
+  "a3326a63bca9847b": "Mikrofoner och uppläsning",
   "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
   "86e2b95d33827ca8": "Röstinställningar",
   "20bcb51b72f81d18": "Läs in ändå",
@@ -896,6 +897,13 @@
       }
     ]
   ],
+  "17ebcf8c84686f89": [
+    "Användning, ",
+    [
+      "percent"
+    ],
+    "% använt"
+  ],
   "d39f4427827563b3": "Läs in fler",
   "e97a2d246812a23c": "Bilden är inte tillgänglig",
   "4349281c5fbbf97e": "Kunde inte spara reaktionen",
@@ -1181,6 +1189,20 @@
   "b5c3f1ccd2e94ddb": "Du:",
   "94b8ad6efba40687": "Agent:",
   "3b5b5a99c61ce092": "Väckt",
+  "70b1946aa87eca2f": [
+    [
+      "tokens"
+    ],
+    " token använda"
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " token"
+  ],
+  "7925d13dd1086b70": "Fästa",
   "1afc6188772d29dd": "Kunde inte snooza tråden",
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
   "ac0e7f48d9a9bd7e": "Snooza",
@@ -3236,7 +3258,7 @@
     ]
   ],
   "c6dc5a0c83a29571": "Logga in en gång för att ansluta till alla dina datorer.",
-  "e46239b18e71d3f3": "Couldn't sign you in.",
+  "e46239b18e71d3f3": "Det gick inte att logga in.",
   "51152091b17b1cf2": "Anslut automatiskt till alla dina datorer.",
   "f98291ef4a631feb": [
     "Öppna Delning och åtkomst på datorn eller kör ",
@@ -4155,9 +4177,9 @@
   "6422aaf10e826a7a": "Hindra datorn från att gå i viloläge medan agenter arbetar. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
   "b35682794f0edef1": "Anslutningar",
   "e629567149ce1724": "T3-konto",
-  "d24ed5637f46e40e": "Couldn't sign out",
-  "3c7bc43755f39b53": "Check your connection and try again.",
-  "4f1c5a928c603dae": "Sign out everywhere",
+  "d24ed5637f46e40e": "Det gick inte att logga ut",
+  "3c7bc43755f39b53": "Kontrollera anslutningen och försök igen.",
+  "4f1c5a928c603dae": "Logga ut överallt",
   "d29aa6295b2ed960": "logga in",
   "15368ca423bc9cd5": "logga ut",
   "d84e696bb1658803": "inloggning",
@@ -4622,6 +4644,13 @@
   "245c4473a9c5c88f": "Modeller",
   "bc80ec6e30170e5f": "Transkribering på enheten",
   "5d91deb6e6c5cb88": "Redo",
+  "14a6736a1ab8e9bc": [
+    "Röstinmatningen använder ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "Inte tillgängligt på den här enheten",
   "514df1d43762b1f4": "Välj en miljö under Transkribera på för att hantera dess modeller och molnleverantör.",
   "5e35e364facce359": "Mikrofoner",
@@ -7349,11 +7378,11 @@
     ]
   ],
   "bc2cdbf2c9c30484": [
-    "Turn it on for ",
+    "Aktivera funktionen för ",
     [
       "via"
     ],
-    " to read threads on the machines it links to."
+    " för att läsa trådar på datorerna den länkar till."
   ],
   "8c390d604223f58f": [
     [
@@ -7365,11 +7394,11 @@
     ]
   ],
   "b42b121d64b95141": [
-    "Link it again on ",
+    "Länka den igen på ",
     [
       "via"
     ],
-    " to read its threads from here."
+    " för att läsa dess trådar härifrån."
   ],
   "47719334d5ef34c0": [
     "Länken från ",
@@ -7383,11 +7412,11 @@
     " har gått ut"
   ],
   "ef0b4f1176042637": [
-    "Link it again on ",
+    "Länka den igen på ",
     [
       "via"
     ],
-    " with a new pairing code."
+    " med en ny parkopplingskod."
   ],
   "f77fafdba4d1a4d0": [
     [
@@ -13386,12 +13415,12 @@
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Ange hela namnet ägare/repo.",
-  "1377adced139edb0": "Provider status unavailable. Check source control on that computer.",
+  "1377adced139edb0": "Leverantörens status är inte tillgänglig. Kontrollera versionshanteringen på den datorn.",
   "c4be5878ec9bff86": [
     [
       "provider"
     ],
-    " is not authenticated. Sign in to it on that computer."
+    " är inte autentiserad. Logga in på den datorn."
   ],
   "34edf13e0fbde802": "Ange en projektsökväg.",
   "4959f93cc44b0b17": "Sökvägar i Windows-stil stöds bara i Windows-miljöer.",
@@ -13430,7 +13459,7 @@
   ],
   "aefcdc73b5f1d4fe": "Reläet har ingen aktiv länk för den här miljön. Om den avregistrerades från MeshRouter Connect, länka den igen på den datorn.",
   "29e5d32216f8e90c": "Miljöns MeshRouter Connect-tunnel håller fortfarande på att konfigureras.",
-  "b41f190eaaa394ab": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, turn MeshRouter Connect on.",
+  "b41f190eaaa394ab": "Den här miljön är bara länkad för att publicera agentaktivitet, så den kan inte ta emot anslutningar. Aktivera MeshRouter Connect på den datorn.",
   "0185144978496216": [
     "Reläet avvisade miljöns anslutningsbegäran (",
     [
@@ -15195,6 +15224,13 @@
   "30ddc1e7b6b674a5": "Utkastet ändrades medan röstinmatningen pågick. Transkriptionen lades inte till.",
   "b41988d3bac56d0c": "Inget tal upptäcktes.",
   "4250f1bc9600c13a": "Ingen fil på den sökvägen matchar en modellvariant som stöds och som inte redan är installerad.",
+  "3d7776964517e82d": "Kunde inte nå röstinmatningen. Kontrollera anslutningen och försök igen.",
+  "93be0a0da33e1ba3": "Logga in igen för att använda röstinmatning.",
+  "5bc63d1c776fbe1e": "Inspelningen är för lång. Försök med en kortare.",
+  "a4262aebe62b1aa0": "Inspelningsformatet stöds inte.",
+  "f2c0bad29d027c4a": "För många röstförfrågningar. Vänta en stund och försök igen.",
+  "0ac4f40c23714f6e": "Röstinmatningen misslyckades. Försök igen.",
+  "5379aa1ee3abc3dd": "Röstinmatning är inte tillgänglig just nu.",
   "7f312331e19e4fea": "Livetranskriberingen slutade svara.",
   "2dbbedc82a1e6f3b": "Rösttranskriberingen avbröts.",
   "3fe7f357b504912f": "Samtycket till röstinspelning återkallades.",
@@ -19546,7 +19582,7 @@
   "f7b7925a1f069786": "Försök igen innan du lämnar den här skärmen.",
   "126e9cbfa92cec84": "Välj miljöer du litar på för att dela PR-data och använda varandras åtkomst till versionshantering. Aktivera båda miljöerna. Gäller bara den här klienten.",
   "857c613f1c7bb186": [
-    "Continue with ",
+    "Fortsätt med ",
     [
       "provider"
     ]
@@ -20710,7 +20746,7 @@
   "e53efea34895f488": "Uppdatering klar",
   "e0f68c2e11d6a0a1": "Startar om…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "a1407ddfdd42a648": "Inofficiell fork baserad på källkoden till T3 Code",
   "89607fc089432360": [
     "Rensa cache för ",
     [
@@ -21354,7 +21390,7 @@
   ],
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
-  "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
+  "5a014d5d76e75a76": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar under de andra. När detta är av ligger de kvar överst i listan.",
   "f5b1b8a844c0bd76": "Slutpunktens URL",
   "49d25a72875dfca5": "Hubb-URL",
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
@@ -23757,34 +23793,34 @@
     " svarade inte"
   ],
   "223de83399806c79": [
-    "On ",
+    "Kör `t3 connect status` på ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    "."
   ],
   "a00e4fd5791e0731": "Anslut den här enheten till internet. MeshRouter återansluter av sig själv.",
   "807d8ef42718c456": "Vänta en stund. MeshRouter försöker igen av sig själv.",
   "83ac59976e71cdae": "Om den fortsätter att vänta, läs in igen eller starta om MeshRouter på den här enheten.",
   "a013ca5f6cb25b03": "Läs in igen eller starta om MeshRouter på den här enheten.",
-  "2302450bc5dedffe": "If it still does not load, sign in to MeshRouter Connect again.",
+  "2302450bc5dedffe": "Om det fortfarande inte läses in loggar du in på MeshRouter Connect igen.",
   "be141a01f7af56b8": [
-    "On a device already connected to ",
-    [
-      "host"
-    ],
-    ", approve the device showing ",
+    "Godkänn enheten som visar ",
     [
       "code"
+    ],
+    " på en enhet som redan är ansluten till ",
+    [
+      "host"
     ],
     "."
   ],
   "2618f373e3808ac3": [
-    "On a device already connected to ",
+    "Godkänn den här enheten på en enhet som redan är ansluten till ",
     [
       "host"
     ],
-    ", approve this device."
+    "."
   ],
   "296de0abdaad2844": [
     "Den här enhetens session på ",
@@ -23840,11 +23876,11 @@
   ],
   "20a8ff645fb9f0aa": "Kontrollera att den här enheten är inloggad på samma MeshRouter Connect-konto som värden.",
   "d9bcb8d10d3669c7": [
-    "On ",
+    "Aktivera MeshRouter Connect på ",
     [
       "host"
     ],
-    ", turn MeshRouter Connect on."
+    "."
   ],
   "c051ff93076d07f4": "Vänta en minut. MeshRouter försöker igen av sig själv.",
   "deb7810457c51244": "Vänta några minuter. MeshRouter försöker igen av sig själv.",
@@ -25135,6 +25171,28 @@
   "86542df2932ed704": "Svep hela vägen för att aktivera den första knappen. Snooza öppnar en tidsväljare.",
   "a244ed9424fae977": "Återställ svepåtgärder",
   "21b356f469c39669": "Oläst",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " subagent körs. Öppna agenter"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " subagenter körs. Öppna agenter"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Visa underchattar",
+  "e3e914c4896a8570": "Dölj underchattar",
   "280f5129804c69ed": [
     [
       "label"
@@ -26682,5 +26740,15 @@
     ],
     ". Chattar som raderades före räkningen saknas."
   ],
-  "0c0f12aae5678e0e": ["Inkluderar cirka ", ["tokens"], " uppskattade från Claudes statistik. Posterna börjar ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Inkluderar cirka ",
+    [
+      "tokens"
+    ],
+    " uppskattade från Claudes statistik. Posterna börjar ",
+    [
+      "date"
+    ],
+    "."
+  ]
 }

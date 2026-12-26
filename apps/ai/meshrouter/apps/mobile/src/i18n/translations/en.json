@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Raw audio",
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
+  "a3326a63bca9847b": "Microphones and read aloud",
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",
   "86e2b95d33827ca8": "Voice settings",
   "20bcb51b72f81d18": "Load anyway",
@@ -897,6 +898,13 @@
       }
     ]
   ],
+  "17ebcf8c84686f89": [
+    "Usage, ",
+    [
+      "percent"
+    ],
+    "% used"
+  ],
   "d39f4427827563b3": "Load more",
   "e97a2d246812a23c": "Image unavailable",
   "4349281c5fbbf97e": "Couldn't save the reaction",
@@ -1181,6 +1189,20 @@
   "b5c3f1ccd2e94ddb": "You:",
   "94b8ad6efba40687": "Agent:",
   "3b5b5a99c61ce092": "Woke",
+  "70b1946aa87eca2f": [
+    [
+      "tokens"
+    ],
+    " tokens used"
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokens"
+  ],
+  "7925d13dd1086b70": "Pinned",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "ac0e7f48d9a9bd7e": "Snooze",
@@ -4613,6 +4635,13 @@
   "245c4473a9c5c88f": "Models",
   "bc80ec6e30170e5f": "On-device transcription",
   "5d91deb6e6c5cb88": "Ready",
+  "14a6736a1ab8e9bc": [
+    "Voice typing uses ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "Not available on this device",
   "514df1d43762b1f4": "Choose an environment under Transcribe on to manage its models and cloud provider.",
   "5e35e364facce359": "Microphones",
@@ -15189,6 +15218,13 @@
   "30ddc1e7b6b674a5": "The draft changed while voice input was running. The transcript was not added.",
   "b41988d3bac56d0c": "No speech was detected.",
   "4250f1bc9600c13a": "No file at that path matches a supported model variant that is not installed yet.",
+  "3d7776964517e82d": "Couldn’t reach voice typing. Check your connection and try again.",
+  "93be0a0da33e1ba3": "Sign in again to use voice typing.",
+  "5bc63d1c776fbe1e": "This recording is too long. Try a shorter one.",
+  "a4262aebe62b1aa0": "This recording format isn’t supported.",
+  "f2c0bad29d027c4a": "Too many voice requests. Wait a moment, then try again.",
+  "0ac4f40c23714f6e": "Voice typing failed. Try again.",
+  "5379aa1ee3abc3dd": "Voice typing isn’t available right now.",
   "7f312331e19e4fea": "Live transcription stopped responding.",
   "2dbbedc82a1e6f3b": "Voice transcription was cancelled.",
   "3fe7f357b504912f": "Voice consent was revoked.",
@@ -21384,7 +21420,7 @@
   ],
   "c8c52fccfab3ed12": "Inactive days",
   "bd1801b4c1402c9f": "Auto-settle defaults differ",
-  "a39859173ceced06": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
+  "5a014d5d76e75a76": "Fold working and monitoring threads into a Working section below the others. While this is off, they stay at the top of the list.",
   "f5b1b8a844c0bd76": "Endpoint URL",
   "49d25a72875dfca5": "Hub URL",
   "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
@@ -25131,6 +25167,28 @@
   "86542df2932ed704": "A full swipe runs the first button. Snooze opens a time picker.",
   "a244ed9424fae977": "Reset swipe actions",
   "21b356f469c39669": "Unread",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " subagent running. Open agents"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " subagents running. Open agents"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Show sub-chats",
+  "e3e914c4896a8570": "Hide sub-chats",
   "280f5129804c69ed": [
     [
       "label"
@@ -26664,5 +26722,15 @@
     ],
     ". Chats deleted before counting are missing."
   ],
-  "0c0f12aae5678e0e": ["Includes about ", ["tokens"], " estimated from Claude's stats. Records start ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Includes about ",
+    [
+      "tokens"
+    ],
+    " estimated from Claude's stats. Records start ",
+    [
+      "date"
+    ],
+    "."
+  ]
 }
