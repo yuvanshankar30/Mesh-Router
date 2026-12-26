@@ -24,7 +24,7 @@ check(Gate.origin(environment: ["MESHROUTER_GATE_URL": "file:///tmp/x"]) == gate
 check(Gate.origin(environment: ["MESHROUTER_GATE_URL": "http://127.0.0.1:47890"]) == gate, "release ignores override")
 #endif
 check(Gate.origin(environment: [:]) == gate, "default gate")
-check(Origin(url: url("https://meshrouter.example.com:443/x")) == gate, "case and default port")
+check(Origin(url: url("https://AI.example.com:443/x")) == gate, "case and default port")
 check(Origin(url: url("https://user@meshrouter.example.com/")) == nil, "no user info")
 check(gate.string == "https://meshrouter.example.com", "origin string")
 

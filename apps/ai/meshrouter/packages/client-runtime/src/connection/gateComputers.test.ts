@@ -15,9 +15,9 @@ describe("gate computers", () => {
   });
 
   it("keeps an offline computer registered", () => {
-    expect(
-      nextKnownComputers([pc], [{ id: "pc", label: "pc", online: false }], new Map()),
-    ).toEqual([pc]);
+    expect(nextKnownComputers([pc], [{ id: "pc", label: "pc", online: false }], new Map())).toEqual(
+      [pc],
+    );
   });
 
   it("registers a computer only once its environment is known", () => {

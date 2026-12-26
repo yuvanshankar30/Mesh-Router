@@ -1,6 +1,6 @@
 # Keeps one MeshRouter process running. Started by a scheduled task, not by hand.
 param([Parameter(Mandatory)][ValidateSet('server','tunnel')][string]$Name)
-$root = 'E:\ai'
+$root = 'C:\meshrouter'
 $log = "$root\logs\$Name.log"
 $env:PATH = "$root\node;$root\bin;" + (Get-Content "$root\bin\tool-path.txt" -Raw).Trim() + ";$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot\System32\OpenSSH"
 if ($Name -eq 'server') {
@@ -10,7 +10,7 @@ if ($Name -eq 'server') {
   $env:T3CODE_NO_BROWSER = '1'
   $env:T3CODE_TELEMETRY_ENABLED = 'false'
   $env:DO_NOT_TRACK = '1'
-  # Anything started without an account (a terminal tab) keeps its sessions under E:\ai.
+  # Anything started without an account (a terminal tab) keeps its sessions under C:\meshrouter.
   $env:CLAUDE_CONFIG_DIR = "$root\accounts\claude\default"
   $env:CODEX_HOME = "$root\accounts\codex\default"
   $env:XDG_DATA_HOME = "$root\accounts\opencode\data"

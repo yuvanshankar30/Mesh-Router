@@ -1,6 +1,6 @@
 # apps/ai/gate (meshrouter.example.com, MeshRouter)
 
-A Cloudflare Worker, `meshrouter-ai`, that signs the owner in and then serves the MeshRouter web app
+A Cloudflare Worker, `meshrouter-gate`, that signs the owner in and then serves the MeshRouter web app
 and proxies to the T3 servers on the owner's computers. It replaces the old `apps/ai/web` page.
 
 ## How it works
@@ -8,7 +8,7 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
 - The Worker sees every request (`run_worker_first`). Signed out, a page request gets the sign-in
   page, `/signin/{signin.js,signin.css,inter.woff2}` are readable, and everything else is
   `401 {"error":"signed_out"}`.
-- Sign-in: Firebase Google sign-in (project `meshrouter`). `POST /gate/signin` verifies the ID token
+- Sign-in: Firebase Google sign-in (project `example`). `POST /gate/signin` verifies the ID token
   (RS256, Google's keys, issuer, audience, verified email, `google.com`, signed in within 5 minutes)
   and the two addresses in `src/config.ts`. Every refusal is the same `403`.
 - Session: `__Host-mr_session`, 24 h at most and 8 h idle. Only its SHA-256 is stored, in the one
@@ -86,13 +86,13 @@ Only the orchestrator deploys.
    `https://example.com/__/auth/handler` is an authorised redirect URI, and that the web API key
    has no HTTP referrer restriction that needs more than a same-origin `Referer`.
 3. Build the app: `pnpm exec vp build` in `apps/ai/meshrouter/apps/web`.
-4. `pnpm --filter @meshrouter/ai-gate assets` (drops `*.map`, fails on files over 25 MiB).
-5. `pnpm --filter @meshrouter/ai-gate test`, then `pnpm exec wrangler deploy` here.
+4. `pnpm --filter @meshrouter/gate assets` (drops `*.map`, fails on files over 25 MiB).
+5. `pnpm --filter @meshrouter/gate test`, then `pnpm exec wrangler deploy` here.
 6. Set the two secrets (above).
 
 ## Roll back
 
-To an earlier MeshRouter version: `pnpm exec wrangler rollback <version id> --name meshrouter-ai`.
+To an earlier MeshRouter version: `pnpm exec wrangler rollback <version id> --name meshrouter-gate`.
 
 `wrangler rollback` cannot go back to the page from before MeshRouter: Cloudflare refuses to cross
 the change that created the `Gate` Durable Object. That page is saved on the owner's Mac with a
@@ -116,8 +116,8 @@ Local only: `src/dev.ts` accepts unsigned Auth emulator tokens and plain `http` 
 ```sh
 cp apps/ai/gate/.dev.vars.example apps/ai/gate/.dev.vars   # fill in; gitignored
 pnpm emulators                                             # Auth emulator, project demo-meshrouter
-pnpm --filter @meshrouter/ai-gate assets                     # after building the app
-pnpm --filter @meshrouter/ai-gate dev                        # http://127.0.0.1:8790
+pnpm --filter @meshrouter/gate assets                     # after building the app
+pnpm --filter @meshrouter/gate dev                        # http://127.0.0.1:8790
 ```
 
 Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`.
