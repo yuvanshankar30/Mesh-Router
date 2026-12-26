@@ -10,6 +10,7 @@ import {
   isDelegatedAppThread,
   isProviderNativeSubagentThread,
   isOrchestrationV2WorkActive,
+  type OrchestrationV2DelegatedCompletionCohort,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RestartCancelledBackgroundWork,
   type OrchestrationV2Subagent,
@@ -456,8 +457,21 @@ export const make = Effect.gen(function* () {
                   ),
                 )).values(),
             ];
+      const userHeldMessageIds = new Set(
+        queuedRuns.flatMap((run) => (run.queueHeld === true ? [run.userMessageId] : [])),
+      );
+      // Startup offers a delegated task's wake again, so a held copy would hide it from the lead.
       const bufferedMessageIds = new Set(
-        queuedMessages.filter(isBufferedProviderNotification).map((message) => message.id),
+        queuedMessages
+          .filter(
+            (message) =>
+              isBufferedProviderNotification(message) ||
+              (projection.thread.archivedAt === null &&
+                !userHeldMessageIds.has(message.id) &&
+                (message.delegatedCompletion !== undefined ||
+                  message.notification?.source.kind === "delegated_task")),
+          )
+          .map((message) => message.id),
       );
       // The CLI and agents launch threads for the user too. A delegated task or a workflow step
       // reports its cancelled run to whoever waits for it instead.
@@ -835,6 +849,82 @@ export const make = Effect.gen(function* () {
           });
         }
       }
+      const cutRunIds = new Set(runs.map((run) => run.id));
+      const waitedTasks =
+        runs.length === 0
+          ? []
+          : (yield* projections
+              .getThreadRecords(projection.thread.id, ["subagents"], {
+                subagentRunIds: [...cutRunIds],
+              })
+              .pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderRuntimeRecoveryError({
+                      operation: "read-projections",
+                      threadId: projection.thread.id,
+                      cause,
+                    }),
+                ),
+              )).subagents.filter(
+              (task) =>
+                task.origin === "app_owned" &&
+                task.completionWake === "settled_only" &&
+                !isOrchestrationV2WorkActive(task.status) &&
+                (task.completionDelivery == null || task.completionDelivery.state === "pending"),
+            );
+      // A result that settled during a blocking wait has no wake, so reserve one for startup to offer.
+      const reservedWakes = new Map<RunId, OrchestrationV2DelegatedCompletionCohort>();
+      for (const run of runs) {
+        const tasks = waitedTasks.filter((task) => task.runId === run.id);
+        const cohort = run.delegatedCompletion;
+        if (tasks.length === 0 || (cohort !== undefined && cohort.disposition !== "open")) continue;
+        // Settling a wake that is already open reserves the next one for tasks still pending.
+        const reserves = cohort?.delivery == null;
+        if (reserves) {
+          const generation = cohort?.nextGeneration ?? 1;
+          const messageId = yield* projections.getMessageCount(projection.thread.id).pipe(
+            Effect.flatMap((count) =>
+              ids.allocate.message({ threadId: projection.thread.id, ordinal: count + 1 }),
+            ),
+            Effect.mapError(
+              (cause) =>
+                new ProviderRuntimeRecoveryError({
+                  operation: "reconcile",
+                  threadId: projection.thread.id,
+                  cause,
+                }),
+            ),
+          );
+          reservedWakes.set(run.id, {
+            ...cohort,
+            disposition: "open",
+            nextGeneration: generation + 1,
+            delivery: { generation, messageId, taskIds: tasks.map((task) => task.id) },
+          });
+        }
+        for (const task of tasks) {
+          events.push({
+            id: yield* allocateEventId(),
+            type: "subagent.updated",
+            threadId: projection.thread.id,
+            runId: run.id,
+            nodeId: task.id,
+            driver: task.driver,
+            providerInstanceId: task.providerInstanceId,
+            occurredAt: now,
+            payload: {
+              ...task,
+              completionWake: "always",
+              completionDelivery: {
+                state: reserves ? "claimed" : "pending",
+                observedByRunId: null,
+              },
+              updatedAt: now,
+            },
+          });
+        }
+      }
       for (const run of runs) {
         // A cancelled run is skipped by the next send. Keep an unbound worktree setup
         // retryable like Stop does, or that send would start in the project checkout.
@@ -851,7 +941,15 @@ export const make = Effect.gen(function* () {
           runId: run.id,
           providerInstanceId: run.providerInstanceId,
           occurredAt: now,
-          payload: { ...run, status, queuePosition: null, completedAt: now },
+          payload: {
+            ...run,
+            status,
+            queuePosition: null,
+            completedAt: now,
+            ...(reservedWakes.has(run.id)
+              ? { delegatedCompletion: reservedWakes.get(run.id)! }
+              : {}),
+          },
         });
         for (const attempt of projection.attempts.filter(
           (candidate) =>
@@ -1007,7 +1105,6 @@ export const make = Effect.gen(function* () {
         });
       }
       // Blocking waits die with their turn; let child results wake the parent continuation as async tasks.
-      const cutRunIds = new Set(runs.map((run) => run.id));
       for (const task of projection.subagents ?? []) {
         if (
           task.origin !== "app_owned" ||

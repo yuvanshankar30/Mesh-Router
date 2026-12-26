@@ -221,6 +221,7 @@ import {
 } from "./RestartBackgroundNote.ts";
 import {
   isBufferedProviderNotification,
+  isDelegatedTaskQuestionWake,
   isLaunchCompletion,
   isUnreadSteer,
   isUndeliveredMailboxSteer,
@@ -3000,7 +3001,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (request) =>
         request.kind === "user_input" &&
         request.status === "pending" &&
-        messageId === `message:delegated-task-question:${threadId}:${request.id}`,
+        isDelegatedTaskQuestionWake(messageId, threadId, request.id),
     );
   });
 
@@ -18933,7 +18934,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   const finalizeDelegatedCompletionDelivery = Effect.fn(
     "Orchestrator.finalizeDelegatedCompletionDelivery",
-  )(function* (threadId: ThreadId, runId: RunId) {
+  )(function* (threadId: ThreadId, runId: RunId, settledContinuationOf?: RunId) {
     // Ordinary turns do not own a delegated delivery. Read just their input
     // before loading the cohort state needed to settle an actual delivery.
     const message = yield* projectionStore.getRunMessage(threadId, runId);
@@ -18943,6 +18944,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ["runs", "messages", "subagents"],
       {
         runIds: [runId, message.delegatedCompletion.parentRunId],
+        includeRestartContinuations: true,
         messageIds: [message.id],
         subagentRunIds: [message.delegatedCompletion.parentRunId],
       },
@@ -18968,6 +18970,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       delivery === undefined ||
       delivery.messageId !== deliveryRun.userMessageId ||
       delivery.generation !== messageOwnership.generation
+    ) {
+      return;
+    }
+    // The restart continuation still has the wake in its context, so a second wake would repeat it.
+    const continued = projection.runs.some((run) => run.restartContinuationOfRunId === runId);
+    if (
+      deliveryRun.status === "cancelled" &&
+      !continued &&
+      runId !== settledContinuationOf &&
+      (yield* awaitsRestartContinuation(deliveryRun))
     ) {
       return;
     }
@@ -19011,7 +19023,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const retryTask = retryPlan?.retryTaskIds.has(task.id) === true;
       if (retryTask) reopenedForRetry = true;
       nextTaskStates.set(task.id, {
-        state: deliveryRun.status === "cancelled" || retryTask ? "pending" : "delivered",
+        state:
+          (deliveryRun.status === "cancelled" && !continued) || retryTask ? "pending" : "delivered",
         observedByRunId: null,
       });
     }
@@ -21235,6 +21248,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         if (!runs.some((run) => run.restartContinuationOfRunId === sourceRunId)) {
           yield* endRestartLoad(threadId, sourceRunId);
         }
+        yield* threadDispatch.withLock(
+          threadId,
+          finalizeDelegatedCompletionDelivery(threadId, sourceRunId, sourceRunId),
+        );
       }
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);
       if (parentThreadId === undefined) return;
