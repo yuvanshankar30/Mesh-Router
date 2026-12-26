@@ -31,6 +31,7 @@ import {
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import { StartedByAgent } from "../../../orchestration-v2/HelperPlaces.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
@@ -195,15 +196,15 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           code: "invalid_request",
           message: "The scheduled task was not found.",
         });
-      const { task, threadId } = yield* scheduler
-        .runNow({ id: input.taskId })
-        .pipe(
-          Effect.mapError(
-            (error) =>
-              new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
-          ),
-        );
       const scope = yield* McpInvocationContext.McpInvocationContext;
+      const { task, threadId } = yield* scheduler.runNow({ id: input.taskId }).pipe(
+        // The run is the calling agent's helper, within its job's limits.
+        Effect.provideService(StartedByAgent, scope.thread?.threadId),
+        Effect.mapError(
+          (error) =>
+            new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+        ),
+      );
       return {
         taskId: task.id,
         threadId,

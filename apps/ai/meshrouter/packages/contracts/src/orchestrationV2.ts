@@ -157,6 +157,17 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
 /**
+ * A place in a job: the job's first chat, and how many levels of helpers below it. Without
+ * `environmentId`, that chat is in this environment.
+ */
+export const OrchestrationV2HelperJob = Schema.Struct({
+  environmentId: Schema.optional(EnvironmentId),
+  threadId: ThreadId,
+  depth: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 })),
+});
+export type OrchestrationV2HelperJob = typeof OrchestrationV2HelperJob.Type;
+
+/**
  * The thread in a linked environment whose agent sent this message here, and its title
  * then, for a client that cannot reach that environment. `senderThreadId` names only a
  * thread in this environment.
@@ -632,6 +643,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   /** The thread whose agent launched this one as a thread of its own. Not on shells. */
   launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
+  /** The caller's place in its job, for a thread a linked environment's agent started. Not on shells. */
+  helperJob: Schema.optional(OrchestrationV2HelperJob),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   /** Local branches from a previous move. The original child threads stay on the source. */
@@ -3700,6 +3713,8 @@ export const OrchestrationV2Command = Schema.Union([
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread another thread's agent launched. */
     launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
+    /** Only the server sets this, for a thread a linked environment's agent started. */
+    helperJob: Schema.optional(OrchestrationV2HelperJob),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     importedNativeThread: Schema.optional(

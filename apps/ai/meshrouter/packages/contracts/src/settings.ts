@@ -117,6 +117,17 @@ export const SidebarAutoSettleAfterDays = Schema.Number.check(
 export type SidebarAutoSettleAfterDays = typeof SidebarAutoSettleAfterDays.Type;
 const DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS: SidebarAutoSettleAfterDays = 7;
 
+export const MAX_HELPER_DEPTH = 10;
+export const MAX_RUNNING_HELPERS = 100;
+export const HelperDepthLimit = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_HELPER_DEPTH }),
+);
+export const RunningHelpersLimit = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_RUNNING_HELPERS }),
+);
+export const DEFAULT_MAX_HELPER_DEPTH = 3;
+export const DEFAULT_MAX_RUNNING_HELPERS = 8;
+
 export const MAX_SNOOZE_PRESET_MINUTES = 30 * 24 * 60;
 export const MAX_SNOOZE_PRESETS = 8;
 export const SnoozePresetDay = Schema.Literals([
@@ -1677,6 +1688,14 @@ export const ServerSettings = Schema.Struct({
    * groups and refuses agent edits; threads keep their group.
    */
   threadGroupsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** How many levels of helpers agents may start below a job's first chat. */
+  maxHelperDepth: HelperDepthLimit.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_MAX_HELPER_DEPTH)),
+  ),
+  /** How many helpers one job may have running at once, counted from its first chat down. */
+  maxRunningHelpers: RunningHelpersLimit.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_MAX_RUNNING_HELPERS)),
+  ),
   /** Beta: durable workflows from the workflows folder of the T3 home. Off runs none of them. */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
@@ -2458,6 +2477,8 @@ export const ServerSettingsPatch = Schema.Struct({
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
   guestSharingEnabled: Schema.optionalKey(Schema.Boolean),
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
+  maxHelperDepth: Schema.optionalKey(HelperDepthLimit),
+  maxRunningHelpers: Schema.optionalKey(RunningHelpersLimit),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),

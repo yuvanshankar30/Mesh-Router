@@ -139,6 +139,7 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
+import { type HelperHolder, type HelperLink, helperLink } from "./HelperPlaces.ts";
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "./pullRequestWatch.ts";
 import {
   OPEN_REMOTE_DELEGATED_TASK,
@@ -946,6 +947,19 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
   ) => Effect.Effect<
     ReadonlyArray<{ readonly threadId: ThreadId; readonly parentThreadId: ThreadId }>,
+    ProjectionStoreV2Error
+  >;
+  /** What places each thread in a job. A thread with no row is left out. */
+  readonly getHelperLinks: (
+    threadIds: ReadonlyArray<ThreadId>,
+  ) => Effect.Effect<ReadonlyMap<ThreadId, HelperLink>, ProjectionStoreV2Error>;
+  /**
+   * Live threads with a turn under way or about to start, and the helpers of open delegated tasks,
+   * which a restart or background work can leave between turns. Provider-native subagents are not
+   * listed: their provider starts them.
+   */
+  readonly listHelperHolders: () => Effect.Effect<
+    ReadonlyArray<HelperHolder>,
     ProjectionStoreV2Error
   >;
   readonly hasPendingDelegatedCompletion: (
@@ -10421,6 +10435,54 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         ),
         Effect.mapError(controlReadError(threadId)),
       );
+    const getHelperLinks: ProjectionStoreV2Shape["getHelperLinks"] = (threadIds) =>
+      sql<{ readonly payload_json: string }>`SELECT payload_json
+        FROM orchestration_v2_projection_threads
+        WHERE thread_id IN ${sql.in(threadIds)}`.pipe(
+        Effect.flatMap(Effect.forEach((row) => decodeThreadPayload(row.payload_json))),
+        Effect.map((threads) => new Map(threads.map((thread) => [thread.id, helperLink(thread)]))),
+        Effect.mapError(controlReadError(ThreadId.make("thread:helpers"))),
+      );
+    // The recovery indexes hold only open work, so neither read scans finished history.
+    const listHelperHolders: ProjectionStoreV2Shape["listHelperHolders"] = () =>
+      sql<{ readonly thread_id: string; readonly remote_task_id: string | null }>`
+        SELECT DISTINCT t.thread_id, NULL AS remote_task_id
+        FROM orchestration_v2_projection_runs AS r
+          INDEXED BY orchestration_v2_projection_runs_recovery_idx
+        CROSS JOIN orchestration_v2_projection_threads AS t ON t.thread_id = r.thread_id
+        WHERE r.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          AND (r.status <> 'queued'
+            OR COALESCE(json_extract(r.payload_json, '$.queueHeld'), 0) <> 1)
+          AND t.deleted_at IS NULL
+          AND NOT (json_extract(t.payload_json, '$.creationSource') = 'provider'
+            AND COALESCE(json_extract(t.payload_json, '$.lineage.relationshipToParent'), '')
+              = 'subagent')
+        UNION
+        SELECT COALESCE(task.child_thread_id, task.thread_id) AS thread_id,
+          CASE WHEN task.child_thread_id IS NULL THEN task.subagent_id END AS remote_task_id
+        FROM (
+          SELECT DISTINCT thread_id FROM orchestration_v2_projection_turn_items
+            INDEXED BY orchestration_v2_projection_turn_items_recovery_idx
+          WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
+            AND status IN ('pending', 'running', 'waiting')
+        ) AS open
+        CROSS JOIN orchestration_v2_projection_subagents AS task
+          ON task.thread_id = open.thread_id
+        LEFT JOIN orchestration_v2_projection_threads AS child
+          ON child.thread_id = task.child_thread_id
+        WHERE task.origin = 'app_owned'
+          AND task.status IN ('pending', 'running', 'waiting')
+          AND child.deleted_at IS NULL`.pipe(
+        Effect.map((rows) =>
+          rows.map((row) => ({
+            threadId: ThreadId.make(row.thread_id),
+            ...(row.remote_task_id === null
+              ? {}
+              : { remoteTaskId: NodeId.make(row.remote_task_id) }),
+          })),
+        ),
+        Effect.mapError(controlReadError(ThreadId.make("thread:helpers"))),
+      );
     const hasPendingDelegatedCompletion: ProjectionStoreV2Shape["hasPendingDelegatedCompletion"] =
       Effect.fn("ProjectionStore.hasPendingDelegatedCompletion")((childThreadId) =>
         sql`SELECT 1 FROM orchestration_v2_projection_subagents AS task
@@ -15292,6 +15354,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       listIdleAppOwnedChildThreadIds: readOnReader(listIdleAppOwnedChildThreadIds),
       findAppOwnedTaskThreadId: readOnReader(findAppOwnedTaskThreadId),
       listLiveNestedThreads: readOnReader(listLiveNestedThreads),
+      getHelperLinks: readOnReader(getHelperLinks),
+      listHelperHolders: readOnReader(listHelperHolders),
       hasPendingDelegatedCompletion: readOnReader(hasPendingDelegatedCompletion),
       getNextTurnItemOrdinal: readOnReader(getNextTurnItemOrdinal),
       getTurnItem: readOnReader(getTurnItem),

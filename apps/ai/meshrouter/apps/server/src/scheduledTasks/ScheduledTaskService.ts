@@ -64,6 +64,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { StartedByAgent } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -1737,6 +1738,7 @@ export const layer = Layer.effect(
             );
 
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
+        const startedByAgent = yield* StartedByAgent;
         const dispatch =
           boundThreadId === null
             ? yield* Effect.exit(
@@ -1759,6 +1761,9 @@ export const layer = Layer.effect(
                       },
                       createdBy: active.createdBy,
                       creationSource: active.creationSource,
+                      ...(startedByAgent === undefined
+                        ? {}
+                        : { launchedFrom: { threadId: startedByAgent } }),
                     }),
                   ),
                   Effect.map((launched) => launched.threadId),

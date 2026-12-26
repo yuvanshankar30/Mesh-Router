@@ -202,6 +202,17 @@ const make = Effect.gen(function* () {
             threadId: caller.id,
             title: caller.title,
           };
+    // A thread launched there is this thread's helper, so it joins this thread's job.
+    const job =
+      caller === undefined || toolName !== "t3_thread_launch"
+        ? undefined
+        : yield* threads.helperPlaces.jobOf(caller.id).pipe(
+            Effect.map((job) => ({
+              ...job,
+              environmentId: job.environmentId ?? scope.environmentId,
+            })),
+            Effect.mapError(unavailable),
+          );
     return yield* peers.call({
       environmentId,
       tool: toolName,
@@ -209,6 +220,7 @@ const make = Effect.gen(function* () {
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
+      ...(job === undefined ? {} : { job }),
       success: success as Schema.Decoder<A>,
     });
   });

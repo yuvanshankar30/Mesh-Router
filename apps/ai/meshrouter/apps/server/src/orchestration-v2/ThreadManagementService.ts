@@ -147,6 +147,7 @@ export function withCreationProvenance(
         linkOrigin: _linkOrigin,
         delegatedFrom: _delegatedFrom,
         launchedFrom: _launchedFrom,
+        helperJob: _helperJob,
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
@@ -490,6 +491,7 @@ export type ThreadManagementError = typeof ThreadManagementError.Type;
 type ThreadManagementFailure = ThreadManagementError | Orchestrator.OrchestratorV2Error;
 
 export interface ThreadManagementServiceShape {
+  readonly helperPlaces: Orchestrator.OrchestratorV2["Service"]["helperPlaces"];
   readonly searchThreadStream: (
     input: OrchestrationV2SearchThreadInput,
   ) => Stream.Stream<OrchestrationV2SearchThreadResult, Orchestrator.OrchestratorV2Error>;
@@ -2646,6 +2648,7 @@ const make = Effect.gen(function* () {
   });
 
   return ThreadManagementService.of({
+    helperPlaces: orchestrator.helperPlaces,
     ensureLegacyTranscript,
     searchThreadStream: (input) =>
       Stream.unwrap(

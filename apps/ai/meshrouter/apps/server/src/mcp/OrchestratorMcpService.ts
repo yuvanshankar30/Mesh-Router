@@ -184,6 +184,7 @@ import {
   taskPrompt,
   withoutAgentModePicks,
 } from "./delegatedTaskModes.ts";
+import { helperLimitFailure } from "./helperLimitFailure.ts";
 import {
   assertSendableThread,
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -3739,10 +3740,11 @@ const make = Effect.gen(function* () {
               Effect.mapError((error) =>
                 error._tag === "ThreadManagementProviderInstanceDisabledError"
                   ? threadManagementFailure(error)
-                  : failure(
+                  : (helperLimitFailure(error) ??
+                    failure(
                       "orchestration_error",
                       `Unable to create delegated task: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                    ),
+                    )),
               ),
             );
           const taskEvent = result.storedEvents.find(
@@ -4030,6 +4032,25 @@ const make = Effect.gen(function* () {
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
+        // Checked for the whole batch first, so a batch that does not fit creates none of it.
+        const receipts = yield* Effect.forEach(input.threads, (_, index) =>
+          threadManagement.hasReceipt(
+            stableCommandId({ scope, requestKey: key, operation: "create-thread", index }),
+          ),
+        );
+        const pending = input.threads.filter((_, index) => receipts[index] === false);
+        if (pending.length > 0) {
+          yield* threadManagement.helperPlaces
+            .assertRoom(
+              scope.thread.threadId,
+              pending.filter(({ prompt }) => prompt !== undefined).length,
+            )
+            .pipe(
+              Effect.mapError(
+                (error) => helperLimitFailure(error) ?? threadManagementFailure(error),
+              ),
+            );
+        }
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
@@ -4119,11 +4140,13 @@ const make = Effect.gen(function* () {
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(
-                  Effect.mapError((error) =>
-                    failure(
-                      "orchestration_error",
-                      `Unable to create thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                    ),
+                  Effect.mapError(
+                    (error) =>
+                      helperLimitFailure(error) ??
+                      failure(
+                        "orchestration_error",
+                        `Unable to create thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
+                      ),
                   ),
                 );
               // A receipt can appear after target resolution; use the committed thread's selection.
@@ -4162,10 +4185,11 @@ const make = Effect.gen(function* () {
                     Effect.mapError((error) =>
                       error._tag === "ThreadManagementProviderInstanceDisabledError"
                         ? threadManagementFailure(error)
-                        : failure(
+                        : (helperLimitFailure(error) ??
+                          failure(
                             "orchestration_error",
                             `Unable to start thread ${index + 1}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                          ),
+                          )),
                     ),
                     Effect.catch((error) =>
                       Effect.flatMap(Ref.get(refused), (refusal) =>
@@ -4615,10 +4639,11 @@ const make = Effect.gen(function* () {
               : error._tag === "OrchestratorSteerBlockedByQuestionError" ||
                   error._tag === "OrchestratorSubagentThreadReadOnlyError"
                 ? failure("thread_not_sendable", error.message)
-                : failure(
+                : (helperLimitFailure(error) ??
+                  failure(
                     "orchestration_error",
                     `Unable to send to thread ${input.threadId}: ${userFacingDispatchErrorMessage(error) ?? errorMessage(error)}`,
-                  ),
+                  )),
           ),
         );
       // The key alone names the send, so a replay under it would drop a different message unseen.
