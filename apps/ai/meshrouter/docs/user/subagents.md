@@ -11,6 +11,19 @@ T3 Code supports running parallel agents—either spawned natively by a provider
 
 > Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.
 
+## Which account a task uses
+
+When an agent delegates a task on the same machine, the account is chosen in this order:
+
+1. The account you name. It is never replaced, even when it is full.
+2. The chat's own account, unless it is full.
+3. Another account of the same provider that reports usage left and has the same model.
+4. If there is none, nothing starts and the agent asks you.
+
+An account that does not report its usage counts as unknown, not as free, so a task never moves to one by itself. To keep an account out of a project, turn it off for that project.
+
+The reason is kept with the task: hover over it on web and desktop, or open **Agents** on mobile.
+
 ## Follow and manage subagents
 
 - Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.

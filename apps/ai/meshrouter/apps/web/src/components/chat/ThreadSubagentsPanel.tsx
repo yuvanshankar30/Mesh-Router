@@ -719,6 +719,7 @@ function SubagentRowItem(props: {
                 status={shownStatus}
                 result={subagent.result}
                 progress={subagent.progress}
+                accountReason={subagent.accountReason}
                 parentThread={ctx.currentThread ?? undefined}
                 childThread={childShell ?? undefined}
                 parentProject={ctx.currentProject}

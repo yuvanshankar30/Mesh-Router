@@ -39,6 +39,7 @@ type SubagentRowSubagent = Pick<
   | "progress"
   | "result"
   | "remoteChild"
+  | "accountReason"
 > & {
   readonly driver?: OrchestrationV2Subagent["driver"] | undefined;
 };
@@ -100,6 +101,9 @@ export function SubagentRow(props: {
           ) : null}
         </View>
         <SubagentMetadata environmentId={props.environmentId} subagent={props.subagent} />
+        {props.subagent.accountReason ? (
+          <Text className="text-xs text-foreground-muted">{props.subagent.accountReason}</Text>
+        ) : null}
         {detail ? (
           <Text
             numberOfLines={3}

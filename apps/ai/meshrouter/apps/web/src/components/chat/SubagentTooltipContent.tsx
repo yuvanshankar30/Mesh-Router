@@ -49,6 +49,7 @@ export function SubagentTooltipContent(props: {
   status: OrchestrationV2TurnItemStatus;
   result?: string | null | undefined;
   progress?: string | null | undefined;
+  accountReason?: string | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -202,6 +203,11 @@ export function SubagentTooltipContent(props: {
         </span>
         {props.elapsed}
       </div>
+      {props.accountReason ? (
+        <p dir="auto" className="text-pretty wrap-anywhere">
+          {props.accountReason}
+        </p>
+      ) : null}
       {metadata.map(({ label, value }, index) => {
         const Icon =
           props.childThread?.branch && !(hasProjectRow && index === 0) ? GitBranchIcon : FolderIcon;
