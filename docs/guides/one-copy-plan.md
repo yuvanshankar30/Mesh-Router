@@ -21,7 +21,7 @@ This repo is public, so this page doesn't write out the live names. Fill in thes
 
 | Needed | Why |
 |---|---|
-| [#42](https://github.com/yuvanshankar30/Mesh-Router/issues/42), first box | The private repo has an open pull request that saved session records need. Merge it before comparing |
+| The private repo's own pull request for saved session records | Those records need it. Yuvan: check that it is merged before comparing |
 | [#8](https://github.com/yuvanshankar30/Mesh-Router/issues/8) checks | They include a lockfile for `apps/ai/gate`. Without one, a build can pick up other package versions than the live one |
 | [#10](https://github.com/yuvanshankar30/Mesh-Router/issues/10) hosting settings | Real settings stay outside the repo |
 | [#12](https://github.com/yuvanshankar30/Mesh-Router/issues/12) test site | The place to practise |
@@ -361,7 +361,8 @@ you are sure of this one.
 1. Stop the server. **Never replace the database while a server has it open.** Ending the program isn't enough, because
    it starts again by itself. If the restore command from #31 stops the server and checks that, use that instead.
 
-   Mac: `NAME` is the one ending in `.server` in the list from step 4 above.
+   Mac: run the list command from step 4 above again, because the name has changed. `NAME` is the one that ends in
+   `.server`.
 
    ```bash
    launchctl bootout "gui/$(id -u)/NAME"
