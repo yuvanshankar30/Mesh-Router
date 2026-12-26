@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Asks for the Groq API key that MeshRouter's voice mode uses, checks it with Groq and saves it.
+
+  python3 set-voice-key.py
+
+The key goes to two places and is never shown:
+  - the live site's secret GROQ_API_KEY, so the phone, watch and Mac apps never hold the key
+  - this Mac's Keychain (item "meshrouter.groq"), for testing on this Mac
+"""
+import getpass
+import pathlib
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+GATE = pathlib.Path(__file__).resolve().parent.parent / "gate"
+
+
+def check(key):
+    """The speech models this key can use, or a reason it cannot be used."""
+    request = urllib.request.Request(
+        "https://api.groq.com/openai/v1/models",
+        headers={"authorization": f"Bearer {key}", "user-agent": "meshrouter"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = response.read().decode()
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            return None, "Groq refused this key."
+        return None, f"Groq answered with error {error.code}. Try again in a minute."
+    except OSError:
+        return None, "Groq could not be reached. Check the internet connection."
+    return sorted(set(re.findall(r'"(whisper[^"]*)"', body))), None
+
+
+def main():
+    if not sys.stdin.isatty():
+        sys.exit("Run this in a Terminal window, so the key can be typed.")
+    print("\nMeshRouter voice mode: Groq API key")
+    print("Make one at https://console.groq.com/keys, then paste it here.")
+    print("Nothing shows while you paste. Press Return when done.\n")
+    for _ in range(5):
+        key = getpass.getpass("Groq API key: ").strip()
+        if not re.fullmatch(r"gsk_[A-Za-z0-9]{20,200}", key):
+            print("That doesn't look like a Groq key. They start with gsk_. Try again.\n")
+            continue
+        print("Checking it with Groq...")
+        models, problem = check(key)
+        if problem:
+            print(problem + "\n")
+            continue
+        break
+    else:
+        sys.exit("Stopped after 5 tries. Nothing was saved.")
+    print("The key works. Speech models: " + (", ".join(models or []) or "none listed"))
+
+    print("Saving it to this Mac's Keychain...")
+    # Through stdin, so the key is never in a process list.
+    saved = subprocess.run(
+        ["/usr/bin/security", "-i"],
+        input=f"add-generic-password -U -a meshrouter -s meshrouter.groq -w {key}\n",
+        text=True,
+        capture_output=True,
+    )
+    print("  saved" if saved.returncode == 0 else "  NOT saved (the live site can still use it)")
+
+    print("Saving it to ai.yshankar.com...")
+    put = subprocess.run(
+        [str(GATE / "node_modules/.bin/wrangler"), "secret", "put", "GROQ_API_KEY"],
+        input=key,
+        text=True,
+        capture_output=True,
+        cwd=GATE,
+    )
+    if put.returncode != 0:
+        sys.exit("  NOT saved there. Tell Claude: wrangler secret put failed.")
+    print("  saved\n\nDone. You can close this tab.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit("\nStopped. Check with Claude before relying on voice mode.")

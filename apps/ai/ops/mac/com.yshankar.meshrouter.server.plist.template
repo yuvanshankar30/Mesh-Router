@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.yshankar.meshrouter.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__RUNNER__/MeshRouter</string>
+    <string>__RUNNER__/app/dist/bin.mjs</string>
+    <string>serve</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <key>T3CODE_HOME</key>
+    <string>__RUNNER__/t3</string>
+    <key>T3CODE_HOST</key>
+    <string>127.0.0.1</string>
+    <key>T3CODE_PORT</key>
+    <string>__PORT__</string>
+    <key>T3CODE_NO_BROWSER</key>
+    <string>1</string>
+    <key>T3CODE_TELEMETRY_ENABLED</key>
+    <string>false</string>
+    <key>DO_NOT_TRACK</key>
+    <string>1</string>
+  </dict>
+  <key>WorkingDirectory</key>
+  <string>__RUNNER__/projects</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>__RUNNER__/server.log</string>
+  <key>StandardErrorPath</key>
+  <string>__RUNNER__/server.log</string>
+</dict>
+</plist>

@@ -1,0 +1,20 @@
+// LOCAL USE ONLY: Auth emulator tokens and plain-http computers. Never deploy this file.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "yshankar-ai-dev",
+  "main": "src/dev.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["no_websocket_standard_binary_type"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./assets-dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "durable_objects": { "bindings": [{ "name": "GATE", "class_name": "Gate" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gate"] }],
+  "dev": { "ip": "127.0.0.1", "port": 8790 }
+}
