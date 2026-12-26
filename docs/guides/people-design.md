@@ -59,7 +59,8 @@ them**. Someone who doesn't want that should [run their own copy](meshrouter-set
 **Removing.**
 
 1. The host takes the person and their computers out of the settings and deploys. Their sign-in, sessions, watch and
-   unused one-time codes stop working, and their live connections close.
+   unused one-time codes stop working, and their live connections close. A download that is already running can still
+   finish.
 2. The host deletes their computers' Worker secrets, private links and tunnels.
 3. The person ends the gate's session on their computer. Their chats and files stay there and stay theirs.
 
@@ -117,8 +118,9 @@ Chats and files need no check of their own: an id or a signed file link only wor
 the check above decides who reaches that server.
 
 **Doors beside the gate.** T3 Connect, guest links, paired devices and linked computers are set up by an owner on
-their own computer. The gate neither opens nor closes them, so removing someone from the gate doesn't end them.
-Copying AI accounts (`send-accounts.py`), jobs across two computers (#27) and phone alerts (#38) must stay between
+their own computer. The gate blocks their web addresses, but a signed-in person can still create some of them through
+the app, if the computer's token allows it. Removing someone from the gate doesn't end them.
+Copying AI accounts between computers, jobs across two computers (#27) and phone alerts (#38) must stay between
 computers and devices of one owner.
 
 ## Tests that prove it
@@ -160,6 +162,7 @@ out. The table below the list names that rule.
 | Question | Answer | What changes |
 |---|---|---|
 | Who | Only the two of you | Nothing in the design: two entries in `people` |
+| | One person per install | This page isn't needed until a second person shares a gate. Each person hosts their own gate, lists only themselves and pays their own bills |
 | | **Invited people (recommended)** | This page as written |
 | | Anyone | Not covered. Needs sign-up, computers added without a deploy, abuse limits, account deletion, a privacy policy, and strangers trusting the host with their computers. Needs a new design |
 | Computers | **Each brings their own (recommended)** | This page as written |
@@ -185,8 +188,11 @@ scheduled tasks set up on it would keep working. So after the steps under "Remov
 **Their chats and files:** Yuvan controls the machine, so he decides, not the person who leaves. Proposal, agreed before
 they join: they get a copy and sign out of their AI accounts first, then Yuvan deletes the account and its files.
 
-Two more things come with this answer. Each person needs a standard account that can't read anyone else's files, because
-the gate can't check that. And test 10 also has to remove a second account on one real machine, and show that none of
+Three more things come with this answer. Each person needs a standard account that can't read anyone else's files, because
+the gate can't check that. **Another user of the machine can also take a port while its owner's server is stopped.** The
+gate would then send them that person's requests and token, and file permissions don't stop it. So before it sends the
+token, the gate must check that it reached the right server, with a test for a stranger on the port. Until that is
+built, don't offer this answer. And test 10 also has to remove a second account on one real machine, and show that none of
 these ways in still work.
 
 ## Order of work, once approved
