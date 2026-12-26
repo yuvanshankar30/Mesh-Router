@@ -101,6 +101,7 @@ Pass the question up to the person and wait.
 - **Not true yet:** new chats default to **Full access**, which runs commands without asking ([permission modes](../../apps/ai/meshrouter/docs/user/permission-modes.md)). The server has no separate approval step for these actions yet. [Issue #26](https://github.com/yuvanshankar30/Mesh-Router/issues/26) tracks this.
 - **Enforced:** a helper can't start in a broader permission mode than its lead (`resolveRuntimeMode` in [`delegatedTaskModes.ts`][modes]).
 - **Enforced:** `t3_pending_request` refuses anything the server has recorded as a permission request (`readQuestion` in [thread `handlers.ts`][thread]).
+- **Only advice:** an agent can answer another chat's ordinary question with `t3_pending_request`. That answer is not a person's approval, so ask for approval in your own chat with the person.
 - **Only advice:** the server usually adds a line saying that another agent sent a message (`withMessageSenderNote` in [`orchestrationV2.ts`][messages]). The line only informs the reader. It blocks nothing.
 
 ### 9. No secrets in prompts
@@ -141,13 +142,13 @@ Rules:
 
 Done when:
 - A new test fails without your change and passes with it.
-- "pnpm vitest run src/usage/format.test.ts" passes.
+- "vp test run src/usage/format.test.ts" passes.
 
 Send back: the branch and commit, the files you changed, each command you ran with its real result,
 and anything you did not check.
 ```
 
-The paths are made up. The call that sends it also sets `isolation: "worktree"`, a short `title`, and a `target` if the person named an account.
+The paths and the test rule are examples. Use the project's own rules for when to add a test. The call that sends it also sets `isolation: "worktree"`, a short `title`, and a `target` if the person named an account.
 
 ### Bad
 
