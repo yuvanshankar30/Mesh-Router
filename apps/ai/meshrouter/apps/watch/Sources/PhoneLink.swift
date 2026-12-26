@@ -2,8 +2,21 @@ import Foundation
 import WatchConnectivity
 
 enum PhoneLinkError: Error {
-    case phoneMissing
+    case phoneAway
+    case phoneLocked
+    case phoneSilent
+    case phoneOffline
     case phoneSignedOut
+
+    var message: String {
+        switch self {
+        case .phoneAway: "Can't reach your iPhone. Keep it close with Bluetooth on, then try again."
+        case .phoneLocked: "Your iPhone restarted. Unlock it once, then try again."
+        case .phoneSilent: "Your iPhone didn't answer. Unlock it, open MeshRouter, then try again."
+        case .phoneOffline: "Your iPhone can't connect. Check its internet, then try again."
+        case .phoneSignedOut: "Sign in to MeshRouter on your iPhone, then try again."
+        }
+    }
 }
 
 /// Asks the iPhone app, which is signed in, to vouch for this watch. Only a one-time code comes
@@ -25,19 +38,28 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     }
 
     func code(for challenge: String) async throws -> String {
-        guard WCSession.isSupported() else { throw PhoneLinkError.phoneMissing }
+        guard WCSession.isSupported() else { throw PhoneLinkError.phoneAway }
         await activated()
-        guard WCSession.default.isReachable else { throw PhoneLinkError.phoneMissing }
-        let code: String? = try await withCheckedThrowingContinuation { done in
+        guard WCSession.default.isReachable else {
+            // Only a phone that restarted needs unlocking first. After that it answers while locked.
+            throw WCSession.default.iOSDeviceNeedsUnlockAfterRebootForReachability
+                ? PhoneLinkError.phoneLocked : PhoneLinkError.phoneAway
+        }
+        let (code, error): (String?, String?) = try await withCheckedThrowingContinuation { done in
             // Both are called off the main thread, which the compiler can't know.
             WCSession.default.sendMessage(["challenge": challenge]) { @Sendable answer in
-                done.resume(returning: answer["code"] as? String)
-            } errorHandler: { @Sendable _ in
-                done.resume(throwing: PhoneLinkError.phoneMissing)
+                done.resume(returning: (answer["code"] as? String, answer["error"] as? String))
+            } errorHandler: { @Sendable error in
+                let away = (error as? WCError)?.code == .notReachable
+                done.resume(throwing: away ? PhoneLinkError.phoneAway : PhoneLinkError.phoneSilent)
             }
         }
-        guard let code else { throw PhoneLinkError.phoneSignedOut }
-        return code
+        if let code { return code }
+        switch error {
+        case "signed_out": throw PhoneLinkError.phoneSignedOut
+        case "offline": throw PhoneLinkError.phoneOffline
+        default: throw GateError.refused(error ?? "")
+        }
     }
 
     nonisolated func session(_: WCSession, activationDidCompleteWith _: WCSessionActivationState, error _: Error?) {

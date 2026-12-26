@@ -38,8 +38,8 @@ public final class WatchLinkSubscriber: ExpoAppDelegateSubscriber, WCSessionDele
       if (response as? HTTPURLResponse)?.statusCode == 200, let code = answer?["code"] {
         replyHandler(["code": code])
       } else {
-        // No code: the watch then asks the person to sign in on the phone.
-        replyHandler([:])
+        // No code: the watch tells the person why.
+        replyHandler(["error": response == nil ? "offline" : answer?["error"] ?? "failed"])
       }
     }.resume()
   }

@@ -53,12 +53,12 @@ final class Model {
             store.set(try? JSONEncoder().encode(home), forKey: "home")
             problem = nil
             phase = .ready
+        } catch is CancellationError {
+            // The wrist went down. The next look tries again.
         } catch {
             forget()
-            guard asked else { return }
             signInProblem = switch error {
-            case PhoneLinkError.phoneSignedOut: "Sign in to MeshRouter on your iPhone first."
-            case PhoneLinkError.phoneMissing: "Open MeshRouter on your iPhone, then try again."
+            case let error as PhoneLinkError: error.message
             case let error as GateError: error.message
             default: "Couldn't sign you in."
             }
