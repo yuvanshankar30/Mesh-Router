@@ -1,7 +1,7 @@
 // meshrouter.example.com (MeshRouter). Only the orchestrator deploys. See README.md.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "meshrouter-ai",
+  "name": "meshrouter-gate",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   // Relayed WebSocket binary frames stay ArrayBuffers.

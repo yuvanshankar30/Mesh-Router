@@ -28,9 +28,13 @@ describe("connectAuth", () => {
   });
 
   it("rejects authorize requests missing state, challenge, or port", () => {
-    expect(readConnectAuthorizeRequest(new URL("https://meshrouter.example.com/connect"))).toBeNull();
     expect(
-      readConnectAuthorizeRequest(new URL("https://meshrouter.example.com/connect#state=abc&port=34338")),
+      readConnectAuthorizeRequest(new URL("https://meshrouter.example.com/connect")),
+    ).toBeNull();
+    expect(
+      readConnectAuthorizeRequest(
+        new URL("https://meshrouter.example.com/connect#state=abc&port=34338"),
+      ),
     ).toBeNull();
     expect(
       readConnectAuthorizeRequest(

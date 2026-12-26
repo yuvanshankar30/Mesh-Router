@@ -6,7 +6,9 @@
 # 7 days; run this again to renew it. Set MESHROUTER_TEAM if the Apple ID has several teams.
 set -euo pipefail
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8
-unset MESHROUTER_GATE_URL # Always the live site.
+# Your own site and app id. Neither is stored in this repo.
+export MESHROUTER_GATE_URL=${MESHROUTER_GATE_URL:?Set it to your site, such as https://meshrouter.example.com}
+export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=${MESHROUTER_APP_ID:?Set it to your app id, such as com.example.meshrouter}
 mobile="$(cd "$(dirname "$0")/../meshrouter/apps/mobile" && pwd)"
 work="$HOME/Library/Caches/MeshRouter-iphone"
 mkdir -p "$work"
@@ -39,14 +41,13 @@ echo "Apple team and iPhone found."
 [ "${1:-}" != check ] || exit 0
 
 export APP_VARIANT=production T3CODE_IOS_PERSONAL_TEAM=1 CI=1
-export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter
 cd "$mobile"
 echo "Preparing the project..."
 node_modules/.bin/expo prebuild --platform ios --no-install --clean >"$work/build.log" 2>&1 \
   && pod install --project-directory=ios >>"$work/build.log" 2>&1 \
   || stop "That failed. See $work/build.log"
 gate=$(/usr/libexec/PlistBuddy -c "Print :MeshRouterGateURL" ios/MeshRouter/Info.plist)
-[ "$gate" = https://meshrouter.example.com ] || stop "The app would use $gate, not the live site."
+[ "$gate" = "$MESHROUTER_GATE_URL" ] || stop "The app would use $gate, not $MESHROUTER_GATE_URL."
 echo "Building. The first time takes 10 to 20 minutes..."
 xcodebuild -workspace ios/MeshRouter.xcworkspace -scheme MeshRouter -configuration Release \
   -destination "id=$phone" -derivedDataPath "$work/build" -allowProvisioningUpdates \

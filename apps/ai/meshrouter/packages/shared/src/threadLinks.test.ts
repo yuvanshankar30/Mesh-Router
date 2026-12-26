@@ -320,7 +320,9 @@ describe("hosted thread links", () => {
   it("escapes every id character a sentence or path could claim, and reads it back", () => {
     const thread = ref("env.1", "thread:delegated/mcp%3A1.");
     const link = hostedThreadLink(thread);
-    expect(link).toBe("https://meshrouter.example.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");
+    expect(link).toBe(
+      "https://meshrouter.example.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",
+    );
     expect(parseThreadLinkHref(link)).toEqual({ ...thread, hosted: true });
     expect(hostedThreadLink(thread, "https://preview.t3.codes/")).toMatch(
       /^https:\/\/preview\.t3\.codes\/threads\//,
@@ -356,7 +358,9 @@ describe("hosted thread links", () => {
     expect(
       parseThreadLinkHref("https://meshrouter.example.com/threads/env-1/thread-1?prompt=go"),
     ).toBeNull();
-    expect(parseThreadLinkHref("https://meshrouter.example.com/threads/env-1/thread-1/extra")).toBeNull();
+    expect(
+      parseThreadLinkHref("https://meshrouter.example.com/threads/env-1/thread-1/extra"),
+    ).toBeNull();
     expect(parseThreadLinkHref("https://meshrouter.example.com/threads/env-1")).toBeNull();
     expect(parseThreadLinkHref("https://meshrouter.example.com/env-1/thread-1")).toBeNull();
     expect(parseThreadLinkHref("https://evil.test/threads/env-1/thread-1")).toBeNull();
@@ -412,15 +416,15 @@ describe("hosted thread links", () => {
     expect(
       relabelThreadLinks("https://meshrouter.example.com/threads/there/t1", local, () => undefined),
     ).toBe("Thread on another machine");
-    expect(threadLinkRefs("Open https://meshrouter.example.com/threads/there/t%3A1", local)).toEqual([
-      ref("there", "t:1"),
-    ]);
+    expect(
+      threadLinkRefs("Open https://meshrouter.example.com/threads/there/t%3A1", local),
+    ).toEqual([ref("there", "t:1")]);
     expect(threadLinkRefs("https://meshrouter.example.com/threads/local/task.foo", local)).toEqual([
       ref("local", "task.foo"),
     ]);
-    expect(threadLinkRefs("|a|\n|-|\n|https://meshrouter.example.com/threads/local/t1|", local)).toEqual([
-      ref("local", "t1"),
-    ]);
+    expect(
+      threadLinkRefs("|a|\n|-|\n|https://meshrouter.example.com/threads/local/t1|", local),
+    ).toEqual([ref("local", "t1")]);
     expect(
       threadLinkRefs("https://meshrouter.example.com/threads/local/task.foo?prompt=go", local),
     ).toEqual([]);

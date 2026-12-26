@@ -3,7 +3,7 @@ import { checkClaims } from "./claims.ts";
 import type { GateConfig } from "./config.ts";
 import { createGate } from "./core.ts";
 
-const PROJECT_ID = "meshrouter";
+const PROJECT_ID = "example";
 const ORIGIN = "https://meshrouter.example.com";
 
 const JWKS = createRemoteJWKSet(

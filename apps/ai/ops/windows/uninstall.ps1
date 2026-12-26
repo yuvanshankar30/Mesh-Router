@@ -1,7 +1,7 @@
-# Removes the MeshRouter background tasks. Never deletes your work: E:\ai\projects, E:\ai\worktrees, or
-# projects, scratch, workflows and worktrees in E:\ai\t3.
+# Removes the MeshRouter background tasks. Never deletes your work: C:\meshrouter\projects, C:\meshrouter\worktrees, or
+# projects, scratch, workflows and worktrees in C:\meshrouter\t3.
 param([switch]$RemoveFiles, [switch]$RemoveData)
-$root = 'E:\ai'
+$root = 'C:\meshrouter'
 foreach ($task in 'MeshRouter Server', 'MeshRouter Tunnel') {
   if (Get-ScheduledTask $task -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask $task
@@ -9,7 +9,7 @@ foreach ($task in 'MeshRouter Server', 'MeshRouter Tunnel') {
     "$task removed"
   }
 }
-# Ending a task can leave its children: stop only programs that run from E:\ai's own node and cloudflared.
+# Ending a task can leave its children: stop only programs that run from C:\meshrouter's own node and cloudflared.
 Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in "$root\node\node.exe", "$root\bin\cloudflared.exe" } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 # rd removes a junction itself; Remove-Item in Windows PowerShell can follow it into other folders.

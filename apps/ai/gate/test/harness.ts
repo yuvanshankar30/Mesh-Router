@@ -51,8 +51,8 @@ export const publicJwk = jwk;
 export function claims(overrides: JWTPayload & Record<string, unknown> = {}) {
   const now = Math.floor(Date.now() / 1000);
   return {
-    iss: "https://securetoken.google.com/meshrouter",
-    aud: "meshrouter",
+    iss: "https://securetoken.google.com/example",
+    aud: "example",
     sub: "user-1",
     iat: now,
     exp: now + 3600,
