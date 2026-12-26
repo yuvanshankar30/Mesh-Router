@@ -1,0 +1,116 @@
+import SwiftUI
+
+/// Where a new chat runs and which account answers, then the prompt.
+struct NewChatView: View {
+    var started: (ChatLink) -> Void
+
+    @Environment(Model.self) private var model
+    @State private var computer = ""
+    @State private var project = ""
+    @State private var account = ""
+    @State private var accounts: [Account]?
+    @State private var picks: Picks?
+    @State private var problem: String?
+    @State private var speaking = false
+
+    private var online: [Computer] { model.home.computers.filter(\.online) }
+    private var projects: [Computer.Project] { online.first { $0.id == computer }?.projects ?? [] }
+    private var chosen: Account? { accounts?.first { $0.id == account } }
+
+    var body: some View {
+        NavigationStack {
+            // Swapped, not pushed: SwiftUI rebuilds a pushed screen until two copies compare equal,
+            // and a screen that holds a closure never does.
+            if speaking {
+                PromptView { text, id in try await start(text, id) }
+            } else {
+                options
+            }
+        }
+        .onAppear {
+            guard computer.isEmpty else { return }
+            let last = model.remembered("computer")
+            computer = (online.first { $0.id == last } ?? online.first)?.id ?? ""
+        }
+        .task(id: computer) { await load() }
+    }
+
+    private var chosenAccount: Binding<String> {
+        Binding { account } set: { choose($0) }
+    }
+
+    private func choose(_ id: String) {
+        account = id
+        picks = chosen.map { model.rememberedPicks($0, on: computer) }
+    }
+
+    private var options: some View {
+        List {
+            Button { speak() } label: {
+                Label("Speak", systemImage: "mic.fill").font(.headline)
+            }
+            .listItemTint(.white.opacity(0.22))
+            .disabled(picks == nil || project.isEmpty)
+            if let problem {
+                Text(problem).font(.footnote).foregroundStyle(.red).listRowBackground(Color.clear)
+            }
+            Picker("Runner", selection: $computer) {
+                ForEach(online) { Text($0.name).tag($0.id) }
+            }
+            Picker("Project", selection: $project) {
+                ForEach(projects) { Text($0.title).tag($0.id) }
+            }
+            if let accounts {
+                Picker("Account", selection: chosenAccount) {
+                    ForEach(accounts) { one in
+                        VStack(alignment: .leading) {
+                            Text(one.service)
+                            Text(one.name).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .tag(one.id)
+                    }
+                }
+            } else if problem == nil {
+                ProgressView()
+            }
+            if let chosen, let picks {
+                ModelFields(account: chosen, picks: Binding { picks } set: { self.picks = $0 })
+            }
+        }
+        .pickerStyle(.navigationLink)
+        .navigationTitle("New chat")
+    }
+
+    private func load() async {
+        guard !computer.isEmpty else { return }
+        let last = model.remembered("project.\(computer)")
+        project = (projects.first { $0.id == last } ?? projects.first)?.id ?? ""
+        problem = projects.isEmpty ? "Add a project on this computer first." : nil
+        accounts = nil
+        picks = nil
+        do {
+            let found = try await model.accounts(on: computer)
+            let before = model.remembered("account.\(computer)")
+            accounts = found
+            choose((found.first { $0.id == before } ?? found.first { $0.kind == "claudeAgent" } ?? found.first)?.id ?? "")
+            if found.isEmpty { problem = "No account is signed in on this computer." }
+        } catch {
+            if let message = model.explain(error) { problem = message }
+        }
+    }
+
+    private func speak() {
+        model.remember(computer, as: "computer")
+        model.remember(project, as: "project.\(computer)")
+        model.remember(account, as: "account.\(computer)")
+        if let picks { model.remember(picks, on: computer) }
+        speaking = true
+    }
+
+    private func start(_ text: String, _ id: UUID) async throws {
+        guard let picks else { return }
+        let thread = try await Gate.shared.start(text, id: id, project: project, picks: picks, on: computer)
+        started(ChatLink(computer: computer, id: thread, title: text))
+        await model.refresh()
+    }
+}
