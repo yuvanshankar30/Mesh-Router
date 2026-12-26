@@ -174,7 +174,7 @@ const browserTestProject = {
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      provider: playwright({ launchOptions: { channel: "chrome" } }),
       instances: [{ browser: "chromium" }],
       screenshotFailures: false,
       commands: {

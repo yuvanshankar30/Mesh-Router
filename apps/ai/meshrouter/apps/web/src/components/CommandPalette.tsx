@@ -1742,7 +1742,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:open-thread-subagents",
-      searchTerms: ["subagents", "agents", "lineage", "delegated", "children", "panel"],
+      searchTerms: ["subagents", "agents", "job", "lineage", "delegated", "children", "panel"],
       title: gt`Show subagents`,
       disabled: !hasSubagents,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,

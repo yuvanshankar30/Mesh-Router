@@ -15,6 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import { resolveJobLeadThreadId } from "./jobTree.ts";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
 import { getShellArrayReplacementIndex } from "./shellReducer.ts";
 
@@ -1437,6 +1438,13 @@ export function createEnvironmentThreadShellAtoms(input: {
     );
   });
 
+  const jobLeadThreadIdAtomFamily = Atom.family((key: string) => {
+    const ref = parseThreadKey(key);
+    return Atom.make((get) =>
+      resolveJobLeadThreadId(ref.threadId, get(environmentThreadIndexAtom(ref.environmentId))),
+    ).pipe(Atom.withLabel(`environment-job-lead:${key}`));
+  });
+
   return {
     environmentThreadsAtom,
     environmentThreadIndexAtom,
@@ -1462,6 +1470,8 @@ export function createEnvironmentThreadShellAtoms(input: {
     childThreadInputsAtom: (ref: ScopedThreadRef) => childThreadInputsAtomFamily(threadKey(ref)),
     descendantSubagentsAtom: (ref: ScopedThreadRef) =>
       descendantSubagentsAtomFamily(threadKey(ref)),
+    /** The thread that leads the job `ref` works in, `ref`'s own when it leads one. */
+    jobLeadThreadIdAtom: (ref: ScopedThreadRef) => jobLeadThreadIdAtomFamily(threadKey(ref)),
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),
   };
 }

@@ -24,6 +24,7 @@ import {
   EMPTY_COMMAND_OUTPUT,
   type CommandOutputView,
 } from "./commandOutput.ts";
+import { lastReportedContextTokens } from "./jobTree.ts";
 
 import {
   createEnvironmentQueryAtomFamily,
@@ -177,6 +178,17 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       refreshTrigger: refreshThreadLookup,
       execute: lookUpThreads,
+    }),
+    // `revision` is the shell row's updatedAt, so the answer for an ended agent never goes stale.
+    threadContextTokens: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:orchestration:thread-context-tokens",
+      staleTimeMs: Number.POSITIVE_INFINITY,
+      idleTtlMs: 5 * 60_000,
+      execute: ({ threadId }: { readonly threadId: ThreadId; readonly revision: string }) =>
+        request(ORCHESTRATION_V2_WS_METHODS.getThreadProjection, {
+          threadId,
+          fields: ["providerTurns"],
+        }).pipe(Effect.map(lastReportedContextTokens)),
     }),
     threadTranscript: createEnvironmentCommand(runtime, {
       label: "environment-data:orchestration:thread-transcript",

@@ -14,6 +14,8 @@ T3 Code supports running parallel agents—either spawned natively by a provider
 ## Follow and manage subagents
 
 - Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.
+- **See the whole job**: On web and desktop, open **Subagents** in the right panel, or run **Show subagents** from the command palette. It shows the lead thread and every agent under it, including agents started by other agents, while the job runs and after it ends. Each row shows the task, account, model, state, time, and tokens; anything the provider did not report says unknown. Token counts are how full each agent's context is, not what it cost. You can open this view from any agent in the job.
+- **Stop a job**: Stop one agent from its row, or choose **Stop whole job** to stop the lead and everything under it.
 - **Side panel vs. main view**: On web and desktop, subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.

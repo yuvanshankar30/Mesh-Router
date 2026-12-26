@@ -362,6 +362,7 @@ import {
   useThreadStatus,
   useThreadHistory,
   useDescendantSubagentShells,
+  useJobLeadThreadId,
   useSubagentChildShellsComplete,
   useQuietThreadShell,
   useQuietThreadShellSelector,
@@ -2405,6 +2406,7 @@ export default function ChatView(props: ChatViewProps) {
     rolledBackOnlyChildThreadIds,
   );
   const reopenedRemoteTasks = useReopenedRemoteTasks(subagentsOwnerRef);
+  const jobLeadThreadId = useJobLeadThreadId(subagentsOwnerRef);
   const hasActiveSubagents = hasActiveFamilySubagents({
     projectedSubagents,
     pendingSubagentTasks,
@@ -2417,6 +2419,8 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadId !== null &&
     (pendingSubagentTasks.length > 0 ||
       (activeThreadShell?.runningSubagentCount ?? 0) > 0 ||
+      // A subagent's panel shows the whole job it belongs to.
+      (jobLeadThreadId !== null && jobLeadThreadId !== activeThreadId) ||
       hasAnyThreadSubagents({
         currentThreadId: activeThreadId,
         projection: serverProjection,
