@@ -62,14 +62,22 @@ it.effect("`t3 backup` then `t3 restore` carries every account's chats", () =>
         Effect.provideService(HostProcess.HomeDirectory, home),
         Effect.provideService(HostProcess.Environment, {}),
       );
+    write(NodePath.join(stateDir, "keybindings.json"), "[]");
+    write(NodePath.join(stateDir, "themes", "night.json"), "{}");
     yield* run(["backup", "--base-dir", base]);
     const backups = NodeFS.readdirSync(NodePath.join(base, "backups"));
     assert.lengthOf(backups, 1);
     const target = NodePath.join(root, "restored");
-    yield* run(["restore", NodePath.join(base, "backups", backups[0]!), "--into", target]);
+    const backup = NodePath.join(base, "backups", backups[0]!);
+    yield* run(["restore", backup, "--check"]);
+    assert.isFalse(NodeFS.existsSync(target));
+    assert.strictEqual((yield* Effect.exit(run(["restore", backup])))._tag, "Failure");
+    yield* run(["restore", backup, "--into", target]);
 
     for (const file of [
       "userdata/statev2.sqlite",
+      "userdata/keybindings.json",
+      "userdata/themes/night.json",
       "userdata/api-accounts/api1/projects/p/d.jsonl",
       "accounts/claude/claudeAgent/projects/p/a.jsonl",
       "accounts/claude/work/projects/p/c.jsonl",
@@ -77,6 +85,7 @@ it.effect("`t3 backup` then `t3 restore` carries every account's chats", () =>
     ]) {
       assert.isTrue(NodeFS.existsSync(NodePath.join(target, file)), file);
     }
+    assert.isFalse(NodeFS.existsSync(NodePath.join(target, "userdata/settings.json")));
   }).pipe(Effect.scoped, Effect.provide(CliTestLayer)),
 );
 

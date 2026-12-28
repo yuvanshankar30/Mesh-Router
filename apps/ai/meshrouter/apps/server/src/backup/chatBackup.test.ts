@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- the cases build and inspect temporary folders directly.
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -272,6 +273,8 @@ describe("chat backup", () => {
       "attachments/../secrets/key",
       "database/other.sqlite",
       "secrets/key",
+      "app/settings.json",
+      "app/themes/key.txt",
       "claude/../projects/p/s.jsonl",
     ]) {
       expect(isAllowedBackupPath(path), path).toBe(false);
@@ -310,6 +313,32 @@ describe("chat backup", () => {
     await refused("damaged");
     NodeFS.rmSync(manifestPath);
     await refused("not a complete backup");
+  });
+
+  test("refuses a damaged database even when its checksum matches", async () => {
+    const backup = await backUp();
+    const manifestPath = NodePath.join(backup.path, "manifest.json");
+    const manifest = JSON.parse(NodeFS.readFileSync(manifestPath, "utf8"));
+    const file = NodePath.join(backup.path, "database", "statev2.sqlite");
+    // Only the page of one table, so the list of tables and the migrations can still be read.
+    const { page, size } = withDatabase(file, (database) =>
+      database
+        .prepare(
+          "SELECT rootpage AS page, page_size AS size FROM sqlite_schema, pragma_page_size WHERE name = 'test_chats'",
+        )
+        .get(),
+    ) as { page: number; size: number };
+    const bytes = NodeFS.readFileSync(file);
+    bytes.fill(0x5a, (page - 1) * size, page * size);
+    NodeFS.writeFileSync(file, bytes);
+    const entry = manifest.files.find((listed: { path: string }) =>
+      listed.path.startsWith("database/"),
+    );
+    entry.sha256 = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+    NodeFS.writeFileSync(manifestPath, JSON.stringify(manifest));
+    await expect(verifyBackup(backup.path, VERSION)).rejects.toThrow("damaged");
+    await expect(restore(backup.path)).rejects.toThrow("damaged");
+    expect(NodeFS.existsSync(NodePath.join(root, "restored"))).toBe(false);
   });
 
   test("refuses an occupied folder and changes nothing in it", async () => {

@@ -186,10 +186,27 @@ const runBackup = Effect.fn("cli.backup")(
 );
 
 const runRestore = Effect.fn("cli.restore")(
-  function* (flags: { readonly backup: string; readonly into: string }) {
+  function* (flags: {
+    readonly backup: string;
+    readonly into: Option.Option<string>;
+    readonly check: boolean;
+  }) {
     const path = yield* Path.Path;
     const userHome = yield* HostProcess.HomeDirectory;
-    const target = path.resolve(expandHomePath(flags.into, userHome));
+    if (flags.check) {
+      const backupPath = path.resolve(expandHomePath(flags.backup, userHome));
+      const checked = yield* attempt(() => Backup.verifyBackup(backupPath, packageJson.version));
+      yield* Console.log(
+        `The backup is sound: ${checked.files.length} files, made ${checked.createdAt}. Nothing was restored.`,
+      );
+      return;
+    }
+    if (Option.isNone(flags.into)) {
+      return yield* new BackupCommandError({
+        message: "Name a new or empty folder with --into, or use --check to only check the backup.",
+      });
+    }
+    const target = path.resolve(expandHomePath(flags.into.value, userHome));
     const manifest = yield* attempt(() =>
       Backup.restoreBackup({
         backupPath: expandHomePath(flags.backup, userHome),
@@ -240,7 +257,14 @@ export const backupCommand = Command.make("backup", {
 
 export const restoreCommand = Command.make("restore", {
   backup: Argument.String("backup").pipe(Argument.withDescription("The backup folder.")),
-  into: Flag.String("into").pipe(Flag.withDescription("A new or empty folder to restore into.")),
+  into: Flag.String("into").pipe(
+    Flag.withDescription("A new or empty folder to restore into."),
+    Flag.optional,
+  ),
+  check: Flag.Boolean("check").pipe(
+    Flag.withDescription("Only check that the backup is whole. Restores nothing."),
+    Flag.withDefault(false),
+  ),
 }).pipe(
   Command.withDescription("Check a backup and restore it into a new or empty folder."),
   Command.withHandler((flags) => runRestore(flags)),

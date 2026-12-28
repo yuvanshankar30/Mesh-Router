@@ -2,8 +2,8 @@
 /**
  * Backup and restore of one computer's chats.
  *
- * A backup is a folder: a manifest, the database, attachments, and the Claude and Codex chat
- * files. What goes in is an allow-list (`isAllowedBackupPath`), applied both when writing and
+ * A backup is a folder: a manifest, the database, attachments, keyboard shortcuts, themes, and the
+ * Claude and Codex chat files. What goes in is an allow-list (`isAllowedBackupPath`), applied both when writing and
  * when restoring, so sign-in files and keys beside the chats are never copied.
  */
 import * as NodeCrypto from "node:crypto";
@@ -38,6 +38,8 @@ const SPACE_MARGIN_BYTES = 64 * 1024 * 1024;
 const COPY_ATTEMPTS = 3;
 const MAX_LAST_LINE_BYTES = 16 * 1024 * 1024;
 const DATABASE_NAMES = ["statev2.sqlite", "state.sqlite"];
+// Settings stay out: they can hold keys. These two can't.
+const KEYBINDINGS = "keybindings.json";
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 export type ChatHomeKind = "claude" | "codex" | "api";
@@ -99,6 +101,11 @@ export function isAllowedBackupPath(relativePath: string): boolean {
       return rest.length === 1 && DATABASE_NAMES.includes(rest[0]!);
     case "attachments":
       return rest.length === 1;
+    case "app":
+      return (
+        rest.join("/") === KEYBINDINGS ||
+        (rest.length === 2 && rest[0] === "themes" && rest[1]!.endsWith(".json"))
+      );
     case "claude":
       return isClaudeChatFile(rest.slice(1));
     case "codex":
@@ -612,6 +619,11 @@ async function listSources(options: CreateBackupOptions) {
   const stateReal = await NodeFSP.realpath(options.stateDir).catch(() => undefined);
   if (stateReal !== undefined) {
     await addTree("attachments", NodePath.join(options.stateDir, "attachments"), [stateReal]);
+    await addTree("app/themes", NodePath.join(options.stateDir, "themes"), [stateReal]);
+    const keybindings = NodePath.join(options.stateDir, KEYBINDINGS);
+    const stats = await lstatIfPresent(keybindings);
+    if (stats?.isSymbolicLink()) skipped.push(keybindings);
+    else if (stats?.isFile()) sources.push({ path: `app/${KEYBINDINGS}`, from: keybindings });
   }
   for (const home of options.homes) {
     const roots =
@@ -756,7 +768,10 @@ export async function createBackup(
     const missing = missingDatabaseError(path);
     if (missing) throw backupError(missing.message);
   }
-  if (databaseName === undefined && (await listSources(options)).sources.length === 0) {
+  if (
+    databaseName === undefined &&
+    (await listSources(options)).sources.every((source) => source.path.startsWith("app/"))
+  ) {
     return undefined;
   }
 
@@ -930,6 +945,19 @@ function checkDatabase(path: string): void {
   if (migrations.some((migration) => migration.id > BUILD_MIGRATION_HEAD)) {
     throw backupError("The backup database is from a newer version. Update MeshRouter first.");
   }
+  // Its checksum only says that the copy did not change, not that the database was sound.
+  let sound = false;
+  try {
+    const database = new NodeSqlite.DatabaseSync(path, { readOnly: true });
+    try {
+      sound = database.prepare("PRAGMA integrity_check").get()?.integrity_check === "ok";
+    } finally {
+      database.close();
+    }
+  } catch {
+    // Reported below.
+  }
+  if (!sound) throw backupError("The backup database is damaged.");
 }
 
 /** Throws unless every listed file is present, unchanged and allowed, and nothing else is there. */
@@ -957,6 +985,8 @@ function restoredPath(relativePath: string): string {
       return ["userdata", ...rest].join("/");
     case "attachments":
       return ["userdata", "attachments", ...rest].join("/");
+    case "app":
+      return ["userdata", ...rest].join("/");
     case "api":
       return ["userdata", "api-accounts", ...rest].join("/");
     default:
