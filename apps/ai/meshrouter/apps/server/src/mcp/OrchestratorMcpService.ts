@@ -2999,10 +2999,14 @@ const make = Effect.gen(function* () {
     waitTimedOut: boolean,
     acknowledgeTerminal: boolean,
   ): Effect.fn.Return<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure> {
+    const observation =
+      task.result === null ? yield* remoteDelegation.runStatus(scope, task) : null;
+    const problem =
+      typeof observation === "object" && observation !== null ? observation.problem : null;
     const status: OrchestratorMcpDelegateTaskResult["status"] =
       task.result === null
         ? workingTaskStatus(
-            (yield* remoteDelegation.runStatus(scope, task)) ??
+            (typeof observation === "string" ? observation : null) ??
               (task.status === "pending" ? "queued" : "running"),
           )
         : task.status === "completed" ||
@@ -3045,6 +3049,14 @@ const make = Effect.gen(function* () {
           ),
         );
     }
+    const recovery =
+      task.remoteChild?.returnWorktree === true && terminal && status !== "completed"
+        ? RemoteDelegation.worktreeRecovery(task.remoteChild)
+        : null;
+    const summary =
+      task.result ??
+      problem ??
+      (task.remoteChild?.preflightSkipped ? RemoteDelegation.legacyPreflightWarning : null);
     return {
       taskId: task.id,
       childThreadId: null,
@@ -3063,7 +3075,10 @@ const make = Effect.gen(function* () {
       model: task.model,
       executedModel: task.executedModel ?? null,
       options: task.modelSelection?.options ?? [],
-      summary: task.result,
+      summary:
+        recovery !== null && !summary?.includes(recovery)
+          ? [summary, recovery].filter((part) => part !== null).join(" ")
+          : summary,
       ...(terminal
         ? {
             verification: taskVerification({

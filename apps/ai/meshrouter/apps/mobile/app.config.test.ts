@@ -10,9 +10,7 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
         "MESHROUTER_APP_ID",
         "MESHROUTER_BUILD_NUMBER",
         "MESHROUTER_GATE_URL",
-      ].flatMap((name) =>
-        process.env[name] === undefined ? [] : [[name, process.env[name]]],
-      ),
+      ].flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])),
     ),
 }));
 

@@ -162,6 +162,7 @@ export class HandoffGit extends Context.Service<
   HandoffGit,
   {
     /** Whether `cwd` is a git checkout with a commit, which `pack` needs. */
+    readonly hasLocalCommit: (cwd: string, commit: string) => Effect.Effect<boolean>;
     readonly canPack: (cwd: string) => Effect.Effect<boolean>;
     /**
      * Packages `cwd`'s branch and working tree into a bundle in `outDir`. Refuses when a
@@ -182,6 +183,8 @@ export class HandoffGit extends Context.Service<
     readonly apply: (input: {
       readonly repoRoot: string;
       readonly worktreePath: string;
+      /** Create a new branch containing the snapshot without checking it out. */
+      readonly branchOnly?: string;
       readonly handoffId: string;
       readonly bundlePath: string;
       readonly branch: string | null;
@@ -2028,6 +2031,8 @@ const make = Effect.gen(function* () {
       // The bundle builds on commits the sender's base remote has; fetch them if missing.
       // This checkout may not track the branch yet, so try its other remotes after that one.
       if (!(yield* ok(repoRoot, ["bundle", "verify", input.bundlePath]))) {
+        // A return has no permission to refresh the destination's configured refs.
+        if (input.branchOnly !== undefined) return yield* new HandoffMissingBaseError();
         const remotes = (yield* out(repoRoot, ["remote"]))
           .split(/\r?\n/)
           .filter((name) => name !== "");
@@ -2098,6 +2103,40 @@ const make = Effect.gen(function* () {
           step: "fetch",
           detail: "The snapshot was not made on the commit it was sent with.",
         });
+      }
+      if (input.branchOnly !== undefined) {
+        const branch = input.branchOnly;
+        const ref = `refs/heads/${branch}`;
+        if (!(yield* ok(repoRoot, ["merge-base", input.tip, "HEAD"]))) {
+          return yield* new HandoffMissingBaseError();
+        }
+        const snapshotTree = yield* out(repoRoot, ["rev-parse", `${input.snapshot}^{tree}`]);
+        const tipTree = yield* out(repoRoot, ["rev-parse", `${input.tip}^{tree}`]);
+        const commit = snapshotTree === tipTree ? input.tip : input.snapshot;
+        return yield* repoLocks.withLock(
+          resolvedCommonDir,
+          Effect.gen(function* () {
+            const existing = yield* git(repoRoot, ["rev-parse", "--verify", "--quiet", ref], {
+              allowNonZeroExit: true,
+            });
+            if (existing.exitCode !== 0) {
+              // Git checks the old value atomically, including when a branch is created outside MeshRouter.
+              yield* git(repoRoot, [...NO_HOOKS_ARGS, "update-ref", ref, commit, ""], {
+                env: noHooksEnv,
+              });
+            } else if (existing.stdout.trim() !== commit) {
+              // Re-export after a lost result can give the same snapshot a new commit timestamp.
+              const [before, after] = yield* Effect.all([
+                out(repoRoot, ["show", "-s", "--format=%T %P", existing.stdout.trim()]),
+                out(repoRoot, ["show", "-s", "--format=%T %P", commit]),
+              ]);
+              if (before !== after) return yield* new HandoffBranchDivergedError({ branch });
+            }
+            yield* rollback;
+            // A result is durable once the branch exists, even if recording the task result is retried.
+            return { branch, undo: Effect.void };
+          }),
+        );
       }
       const stagedCommit = hasStaged ? yield* out(repoRoot, ["rev-parse", fetchedStaged]) : null;
       if (
@@ -2447,7 +2486,12 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return HandoffGit.of({ canPack, pack, apply });
+  const hasLocalCommit = (cwd: string, commit: string) =>
+    /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(commit)
+      ? ok(cwd, ["cat-file", "-e", `${commit}^{commit}`]).pipe(Effect.orElseSucceed(() => false))
+      : Effect.succeed(false);
+
+  return HandoffGit.of({ canPack, hasLocalCommit, pack, apply });
 });
 
 export const layer = Layer.effect(HandoffGit, make);

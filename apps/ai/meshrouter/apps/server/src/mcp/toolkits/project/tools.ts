@@ -43,6 +43,8 @@ import * as ServerConfig from "../../../config.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
+import * as RepositoryIdentityResolver from "../../../project/RepositoryIdentityResolver.ts";
+import * as HandoffGit from "../../../peer/handoff/HandoffGit.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as Digest from "effect/crypto/Digest";
@@ -294,8 +296,40 @@ const ThreadImportTool = Tool.make("t3_thread_import", {
   // A linked environment's handoff calls this; nothing else is offered it.
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
 
+export const MAX_DELEGATED_BUNDLE_BYTES = 4 * 1024 * 1024;
+
+const DelegatedProjectCheckTool = Tool.make("t3_delegated_project_check", {
+  ...shared,
+  parameters: Schema.Struct({ projectId: ProjectId, worktree: Schema.Boolean }),
+  success: Schema.Struct({
+    problems: Schema.Array(Schema.String),
+    repositoryKey: Schema.optional(Schema.String),
+    baseCommit: Schema.optional(Schema.String),
+  }),
+  dependencies: [
+    ...shared.dependencies,
+    GitVcsDriver.GitVcsDriver,
+    FileSystem.FileSystem,
+    RepositoryIdentityResolver.RepositoryIdentityResolver,
+  ],
+}).annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
+
+const DelegatedWorktreeExportTool = Tool.make("t3_delegated_worktree_export", {
+  ...shared,
+  parameters: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({
+    handoffId: Schema.String,
+    tip: Schema.String,
+    snapshot: Schema.String,
+    bundle: Schema.Uint8ArrayFromBase64,
+  }),
+  dependencies: [...shared.dependencies, HandoffGit.HandoffGit, FileSystem.FileSystem],
+}).annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
+
 export const ProjectToolkit = Toolkit.make(
   ThreadLaunchTool,
+  DelegatedProjectCheckTool,
+  DelegatedWorktreeExportTool,
   ThreadImportTool,
   ProjectListTool,
   ProjectReadTool,

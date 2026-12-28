@@ -18,6 +18,8 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
 import type { TaskFolderError } from "@t3tools/contracts/workspaceFolders";
 import type * as Tool from "effect/ai/Tool";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { sessionTypeProblem } from "../../../sessionTypes.ts";
@@ -29,6 +31,8 @@ import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import { runOutcome } from "../../../orchestration-v2/RestartBackgroundNote.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as RepositoryIdentityResolver from "../../../project/RepositoryIdentityResolver.ts";
+import * as HandoffGit from "../../../peer/handoff/HandoffGit.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import { resolveTarget } from "../../../pullRequest/pullRequestTarget.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
@@ -70,8 +74,9 @@ import {
   unavailable,
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
-import { type ProjectListRow, ProjectToolkit } from "./tools.ts";
+import { type ProjectListRow, ProjectToolkit, MAX_DELEGATED_BUNDLE_BYTES } from "./tools.ts";
 
+const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 
 function projectFailure(error: Project.ProjectServiceError) {
@@ -199,6 +204,35 @@ const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(functio
   const branch = head?.exitCode === 0 ? head.stdout.trim() : "";
   if (branch.length === 0) return yield* unreadable;
   return { type: "worktree" as const, baseRef: branch };
+});
+
+const delegatedAccessDenied = new OrchestratorMcpFailure({
+  code: "capability_denied",
+  message: "This linked caller cannot access the delegated worktree.",
+});
+
+const delegatedBaseRef = Effect.fn("mcp.delegatedBaseRef")(function* (workspaceRoot: string) {
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const remoteDefault = yield* git.resolvePrimaryRemoteName(workspaceRoot).pipe(
+    Effect.flatMap((remoteName) =>
+      git
+        .resolveDefaultBranchName(workspaceRoot, remoteName)
+        .pipe(
+          Effect.map((branch) =>
+            branch === null ? null : GitRefName.make(`${remoteName}/${branch}`),
+          ),
+        ),
+    ),
+    Effect.orElseSucceed(() => null),
+  );
+  let baseRef: typeof GitRefName.Type;
+  if (remoteDefault !== null) {
+    baseRef = remoteDefault;
+  } else {
+    const fallback = yield* defaultWorktreeStrategy(workspaceRoot);
+    baseRef = fallback?.type === "worktree" ? fallback.baseRef : GitRefName.make("HEAD");
+  }
+  return baseRef;
 });
 
 const access = Effect.gen(function* () {
@@ -482,26 +516,7 @@ const launchesThread = McpToolAccess.startsThreads(
             baseRef: GitRefName.make("HEAD"),
           };
         } else if (project !== undefined) {
-          const git = yield* GitVcsDriver.GitVcsDriver;
-          const remoteDefault = yield* git.resolvePrimaryRemoteName(project.workspaceRoot).pipe(
-            Effect.flatMap((remoteName) =>
-              git
-                .resolveDefaultBranchName(project.workspaceRoot, remoteName)
-                .pipe(
-                  Effect.map((branch) =>
-                    branch === null ? null : GitRefName.make(`${remoteName}/${branch}`),
-                  ),
-                ),
-            ),
-            Effect.orElseSucceed(() => null),
-          );
-          let baseRef: typeof GitRefName.Type;
-          if (remoteDefault !== null) {
-            baseRef = remoteDefault;
-          } else {
-            const fallback = yield* defaultWorktreeStrategy(project.workspaceRoot);
-            baseRef = fallback?.type === "worktree" ? fallback.baseRef : GitRefName.make("HEAD");
-          }
+          const baseRef = yield* delegatedBaseRef(project.workspaceRoot);
           workspaceStrategy = {
             ...input.workspaceStrategy,
             baseRef,
@@ -937,6 +952,107 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       }),
     // A moved thread carries the link that moved it, like a launch.
     "stamped",
+  ),
+  t3_delegated_project_check: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      if (scope.client?.linked !== true) return yield* delegatedAccessDenied;
+      const projects = yield* access;
+      const project = Option.getOrUndefined(
+        yield* projects.getById(input.projectId).pipe(Effect.mapError(unavailable)),
+      );
+      if (project === undefined) return { problems: [`Project ${input.projectId} was not found.`] };
+      const fs = yield* FileSystem.FileSystem;
+      const folder = yield* fs.stat(project.workspaceRoot).pipe(Effect.option);
+      if (Option.isNone(folder) || folder.value.type !== "Directory") {
+        return { problems: [`Project ${project.title} has no accessible folder.`] };
+      }
+      const identities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* identities
+        .resolve(project.workspaceRoot)
+        .pipe(Effect.orElseSucceed(() => null));
+      const repository = identity === null ? {} : { repositoryKey: identity.canonicalKey };
+      if (!input.worktree) return { ...repository, problems: [] };
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      const gitRepository = yield* git
+        .execute({
+          operation: "mcp.delegatedProjectCheck",
+          cwd: project.workspaceRoot,
+          args: ["rev-parse", "--show-toplevel"],
+        })
+        .pipe(Effect.option);
+      if (Option.isNone(gitRepository) || gitRepository.value.exitCode !== 0) {
+        return {
+          problems: [
+            `Git or the repository for ${project.title} is unavailable; the worktree base branch could not be checked.`,
+          ],
+        };
+      }
+      const baseCommit = yield* delegatedBaseRef(project.workspaceRoot).pipe(
+        Effect.flatMap((baseRef) =>
+          git.execute({
+            operation: "mcp.delegatedBaseCommit",
+            cwd: project.workspaceRoot,
+            args: ["rev-parse", "--verify", "--quiet", "--end-of-options", `${baseRef}^{commit}`],
+          }),
+        ),
+        Effect.map((result) => result.stdout.trim()),
+        Effect.orElseSucceed(() => null),
+      );
+      return baseCommit === null
+        ? { ...repository, problems: ["The linked project’s worktree base branch is unavailable."] }
+        : { ...repository, baseCommit, problems: [] };
+    }),
+  ),
+  t3_delegated_worktree_export: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const thread = yield* threads
+        .getThreadShell(input.threadId)
+        .pipe(Effect.mapError(unavailable));
+      const sender = scope.client?.senderThread;
+      if (
+        scope.client?.linked !== true ||
+        sender === undefined ||
+        thread?.worktreePath == null ||
+        thread.linkOrigin?.sessionId !== scope.client.sessionId ||
+        thread.delegatedFrom?.environmentId !== sender.environmentId ||
+        thread.delegatedFrom.threadId !== sender.threadId
+      )
+        return yield* delegatedAccessDenied;
+      const fs = yield* FileSystem.FileSystem;
+      const git = yield* HandoffGit.HandoffGit;
+      const random = yield* SecureRandom.SecureRandom;
+      const handoffId = yield* random.uuidV4();
+      const directory = yield* fs.makeTempDirectoryScoped({
+        prefix: "meshrouter-delegated-export-",
+      });
+      const { bundlePath, bundleBytes, tip, snapshot } = yield* git.pack({
+        cwd: thread.worktreePath,
+        handoffId,
+        outDir: directory,
+      });
+      if (bundleBytes > MAX_DELEGATED_BUNDLE_BYTES) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "The worktree bundle exceeds the 4 MiB transfer limit. Commit the work on the linked computer, push a new branch to a shared Git remote, then fetch it on the lead computer.",
+        });
+      }
+      return { handoffId, tip, snapshot, bundle: yield* fs.readFile(bundlePath) };
+    }).pipe(
+      Effect.mapError((error) =>
+        isOrchestratorMcpFailure(error)
+          ? error
+          : new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message:
+                "Could not package the delegated worktree. Open the task on the linked computer, commit its work, push a new branch to a shared Git remote, then fetch it on the lead computer.",
+            }),
+      ),
+      Effect.scoped,
+    ),
   ),
   t3_project_list: McpToolAccess.afterForwarding(
     McpToolAccess.reads((input) =>

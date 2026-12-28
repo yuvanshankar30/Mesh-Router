@@ -34,6 +34,10 @@ const LaunchIntent = Schema.Struct({
   checks: Schema.optional(Schema.Array(Schema.String)),
   title: Schema.optional(Schema.String),
   completionWake: Schema.Literals(["always", "settled_only"]),
+  /** The linked computer could not check the project before the launch. */
+  preflightSkipped: Schema.optional(Schema.Literal(true)),
+  /** The work comes back here as a branch. */
+  returnWorktree: Schema.optional(Schema.Literal(true)),
 });
 export type LaunchIntent = typeof LaunchIntent.Type;
 

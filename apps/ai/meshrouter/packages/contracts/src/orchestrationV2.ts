@@ -1190,6 +1190,9 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
   label: Schema.String,
+  /** Return completed work as a new branch on the parent computer. */
+  returnWorktree: Schema.optional(Schema.Literal(true)),
+  preflightSkipped: Schema.optional(Schema.Literal(true)),
   /** The title it launched with there; absent on tasks recorded before it was kept. */
   title: Schema.optional(Schema.String),
   /** The run there that carries the task; absent on tasks recorded before it was kept. */

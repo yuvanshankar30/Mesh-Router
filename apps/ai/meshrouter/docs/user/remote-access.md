@@ -128,3 +128,16 @@ Switch off **Settings → Environments → Local environment** in the desktop ap
 ## Troubleshooting
 
 See [Outside agents](./outside-agents.md) for MCP connections.
+
+## Check a delegated job on two computers
+
+1. Link the second computer. Register the same repository there and sign in to an account that can run agents. Check that both checkouts have the base commit and the second computer has Git installed.
+2. From a running lead thread on the first computer, ask the lead to use `delegate_task` with the second computer’s `target.environmentId` and `isolation: "worktree"`. Ask for a small tracked-file edit.
+3. Look for **Returned branch** in the task result. Run `git show <returned-branch>` in the first computer’s project. Check that your checkout and any uncommitted edits are still there.
+4. Repeat and put the second computer to sleep after the task starts. While it is asleep, check `task_status` for the connection problem and confirm no branch is reported. Wake it and check that the result and branch arrive once the task completes.
+
+If the link was removed, the base is missing, or the bundle exceeds the 4 MiB automatic
+transfer limit, the task status or result names the remote thread. Re-link to resume following, or open
+that thread on the second computer. To recover its changes manually, commit them in the
+task’s worktree, push a new branch to a shared Git remote, and fetch that branch from the
+first computer.

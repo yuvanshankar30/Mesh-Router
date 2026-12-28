@@ -170,6 +170,54 @@ const makeHttpSubmodule = (
   });
 
 it.layer(layer)("handing a thread's git work to another checkout", (it) => {
+  it.effect("returns work as a branch and protects an existing branch and dirty checkout", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const git = yield* HandoffGit.HandoffGit;
+        const { root, laptop, box, outDir } = yield* repos;
+        const worktree = path.join(root, "helper-worktree");
+        yield* sh(laptop, ["worktree", "add", "--detach", worktree]);
+        yield* workOnLaptop(worktree);
+        yield* fs.writeFileString(path.join(box, "app.ts"), "local uncommitted work");
+        const branch = "meshrouter/delegated/result";
+        const clash = "meshrouter/delegated/clash";
+        const tree = yield* sh(box, ["rev-parse", "HEAD^{tree}"]);
+        const diverged = yield* sh(box, [
+          "commit-tree",
+          tree,
+          "-p",
+          "HEAD",
+          "-m",
+          "independent local work",
+        ]);
+        yield* sh(box, ["branch", clash, diverged]);
+        const original = yield* sh(box, ["rev-parse", clash]);
+        const handoffId = "return-worktree";
+        const packed = yield* git.pack({ cwd: worktree, handoffId, outDir });
+        const input = {
+          bundlePath: packed.bundlePath,
+          branch: packed.branch,
+          tip: packed.tip,
+          snapshot: packed.snapshot,
+          repoRoot: box,
+          handoffId,
+          worktreePath: path.join(root, "unused"),
+        };
+        const refused = yield* Effect.flip(git.apply({ ...input, branchOnly: clash }));
+        assert.equal(refused._tag, "HandoffBranchDivergedError");
+        assert.equal(yield* sh(box, ["rev-parse", clash]), original);
+        const returned = yield* git.apply({ ...input, branchOnly: branch });
+        assert.equal(returned.branch, branch);
+        assert.equal(yield* sh(box, ["show", `${branch}:app.ts`]), "export const version = 3;");
+        assert.equal(yield* sh(box, ["branch", "--show-current"]), "main");
+        assert.equal(yield* fs.readFileString(path.join(box, "app.ts")), "local uncommitted work");
+        assert.isFalse(yield* fs.exists(input.worktreePath));
+      }),
+    ),
+  );
+
   it.effect("moves a sparse checkout containing orphaned gitlinks without .gitmodules", () =>
     Effect.scoped(
       Effect.gen(function* () {
