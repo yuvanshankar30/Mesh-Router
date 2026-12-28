@@ -898,6 +898,28 @@ _ = await thrown { try await next.transcribe(next.sound) }
 next.promptClosed()
 check(!next.offersLeftOver() && !isThere(), "but not after one that would only repeat")
 engine.problem = nil
+// Closed while it is still being written: the prompt cancels the work and says so before or after that ends.
+for (name, endsFirst) in [("before", false), ("after", true)] {
+    PhoneLink.shared.dictationDelay = .milliseconds(200)
+    engine.problem = .badKey
+    record()
+    dictation.keepRecording()
+    next = started()
+    let closing = next
+    // Groq refused the key, so the next try asks the iPhone first, and that takes a while.
+    _ = await thrown { try await closing.transcribe(closing.sound) }
+    engine.problem = nil
+    let work = Task { try await closing.transcribe(closing.sound) }
+    try await Task.sleep(for: .milliseconds(50))
+    work.cancel()
+    if endsFirst { _ = await work.result }
+    closing.promptClosed()
+    _ = await work.result
+    check(closing.offersLeftOver() && isThere(), "closing while writing keeps it, \(name) the work ended")
+    closing.discard()
+    check(!closing.offersLeftOver() && !isThere(), "Discard still deletes it")
+}
+PhoneLink.shared.dictationDelay = .zero
 record()
 dictation.keepRecording()
 next = started()

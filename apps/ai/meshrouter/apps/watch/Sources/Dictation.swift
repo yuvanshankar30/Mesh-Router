@@ -116,6 +116,8 @@ final class Dictation {
     private(set) var key: KeyState
     /// The last dictation failed and its sound is still here for Try again.
     private(set) var canRetry = false
+    /// The sound is being written down, or was when the prompt closed: nobody decided about it yet.
+    @ObservationIgnored private var isWriting = false
     /// The app ended or the prompt was left before the text arrived, and a finished recording is still here. The
     /// next prompt offers it.
     private(set) var hasLeftOver = false
@@ -229,12 +231,17 @@ final class Dictation {
     func transcribe(_ recording: URL) async throws -> Heard {
         canRetry = false
         hasLeftOver = false
+        isWriting = true
+        // Closing the prompt cancels this, before or after it says so. The sound then stays for the next one.
+        defer { if !Task.isCancelled { isWriting = false } }
         // The phone may have a key by now, or a new one for the key Groq refused.
         if !usesEngine || keyRefused { await askPhone() }
         try Task.checkCancellation()
         keyRefused = false
         do {
             let heard = try await write(recording)
+            // Nobody is left to see the text.
+            try Task.checkCancellation()
             if !heard.text.isEmpty { try? FileManager.default.removeItem(at: recording) }
             return heard
         } catch {
@@ -248,15 +255,16 @@ final class Dictation {
     func discard() {
         canRetry = false
         hasLeftOver = false
+        isWriting = false
         store.useLast()
         try? FileManager.default.removeItem(at: recording)
         try? FileManager.default.removeItem(at: finished)
     }
 
-    /// The prompt was left. A finished recording that nobody decided about, or that Try again may still write down,
-    /// is offered next time.
+    /// The prompt was left. A finished recording that nobody decided about, that was still being written down, or
+    /// that Try again may still write down, is offered next time.
     func promptClosed() {
-        if canRetry { hasLeftOver = isFresh(now: .now) }
+        if canRetry || isWriting { hasLeftOver = isFresh(now: .now) }
         if !hasLeftOver { discard() }
     }
 
