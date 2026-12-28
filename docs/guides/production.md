@@ -109,8 +109,8 @@ An agent can do this part.
   number (`186` here today). If the same number has a different name, startup refuses the database
   (`apps/ai/meshrouter/apps/server/src/persistence/Migrations.ts` checks both). Test starting the release
   build against a restored copy of the live database before switching.
-- [ ] `migrations` in `apps/ai/gate/wrangler.jsonc` is the same as in the live version. (Once [#10] is merged,
-  that file is generated from private settings.) If it isn't, the site
+- [ ] `migrations` in `apps/ai/gate/wrangler.jsonc` is the same as in the live version. (That file is made from
+  your private `apps/ai/settings.json`; the list is in `apps/ai/gate/scripts/settings.mjs`.) If it isn't, the site
   [can't simply be undone](#the-site).
 - [ ] The same commit works on the test site ([#12]), with the whole of [step 4](#4-test).
 - [ ] Undo has been practised there: see [Practise undo](#practise-undo).

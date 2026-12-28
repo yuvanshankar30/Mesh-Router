@@ -22,6 +22,10 @@ esac
 gate=${MESHROUTER_GATE_URL:-} identity=${MESHROUTER_SIGN_IDENTITY:-}
 profile=${MESHROUTER_NOTARY_PROFILE:-} app_id=${MESHROUTER_APP_ID:-}
 stop() { echo "$1" >&2; echo "Nothing was released." >&2; exit 1; }
+if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f ../../../settings.json ]; then
+  gate=$(node ../../../gate/scripts/settings.mjs get origin)
+  app_id=$(node ../../../gate/scripts/settings.mjs get appBundleId 2>/dev/null) || app_id=${MESHROUTER_APP_ID:-}
+fi
 
 # Runs a command quietly. On failure shows what it said, without the keychain names.
 quiet() {

@@ -7,7 +7,7 @@ accounts, and pays their own bills.
 
 ## How it works today
 
-- The gate admits a fixed list of addresses, two placeholders in [config.ts](../../apps/ai/gate/src/config.ts).
+- The gate admits a fixed list of addresses, `allowedEmails` in the [hosting settings](../../apps/ai/gate/README.md#hosting-settings).
 - There is no separation between them. Anyone signed in reaches the same computers with the same token
   ([proxy.ts](../../apps/ai/gate/src/proxy.ts)), so they see the same chats and use the same AI accounts.
 - The gate knows exactly two computers, `pc` and `mac` (same file).

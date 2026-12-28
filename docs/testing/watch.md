@@ -4,8 +4,9 @@ Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only
 
 ## Before you start (not part of the 16 minutes)
 
-- [ ] **Set your gate address.** Set `MESHROUTER_GATE_URL` to your address before building the iPhone app.
-      The watch app gets the same address. Do not write your address into the code.
+- [ ] **Set your gate address.** Set `origin` in `apps/ai/settings.json`, or `MESHROUTER_GATE_URL` without
+      that file, before building the iPhone app. The watch app gets the same address. Do not write your
+      address into the code.
 - [ ] Install the iPhone app. The watch app is [built into it](../../apps/ai/meshrouter/apps/mobile/plugins/withWatchApp.cjs).
 - [ ] Connect the iPhone with a code from your website. Both computers are on, with a project and a signed-in AI account.
 

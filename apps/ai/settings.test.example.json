@@ -1,0 +1,23 @@
+{
+  "origin": "https://test.example.com",
+  "workerName": "meshrouter-test-gate",
+  "allowedEmails": [
+    "you@example.com"
+  ],
+  "firebase": {
+    "projectId": "YOUR_FIREBASE_PROJECT_ID",
+    "apiKey": "YOUR_FIREBASE_WEB_API_KEY",
+    "authDomain": "YOUR_FIREBASE_AUTH_DOMAIN",
+    "appId": "YOUR_FIREBASE_APP_ID"
+  },
+  "computers": [
+    {
+      "id": "pc",
+      "label": "Test PC",
+      "vpcServiceId": "YOUR_TEST_VPC_SERVICE_ID",
+      "tokenSecret": "T3_TOKEN_TEST_PC"
+    }
+  ],
+  "appBundleId": "com.example.meshrouter.test",
+  "voiceSecret": "GROQ_API_KEY_TEST"
+}

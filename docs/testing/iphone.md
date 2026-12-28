@@ -7,8 +7,10 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 
 ## Before you start (not part of the 20 minutes)
 
-- [ ] Your gate is running and your address is in the build (`MESHROUTER_GATE_URL`, read by
-      [app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)). Without it the app says
+- [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
+      `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)
+      stops when both are set and differ). For a test build, set `MESHROUTER_SETTINGS` to the full path of
+      `apps/ai/settings.test.json`. Without it the app says
       **This copy has no web app address.** The gate is the new one: `apps/ai/ops/check-gate.sh <site-url>` says `OK`.
 - [ ] With a free Apple account, also set `T3CODE_IOS_PERSONAL_TEAM=1` and
       `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The

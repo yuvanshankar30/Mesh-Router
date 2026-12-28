@@ -89,6 +89,10 @@ If the gate serves the app, deploy it from the same source: see [`../gate/README
 
 ## Keys and sign-ins
 
+Hosting and Apple build values come from the checked `apps/ai/settings.json` file. See the
+[gate guide](../gate/README.md#hosting-settings). Server listener ports and tunnel tokens
+are set on each computer when installing its private service.
+
 Sign in to Claude and ChatGPT separately on each computer. MeshRouter shows expiry warnings for
 sign-ins it can check with [usage access](../meshrouter/docs/user/usage.md) allowed.
 

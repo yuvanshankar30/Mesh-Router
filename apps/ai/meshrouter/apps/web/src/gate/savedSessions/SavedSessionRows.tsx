@@ -103,7 +103,7 @@ export function SavedSessionRows({ layout }: { readonly layout: SidebarRowLayout
             readOpensPullRequestsInRightPanel={() => false}
             jumpLabel={null}
             environmentLabel={row.computer}
-            environmentMachine={row.computer === "mac" ? "laptop" : "server"}
+            environmentMachine="server"
             project={null}
             projectDisplayName={null}
             providerEntryByInstanceId={

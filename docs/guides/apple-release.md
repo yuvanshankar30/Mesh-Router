@@ -38,8 +38,7 @@ Your site (the gate) has its own costs, which are not covered here.
 5. Release:
 
    ```sh
-   export MESHROUTER_GATE_URL=https://meshrouter.example.com   # your site
-   export MESHROUTER_APP_ID=com.example.meshrouter             # optional: your app id
+   # Set origin and appBundleId in apps/ai/settings.json first.
    export MESHROUTER_SIGN_IDENTITY="..."   # security find-identity -v -p codesigning
    export MESHROUTER_NOTARY_PROFILE=NAME
    apps/ai/meshrouter/apps/mac/release.sh
@@ -62,8 +61,7 @@ and one entitlement, for the microphone. The app is not sandboxed, so the networ
 3. Set your values and see what is missing:
 
    ```sh
-   export MESHROUTER_APP_ID=com.example.meshrouter             # your app id
-   export MESHROUTER_GATE_URL=https://meshrouter.example.com   # your site
+   # Set origin and appBundleId in apps/ai/settings.json first.
    export MESHROUTER_TEAM=YOURTEAMID
    apps/ai/ops/testflight.sh check
    ```

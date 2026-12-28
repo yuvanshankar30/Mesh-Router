@@ -34,7 +34,7 @@ whether that counts. If Groq zero data retention is on, Audio Data may not need 
 | Location, Contacts, Health, Financial, Purchases, Browsing and Search History | No code for them was found in the gate. The whole phone app was not audited for these | [gate core.ts](../../apps/ai/gate/src/core.ts) |
 
 The gate's own logs keep error names only, and request logging is off
-([wrangler.jsonc](../../apps/ai/gate/wrangler.jsonc), [core.ts](../../apps/ai/gate/src/core.ts)).
+([Worker configuration generator](../../apps/ai/gate/scripts/settings.mjs), [core.ts](../../apps/ai/gate/src/core.ts)).
 
 ## Websites the apps load from
 

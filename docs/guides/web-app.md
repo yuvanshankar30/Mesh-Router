@@ -13,8 +13,8 @@ with your own, and keep your real values out of public commits.
 
 - A Cloudflare account with your own domain (for example `example.com`).
 - A Firebase project for Google sign-in.
-- MeshRouter's server set up on each computer you want to reach. The gate knows two computers: `pc`
-  and `mac`.
+- MeshRouter's server set up on each computer you want to reach. This guide calls them `pc` and `mac`;
+  you choose the names.
 - On your computer: Node 26.15.1 and pnpm 12.26.0.
 - On each computer you connect to the website: `cloudflared` 2025.7.0 or newer.
 
@@ -37,25 +37,23 @@ You should have your domain visible in Cloudflare before you continue.
    If your web API key has HTTP referrer limits, make sure it allows same-origin requests from your
    site.
 
-## 3. Put your values in three files
+## 3. Put your values in one file
 
-Do not commit your real values to a public repo. Keep them in a local copy or a private branch.
-
-1. Open `apps/ai/gate/src/config.ts`.
-   Replace the example addresses in `ALLOWED_EMAILS` with your own email addresses (for example
-   `you@example.com`).
-   > **Important:** Every email in this list has full power over all computers and devices. Any
-   > listed email can see and remove every connected device.
-2. Open `apps/ai/gate/src/index.ts`.
-   - Set `PROJECT_ID` to your Firebase `projectId`.
-   - Set `ORIGIN` to your full site address with `https://` and no slash at the end (for example
+1. Copy `apps/ai/settings.example.json` to `apps/ai/settings.json`. Git ignores that file, so your real
+   values stay out of commits.
+2. Fill it in:
+   - `origin`: your full site address with `https://` and no slash at the end (for example
      `https://meshrouter.example.com`).
-3. Open `apps/ai/gate/wrangler.jsonc`.
-   - Under `routes`, set `pattern` to your site host name (for example `meshrouter.example.com`).
-   - Under `vars`, set `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` and `FIREBASE_APP_ID` from step 2.
-   - Leave `vpc_services` for step 4, where you get each computer's service id.
+   - `workerName`: a name for the Cloudflare Worker.
+   - `allowedEmails`: your own email addresses (for example `you@example.com`).
+     > **Important:** Every email in this list has full power over all computers and devices. Any
+     > listed email can see and remove every connected device.
+   - `firebase`: the four values from step 2.
+   - `computers`: one entry for each computer, with the name you want to see. Leave `vpcServiceId` for
+     step 4, and remove a computer you don't have.
+   - `appBundleId`: your own reverse-DNS app id, for the iPhone and Mac apps.
 
-You should now have no `example` values left in those three files except the two `vpc_services` ids.
+The commands below stop and say what is wrong while a value is missing.
 
 ## 4. Connect each computer
 
@@ -66,8 +64,15 @@ Each computer connects to Cloudflare over a private tunnel. No public port is op
    - Windows PC: port `47820`. Follow
      [`apps/ai/ops/windows/README.md`](../../apps/ai/ops/windows/README.md).
    You should see each tunnel running and each VPC service listed by `wrangler vpc service list`.
-2. Copy each VPC service id into `apps/ai/gate/wrangler.jsonc` under `vpc_services` (`COMPUTER_PC`
-   for `pc`, `COMPUTER_MAC` for `mac`).
+2. Copy each VPC service id into `apps/ai/settings.json`, as that computer's `vpcServiceId`. Then check the
+   file from `apps/ai/gate`:
+
+   ```bash
+   pnpm install --frozen-lockfile
+   pnpm settings
+   ```
+
+   You should see `Wrangler config is ready.` with the names of the secrets the next step needs.
 3. On each computer, create a session token for the gate.
    - With `t3` on your `PATH`:
 
@@ -96,50 +101,30 @@ Each computer connects to Cloudflare over a private tunnel. No public port is op
    pnpm exec wrangler secret put T3_TOKEN_MAC
    ```
 
-   You should see Cloudflare confirm each secret was saved. (If you only have one computer, leave the
-   other secret unset; that computer will show as offline.)
+   You should see Cloudflare confirm each secret was saved.
 
 ## 5. Build, test, deploy and sign in
 
-1. Build the web app and server from `apps/ai/meshrouter`:
+1. Install the packages of the app:
 
    ```bash
    cd apps/ai/meshrouter
    pnpm install --frozen-lockfile
-   pnpm build
    ```
 
-   You should see the build finish with no errors. Plain `pnpm build` works for both local use and the
-   website.
-2. Prepare the gate's files from `apps/ai/gate`:
+2. Build, test and deploy from `apps/ai/gate`:
 
    ```bash
-   cd apps/ai/gate
-   pnpm install --frozen-lockfile
-   pnpm assets
+   pnpm release
    ```
 
-   `pnpm assets` copies the web app, adds the `<meta name="meshrouter-gate" content="1">` tag to the
-   served HTML pages, and builds the sign-in page. It fails if a page has no `<head>` or a file is
-   over 25 MiB. You should see `assets ready`.
-3. Run the gate tests:
-
-   ```bash
-   pnpm test
-   ```
-
-   You should see all tests pass.
-4. Deploy the gate:
-
-   ```bash
-   pnpm exec wrangler deploy
-   ```
-
-   Write down the version id Cloudflare prints. You need it if you ever want to roll back.
-5. Open your site in a browser (for example `https://meshrouter.example.com`).
-   Click **Sign in with Google** and sign in with an email from `ALLOWED_EMAILS`.
+   It checks your settings, builds the web app and the sign-in page, runs the gate's tests and then
+   deploys. It stops before the deploy when any of them fails. Write down the version id Cloudflare
+   prints. You need it if you ever want to roll back.
+3. Open your site in a browser (for example `https://meshrouter.example.com`).
+   Click **Sign in with Google** and sign in with an email from `allowedEmails`.
    You should see MeshRouter open and show your connected computers as online.
-6. Check that the site is ready for the new Mac and iPhone apps:
+4. Check that the site is ready for the new Mac and iPhone apps:
 
    ```bash
    apps/ai/ops/check-gate.sh https://meshrouter.example.com
@@ -184,21 +169,16 @@ You should see the rules published in Firebase. Keep real email lists out of pub
 
 ## 7. Build and connect your apps
 
-Build the Mac and iPhone apps from a Mac with Xcode. Set your own site address and your own
-reverse-DNS app id (do not use `example.com` or `com.example.*`):
-
-```bash
-export MESHROUTER_GATE_URL=https://meshrouter.example.com
-export MESHROUTER_APP_ID=com.example.meshrouter
-```
+Build the Mac and iPhone apps from a Mac with Xcode. They take your site address and app id from
+`apps/ai/settings.json` (do not use `example.com` or `com.example.*`).
 
 1. **iPhone (with Apple Watch inside):** run `apps/ai/ops/install-iphone.sh`.
    A free Apple ID install stops opening after 7 days; run the script again to renew it. The script
    checks your website first and builds nothing if it is too old for the app.
-2. **Mac app:** run `apps/ai/ops/check-gate.sh "$MESHROUTER_GATE_URL"`, then
+2. **Mac app:** run `apps/ai/ops/check-gate.sh` with your site address, then
    `apps/ai/meshrouter/apps/mac/release.sh --dry-run`. It needs no Apple account and puts your site's
    address in `apps/ai/meshrouter/apps/mac/build/release/MeshRouter.app`, for this Mac only
-   (`build.sh` alone makes an app without a website address). See the
+   (without that file, `build.sh` alone makes an app without a website address). See the
    [Mac app's README](../../apps/ai/meshrouter/apps/mac/README.md#build) and
    [`apple-release.md`](apple-release.md). The Mac app opens this Mac's own server with no
    website; use **View > Show All Computers** to reach your website.

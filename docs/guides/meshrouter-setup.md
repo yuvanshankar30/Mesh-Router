@@ -168,8 +168,8 @@ See [apple-release.md](apple-release.md) for the limits.
 
 You don't need a website to use MeshRouter on one computer. The iPhone and Watch apps do need it.
 To set up your own website, follow [Set up your own web app](web-app.md). It walks through your own
-Google sign-in, the three gate files (`apps/ai/gate/src/config.ts`, `apps/ai/gate/src/index.ts`,
-and `apps/ai/gate/wrangler.jsonc`), the computer tunnels and secrets, and connecting each device with
-a code.
+Google sign-in, one settings file with your own details (`apps/ai/settings.json`, which Git ignores), the
+computer tunnels and secrets, and connecting each device with a code. You can also make a
+[separate test site](../../apps/ai/gate/README.md#separate-test-site-and-rollback) and try changes there first.
 
 Never commit a key, token, `.env` file, or your own emails, computer names and account names.

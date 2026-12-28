@@ -1146,7 +1146,7 @@ describe("Apple Watch", () => {
   it("lists both computers as off when neither is set up", async () => {
     const other = await startGate({
       assetsDir: assets.out,
-      bindings: { FIREBASE_API_KEY: "public-key", FIREBASE_AUTH_DOMAIN: "example.com" },
+      bindings: { GATE_SETTINGS: SETTINGS },
     });
     try {
       const signedIn = await other.dispatchFetch(`${ORIGIN}/gate/signin`, {
@@ -1161,8 +1161,8 @@ describe("Apple Watch", () => {
       const nothing = { online: false, projects: [], threads: [] };
       expect(await response.json()).toEqual({
         computers: [
-          { id: "pc", ...nothing },
-          { id: "mac", ...nothing },
+          { id: "pc", label: "pc", ...nothing },
+          { id: "mac", label: "mac", ...nothing },
         ],
       });
     } finally {
