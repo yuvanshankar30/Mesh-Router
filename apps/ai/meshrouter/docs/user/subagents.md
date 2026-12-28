@@ -42,8 +42,9 @@ These limits count only the helpers that MeshRouter starts. A provider's own sub
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
+- **Read-only tasks**: "Read-only" is an instruction to the helper, not a lock. It can still write files. Its permission mode is what limits it.
 - **Session type**: A delegated subagent starts as Normal, whatever its parent [works as](./session-types.md), unless the agent gives it a type. Under a parent in Plan it stays in Plan.
-- **Checks**: Ask the parent agent to give a delegated task checks, such as "`pnpm test` must pass". The subagent runs each command under its own permission mode, and the parent gets one of three answers based on what T3 Code recorded, not on what the subagent says:
+- **Checks**: Ask the parent agent to give a delegated task checks, such as "`pnpm test` must pass". The subagent runs each command under its own permission mode, and the parent gets one of three answers based on what MeshRouter recorded, not on what the subagent says:
   - **Verified**: the task finished and every check passed.
   - **Failed**: a check failed, or the task did.
   - **Unverified**: a check was not seen to run on its own, reported no exit code, or passed before a later edit. Tasks without checks and tasks on a linked machine are also unverified. This is not a failure.

@@ -52,7 +52,8 @@ A helper does its own task and doesn't start helpers unless its brief says to.
 
 Set `workspaceAccess: "read"` for a helper that only inspects files. Ask it to run only checks that
 leave the workspace and Git state untouched. This declaration tells MeshRouter how to place the
-helper and is part of its brief. It does not change the provider's filesystem permissions.
+helper and is part of its brief. It does not change the provider's filesystem permissions: read-only
+is an instruction to the helper, not a lock.
 
 Omit `workspaceAccess` or set it to `"write"` for edits. MeshRouter prepares a separate worktree for
 a local writing helper when the lead or another active helper may write in the same folder. This
@@ -100,6 +101,8 @@ Start with four helpers or fewer. Do a small job yourself.
 - The standard instructions tell helpers not to start their own ([`orchestrationInstructions.ts`][instructions]). Within those limits, nothing refuses it if they do.
 
 #### Job token budgets
+
+The budget is not a hard spending cap: it only stops new helpers from starting.
 
 To cap new helper starts, set `jobTokenBudget` to a positive whole number in the lead's thread
 launch request, such as `t3_thread_launch` from an external MCP client. Omitting it keeps helper

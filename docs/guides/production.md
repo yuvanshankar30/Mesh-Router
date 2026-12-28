@@ -84,11 +84,15 @@ An agent can do this part.
 
 The owner does this part. Choose a time when no agent is working: updating a server stops them.
 
+**Before a computer builds its server, put `apps/ai/settings.json` in its copy of this repo.** The server is built
+with your site's address. Without the file, outside tools get links to `meshrouter.example.com`. Adding the file
+later does not rebuild a version that is already built.
+
 1. Update the server on each computer with the [`update` command](../../apps/ai/ops/README.md#install-and-update). It backs up the chats first.
 2. Check that each one is online.
 3. Deploy the site from the same commit. The steps are in the [gate's README](../../apps/ai/gate/README.md#deploy).
 
-Keep this order. The web app warns when a server is older than itself, but not when it is newer.
+Keep this order, on the first switch too: computers first, then the site. The web app warns when a server is older than itself, but not when it is newer.
 
 ## 4. Test
 
@@ -165,6 +169,8 @@ Run it in a terminal, because it asks before it changes anything. Then do [step 
 
 - Everything in that version comes back: the Worker, the web app, the `FIREBASE_*` values, the links to the
   computers, and **the secrets as they were then**.
+- The old list of allowed emails comes back too. Someone you removed since then can get in again. Check the old list
+  before you go back.
 - Sign-in sessions, and settings and rules kept in Firebase, stay as they are now. If the release changed one of
   those, change it back by hand.
 - Cloudflare keeps the 100 newest versions, and can delete ones older than 30 days.
@@ -192,12 +198,15 @@ Run the [`undo` command](../../apps/ai/ops/README.md#install-and-update) on that
 **If the release changed the chat database, that is not enough.** An older server won't start on a database
 that a newer one has changed: `undo` then puts the newer version back and says so. To go back anyway,
 [put the backup from step 2 back](../../apps/ai/meshrouter/docs/user/backup-and-restore.md#on-a-computer-set-up-with-meshroutersh-or-meshrouterps1),
-then undo. Messages written after the backup are lost, so save anything important first. When most things work, a fix with a new
+then undo. **Stop after the restore command. Do not run `install`, `status` or `renew`. Run `undo` straight away.**
+Each of those three opens the database with the newer program, which upgrades the restored copy again, and then
+`undo` fails. Messages written after the backup are lost, so save anything important first. When most things work, a fix with a new
 number is often better than an undo.
 
 ## Practise undo
 
-**Not practised yet.** It needs a [test site](../../apps/ai/gate/README.md#separate-test-site-and-rollback) ([#12]) and
+**Not practised yet.** For the first switch from an older private copy, see also
+[One copy of the code](one-copy-plan.md). Practice needs a [test site](../../apps/ai/gate/README.md#separate-test-site-and-rollback) ([#12]) and
 the owner's yes to deploy to it. Use only the test site, a test computer and made-up chats. Check the
 Worker's name before each command: it must be the test one.
 
@@ -235,7 +244,7 @@ Worker's name before each command: it must be the test one.
 1. Make a new backup. On the practice branch, add one harmless database change and update the test computer to
    it. Send a message.
 2. Undo without the backup. The older server must refuse to start. If it starts, stop and find out why.
-3. Stop the server, restore the backup and undo again. Everything from before the backup must be there. The last
+3. Stop the server, restore the backup and undo again, with nothing in between. Everything from before the backup must be there. The last
    message is gone, and that is expected.
 
 Never merge the practice branch. Then fill this in, and fix any step above that was wrong:

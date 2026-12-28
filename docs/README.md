@@ -40,4 +40,5 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 - [Test the iPhone app](testing/iphone.md) and [test the Watch app](testing/watch.md) by hand
 - [Bring in T3 Code updates](guides/update-from-t3-code.md)
 - [Release a version, or undo one](guides/production.md)
+- [Move a live site from an older private copy](guides/one-copy-plan.md)
 - [Apple builds](guides/apple-release.md)

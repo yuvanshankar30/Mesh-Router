@@ -139,6 +139,8 @@ The gate shows a setup page with HTTP 503 when the `GATE_SETTINGS` binding is mi
 
 ### Upgrade an existing Worker
 
+Update the server on each computer first, then the site: see [Put a new version live](../../../docs/guides/production.md).
+
 1. Record the active Cloudflare version ID and save the existing configuration outside the checkout
    for reference. Keep its Worker name, domain, computer IDs, bindings and secrets.
 2. Fill in the fixed `apps/ai/settings.json` and run `pnpm settings check`. The next release
