@@ -31,6 +31,7 @@ import {
   resolveJobLeadThreadId,
   resolveJobLeadRef,
   mergeJobOverviewRows,
+  resumesAfterLimit,
   rowTokenReport,
   jobLeadOverviewRow,
 } from "./jobTree.ts";
@@ -43,6 +44,45 @@ import {
 
 const environmentId = EnvironmentId.make("environment");
 const root = { environmentId, threadId: ThreadId.make("chat") };
+
+describe("resumesAfterLimit", () => {
+  const nowMs = Date.parse("2026-12-27T12:00:00.000Z");
+  const resetAt = "2026-12-27T13:00:00.000Z";
+  const runId = RunId.make("run:limited");
+  const limited: OrchestrationV2ThreadShell = {
+    ...v2ThreadShell,
+    status: "failed",
+    lastErrorClass: "usage_limit",
+    usageLimitResetAt: resetAt,
+    latestRunId: runId,
+  };
+  const wait = { usageLimitRecoveryMode: "wait", usageLimitHandoverAccounts: [] } as const;
+  const handover = {
+    usageLimitRecoveryMode: "handover",
+    usageLimitHandoverAccounts: [ProviderInstanceId.make("spare")],
+  } as const;
+  const armed = { ...limited, limitRecovery: { runId, resetAt, autoResume: true } };
+
+  it("is true while a resume is armed or a handover may still come", () => {
+    expect(resumesAfterLimit(armed, wait, nowMs)).toBe(true);
+    // Past its reset, it waits for the next check or for a free place.
+    expect(resumesAfterLimit(armed, undefined, Date.parse(resetAt) + 1)).toBe(true);
+    expect(resumesAfterLimit(limited, handover, nowMs)).toBe(true);
+  });
+
+  it("is false once stopped, over, or when nothing would start it", () => {
+    expect(resumesAfterLimit(limited, wait, nowMs)).toBe(false);
+    expect(resumesAfterLimit(limited, handover, Date.parse(resetAt) + 1)).toBe(false);
+    expect(resumesAfterLimit(limited, { ...handover, usageLimitHandoverAccounts: [] }, nowMs)).toBe(
+      false,
+    );
+    expect(resumesAfterLimit({ ...armed, latestRunStopRequested: true }, handover, nowMs)).toBe(
+      false,
+    );
+    expect(resumesAfterLimit({ ...armed, status: "completed" }, handover, nowMs)).toBe(false);
+    expect(resumesAfterLimit({ ...armed, lastErrorClass: null }, handover, nowMs)).toBe(false);
+  });
+});
 
 function agent(id: string, over: Partial<OrchestrationV2ThreadShell> = {}): EnvironmentThreadShell {
   return presentThreadShell(environmentId, {

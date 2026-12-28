@@ -17,6 +17,7 @@ import {
   encodeJobAgentTokenState,
   planJobStop,
   resolveJobAgentFacts,
+  resumesAfterLimit,
   type JobAgentFacts,
   type JobLeadRow,
 } from "@t3tools/client-runtime/state/job-tree";
@@ -63,6 +64,7 @@ import { createContext, Fragment, memo, use, useState, type ReactNode } from "re
 
 import { RelativeTime } from "~/components/RelativeTime";
 import { requestConfirmDialog } from "~/confirmDialog";
+import { useNowAfterDeadlines } from "~/hooks/useDeadline";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { openSideThread } from "~/lib/sideChatPane";
@@ -1228,8 +1230,9 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
   );
-  const serverStopsWholeJob =
-    useServerConfigs().get(environmentId)?.environment.capabilities.wholeJobStop === true;
+  const serverConfigs = useServerConfigs();
+  const capabilities = serverConfigs.get(environmentId)?.environment.capabilities;
+  const serverStopsWholeJob = capabilities?.wholeJobStop === true;
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   // Rows unmount as they scroll out of view, so what the user opened and closed is kept here.
   const [expandedWorkflows, setExpandedWorkflows] = useState<ReadonlyMap<string, boolean>>(
@@ -1254,11 +1257,17 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     budgetLead.delegatedFrom === undefined &&
     budgetLead.lineage.relationshipToParent !== "subagent" &&
     !(budgetLead.lineage.relationshipToParent === "fork" && budgetLead.createdBy === "agent") ? (
-      <JobTokenBudgetControl
-        key={`${environmentId}:${threadId}`}
-        threadRef={leadRef}
-        budget={budgetLead.jobTokenBudget}
-      />
+      capabilities?.jobTokenBudget === true ? (
+        <JobTokenBudgetControl
+          key={`${environmentId}:${threadId}`}
+          threadRef={leadRef}
+          budget={budgetLead.jobTokenBudget}
+        />
+      ) : (
+        <p className="px-1 text-2xs text-muted-foreground">
+          <T>This computer runs an older version without token budgets.</T>
+        </p>
+      )
     ) : null;
   const overview = deriveThreadSubagentsOverview({
     currentThreadId: leadRef.threadId,
@@ -1284,12 +1293,27 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       agent,
     })),
   ];
+  const jobShells = [
+    ...(leadShell === null ? [] : [{ environmentId, shell: leadShell.source }]),
+    ...job.nodes.map(({ thread }) => ({
+      environmentId: thread.environmentId,
+      shell: thread.source,
+    })),
+  ];
+  const nowMs = useNowAfterDeadlines(
+    jobShells.flatMap(({ shell }) =>
+      shell.usageLimitResetAt == null ? [] : [Date.parse(shell.usageLimitResetAt)],
+    ),
+  );
   const canStopJob =
     !leadUnreachable &&
     leadRow !== null &&
     (leadRow.active ||
       overview.liveCount > 0 ||
-      job.nodes.some((node) => node.state === "running" || node.state === "waiting"));
+      job.nodes.some((node) => node.state === "running" || node.state === "waiting") ||
+      jobShells.some((agent) =>
+        resumesAfterLimit(agent.shell, serverConfigs.get(agent.environmentId)?.settings, nowMs),
+      ));
 
   // A workflow starts expanded when it is active as its row first appears, and stays as it is
   // from then on, whether or not its row has been scrolled into view yet.

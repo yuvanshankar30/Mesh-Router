@@ -77,6 +77,7 @@ const descriptor = {
     fileAttachments: { maxUploadBytes: 10_000_000 },
     threadStop: true,
     wholeJobStop: true,
+    jobTokenBudget: true,
     sessionTypes: true,
   },
 };

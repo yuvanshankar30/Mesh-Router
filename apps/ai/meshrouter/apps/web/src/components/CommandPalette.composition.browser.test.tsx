@@ -345,6 +345,45 @@ it("allows an account for handover on the machine that has it", async () => {
   );
 });
 
+it("says that a pay-per-use account costs extra before it is allowed for handover", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteProviders = [
+    {
+      instanceId: ProviderInstanceId.make("paid"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated", type: "apiKey" },
+      checkedAt: "2026-12-13T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("runs out");
+  await page.getByRole("option", { name: "When an account runs out...", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Allow handover to paid (Build machine) (costs extra)" })
+    .click();
+
+  await vi.waitFor(() =>
+    expect(scopes.updateSettings).toHaveBeenCalledWith({
+      environmentId: "remote",
+      input: {
+        patch: {
+          usageLimitHandoverAccounts: ["paid"],
+          usageLimitHandoverPaidAccounts: ["paid"],
+        },
+      },
+    }),
+  );
+});
+
 it("starts a grouped project's thread on the checkout whose machine has a usable provider", async () => {
   setup();
   scopes.hasRemote = true;

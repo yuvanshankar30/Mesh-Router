@@ -189,6 +189,7 @@ import {
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@t3tools/client-runtime/state/projects";
+import { billsPerUse } from "@t3tools/shared/apiProviders";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import {
   getCommandPaletteReturnFocus,
@@ -2028,17 +2029,35 @@ function OpenCommandPaletteDialog(props: {
     });
     const accountItems = handoverMachines.flatMap(({ environmentId, label, serverConfig }) => {
       const listed = serverConfig?.settings.usageLimitHandoverAccounts ?? [];
+      const paidListed = serverConfig?.settings.usageLimitHandoverPaidAccounts ?? [];
+      const paidManaged = isManagedSettingPath(
+        serverConfig?.managedPolicy,
+        "usageLimitHandoverPaidAccounts",
+      );
       return (providersByEnvironment.get(environmentId) ?? [])
-        .filter((account) => account.enabled || listed.includes(account.instanceId))
+        .filter(
+          (account) =>
+            (account.enabled || listed.includes(account.instanceId)) &&
+            !(paidManaged && billsPerUse(account)),
+        )
         .map((account) => {
-          const on = listed.includes(account.instanceId);
+          // An account that costs extra counts as allowed only once that was said here.
+          const paid = billsPerUse(account);
+          const on =
+            listed.includes(account.instanceId) &&
+            (!paid || paidListed.includes(account.instanceId));
+          const without = (ids: typeof listed) => ids.filter((id) => id !== account.instanceId);
           const name = account.displayName ?? account.instanceId;
           const shown = handoverMachines.length > 1 ? `${name} (${label})` : name;
           return {
             kind: "action" as const,
             value: `action:handover-account:${environmentId}:${account.instanceId}`,
             searchTerms: ["account", "hand over", name],
-            title: on ? gt`Stop handing over to ${shown}` : gt`Allow handover to ${shown}`,
+            title: on
+              ? gt`Stop handing over to ${shown}`
+              : paid
+                ? gt`Allow handover to ${shown} (costs extra)`
+                : gt`Allow handover to ${shown}`,
             icon: tick(on),
             run: async () => {
               await updateServerSettings({
@@ -2046,8 +2065,15 @@ function OpenCommandPaletteDialog(props: {
                 input: {
                   patch: {
                     usageLimitHandoverAccounts: on
-                      ? listed.filter((id) => id !== account.instanceId)
-                      : [...listed, account.instanceId],
+                      ? without(listed)
+                      : [...without(listed), account.instanceId],
+                    ...(paid
+                      ? {
+                          usageLimitHandoverPaidAccounts: on
+                            ? without(paidListed)
+                            : [...without(paidListed), account.instanceId],
+                        }
+                      : {}),
                   },
                 },
               });

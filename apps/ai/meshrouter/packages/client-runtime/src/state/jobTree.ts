@@ -14,6 +14,7 @@ import {
   type OrchestrationV2TurnItemStatus,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
@@ -63,6 +64,44 @@ export interface JobTotals {
 
 export const isJobNodeWorking = (node: JobNode) =>
   node.state === "running" || node.state === "waiting";
+
+/**
+ * Whether a chat that ended at a usage limit can start again without anyone asking: its resume is
+ * armed, or its computer may move it to another account until the limit resets. Stop ends both.
+ */
+export function resumesAfterLimit(
+  shell: Pick<
+    OrchestrationV2ThreadShell,
+    | "status"
+    | "lastErrorClass"
+    | "latestRunId"
+    | "latestRunStopRequested"
+    | "limitRecovery"
+    | "usageLimitResetAt"
+    | "archivedAt"
+    | "settledOverride"
+  >,
+  settings:
+    | Pick<ServerSettings, "usageLimitRecoveryMode" | "usageLimitHandoverAccounts">
+    | undefined,
+  nowMs: number,
+): boolean {
+  if (
+    shell.status !== "failed" ||
+    shell.lastErrorClass !== "usage_limit" ||
+    shell.latestRunStopRequested === true ||
+    shell.archivedAt !== null ||
+    shell.settledOverride === "settled"
+  )
+    return false;
+  if (shell.limitRecovery?.runId === shell.latestRunId && shell.limitRecovery?.autoResume === true)
+    return true;
+  return (
+    settings?.usageLimitRecoveryMode === "handover" &&
+    settings.usageLimitHandoverAccounts.length > 0 &&
+    (shell.usageLimitResetAt == null || Date.parse(shell.usageLimitResetAt) > nowMs)
+  );
+}
 
 /** Whether an agent of the tree works, by its thread or by the chat's own record of it. */
 function workingIn(rows: ReadonlyArray<ThreadSubagentOverviewRow>): (node: JobNode) => boolean {

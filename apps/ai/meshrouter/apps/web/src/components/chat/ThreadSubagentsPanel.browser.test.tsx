@@ -1,4 +1,4 @@
-import { EnvironmentId, EventId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, EventId, NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2DomainEvent,
@@ -254,6 +254,58 @@ it("says an older server may have left helpers running", async () => {
   await app.getByRole("button", { name: "Stop whole job" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
   await expect.element(app.getByText(/older version, so some helpers may still run/)).toBeVisible();
+});
+
+it("says an older server has no token budget instead of losing the number", async () => {
+  using _job = installFakeEnvironment(nestedJob(true), {
+    ...options,
+    capabilities: { jobTokenBudget: false },
+  });
+  await page.viewport(1400, 900);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${leadId}`);
+  useRightPanelStore
+    .getState()
+    .open({ environmentId: ENVIRONMENT_ID, threadId: leadId }, "subagents");
+
+  await expect.element(app.getByText(/older version without token budgets/)).toBeVisible();
+  await expect.element(app.getByRole("button", { name: /token budget/i })).not.toBeInTheDocument();
+});
+
+it("keeps Stop whole job while a helper waits at a limit, and drops it once stopped", async () => {
+  const runId = RunId.make("run-at-limit");
+  const resetAt = DateTime.formatIso(DateTime.add(DateTime.nowUnsafe(), { hours: 1 }));
+  const atLimit: Partial<OrchestrationV2ThreadShell> = {
+    ...runState(false),
+    ...under(leadId),
+    status: "failed",
+    lastErrorClass: "usage_limit",
+    usageLimitResetAt: resetAt,
+    latestRunId: runId,
+    limitRecovery: { runId, resetAt, autoResume: true },
+  };
+  const [lead, helper, nested] = nestedJob(false);
+  using _job = installFakeEnvironment([lead!, { ...helper!, shell: atLimit }, nested!], options);
+  await page.viewport(1400, 900);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${leadId}`);
+  useRightPanelStore
+    .getState()
+    .open({ environmentId: ENVIRONMENT_ID, threadId: leadId }, "subagents");
+
+  await expect.element(app.getByRole("button", { name: /token budget/i })).toBeVisible();
+  const stop = app.getByRole("button", { name: "Stop whole job" });
+  await stop.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().filter(({ type }) => type === "thread.stop")).toMatchObject([
+      { threadId: leadId, wholeJob: true },
+    ]),
+  );
+  pushThreadShell(helperId, {
+    ...atLimit,
+    latestRunStopRequested: true,
+    limitRecovery: { runId, resetAt, autoResume: false },
+  });
+  await expect.element(stop).not.toBeInTheDocument();
 });
 
 it("shows the open helper's own helpers when the lead's computer is not connected", async () => {
