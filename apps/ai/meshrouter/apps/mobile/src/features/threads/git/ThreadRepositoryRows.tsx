@@ -21,7 +21,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
-import { memo, useState } from "react";
+import { memo, useState, type ComponentProps } from "react";
 
 import { AppText as Text } from "../../../components/ui/AppText";
 import * as Dialog from "../../../components/ui/Dialog";
@@ -38,6 +38,7 @@ import {
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../state/use-thread-detail";
 import { vcsEnvironment } from "../../../state/vcs";
+import { DetailDiffStat, DetailRow } from "../ThreadDetailsRow";
 
 function repositoryRowDescription(
   summary: RepositorySectionSummary | null,
@@ -59,9 +60,24 @@ function repositoryRowDescription(
   );
 }
 
+/** A list row, or inside another section one line without the description. */
+function Row({ inline, ...row }: ComponentProps<typeof ListRow> & { readonly inline: boolean }) {
+  return inline ? (
+    <DetailRow
+      icon={row.icon}
+      label={row.label}
+      disabled={row.disabled ?? false}
+      onPress={row.onPress}
+    />
+  ) : (
+    <ListRow {...row} />
+  );
+}
+
 const RepositoryRow = memo(function RepositoryRow(props: {
   readonly environmentId: EnvironmentId;
   readonly section: ThreadRepositorySection;
+  readonly inline: boolean;
   readonly onOpen: (section: ThreadRepositorySection) => void;
 }) {
   // Local status only: a remote read for every listed repository would fetch on a timer. The
@@ -74,11 +90,33 @@ const RepositoryRow = memo(function RepositoryRow(props: {
   );
   const summary = repositorySectionSummary(status.data);
   const resolve = useMessages();
+  const description = repositoryRowDescription(summary, status.error, resolve);
+  if (props.inline) {
+    return (
+      <DetailRow
+        icon="folder"
+        label={props.section.name}
+        ellipsize="middle"
+        detail={
+          summary?.isRepository && summary.changedFiles > 0 ? (
+            <DetailDiffStat
+              additions={formatDiffCount(summary.insertions)}
+              deletions={formatDiffCount(summary.deletions)}
+            />
+          ) : (
+            (summary?.branch ?? description)
+          )
+        }
+        accessibilityLabel={`${props.section.name}, ${description}`}
+        onPress={() => props.onOpen(props.section)}
+      />
+    );
+  }
   return (
     <ListRow
       icon="folder"
       label={props.section.name}
-      description={repositoryRowDescription(summary, status.error, resolve)}
+      description={description}
       detail={
         summary?.isRepository && summary.pullRequest ? `#${summary.pullRequest.number}` : undefined
       }
@@ -94,6 +132,7 @@ function OtherRepositoryRows(props: {
   readonly threadCwd: string | null;
   readonly taskFolder: TaskFolder | null;
   readonly sections: ThreadRepositorySections;
+  readonly inline: boolean;
   readonly onPick: (repository: PinnedThreadRepository) => void;
 }) {
   const gt = useGT();
@@ -129,8 +168,9 @@ function OtherRepositoryRows(props: {
     );
   }
   return repositories.map((repository) => (
-    <ListRow
+    <Row
       key={repository.repositoryPath}
+      inline={props.inline}
       icon="plus"
       label={repository.name}
       onPress={() => props.onPick(repository)}
@@ -140,7 +180,8 @@ function OtherRepositoryRows(props: {
 
 /**
  * The tracked repositories a thread changed or the user added, or the worktrees in its task
- * folder. Folded rows are not rendered, so they hold no subscription.
+ * folder. Folded rows are not rendered, so they hold no subscription. `inline` draws them as
+ * rows of the section around them, after the folders someone added to the project.
  */
 export function ThreadRepositoryRows(props: {
   readonly threadRef: ScopedThreadRef;
@@ -157,9 +198,11 @@ export function ThreadRepositoryRows(props: {
   readonly onTaskFolderChange: () => void;
   /** Says so when no repository is listed, instead of leaving the section blank. */
   readonly explainsEmpty: boolean;
+  readonly inline?: { readonly folders: ReadonlyArray<string> };
   readonly onOpen: (section: ThreadRepositorySection) => void;
 }) {
   const { threadRef, taskFolder } = props;
+  const inline = props.inline !== undefined;
   const gt = useGT();
   const structure = useQuietThreadStructure(threadRef);
   const pinned = useThreadRepositoryPins(threadRef);
@@ -207,13 +250,20 @@ export function ThreadRepositoryRows(props: {
     props.reachesTracked && canReadFiles && (taskFolder === null || canAddWorktree);
   const explainsEmpty =
     sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked;
-  if (sections.visible.length === 0 && !explainsEmpty && !offersPicker) return null;
+  const listed = new Set([...sections.visible, ...sections.hidden].map((section) => section.cwd));
+  const folders = (props.inline?.folders ?? []).filter((path) => !listed.has(path));
+  if (sections.visible.length + folders.length === 0 && !explainsEmpty && !offersPicker) {
+    return null;
+  }
   const foldable =
     sections.hidden.length > 0 ||
     (showAll && sections.visible.length > THREAD_REPOSITORY_SECTIONS_VISIBLE);
 
-  return (
-    <ListSection title={gt`Repositories`}>
+  const rows = (
+    <>
+      {folders.map((path) => (
+        <DetailRow key={path} icon="folder" label={path} ellipsize="middle" />
+      ))}
       {explainsEmpty ? (
         <Text textRole="footnote" className="px-4 py-3 text-foreground-muted">
           {taskFolder === null
@@ -226,18 +276,21 @@ export function ThreadRepositoryRows(props: {
           key={section.key}
           environmentId={threadRef.environmentId}
           section={section}
+          inline={inline}
           onOpen={props.onOpen}
         />
       ))}
       {foldable ? (
-        <ListRow
+        <Row
+          inline={inline}
           icon={showAll ? "chevron.up" : "chevron.down"}
           label={showAll ? gt`Show fewer` : gt`Show ${{ count: sections.hidden.length }} more`}
           onPress={() => setShowAll((current) => !current)}
         />
       ) : null}
       {offersPicker ? (
-        <ListRow
+        <Row
+          inline={inline}
           icon="folder.badge.plus"
           label={
             addingName === null
@@ -262,6 +315,7 @@ export function ThreadRepositoryRows(props: {
           threadCwd={props.threadCwd}
           taskFolder={taskFolder}
           sections={sections}
+          inline={inline}
           onPick={(repository) => {
             if (taskFolder !== null) {
               void addWorktree(repository);
@@ -274,6 +328,7 @@ export function ThreadRepositoryRows(props: {
           }}
         />
       ) : null}
-    </ListSection>
+    </>
   );
+  return inline ? rows : <ListSection title={gt`Repositories`}>{rows}</ListSection>;
 }

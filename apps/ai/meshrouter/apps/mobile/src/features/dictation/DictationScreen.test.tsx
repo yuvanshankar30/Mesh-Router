@@ -1,0 +1,404 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- draws a native screen in node: the dictation hook, voice session and controller are the real ones */
+import { RegistryContext } from "@effect/atom-react";
+import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { resetVoiceInputGlobalsForTests } from "../../../../../packages/client-runtime/src/voice-input/controller";
+import { createFakeMeshRouterDictation } from "../../native/meshrouterDictation.fake";
+import type { MeshRouterDictation } from "../../native/meshrouterDictation.types";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { createVoiceInputTarget, VoiceInputSession } from "../voice-input/voiceInputSession";
+import { DictationScreen } from "./DictationScreen";
+
+const { Children, mocks } = vi.hoisted(() => ({
+  Children: ({ children }: { children?: ReactNode }) => children,
+  mocks: {
+    dictation: null as unknown as MeshRouterDictation,
+    session: null as unknown as VoiceInputSession,
+    selectTab: vi.fn(),
+    alert: vi.fn(),
+    confirm: vi.fn(),
+    readPermission: vi.fn(async () => ({ granted: true, canAskAgain: true })),
+  },
+}));
+vi.mock("react-native", () => ({
+  AccessibilityInfo: { announceForAccessibility: () => {} },
+  Linking: {},
+  Platform: { OS: "ios" },
+  View: Children,
+  Pressable: Children,
+  useWindowDimensions: () => ({ fontScale: 1 }),
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: Children },
+  FadeIn: { duration: () => ({ reduceMotion: () => undefined }) },
+  ReduceMotion: {},
+}));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("@react-navigation/native", async () => {
+  const { useEffect } = await import("react");
+  return {
+    StackActions: {},
+    // A retained tab never blurs, so focus lasts as long as the screen is mounted.
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+    useRoute: () => ({ key: "root", name: "Home" }),
+  };
+});
+vi.mock("expo-audio", () => ({
+  getRecordingPermissionsAsync: mocks.readPermission,
+  requestRecordingPermissionsAsync: mocks.readPermission,
+}));
+vi.mock("expo-clipboard", () => ({ setStringAsync: async () => {} }));
+vi.mock("../../lib/appState", () => ({ subscribeAppActive: () => () => {} }));
+vi.mock("../../lib/rootNavigation", () => ({
+  rootNavigationRef: {
+    getRootState: () => ({ index: 0, routes: [{ key: "root", name: "Home" }] }),
+    dispatch: () => {},
+  },
+}));
+vi.mock("../../state/new-task-draft-key", () => ({ isNewTaskDraftKey: () => false }));
+vi.mock("../issues/issueParams", () => ({ selectedIssueKeyOf: () => null }));
+vi.mock("../layout/workspace/useSelectWorkspaceTab", () => ({
+  useSelectWorkspaceTab: () => mocks.selectTab,
+}));
+vi.mock("../../native/meshrouterDictation", () => ({
+  get meshrouterDictation() {
+    return mocks.dictation;
+  },
+}));
+vi.mock("../../i18n/formattingLocale", () => ({ useFormattingLocale: () => "en-US" }));
+vi.mock("../voice-input/voiceDestination", async () => {
+  const Atom = await import("effect/reactivity/Atom");
+  return {
+    prewarmVoiceDestination: () => {},
+    voicePrewarmConnectionAtom: Atom.make(null),
+  };
+});
+vi.mock("../voice-input/VoiceInputProvider", async () => {
+  const { useSyncExternalStore } = await import("react");
+  const Atom = await import("effect/reactivity/Atom");
+  return {
+    voiceInputAtom: Atom.make(() => ({ session: mocks.session })),
+    voiceInputAvailableAtom: Atom.make(true),
+    useGlobalVoiceInput: () => {
+      const session = mocks.session;
+      const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+      return {
+        ...snapshot,
+        ownerFocused: false,
+        isAvailable: true,
+        isBusy: !["idle", "error"].includes(snapshot.state.phase),
+        session,
+        stop: () => session.controller.stop(),
+        cancel: () => session.cancel(snapshot.ownerKey),
+      };
+    },
+  };
+});
+vi.mock("../voice-input/ComposerDictationControl", () => ({
+  CompactVoiceWaveform: () => null,
+  ComposerDictationError: () => null,
+  ComposerDictationButton: (props: { disabled?: boolean; onStart: () => void }) => (
+    <button disabled={props.disabled} onClick={props.onStart}>
+      Mic
+    </button>
+  ),
+}));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  AppTextInput: (props: {
+    readOnly?: boolean;
+    value: string;
+    onChangeText: (value: string) => void;
+  }) => (
+    <textarea
+      readOnly={props.readOnly}
+      value={props.value}
+      onChange={(event) => props.onChangeText(event.target.value)}
+    />
+  ),
+  PLAIN_INPUT_CLASS_NAME: "",
+}));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert, confirm: mocks.confirm }));
+vi.mock("../../components/ui/IconButton", () => ({ IconButton: () => null }));
+vi.mock("../../components/ui/Button", () => ({
+  Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+vi.mock("../../components/ui/ListActionRow", () => ({
+  ListActionRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+vi.mock("../../components/ui/ListChoiceRow", () => ({
+  ListChoiceRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+vi.mock("../../components/ui/ListInputRow", () => ({
+  ListInputRow: (props: {
+    label?: string;
+    value: string;
+    onChangeText: (value: string) => void;
+  }) => (
+    <input
+      aria-label={props.label}
+      value={props.value}
+      onChange={(event) => props.onChangeText(event.target.value)}
+    />
+  ),
+}));
+vi.mock("../../components/ui/ListRowLayout", () => ({
+  ListRowLayout: ({ label }: { label: string }) => <div>{label}</div>,
+}));
+vi.mock("../../components/ui/Menu", () => ({ Menu: Children }));
+vi.mock("../../components/ui/RowPressable", () => ({ RowPressable: Children }));
+vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
+vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: Children }));
+vi.mock("../settings/components/SettingsSection", () => ({
+  SettingsSection: (props: { title?: string; children?: ReactNode }) => (
+    <section aria-label={props.title}>{props.children}</section>
+  ),
+}));
+vi.mock("../settings/components/SettingsSelectRow", () => ({ SettingsSelectRow: () => null }));
+vi.mock("../settings/components/SettingsSwitchRow", () => ({
+  SettingsSwitchRow: (props: { value: boolean; onValueChange: (value: boolean) => void }) => (
+    <button onClick={() => props.onValueChange(!props.value)}>Save history</button>
+  ),
+}));
+
+const TRY_IT = "dictation-try-it";
+
+let root: Root;
+let element: HTMLDivElement;
+let transcribe: () => Promise<string>;
+
+/** Lets the fakes' promises run out: every one of them settles without a clock. */
+const settle = () =>
+  act(async () => {
+    for (let tick = 0; tick < 50; tick++) await Promise.resolve();
+  });
+
+async function draw(tab: { active?: boolean; headerOnly?: boolean } = {}) {
+  const active = tab.active ?? true;
+  await act(async () =>
+    root.render(
+      <RegistryContext value={appAtomRegistry}>
+        <NativeWorkspaceTabActivityContext
+          value={{ active, isActive: () => active, headerOnly: tab.headerOnly ?? false }}
+        >
+          <DictationScreen workspace />
+        </NativeWorkspaceTabActivityContext>
+      </RegistryContext>,
+    ),
+  );
+  await settle();
+}
+
+const button = (text: string) =>
+  [...element.querySelectorAll("button")].find((entry) => entry.textContent === text)!;
+const press = async (text: string) => {
+  await act(async () => button(text).click());
+  await settle();
+};
+const field = () => element.querySelector("textarea")!;
+
+async function type(label: string, value: string) {
+  const input = element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    set.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function typeInTryIt(value: string) {
+  const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+  await act(async () => {
+    set.call(field(), value);
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  resetVoiceInputGlobalsForTests();
+  appAtomRegistry.reset();
+  vi.clearAllMocks();
+  transcribe = async () => "spoken text";
+  mocks.dictation = createFakeMeshRouterDictation({}, { key: "saved" });
+  mocks.session = new VoiceInputSession({
+    recorder: {
+      uri: "file:///voice.m4a",
+      prepareToRecordAsync: async () => {},
+      record: () => {},
+      stop: async () => {},
+    },
+    canStart: () => true,
+    getTranscriber: () => ({
+      prepare: async () => ({ locale: "en-US", transcribe: () => transcribe() }),
+    }),
+    requestPermission: async () => ({ granted: true, canAskAgain: true }),
+    configureRecording: async () => {},
+    releaseRecording: async () => {},
+    deleteRecording: () => {},
+    sampleRecording: () => null,
+    publishAudioLevels: () => {},
+    keepAwake: () => () => {},
+  });
+  element = document.createElement("div");
+  root = createRoot(element);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  mocks.session.dispose();
+  vi.unstubAllGlobals();
+});
+
+describe("Dictation tab", () => {
+  it("shows the pill once another tab is in front, and the pill comes back here", async () => {
+    await draw();
+    await press("Mic");
+    expect(mocks.session.getSnapshot().state.phase).toBe("recording");
+    expect(mocks.session.getSnapshot().focusedOwners.has(TRY_IT)).toBe(true);
+
+    await draw({ active: false });
+    expect(mocks.session.getSnapshot().focusedOwners.has(TRY_IT)).toBe(false);
+
+    mocks.session.openDraft();
+    expect(mocks.selectTab).toHaveBeenCalledWith("dictation");
+  });
+
+  it("freezes Try it while recording", async () => {
+    await draw();
+    expect(field().readOnly).toBe(false);
+    await press("Mic");
+    expect(field().readOnly).toBe(true);
+    await act(async () => mocks.session.controller.stop());
+    await settle();
+    expect(field().readOnly).toBe(false);
+    expect(field().value).toBe("spoken text");
+  });
+
+  it("keeps what was typed after a failed dictation when Retry is pressed elsewhere", async () => {
+    let failed = false;
+    transcribe = async () => {
+      if (failed) return "spoken text";
+      failed = true;
+      throw new VoiceTranscriptionError({ code: "transcription-failed", message: "No." });
+    };
+    await draw();
+    await press("Mic");
+    await act(async () => mocks.session.controller.stop());
+    await settle();
+    await typeInTryIt("typed since");
+
+    await draw({ active: false });
+    await act(async () => mocks.session.retry());
+    await settle();
+    expect(field().value).toContain("typed since");
+    expect(field().value).toContain("spoken text");
+  });
+
+  it("keeps the mic off while another box holds a failed recording", async () => {
+    transcribe = async () => {
+      throw new VoiceTranscriptionError({ code: "transcription-failed", message: "Refused." });
+    };
+    await draw();
+    await act(async () => {
+      await mocks.session.start(
+        createVoiceInputTarget("chat", () => "", vi.fn(), { start: 0, end: 0 }),
+      );
+      await mocks.session.controller.stop();
+    });
+    await settle();
+    expect(button("Mic").disabled).toBe(true);
+    expect(element.textContent).toContain("waiting in another box");
+    expect(mocks.session.controller.holdsRecording).toBe(true);
+
+    await act(async () => mocks.session.cancel("chat"));
+    await settle();
+    expect(button("Mic").disabled).toBe(false);
+    expect(element.textContent).not.toContain("waiting in another box");
+  });
+
+  it("draws and reads nothing before the tab is first shown", async () => {
+    const getState = vi.fn(mocks.dictation.getState);
+    mocks.dictation = { ...mocks.dictation, getState };
+    await draw({ active: false, headerOnly: true });
+    expect(element.textContent).toBe("");
+    expect(getState).not.toHaveBeenCalled();
+    expect(mocks.readPermission).not.toHaveBeenCalled();
+  });
+
+  it("forgets a typed key and moves the key card once the tab has been left", async () => {
+    mocks.dictation = createFakeMeshRouterDictation();
+    const sections = () =>
+      [...element.querySelectorAll("section")].map((entry) => entry.getAttribute("aria-label"));
+    await draw();
+    await type("Groq key", "gsk_fake_test_value");
+    expect(sections().indexOf("Key")).toBeLessThan(sections().indexOf("Try it"));
+
+    await draw({ active: false });
+    await draw();
+    expect(element.querySelector<HTMLInputElement>('input[aria-label="Groq key"]')!.value).toBe("");
+
+    await act(async () => void mocks.dictation.saveKey("gsk_fake_test_value"));
+    await settle();
+    await draw({ active: false });
+    await draw();
+    expect(sections().indexOf("Key")).toBeGreaterThan(sections().indexOf("Try it"));
+  });
+
+  it("says when a change could not be saved", async () => {
+    mocks.dictation = {
+      ...mocks.dictation,
+      saveSettings: async () => {
+        throw new Error("no");
+      },
+    };
+    await draw();
+    await press("Clean");
+    expect(mocks.alert).toHaveBeenCalledWith("That didn’t work. Try again.");
+  });
+
+  it("asks before turning history off, even with nothing listed", async () => {
+    mocks.dictation = createFakeMeshRouterDictation(
+      {},
+      {
+        key: "saved",
+        settings: { tone: "formal", ownInstructions: "", words: [], keepsHistory: true },
+      },
+    );
+    await draw();
+    await press("Save history");
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what Remove key does to the Watch's copy before it asks", async () => {
+    await draw();
+    await press("Remove key");
+    expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: expect.stringContaining("Your Watch removes its copy") }),
+    );
+  });
+
+  it("asks before Start from Clean replaces your own instructions", async () => {
+    mocks.dictation = createFakeMeshRouterDictation(
+      {},
+      {
+        key: "saved",
+        settings: { tone: "own", ownInstructions: "Mine.", words: [], keepsHistory: false },
+      },
+    );
+    await draw();
+    await press("Start from Clean");
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+  });
+});

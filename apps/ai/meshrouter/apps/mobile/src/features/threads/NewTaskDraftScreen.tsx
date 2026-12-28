@@ -36,7 +36,7 @@ import {
   useRoute,
 } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 
@@ -53,6 +53,7 @@ import {
 } from "../../state/composer-attachment-uploads";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText as Text } from "../../components/ui/AppText";
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 
@@ -198,6 +199,7 @@ export function NewTaskDraftScreen(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const [creationMetadata] = useState(makeTurnCommandMetadata);
   const projects = useProjects();
   const flow = useNewTaskFlow();
@@ -882,7 +884,13 @@ export function NewTaskDraftScreen(props: {
         <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
           {headingFirstLine}
         </Text>
-        <View className="max-w-full flex-row items-center justify-center">
+        <View
+          className={
+            largeText
+              ? "w-full flex-row flex-wrap items-center justify-center"
+              : "max-w-full flex-row items-center justify-center"
+          }
+        >
           <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
             {headingLead}
           </Text>
@@ -892,11 +900,15 @@ export function NewTaskDraftScreen(props: {
             accessibilityRole="button"
             disabled={isComposerInteractionLocked}
             onPress={chooseProject}
-            className="min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
+            className={
+              largeText
+                ? "min-w-0 shrink border-b border-foreground-muted active:opacity-65"
+                : "min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
+            }
           >
             <Text
               className="text-2xl font-t3-medium tracking-tight text-foreground"
-              numberOfLines={1}
+              numberOfLines={largeText ? undefined : 1}
             >
               {selectedProjectLabel ?? selectedProject.title}
             </Text>
@@ -1041,7 +1053,7 @@ export function NewTaskDraftScreen(props: {
       ) : null}
       {startsNewWorktree && !flow.isGitRepo ? (
         <View className="min-h-8 min-w-0 shrink justify-center px-2">
-          <Text className="text-sm text-foreground-muted" numberOfLines={1}>
+          <Text className="text-sm text-foreground-muted" numberOfLines={largeText ? undefined : 1}>
             <T>Each repository starts from its own default branch</T>
           </Text>
         </View>
@@ -1136,6 +1148,7 @@ export function NewTaskDraftScreen(props: {
       modelSelection: flow.selectedModel,
       runtimeMode: flow.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      sessionType: flow.sessionType,
       branch: flow.selectedBranchName,
       worktreePath: flow.selectedWorktreePath,
       createdAt: creationMetadata.createdAt,

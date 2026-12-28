@@ -9,12 +9,16 @@ struct ModelFields: View {
 
     var body: some View {
         Picker("Model", selection: chosenModel) {
-            ForEach(account.models) { Text($0.name).tag($0.id) }
+            Section("Model") {
+                ForEach(account.models) { Text($0.name).tag($0.id) }
+            }
         }
         ForEach(model?.options ?? []) { option in
             if let choices = option.choices {
                 Picker(option.label, selection: text(option)) {
-                    ForEach(choices) { Text($0.label).tag($0.id) }
+                    Section(option.label) {
+                        ForEach(choices) { Text($0.label).tag($0.id) }
+                    }
                 }
             } else {
                 Toggle(option.label, isOn: flag(option))
@@ -83,7 +87,7 @@ struct ChatOptionsView: View {
                 } else if let problem {
                     Text(problem).font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
                 } else {
-                    ProgressView().listRowBackground(Color.clear)
+                    ProgressView().listRowBackground(Color.clear).accessibilityLabel("Loading models")
                 }
             }
             .pickerStyle(.navigationLink)

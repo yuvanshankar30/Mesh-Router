@@ -359,6 +359,7 @@ export function WorkspaceBrowserPreview(props: {
   readonly workspaceMutationId: string | null;
   readonly refreshRevision?: number;
   readonly hideSave?: boolean;
+  readonly onOpenInBrowser?: (() => void) | undefined;
 }) {
   const messages = useMessages();
   const isLocalFile = useAtomValue(clientHostEnvironmentAtom(props.environmentId));
@@ -451,6 +452,7 @@ export function WorkspaceBrowserPreview(props: {
       pdf={pdf}
       isLocalFile={isLocalFile}
       threadRef={props.threadRef}
+      onOpenInBrowser={props.onOpenInBrowser}
       pdfActions={
         props.hideSave ? null : (
           <WorkspaceFileSaveAction
@@ -1887,6 +1889,8 @@ function FilePreviewPanelContent({
         : setRenderBrowserFilePreferred;
   const canOpenInBrowser =
     canOperatePreview &&
+    // The server signs this file through its thread, which a draft does not have yet.
+    !draft &&
     previewPath !== null &&
     attachment === undefined &&
     !isVideo &&
@@ -2327,6 +2331,7 @@ function FilePreviewPanelContent({
             />
           ) : relativePath && renderBrowserFile && absolutePath ? (
             <WorkspaceBrowserPreview
+              onOpenInBrowser={canOpenInBrowser ? handleOpenInBrowser : undefined}
               key={absolutePath}
               environmentId={environmentId}
               threadRef={threadRef}

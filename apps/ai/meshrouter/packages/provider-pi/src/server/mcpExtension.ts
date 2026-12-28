@@ -397,6 +397,28 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     },
   });
 
+  // The thread's session type can change between turns, so T3 sends it here, not at process start.
+  let sessionType = "";
+  pi.registerCommand(piMcpConfig.SESSION_TYPE_COMMAND, {
+    description: "Set what this MeshRouter thread works as",
+    handler: async (args) => {
+      sessionType = Buffer.from(args.trim(), "base64").toString("utf8");
+    },
+  });
+  pi.on("before_agent_start", (event) => {
+    if (sessionType === "") return undefined;
+    const sections = event.systemPromptOptions?.sections;
+    if (
+      sections &&
+      typeof sections === "object" &&
+      event.systemPromptOptions?.forceSystemPrompt === undefined
+    ) {
+      sections.t3_code_session_type = sessionType;
+      return undefined;
+    }
+    return { systemPrompt: event.systemPrompt + "\n\n" + sessionType };
+  });
+
   // Off until T3 asks, so the status exists only while background compaction is on.
   let reportsCompactionPoint = false;
   const reportCompactionPoint = (

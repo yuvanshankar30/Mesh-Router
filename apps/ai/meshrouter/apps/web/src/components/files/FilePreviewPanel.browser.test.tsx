@@ -217,7 +217,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
 }));
 
 import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { type ComposerThreadTarget, DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileReviewComment } from "~/reviewCommentContext";
 import { shouldTypeToFocusComposer } from "~/components/chat/composerFocusRedirect";
 import FilePreviewPanel from "./FilePreviewPanel";
@@ -271,6 +271,7 @@ function filePreview(
   workspaceMutationId: string | null = null,
   reveal: { line: number; requestId: number } | null = null,
   thread = threadRef,
+  target: ComposerThreadTarget = thread,
 ) {
   return (
     <FilePreviewPanel
@@ -279,7 +280,7 @@ function filePreview(
       projectName="Project"
       relativePath={relativePath}
       threadRef={thread}
-      composerDraftTarget={thread}
+      composerDraftTarget={target}
       keybindings={[]}
       availableEditors={[]}
       openInShortcutEnabled={false}
@@ -477,7 +478,12 @@ describe("source file focus", () => {
 
     await vi.waitFor(() => expect(editor()?.getAttribute("contenteditable")).toBe("true"));
     await userEvent.click(editor()!);
-    await userEvent.keyboard("{Control>}{Home}{/Control}x");
+    // To the start of the file.
+    await userEvent.keyboard(
+      isMacPlatform(navigator.platform)
+        ? "{Meta>}{ArrowUp}{/Meta}x"
+        : "{Control>}{Home}{/Control}x",
+    );
     await vi.waitFor(() => expect(editor()?.textContent).toContain("xconst server"));
     expect(state.optimistic?.contents).toContain("xconst server");
     await userEvent.keyboard(
@@ -974,6 +980,45 @@ describe("open file in preview browser", () => {
       state.openedBrowserUrls[0],
     );
   });
+});
+
+it("offers the preview browser only once the thread exists", async () => {
+  using _settings = setup();
+  state.file = { relativePath: "page.html", contents: "", byteLength: 0, truncated: false };
+  await using screen = await render(filePreview("page.html"));
+  const button = screen.getByRole("button", { name: "Open file in preview browser" });
+  await expect.element(button).toBeInTheDocument();
+  await screen.rerender(filePreview("page.html", null, null, threadRef, DraftId.make("draft")));
+  await expect.element(button).not.toBeInTheDocument();
+});
+
+describe("HTML preview behind the gate", () => {
+  it.each([{ gate: "1" }, { gate: "0" }])(
+    "says that neighbouring files do not load, only in the gate's build (gate $gate)",
+    async ({ gate }) => {
+      using _settings = setup();
+      vi.stubEnv("VITE_T3_GATE", gate);
+      using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
+      state.file = {
+        relativePath: "page.html",
+        contents: "<h1>page</h1>",
+        byteLength: 13,
+        truncated: false,
+      };
+      state.assetUrl = {
+        _tag: "Success",
+        url: "data:text/html,page",
+        expiresAt: Number.MAX_SAFE_INTEGER,
+      };
+      await using screen = await render(filePreview("page.html"));
+      await vi.waitFor(() => expect(screen.container.querySelector("iframe")).not.toBeNull());
+      const note = "Images and files next to this page don't load here.";
+      expect(screen.container.textContent?.includes(note)).toBe(gate === "1");
+      if (gate !== "1") return;
+      await userEvent.click(screen.getByText("Open file in preview browser", { exact: true }));
+      await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(1));
+    },
+  );
 });
 
 describe("workspace browser preview refresh", () => {

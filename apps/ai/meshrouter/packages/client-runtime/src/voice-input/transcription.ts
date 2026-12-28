@@ -25,11 +25,14 @@ export type PreparedVoiceTranscription = {
 };
 
 export type VoiceTranscriber = {
+  /** Optional check before the microphone opens; an error it throws stops the start. */
+  readonly check?: (options: VoiceTranscriptionOptions) => Promise<void>;
   readonly prepare: (options: VoiceTranscriptionOptions) => Promise<PreparedVoiceTranscription>;
 };
 
 const VoiceTranscriptionErrorCode = Schema.Literals([
   "unavailable",
+  "not-set-up",
   "unsupported-locale",
   "preparation-failed",
   "transcription-failed",

@@ -102,6 +102,7 @@ import {
 import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { resolveGateAssetUrl } from "./GateAssetUrl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
+import { inspectPage } from "./PreviewInspect.ts";
 import { rawAsset } from "../rawAsset.ts";
 
 type ServerBrowserContextsLike = Pick<
@@ -148,6 +149,9 @@ const DESKTOP_ATTACH_TIMEOUT = "10 seconds";
 // A viewer still is best-effort; a capture Chromium never answers must not hold the capture lock.
 const VIEWER_STILL_TIMEOUT_MS = 2_000;
 const VIEWER_OUTPUT_LIMIT = 64;
+// Sharp enough to read, and small enough to share the socket with the frames.
+const VIEWER_PICTURE = { format: "jpeg", quality: 80, maxWidth: 2560, maxHeight: 2560 } as const;
+const VIEWER_PICTURE_MAX_CHARS = 4_000_000;
 const RECORDING_SCREENCAST = { format: "jpeg", quality: 90, everyNthFrame: 1 } as const;
 const RECORDING_BINARY_EXPORT_MIN_BYTES = 8 * 1024 * 1024;
 const RECORDING_DOWNLOAD_TIMEOUT_MS = 5_000;
@@ -178,7 +182,7 @@ const NOT_VISIBLE_REASON =
   "No client has this tab on screen: the user is not looking at this thread, or its browser panel shows something else. The tab stays in this thread's browser panel. If the user should see it, tell them to open it there; opening it again will not show it.";
 
 const DESKTOP_MISSED_WARNING =
-  "The desktop app did not take this tab, usually because no MeshRouter window is open. It runs in T3's separate headless browser, which does not share the desktop app's sign-ins or cookies, and some sites refuse to sign in there. If the page needs the user's accounts, ask them to open the MeshRouter window, then open the page again in a new tab (reuseExistingTab false).";
+  "The desktop app did not take this tab, usually because no MeshRouter window is open. It runs in MeshRouter's separate headless browser, which does not share the desktop app's sign-ins or cookies, and some sites refuse to sign in there. If the page needs the user's accounts, ask them to open the MeshRouter window, then open the page again in a new tab (reuseExistingTab false).";
 
 const sleepUntil = (deadline: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())));
@@ -268,6 +272,14 @@ export type ServerBrowserViewerOutput =
       readonly y: number;
       readonly editable: boolean;
     }
+  | {
+      /** Answers one `inspect` message; null when the page did not answer in time. */
+      readonly _tag: "inspect";
+      readonly id: string;
+      readonly value: Record<string, unknown> | null;
+    }
+  /** Another document shows, even when it looks just like the one before it. */
+  | { readonly _tag: "documentChanged" }
   | { readonly _tag: "clipboard"; readonly text: string }
   | {
       readonly _tag: "pointer";
@@ -479,6 +491,8 @@ interface ServerTab {
   desktopSetting: PreviewViewportSetting;
   colorScheme: PreviewAppearancePreference;
   zoomFactor: number;
+  /** The tab was zoomed once, so its session holds a page size of its own beside Playwright's. */
+  metricsOverridden: boolean;
   /** Set once a resize is done, unlike Playwright's size, which changes before the page does. */
   announcedSize: PageSize | null;
   /** Last usable CSS size measured on the desktop. */
@@ -1062,6 +1076,8 @@ const make = Effect.gen(function* () {
     const layout = currentPageSize(tab);
     if (!layout) return;
     // Also for a return to 100%: Playwright skips a size it already set, so it would stay zoomed.
+    // From then on each new size needs this too, or a reload brings back the size set here.
+    tab.metricsOverridden = true;
     await tab.cdp.send("Emulation.setDeviceMetricsOverride", {
       width: layout.width,
       height: layout.height,
@@ -1103,7 +1119,7 @@ const make = Effect.gen(function* () {
     }
     const size = fixedViewportSize(setting) ?? latest ?? UNATTACHED_FILL_VIEWPORT;
     await tab.page.setViewportSize({ width: size.width, height: size.height });
-    if (tab.zoomFactor !== 1) await applyZoom(tab);
+    if (tab.metricsOverridden) await applyZoom(tab);
     await broadcastViewport(tab);
   };
 
@@ -1361,6 +1377,7 @@ const make = Effect.gen(function* () {
       desktopSetting: snapshot.viewport ?? FILL_PREVIEW_VIEWPORT,
       colorScheme: "system",
       zoomFactor: 1,
+      metricsOverridden: false,
       announcedSize: null,
       desktopViewport: null,
       desktopViewportRead: Promise.resolve(null),
@@ -1507,7 +1524,11 @@ const make = Effect.gen(function* () {
     });
     // frameNavigated is cross-document only; a select's handle dies with its document.
     cdp.on("Page.frameNavigated", ({ frame }) => {
-      if (!frame.parentId) for (const viewer of tab.viewers) withdrawSelectMenu(viewer);
+      if (frame.parentId) return;
+      for (const viewer of tab.viewers) {
+        withdrawSelectMenu(viewer);
+        viewer.push({ _tag: "documentChanged" });
+      }
     });
     page.on("framenavigated", (frame) => {
       const open = tab.fileChooser;
@@ -3708,7 +3729,7 @@ const make = Effect.gen(function* () {
         const current = tab.page.viewportSize();
         if (current?.width === width && current.height === height) return;
         await tab.page.setViewportSize({ width, height });
-        if (tab.zoomFactor !== 1) await applyZoom(tab);
+        if (tab.metricsOverridden) await applyZoom(tab);
         await broadcastViewport(tab);
         return;
       }
@@ -3799,6 +3820,32 @@ const make = Effect.gen(function* () {
         return;
       }
     }
+  };
+
+  // Reading changes nothing in the page, so it needs neither control nor a turn behind input. The
+  // tab's own session keeps the marks' anchors when a viewer's connection drops and comes back.
+  const answerInspect = async (
+    tab: ServerTab,
+    session: CDPSession,
+    viewer: ViewerState,
+    message: Record<string, unknown>,
+  ) => {
+    const { id } = message;
+    if (typeof id !== "string" || id.length > 64) return;
+    const read = async () => {
+      // An open dialog stops the page's scripts until someone answers it.
+      if (tab.closing || tab.dialog) return null;
+      if (message.what !== "picture") return inspectPage(tab.cdp, message);
+      const picture = await withCaptureLock(tab, () =>
+        ServerBrowserPage.captureViewport(session, {
+          ...VIEWER_PICTURE,
+          timeoutMs: VIEWER_STILL_TIMEOUT_MS,
+        }),
+      );
+      const state = await inspectPage(tab.cdp, { ...message, what: "page" });
+      return state && picture.length <= VIEWER_PICTURE_MAX_CHARS ? { ...state, picture } : null;
+    };
+    viewer.push({ _tag: "inspect", id, value: await read().catch(() => null) });
   };
 
   const attachViewer: ServerBrowser["Service"]["attachViewer"] = Effect.fn(
@@ -4241,6 +4288,8 @@ const make = Effect.gen(function* () {
                 ...(typeof message.username === "string" ? { username: message.username } : {}),
                 ...(typeof message.password === "string" ? { password: message.password } : {}),
               });
+            } else if (message.type === "inspect") {
+              await answerInspect(tab, session, viewer, message);
             } else {
               const dispatch = async (input: Record<string, unknown>) => {
                 await dispatchViewerInput(tab, session, viewer, input);
@@ -4299,7 +4348,7 @@ const make = Effect.gen(function* () {
     (yield* PreviewBrowserHost.sandboxBlocked)
   ) {
     yield* Effect.logWarning(
-      `This host blocks the sandbox T3's browser runs in, so browser tabs and HTML previews will not start. Run \`${setupCommand}\` once to allow it.`,
+      `This host blocks the sandbox MeshRouter's browser runs in, so browser tabs and HTML previews will not start. Run \`${setupCommand}\` once to allow it.`,
     );
   }
 

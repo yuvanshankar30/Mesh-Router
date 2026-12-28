@@ -363,7 +363,8 @@ export const makeWithRelease = Effect.fn("ProviderAuthService.makeWithRelease")(
           return yield* new ProviderSetupError({
             instanceId: input.instanceId,
             operation: "logout",
-            detail: "Only a person can sign out of a provider from chat. Sign out in Settings.",
+            detail:
+              "Only a person can sign out of a provider from chat. Sign out in the MeshRouter phone app under Settings → Providers.",
           });
         }
         return yield* credentialChanges.withPermit(

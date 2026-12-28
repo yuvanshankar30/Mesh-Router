@@ -128,7 +128,7 @@ export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
                   <div key={`${window.kind}:${window.id}`} className="flex flex-col gap-1">
                     <span className="flex justify-between gap-2 text-xs text-muted-foreground">
                       <span className="min-w-0 truncate">{window.label}</span>
-                      <span className="tabular-nums">{`${window.usedPercent}%`}</span>
+                      <span className="tabular-nums">{gt`${{ used: window.usedPercent }}% used`}</span>
                     </span>
                     <span className="h-1 overflow-hidden rounded-full bg-foreground/10">
                       <span

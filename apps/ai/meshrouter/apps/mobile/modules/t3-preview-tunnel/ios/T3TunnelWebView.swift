@@ -266,6 +266,8 @@ private final class T3EnvironmentProxy {
   private var port: UInt16?
   private var waiting: [(UInt16) -> Void] = []
   private var dataStore: WKWebsiteDataStore?
+  /// Kept for the app's life, like the port: the data store holds both.
+  private let password = UUID().uuidString
 
   func store(proxyPort: UInt16) -> WKWebsiteDataStore {
     if let dataStore { return dataStore }
@@ -276,6 +278,7 @@ private final class T3EnvironmentProxy {
     // Only the stand-in host belongs to the environment; everything else loads directly.
     proxy.matchDomains = [T3Loopback.standInHost]
     proxy.allowFailover = false
+    proxy.applyCredential(username: T3SocksListener.username, password: password)
     store.proxyConfigurations = [proxy]
     dataStore = store
     return store
@@ -296,7 +299,7 @@ private final class T3EnvironmentProxy {
 
   private func startListener(attempt: Int) {
     listener?.stop()
-    let listener = T3SocksListener { [weak self] completion in
+    let listener = T3SocksListener(password: password) { [weak self] completion in
       T3TunnelAccess.shared.request(
         ask: { requestId in
           DispatchQueue.main.async {

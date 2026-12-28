@@ -4,6 +4,11 @@ import {
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
 } from "@t3tools/contracts/preview";
+import {
+  DESKTOP_VIEWPORTS,
+  viewportSizeKey,
+  viewportSizeLabel,
+} from "@t3tools/client-runtime/preview/viewport-rows";
 import { PREVIEW_VIEWPORT_PRESETS, resolvePreviewViewport } from "@t3tools/shared/previewViewport";
 import { Link2, Unlink2, X } from "lucide-react";
 import { useState } from "react";
@@ -28,11 +33,16 @@ import { ScreenRotationIcon } from "./ScreenRotationIcon";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 const RESPONSIVE_VALUE = "responsive";
+const desktopRow = (row: string) => DESKTOP_VIEWPORTS.find((size) => viewportSizeKey(size) === row);
 const SELECT_ITEMS = [
   {
     value: RESPONSIVE_VALUE,
     label: msg({ context: "browser viewport preset that follows the panel size" })`Responsive`,
   },
+  ...DESKTOP_VIEWPORTS.map((size) => ({
+    value: viewportSizeKey(size),
+    label: viewportSizeLabel(size),
+  })),
   ...PREVIEW_VIEWPORT_PRESETS.map((preset) => ({ value: preset.id, label: preset.label })),
 ];
 
@@ -63,11 +73,15 @@ export function BrowserDeviceToolbar({
     width: String(setting.width),
     height: String(setting.height),
   };
+  const fixedDesktop =
+    setting._tag === "freeform" ? desktopRow(viewportSizeKey(setting)) : undefined;
   const selectedValue =
     setting._tag === "preset" &&
     PREVIEW_VIEWPORT_PRESETS.some((preset) => preset.id === setting.presetId)
       ? setting.presetId
-      : RESPONSIVE_VALUE;
+      : fixedDesktop
+        ? viewportSizeKey(fixedDesktop)
+        : RESPONSIVE_VALUE;
   const typedWidth = Number(presentedSize.width);
   const typedHeight = Number(presentedSize.height);
   const { width: customWidth, height: customHeight } =
@@ -150,6 +164,11 @@ export function BrowserDeviceToolbar({
       apply({ _tag: "freeform", width: setting.width, height: setting.height });
       return;
     }
+    const desktop = desktopRow(value);
+    if (desktop) {
+      apply(desktop, aspectRatio === null ? null : desktop.width / desktop.height);
+      return;
+    }
     const preset = PREVIEW_VIEWPORT_PRESETS.find((candidate) => candidate.id === value);
     if (!preset) return;
     apply(
@@ -225,11 +244,18 @@ export function BrowserDeviceToolbar({
           <SelectValue />
         </SelectTrigger>
         <SelectPopup align="start" alignItemWithTrigger={false}>
-          <SelectItem value={RESPONSIVE_VALUE}>{m(SELECT_ITEMS[0]!.label)}</SelectItem>
+          <SelectItem value={RESPONSIVE_VALUE} disabled={setting._tag === "freeform"}>
+            {m(SELECT_ITEMS[0]!.label)}
+          </SelectItem>
           <SelectGroup>
             <SelectGroupLabel>
               <T context="group of standard device sizes">Standard</T>
             </SelectGroupLabel>
+            {DESKTOP_VIEWPORTS.map((size) => (
+              <SelectItem key={viewportSizeKey(size)} value={viewportSizeKey(size)}>
+                {viewportSizeLabel(size)}
+              </SelectItem>
+            ))}
             {PREVIEW_VIEWPORT_PRESETS.map((preset) => (
               <SelectItem key={preset.id} value={preset.id}>
                 <span className="flex w-full items-center justify-between gap-5">

@@ -7,6 +7,8 @@ import {
   providerRowVersion,
   providersReadOnlyNote,
 } from "@t3tools/client-runtime/providers-matrix";
+import { apiHarnessLabel } from "@t3tools/client-runtime/api-accounts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -86,7 +88,13 @@ export function SettingsProviderAccountsRouteScreen() {
               environments={online}
               renderIcon={(row) => <ProviderAccountIcon row={row} />}
               aside={(row) => providerRowVersion(row, m)}
-              note={(row) => providerRowNote(row, m)}
+              note={(row) => {
+                const note = providerRowNote(row, m);
+                if (row.apiProviderId === undefined || note === null) return note;
+                // An API account also says which program it runs on.
+                const harness = apiHarnessLabel(ProviderDriverKind.make(row.driver), m);
+                return { ...note, text: `${harness} · ${m(note.text)}` };
+              }}
               onOpen={open}
               {...(readOnly === undefined ? {} : { footer: m(readOnly) })}
             >
@@ -146,7 +154,13 @@ export function SettingsProviderAccountsRouteScreen() {
 function ProviderAccountIcon({ row }: { readonly row: ProviderAccountRow }) {
   return (
     <View>
-      <ProviderIcon provider={row.driver} iconUrl={row.iconUrl} size={22} />
+      <ProviderIcon
+        provider={row.driver}
+        iconUrl={row.iconUrl}
+        apiProviderId={row.apiProviderId}
+        displayName={row.cells[0]?.instance.explicitInstance?.displayName}
+        size={22}
+      />
       {row.accentColor === undefined ? null : (
         <View
           className="absolute -right-1 -bottom-1 size-2.5 rounded-full"

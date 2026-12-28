@@ -119,6 +119,21 @@ export async function createGeneratedComposerAttachment(input: {
 
 export type DraftComposerAttachment = DraftComposerImageAttachment | DraftComposerFileAttachment;
 
+/** Keeps a picture this app made itself, such as a marked-up browser page, for a draft. */
+export async function createGeneratedComposerImage(input: {
+  readonly name: string;
+  readonly base64: string;
+  readonly mimeType: string;
+}): Promise<DraftComposerImageAttachment> {
+  const { source: _, ...file } = await createGeneratedComposerAttachment({
+    name: input.name,
+    contents: Uint8Array.from(atob(input.base64), (character) => character.charCodeAt(0)),
+    mimeType: input.mimeType,
+    maxBytes: PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  });
+  return { ...file, type: "image", previewUri: file.fileUri };
+}
+
 /**
  * Non-media attachments require chip references; missing references mean lost draft files.
  * A chip cannot retry an upload or show its progress, so a document whose upload failed joins

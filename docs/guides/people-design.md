@@ -103,6 +103,8 @@ contacted. The email comes from the session, never from the request.
 |---|---|
 | App pages and files, `/signin/*` | The same for everyone, with no personal data in them. The app needs a session |
 | `POST /gate/signin`, `/gate/app/code`, `/gate/app/session` | The verified Google email must belong to a person |
+| `/gate/devices`, `/gate/devices/*` | **Changes:** lists, approves and removes the caller's own devices only |
+| `POST /gate/app/connect`, `/gate/app/connect/finish` | The device gets the person whose browser made and approved the code |
 | `POST /gate/app/watch` | The watch gets the phone's person, and ends with the phone's session |
 | `/gate/session`, `/gate/active`, `/gate/signout` | Only the caller's own session |
 | `POST /gate/signout-all` | **Changes:** ends that person's sessions, not everyone's. The host can still cut everyone off by deleting the computers' tokens |

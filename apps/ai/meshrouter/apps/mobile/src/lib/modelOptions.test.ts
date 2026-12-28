@@ -11,6 +11,7 @@ import {
   describeUnavailableModelSelection,
   groupByProvider,
   isModelSelectionUnavailable,
+  pickerAccounts,
   resolveDefaultableModelSelection,
   resolveNewTaskModelSelection,
   resolveSelectableModelSelection,
@@ -113,6 +114,38 @@ describe("mobile model options", () => {
         (option) => option.providerKey === "codex",
       ),
     );
+  });
+
+  it("marks an API account's models and keeps its badge apart from the program's own", () => {
+    const account = (instanceId: string, extra: object) => ({
+      instanceId,
+      driver: "claudeAgent",
+      enabled: true,
+      installed: true,
+      auth: { status: "authenticated" },
+      models: [{ slug: "test", name: "Test", capabilities: null }],
+      ...extra,
+    });
+    const config = {
+      providers: [
+        account("claudeAgent", {}),
+        account("api-openrouter", { apiProvider: { id: "openrouter", name: "OpenRouter" } }),
+      ],
+    } as unknown as ServerConfig;
+
+    expect(
+      buildModelOptions(config, null, undefined, null).map((option) => [
+        option.providerApiId,
+        option.providerBadge?.showBadge,
+      ]),
+    ).toEqual([
+      [undefined, false],
+      ["openrouter", false],
+    ]);
+    expect(pickerAccounts(config, null).map((entry) => entry.apiProviderId)).toEqual([
+      undefined,
+      "openrouter",
+    ]);
   });
 
   it("names two accounts of one provider apart when the server gives both the driver's name", () => {
@@ -294,6 +327,24 @@ describe("mobile model options", () => {
         modelOptions: [unavailable],
       }),
     ).toBeNull();
+  });
+
+  it("starts a new task on an API account only when no own account can run", () => {
+    const option = (instanceId: string, extra: Partial<ModelOption>) =>
+      ({
+        selection: { instanceId: ProviderInstanceId.make(instanceId), model: "m" },
+        ...extra,
+      }) as ModelOption;
+    const api = option("api-openrouter", { providerApiId: "openrouter", isDefault: true });
+    const pick = (modelOptions: ReadonlyArray<ModelOption>) =>
+      resolveNewTaskModelSelection({
+        draftSelection: null,
+        projectDefaultSelection: null,
+        stickySelection: null,
+        modelOptions,
+      })?.instanceId;
+    expect(pick([api, option("claudeAgent", {})])).toBe("claudeAgent");
+    expect(pick([api, option("claudeAgent", { isUnavailable: true })])).toBe("api-openrouter");
   });
 
   describe("project-aware enablement", () => {

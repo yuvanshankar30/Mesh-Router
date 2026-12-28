@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Asks for the Groq API key that MeshRouter's voice mode uses, checks it with Groq and saves it.
+"""Asks for the Groq API key for MeshRouter's gate voice typing, checks it with Groq and saves it.
 
   python3 set-voice-key.py
 
 The key goes to two places and is never shown:
-  - the live site's secret GROQ_API_KEY, so the phone, watch and Mac apps never hold the key
+  - the live site's secret GROQ_API_KEY, for the gate's voice typing. It stays on the gate and
+    is never sent to a phone or Watch. The iPhone app, its keyboard and the Watch use the owner's
+    own Groq key from Keychain when one is saved.
   - this Mac's Keychain (item "meshrouter.groq"), for testing on this Mac
 """
 import getpass

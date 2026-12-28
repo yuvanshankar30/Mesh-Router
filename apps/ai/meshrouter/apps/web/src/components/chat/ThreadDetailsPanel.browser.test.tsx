@@ -2,16 +2,22 @@ import "~/index.css";
 
 import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { AuthSourceControlWriteScope, type AuthSessionState } from "@t3tools/contracts/auth";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+  type AuthSessionState,
+} from "@t3tools/contracts/auth";
+import { EnvironmentId, NodeId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { VcsRef } from "@t3tools/contracts/git";
 import { ThreadIssueLink } from "@t3tools/contracts/issue";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import type { ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -150,7 +156,8 @@ vi.mock(import("~/state/session"), async (importOriginal) => {
       ...actual.environmentSession,
       sessionStateAtom: (() => session) as never,
     },
-    useEnvironmentScope: (_environmentId, scope) => scope === AuthSourceControlWriteScope,
+    useEnvironmentScope: (_environmentId, scope) =>
+      scope === AuthSourceControlWriteScope || scope === AuthOrchestrationOperateScope,
     readEnvironmentScope: (_environmentId, scope) => scope === AuthSourceControlWriteScope,
   };
 });
@@ -225,6 +232,7 @@ import { toastManager } from "../ui/toast";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
 import { ThreadDetailsPanel } from "./ThreadDetailsPanel";
+import { ThreadPanelModelRow } from "./ThreadPanelEnvironmentRows";
 import { ThreadDetailsContext } from "./ThreadDetailsUsage";
 
 const threadRef: ScopedThreadRef = {
@@ -232,7 +240,7 @@ const threadRef: ScopedThreadRef = {
   threadId: ThreadId.make("thread"),
 };
 const container = { width: 1200, height: 800 };
-const placement = { x: 908, y: 0, right: 12, width: 280, height: 400 } as const;
+const placement = { x: 892, y: 0, right: 0, width: 308, height: 800 } as const;
 
 function setup(input: {
   workspaceRoot: string;
@@ -333,6 +341,8 @@ function Panel({
   forceNewWorktree = false,
   onMachines = false,
   withScripts = false,
+  threadId = threadRef.threadId,
+  pendingBackgroundTasks = [],
 }: {
   fixture: ReturnType<typeof setup>;
   draftId?: DraftId;
@@ -344,6 +354,8 @@ function Panel({
   forceNewWorktree?: boolean;
   onMachines?: boolean;
   withScripts?: boolean;
+  threadId?: ThreadId;
+  pendingBackgroundTasks?: ComponentProps<typeof ThreadDetailsPanel>["pendingBackgroundTasks"];
 }) {
   const noop = () => {};
   const scriptResult = async () => ({ ok: true }) as never;
@@ -355,7 +367,6 @@ function Panel({
           lane: { padding: 48, minChatWidth: 640 },
           layout: resolveChatCanvasLayout({ container, preview: null }),
           previewKey: null,
-          measureDetailsCard: noop,
           detailsCardTopInset: 0,
           preferredDetailsCard: placement,
           detailsCardPlacement: placement,
@@ -365,7 +376,7 @@ function Panel({
           anchor={fixture.anchor}
           handle={fixture.handle}
           environmentId={threadRef.environmentId}
-          threadId={threadRef.threadId}
+          threadId={threadId}
           projectId={ProjectId.make("project")}
           {...(draftId ? { draftId } : {})}
           composerDraftTarget={draftId ?? threadRef}
@@ -403,6 +414,12 @@ function Panel({
           onDeleteProjectScript={scriptResult}
           usage={{} as never}
           taskList={null}
+          model={null}
+          onOpenModelPicker={undefined}
+          permissions={null}
+          onOpenOutput={noop}
+          pendingBackgroundTasks={pendingBackgroundTasks}
+          replyRuns={false}
         />
       </ChatCanvasContext>
     </RegistryContext.Provider>
@@ -475,7 +492,7 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   await using _screen = await render(<Panel fixture={fixture} isGitRepo />);
 
-  const changes = page.getByRole("button", { name: /^Changes/ });
+  const changes = page.getByRole("button", { name: /additions/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
 });
 
@@ -529,6 +546,27 @@ it("keeps the message and left-out files of a commit that fails after you left t
   await expect.element(message).toHaveValue("");
 });
 
+it("drops the Stop all question when the view moves to another chat", async () => {
+  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
+  const panel = (threadId: string) => (
+    <Panel
+      fixture={fixture}
+      threadId={ThreadId.make(threadId)}
+      pendingBackgroundTasks={[
+        { kind: "command", taskId: NodeId.make(`${threadId}-command`), description: "pnpm test" },
+      ]}
+    />
+  );
+  await using screen = await render(panel("thread"));
+
+  await page.getByRole("button", { name: "Stop all" }).click();
+  await expect.element(page.getByRole("alertdialog")).toBeInTheDocument();
+  await screen.rerender(panel("other"));
+
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Stop all" })).toBeInTheDocument();
+});
+
 it("lists a linked issue when the project root is not a repository", async () => {
   using fixture = setup({
     workspaceRoot: "/work/plain",
@@ -578,4 +616,21 @@ it("gives screen readers the context row's details in its name, on an element wi
   // NVDA browse mode ignores the name of an element without a role.
   await expect.element(row).toHaveAttribute("role");
   await expect.element(row).toHaveAccessibleName(/cached.*output.*compact/i);
+});
+
+it("draws an API account's own logo in the model row instead of its harness logo", async () => {
+  await using _screen = await render(
+    <ThreadPanelModelRow
+      model={{
+        driver: ProviderDriverKind.make("claudeAgent"),
+        account: "Anthropic API",
+        accentColor: undefined,
+        apiProviderId: "anthropic",
+        model: "claude-opus",
+      }}
+      onOpenPicker={undefined}
+    />,
+  );
+
+  expect(document.querySelector("[data-provider-package-icon]")).not.toBeNull();
 });

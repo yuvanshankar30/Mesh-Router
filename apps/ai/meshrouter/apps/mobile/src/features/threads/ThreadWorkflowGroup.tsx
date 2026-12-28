@@ -14,7 +14,7 @@ import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -23,6 +23,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { TREE_TEXT_INSET, TreeRow } from "../../components/ui/TreeRow";
 import type { TreeRowProps } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { useThreadShell } from "../../state/entities";
 import { SubagentProviderSegment, useSubagentProvider, type SubagentProvider } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
@@ -204,6 +205,7 @@ function WorkflowMemberRow(props: {
   readonly stem: TreeRowProps["stem"];
   readonly onOpen: (threadId: ThreadId) => void;
 }) {
+  const { fontScale } = useWindowDimensions();
   const { member } = props;
   const gt = useGT();
   const m = useMessages();
@@ -233,6 +235,7 @@ function WorkflowMemberRow(props: {
     <TreeRow
       level={0}
       stem={props.stem}
+      wrapMeta
       leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
       title={presentation.title}
       meta={
@@ -282,12 +285,20 @@ function WorkflowMemberRow(props: {
         detail || error ? (
           <View className="gap-1">
             {detail ? (
-              <Text textRole="label" numberOfLines={1} className="text-foreground-muted">
+              <Text
+                textRole="label"
+                numberOfLines={lineLimit(1, fontScale)}
+                className="text-foreground-muted"
+              >
                 {detail}
               </Text>
             ) : null}
             {error ? (
-              <Text textRole="label" numberOfLines={1} className={SUBAGENT_TONE_TEXT_CLASS.failed}>
+              <Text
+                textRole="label"
+                numberOfLines={lineLimit(1, fontScale)}
+                className={SUBAGENT_TONE_TEXT_CLASS.failed}
+              >
                 {error}
               </Text>
             ) : null}

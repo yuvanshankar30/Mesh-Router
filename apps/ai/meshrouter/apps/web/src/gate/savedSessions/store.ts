@@ -7,9 +7,11 @@ export interface OfflineRow extends SavedSession {
   readonly environmentId: string | null;
 }
 
-export const useOfflineRows = create<{ readonly rows: ReadonlyArray<OfflineRow> }>(() => ({
-  rows: [],
-}));
+export const useOfflineRows = create<{
+  readonly rows: ReadonlyArray<OfflineRow>;
+  /** The page has no Firebase user to read them as. The Mac app never has one. */
+  readonly unreadable: boolean;
+}>(() => ({ rows: [], unreadable: false }));
 
 let started = false;
 

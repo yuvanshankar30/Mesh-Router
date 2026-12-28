@@ -30,6 +30,7 @@ import {
   movePreparingComposerImagesToThread,
 } from "./components/chat/preparingComposerImages";
 import { releaseDraftAttachments } from "./lib/attachmentUploadQueue";
+import { blockReloadWhile } from "./lib/reloadSafety";
 import {
   carryDisplacedCustomAnswerIntoPrompt,
   threadContextsReferencedByAnswer,
@@ -40,6 +41,12 @@ import { hasActiveVoiceInputMatching } from "./speech/voiceInputSession";
 export const usePendingUserInputAnswers = create<
   Record<string, Record<string, PendingUserInputDraftAnswer>>
 >(() => ({}));
+// Kept in memory only.
+blockReloadWhile(() =>
+  Object.values(usePendingUserInputAnswers.getState()).some(
+    (answers) => Object.keys(answers).length > 0,
+  ),
+);
 export const usePendingUserInputQuestionIndex = create<Record<string, number>>(() => ({}));
 
 // Tracks pending question requests observed open so off-screen voice commits ignore requests

@@ -2420,6 +2420,70 @@ describe("MessagesTimeline thread find", () => {
       expect(onLoadGap).toHaveBeenCalledWith("gap-scroll-12");
     });
   });
+  it.each([
+    ["the row", "place-10"],
+    ["the row above it, when the row itself is gone", "gone"],
+  ])("loads earlier turns after a reload until the list holds %s", async (_name, rowId) => {
+    setup();
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: Array.from({ length: 40 }, (_, index) =>
+        v2Item("user_message", {
+          id: `place-${index}`,
+          messageId: MessageId.make(`place-${index}`),
+          ordinal: index,
+          text: `Message ${index}\n\n${"detail line\n\n".repeat(4)}`,
+          startedAt: DateTime.makeUnsafe(new Date(Date.UTC(2026, 8, 27, 12, index)).toISOString()),
+          updatedAt: DateTime.makeUnsafe(new Date(Date.UTC(2026, 8, 27, 12, index)).toISOString()),
+          createdBy: "user",
+          inputIntent: "turn_start",
+        }),
+      ),
+      optimisticMessages: [],
+    });
+    const threadKey = `environment-local:thread-reload-${rowId}`;
+    rememberTimelinePosition(
+      threadKey,
+      { rowId, offsetWithinRow: 0, scrollOffset: 0, atEnd: false, ordinal: 10 },
+      false,
+    );
+    const base = { ...baseProps(), routeThreadKey: threadKey, liveFollowEnabled: false };
+    const loads = vi.fn();
+    function Reloaded() {
+      const [first, setFirst] = useState(30);
+      const [loading, setLoading] = useState(false);
+      return (
+        <div style={{ height: 480, width: 720 }}>
+          <MessagesTimeline
+            {...base}
+            timelineEntries={entries.slice(first)}
+            historyControls={{
+              hasMoreHistory: first > 0,
+              loading,
+              error: null,
+              onLoadEarlier: () => {
+                loads();
+                setLoading(true);
+                setTimeout(() => {
+                  setFirst(first - 10);
+                  setLoading(false);
+                });
+              },
+            }}
+          />
+        </div>
+      );
+    }
+    await using screen = await renderElement(<Reloaded />);
+    await vi.waitFor(() => {
+      const list = screen.container.querySelector(".messages-timeline-scroll");
+      const row = screen.container.querySelector('[data-timeline-row-id="place-10"]');
+      expect(row).not.toBeNull();
+      expect(
+        Math.abs(row!.getBoundingClientRect().top - list!.getBoundingClientRect().top),
+      ).toBeLessThanOrEqual(2);
+    });
+    expect(loads).toHaveBeenCalledTimes(2);
+  });
   it("reveals find's match, not the remembered row, on a thread it switches to", async () => {
     setup();
     const base = baseProps();

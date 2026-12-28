@@ -4,6 +4,7 @@ import {
   dismissThreadErrorBannerForSession,
   getThreadErrorBannerKey,
   getThreadErrorBannerMessage,
+  isApiKeyErrorMessage,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./ThreadErrorBanner";
@@ -21,9 +22,9 @@ describe("getThreadErrorBannerMessage", () => {
 describe("ThreadErrorBanner", () => {
   it("reappears when a later run fails with the same error on the same thread", () => {
     const error = "Turn failed";
-    const dismissedKey = getThreadErrorBannerKey("env:thread-c", error, "run-a");
+    const dismissedKey = getThreadErrorBannerKey("env:thread-c", error, "runtime", "run-a");
     dismissThreadErrorBannerForSession(dismissedKey);
-    const laterRunKey = getThreadErrorBannerKey("env:thread-c", error, "run-b");
+    const laterRunKey = getThreadErrorBannerKey("env:thread-c", error, "runtime", "run-b");
 
     expect(isThreadErrorBannerDismissedForSession(dismissedKey)).toBe(true);
     expect(isThreadErrorBannerDismissedForSession(laterRunKey)).toBe(false);
@@ -34,5 +35,13 @@ describe("ThreadErrorBanner", () => {
         isThreadErrorBannerDismissedForSession(laterRunKey),
       ),
     ).toBe(true);
+  });
+
+  it("recognizes API key errors but not other failures", () => {
+    expect(
+      isApiKeyErrorMessage("OpenRouter rejected the API key. Change it under Manage account."),
+    ).toBe(true);
+    expect(isApiKeyErrorMessage("Add an API key for Office.")).toBe(true);
+    expect(isApiKeyErrorMessage("Office answered 400: Check key format.")).toBe(false);
   });
 });

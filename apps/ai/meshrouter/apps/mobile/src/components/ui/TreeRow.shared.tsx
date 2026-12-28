@@ -7,6 +7,7 @@ import {
 } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText } from "./AppText";
 import { SymbolView } from "./AppSymbol";
 import { Menu } from "./Menu";
@@ -157,6 +158,7 @@ export function TreeRowBody(
   },
 ) {
   const { fontScale } = useWindowDimensions();
+  const wrapMeta = props.wrapMeta === true || fontScale >= LARGE_TEXT_SCALE;
   const level = props.level;
   return (
     <View
@@ -191,7 +193,7 @@ export function TreeRowBody(
               <View
                 className={cn(
                   "min-w-0 flex-row items-center gap-x-1.5",
-                  fontScale >= 1.5 && "flex-wrap",
+                  wrapMeta && "flex-wrap gap-y-1",
                 )}
               >
                 {props.meta}

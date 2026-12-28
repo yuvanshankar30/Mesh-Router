@@ -405,7 +405,12 @@ it("formats subagent tooltip previews as plain text and hides completion placeho
   state.projection = {
     ...projection,
     subagents: [
-      completed("md-child", "Markdown child", "## Heading\n**Result:** fixed `src/*.ts`"),
+      {
+        ...completed("md-child", "Markdown child", "## Heading\n**Result:** fixed `src/*.ts`"),
+        agentType: "Explore",
+        totalTokens: 29_498,
+        toolCalls: 2,
+      },
       completed("placeholder-child", "Placeholder child", "Child task ended with status completed"),
     ],
   };
@@ -432,6 +437,8 @@ it("formats subagent tooltip previews as plain text and hides completion placeho
   await screen.getByRole("button", { name: /Markdown child/ }).hover();
   const markdownTooltip = await waitForTooltip("Markdown child");
   expect(markdownTooltip).toContain("Heading Result: fixed src/*.ts");
+  expect(markdownTooltip).toContain("Explore · ");
+  expect(markdownTooltip).toContain("29k tokens · 2 tool calls");
   expect(markdownTooltip).not.toContain("## Heading");
   expect(markdownTooltip).not.toContain("**Result:**");
 

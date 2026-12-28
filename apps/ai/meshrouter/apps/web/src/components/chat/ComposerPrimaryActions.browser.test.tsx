@@ -110,6 +110,29 @@ it.each(["resume", "draft", "question"] as const)(
   },
 );
 
+it.each([
+  ["steer", "Steer message", "Queue message"],
+  ["queue", "Queue message", "Steer message"],
+] as const)("sends the other way without a modifier key (%s)", async (behavior, main, other) => {
+  const props = { ...setup(), hasSendableContent: true, followUpBehavior: behavior };
+  const onSubmitAlternate = vi.fn();
+  await using screen = await render(
+    <ComposerPrimaryActions {...props} onSubmitAlternate={onSubmitAlternate} />,
+  );
+  await expect.element(screen.getByRole("button", { name: main })).toBeVisible();
+  await act(() =>
+    (screen.getByRole("button", { name: other }).element() as HTMLButtonElement).click(),
+  );
+  expect(onSubmitAlternate).toHaveBeenCalledOnce();
+  expect(props.onSubmitMessage).not.toHaveBeenCalled();
+  await screen.rerender(
+    <ComposerPrimaryActions {...props} canSteer={false} onSubmitAlternate={onSubmitAlternate} />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Steer message" }))
+    .not.toBeInTheDocument();
+});
+
 it("shows a shortcut stop as Stopping without guarding the action that replaces Stop", async () => {
   const props = setup();
   const stopRef = createRef<ComposerStopHandle>();

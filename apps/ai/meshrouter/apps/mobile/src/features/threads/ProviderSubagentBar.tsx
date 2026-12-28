@@ -16,7 +16,12 @@ import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 
 export function ProviderSubagentBar(props: {
-  readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;
+  readonly provider: {
+    readonly driver: string;
+    readonly displayName?: string | undefined;
+    readonly iconUrl?: string | undefined;
+    readonly apiProvider?: { readonly id: string } | undefined;
+  } | null;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
   readonly status: ProviderSubagentStatus | null;
@@ -48,6 +53,8 @@ export function ProviderSubagentBar(props: {
           {props.provider ? (
             <ProviderIcon
               iconUrl={props.provider.iconUrl}
+              apiProviderId={props.provider.apiProvider?.id}
+              displayName={props.provider.displayName}
               provider={props.provider.driver}
               size={16}
             />

@@ -16,6 +16,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import { apiAccountsAllowed } from "@t3tools/client-runtime/api-accounts";
 import {
   type ProviderInstanceId,
   ProviderDriverKind,
@@ -37,6 +38,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   FolderSearchIcon,
+  KeyRoundIcon,
   PlusIcon,
   TerminalIcon,
 } from "lucide-react";
@@ -431,39 +433,19 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
   const lockedOff = useTelemetryLockedOffMessage();
   const telemetryOff =
     managedTelemetryOffMessage(useManagedPolicy(environmentId), messages) ?? lockedOff;
+  // Only a computer whose owner set a telemetry endpoint sends any, so there is nothing to say.
+  if (telemetryOff === undefined) return null;
   return (
     <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
-      {telemetryOff === undefined ? (
-        <T>
-          The T3 Code authors receive pseudonymous product usage data from your computers. For
-          details, see their{" "}
-          <a
-            className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
-            href={PRIVACY_POLICY_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            privacy policy
-          </a>
-          .
-        </T>
-      ) : (
-        <>
-          {telemetryOff}{" "}
-          <T>
-            See the{" "}
-            <a
-              className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
-              href={PRIVACY_POLICY_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              privacy policy
-            </a>
-            .
-          </T>
-        </>
-      )}
+      {telemetryOff}{" "}
+      <a
+        className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
+        href={PRIVACY_POLICY_URL}
+        target="_blank"
+        rel="noreferrer noopener"
+      >
+        <T>Learn more</T>
+      </a>
     </p>
   );
 }
@@ -580,7 +562,7 @@ function AgentsSection({
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const [terminalSession, setTerminalSession] = useState<AgentTerminalSession | null>(null);
   const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
-  const [addingProvider, setAddingProvider] = useState(false);
+  const [addingProvider, setAddingProvider] = useState<"agent" | "api" | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the environment to refresh its provider list when the environment changes
   useEffect(() => {
@@ -863,6 +845,24 @@ function AgentsSection({
               {note}
             </p>
           ))}
+          {canManageProviders && apiAccountsAllowed(managedPolicy) ? (
+            <div className="flex min-h-10 items-center gap-3">
+              <RowIcon>
+                <KeyRoundIcon className="size-4" />
+              </RowIcon>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm text-foreground">
+                  <T>Use an API key</T>
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  <T>Pay a provider such as OpenRouter, Anthropic or OpenAI for what you use.</T>
+                </span>
+              </span>
+              <Button size="xs" variant="outline" onClick={() => setAddingProvider("api")}>
+                <T>Add a key</T>
+              </Button>
+            </div>
+          ) : null}
           <Collapsible open={showMore} onOpenChange={setMoreOpen}>
             <CollapsibleTrigger className="group flex min-h-10 w-full items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
               <RowIcon>
@@ -903,7 +903,7 @@ function AgentsSection({
                     size="xs"
                     variant="outline"
                     disabled={!canManageProviders}
-                    onClick={() => setAddingProvider(true)}
+                    onClick={() => setAddingProvider("agent")}
                   >
                     <T>Browse</T>
                   </Button>
@@ -934,13 +934,17 @@ function AgentsSection({
               onClose={() => setSignInId(null)}
             />
           ) : null}
-          {addingProvider ? (
+          {addingProvider !== null ? (
             <AddProviderInstanceDialog
               open
               environmentId={environmentId}
               environmentLabel={label}
-              showMoreProviders
-              onOpenChange={setAddingProvider}
+              showMoreProviders={addingProvider === "agent"}
+              showApiProviders={addingProvider === "api"}
+              onOpenChange={(open) => {
+                if (!open) setAddingProvider(null);
+              }}
+              onApiAccountAdded={() => void refreshProviders({ environmentId, input: {} })}
               offerChatGptAccount={false}
               onCreated={(_instanceId, driver) => {
                 void refreshProviders({ environmentId, input: {} });
@@ -971,6 +975,7 @@ function AgentLogoStack({
           key={provider.instanceId}
           driverKind={provider.driver}
           displayName={agentName(provider)}
+          apiProviderId={provider.apiProvider?.id}
           iconClassName="size-3.5"
         />
       ))}

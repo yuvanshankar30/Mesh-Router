@@ -4,14 +4,25 @@ import WebKit
 
 @MainActor
 final class WebController: NSObject {
-    let gate: Origin
+    /// What the window shows: the site, or this Mac's own server.
+    private(set) var gate: Origin
+    private(set) var isSite = true
     let webView: WKWebView
 
     /// A page of the gate finished loading, or the gate refused one.
     var onPageLoaded: () -> Void = {}
     /// The page cannot be loaded.
     var onLoadFailed: () -> Void = {}
-    var openExternal: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// The person pressed "Restart now" in the page.
+    var onRestart: () -> Void = {}
+    /// The site answered with its sign-in page.
+    var onSignedOut: () -> Void = {}
+    /// This Mac's page has to be opened again, which starts with checking who is listening.
+    var onLocalReload: () -> Void = {}
+    /// False when no app opens it.
+    var openExternal: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    /// Says something went wrong. Nil shows an alert.
+    var tell: ((String) -> Void)?
     /// Where to save a download of this name. Nil asks with a save panel.
     var chooseDestination: ((String) -> URL?)?
 
@@ -39,14 +50,55 @@ final class WebController: NSObject {
         super.init()
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        configuration.userContentController.add(self, name: Self.restartMessage)
         webView.allowsMagnification = false
         #if DEBUG
         webView.isInspectable = true
         #endif
     }
 
-    func loadApp() {
-        webView.load(URLRequest(url: gate.url("/")))
+    func point(at origin: Origin, isSite: Bool) {
+        popups.removeAll()
+        gate = origin
+        self.isSite = isSite
+    }
+
+    /// Opens the app, on the page it was on if that is one of the gate's own.
+    func loadApp(at page: URL? = nil) {
+        webView.load(URLRequest(url: page.flatMap(ownPage) ?? gate.url("/")))
+    }
+
+    /// A pairing link holds a token, so it is never a page to come back to.
+    private func ownPage(_ url: URL) -> URL? {
+        let path = url.path()
+        return Origin(url: url) == gate && !path.hasPrefix("/env/") && !path.hasPrefix("/signin/")
+            && path != "/pair" ? url : nil
+    }
+
+    var page: URL? { webView.url.flatMap(ownPage) }
+
+    // MARK: Restarting (apps/web/src/lib/siteUpdate.ts is the page's side)
+
+    private static let restartMessage = "meshrouterRestart"
+
+    /// Asks the page to save, and whether a restart would lose or interrupt anything. A page from
+    /// before this question cannot tell, so the answer is no.
+    func canRestart() async -> Bool {
+        guard downloads.isEmpty, webView.microphoneCaptureState == .none else { return false }
+        let answer = try? await webView.callAsyncJavaScript(
+            "return window.meshrouterMac?.ready() === true", contentWorld: .page)
+        return answer as? Bool == true
+    }
+
+    /// Saves the page's work for a restart the person asked for. False while an edited file is unsaved.
+    func save() async -> Bool {
+        let answer = try? await webView.callAsyncJavaScript(
+            "return window.meshrouterMac?.save() !== false", contentWorld: .page)
+        return answer as? Bool != false
+    }
+
+    func offerRestart() {
+        webView.evaluateJavaScript("window.meshrouterMac?.offerRestart(); null") { _, _ in }
     }
 
     /// Stops the signed-out page and its sockets.
@@ -56,12 +108,33 @@ final class WebController: NSObject {
     }
 
     func reload() {
+        guard isSite else { return onLocalReload() }
         // A file from a computer opened in the window has no way back, so reload the app instead.
-        if let url = webView.url, Origin(url: url) == gate, !url.path().hasPrefix("/env/") {
+        if page != nil {
             webView.reload()
         } else {
             loadApp()
         }
+    }
+
+    private func openOutside(_ url: URL) {
+        if !openExternal(url) { say("No app on this Mac opens that link.") }
+    }
+
+    private func say(_ message: String) {
+        if let tell { return tell(message) }
+        let alert = NSAlert()
+        alert.messageText = message
+        if let window = webView.window { alert.beginSheetModal(for: window) } else { alert.runModal() }
+    }
+
+    /// Whether the gate's own page asked, not a page framed in it. Only for app links: a load the
+    /// app itself starts has no source frame.
+    private func isAppLink(_ url: URL, from action: WKNavigationAction) -> Bool {
+        guard appLinkSchemes.contains(url.scheme?.lowercased() ?? "") else { return false }
+        let source = action.sourceFrame.securityOrigin
+        return action.sourceFrame.isMainFrame
+            && Origin(scheme: source.protocol, host: source.host, port: source.port) == gate
     }
 
     private func discard(_ popup: WKWebView) {
@@ -82,7 +155,8 @@ extension WebController: WKNavigationDelegate {
             url: url, gate: gate,
             isMainFrame: action.targetFrame?.isMainFrame ?? false,
             newWindow: action.targetFrame == nil,
-            wantsDownload: action.shouldPerformDownload)
+            wantsDownload: action.shouldPerformDownload,
+            fromGatePage: isAppLink(url, from: action), isSite: isSite)
         let isPopup = webView !== self.webView
         switch decision {
         case .allow:
@@ -96,7 +170,7 @@ extension WebController: WKNavigationDelegate {
         case .download:
             return (.download, preferences)
         case .openExternal:
-            openExternal(url)
+            openOutside(url)
             if isPopup { discard(webView) }
             return (.cancel, preferences)
         case .refuse:
@@ -108,10 +182,21 @@ extension WebController: WKNavigationDelegate {
         _ webView: WKWebView, decidePolicyFor response: WKNavigationResponse
     ) async -> WKNavigationResponsePolicy {
         let http = response.response as? HTTPURLResponse
+        // The gate marks its sign-in page, so it is stopped before anything is drawn.
+        if isSite, response.isForMainFrame, let http, let url = http.url, Origin(url: url) == gate,
+           http.value(forHTTPHeaderField: "x-meshrouter-signin") == "1" {
+            if webView === self.webView { onSignedOut() }
+            return .cancel
+        }
         let disposition = http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased()
         if disposition?.hasPrefix("attachment") == true { return .download }
-        if response.isForMainFrame, let status = http?.statusCode, status >= 500 {
-            onLoadFailed()
+        if response.isForMainFrame, let http, http.statusCode >= 500 {
+            // A computer that is off is not the gate being out of reach, so the app stays.
+            if http.url?.path().hasPrefix("/env/") == true {
+                say(problem(with: http, otherwise: "That page didn't load.") ?? "")
+            } else {
+                onLoadFailed()
+            }
             return .cancel
         }
         return response.canShowMIMEType ? .allow : .download
@@ -138,7 +223,7 @@ extension WebController: WKNavigationDelegate {
         guard webView === self.webView else { return discard(webView) }
         // A page that keeps dying must not reload forever.
         crashes = crashes.filter { $0.timeIntervalSinceNow > -60 } + [Date()]
-        if crashes.count > 3 { onLoadFailed() } else { loadApp() }
+        if crashes.count > 3 { onLoadFailed() } else if isSite { loadApp() } else { onLocalReload() }
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -147,6 +232,15 @@ extension WebController: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
         download.delegate = self
+    }
+}
+
+extension WebController: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let frame = message.frameInfo.securityOrigin
+        guard message.webView === webView, message.frameInfo.isMainFrame,
+              Origin(scheme: frame.protocol, host: frame.host, port: frame.port) == gate else { return }
+        onRestart()
     }
 }
 
@@ -169,8 +263,10 @@ extension WebController: WKUIDelegate {
         }
         guard let url else { return nil }
         let isWeb = url.scheme == "http" || url.scheme == "https"
-        if isWeb, Origin(url: url) != gate {
-            openExternal(url)
+        if isWeb ? Origin(url: url) != gate : isAppLink(url, from: action) {
+            openOutside(url)
+        } else if isWeb, isSite, isSignInPage(url) {
+            openOutside(url)
         } else if isWeb {
             openOnGate(url)
         } else if url.scheme == "blob" {
@@ -205,7 +301,7 @@ extension WebController: WKUIDelegate {
             frameOrigin: Origin(
                 scheme: frame.securityOrigin.protocol, host: frame.securityOrigin.host,
                 port: frame.securityOrigin.port),
-            microphoneOnly: type == .microphone, gate: gate)
+            microphoneOnly: type == .microphone, gate: gate, isSite: isSite)
         return allowed ? .grant : .deny
     }
 
@@ -249,8 +345,9 @@ extension WebController: WKUIDelegate {
     ) async -> NSApplication.ModalResponse {
         let alert = NSAlert()
         // Name whoever else is asking, so a framed page cannot pose as the app.
-        let host = frame.securityOrigin.host
-        alert.messageText = host == gate.host ? "MeshRouter" : "A page inside MeshRouter says"
+        let origin = frame.securityOrigin
+        alert.messageText = dialogTitle(
+            from: Origin(scheme: origin.protocol, host: origin.host, port: origin.port), gate: gate)
         alert.informativeText = message
         alert.accessoryView = accessory
         buttons.forEach { alert.addButton(withTitle: $0) }
@@ -271,6 +368,10 @@ extension WebController: WKDownloadDelegate {
     func download(
         _ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String
     ) async -> URL? {
+        if let problem = problem(with: response, otherwise: Self.downloadFailed) {
+            say(problem)
+            return nil
+        }
         let chosen = if let chooseDestination {
             chooseDestination(suggestedFilename)
         } else {
@@ -302,17 +403,13 @@ extension WebController: WKDownloadDelegate {
             DistributedNotificationCenter.default().post(
                 name: Notification.Name("com.apple.DownloadFileFinished"), object: files.destination.path())
         } catch {
-            downloadFailed()
+            say(Self.downloadFailed)
         }
     }
 
     func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
-        if downloads.removeValue(forKey: ObjectIdentifier(download)) != nil { downloadFailed() }
+        if downloads.removeValue(forKey: ObjectIdentifier(download)) != nil { say(Self.downloadFailed) }
     }
 
-    private func downloadFailed() {
-        let alert = NSAlert()
-        alert.messageText = "The download failed."
-        if let window = webView.window { alert.beginSheetModal(for: window) } else { alert.runModal() }
-    }
+    private static let downloadFailed = "The download failed."
 }

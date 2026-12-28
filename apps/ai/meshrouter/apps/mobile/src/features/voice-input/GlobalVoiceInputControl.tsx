@@ -91,6 +91,7 @@ function EdgeDictationPill() {
           accessibilityLabel={isError ? gt`Dismiss voice input error` : gt`Cancel dictation`}
           accessibilityRole="button"
           className="size-[30px] items-center justify-center active:opacity-70"
+          hitSlop={7}
           onPress={voice.cancel}
         >
           <SymbolView
@@ -108,11 +109,16 @@ function EdgeDictationPill() {
               className="min-w-0 flex-1 justify-center self-stretch active:opacity-70"
               onPress={() => voice.session.openDraft()}
             >
-              <Text className="text-xs text-danger-foreground" numberOfLines={1}>
+              <Text
+                className="text-xs text-danger-foreground"
+                // The pill keeps its height, so large text shrinks to fit instead of cutting off.
+                adjustsFontSizeToFit
+                numberOfLines={2}
+              >
                 {presentation.statusLabel}
               </Text>
             </Pressable>
-            {voice.canRetry || openSettings ? (
+            {(voice.canRetry && voice.state.errorAction === "retry") || openSettings ? (
               <Pressable
                 accessibilityLabel={
                   openSettings
@@ -123,6 +129,7 @@ function EdgeDictationPill() {
                 }
                 accessibilityRole="button"
                 className="size-[30px] items-center justify-center active:opacity-70"
+                hitSlop={7}
                 onPress={() => {
                   if (!openSettings) {
                     void voice.session.retry();
@@ -153,12 +160,16 @@ function EdgeDictationPill() {
                 accessibilityLabel={gt`Stop voice input`}
                 accessibilityRole="button"
                 className="size-[30px] items-center justify-center active:opacity-70"
+                hitSlop={7}
                 onPress={voice.stop}
               >
                 <SymbolView name="stop.fill" size={14} tintColorClassName="accent-icon" />
               </Pressable>
             ) : (
               <View
+                accessible
+                accessibilityRole="progressbar"
+                accessibilityState={{ busy: true }}
                 accessibilityLabel={presentation.statusLabel ?? undefined}
                 className="size-[30px] items-center justify-center"
               >

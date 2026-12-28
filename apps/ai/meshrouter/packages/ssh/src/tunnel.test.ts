@@ -136,44 +136,131 @@ describe("ssh tunnel scripts", () => {
     );
   });
 
-  it("names a mirror without its credentials when its download fails", () => {
+  it.each([false, true])(
+    "checks mirror failures and upstream redirects (redirect: %s)",
+    (redirect) => {
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
+      try {
+        const bin = NodePath.join(root, "bin");
+        NodeFS.mkdirSync(bin);
+        NodeFS.mkdirSync(NodePath.join(root, "home"));
+        NodeFS.writeFileSync(
+          NodePath.join(bin, "uname"),
+          `#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n`,
+          { mode: 0o755 },
+        );
+        NodeFS.writeFileSync(
+          NodePath.join(bin, "curl"),
+          redirect ? "#!/bin/sh\necho https://releases.t3.codes/file\n" : "#!/bin/sh\nexit 22\n",
+          { mode: 0o755 },
+        );
+        const runner = NodePath.join(root, "run-t3.sh");
+        NodeFS.writeFileSync(
+          runner,
+          SshTunnel.buildRemoteT3RunnerScript({
+            ...ARCHIVE,
+            releaseBaseUrl: "https://mirror-user:mirror-secret@mirror.example/t3",
+          }),
+        );
+        const result = NodeChildProcess.spawnSync("sh", [runner, "--version"], {
+          encoding: "utf8",
+          env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
+        });
+        assert.notEqual(result.status, 0);
+        assert.include(result.stderr, redirect ? "Download refused" : "mirror.example/t3");
+        assert.notInclude(result.stderr, "mirror-secret");
+      } finally {
+        NodeFS.rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.each([
+    undefined,
+    "https://github.com/pingdotgg/t3code/releases/download",
+    "https://Releases.T3.Codes/download",
+  ])("does not download from a missing or upstream release address %s", (releaseBaseUrl) => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
     try {
       const bin = NodePath.join(root, "bin");
       NodeFS.mkdirSync(bin);
       NodeFS.mkdirSync(NodePath.join(root, "home"));
-      NodeFS.writeFileSync(
-        NodePath.join(bin, "uname"),
-        `#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n`,
-        { mode: 0o755 },
-      );
-      NodeFS.writeFileSync(NodePath.join(bin, "curl"), "#!/bin/sh\nexit 22\n", { mode: 0o755 });
+      // Any download attempt would leave this marker behind.
+      const fetched = NodePath.join(root, "fetched");
+      for (const tool of ["curl", "wget"]) {
+        NodeFS.writeFileSync(NodePath.join(bin, tool), `#!/bin/sh\n: > '${fetched}'\nexit 1\n`, {
+          mode: 0o755,
+        });
+      }
       const runner = NodePath.join(root, "run-t3.sh");
       NodeFS.writeFileSync(
         runner,
-        SshTunnel.buildRemoteT3RunnerScript({
-          ...ARCHIVE,
-          releaseBaseUrl: "https://mirror-user:mirror-secret@mirror.example/t3",
-        }),
+        SshTunnel.buildRemoteT3RunnerScript(
+          releaseBaseUrl === undefined ? ARCHIVE : { ...ARCHIVE, releaseBaseUrl },
+        ),
       );
       const result = NodeChildProcess.spawnSync("sh", [runner, "--version"], {
         encoding: "utf8",
         env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
       });
       assert.notEqual(result.status, 0);
-      assert.include(result.stderr, "mirror.example/t3");
-      assert.notInclude(result.stderr, "mirror-secret");
+      assert.include(
+        result.stderr,
+        releaseBaseUrl ? "Nothing was downloaded" : "MeshRouter has no downloads yet",
+      );
+      assert.isFalse(NodeFS.existsSync(fetched));
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("accepts a configured source launcher running the real MeshRouter entry", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-ssh-source-"));
+    try {
+      const home = NodePath.join(root, ".t3");
+      NodeFS.mkdirSync(home);
+      const launcher = NodePath.join(root, "source launcher");
+      const entry = new URL("../../../apps/server/src/bin.ts", import.meta.url);
+      const { version } = JSON.parse(
+        NodeFS.readFileSync(new URL("../package.json", entry), "utf8"),
+      ) as { readonly version: string };
+      NodeFS.writeFileSync(
+        launcher,
+        '#!/bin/sh\nif [ "$1" = --version ]; then exec "$TEST_NODE" "$TEST_ENTRY" "$@"; fi\nprintf "%s\\n" "$*"\n',
+        {
+          mode: 0o755,
+        },
+      );
+      NodeFS.writeFileSync(NodePath.join(home, "ssh-executable"), launcher + "\n");
+      const result = NodeChildProcess.spawnSync(
+        "sh",
+        ["-c", SshTunnel.buildRemoteT3RunnerScript({ archiveVersion: version }), "runner", "serve"],
+        {
+          encoding: "utf8",
+          timeout: 25_000,
+          env: {
+            ...process.env,
+            HOME: root,
+            TEST_NODE: process.execPath,
+            TEST_ENTRY: decodeURIComponent(entry.pathname),
+          },
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout.trim(), "serve");
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
   });
 
   it.each([
-    { installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
-    { installed: "9.9.9", status: 0, reuses: false },
+    { product: "MeshRouter", native: true, installed: ARCHIVE.archiveVersion, reuses: true },
+    { product: "MeshRouter", native: true, installed: "9.9.9", reuses: false },
+    { product: "t3", native: true, installed: ARCHIVE.archiveVersion, reuses: false },
+    { product: "t3", native: false, installed: ARCHIVE.archiveVersion, reuses: false },
   ])(
-    "reuses a host t3 only at exactly the requested version: installed $installed, status $status",
-    ({ installed, status, reuses }) => {
+    "reuses an installed $product binary only when it identifies as MeshRouter at the requested version ($installed, native: $native)",
+    ({ product, native, installed, reuses }) => {
       const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
       try {
         const bin = NodePath.join(root, "bin");
@@ -185,9 +272,15 @@ describe("ssh tunnel scripts", () => {
           `#!/bin/sh\ncase "$1" in -s) echo Darwin ;; -m) echo x86_64 ;; esac\n`,
           { mode: 0o755 },
         );
+        const probed = NodePath.join(root, "probed");
+        if (native) {
+          NodeFS.writeFileSync(NodePath.join(bin, "od"), "#!/bin/sh\necho '7f 45 4c 46'\n", {
+            mode: 0o755,
+          });
+        }
         NodeFS.writeFileSync(
           NodePath.join(bin, "t3"),
-          `#!/bin/sh\ncase "$1" in --version) echo "t3 v${installed}"; exit ${status} ;; *) echo "host t3 $*" ;; esac\n`,
+          `#!/bin/sh\ncase "$1" in --version) : > "$HOME/../probed"; echo "${product} v${installed}"; exit 0 ;; *) echo "host t3 $*" ;; esac\n`,
           { mode: 0o755 },
         );
         const runner = NodePath.join(root, "run-t3.sh");
@@ -196,12 +289,13 @@ describe("ssh tunnel scripts", () => {
           encoding: "utf8",
           env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
         });
+        assert.equal(NodeFS.existsSync(probed), native);
         if (reuses) {
           assert.equal(result.status, 0);
           assert.equal(result.stdout, "host t3 serve\n");
         } else {
           assert.notEqual(result.status, 0);
-          assert.include(result.stderr, "has no t3 release archive.");
+          assert.include(result.stderr, "MeshRouter has no downloads yet");
         }
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });
@@ -1337,7 +1431,7 @@ const canBind = (port) =>
     server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
   });
 (async () => {
-  if (args[0] === "--version") return console.log(version);
+  if (args[0] === "--version") return console.log("MeshRouter v" + version);
   if (args[0] === "serve") {
     const server = http.createServer((_request, response) => response.end("ok"));
     server.listen(Number(flag("--port")), "127.0.0.1", () => {

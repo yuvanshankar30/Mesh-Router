@@ -11,10 +11,16 @@ struct PromptView: View {
     }
 
     @Environment(Model.self) private var model
+    @Environment(Dictation.self) private var dictation
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var recorder = Recorder()
     @State private var step = Step.starting
     @State private var text = ""
+    @State private var notice: String?
+    /// Why the recording stopped before Done.
+    @State private var cut: String?
     @State private var problem: String?
+    @State private var takingLong = false
     @State private var id = UUID()
     @State private var work: Task<Void, Never>?
 
@@ -22,17 +28,45 @@ struct PromptView: View {
         // A stack, not a Group: a Group would report every change of step as leaving the screen.
         ZStack {
             switch step {
-            case .starting, .listening: listening
-            case .hearing: ProgressView("Writing it down…")
+            case .starting, .listening:
+                // Scrolls only when large text no longer fits the screen.
+                ViewThatFits(in: .vertical) {
+                    listening
+                    ScrollView { listening }
+                }
+            case .hearing: hearing
             case .checking, .sending: checking
             }
         }
-        .onChange(of: text) { id = UUID() }
-        .onAppear { if work == nil { listen() } }
+        .onChange(of: recorder.ended) {
+            if recorder.ended != nil, step == .listening { hear() }
+        }
+        .onChange(of: text) {
+            id = UUID()
+            problem = nil
+        }
+        .onAppear {
+            model.promptOpened()
+            if work == nil {
+                listen()
+            }
+        }
         .onDisappear {
             work?.cancel()
-            recorder.discard()
+            // Only the microphone: the Watch's text input may also count as leaving, and the sound must
+            // survive it. The screens that show the prompt delete it when it is really closed.
+            recorder.stop()
         }
+    }
+
+    /// "Listening · Formal", or just "Listening" without a key.
+    private var listeningLine: String {
+        dictation.toneName.map { "Listening · \($0)" } ?? "Listening"
+    }
+
+    /// What VoiceOver reads for the line: "Listening, tone Formal".
+    private var spokenListeningLine: String {
+        dictation.toneName.map { "Listening, tone \($0)" } ?? "Listening"
     }
 
     private var listening: some View {
@@ -43,9 +77,11 @@ struct PromptView: View {
                 }
             }
             .frame(height: 44)
-            .animation(.linear(duration: 0.08), value: recorder.levels)
+            .animation(reduceMotion ? nil : .linear(duration: 0.08), value: recorder.levels)
             .accessibilityHidden(true)
-            Text(step == .listening ? "Listening" : " ").font(.footnote).foregroundStyle(.secondary)
+            Text(step == .listening ? listeningLine : " ").font(.footnote).foregroundStyle(.secondary)
+                .accessibilityHidden(step != .listening)
+                .accessibilityLabel(step == .listening ? spokenListeningLine : "")
             Button { hear() } label: {
                 Image(systemName: "stop.fill").font(.title3).frame(width: 52, height: 52)
             }
@@ -53,6 +89,21 @@ struct PromptView: View {
             .background(.red, in: .circle)
             .disabled(step != .listening)
             .accessibilityLabel("Done")
+            .accessibilityHint("Stops listening and writes it down")
+        }
+    }
+
+    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private var hearing: some View {
+        VStack(spacing: 8) {
+            ProgressView("Writing it down…")
+            if let cut {
+                Text(cut).font(.footnote).foregroundStyle(.secondary)
+            }
+            if takingLong {
+                Text("Taking longer than usual").font(.footnote).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -65,17 +116,29 @@ struct PromptView: View {
                 } else {
                     Text(text).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
+                // Right under the text, so the person sees why clean-up didn't touch it.
+                if let cut {
+                    Text(cut).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
+                }
+                if let notice {
+                    Text(notice).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
+                }
                 if let problem {
                     Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
-                Button { submit() } label: {
-                    if step == .sending { ProgressView() } else { Label("Send", systemImage: "arrow.up") }
+                let buttons = PromptButton.under(canRetry: dictation.canRetry, isEmpty: isEmpty)
+                ForEach(buttons, id: \.self) { kind in
+                    if kind == buttons.first {
+                        button(kind)
+                            .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
+                            // The system hardly dims a white button.
+                            .opacity(kind == .send && isEmpty ? 0.4 : 1)
+                    } else {
+                        button(kind)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
-                .disabled(step == .sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Speak again", systemImage: "mic.fill") { listen() }.disabled(step == .sending)
                 if !text.isEmpty {
                     TextField("Edit", text: $text).disabled(step == .sending)
                 }
@@ -83,9 +146,38 @@ struct PromptView: View {
         }
     }
 
+    private func button(_ kind: PromptButton) -> some View {
+        Button {
+            switch kind {
+            case .send: submit()
+            case .tryAgain, .writeAgain: write(adding: true)
+            case .speakAgain: listen()
+            }
+        } label: {
+            switch kind {
+            case .send:
+                if step == .sending { ProgressView().accessibilityLabel("Sending") } else { Label("Send", systemImage: "arrow.up") }
+            case .tryAgain: Label("Try again", systemImage: "arrow.clockwise")
+            case .writeAgain: Label("Write down again", systemImage: "arrow.clockwise")
+            case .speakAgain: Label("Speak again", systemImage: "mic.fill")
+            }
+        }
+        .disabled(step == .sending || (kind == .send && isEmpty))
+    }
+
+    private func discard() {
+        recorder.discard()
+        dictation.discard()
+    }
+
     private func listen() {
+        discard()
+        cut = nil
         problem = nil
+        notice = nil
+        takingLong = false
         step = .starting
+        dictation.warm()
         work = Task {
             do {
                 try await recorder.start()
@@ -101,21 +193,42 @@ struct PromptView: View {
     }
 
     private func hear() {
-        guard let recording = recorder.finish() else { return }
+        guard recorder.finish() != nil else { return }
+        cut = recorder.ended?.notice
         WKInterfaceDevice.current().play(.stop)
+        write(adding: false)
+    }
+
+    /// Also Try again, with the same sound.
+    private func write(adding: Bool) {
+        problem = nil
+        notice = nil
         step = .hearing
+        takingLong = false
+        let slow = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled, step == .hearing { takingLong = true }
+        }
         work = Task {
-            defer { recorder.discard() }
+            defer { slow.cancel() }
             do {
-                let heard = try await Gate.shared.transcribe(recording)
-                if heard.isEmpty { return show("Didn't hear anything.") }
-                text = heard
+                let heard = try await dictation.transcribe(dictation.recording)
+                if heard.text.isEmpty { return show("Didn’t hear anything.") }
+                text = adding ? Dictation.adding(heard.text, to: text) : heard.text
                 id = UUID()
+                notice = heard.notice
+                dictation.textShown()
                 show(nil)
             } catch {
-                show(model.explain(error))
+                show(explain(error))
             }
         }
+    }
+
+    /// `Model` always sees the error, as it signs in again when the session ended.
+    private func explain(_ error: Error) -> String? {
+        let usual = model.explain(error)
+        return Dictation.words(for: error) ?? usual
     }
 
     private func submit() {
@@ -130,7 +243,7 @@ struct PromptView: View {
                 WKInterfaceDevice.current().play(.failure)
                 // The computer said no to this one, and would say the same to its repeat.
                 if error as? GateError == .refused("computer_refused") { id = UUID() }
-                show(model.explain(error))
+                show(explain(error))
             }
         }
     }
@@ -138,5 +251,7 @@ struct PromptView: View {
     private func show(_ message: String?) {
         problem = message
         step = .checking
+        // VoiceOver hears what came of it: the problem, or the text to check.
+        AccessibilityNotification.Announcement(message ?? text).post()
     }
 }

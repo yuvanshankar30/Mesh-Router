@@ -1753,6 +1753,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          // A phone's sheet is as wide as the screen, so the sidebar button lies over it.
+          props.mode === "sheet" && "max-sm:pl-titlebar-content-left",
         )}
         data-right-panel-tabbar
       >

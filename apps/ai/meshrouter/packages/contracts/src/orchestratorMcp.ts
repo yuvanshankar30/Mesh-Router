@@ -29,6 +29,7 @@ import {
   ScheduledTaskUpsertSchedule,
 } from "./scheduledTask.ts";
 import { ProviderInteractionMode, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
+import { SessionTypeId } from "./sessionType.ts";
 import { PullRequestState } from "./pullRequest.ts";
 import {
   ThreadLinkedPullRequest,
@@ -164,6 +165,11 @@ export const OrchestratorMcpInteractionMode = Schema.Union([
 ]);
 export type OrchestratorMcpInteractionMode = typeof OrchestratorMcpInteractionMode.Type;
 
+export const OrchestratorMcpSessionType = SessionTypeId.annotate({
+  description:
+    "What it works as: plan, implement, research, orchestrate, or a user's file as computer:<file> or project:<file>. Omit for normal. Not inherited, except that a child of a plan thread stays in plan.",
+});
+
 export const OrchestratorMcpTaskRole = Schema.Literals([
   "implementation",
   "research",
@@ -226,6 +232,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
     }),
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
+  sessionType: Schema.optional(OrchestratorMcpSessionType),
 });
 export type OrchestratorMcpDelegateTaskInput = typeof OrchestratorMcpDelegateTaskInput.Type;
 
@@ -363,6 +370,7 @@ export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   target: Schema.optional(OrchestratorMcpTarget),
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
+  sessionType: Schema.optional(OrchestratorMcpSessionType),
 });
 export type OrchestratorMcpCreateThreadRequest = typeof OrchestratorMcpCreateThreadRequest.Type;
 
@@ -1190,7 +1198,7 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
   }),
   placeholder: Schema.optional(TrimmedNonEmptyString),
   delivery: Schema.optional(Schema.Literals(["secretRef", "file"])).annotate({
-    description: "secretRef (default) for a T3 tool; file for a command.",
+    description: "secretRef (default) for a MeshRouter tool; file for a command.",
   }),
   fields: Schema.optional(RequestSecretFields).annotate({
     description:

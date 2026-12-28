@@ -110,6 +110,8 @@ import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitio
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
+import * as ApiProviderCheck from "./apiProviders/ApiProviderCheck.ts";
+import * as ApiBridgeLive from "./apiProviders/bridge/ApiBridgeLive.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
@@ -539,6 +541,7 @@ const layerGitManager = GitManager.layer.pipe(
   Layer.provideMerge(GitVcsDriver.layer),
   Layer.provideMerge(layerSourceControlProviderRegistry),
   Layer.provideMerge(TextGeneration.layer.pipe(Layer.provide(layerSourceControlProviderRegistry))),
+  Layer.provideMerge(ApiProviderCheck.layer),
 );
 
 const layerGit = Layer.empty.pipe(
@@ -917,6 +920,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(ProviderRegistry.layer),
   Layer.provideMerge(
     ProviderInstanceRegistryHydration.layer.pipe(
+      // Loopback only; its own listener, so the gate and relay never forward it.
+      Layer.provide(ApiBridgeLive.layer),
       Layer.provide(SqlitePersistence.layerConfig),
       Layer.provide(layerNativeTelemetry),
     ),

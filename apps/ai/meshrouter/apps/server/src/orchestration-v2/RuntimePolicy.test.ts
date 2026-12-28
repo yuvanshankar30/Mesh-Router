@@ -5,7 +5,7 @@ import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -81,7 +81,28 @@ const providerInstanceFor = (instanceId: ProviderInstanceId) =>
     snapshot: {
       getSnapshot: Effect.succeed({
         supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
-      } as ServerProvider),
+        showInteractionModeToggle: instanceId === providerInstanceId,
+        driver: ProviderDriverKind.make(instanceId),
+        models: [
+          {
+            slug: "test-model",
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "agent",
+                  label: "Agent",
+                  type: "select",
+                  options: [
+                    { id: "build", label: "Build", isDefault: true },
+                    { id: "review", label: "Review" },
+                    { id: "plan", label: "Plan" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      } as unknown as ServerProvider),
     },
   }) as ProviderInstance;
 
@@ -150,6 +171,10 @@ function seededProjectStoreLayer(
   ).pipe(Layer.provide(store), Layer.provideMerge(database), Layer.orDie);
 }
 
+const layerFiles = ServerConfig.layerTest(process.cwd(), { prefix: "runtime-policy-" }).pipe(
+  Layer.provideMerge(NodeServices.layer),
+);
+
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
   options?: {
@@ -173,6 +198,7 @@ const layerWithPolicy = (
       }),
     ),
     Layer.provide(seededProjectStoreLayer(options?.trackedFolders)),
+    Layer.provide(layerFiles),
   );
 
 const layerTest = layerWithPolicy();
@@ -277,6 +303,67 @@ it.effect("leaves a provider instance's own GitHub token in charge of its agents
 );
 
 it.layer(layerTest)("RuntimePolicyV2", (it) => {
+  it.effect("delivers a thread's session type, and Plan natively only where that exists", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const resolve = (
+        instanceId: ProviderInstanceId,
+        thread: Partial<Pick<OrchestrationV2AppThread, "sessionType" | "interactionMode">>,
+        options?: ModelSelection["options"],
+      ) =>
+        policy.resolve({
+          thread: { ...makeThread({ now, worktreePath: null }), ...thread },
+          modelSelection: {
+            instanceId,
+            model: "test-model",
+            ...(options === undefined ? {} : { options }),
+          },
+        });
+
+      assert.isUndefined((yield* resolve(providerInstanceId, {})).sessionType);
+      assert.include(
+        (yield* resolve(providerInstanceId, { sessionType: "research" })).sessionType?.instructions,
+        "Agree on the question",
+      );
+      const plan = { sessionType: "plan", interactionMode: "plan" } as const;
+      const native = yield* resolve(providerInstanceId, plan);
+      assert.equal(native.interactionMode, "plan");
+      assert.equal(native.sessionType?.instructions, "");
+      const written = yield* resolve(grokInstanceId, plan);
+      assert.equal(written.interactionMode, "default");
+      assert.include(written.sessionType?.instructions, "Do not do it");
+      // A helper is in plan mode through its parent, whatever its own type.
+      const held = yield* resolve(grokInstanceId, { interactionMode: "plan" });
+      assert.deepEqual(
+        [held.interactionMode, held.sessionType],
+        [written.interactionMode, written.sessionType],
+      );
+      const heldResearch = yield* resolve(grokInstanceId, { ...plan, sessionType: "research" });
+      assert.equal(heldResearch.interactionMode, "default");
+      assert.include(heldResearch.sessionType?.instructions, "Do not do it");
+      assert.include(heldResearch.sessionType?.instructions, "Agree on the question");
+      // OpenCode 1.x has a plan agent, which must not replace one the user picked.
+      for (const [agent, interactionMode] of [
+        [undefined, "plan"],
+        ["build", "plan"],
+        ["review", "default"],
+      ] as const) {
+        const openCode = yield* resolve(
+          ProviderInstanceId.make("opencode"),
+          plan,
+          agent === undefined ? undefined : [{ id: "agent", value: agent }],
+        );
+        assert.equal(openCode.interactionMode, interactionMode, agent);
+        assert.include(openCode.sessionType?.instructions, "Do not do it");
+      }
+      for (const sessionType of [null, "computer:gone"]) {
+        const normal = yield* resolve(grokInstanceId, { sessionType });
+        assert.deepEqual(normal.sessionType, { name: "Normal", instructions: "" });
+      }
+    }),
+  );
+
   it.effect("runs a mode the provider does not offer in Supervised", () =>
     Effect.gen(function* () {
       const policy = yield* RuntimePolicy.RuntimePolicyV2;

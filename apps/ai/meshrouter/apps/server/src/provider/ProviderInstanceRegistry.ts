@@ -1,3 +1,4 @@
+import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
   ProviderInstanceId,
@@ -31,6 +32,8 @@ import * as Stream from "effect/Stream";
 
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 
+import { asApiAccountSnapshot, serverApiProvider } from "../apiProviders/apiAccountSnapshot.ts";
+import type { PrepareApiAccount } from "../apiProviders/prepareApiAccount.ts";
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -97,10 +100,12 @@ function catalogOnly(a: ProviderInstanceConfig, b: ProviderInstanceConfig): bool
     const { customModels: _models, ...rest } = config as Record<string, unknown>;
     return rest;
   };
-  return (
-    a.usageAccess === b.usageAccess &&
-    runtimeEqual({ ...a, config: omitModels(a.config) }, { ...b, config: omitModels(b.config) })
-  );
+  const omitModelFacts = ({ apiProvider, ...entry }: ProviderInstanceConfig) => {
+    if (apiProvider === undefined) return { ...entry, config: omitModels(entry.config) };
+    const { modelInfo: _modelInfo, ...ref } = apiProvider;
+    return { ...entry, apiProvider: ref, config: omitModels(entry.config) };
+  };
+  return a.usageAccess === b.usageAccess && runtimeEqual(omitModelFacts(a), omitModelFacts(b));
 }
 
 // Drivers stamp the presentation they were created with into every snapshot, so a renamed
@@ -113,7 +118,7 @@ const withLivePresentation = (
   let current = created;
   const restamp = <S extends ServerProvider>(snapshot: S): S => {
     const next: { -readonly [K in keyof S]: S[K] } = {
-      ...snapshot,
+      ...(created.apiProvider ? (asApiAccountSnapshot(snapshot, created) as S) : snapshot),
       investigatesCheckout: instance.investigatesCheckout === true,
     };
     for (const key of ["displayName", "accentColor"] as const) {
@@ -126,8 +131,10 @@ const withLivePresentation = (
     return next;
   };
   const { snapshot, snapshotForCwd } = instance;
+  // An API account has no sign-in of its own.
+  const { auth: _auth, ...withoutSignIn } = instance;
   const wrapped: ProviderInstance = {
-    ...instance,
+    ...(created.apiProvider ? withoutSignIn : instance),
     get displayName() {
       return current.displayName;
     },
@@ -291,6 +298,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   readonly entry: ProviderInstanceConfig;
   readonly deferSecrets: boolean;
   readonly carriedSecrets?: InstanceSecrets | undefined;
+  readonly prepareApiAccount?: PrepareApiAccount | undefined;
 }): Effect.fn.Return<
   | { readonly kind: "live"; readonly live: LiveEntry }
   | {
@@ -311,6 +319,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
     deferSecrets,
     carriedSecrets,
   } = input;
+  const apiProvider = serverApiProvider(entry);
   const blocked = input.blockedReason(entry.driver);
   if (blocked !== undefined) {
     return {
@@ -320,6 +329,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
         instanceId,
         displayName: entry.displayName,
         accentColor: entry.accentColor,
+        apiProvider,
         reason: blocked,
       }),
     };
@@ -333,6 +343,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
         instanceId,
         displayName: entry.displayName ?? PROVIDER_DISPLAY_NAMES[entry.driver],
         accentColor: entry.accentColor,
+        apiProvider,
         reason:
           entry.driver === "grok"
             ? "The legacy Grok Build ACP integration was retired. You can read existing threads and start new work with Grok Build."
@@ -358,6 +369,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
         instanceId,
         displayName: entry.displayName,
         accentColor: entry.accentColor,
+        apiProvider,
         reason: `Invalid config for instance '${rawInstanceId}': ${detail}`,
       }),
     };
@@ -373,6 +385,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
         instanceId,
         displayName: entry.displayName,
         accentColor: entry.accentColor,
+        apiProvider,
         reason: "Reading secrets…",
       }),
     };
@@ -396,6 +409,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
         instanceId,
         displayName: entry.displayName,
         accentColor: entry.accentColor,
+        apiProvider,
         reason: `Could not read ${unreadable.join(", ")} from its secret provider. Unlock it, then refresh.`,
       }),
     };
@@ -403,19 +417,53 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
 
   const childScope = yield* Scope.fork(parentScope);
   let usageAccess = entry.usageAccess === "allowed";
+  let setApiAccountName: ((entry: ProviderInstanceConfig) => void) | undefined;
+
+  let environment = secrets.environment;
+  let driverConfig =
+    secrets.config.length === 0 ? typedConfig : withSettingsSecrets(typedConfig, secrets.config);
+  if (entry.apiProvider) {
+    // The key never reaches a driver, also for a turned-off account.
+    environment = environment.filter((variable) => variable.name !== API_ACCOUNT_KEY_VARIABLE);
+    if (enabled) {
+      const prepared = yield* (
+        input.prepareApiAccount?.({
+          instanceId,
+          entry,
+          environment: secrets.environment,
+          config: driverConfig,
+        }) ?? Effect.fail({ detail: "This server can't run API providers." })
+      ).pipe(Effect.provideService(Scope.Scope, childScope), Effect.result);
+      if (prepared._tag === "Failure") {
+        yield* Scope.close(childScope, Exit.void).pipe(Effect.ignore);
+        return {
+          kind: "unavailable" as const,
+          secrets,
+          snapshot: yield* buildUnavailableProviderSnapshot({
+            driverKind: entry.driver,
+            instanceId,
+            displayName: entry.displayName,
+            accentColor: entry.accentColor,
+            apiProvider,
+            reason: prepared.failure.detail,
+          }),
+        };
+      }
+      environment = prepared.success.environment;
+      driverConfig = prepared.success.config as typeof driverConfig;
+      setApiAccountName = prepared.success.setAccountName;
+    }
+  }
 
   const createResult = yield* driver
     .create({
       instanceId,
       displayName: entry.displayName,
       accentColor: entry.accentColor,
-      environment: secrets.environment,
+      environment,
       enabled,
       usageAccess: Effect.sync(() => usageAccess),
-      config:
-        secrets.config.length === 0
-          ? typedConfig
-          : withSettingsSecrets(typedConfig, secrets.config),
+      config: driverConfig,
     })
     .pipe(Effect.provideService(Scope.Scope, childScope), Effect.result);
   if (createResult._tag === "Failure") {
@@ -433,6 +481,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
         instanceId,
         displayName: entry.displayName,
         accentColor: entry.accentColor,
+        apiProvider,
         reason: `Driver '${entry.driver}' failed to create instance: ${createResult.failure.detail}`,
       }),
     };
@@ -487,6 +536,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   );
   const setLiveEntry = (next: ProviderInstanceConfig) => {
     setPresentation(next);
+    if (next.apiProvider) setApiAccountName?.(next);
     usageAccess = next.usageAccess === "allowed";
   };
   return {
@@ -511,6 +561,7 @@ const makeReconcile = <R>(input: {
   readonly driversById: ReadonlyMap<ProviderDriverKind, AnyProviderDriver<R>>;
   readonly blockedReason: BlockedReason;
   readonly parentScope: Scope.Scope;
+  readonly prepareApiAccount?: PrepareApiAccount | undefined;
 }): ((
   configMap: ProviderInstanceConfigMap,
   rebuild?: ReadonlySet<ProviderInstanceId>,
@@ -644,6 +695,7 @@ const makeReconcile = <R>(input: {
           entry,
           deferSecrets,
           carriedSecrets: carried.get(instanceId),
+          prepareApiAccount: input.prepareApiAccount,
         });
         if (result.kind === "live") {
           builtEntries.set(instanceId, result.live);
@@ -713,6 +765,8 @@ export const makeProviderInstanceRegistry = Effect.fn(
   readonly configMap: ProviderInstanceConfigMap;
   /** A reason to show instead of running a driver, such as an administrator's policy. */
   readonly blockedReason?: BlockedReason | undefined;
+  /** Without it, an API account is unavailable. */
+  readonly prepareApiAccount?: PrepareApiAccount | undefined;
 }): Effect.fn.Return<
   {
     readonly registry: ProviderInstanceRegistry["Service"];
@@ -747,6 +801,7 @@ export const makeProviderInstanceRegistry = Effect.fn(
     driversById,
     blockedReason: input.blockedReason ?? (() => undefined),
     parentScope,
+    prepareApiAccount: input.prepareApiAccount,
   });
   const configMapRef = yield* Ref.make(input.configMap);
   const semaphore = yield* Semaphore.make(1);
@@ -924,6 +979,7 @@ export const layer = <R>(input: {
   readonly drivers: ReadonlyArray<AnyProviderDriver<R>>;
   readonly configMap: ProviderInstanceConfigMap;
   readonly blockedReason?: BlockedReason | undefined;
+  readonly prepareApiAccount?: PrepareApiAccount | undefined;
 }): Layer.Layer<
   ProviderInstanceRegistry | ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator,
   never,

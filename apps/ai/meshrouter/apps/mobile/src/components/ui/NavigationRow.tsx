@@ -1,8 +1,9 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { AppText } from "./AppText";
 import { SymbolView } from "./AppSymbol";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
@@ -26,6 +27,7 @@ export function NavigationRow({
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
 }) {
+  const { fontScale } = useWindowDimensions();
   const { themeVariables } = useAppearancePreferences();
   const { smallIconSize } = useAndroidControlSizing();
   return (
@@ -44,14 +46,17 @@ export function NavigationRow({
     >
       {leading ? <View className="size-6 items-center justify-center">{leading}</View> : null}
       <View className="min-w-0 flex-1 gap-1">
-        <AppText className={cn("text-base text-foreground", titleClassName)} numberOfLines={2}>
+        <AppText
+          className={cn("text-base text-foreground", titleClassName)}
+          numberOfLines={lineLimit(2, fontScale)}
+        >
           {title}
         </AppText>
         {subtitle ? (
           <AppText
             className="text-sm text-foreground-muted"
             ellipsizeMode={subtitleEllipsizeMode}
-            numberOfLines={subtitleNumberOfLines ?? 2}
+            numberOfLines={lineLimit(subtitleNumberOfLines ?? 2, fontScale)}
           >
             {subtitle}
           </AppText>

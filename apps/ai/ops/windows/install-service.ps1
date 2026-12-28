@@ -6,7 +6,7 @@ $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 icacls $root /inheritance:r /grant:r "${me}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' 'Administrators:(OI)(CI)F' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not limit the folder permissions' }
 foreach ($path in "$root\node\node.exe", "$root\bin\cloudflared.exe", "$root\app\src\apps\server\dist\bin.mjs") {
-  if (-not (Test-Path $path)) { throw "Missing $path" }
+  if (-not (Test-Path $path)) { throw "Missing $path. Follow Install in apps\ai\ops\windows\README.md first." }
 }
 # This account's command prompt has an AutoRun entry that opens WSL. npm's own launchers start a
 # second prompt, which then waits forever, so this private Node gets launchers that do not.

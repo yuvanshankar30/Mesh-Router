@@ -271,6 +271,17 @@ describe("side chat tab", () => {
   });
 });
 
+it("leaves room for the sidebar button on a phone's sheet tab bar", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 700);
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await using screen = await render(panel(DIFF_SURFACE, undefined, { mode: "sheet" }));
+  const tabbar = screen.container.querySelector("[data-right-panel-tabbar]")!;
+  expect(parseFloat(getComputedStyle(tabbar).paddingLeft)).toBeGreaterThanOrEqual(40);
+});
+
 // regression: #19079
 it("closes the tab even when the pointer moves past the drag threshold", async () => {
   const onCloseSurface = vi.fn();

@@ -1,8 +1,7 @@
 # MeshRouter for Mac
 
-A small app that shows https://meshrouter.example.com in its own window, with Google sign-in in the
-system's sign-in sheet, the microphone for spoken prompts, and the usual Mac menus. Swift, AppKit,
-SwiftUI and WebKit only. Needs macOS 15 or later on Apple silicon.
+A small app that shows MeshRouter in its own window with the usual Mac menus: your website, or the
+server on this Mac. Swift, AppKit, SwiftUI and WebKit only. Needs macOS 15 or later on Apple silicon.
 
 ## Build
 
@@ -22,25 +21,59 @@ MESHROUTER_GATE_URL=http://127.0.0.1:8790 build/MeshRouter.app/Contents/MacOS/Me
 
 ## Install
 
-Drag `build/MeshRouter.app` to Applications. To update, quit it, build again and replace it.
+Drag `build/MeshRouter.app` to Applications.
 
-## First launch
+To update, build again and replace it, open or not. An open app starts the new copy by itself. Move
+the old copy away and the new one in: writing into the open app's own files breaks its signature,
+and macOS may then end it.
 
-1. Open MeshRouter and choose **Continue with Google**. macOS may ask to let MeshRouter use the
-   site to sign in: choose **Continue**.
-2. Sign in with an allowed account. The sheet closes and the app appears.
-3. The first time you dictate, macOS asks for the microphone.
+```sh
+ditto build/MeshRouter.app /Applications/.MeshRouter.new.app
+mv /Applications/MeshRouter.app /Applications/.MeshRouter.old.app
+mv /Applications/.MeshRouter.new.app /Applications/MeshRouter.app
+defaults read com.example.meshrouter.mac runningBuild   # the build that is running
+```
+
+Delete the old copy once the new build runs. An app from before this feature has no `runningBuild`:
+quit it and open the new one.
+
+## What opens
+
+The first that fits, on launch and whenever the website signs the app out:
+
+1. Your website, if it knows this app.
+2. The MeshRouter server running on this Mac. It needs no sign-in and no internet.
+3. **Connect to your website**, if the website answers but does not know this app. On the website,
+   open **Devices**, choose **Connect a device**, copy the code, then choose **Paste code** here.
+
+**View > Show All Computers**, **Show This Mac Only** and **Open Website in Browser** switch by hand.
+A build without a website address opens only this Mac's server.
+
+To get into this Mac's server the app runs the server's own `auth pairing create`. To see and end
+such a session, use the server's `auth session list` and `auth session revoke`.
 
 The app is signed only for this Mac (ad hoc). If it is copied to another Mac, macOS blocks it until
-it is allowed in System Settings > Privacy & Security. After a rebuild, macOS may ask for the
-microphone again.
+it is allowed in System Settings > Privacy & Security.
+
+## Release
+
+`./release.sh` makes a notarized zip that other Macs open, pointed at your own site. It needs a
+paid Apple Developer Program membership. `./release.sh --dry-run` needs none. See
+[the release guide](../../../../../docs/guides/apple-release.md).
 
 ## Behaviour
 
+- Each build has its own number, the time it was made. When the app on disk has another one, the app
+  restarts into it while it is in the background or nobody has used the Mac for a minute, and the
+  page says nothing would be lost. Otherwise the page shows **Restart now**, and the menu has
+  **Restart to Update**. It never starts a copy with a broken signature or another bundle id, and
+  restarts by itself only once per build (`Sources/Updater.swift`).
 - Closing the window leaves the app running. Click the Dock icon to get it back.
-- Links to other sites open in your default browser.
+- Links to other sites open in your default browser. Email and editor links open in their app.
 - The page gets each keyboard shortcut first. The menus get what it leaves.
-- The session cookie is kept only in the web view's store. It ends as it does in a browser.
+- The session cookies are kept only in the web view's store.
+- The website's sign-in pages open in your default browser.
+- The microphone is for the website only.
 - Threads cannot be moved into their own window: there is one window.
-- Sign-in is the phone app's, so the page has no Google (Firebase) user of its own. The web app's
-  saved-sessions sync, which reads Firestore as that user, does not run here.
+- A connected app has no Google (Firebase) user of its own. The web app's saved-sessions sync, which
+  reads Firestore as that user, does not run here. The sidebar says so while a computer is off.

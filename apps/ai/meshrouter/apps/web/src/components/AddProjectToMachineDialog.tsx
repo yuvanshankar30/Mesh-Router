@@ -132,8 +132,11 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
     (protocol === "ssh" ? sshUrl : protocol === "https" ? httpsUrl : null) ?? sourceUrl;
 
   const targetEnvironment = environments.find((env) => env.environmentId === target?.environmentId);
+  const initialDirectory = getAddProjectInitialQuery(
+    targetEnvironment?.serverConfig?.settings.addProjectBaseDirectory,
+  );
   const defaultPath = getCloneDestinationPath(
-    getAddProjectInitialQuery(targetEnvironment?.serverConfig?.settings.addProjectBaseDirectory),
+    initialDirectory,
     getCloneDirectoryPath(
       sourceUrl,
       targetEnvironment?.serverConfig?.settings.ghqCloneLayout === true,
@@ -417,7 +420,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 dir="ltr"
                 value={destinationPath}
                 onChange={(event) => {
-                  setPathOverride(resolvePastedPath(destinationPath, event.target.value));
+                  setPathOverride(
+                    resolvePastedPath(destinationPath, event.target.value, initialDirectory),
+                  );
                   setError(null);
                 }}
                 spellCheck={false}

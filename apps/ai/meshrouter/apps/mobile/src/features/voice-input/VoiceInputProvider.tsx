@@ -28,6 +28,8 @@ import {
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
 } from "@t3tools/client-runtime/voice-input";
+import { dictationStateAtom } from "./dictationState";
+import { reachedDictationLimit } from "./dictationTranscriber";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";
 import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { VoiceInputSession } from "./voiceInputSession";
@@ -50,7 +52,7 @@ import {
 // The native constructor expects platform-flattened options, as built by useAudioRecorder.
 const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
   RecordingPresets.HIGH_QUALITY;
-const VOICE_RECORDING_OPTIONS = {
+const ATTACHMENT_RECORDING_OPTIONS = {
   extension: RecordingPresets.HIGH_QUALITY.extension,
   sampleRate: RecordingPresets.HIGH_QUALITY.sampleRate,
   numberOfChannels: RecordingPresets.HIGH_QUALITY.numberOfChannels,
@@ -58,6 +60,11 @@ const VOICE_RECORDING_OPTIONS = {
   isMeteringEnabled: true,
   ...(Platform.OS === "ios" ? IOS_RECORDING_OPTIONS : ANDROID_RECORDING_OPTIONS),
 };
+// Speech needs no more, and on iPhone the upload is about four times smaller.
+const VOICE_RECORDING_OPTIONS =
+  Platform.OS === "ios"
+    ? { ...ATTACHMENT_RECORDING_OPTIONS, sampleRate: 16_000, numberOfChannels: 1, bitRate: 32_000 }
+    : ATTACHMENT_RECORDING_OPTIONS;
 
 function keepScreenAwake(tag: string): () => void {
   const activation = activateKeepAwakeAsync(tag);
@@ -130,6 +137,8 @@ export const voiceInputAtom = Atom.make((get) => {
   const registry = get.registry;
   // Mounted so the recorder can read known microphones synchronously.
   get.mount(mobilePreferencesAtom);
+  // Likewise the saved key, for the recording limit.
+  get.mount(dictationStateAtom);
   const audioLevels = makeMutable<ReadonlyArray<number>>(
     Array<number>(VOICE_WAVEFORM_SAMPLE_COUNT).fill(0),
   );
@@ -140,14 +149,16 @@ export const voiceInputAtom = Atom.make((get) => {
     void session.controller.appMovedToBackground();
   });
   const recorder = createLazyVoiceRecorder({
-    getDestination: () =>
-      session.getSnapshot().rawAudio || registry.get(voiceRouteAtom) !== null
-        ? "environment"
-        : "local",
-    create: (destination) =>
-      destination === "local"
-        ? createVoiceRecorder(VOICE_RECORDING_OPTIONS)
-        : new AudioModule.AudioRecorder(VOICE_RECORDING_OPTIONS),
+    getDestination: () => {
+      if (session.getSnapshot().rawAudio) return "attachment";
+      return registry.get(voiceRouteAtom) !== null ? "environment" : "local";
+    },
+    create: (destination) => {
+      if (destination === "local") return createVoiceRecorder(VOICE_RECORDING_OPTIONS);
+      return new AudioModule.AudioRecorder(
+        destination === "attachment" ? ATTACHMENT_RECORDING_OPTIONS : VOICE_RECORDING_OPTIONS,
+      );
+    },
     onStatus: (status: RecordingStatus) => {
       session.controller.handleRecorderStatus({
         isFinished: status.isFinished,
@@ -216,9 +227,12 @@ export const voiceInputAtom = Atom.make((get) => {
     deleteRecording: (uri) => new File(uri).delete(),
     sampleRecording: () => {
       const status = recorder.getStatus();
-      return status?.isRecording
-        ? { durationMillis: status.durationMillis, metering: status.metering }
-        : null;
+      if (!status?.isRecording) return null;
+      const { rawAudio } = session.getSnapshot();
+      const key = isGateApp ? registry.get(dictationStateAtom)?.key : undefined;
+      if (reachedDictationLimit(status.durationMillis, rawAudio, key))
+        void session.controller.stop();
+      return { durationMillis: status.durationMillis, metering: status.metering };
     },
     publishAudioLevels: (levels) => audioLevels.set(levels),
     keepAwake: () => keepScreenAwake(`voice-input:${++keepAwakeSequence}`),

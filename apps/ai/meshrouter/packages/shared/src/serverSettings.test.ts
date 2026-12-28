@@ -79,6 +79,23 @@ describe("fallbackTextGenerationModelSelection", () => {
     );
     expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
   });
+  it("writes titles with an API account only when no own account can, on a model it has", () => {
+    const providerInstances = {
+      [ProviderInstanceId.make("api-openrouter")]: {
+        driver: ProviderDriverKind.make("claudeAgent"),
+        apiProvider: { id: "openrouter" },
+        config: { customModels: [{ slug: "z-ai/glm-5.4", name: "GLM 5.4" }] },
+      },
+      [ProviderInstanceId.make("claude_work")]: { driver: ProviderDriverKind.make("claudeAgent") },
+    };
+    const pick = (usable: ReadonlyArray<string>) =>
+      fallbackTextGenerationModelSelection(providerInstances, (id) => usable.includes(id));
+    expect(pick(["api-openrouter", "claude_work"])?.instanceId).toBe("claude_work");
+    expect(pick(["api-openrouter"])).toEqual({
+      instanceId: "api-openrouter",
+      model: "z-ai/glm-5.4",
+    });
+  });
   // Cursor retired Composer 2; its runs now fail with "Composer 2 is retired".
   it("uses Composer 2.5 when only Cursor is enabled", () => {
     expect(

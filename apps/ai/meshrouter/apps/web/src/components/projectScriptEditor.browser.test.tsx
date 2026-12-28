@@ -149,7 +149,7 @@ describe("project action editor delete", () => {
     await nameField.fill("Lint");
     (page.getByRole("button", { name: "Delete", exact: true }).element() as HTMLElement).click();
 
-    await expect.element(page.getByText('Delete action "Test"?')).toBeVisible();
+    await expect.element(page.getByText('Delete script "Test"?')).toBeVisible();
   });
 });
 

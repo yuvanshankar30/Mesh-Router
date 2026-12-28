@@ -597,6 +597,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
           'import * as fs from "node:fs";',
           'import * as readline from "node:readline";',
           'if (process.argv.includes("--version")) { process.stdout.write("claude 2.1.219\\n"); process.exit(0); }',
+          'if (process.argv[2] === "auth") { process.stdout.write(JSON.stringify({ loggedIn: true })); process.exit(0); }',
           `const statePath = ${JSON.stringify(probeStatePath)};`,
           `const logPath = ${JSON.stringify(probeLogPath)};`,
           "const lines = readline.createInterface({ input: process.stdin });",

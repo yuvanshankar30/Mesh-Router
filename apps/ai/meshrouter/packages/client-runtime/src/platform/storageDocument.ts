@@ -222,7 +222,6 @@ export function setConnectionEnabledInCatalog(
   environmentId: EnvironmentId,
   enabled: boolean,
 ): ConnectionCatalogDocument {
-  const registered = document.targets.some((target) => target.environmentId === environmentId);
   const without = removeCatalogValue(
     document.disabledEnvironmentIds,
     (value) => value,
@@ -230,7 +229,7 @@ export function setConnectionEnabledInCatalog(
   );
   return {
     ...document,
-    disabledEnvironmentIds: registered && !enabled ? [...without, environmentId] : without,
+    disabledEnvironmentIds: enabled ? without : [...without, environmentId],
   };
 }
 

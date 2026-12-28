@@ -42,7 +42,7 @@ function rowTitle(
   if (title) return formatSubagentDisplayTitle(title);
   const prompt = subagent.prompt.trim();
   if (prompt.length === 0) return resolve(msg("Subagent"));
-  return promptTitle(prompt);
+  return formatSubagentDisplayTitle(promptTitle(prompt));
 }
 
 function rowTone(status: OrchestrationV2Subagent["status"]): SubagentRowTone {

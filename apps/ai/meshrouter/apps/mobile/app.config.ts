@@ -1,6 +1,11 @@
 import type { ExpoConfig } from "expo/config";
 
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import {
+  dictationIds,
+  KEYBOARD_CLASS,
+  KEYBOARD_TARGET,
+} from "./src/native/meshrouterDictationNames.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -75,10 +80,26 @@ function resolveAppVariant(value: string | undefined): AppVariant {
   }
 }
 
+// A TestFlight or App Store build uses your own app id, which is not stored in this repo.
+const ownBundleIdentifier =
+  APP_VARIANT === "production" ? repoEnv.MESHROUTER_APP_ID?.trim() : undefined;
+if (ownBundleIdentifier && !IOS_BUNDLE_IDENTIFIER_PATTERN.test(ownBundleIdentifier)) {
+  throw new Error("MESHROUTER_APP_ID must be a reverse-DNS identifier.");
+}
+
+// App Store Connect takes a build only if its number is higher than the last one. The app, its
+// extensions and the watch app all read this one.
+const iosBuildNumber = repoEnv.MESHROUTER_BUILD_NUMBER?.trim() || "1";
+if (!/^\d+(\.\d+){0,2}$/.test(iosBuildNumber)) {
+  throw new Error("MESHROUTER_BUILD_NUMBER must be a number such as 42 or 1.2.3.");
+}
+
 const variant = VARIANT_CONFIG[APP_VARIANT];
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
-  : variant.iosBundleIdentifier;
+  : (ownBundleIdentifier ?? variant.iosBundleIdentifier);
+
+const dictation = dictationIds(iosBundleIdentifier);
 
 const dmSansFonts = {
   regular: "@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf",
@@ -173,7 +194,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   "expo-sharing",
   {
     ios: {
-      // Personal Teams cannot sign App Groups or extension targets; keep local builds usable.
+      // The share extension stays off in personal-team builds; the keyboard and its app group stay.
       enabled: !isIosPersonalTeamBuild,
       extensionBundleIdentifier: `${iosBundleIdentifier}.sharing`,
       appGroupId: `group.${iosBundleIdentifier}`,
@@ -220,6 +241,22 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
+    buildNumber: iosBuildNumber,
+    // The app target's own required-reason APIs. CocoaPods adds what the libraries declare, and
+    // plugins/withExtensionPrivacyManifests.cjs covers the extensions.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+          NSPrivacyAccessedAPITypeReasons: ["CA92.1", "1C8F.1"],
+        },
+        {
+          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryFileTimestamp",
+          NSPrivacyAccessedAPITypeReasons: ["C617.1"],
+        },
+      ],
+    },
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
@@ -278,7 +315,18 @@ const config: ExpoConfig = {
   plugins: [
     // Mods run in reverse order, so this is first to strip what expo-notifications and others add.
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
+    "./plugins/withExtensionPrivacyManifests.cjs",
     "./plugins/withWatchApp.cjs",
+    // After the privacy manifests, so that the keyboard exists when they are added.
+    [
+      "./plugins/withDictationKeyboard.cjs",
+      {
+        target: KEYBOARD_TARGET,
+        principalClass: KEYBOARD_CLASS,
+        bundleIdentifier: dictation.keyboard,
+        appGroup: dictation.appGroup,
+      },
+    ],
     "expo-asset",
     [
       "expo-font",
@@ -362,7 +410,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow MeshRouter to use your camera to capture photos and videos to attach.",
+          "Allow MeshRouter to use your camera to scan the code from your website, and to capture photos and videos to attach.",
         microphonePermission,
         barcodeScannerEnabled: true,
         recordAudioAndroid: true,
@@ -371,7 +419,9 @@ const config: ExpoConfig = {
     [
       "expo-image-picker",
       {
-        photosPermission: false,
+        // Apple rejects an upload that links the photo library without this text.
+        photosPermission:
+          "Allow MeshRouter to choose photos and videos from your library to attach them.",
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
         microphonePermission,
       },

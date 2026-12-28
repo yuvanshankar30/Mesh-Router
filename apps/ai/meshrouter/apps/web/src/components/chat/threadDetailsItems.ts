@@ -5,23 +5,30 @@ import { msg } from "gt-react";
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
   { id: "environment", label: msg("Environment"), defaultVisible: true },
-  { id: "workspace", label: msg("Local checkout or worktree"), defaultVisible: true },
+  { id: "folders", label: msg("Folders"), defaultVisible: true },
+  { id: "workspace", label: msg("Current checkout or worktree"), defaultVisible: true },
+  { id: "branch", label: msg("Branch"), defaultVisible: true },
+  { id: "model", label: msg("Account and model"), defaultVisible: true },
+  { id: "permissions", label: msg("Permissions"), defaultVisible: true },
   { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
   { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
-  { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: false },
+  { id: "context", label: msg("Context window"), defaultVisible: true },
+  { id: "connectors", label: msg("Connectors"), defaultVisible: true },
+  { id: "outputs", label: msg("Outputs"), defaultVisible: true },
+  { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
   { id: "repositories", label: msg("Repositories"), defaultVisible: true },
   {
     id: "changes",
     label: msg({ context: "thread details item: version control changes" })`Changes`,
     defaultVisible: true,
   },
+  { id: "pullRequests", label: msg("Pull requests"), defaultVisible: true },
+  { id: "automations", label: msg("Background tasks"), defaultVisible: true },
   {
     id: "servers",
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
     defaultVisible: true,
   },
-  { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
     label: msg({ context: "thread details item: parent and child agents" })`Lineage`,
@@ -30,7 +37,6 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
   { id: "tasks", label: msg("Agent tasks"), defaultVisible: false },
   { id: "usage", label: msg("Usage limits"), defaultVisible: false },
-  { id: "context", label: msg("Context window"), defaultVisible: false },
   {
     id: "machineLoad",
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
@@ -48,12 +54,16 @@ type ThreadDetailsItemSettings = Pick<
 >;
 
 // Items split out of an older one start as that one was set, until changed here.
-const SPLIT_FROM = { repositories: "gitActions", workspace: "environment" } as const;
+const SPLIT_FROM = {
+  repositories: "gitActions",
+  workspace: "environment",
+  pullRequests: "branch",
+} as const;
 
-// People who turned on the retired Labs toggle keep Usage and Context until they change them here.
+// People who turned on the retired Labs toggle keep Usage until they change it here.
 function defaultVisible(item: ThreadDetailsItem, settings: ThreadDetailsItemSettings) {
-  if (item.id === "usage" || item.id === "context") return settings.threadDetailsUsageEnabled;
-  if (item.id === "repositories" || item.id === "workspace")
+  if (item.id === "usage") return settings.threadDetailsUsageEnabled;
+  if (item.id === "repositories" || item.id === "workspace" || item.id === "pullRequests")
     return settings.threadDetailsItems[SPLIT_FROM[item.id]] ?? true;
   return item.defaultVisible;
 }
@@ -91,23 +101,29 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
 // The card's movable blocks. A block in a group shares one section with group neighbors next to it.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
-  { id: "environment", group: "workspace", label: msg("Environment") },
-  { id: "workspace", group: "workspace", label: msg("Local checkout or worktree") },
-  { id: "openIn", group: "workspace", label: msg("Open in editor") },
-  { id: "scripts", group: "workspace", label: msg("Project scripts") },
-  { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
-  { id: "git", group: "versionControl", label: msg("Git actions") },
-  { id: "repositories", group: "versionControl", label: msg("Repositories") },
+  { id: "environment", group: "environment", label: msg("Environment") },
+  { id: "folders", group: "environment", label: msg("Folders") },
+  { id: "workspace", group: "environment", label: msg("Current checkout or worktree") },
+  { id: "branch", group: "environment", label: msg("Branch") },
+  { id: "model", group: "environment", label: msg("Account and model") },
+  { id: "permissions", group: "environment", label: msg("Permissions") },
+  { id: "openIn", group: "environment", label: msg("Open in editor") },
+  { id: "scripts", group: "environment", label: msg("Project scripts") },
+  { id: "context", group: null, label: msg("Context window") },
+  { id: "connectors", group: null, label: msg("Connectors") },
+  { id: "outputs", group: null, label: msg("Outputs") },
+  { id: "git", group: "changes", label: msg("Git actions") },
+  { id: "repositories", group: "changes", label: msg("Repositories") },
+  { id: "pullRequests", group: "changes", label: msg("Pull requests") },
+  { id: "automations", group: null, label: msg("Background tasks") },
   {
     id: "servers",
     group: null,
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
   },
-  { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
   { id: "usage", group: null, label: msg("Usage limits") },
-  { id: "context", group: null, label: msg("Context window") },
   {
     id: "machineLoad",
     group: null,
@@ -152,7 +168,7 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
-/** Also clears the retired Labs flag, so Usage and Context return to off. */
+/** Also clears the retired Labs flag, so Usage returns to off. */
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsOrder: [],

@@ -1,8 +1,10 @@
 import ExpoModulesCore
+import MeshRouterDictation
 import WatchConnectivity
 
 /// Vouches for this iPhone's own watch app. The watch sends the public half of a secret it keeps;
 /// the gate answers this phone's session with a one-time code that works only with that secret.
+/// It also hands the watch the dictation key and settings.
 /// Native, because the watch can wake the app in the background, before any JavaScript runs.
 public final class WatchLinkSubscriber: ExpoAppDelegateSubscriber, WCSessionDelegate {
   public func application(
@@ -21,6 +23,12 @@ public final class WatchLinkSubscriber: ExpoAppDelegateSubscriber, WCSessionDele
     didReceiveMessage message: [String: Any],
     replyHandler: @escaping ([String: Any]) -> Void
   ) {
+    // Asked before any challenge: the Watch wants the dictation key and settings. This can run before the
+    // first unlock after a restart, so an unreadable Keychain is said as such and is never taken for no key.
+    if PhoneDictation.isRequest(message) {
+      let store = DictationStore.shared
+      return replyHandler(PhoneDictation(store.keyState, settings: store.settings).message)
+    }
     guard
       let challenge = message["challenge"] as? String,
       let origin = Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String,

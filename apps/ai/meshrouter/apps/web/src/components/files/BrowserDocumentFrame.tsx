@@ -49,12 +49,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { isElectron } from "~/env";
+import { T } from "gt-react";
+import { isElectron, isGateApp } from "~/env";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import { createPositionMemory, PreviewPositionKey } from "./previewPosition";
 import type { PdfViewState } from "./PdfViewer";
 
 import { useOpenLink } from "~/browser/useOpenLink";
+import { InlineButton } from "~/components/ui/button";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { useHtmlRenderReveal } from "~/hooks/useHtmlRenderReveal";
@@ -193,6 +195,8 @@ export function BrowserDocumentFrame(props: {
   readonly onComplete?: () => void;
   /** Toolbar actions for the in-app PDF viewer; Chromium's own viewer brings its own. */
   readonly pdfActions?: ReactNode;
+  /** Opens the page where the files next to it do load. */
+  readonly onOpenInBrowser?: (() => void) | undefined;
 }) {
   const key = props.documentKey ?? props.src;
   return props.pdf ? (
@@ -216,12 +220,27 @@ export function BrowserDocumentFrame(props: {
       {...(props.onComplete ? { onComplete: props.onComplete } : {})}
     />
   ) : (
-    <FileDocument
-      key={props.documentId ?? key}
-      documentKey={key}
-      src={props.src}
-      title={props.title}
-    />
+    <>
+      {/* The gate checks a cookie that this frame's opaque origin never sends. */}
+      {isGateApp() ? (
+        <div className="flex flex-wrap items-center gap-x-2 border-border border-b px-3 py-1.5 text-muted-foreground text-xs">
+          <span>
+            <T>Images and files next to this page don't load here.</T>
+          </span>
+          {props.onOpenInBrowser ? (
+            <InlineButton onClick={props.onOpenInBrowser}>
+              <T>Open file in preview browser</T>
+            </InlineButton>
+          ) : null}
+        </div>
+      ) : null}
+      <FileDocument
+        key={props.documentId ?? key}
+        documentKey={key}
+        src={props.src}
+        title={props.title}
+      />
+    </>
   );
 }
 

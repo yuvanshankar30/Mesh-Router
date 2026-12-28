@@ -1,0 +1,888 @@
+import CryptoKit
+import Foundation
+
+// Checks sign-in, the gate's answers, sending, stopping and a lost connection.
+// Every request is answered here, so nothing reaches a network.
+
+var failures = 0
+var checks = 0
+
+func check(_ condition: Bool, _ name: String, line: Int = #line) {
+    checks += 1
+    if !condition {
+        failures += 1
+        print("FAIL line \(line): \(name)")
+    }
+}
+
+func thrown(_ work: () async throws -> some Any) async -> Error? {
+    do {
+        _ = try await work()
+        return nil
+    } catch {
+        return error
+    }
+}
+
+/// The iPhone, in place of `PhoneLink.swift`, which needs a watch.
+final class PhoneLink {
+    static let shared = PhoneLink()
+    var answer: Result<String, PhoneLinkError> = .success("one-time-code")
+    private(set) var challenges: [String] = []
+    /// What the iPhone says about the dictation key, or nil when it can't be asked.
+    var dictationReply: PhoneDictation?
+    var dictationDelay = Duration.zero
+    private(set) var dictationAsks = 0
+
+    func code(for challenge: String) async throws -> String {
+        challenges.append(challenge)
+        return try answer.get()
+    }
+
+    func dictation() async -> PhoneDictation? {
+        dictationAsks += 1
+        try? await Task.sleep(for: dictationDelay)
+        return dictationReply
+    }
+}
+
+struct Sent {
+    var method: String
+    var path: String
+    var query: String?
+    var origin: String?
+    var body: [String: Any]
+}
+
+indirect enum Reply {
+    case answer(Int, String)
+    case lost(URLError.Code)
+    case never
+    /// No connection, but only once the test says so.
+    case cutOff(DispatchSemaphore)
+    case first(Reply, then: Reply)
+    /// Answers only when the test calls `FakeGate.release()`.
+    case held(Int, String)
+}
+
+/// The gate. `replies` are taken by path; a path nobody expected gets a 500.
+nonisolated final class FakeGate: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var replies: [String: Reply] = [:]
+    nonisolated(unsafe) static var requests: [URLRequest] = []
+    nonisolated(unsafe) static var bodies: [Data] = []
+    nonisolated(unsafe) static var held: [() -> Void] = []
+    static let lock = NSLock()
+
+    static func release() {
+        let all = lock.withLock {
+            defer { held = [] }
+            return held
+        }
+        all.forEach { $0() }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        var body = Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while case let read = stream.read(&buffer, maxLength: buffer.count), read > 0 {
+                body.append(contentsOf: buffer[0..<read])
+            }
+            stream.close()
+        }
+        let reply = Self.lock.withLock {
+            Self.requests.append(request)
+            Self.bodies.append(body)
+            let path = request.url!.path
+            if case .first(let now, let next) = Self.replies[path] {
+                Self.replies[path] = next
+                return now
+            }
+            return Self.replies[path] ?? .answer(500, #"{"error":"unexpected"}"#)
+        }
+        switch reply {
+        case .answer(let status, let text): answer(status, text)
+        case .held(let status, let text):
+            Self.lock.withLock { Self.held.append { self.answer(status, text) } }
+        case .lost(let code):
+            client?.urlProtocol(self, didFailWithError: URLError(code))
+        case .cutOff(let go):
+            go.wait()
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        case .never, .first:
+            break
+        }
+    }
+
+    private func answer(_ status: Int, _ text: String) {
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(text.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// Waits until the gate was asked for `path`.
+func reached(_ path: String) async throws {
+    for _ in 0..<500 where !sent().contains(where: { $0.path == path }) { try await Task.sleep(for: .milliseconds(10)) }
+}
+
+/// Settings kept in memory, so a test leaves nothing on this Mac.
+nonisolated final class Memory: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+    override func object(forKey key: String) -> Any? { values[key] }
+    override func data(forKey key: String) -> Data? { values[key] as? Data }
+    override func string(forKey key: String) -> String? { values[key] as? String }
+    override func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
+    override func set(_ value: Any?, forKey key: String) { values[key] = value }
+    override func set(_ value: Bool, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
+}
+
+/// The Watch's own Keychain, kept in memory so a test leaves nothing on this Mac.
+nonisolated final class MemoryKeyVault: KeyVault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var state: KeyState
+    init(_ state: KeyState = .none) { self.state = state }
+    func read() -> KeyState { lock.withLock { state } }
+    private var _saves = 0
+    var saves: Int { lock.withLock { _saves } }
+    func save(_ key: String) throws {
+        lock.withLock {
+            _saves += 1
+            state = .key(key)
+        }
+    }
+    func remove() throws { lock.withLock { state = .none } }
+}
+
+/// The shared engine, with the result the test chose. Saves its text like the real one.
+nonisolated final class FakeEngine: DictationWriting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _result = DictationResult(text: "Hello.", heard: "hello")
+    private var _problem: DictationProblem?
+    private var _store: DictationStore?
+    private var _writes = 0
+    private var _warms = 0
+
+    var result: DictationResult {
+        get { lock.withLock { _result } }
+        set { lock.withLock { _result = newValue } }
+    }
+    var problem: DictationProblem? {
+        get { lock.withLock { _problem } }
+        set { lock.withLock { _problem = newValue } }
+    }
+    var store: DictationStore? {
+        get { lock.withLock { _store } }
+        set { lock.withLock { _store = newValue } }
+    }
+    private var _sounds: [Data?] = []
+    var writes: Int { lock.withLock { _writes } }
+    /// What was in each file it was given.
+    var sounds: [Data?] { lock.withLock { _sounds } }
+    var warms: Int { lock.withLock { _warms } }
+
+    func warm() { lock.withLock { _warms += 1 } }
+    func write(
+        _ audio: URL, evenIfQuiet: Bool, onStage: (@Sendable (DictationStage) -> Void)?
+    ) async throws -> DictationResult {
+        let (result, problem, store) = lock.withLock {
+            _writes += 1
+            _sounds.append(try? Data(contentsOf: audio))
+            return (_result, _problem, _store)
+        }
+        if let problem { throw problem }
+        store?.save(result.text)
+        return result
+    }
+    func retone(_ heard: String) async throws -> DictationResult { result }
+}
+
+let settings = URLSessionConfiguration.ephemeral
+settings.protocolClasses = [FakeGate.self]
+let gate = Gate(settings: settings)
+
+func expect(_ replies: [String: Reply]) {
+    FakeGate.lock.withLock {
+        FakeGate.replies = Dictionary(uniqueKeysWithValues: replies.map { ("/gate/" + $0.key, $0.value) })
+        FakeGate.requests = []
+        FakeGate.bodies = []
+    }
+}
+
+func sent() -> [Sent] {
+    FakeGate.lock.withLock {
+        zip(FakeGate.requests, FakeGate.bodies).map { request, body in
+            Sent(
+                method: request.httpMethod ?? "",
+                path: String(request.url!.path.dropFirst("/gate/".count)),
+                query: request.url!.query,
+                origin: request.value(forHTTPHeaderField: "Origin"),
+                body: (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            )
+        }
+    }
+}
+
+/// The gate refuses a POST that does not say it comes from the gate's own origin.
+func posted(_ path: String) -> Bool {
+    sent().contains { $0.path == path && $0.method == "POST" && $0.origin == gate.origin.absoluteString }
+}
+
+/// What the gate keeps of a verifier, as `challengeOf` in the gate computes it.
+func challenge(of verifier: String) -> String {
+    Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
+        .replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_")
+        .replacingOccurrences(of: "=", with: "")
+}
+
+let signedOut = Reply.answer(401, #"{"error":"signed_out"}"#)
+let homeJSON = #"""
+{"computers":[{"id":"mac","online":true,"projects":[{"id":"p1","title":"Site"}],"threads":[
+{"id":"t1","project":"p1","title":"Fix it","updatedAt":"2026-01-01T00:00:00Z","state":"working","account":"a1","model":"m1"}]}]}
+"""#
+let chatJSON = #"""
+{"id":"t1","title":"Fix it","state":"working","run":"r1","account":"a1","model":"m1",
+"options":[{"id":"effort","value":"high"},{"id":"fast","value":true}],
+"messages":[{"id":"x","mine":true,"text":"hi","cut":false,"at":"2026-01-01T00:00:00Z"}]}
+"""#
+
+// Reading the gate's answers
+expect(["watch/home": .answer(200, homeJSON)])
+let home = try await gate.home()
+check(home.computers.first?.name == "MacBook", "computer name")
+check(home.computers.first?.threads.first?.state == .working, "chat state")
+check(sent().first?.method == "GET" && sent().first?.origin == gate.origin.absoluteString, "read is a GET with its origin")
+
+expect(["watch/thread": .answer(200, chatJSON)])
+let chat = try await gate.chat("t1", on: "mac")
+check(chat.run == "r1" && chat.messages.map(\.text) == ["hi"], "chat")
+check(chat.options == [SentOption(id: "effort", value: .text("high")), SentOption(id: "fast", value: .flag(true))], "options")
+check(Set(sent().first?.query?.split(separator: "&").map(String.init) ?? []) == ["computer=mac", "thread=t1"], "chat query")
+
+expect(["watch/accounts": .answer(200, #"""
+{"accounts":[{"id":"a1","kind":"claudeAgent","name":"Main","model":"m1","models":[{"id":"m1","name":"One","options":[
+{"id":"effort","label":"Effort","choices":[{"id":"low","label":"Low"},{"id":"high","label":"High"}],"value":"low"},
+{"id":"fast","label":"Fast","on":true,"off":false,"value":false}]}]}]}
+"""#)])
+let accounts = try await gate.accounts(on: "mac")
+check(accounts.first?.serviceName == "Claude", "account service")
+let picks = Picks(accounts[0], wanted: Picks(chat))
+check(picks.options == chat.options, "wanted options kept")
+let stale = Picks(accounts[0], wanted: Picks(accounts[0]))
+check(stale.options.map(\.value) == [.text("low"), .flag(false)], "model defaults")
+
+for (status, text, error) in [
+    (401, #"{"error":"signed_out"}"#, GateError.signedOut),
+    (503, #"{"error":"computer_offline"}"#, .refused("computer_offline")),
+    (502, "<html>Bad gateway</html>", .refused("")),
+    (200, "<html>Sign in to this Wi-Fi</html>", .refused("bad_answer")),
+    (200, #"{"computers":"none"}"#, .refused("bad_answer")),
+] {
+    expect(["watch/home": .answer(status, text)])
+    let got = await thrown { try await gate.home() }
+    check(got as? GateError == error, "answer \(status) \(text)")
+}
+
+// A computer that is slow, off or refuses the key
+func computer(_ id: String, online: Bool = false, problem: String? = nil) -> Computer {
+    Computer(id: id, online: online, problem: problem, projects: [], threads: [])
+}
+let busyMac = Home(computers: [computer("mac", problem: "slow")]).keeping(home)
+check(busyMac.computers[0].threads == home.computers[0].threads, "a slow computer keeps its chats")
+check(busyMac.computers[0].canStart && busyMac.notes == ["MacBook isn't answering."], "a slow computer can still be picked")
+check(!computer("mac", problem: "slow").canStart, "nothing known of a slow computer")
+let macOff = Home(computers: [computer("pc", online: true), computer("mac")]).keeping(home)
+check(macOff.computers[1].threads.isEmpty && !macOff.computers[1].canStart, "one that is off keeps none")
+check(macOff.notes == ["MacBook is off."], "says which computer is off")
+check(Home(computers: [computer("pc"), computer("mac")]).notes == ["No computer is on."], "all off")
+check(Home(computers: [computer("pc", problem: "token"), computer("mac")]).notes.count == 2, "wrong key and one off")
+check(home.notes.isEmpty && Home(computers: []).notes.isEmpty, "nothing to say")
+
+// Answers without raw marks
+check(Block.parse("""
+## Result ##
+It **works**.
+
+- one
+
+```ts
+if (a) {
+
+  # b
+}
+```
+| Page | Before \\| after |
+| :-- | --: |
+| Home | 410 ms |
+
+#1 of `a | b`
+""") == [
+    Block(kind: .heading, text: "Result"),
+    Block(kind: .text, text: "It **works**.\n\n- one"),
+    Block(kind: .code, text: "if (a) {\n\n  # b\n}"),
+    Block(kind: .text, text: "**Page · Before | after**\nHome · 410 ms\n\n#1 of `a | b`"),
+], "headings, code and tables")
+check(Block.parse("""
+| | Before | After |
+|---|---|---|
+| tests | | fail |
+""") == [Block(kind: .text, text: "**– · Before · After**\ntests · – · fail")], "empty cells keep their place")
+check(Block.parse("| | |\n|---|---|\n| a | b |").map(\.text) == ["a · b"], "an empty heading row is left out")
+check(Block.parse("Look:\n````\n```\ncut") == [Block(kind: .text, text: "Look:"), Block(kind: .code, text: "```\ncut")], "code that never ends")
+check(Block.parse("hi").map(\.text) == ["hi"] && Block.parse("```x```").first?.kind == .text, "plain text")
+
+// Sending
+let id = UUID()
+expect(["watch/send": .answer(200, #"{"thread":"t1"}"#)])
+try await gate.reply("go on", id: id, in: chat, picks: nil, on: "mac")
+var body = sent().first?.body ?? [:]
+check(posted("watch/send"), "reply is a POST with its origin")
+check(body["text"] as? String == "go on" && body["thread"] as? String == "t1" && body["computer"] as? String == "mac", "reply body")
+check(body["id"] as? String == id.uuidString.lowercased(), "message id")
+check(body["model"] == nil && body["account"] == nil && body["options"] == nil, "no picks keeps the chat's")
+
+expect(["watch/send": .answer(200, #"{"thread":"t2"}"#)])
+let started = try await gate.start("new", id: id, project: "p1", picks: picks, on: "mac")
+body = sent().first?.body ?? [:]
+check(started == "t2", "new chat id")
+check(posted("watch/send"), "start is a POST with its origin")
+check(body["project"] as? String == "p1" && body["thread"] == nil, "start body")
+check(body["account"] as? String == "a1" && body["model"] as? String == "m1", "start picks")
+check((body["options"] as? [[String: Any]])?.count == 2, "start options")
+
+// Stopping
+expect(["watch/stop": .answer(200, "{}")])
+try await gate.stop(chat, on: "mac")
+body = sent().first?.body ?? [:]
+check(sent().map(\.path) == ["watch/stop"], "stop request")
+check(posted("watch/stop"), "stop is a POST with its origin")
+check(body["computer"] as? String == "mac" && body["thread"] as? String == "t1" && body["run"] as? String == "r1", "stop body")
+var idle = chat
+idle.run = nil
+expect([:])
+try await gate.stop(idle, on: "mac")
+check(sent().isEmpty, "nothing to stop sends nothing")
+expect(["watch/stop": .answer(503, #"{"error":"computer_slow"}"#)])
+var got = await thrown { try await gate.stop(chat, on: "mac") }
+check((got as? GateError)?.message == "That computer isn't answering.", "stop refused")
+
+// The job's agents
+check(chat.agents == nil, "a gate that counts no agents")
+expect(["watch/thread": .answer(200, chatJSON.replacingOccurrences(of: #""run":"r1","#, with: #""run":"r1","agents":{"running":3,"stoppable":2},"#))])
+let busy = try await gate.chat("t1", on: "mac")
+check(busy.agents == Chat.Agents(running: 3, stoppable: 2), "agent count")
+check(busy.agents?.label == "3 agents running", "agents shown")
+check(Chat.Agents(running: 1, stoppable: 1).label == "1 agent running", "one agent shown")
+check(busy.agents?.stopQuestion == "1 can't be stopped here.", "says what stays")
+check(Chat.Agents(running: 2, stoppable: 2).stopQuestion == "The chat keeps going.", "nothing stays")
+expect(["watch/thread": .answer(200, chatJSON.replacingOccurrences(of: #""run":"r1","#, with: #""run":"r1","agents":{"running":1,"stoppable":1,"unreached":1},"#))])
+check(try await gate.chat("t1", on: "mac").agents?.stopQuestion == "Some agents can't be reached.", "says what was not reached")
+expect(["watch/stop-agents": .answer(200, #"{"unreached":"1"}"#)])
+check(try await gate.stopAgents(of: busy, on: "mac") == false, "a computer that was not reached")
+expect(["watch/stop-agents": .answer(200, "{}")])
+check(try await gate.stopAgents(of: busy, on: "mac"), "every computer reached")
+body = sent().first?.body ?? [:]
+check(sent().map(\.path) == ["watch/stop-agents"], "stop agents request")
+check(posted("watch/stop-agents"), "stopping agents is a POST with its origin")
+check(body.count == 2 && body["computer"] as? String == "mac" && body["thread"] as? String == "t1", "stop agents body")
+expect(["watch/stop-agents": .answer(502, #"{"error":"stop_incomplete"}"#)])
+got = await thrown { try await gate.stopAgents(of: busy, on: "mac") }
+check((got as? GateError)?.message == "Could not stop every agent.", "not every agent stopped")
+
+// A lost connection
+for code in [URLError.Code.notConnectedToInternet, .networkConnectionLost, .timedOut] {
+    expect(["watch/send": .lost(code)])
+    got = await thrown { try await gate.reply("go on", id: id, in: chat, picks: nil, on: "mac") }
+    check(got as? GateError == .offline, "lost send \(code.rawValue)")
+}
+expect(["watch/send": .answer(200, #"{"thread":"t1"}"#)])
+try await gate.reply("go on", id: id, in: chat, picks: nil, on: "mac")
+check(sent().first?.body["id"] as? String == id.uuidString.lowercased(), "the repeat has the same id")
+expect(["watch/stop": .lost(.networkConnectionLost)])
+got = await thrown { try await gate.stop(chat, on: "mac") }
+check(got as? GateError == .offline, "lost stop")
+
+expect(["watch/home": .never])
+let waiting = Task { try await gate.home() }
+for _ in 0..<500 where sent().isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+waiting.cancel()
+got = await thrown { try await waiting.value }
+check(got is CancellationError, "cancelled is not offline")
+
+// Sign-in state
+let store = Memory()
+var model = Model(gate: gate, store: store)
+check(model.phase == .loading, "nothing known at first")
+
+expect(["watch/home": signedOut, "app/session": .answer(400, #"{"error":"bad_code"}"#)])
+await model.refresh()
+check(model.phase == .signedOut && model.signInProblem == nil, "a quiet try fails quietly")
+
+PhoneLink.shared.answer = .failure(.phoneSignedOut)
+await model.signIn(asked: true)
+check(model.signInProblem == "Sign in to MeshRouter on your iPhone first.", "iPhone signed out")
+PhoneLink.shared.answer = .failure(.phoneMissing)
+await model.signIn(asked: true)
+check(model.signInProblem == "Open MeshRouter on your iPhone, then try again.", "no iPhone")
+
+// The watch goes on trying by itself, and signs in once the iPhone can vouch.
+expect(["watch/home": signedOut])
+await model.refresh()
+check(model.phase == .signedOut && !model.signingIn, "still signed out")
+check(model.signInProblem == "Open MeshRouter on your iPhone, then try again.", "a quiet try keeps the message")
+PhoneLink.shared.answer = .success("one-time-code")
+let go = DispatchSemaphore(value: 0)
+expect(["watch/home": signedOut, "app/session": .cutOff(go)])
+let quiet = Task { await model.refresh() }
+for _ in 0..<500 where !sent().contains(where: { $0.path == "app/session" }) { try await Task.sleep(for: .milliseconds(10)) }
+check(!model.signingIn, "a quiet try does not spin the button")
+let tap = Task { await model.signIn(asked: true) }
+for _ in 0..<500 where !model.signingIn { try await Task.sleep(for: .milliseconds(10)) }
+check(model.signingIn && model.signInProblem == nil, "a tap meanwhile does")
+go.signal()
+await quiet.value
+await tap.value
+check(sent().filter { $0.path == "app/session" }.count == 1, "and waits for the try under way")
+check(model.signInProblem == GateError.offline.message && !model.signingIn, "then says why it failed")
+expect(["watch/home": .first(signedOut, then: .answer(200, homeJSON)), "app/session": .answer(200, "{}")])
+await model.refresh()
+check(model.phase == .ready && model.signInProblem == nil, "signs in by itself after a failed try")
+store.removeObject(forKey: "home")
+model = Model(gate: gate, store: store)
+
+PhoneLink.shared.answer = .success("one-time-code")
+expect(["app/session": .lost(.notConnectedToInternet)])
+await model.signIn(asked: true)
+check(model.signInProblem == GateError.offline.message && model.phase == .signedOut, "sign in with no connection")
+
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+check(model.phase == .ready && model.home == home && model.signInProblem == nil, "signed in")
+check(!model.signingIn, "done signing in")
+check(posted("app/session"), "sign in is a POST with its origin")
+let traded = sent().first?.body ?? [:]
+let verifier = traded["verifier"] as? String ?? ""
+check(traded["code"] as? String == "one-time-code", "code sent")
+check(verifier.count == 43 && !PhoneLink.shared.challenges.contains(verifier), "the iPhone never sees the verifier")
+check(PhoneLink.shared.challenges.last == challenge(of: verifier), "the challenge is the verifier's hash")
+
+// What was last seen shows at once, and stays when the connection is lost.
+model = Model(gate: gate, store: store)
+check(model.phase == .ready && model.home == home, "saved home")
+expect(["watch/home": .lost(.notConnectedToInternet)])
+await model.refresh()
+check(model.phase == .ready && model.home == home, "kept while offline")
+check(model.problem == "No connection. Try again.", "says it is offline")
+check(model.explain(GateError.offline) == "No connection. Try again.", "screens say it too")
+check(model.explain(CancellationError()) == nil, "cancelling says nothing")
+expect(["watch/home": .answer(200, homeJSON)])
+await model.refresh()
+check(model.problem == nil, "back online")
+
+// Kept in memory only: a cookie without an expiry date is never written to this Mac.
+let cookies = HTTPCookieStorage.shared
+cookies.setCookie(HTTPCookie(properties: [
+    .domain: gate.origin.host()!, .path: "/", .name: "session", .value: "test", .secure: "TRUE",
+])!)
+check(cookies.cookies(for: gate.origin)?.isEmpty == false, "session cookie kept")
+expect(["signout": .answer(200, "{}")])
+await model.signOut()
+check(posted("signout"), "sign out is a POST with its origin")
+check(cookies.cookies(for: gate.origin)?.isEmpty != false, "session cookie removed")
+check(model.phase == .signedOut && model.home.computers.isEmpty, "signed out")
+check(sent().map(\.path) == ["signout"], "tells the gate")
+check(store.data(forKey: "home") == nil, "saved home removed")
+let asked = PhoneLink.shared.challenges.count
+expect(["watch/home": signedOut])
+await model.refresh()
+check(model.phase == .signedOut && PhoneLink.shared.challenges.count == asked, "stays signed out until asked")
+
+// Signing in again lets the watch sign itself back in later.
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+check(model.phase == .ready && store.object(forKey: "signedOut") == nil, "signed in again")
+expect(["watch/home": signedOut, "app/session": .answer(200, "{}")])
+let before = PhoneLink.shared.challenges.count
+await model.refresh()
+check(PhoneLink.shared.challenges.count == before + 1, "tries by itself again")
+
+// What was asked before signing out never shows after it.
+expect(["watch/home": .held(200, homeJSON), "signout": .answer(200, "{}")])
+var late = Task { await model.refresh() }
+try await reached("watch/home")
+await model.signOut()
+FakeGate.release()
+await late.value
+check(model.phase == .signedOut && model.home.computers.isEmpty, "a late list does not come back")
+check(store.data(forKey: "home") == nil, "a late list is not saved")
+
+// Nor does a sign-in the watch began by itself.
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+expect(["watch/home": signedOut, "app/session": .held(200, "{}"), "signout": .answer(200, "{}")])
+late = Task { await model.refresh() }
+try await reached("app/session")
+await model.signOut()
+FakeGate.release()
+await late.value
+check(model.phase == .signedOut && store.bool(forKey: "signedOut"), "a late sign-in does not come back")
+check(sent().filter { $0.path == "signout" }.count == 2, "and its session ends")
+
+// Unless someone asked to sign in again meanwhile: that try is then theirs.
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+expect(["watch/home": .first(signedOut, then: .answer(200, homeJSON)), "app/session": .held(200, "{}"), "signout": .answer(200, "{}")])
+late = Task { await model.refresh() }
+try await reached("app/session")
+await model.signOut()
+let back = Task { await model.signIn(asked: true) }
+for _ in 0..<500 where !model.signingIn { try await Task.sleep(for: .milliseconds(10)) }
+FakeGate.release()
+await late.value
+await back.value
+check(model.phase == .ready && !store.bool(forKey: "signedOut"), "a tap after signing out signs in")
+check(sent().filter { $0.path == "signout" }.count == 1, "and keeps its session")
+
+// Sign out clears the screen at once, however long the gate takes.
+func giveSession() {
+    cookies.setCookie(HTTPCookie(properties: [
+        .domain: gate.origin.host()!, .path: "/", .name: "session", .value: "test", .secure: "TRUE",
+    ])!)
+}
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+giveSession()
+expect(["signout": .held(200, "{}"), "app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+late = Task { await model.signOut() }
+try await reached("signout")
+check(model.phase == .signedOut && model.home.computers.isEmpty, "signed out before the gate answers")
+check(store.data(forKey: "home") == nil, "nothing saved while the gate is silent")
+let again = Task { await model.signIn(asked: true) }
+try await Task.sleep(for: .milliseconds(100))
+check(!sent().contains { $0.path == "app/session" }, "signing in waits for the sign-out")
+FakeGate.release()
+await late.value
+await again.value
+check(model.phase == .ready && sent().map(\.path) == ["signout", "app/session", "watch/home"], "then signs in")
+
+// The app ended before the gate heard of the sign-out: the next look finishes it.
+store.set(true, forKey: "signedOut")
+giveSession()
+expect(["signout": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+model = Model(gate: gate, store: store)
+await model.refresh()
+check(model.phase == .signedOut && sent().map(\.path) == ["signout"], "finishes the sign-out")
+check(!gate.hasSession && store.data(forKey: "home") == nil, "and forgets")
+expect([:])
+await model.refresh()
+check(sent().isEmpty, "only once")
+
+// The screen turns off while the watch signs itself in.
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+expect(["watch/home": signedOut, "app/session": .never])
+late = Task { await model.refresh() }
+try await reached("app/session")
+late.cancel()
+await late.value
+check(model.phase == .ready && model.home == home, "a cancelled sign-in forgets nothing")
+
+// An iPhone that never answers
+got = await thrown { try await answer(within: .milliseconds(20)) { (_: @escaping @Sendable (Result<Int, any Error>) -> Void) in } }
+check(got as? PhoneLinkError == .phoneMissing, "stops waiting for the iPhone")
+check(try await answer(within: .seconds(5)) { $0(.success(7)); $0(.success(8)) } == 7, "the first answer counts")
+got = await thrown { try await answer(within: .seconds(5)) { (done: @escaping @Sendable (Result<Int, any Error>) -> Void) in done(.failure(PhoneLinkError.phoneSignedOut)) } }
+check(got as? PhoneLinkError == .phoneSignedOut, "why the iPhone refused")
+
+// Dictation on the Watch: its copy of the key and settings, the engine or the gate, and plain words
+let vault = MemoryKeyVault()
+let folder = FileManager.default.temporaryDirectory.appending(path: "watch-tests-\(UUID().uuidString)")
+try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+let suite = "watch.tests.\(UUID().uuidString)"
+let dictStore = DictationStore(folder: folder, suite: suite, vault: vault)
+let engine = FakeEngine()
+engine.store = dictStore
+let recording = FileManager.default.temporaryDirectory.appending(path: "watch-test-\(UUID().uuidString).m4a")
+func record() { try! Data("sound".utf8).write(to: recording) }
+func kept() -> Bool { FileManager.default.fileExists(atPath: recording.path) }
+record()
+let dictation = Dictation(store: dictStore, engine: engine, gate: gate, recording: recording)
+check(!kept(), "a sound left over is deleted at app start")
+record()
+defer {
+    try? FileManager.default.removeItem(at: folder)
+    try? FileManager.default.removeItem(at: recording)
+    UserDefaults.standard.removePersistentDomain(forName: suite)
+}
+
+check(dictation.key == .none && !dictation.usesEngine && dictation.toneName == nil, "no key uses the gate")
+
+// The iPhone's three answers, and the empty one an older iPhone app gives
+var casual = DictationSettings()
+casual.tone = .casual
+casual.language = "de"
+casual.words = ["Kubernetes"]
+let keyed = PhoneDictation.key("gsk_watch_test", casual)
+check(PhoneDictation(message: keyed.message) == keyed, "the key answer with its settings")
+check(PhoneDictation(message: ["state": "removed"]) == .removed, "the removed answer")
+check(PhoneDictation(message: ["state": "unreadable"]) == .unreadable, "the unreadable answer")
+check(PhoneDictation(message: [:]) == nil, "an empty answer from an older iPhone app")
+check(PhoneDictation(message: ["state": "something else"]) == nil, "an unknown answer")
+check(PhoneDictation(message: ["state": "key", "key": ""]) == nil, "a key answer with no key is unknown")
+
+// A key from the iPhone is kept in the Watch's own Keychain, with its tone and settings
+PhoneLink.shared.dictationReply = PhoneDictation(message: keyed.message)
+await dictation.sync()
+check(vault.read() == .key("gsk_watch_test") && dictStore.keyState == .key("gsk_watch_test"), "the key is kept on the Watch")
+check(dictation.key == .key("gsk_watch_test") && dictation.settings == casual, "the Watch keeps the settings")
+check(dictation.usesEngine && dictation.toneName == "Casual", "with a key the engine is used and the tone is shown")
+let warms = engine.warms
+dictation.warm()
+check(engine.warms == warms + 1, "with a key the connection is warmed")
+
+// Only "removed" deletes it. An unreadable or unknown answer, or no answer, keeps key and settings
+PhoneLink.shared.dictationReply = .unreadable
+await dictation.sync()
+check(vault.read() == .key("gsk_watch_test") && dictation.settings == casual, "an unreadable key on the iPhone keeps the Watch's copy")
+PhoneLink.shared.dictationReply = PhoneDictation(message: ["state": "something else"])
+await dictation.sync()
+check(vault.read() == .key("gsk_watch_test") && dictation.settings == casual, "an unknown answer keeps the Watch's copy")
+PhoneLink.shared.dictationReply = PhoneDictation(message: [:])
+await dictation.sync()
+check(vault.read() == .key("gsk_watch_test") && dictation.settings == casual, "an empty answer keeps the Watch's copy")
+PhoneLink.shared.dictationReply = nil
+await dictation.sync()
+check(vault.read() == .key("gsk_watch_test") && dictation.settings == casual, "an iPhone that is away changes nothing")
+dictation.receive(PhoneDictation(message: ["state": "key", "key": "gsk_other", "settings": Data("not json".utf8)]))
+check(vault.read() == .key("gsk_other") && dictation.settings == DictationSettings(), "a key with unreadable settings uses the defaults")
+
+var history = casual
+history.keepsHistory = true
+dictation.receive(.key("gsk_watch_test", history))
+check(dictation.settings == casual && !dictStore.settings.keepsHistory, "the Watch keeps no history, even when the iPhone does")
+
+var own = DictationSettings()
+own.tone = .own
+dictation.receive(.key("gsk_watch_test", own))
+check(dictation.toneName == "My own", "the tone name beside Listening is short")
+
+PhoneLink.shared.dictationReply = .removed
+await dictation.sync()
+check(vault.read() == .none && dictation.key == .none && !dictation.usesEngine && dictation.toneName == nil, "removed deletes the Watch's key")
+let coldWarms = engine.warms
+dictation.warm()
+check(engine.warms == coldWarms, "without a key nothing is warmed")
+
+// With a key the engine writes it down in the saved tone and saves the text
+dictation.receive(keyed)
+expect(["transcribe": .answer(200, #"{"text":"from the gate"}"#)])
+let written = try await dictation.transcribe(recording)
+check(engine.writes == 1 && written == Heard(text: "Hello.", notice: nil), "with a key the engine writes it down")
+check(sent().isEmpty, "with a key the gate is not asked")
+check(dictStore.last?.text == "Hello.", "the engine saved the last text")
+dictation.textShown()
+check(dictStore.last == nil, "the Watch has no Insert last, so the last text is let go once shown")
+
+// Plain words were used instead of clean-up
+record()
+engine.result = DictationResult(text: "Hello there.", heard: "um hello there", plainBecause: .cleanupSlow)
+let plain = try await dictation.transcribe(recording)
+check(plain == Heard(text: "Hello there.", notice: "Plain words used: clean-up was slow."), "the plain-words notice")
+check(PlainReason.cleanupLimit.notice == "Plain words used: Groq’s limit is reached.", "plain words because of a limit")
+check(PlainReason.cleanupFailed.notice == "Plain words used: clean-up didn’t work.", "plain words because clean-up failed")
+check(Tone.allCases.map(\.name) == ["Formal", "Clean", "Casual", "Short", "Exact words", "My own instructions"], "tone names")
+check(Tone.allCases.map(\.shortName) == ["Formal", "Clean", "Casual", "Short", "Exact words", "My own"], "short tone names beside Listening")
+check(DictationProblem.limit(seconds: 125).watchMessage == "Groq’s limit is reached. Try again in 3 min.", "a wait before trying again")
+check(DictationProblem.badKey.watchMessage == "Groq refused your key. Replace it in MeshRouter on your iPhone.", "a refused key")
+check(DictationProblem.offline.watchMessage == "No internet. Try again." && DictationProblem.slow.watchMessage == "Groq took too long. Try again.", "offline and slow")
+check(DictationProblem.failed.watchMessage == "That didn’t work. Try again.", "a failed try")
+check(DictationProblem.heardNothing.watchMessage == "Didn’t hear anything." && DictationProblem.tooShort.watchMessage == "Didn’t hear anything.", "nothing heard")
+
+// A problem from the engine comes through as itself
+record()
+engine.problem = .keyUnreadable
+let unreadable = await thrown { try await dictation.transcribe(recording) }
+check(unreadable as? DictationProblem == .keyUnreadable, "the engine's problem comes through")
+check((unreadable as? DictationProblem)?.watchMessage == "Your Groq key can’t be read right now. Try again.", "an unreadable key says so")
+engine.problem = nil
+
+// Without a key the gate writes it down, as before
+dictation.receive(.removed)
+check(!dictation.usesEngine && dictation.toneName == nil, "without a key no tone is shown")
+let writes = engine.writes
+expect(["transcribe": .answer(200, #"{"text":"from the gate"}"#)])
+record()
+let gated = try await dictation.transcribe(recording)
+check(gated == Heard(text: "from the gate", notice: nil), "without a key the gate writes it down")
+check(engine.writes == writes, "without a key the engine is not asked")
+check(posted("transcribe"), "the gate gets the recording")
+
+// The engine gets the sound that was recorded, and the same one again on Try again
+dictation.receive(keyed)
+try Data("the first sound".utf8).write(to: recording)
+engine.problem = .offline
+_ = await thrown { try await dictation.transcribe(recording) }
+engine.problem = nil
+_ = try await dictation.transcribe(recording)
+check(engine.sounds.suffix(2) == [Data("the first sound".utf8), Data("the first sound".utf8)], "Try again sends the same sound")
+
+// The Keychain is written only for a new key
+dictation.receive(keyed)
+let saves = vault.saves
+dictation.receive(keyed)
+check(vault.saves == saves, "the same key is not written again")
+dictation.receive(.key("gsk_changed", casual))
+check(vault.saves == saves + 1, "a new key is written")
+
+// Which buttons in which state: the first is the white one
+check(PromptButton.under(canRetry: false, isEmpty: false) == [.send, .speakAgain], "text to check")
+check(PromptButton.under(canRetry: false, isEmpty: true) == [.send, .speakAgain], "nothing to send and nothing kept")
+check(PromptButton.under(canRetry: true, isEmpty: true) == [.tryAgain, .speakAgain], "a failed dictation")
+check(PromptButton.under(canRetry: true, isEmpty: false) == [.send, .writeAgain, .speakAgain], "with text there, Send stays first")
+check(Dictation.adding("and more.", to: "Typed.") == "Typed. and more." && Dictation.adding("Heard.", to: "  ") == "Heard.", "written again, the words are added")
+
+// What the screen says, and which failures offer no Try again
+let tab = "Add your Groq key in the Dictation tab of MeshRouter on your iPhone."
+check(Dictation.words(for: GateError.refused("voice_unavailable")) == tab && DictationProblem.noKey.watchMessage == tab, "no key on the Watch or the gate says what to do")
+check(Dictation.words(for: GateError.signedOut) == "You’re signed out. Close this to sign in again.", "signed out is said")
+check(Dictation.words(for: GateError.offline) == nil && Dictation.words(for: CancellationError()) == nil, "the rest is Model's to say")
+dictation.receive(.removed)
+PhoneLink.shared.dictationReply = nil
+record()
+expect(["transcribe": .answer(503, #"{"error":"voice_unavailable"}"#)])
+_ = await thrown { try await dictation.transcribe(recording) }
+check(!dictation.canRetry, "no Try again without any key")
+dictation.receive(keyed)
+record()
+engine.problem = .tooLong
+_ = await thrown { try await dictation.transcribe(recording) }
+check(!dictation.canRetry, "no Try again for a recording that is too long")
+engine.problem = nil
+
+// The iPhone's side of the answer
+check(PhoneDictation(.key("gsk_a"), settings: casual) == .key("gsk_a", casual), "the iPhone gives its key")
+check(PhoneDictation(.unreadable, settings: casual) == .unreadable, "a locked iPhone does not say removed")
+check(PhoneDictation(.none, settings: casual) == .removed, "no key is removed")
+
+// Lose no recording: a failure keeps the sound for Try again, and only text or letting go deletes it
+check(dictation.phoneWait == .seconds(2), "a dictation waits 2 seconds for the iPhone at most")
+dictation.receive(keyed)
+for problem in [DictationProblem.offline, .limit(seconds: 60), .slow, .failed, .badKey] {
+    record()
+    engine.problem = problem
+    _ = await thrown { try await dictation.transcribe(recording) }
+    check(kept() && dictation.canRetry, "\(problem.code) keeps the sound")
+}
+// The refused key: Try again asks the iPhone, which has a new one by now
+let asks = PhoneLink.shared.dictationAsks
+PhoneLink.shared.dictationReply = .key("gsk_new", casual)
+engine.problem = nil
+let retried = try await dictation.transcribe(recording)
+check(PhoneLink.shared.dictationAsks == asks + 1 && vault.read() == .key("gsk_new"), "after a refused key the iPhone is asked")
+check(retried.text == "Hello there." && !kept() && !dictation.canRetry, "Try again sends the same sound, deleted when the text arrives")
+record()
+_ = try await dictation.transcribe(recording)
+check(PhoneLink.shared.dictationAsks == asks + 1, "with a working key the iPhone is not asked before a dictation")
+record()
+engine.problem = .offline
+_ = await thrown { try await dictation.transcribe(recording) }
+dictation.discard()
+check(!kept() && !dictation.canRetry, "Speak again and leaving the screen delete the sound")
+record()
+engine.problem = .heardNothing
+_ = await thrown { try await dictation.transcribe(recording) }
+check(!dictation.canRetry, "nothing heard offers no Try again")
+engine.problem = nil
+
+// Without a key the iPhone is asked right before the dictation
+dictation.receive(.removed)
+PhoneLink.shared.dictationReply = keyed
+var askedBefore = PhoneLink.shared.dictationAsks
+var engineWrites = engine.writes
+record()
+_ = try await dictation.transcribe(recording)
+check(PhoneLink.shared.dictationAsks == askedBefore + 1 && engine.writes == engineWrites + 1, "a key fetched just in time is used at once")
+
+// A silent iPhone is not waited for, and its late key is still kept
+dictation.receive(.removed)
+dictation.phoneWait = .milliseconds(50)
+PhoneLink.shared.dictationDelay = .milliseconds(400)
+askedBefore = PhoneLink.shared.dictationAsks
+engineWrites = engine.writes
+expect(["transcribe": .lost(.notConnectedToInternet)])
+record()
+let lost = await thrown { try await dictation.transcribe(recording) }
+check(lost as? GateError == .offline && engine.writes == engineWrites, "a slow iPhone leaves the gate to write")
+check(kept() && dictation.canRetry, "a gate error keeps the sound")
+check(PhoneLink.shared.dictationAsks == askedBefore + 1, "the iPhone is asked once, not in a loop")
+try await Task.sleep(for: .milliseconds(600))
+check(vault.read() == .key("gsk_watch_test"), "a late key is still kept")
+PhoneLink.shared.dictationDelay = .zero
+dictation.discard()
+
+// A recording that ends by itself is noticed, and stops before the engine's limit
+check(RecordingEnd.of(recording: true, after: .seconds(400)) == nil, "still recording")
+check(RecordingEnd.of(recording: false, after: .seconds(20)) == .cutOff, "stopped early: cut off")
+check(RecordingEnd.of(recording: false, after: .seconds(295)) == .timeLimit, "stopped at the limit")
+check(RecordingEnd.longest < DictationEngine.longestRecording, "the recorder stops before the engine's limit")
+check(RecordingEnd.timeLimit.notice == "Stopped at the 5 minute limit." && RecordingEnd.cutOff.notice == "The recording was cut off.", "why it stopped")
+
+// Signing out removes the key, settings, last text and sound, and no late answer brings the key back
+PhoneLink.shared.dictationReply = keyed
+await dictation.sync()
+dictStore.save("still here")
+record()
+let out = Model(gate: gate, store: Memory(), dictation: dictation)
+PhoneLink.shared.dictationDelay = .milliseconds(200)
+let lateAnswer = Task { await dictation.sync() }
+try await Task.sleep(for: .milliseconds(50))
+expect(["signout": .answer(200, "{}")])
+await out.signOut()
+await lateAnswer.value
+PhoneLink.shared.dictationDelay = .zero
+check(vault.read() == .none && dictation.key == .none && dictation.toneName == nil, "signing out removes the key, late answers too")
+check(dictation.settings == DictationSettings() && dictStore.settings == DictationSettings(), "and the tone settings")
+check(dictStore.last == nil && !kept(), "and the last text and sound")
+let askedSignedOut = PhoneLink.shared.dictationAsks
+await dictation.sync()
+record()
+expect(["transcribe": .answer(200, #"{"text":"x"}"#)])
+_ = try await dictation.transcribe(recording)
+dictation.receive(keyed)
+check(PhoneLink.shared.dictationAsks == askedSignedOut && vault.read() == .none, "signed out: nothing is asked or received")
+await dictation.signedIn()
+check(vault.read() == .key("gsk_watch_test") && PhoneLink.shared.dictationAsks == askedSignedOut + 1, "after signing in the iPhone is asked once")
+let restarted = Dictation(store: dictStore, engine: engine, gate: gate, recording: recording, signedOut: true)
+check(vault.read() == .none && !restarted.usesEngine, "a sign-out cut short is finished at the next start")
+
+// A session that ends while the prompt is open holds the sign-in screen until the prompt closes
+let held = Model(gate: gate, store: Memory(), dictation: dictation)
+dictation.receive(keyed)
+PhoneLink.shared.answer = .failure(.phoneMissing)
+record()
+held.promptOpened()
+expect(["watch/home": signedOut])
+let tries = PhoneLink.shared.challenges.count
+await held.refresh()
+check(PhoneLink.shared.challenges.count == tries + 1, "the session ended and could not be renewed")
+check(held.phase != .signedOut && kept() && vault.read() != .none, "the prompt keeps its sound and key")
+held.promptClosed()
+check(held.phase == .signedOut && !kept() && vault.read() == .none, "closing the prompt then signs out")
+// With no prompt open it signs out at once
+let noPrompt = Model(gate: gate, store: Memory(), dictation: dictation)
+await dictation.signedIn()
+dictation.receive(keyed)
+await noPrompt.refresh()
+check(noPrompt.phase == .signedOut && vault.read() == .none, "a session that ends with no prompt open signs out at once")
+PhoneLink.shared.answer = .success("one-time-code")
+
+print(failures == 0 ? "\(checks) checks passed" : "\(failures) of \(checks) checks failed")
+exit(failures == 0 ? 0 : 1)

@@ -23,6 +23,16 @@ function replaceServerEnv(values: Record<string, string | undefined>) {
 }
 
 describe("mergeProviderInstanceEnvironment", () => {
+  it.effect("never passes an API account's key to a program or terminal", () =>
+    Effect.gen(function* () {
+      const environment = yield* mergeProviderInstanceEnvironment(
+        [{ name: "MESHROUTER_API_KEY", value: "sk-test-REALKEY-do-not-leak", sensitive: true }],
+        { MeshRouter_Api_Key: "inherited", KEPT: "yes" },
+      );
+      expect(environment).toEqual({ KEPT: "yes" });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect.each([{ value: "~/.account", tail: ".account" }])(
     "expands configured provider homes set to $value",
     ({ value, tail }) =>

@@ -15,9 +15,9 @@ import {
 import { WifiOffIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
+import { isGateApp } from "../../env";
 import { retryClerkLoad } from "../clerk/clerkLoadFailure";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
-import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
   useEnvironmentDisconnectDelay,
   useEnvironmentStateHeldFor,
@@ -25,7 +25,7 @@ import {
 import { serverEnvironment } from "../../state/server";
 import { type EnvironmentPresentation } from "../../state/environments";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
+import { canSwitchEnvironmentOff, ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
@@ -123,8 +123,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const canDisconnectActiveEnvironment =
     disconnectDelayElapsed &&
     activeEnvironment !== null &&
-    activeEnvironment.entry.target._tag !== "PrimaryConnectionTarget" &&
-    !isDesktopLocalConnectionTarget(activeEnvironment.entry.target);
+    canSwitchEnvironmentOff(activeEnvironment.entry.target, isGateApp());
   const [disconnectingEnvironment, setDisconnectingEnvironment] = useState(false);
   const handleDisconnectActiveEnvironment = async (environmentId: EnvironmentId) => {
     setDisconnectingEnvironment(true);
@@ -165,7 +164,6 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       : gt({ context: "noun, the MeshRouter server" })`server`;
   const serverUpdateEnvironmentId = activeThreadEnvironmentId;
   const versionMismatchSelfUpdate = resolveServerSelfUpdateCapability(serverConfig);
-  const versionMismatchInstallation = serverConfig?.environment.capabilities.serverInstallation;
   const versionMismatchDesktopAppUpdate = supportsDesktopAppUpdate(serverConfig);
   const serverUpdateState = useAtomValue(
     serverEnvironment.updateStateAtom(serverUpdateEnvironmentId),
@@ -222,7 +220,9 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
             ? gt`MeshRouter Connect sign-in did not load`
             : environmentReconnecting
               ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
-              : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
+              : unavailableConnection.phase === "error"
+                ? gt`Could not connect to ${{ environment: activeEnvironmentUnavailableState.label }}`
+                : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
         description: awaitingApproval ? (
           (unavailableConnection.error ?? undefined)
         ) : signInMissing ? (
@@ -290,7 +290,6 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
             environmentId={serverUpdateEnvironmentId}
             serverLabel={versionMismatchServerLabel}
             selfUpdate={versionMismatchSelfUpdate}
-            installation={versionMismatchInstallation}
             desktopAppUpdate={versionMismatchDesktopAppUpdate}
             targetVersion={versionMismatch.clientVersion}
             label={gt({ context: "verb, retries the server update" })`Retry`}

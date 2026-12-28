@@ -10,6 +10,7 @@ import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients"
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -209,14 +210,31 @@ function HandoffEndpoint(props: {
   surfaceColor: string;
 }) {
   const gt = useGT();
-  const provider = props.providers.find((candidate) => candidate.instanceId === props.instanceId);
+  const entries = props.providers.map((entry) => ({
+    ...entry,
+    apiProviderId: entry.apiProvider?.id,
+    displayName: resolveProviderInstanceDisplayName(entry),
+  }));
+  const provider = entries.find((candidate) => candidate.instanceId === props.instanceId);
   const model = provider?.models.find((candidate) => candidate.slug === props.model);
-  const label =
+  const modelLabel =
     (model ? resolveModelShortName(model, provider?.driver) : undefined) ??
     model?.name ??
     props.model ??
-    (provider ? resolveProviderInstanceDisplayName(provider) : props.instanceId);
-  const showBadge = provider !== undefined && shouldShowInstanceBadge(provider, props.providers);
+    provider?.displayName ??
+    props.instanceId;
+  const apiProviderId = provider?.apiProviderId;
+  const showBadge = provider !== undefined && shouldShowInstanceBadge(provider, entries);
+  const label =
+    provider !== undefined &&
+    (apiProviderId !== undefined || showBadge) &&
+    modelLabel !== provider.displayName
+      ? `${modelLabel} · ${provider.displayName}`
+      : modelLabel;
+  const badgeText =
+    showBadge && provider !== undefined
+      ? resolveProviderInstanceInitials(provider, entries)
+      : undefined;
   return (
     <Pressable
       accessibilityRole="button"
@@ -224,27 +242,26 @@ function HandoffEndpoint(props: {
       accessibilityHint={gt`Show provider account`}
       className="min-h-6 max-w-full flex-row items-center justify-center gap-1.5"
       hitSlop={{ top: 8, bottom: 8 }}
-      onPress={() =>
-        Dialog.alert(
-          label,
-          provider ? resolveProviderInstanceDisplayName(provider) : props.instanceId,
-        )
-      }
+      onPress={() => Dialog.alert(label, provider?.displayName ?? props.instanceId)}
     >
       {showBadge && provider !== undefined ? (
         <ProviderInstanceIcon
           provider={provider.driver}
           iconUrl={provider.iconUrl}
+          apiProviderId={apiProviderId}
           size={14}
-          displayName={resolveProviderInstanceDisplayName(provider)}
+          displayName={provider.displayName}
           accentColor={provider.accentColor}
           showBadge
+          badgeText={badgeText}
           surfaceColor={props.surfaceColor}
         />
       ) : (
         <ProviderIcon
           provider={provider?.driver ?? props.instanceId}
           iconUrl={provider?.iconUrl}
+          apiProviderId={apiProviderId}
+          displayName={provider?.displayName}
           size={12}
         />
       )}

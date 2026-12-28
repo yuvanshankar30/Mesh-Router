@@ -92,6 +92,7 @@ import {
 } from "./providerPolicy.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import { OrchestrationProjectShell } from "./orchestrationProject.ts";
+import { SessionTypeId } from "./sessionType.ts";
 import { PROJECT_TRACKED_FOLDERS_MAX, ProjectIconOverride } from "./project.ts";
 import {
   TurnTokenUsage,
@@ -673,6 +674,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** What this thread works as. Absent: never chosen. Null: set back to Normal. */
+  sessionType: Schema.optional(Schema.NullOr(SessionTypeId)),
   /** When the last result before the latest quiet scheduled runs came in. Read only while `latestRunQuiet`. */
   lastResultAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
@@ -792,13 +795,13 @@ export function withMessageSenderNote(
   const agent = message.createdBy === "agent";
   const note =
     agent && message.linkedSender !== undefined
-      ? `[T3 Code: the agent in T3 thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
+      ? `[MeshRouter: the agent in MeshRouter thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
       : agent && message.senderThreadId !== undefined
-        ? `[T3 Code: the agent in T3 thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
+        ? `[MeshRouter: the agent in MeshRouter thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
         : message.scheduledTaskId !== undefined
-          ? `[T3 Code: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
+          ? `[MeshRouter: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
           : agent && message.creationSource === "mcp"
-            ? "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]"
+            ? "[MeshRouter: this message came through MeshRouter's tools, not from the user typing in this chat.]"
             : undefined;
   if (note === undefined || LEADING_COMMAND.test(text)) return text;
   return text === "" ? note : `${note}\n\n${text}`;
@@ -1196,6 +1199,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   id: NodeId,
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
+  /** The run whose Stop all covers this agent, when a later run had to record its launch. */
+  stopRunId: Schema.optional(RunId),
   parentNodeId: NodeId,
   origin: Schema.Literals(["provider_native", "app_owned"]),
   createdBy: OrchestrationV2Actor,
@@ -1209,6 +1214,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   nativeTaskRef: Schema.NullOr(OrchestrationV2ProviderRef),
   prompt: Schema.String,
   title: Schema.NullOr(Schema.String),
+  /** The provider's name for this kind of agent, such as Claude Code's "Explore". */
+  agentType: Schema.optional(TrimmedNonEmptyString),
   model: Schema.NullOr(Schema.String),
   modelSelection: Schema.optional(ModelSelection),
   executedModel: Schema.optional(Schema.String),
@@ -1233,6 +1240,9 @@ export const OrchestrationV2Subagent = Schema.Struct({
    */
   parked: Schema.optional(Schema.Literal(true)),
   progress: Schema.optional(Schema.String),
+  /** What the provider last reported; absent when it reports none. A workflow keeps its own totals. */
+  totalTokens: Schema.optional(NonNegativeInt),
+  toolCalls: Schema.optional(NonNegativeInt),
   workflow: Schema.optional(OrchestrationV2SubagentWorkflow),
   result: Schema.NullOr(Schema.String),
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
@@ -1262,6 +1272,13 @@ export const canStopNativeSubagent = (
   subagent.runId !== null &&
   subagent.nativeTaskRef?.strength === "strong" &&
   subagent.nativeTaskRef.nativeId !== null;
+
+/** Native agents that can be stopped together while the launching run keeps replying. */
+export const canStopNativeSubagentsForRun = (agent: OrchestrationV2Subagent) =>
+  agent.driver === "claudeAgent" && agent.workflow === undefined && canStopNativeSubagent(agent);
+
+export const subagentStopRunId = (agent: Pick<OrchestrationV2Subagent, "runId" | "stopRunId">) =>
+  agent.stopRunId ?? agent.runId;
 
 export function isOrchestrationV2WorkActive(
   status: OrchestrationV2ExecutionNode["status"],
@@ -1390,6 +1407,11 @@ const PendingBackgroundTaskFields = {
   needsUserAction: Schema.optional(Schema.Literal(true)),
   /** When `needsUserAction` was last turned on, stamped by the projection. */
   needsUserActionAt: Schema.optional(IsoDateTime),
+  /**
+   * A subagent that ended and whose report the agent has yet to read. The thread still holds for
+   * it, but lists of running work leave it out: its own row shows it as finished.
+   */
+  endedSubagent: Schema.optional(Schema.Literal(true)),
 };
 
 export const OrchestrationV2PendingBackgroundTask = kindUnionWithFallback(
@@ -1426,7 +1448,7 @@ export const OrchestrationV2ProviderThreadNativeMetadata = Schema.Struct({
   claudeAttachmentBudget: Schema.optional(
     Schema.Struct({ bytesUsed: NonNegativeInt, pagesUsed: NonNegativeInt }),
   ),
-  /** MCP app notes already in the Claude session's history: note key to a digest of its text. */
+  /** MCP app notes and the session type in the Claude session's messages: key to a digest of the text. */
   claudeDeliveredAppContext: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** Digests of the T3 instructions already in this native conversation's history. */
   deliveredInstructions: Schema.optional(
@@ -2898,6 +2920,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   group: Schema.optional(Schema.NullOr(ThreadGroup)),
   /** MCP servers and skills this thread switches on or off. Absent: tools follow settings. */
   toolOverrides: Schema.optional(ThreadToolOverrides),
+  /** What this thread works as. Absent: never chosen. Null: set back to Normal. */
+  sessionType: Schema.optional(Schema.NullOr(SessionTypeId)),
   /** The result a quiet latest run leaves unread. Absent from older servers. */
   lastResultAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -3000,6 +3024,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   tags: OrchestrationV2ThreadShell.fields.tags,
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
+  sessionType: OrchestrationV2ThreadShell.fields.sessionType,
   lastResultAt: OrchestrationV2ThreadShell.fields.lastResultAt,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
@@ -3686,6 +3711,7 @@ export const OrchestrationV2Command = Schema.Union([
     branch: Schema.NullOr(GitRefName),
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
+    sessionType: Schema.optional(SessionTypeId),
     reviewPullRequest: Schema.optional(
       Schema.Struct({
         ...ThreadPullRequestKey.fields,
@@ -3980,6 +4006,13 @@ export const OrchestrationV2Command = Schema.Union([
     interactionMode: ProviderInteractionMode,
   }),
   Schema.Struct({
+    /** Chooses what the thread works as from its next turn. Null is Normal. */
+    type: Schema.Literal("thread.session-type.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    sessionType: Schema.NullOr(SessionTypeId),
+  }),
+  Schema.Struct({
     type: Schema.Literal("thread.model-selection.set"),
     commandId: CommandId,
     threadId: ThreadId,
@@ -4075,6 +4108,8 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("subagent.stop"),
+    /** Include the owning run's other native agents, even those it starts after Stop all. */
+    allForRun: Schema.optional(Schema.Literal(true)),
     commandId: CommandId,
     threadId: ThreadId,
     runId: RunId,
@@ -4195,6 +4230,7 @@ export const OrchestrationV2Command = Schema.Union([
     modelSelection: ModelSelection,
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
+    sessionType: Schema.optional(SessionTypeId),
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
@@ -4662,6 +4698,7 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  sessionType: Schema.optional(SessionTypeId),
   workspaceStrategy: Schema.Union([
     ...ExistingWorkspaceLaunchStrategies,
     WorktreeLaunchStrategy.mapFields((fields) => ({

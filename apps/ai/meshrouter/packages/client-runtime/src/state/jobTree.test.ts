@@ -1,0 +1,502 @@
+import { EnvironmentId, NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { describe, expect, it } from "vite-plus/test";
+
+import { scopedThreadKey } from "../environment/scoped.ts";
+import {
+  buildJobTree,
+  failedAgentThreads,
+  jobNodeElapsedMs,
+  jobOutcomeCounts,
+  jobTotals,
+  planJobStop,
+} from "./jobTree.ts";
+import { type EnvironmentThreadShell, presentThreadShell } from "./models.ts";
+import { v2Now, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import {
+  deriveThreadSubagentsOverview,
+  type ThreadSubagentOverviewRow,
+} from "./threadSubagents.ts";
+
+const environmentId = EnvironmentId.make("environment");
+const root = { environmentId, threadId: ThreadId.make("chat") };
+
+function agent(id: string, over: Partial<OrchestrationV2ThreadShell> = {}): EnvironmentThreadShell {
+  return presentThreadShell(environmentId, {
+    ...v2ThreadShell,
+    id: ThreadId.make(id),
+    status: "completed",
+    ...over,
+  });
+}
+
+const running = (id: string, over: Partial<OrchestrationV2ThreadShell> = {}) =>
+  agent(id, {
+    status: "running",
+    activityRunStatus: "running",
+    activityRunStartedAt: v2Now,
+    activityTokensUsed: 100,
+    ...over,
+  });
+
+const family = (entries: Record<string, ReadonlyArray<EnvironmentThreadShell>>) =>
+  new Map(
+    Object.entries(entries).map(([id, children]) => [
+      scopedThreadKey({ environmentId, threadId: ThreadId.make(id) }),
+      children,
+    ]),
+  );
+
+const shape = (tree: ReturnType<typeof buildJobTree>) =>
+  tree.nodes.map((node) => `${node.thread.id}:${node.depth}:${node.state}`);
+
+const stopped = (tree: ReturnType<typeof buildJobTree>) =>
+  planJobStop(tree).targets.map((target) => target.input.threadId);
+
+/** A running task record of the chat, as the parent thread holds it. */
+const record = (
+  id: string,
+  over: Partial<OrchestrationV2Subagent> = {},
+): OrchestrationV2Subagent => ({
+  id: NodeId.make(id),
+  threadId: root.threadId,
+  runId: null,
+  parentNodeId: NodeId.make("node"),
+  origin: "provider_native",
+  createdBy: "agent",
+  driver: ProviderDriverKind.make("codex"),
+  providerInstanceId: ProviderInstanceId.make("codex"),
+  providerThreadId: null,
+  childThreadId: null,
+  nativeTaskRef: null,
+  prompt: "Do the thing",
+  title: id,
+  model: null,
+  status: "running",
+  result: null,
+  startedAt: v2Now,
+  completedAt: null,
+  updatedAt: v2Now,
+  ...over,
+});
+
+const rowsOf = (subagents: ReadonlyArray<OrchestrationV2Subagent>) =>
+  deriveThreadSubagentsOverview({
+    currentThreadId: root.threadId,
+    projection: { runs: [], subagents },
+    shells: [],
+  }).rows;
+
+describe("job tree", () => {
+  it("reads a flat job", () => {
+    const tree = buildJobTree(root, family({ chat: [running("a"), agent("b")] }));
+    expect(shape(tree)).toEqual(["a:1:running", "b:1:done"]);
+    expect(jobTotals(tree)).toEqual({ running: 1, total: 2, tokens: 100 });
+    expect(tree.nodes[0]!.model).toBe(v2ThreadShell.modelSelection.model);
+    const started = Date.parse(tree.nodes[0]!.startedAt!);
+    expect(jobNodeElapsedMs(tree.nodes[0]!, started + 5_000)).toBe(5_000);
+  });
+
+  it("follows helpers of helpers, and stops them parents first", () => {
+    const tree = buildJobTree(
+      root,
+      family({ chat: [running("a")], a: [running("b")], b: [running("c"), agent("d")] }),
+    );
+    expect(shape(tree)).toEqual(["a:1:running", "b:2:running", "c:3:running", "d:3:done"]);
+    expect(jobTotals(tree)).toEqual({ running: 3, total: 4, tokens: 300 });
+    expect(stopped(tree)).toEqual(["a", "b", "c"]);
+  });
+
+  it("cuts a loop", () => {
+    const a = running("a");
+    const tree = buildJobTree(
+      root,
+      family({ chat: [a], a: [running("b")], b: [a, agent("chat")] }),
+    );
+    expect(shape(tree)).toEqual(["a:1:running", "b:2:running"]);
+  });
+
+  it("keeps an agent of this family whose parent is missing, and no other", () => {
+    const lineage = {
+      parentThreadId: ThreadId.make("gone"),
+      relationshipToParent: "subagent" as const,
+      rootThreadId: root.threadId,
+    };
+    const tree = buildJobTree(
+      root,
+      family({
+        gone: [running("orphan", { lineage })],
+        elsewhere: [
+          running("stranger", { lineage: { ...lineage, rootThreadId: ThreadId.make("other") } }),
+        ],
+      }),
+    );
+    expect(shape(tree)).toEqual(["orphan:1:running"]);
+  });
+
+  it("never stops a helper of a fork that is not listed, such as an archived one", () => {
+    const under = (id: string, parent: string) =>
+      running(id, {
+        lineage: {
+          parentThreadId: ThreadId.make(parent),
+          relationshipToParent: "subagent",
+          rootThreadId: root.threadId,
+        },
+      });
+    const lost = [under("fork-helper", "fork"), under("fork-nested", "fork-helper")];
+    const tree = buildJobTree(
+      root,
+      family({
+        chat: [under("a", "chat")],
+        fork: [lost[0]!],
+        "fork-helper": [lost[1]!],
+      }),
+      new Map(lost.map((thread) => [thread.id, thread.source])),
+    );
+    expect(jobTotals(tree).running).toBe(3);
+    expect(stopped(tree)).toEqual(["a"]);
+    expect(planJobStop(tree).unstoppable).toBe(2);
+  });
+
+  it("counts and stops an agent that waits on its own background work", () => {
+    const held = agent("held", {
+      latestRunStartedAt: v2Now,
+      latestRunCompletedAt: v2Now,
+      pendingBackgroundTasks: [{ taskId: "build", kind: "command", awaited: true }],
+    });
+    const server = agent("server", {
+      pendingBackgroundTasks: [{ taskId: "dev", kind: "command" }],
+    });
+    const tree = buildJobTree(root, family({ chat: [agent("a"), server], a: [held] }));
+    expect(shape(tree)).toEqual(["a:1:done", "held:2:running", "server:1:done"]);
+    expect(jobTotals(tree).running).toBe(1);
+    expect(stopped(tree)).toEqual(["held"]);
+    const started = Date.parse(tree.nodes[1]!.startedAt!);
+    expect(jobNodeElapsedMs(tree.nodes[1]!, started + 5_000)).toBe(5_000);
+  });
+
+  it("reads a provider's own agents' tokens and failures from the chat's records", () => {
+    const tree = buildJobTree(root, family({ chat: [running("app"), agent("native")] }));
+    const rows = rowsOf([
+      record("task-app", { childThreadId: ThreadId.make("app"), totalTokens: 7 }),
+      record("task-native", {
+        childThreadId: ThreadId.make("native"),
+        status: "failed",
+        completedAt: v2Now,
+        totalTokens: 40,
+      }),
+      record("task-threadless", { totalTokens: 2 }),
+    ]);
+    // The thread's own count wins, so no agent is added twice.
+    expect(jobTotals(tree, rows)).toEqual({ running: 2, total: 3, tokens: 142 });
+    expect([...failedAgentThreads(rows)]).toEqual(["native"]);
+  });
+
+  it("counts an agent whose own row is running, though its thread is not yet", () => {
+    const native = agent("b", {
+      creationSource: "provider",
+      lineage: { ...v2ThreadShell.lineage, relationshipToParent: "subagent" },
+    });
+    const tree = buildJobTree(root, family({ chat: [agent("a"), native] }));
+    const rows = rowsOf([
+      record("task-a", { origin: "app_owned", childThreadId: ThreadId.make("a") }),
+      record("task-b", { childThreadId: ThreadId.make("b"), workflow: { phases: [], agents: [] } }),
+    ]);
+    expect(rows.map((row) => row.active)).toEqual([true, true]);
+    expect(jobTotals(tree, rows)).toEqual({ running: 2, total: 2, tokens: null });
+    const plan = planJobStop(tree, rows);
+    expect(plan.targets.map((target) => target.kind)).toEqual(["subagent"]);
+    expect(plan.unstoppable).toBe(1);
+  });
+
+  it("has nothing to stop in a finished job", () => {
+    const tree = buildJobTree(
+      root,
+      family({ chat: [agent("a")], a: [agent("b", { status: "failed" })] }),
+    );
+    expect(shape(tree)).toEqual(["a:1:done", "b:2:failed"]);
+    expect(jobTotals(tree)).toEqual({ running: 0, total: 2, tokens: null });
+    expect(planJobStop(tree)).toEqual({ targets: [], unstoppable: 0 });
+  });
+
+  it("stops through a row's own stop once, and counts what nothing can stop", () => {
+    const native = running("native", {
+      creationSource: "provider",
+      lineage: { ...v2ThreadShell.lineage, relationshipToParent: "subagent" },
+    });
+    const tree = buildJobTree(root, family({ chat: [running("a"), native] }));
+    const input = { threadId: root.threadId, subagentId: NodeId.make("node-a") };
+    const row = {
+      childThreadId: ThreadId.make("a"),
+      subagent: null,
+      active: true,
+      stopTarget: { kind: "subagent", input },
+    } as unknown as ThreadSubagentOverviewRow;
+    const threadless = {
+      childThreadId: null,
+      subagent: null,
+      active: true,
+      stopTarget: null,
+    } as unknown as ThreadSubagentOverviewRow;
+    expect(planJobStop(tree, [row, threadless])).toEqual({
+      targets: [{ kind: "subagent", input, environmentId }],
+      unstoppable: 2,
+    });
+    expect(jobTotals(tree, [row, threadless])).toEqual({ running: 3, total: 3, tokens: 200 });
+  });
+
+  it("counts a provider's own agent as stopped with the thread it runs under", () => {
+    const native = (id: string, parent: string) =>
+      running(id, {
+        creationSource: "provider",
+        lineage: {
+          parentThreadId: ThreadId.make(parent),
+          relationshipToParent: "subagent",
+          rootThreadId: root.threadId,
+        },
+      });
+    const tree = buildJobTree(
+      root,
+      family({
+        chat: [running("a"), native("direct", "chat"), agent("finished")],
+        a: [native("under-a", "a")],
+        "under-a": [native("deeper", "under-a")],
+        direct: [native("under-direct", "direct")],
+        finished: [native("left", "finished")],
+      }),
+    );
+    expect(stopped(tree)).toEqual(["a"]);
+    // Nothing stops "direct", "under-direct" and "left".
+    expect(planJobStop(tree).unstoppable).toBe(3);
+    // The same when the helper stops through its own row.
+    const rows = rowsOf([
+      record("task-a", { origin: "app_owned", childThreadId: ThreadId.make("a") }),
+    ]);
+    const plan = planJobStop(tree, rows);
+    expect(plan.targets.map((target) => target.kind)).toEqual(["subagent"]);
+    expect(plan.unstoppable).toBe(3);
+  });
+
+  it("leaves a fork's and a side chat's helpers out", () => {
+    const rootThreadId = root.threadId;
+    const branch = (id: string, parent: string, over = {}) =>
+      running(id, {
+        lineage: {
+          ...v2ThreadShell.lineage,
+          parentThreadId: ThreadId.make(parent),
+          relationshipToParent: "subagent",
+          rootThreadId,
+          ...over,
+        },
+      });
+    const others = [
+      branch("fork", "chat", { relationshipToParent: "fork" }),
+      branch("side", "chat", { relationshipToParent: "fork", sideChat: true }),
+      // An archived helper of the fork: its own helper still belongs to the fork.
+      branch("fork-old", "fork"),
+      branch("chat-old", "chat"),
+    ];
+    const tree = buildJobTree(
+      root,
+      family({
+        fork: [branch("fork-helper", "fork")],
+        side: [branch("side-helper", "side")],
+        "fork-old": [branch("fork-grandchild", "fork-old")],
+        "chat-old": [branch("orphan", "chat-old")],
+      }),
+      new Map(others.map((thread) => [thread.id, thread.source])),
+    );
+    expect(shape(tree)).toEqual(["orphan:1:running"]);
+    expect(stopped(tree)).toEqual(["orphan"]);
+  });
+
+  it("counts running agents that have no thread here and no stop", () => {
+    const rows = rowsOf([
+      record("threadless"),
+      record("linked", {
+        origin: "app_owned",
+        remoteChild: {
+          environmentId: EnvironmentId.make("linked"),
+          threadId: ThreadId.make("far"),
+        } as OrchestrationV2Subagent["remoteChild"],
+      }),
+      record("done", { status: "completed" }),
+    ]);
+    const tree = buildJobTree(root, family({}));
+    expect(jobTotals(tree, rows).running).toBe(2);
+    expect(planJobStop(tree, rows)).toEqual({ targets: [], unstoppable: 2 });
+  });
+
+  it("groups Stop all by Claude run without changing an individual stop", () => {
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const rows = rowsOf(
+      ["a", "b", "c"].map((id) =>
+        record(id, {
+          driver,
+          // The later run recorded "b", but its owner's run stops it.
+          ...(id === "b" ? { stopRunId: RunId.make("earlier") } : {}),
+          runId: RunId.make(id === "a" ? "earlier" : "later"),
+          nativeTaskRef: { driver, nativeId: id, strength: "strong" },
+        }),
+      ),
+    );
+    const plan = planJobStop(buildJobTree(root, family({})), rows);
+    expect(plan.targets).toHaveLength(2);
+    expect(
+      plan.targets
+        .map(({ input }) =>
+          "stopAllForRun" in input
+            ? [
+                input.stopAllForRun.runId,
+                [input.subagentId, ...input.stopAllForRun.siblings].sort(),
+              ]
+            : null,
+        )
+        .sort(),
+    ).toEqual([
+      ["earlier", ["a", "b"]],
+      ["later", ["c"]],
+    ]);
+    for (const row of rows) expect(row.stopTarget?.input).not.toHaveProperty("stopAllForRun");
+  });
+
+  it("counts a helper once and stops it with its owner's run when a later run recorded it", () => {
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const nested = (id: string, fields: Partial<OrchestrationV2Subagent> = {}) =>
+      record(id, {
+        driver,
+        runId: RunId.make("later"),
+        stopRunId: RunId.make("earlier"),
+        nativeTaskRef: { driver, nativeId: id, strength: "strong" },
+        ...fields,
+      });
+    const rows = rowsOf([
+      nested("owner", { runId: RunId.make("earlier"), stopRunId: undefined }),
+      nested("running"),
+      nested("stopped", { status: "cancelled", completedAt: v2Now }),
+      nested("done", { status: "completed", completedAt: v2Now }),
+    ]);
+    const tree = buildJobTree(root, family({}));
+    expect(jobOutcomeCounts(tree.nodes, rows)).toEqual({ finished: 1, stopped: 1, failed: 0 });
+    const { targets, unstoppable } = planJobStop(tree, rows);
+    expect(unstoppable).toBe(0);
+    expect(targets).toHaveLength(1);
+    const input = targets[0]!.input;
+    if (!("stopAllForRun" in input)) throw new Error("expected one stop for the whole run");
+    expect(input.stopAllForRun.runId).toBe("earlier");
+    expect([input.subagentId, ...input.stopAllForRun.siblings].sort()).toEqual([
+      "owner",
+      "running",
+    ]);
+  });
+
+  it("stops a workflow's members through the workflow", () => {
+    const member = (index: number) => ({
+      index,
+      label: `member-${index}`,
+      model: "model",
+      state: "running" as const,
+      childThreadId: ThreadId.make(`member-${index}`),
+    });
+    const rows = rowsOf([
+      record("wf", {
+        driver: ProviderDriverKind.make("claudeAgent"),
+        childThreadId: ThreadId.make("coordinator"),
+        nativeTaskRef: {
+          driver: ProviderDriverKind.make("claudeAgent"),
+          nativeId: "task",
+          strength: "strong",
+        },
+        workflow: {
+          phases: [{ index: 0, title: "Review" }],
+          agents: [{ ...member(1), phaseIndex: 0 }, member(2)],
+        },
+      }),
+    ]);
+    const native = (id: string) =>
+      running(id, {
+        creationSource: "provider",
+        lineage: { ...v2ThreadShell.lineage, relationshipToParent: "subagent" },
+      });
+    const tree = buildJobTree(
+      root,
+      family({
+        chat: [native("coordinator")],
+        coordinator: [native("member-1"), native("member-2")],
+      }),
+    );
+    const plan = planJobStop(tree, rows);
+    expect(plan.targets.map((target) => target.kind)).toEqual(["workflow"]);
+    expect(plan.unstoppable).toBe(0);
+  });
+
+  it("counts ended, stopped and failed agents once across rows and the tree", () => {
+    const tree = buildJobTree(
+      root,
+      family({
+        chat: [
+          agent("b"),
+          agent("cancelled", { status: "cancelled" }),
+          agent("native"),
+          agent("broken", { status: "failed" }),
+        ],
+      }),
+    );
+    const rows = rowsOf([
+      record("task-b", {
+        childThreadId: ThreadId.make("b"),
+        status: "completed",
+        completedAt: v2Now,
+      }),
+      record("task-cancelled", {
+        childThreadId: ThreadId.make("cancelled"),
+        status: "cancelled",
+        completedAt: v2Now,
+      }),
+      record("task-native", {
+        childThreadId: ThreadId.make("native"),
+        status: "failed",
+        completedAt: v2Now,
+      }),
+      record("task-linked", {
+        origin: "app_owned",
+        status: "completed",
+        completedAt: v2Now,
+        remoteChild: {
+          environmentId: EnvironmentId.make("linked"),
+          threadId: ThreadId.make("far"),
+          label: "Linked computer",
+        },
+      }),
+      record("task-active", { status: "running" }),
+      record("task-running-linked", {
+        origin: "app_owned",
+        status: "running",
+        remoteChild: {
+          environmentId: EnvironmentId.make("linked"),
+          threadId: ThreadId.make("far-running"),
+          label: "Linked computer",
+        },
+      }),
+    ]);
+    expect(jobOutcomeCounts(tree.nodes, rows)).toEqual({
+      finished: 2,
+      stopped: 1,
+      failed: 2,
+    });
+  });
+
+  it("builds 50 agents in a chain", () => {
+    const entries: Record<string, ReadonlyArray<EnvironmentThreadShell>> = {};
+    for (let index = 0; index < 50; index += 1) {
+      entries[index === 0 ? "chat" : `${index - 1}`] = [running(`${index}`)];
+    }
+    const tree = buildJobTree(root, family(entries));
+    expect(tree.nodes.at(-1)!.depth).toBe(50);
+    expect(jobTotals(tree).running).toBe(50);
+  });
+});

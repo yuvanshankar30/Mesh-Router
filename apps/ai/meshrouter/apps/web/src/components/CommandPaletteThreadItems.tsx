@@ -50,7 +50,7 @@ import { threadOpens } from "~/state/threadOpens";
 
 type PaletteProviderEntry = Pick<
   ProviderInstanceEntry,
-  "driverKind" | "displayName" | "acpRegistryAgentId" | "acpRegistryIconUrl"
+  "driverKind" | "displayName" | "acpRegistryAgentId" | "acpRegistryIconUrl" | "apiProviderId"
 >;
 
 function sameProviderEntries(
@@ -65,7 +65,8 @@ function sameProviderEntries(
       other.driverKind !== entry.driverKind ||
       other.displayName !== entry.displayName ||
       other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
-      other.acpRegistryIconUrl !== entry.acpRegistryIconUrl
+      other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
+      other.apiProviderId !== entry.apiProviderId
     ) {
       return false;
     }
@@ -93,6 +94,7 @@ const providerEntryByEnvironmentAndInstanceIdAtom = Atom.make((get) => {
         displayName: entry.displayName,
         acpRegistryAgentId: entry.acpRegistryAgentId,
         acpRegistryIconUrl: entry.acpRegistryIconUrl,
+        apiProviderId: entry.apiProviderId,
       });
     }
   }
@@ -207,6 +209,7 @@ function useThreadActionItems(input: {
             }
             acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
             acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
+            apiProviderId={providerEntry?.apiProviderId}
           />
         );
       },

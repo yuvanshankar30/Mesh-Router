@@ -1,7 +1,11 @@
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { canMaintainEnvironment, findEnvironmentUpdate } from "./environment-maintenance";
+import {
+  canMaintainEnvironment,
+  findEnvironmentUpdate,
+  findPublishedUpdate,
+} from "./environment-maintenance";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -55,9 +59,17 @@ describe("environment maintenance access", () => {
 
 describe("environment release checks", () => {
   const signal = new AbortController().signal;
+
+  it("never looks up upstream T3 Code releases", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(await findEnvironmentUpdate("0.0.1", signal)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   const feed = (...tags: ReadonlyArray<string>) =>
     new Response(
-      `<feed><id>tag:github.com,2008:https://github.com/pingdotgg/t3code/releases</id>${tags
+      `<feed><id>tag:github.com,2008:https://github.com/yuvanshankar30/Mesh-Router/releases</id>${tags
         .map((tag) => `<entry><id>tag:github.com,2008:Repository/1/${tag}</id></entry>`)
         .join("")}</feed>`,
     );
@@ -66,7 +78,7 @@ describe("environment release checks", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
-        url === "https://github.com/pingdotgg/t3code/releases.atom"
+        url === "https://github.com/yuvanshankar30/Mesh-Router/releases.atom"
           ? feed(
               "desktop-preview",
               "v1.0.0-preview.20260924.3",
@@ -77,13 +89,13 @@ describe("environment release checks", () => {
           : new Response(null, { status: 403 }),
       ),
     );
-    expect(await findEnvironmentUpdate("1.0.0-nightly.20260923.1", signal)).toBe(
+    expect(await findPublishedUpdate("1.0.0-nightly.20260923.1", signal)).toBe(
       "1.0.0-nightly.20260924.2",
     );
-    expect(await findEnvironmentUpdate("1.0.0-nightly.20260924.2", signal)).toBeNull();
-    expect(await findEnvironmentUpdate("1.0.0-preview.20260923.1", signal)).toBe(
+    expect(await findPublishedUpdate("1.0.0-nightly.20260924.2", signal)).toBeNull();
+    expect(await findPublishedUpdate("1.0.0-preview.20260923.1", signal)).toBe(
       "1.0.0-preview.20260924.3",
     );
-    expect(await findEnvironmentUpdate("1.0.0-preview.20260925.1", signal)).toBeNull();
+    expect(await findPublishedUpdate("1.0.0-preview.20260925.1", signal)).toBeNull();
   });
 });

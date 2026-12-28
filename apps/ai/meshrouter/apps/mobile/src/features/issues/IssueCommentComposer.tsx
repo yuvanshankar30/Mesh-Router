@@ -32,6 +32,7 @@ import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import {
   ComposerDictationButton,
   ComposerDictationError,
+  PlainWordsNote,
   ComposerDictationLevelPill,
   VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
@@ -88,6 +89,7 @@ export function IssueCommentComposer(props: {
   const voiceInput = useVoiceInputController({
     ownerKey: props.ownerKey,
     label: props.label,
+    draftText: draft,
     readDraftMessage: () => registry.get(draftAtom).body,
     selection,
     disabled: props.blocked !== null,
@@ -299,6 +301,9 @@ export function IssueCommentComposer(props: {
                 code={voiceInput.state.errorCode}
                 onDismiss={voiceInput.cancel}
               />
+              {voiceInput.plainWordsNotice ? (
+                <PlainWordsNote text={voiceInput.plainWordsNotice} />
+              ) : null}
               {props.audiences ? (
                 <View>
                   <View className="px-3.5 pt-3 pb-1">

@@ -17,6 +17,12 @@ export const knownComputerCountAtom = Atom.make<number | null>(null).pipe(Atom.k
 /** Ids of the listed computers that are off, joined by commas; one string, so equal lists compare equal. */
 export const offlineComputersAtom = Atom.make("").pipe(Atom.keepAlive);
 
+/** Names of the listed computers that are off, one per line. */
+export const offlineComputerNamesAtom = Atom.make("").pipe(Atom.keepAlive);
+
+/** Names of the computers that are off and that this browser cannot list yet, one per line. */
+export const unseenComputersAtom = Atom.make("").pipe(Atom.keepAlive);
+
 const cameOnlineListeners = new Set<() => void>();
 
 export function onComputerCameOnline(listener: () => void): () => void {
@@ -65,7 +71,9 @@ export const gateRegistrations = Stream.suspend(() =>
         // Storage can be blocked. Offline computers are then forgotten on reload.
       }
     },
-    onPolled: (offline, known) => {
+    onPolled: (offline, known, unseen, offlineNames) => {
+      appAtomRegistry.set(offlineComputerNamesAtom, offlineNames.join("\n"));
+      appAtomRegistry.set(unseenComputersAtom, unseen.join("\n"));
       appAtomRegistry.set(offlineComputersAtom, offline.join());
       appAtomRegistry.set(knownComputerCountAtom, known);
     },

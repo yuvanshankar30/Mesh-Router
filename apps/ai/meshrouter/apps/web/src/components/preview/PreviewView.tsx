@@ -20,6 +20,7 @@ import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   PREVIEW_ZOOM_LEVELS,
   type PreviewAdjustInput,
+  type PreviewViewportSetting,
 } from "@t3tools/contracts/preview";
 import { previewStreamDownloadUrl } from "@t3tools/client-runtime/preview/server-browser-stream";
 import {
@@ -32,6 +33,7 @@ import {
   resolveAddressBarInput,
   previewPdfAssetUrl,
   resolveSearchUrlTemplate,
+  isLoopbackUrl,
   previewExternalAssetUrl,
 } from "@t3tools/shared/preview";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -61,7 +63,7 @@ import {
   resolveExternalServerUrl,
 } from "~/browser/browserTargetResolver";
 import { environmentCatalog } from "~/connection/catalog";
-import { isElectron } from "~/env";
+import { isElectron, isGateApp } from "~/env";
 import { useEnvironmentSupportsServerBrowser } from "~/state/entities";
 import {
   useEnvironmentHttpBaseUrl,
@@ -109,6 +111,11 @@ import {
   useDesktopLoadsLoopback,
   useRendersServerTabNatively,
 } from "~/browser/previewRuntime";
+import {
+  closeBrowserMarks,
+  openBrowserMarks,
+  useBrowserMarksStore,
+} from "~/browser/browserMarksStore";
 import { ServerBrowserSurface, type ServerBrowserHandle } from "~/browser/ServerBrowserSurface";
 import { cn } from "~/lib/utils";
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
@@ -163,6 +170,14 @@ function previewProfileName(
 
 const localApi = typeof window === "undefined" ? null : ensureLocalApi();
 
+/** The address this device can open for a server tab's page, or null when it has none. */
+function serverTabExternalUrl(url: string, httpBaseUrl: string | null): string | null {
+  const mapped = previewExternalAssetUrl(url, httpBaseUrl);
+  if (mapped !== null) return mapped;
+  // Through the gate, a computer's own localhost is out of this device's reach.
+  return isGateApp() && isLoopbackUrl(url) ? null : url;
+}
+
 function ServerTabFileNotShown(props: {
   readonly threadRef: ScopedThreadRef;
   readonly tabId: string;
@@ -171,6 +186,7 @@ function ServerTabFileNotShown(props: {
 }) {
   const access = usePreviewStreamAccess(props.threadRef.environmentId);
   const httpBaseUrl = useEnvironmentHttpBaseUrl(props.threadRef.environmentId);
+  const externalUrl = serverTabExternalUrl(props.url, httpBaseUrl);
   return (
     <PreviewFileNotShown
       url={props.url}
@@ -183,10 +199,10 @@ function ServerTabFileNotShown(props: {
             )
           : null
       }
-      onOpen={() =>
-        void localApi?.shell
-          .openExternal(previewExternalAssetUrl(props.url, httpBaseUrl) ?? props.url)
-          .catch(() => undefined)
+      onOpen={
+        externalUrl === null
+          ? undefined
+          : () => void localApi?.shell.openExternal(externalUrl).catch(() => undefined)
       }
     />
   );
@@ -222,6 +238,7 @@ export function PreviewView({
   const urlInputRef = useRef<HTMLInputElement | null>(null);
   const [find, setFind] = useState<{ tabId: string; requestId: number } | null>(null);
   const [pickActive, setPickActive] = useState(false);
+  const viewRef = useRef<HTMLDivElement | null>(null);
   const canSendAnnotation =
     useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope) &&
     Boolean(onSendAnnotation);
@@ -257,6 +274,9 @@ export function PreviewView({
     ? previewRuntimeTabId(threadRef, previewState.serverEpoch, tabId)
     : null;
   if (find !== null && find.tabId !== runtimeTabId) setFind(null);
+  const pageMarks = useBrowserMarksStore((store) =>
+    runtimeTabId === null ? undefined : store.byTabId[runtimeTabId],
+  );
   const recordingRuntimeTabId =
     tabId && runtimeTabId
       ? activeRecordingTabIds.has(runtimeTabId)
@@ -499,25 +519,33 @@ export function PreviewView({
     else if (previewBridge && runtimeTabId) void previewBridge.resetZoom(runtimeTabId);
   };
 
-  const handleToggleDeviceToolbar = () => {
+  const handleViewportChange = async (next: PreviewViewportSetting) => {
     if (!runtimeTabId || !tabId) return;
     const target = { threadRef, tabId, runtimeTabId };
-    if (viewport._tag !== "fill") {
-      void commitBrowserViewportChange(target, FILL_PREVIEW_VIEWPORT).catch(() => undefined);
-      return;
-    }
+    await commitBrowserViewportChange(target, next).catch(() => undefined);
+  };
 
-    void commitBrowserViewportChange(
-      target,
-      browserResponsiveViewportForToggle({
+  /** Opens the device toolbar at the size on screen, ready for another width. */
+  const handleCustomViewport = async () => {
+    if (viewport._tag === "fill") {
+      const custom = browserResponsiveViewportForToggle({
         defaults: browserDefaults,
         // Only BrowserSurfaceSlot publishes a store rect; streamed tabs measure their own box.
         panelRect: isServerTab
           ? (serverSurfaceBoxRef.current?.getBoundingClientRect() ?? null)
           : panelRect,
         zoomFactor: isServerTab ? serverZoomFactor : layoutZoomFactor,
-      }),
-    ).catch(() => undefined);
+      });
+      await handleViewportChange(custom);
+    }
+    // After the menu has handed focus back to its button and the toolbar is on screen.
+    setTimeout(() => {
+      const width = viewRef.current?.ownerDocument.querySelector<HTMLInputElement>(
+        "[data-browser-device-toolbar] input[type=number]",
+      );
+      width?.focus();
+      width?.select();
+    }, 50);
   };
 
   const handleBack = () => {
@@ -530,11 +558,13 @@ export function PreviewView({
     else if (previewBridge && runtimeTabId) void previewBridge.goForward(runtimeTabId);
   };
 
+  const serverTabUrl = isServerTab ? serverTabExternalUrl(url, environmentHttpBaseUrl) : null;
+  const canOpenInBrowser = tabId !== null && (!isServerTab || serverTabUrl !== null);
   const handleOpenInBrowser = () => {
     if (!localApi || !url) return;
     // A desktop tab's localhost is the environment's; the system browser needs its own route there.
     const externalUrl = isServerTab
-      ? (previewExternalAssetUrl(url, environmentHttpBaseUrl) ?? url)
+      ? (serverTabUrl ?? url)
       : resolveExternalServerUrl(threadRef.environmentId, url);
     void localApi.shell.openExternal(externalUrl).catch(() => undefined);
   };
@@ -847,6 +877,35 @@ export function PreviewView({
     );
   };
 
+  const addAnnotationToComposer = (
+    annotation: PreviewAnnotationPayload,
+    file: File | null,
+    pictureFailed: boolean,
+  ) => {
+    addPreviewAnnotation(threadRef, annotation);
+    if (pictureFailed) {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not capture the picked element`,
+          description: gt`The annotation was kept without the screenshot.`,
+        }),
+      );
+    }
+    if (!file || !annotation.screenshot) return null;
+    const image: ComposerImageAttachment = {
+      type: "image",
+      id: annotation.id,
+      name: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      previewUrl: annotation.screenshot.dataUrl,
+      file,
+    };
+    addImage(threadRef, image);
+    return image;
+  };
+
   const handlePickElement = () => {
     if (!previewBridge || !runtimeTabId) return;
     if (pickActiveRef.current) {
@@ -914,32 +973,11 @@ export function PreviewView({
       const cropDropped = screenshotFailed || capture.status === "failed";
       const annotation = capture.status === "failed" ? { ...picked, screenshot: null } : picked;
       if (capture.status === "captured") await readComposerImageBytes(capture.file);
-      addPreviewAnnotation(threadRef, annotation);
-      if (cropDropped) {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not capture the picked element`,
-            description: gt`The annotation was kept without the screenshot.`,
-          }),
-        );
-      }
-      const screenshotFile = capture.status === "captured" ? capture.file : null;
-      const image =
-        screenshotFile && annotation.screenshot
-          ? ({
-              type: "image",
-              id: annotation.id,
-              name: screenshotFile.name,
-              mimeType: screenshotFile.type,
-              sizeBytes: screenshotFile.size,
-              previewUrl: annotation.screenshot.dataUrl,
-              file: screenshotFile,
-            } satisfies ComposerImageAttachment)
-          : null;
-      if (image) {
-        addImage(threadRef, image);
-      }
+      const image = addAnnotationToComposer(
+        annotation,
+        capture.status === "captured" ? capture.file : null,
+        cropDropped,
+      );
       if (
         submission === "send" &&
         readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)
@@ -1026,6 +1064,27 @@ export function PreviewView({
     };
   }, [visible, view]);
 
+  const serverPdfUrl =
+    navStatus._tag === "Success" ? previewPdfAssetUrl(url, environmentHttpBaseUrl) : null;
+  const canAnnotateStream = !showEmptyState && !isUnreachable && !serverPdfUrl;
+  const annotating = isServerTab && canAnnotateStream && pageMarks !== undefined;
+  const handleStreamAnnotation = async (
+    annotation: PreviewAnnotationPayload,
+    image: File | null,
+  ) => {
+    if (image) await readComposerImageBytes(image);
+    addAnnotationToComposer(annotation, image, image === null);
+    // On a phone this panel covers the chat.
+    if (image) toastManager.add({ type: "success", title: gt`Added to the composer` });
+  };
+  const closeAnnotator = () => {
+    // The bar holds focus. Left to itself, focus falls to the URL field and opens a phone's keyboard.
+    viewRef.current
+      ?.querySelector<HTMLElement>("[data-preview-annotate]")
+      ?.focus({ preventScroll: true });
+    if (runtimeTabId) closeBrowserMarks(runtimeTabId);
+  };
+
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,
   );
@@ -1055,6 +1114,7 @@ export function PreviewView({
 
   return (
     <div
+      ref={viewRef}
       className="flex min-h-0 flex-1 flex-col bg-background"
       data-thread-key={scopedThreadKey(threadRef)}
       data-preview-view
@@ -1081,7 +1141,7 @@ export function PreviewView({
         onRefresh={handleRefresh}
         onStopLoading={handleStopLoading}
         onSubmit={(next) => void handleSubmitUrl(next)}
-        onOpenInBrowser={tabId ? handleOpenInBrowser : undefined}
+        onOpenInBrowser={canOpenInBrowser ? handleOpenInBrowser : undefined}
         onCapture={previewBridge && tabId && !isServerTab ? handleCapture : undefined}
         captureDisabled={!desktopOverlay || isUnreachable}
         recording={recordingRuntimeTabId !== null}
@@ -1091,13 +1151,23 @@ export function PreviewView({
         pictureInPictureDisabled={
           showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents)
         }
-        onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
-        pickActive={pickActive}
-        pickDisabled={!tabId || isUnreachable}
+        onPickElement={
+          runtimeTabId && isServerTab
+            ? () => (annotating ? closeAnnotator() : openBrowserMarks(runtimeTabId))
+            : previewBridge && tabId
+              ? handlePickElement
+              : undefined
+        }
+        pickActive={isServerTab ? annotating : pickActive}
+        pickDisabled={!tabId || isUnreachable || (isServerTab && !canAnnotateStream)}
         pickDisabledReason={
           isUnreachable
             ? gt`Page didn't load. Pick is unavailable until the page renders`
-            : undefined
+            : isServerTab && serverPdfUrl
+              ? gt`PDF files cannot be annotated here`
+              : isServerTab && showEmptyState
+                ? gt`Open a page to annotate it`
+                : undefined
         }
         leadingActions={
           activeProfileId !== browserDefaults.profileId || hasTabInOtherBrowser ? (
@@ -1140,8 +1210,9 @@ export function PreviewView({
                   ? (snapshot?.colorScheme ?? "system")
                   : (desktopOverlay?.colorScheme ?? "system")
               }
-              deviceToolbarVisible={viewport._tag !== "fill"}
-              onToggleDeviceToolbar={handleToggleDeviceToolbar}
+              viewport={viewport}
+              onViewportChange={(next) => void handleViewportChange(next)}
+              onCustomViewport={() => void handleCustomViewport()}
               nativePictureInPicture={desktopOverlay?.pictureInPicture ?? false}
             />
           ) : null
@@ -1181,9 +1252,17 @@ export function PreviewView({
                 environmentId={threadRef.environmentId}
                 threadId={threadRef.threadId}
                 tabId={snapshot.tabId}
-                pdfUrl={
-                  navStatus._tag === "Success"
-                    ? previewPdfAssetUrl(url, environmentHttpBaseUrl)
+                pdfUrl={serverPdfUrl}
+                annotate={
+                  annotating
+                    ? {
+                        pageMarks,
+                        pageUrl: url,
+                        pageTitle: navStatus._tag === "Success" ? navStatus.title || null : null,
+                        onAttach: (annotation, image) =>
+                          void handleStreamAnnotation(annotation, image),
+                        onClose: closeAnnotator,
+                      }
                     : null
                 }
                 visible={visible}

@@ -1,8 +1,57 @@
-import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
+import {
+  isProviderAvailable,
+  type ServerProvider,
+  type ServerProviderSignInEnd,
+} from "@t3tools/contracts/server";
+import * as DateTime from "effect/DateTime";
 import { mSource, msg, type M } from "gt-i18n";
 
+import { apiProgramMissingText, isApiProgramMissing } from "./apiAccounts.ts";
 import { providerClients } from "./providerClients.ts";
 import { isProviderCheckPending } from "./state/providerInstanceDisplay.ts";
+
+export function getProviderSignInEndWarning(provider: ServerProvider | null | undefined) {
+  const end = provider?.auth.signInEnd;
+  return provider?.enabled && end && "endsAt" in end && end.reason !== "scheduled"
+    ? end
+    : undefined;
+}
+
+export function providerSignInEndMessage(
+  end: ServerProviderSignInEnd | undefined,
+  resolve: M,
+  locale: string,
+) {
+  if (!end) return null;
+  if (!("endsAt" in end)) {
+    switch (end.reason) {
+      case "renews":
+        return resolve(msg("This sign-in renews itself."));
+      case "needsUsageAccess":
+        return resolve(msg("Turn on usage access to check when this sign-in ends."));
+      case "unknown":
+        return resolve(msg("Can't tell when this sign-in ends."));
+    }
+  }
+  const date = DateTime.toDateUtc(DateTime.makeUnsafe(end.endsAt)).toLocaleString(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  switch (end.reason) {
+    case "scheduled":
+      return resolve(msg`This sign-in ends by ${{ date }}.`);
+    case "ending":
+      return resolve(
+        msg`This sign-in ends by ${{ date }}. Sign in again on that computer before then.`,
+      );
+    case "cannotRenew":
+      return resolve(
+        msg`This sign-in can't renew itself and ends by ${{ date }}. Sign in again on that computer before then.`,
+      );
+    case "expired":
+      return resolve(msg`This sign-in ended at ${{ date }}. Sign in again on that computer.`);
+  }
+}
 
 export type ProviderStatusKey = "disabled" | "error" | "neutral" | "ready" | "warning";
 
@@ -107,7 +156,9 @@ export function getProviderSummary(provider: ServerProvider | undefined, resolve
   if (!provider.installed) {
     return {
       headline: resolve(msg("Not installed")),
-      detail: provider.message ?? resolve(msg("This provider's command-line tool wasn't found.")),
+      detail: isApiProgramMissing(provider)
+        ? apiProgramMissingText(provider.driver, resolve)
+        : (provider.message ?? resolve(msg("This provider's command-line tool wasn't found."))),
     };
   }
   if (provider.auth.status === "unauthenticated") {

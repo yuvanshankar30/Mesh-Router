@@ -4,6 +4,8 @@ import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
+import type { ConnectionTarget } from "@t3tools/client-runtime/connection";
+import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@t3tools/contracts/assets";
 import {
   type RunAttemptId,
@@ -118,7 +120,7 @@ import type { DesktopPreviewOverlay } from "../previewStateStore";
 import type { RightPanelSurface } from "../rightPanelStore";
 import {
   NO_PROVIDER_MODEL_SELECTION,
-  resolveSelectableProviderInstanceEntry,
+  resolveAutomaticProviderInstanceEntry,
   type ProviderInstanceEntry,
 } from "../providerInstances";
 
@@ -129,6 +131,13 @@ export const LAST_INVOKED_SCRIPT_BY_PROJECT_KEY = "t3code:last-invoked-script-by
 export const MAX_HIDDEN_MOUNTED_TERMINAL_THREADS = 10;
 
 export const ENVIRONMENT_RECONNECT_WARNING_GRACE_MS = 2_000;
+
+/**
+ * Whether a machine that does not answer may be switched off from its chat. Not behind the gate:
+ * it reconnects by itself, and its app has no page to switch one on again.
+ */
+export const canSwitchEnvironmentOff = (target: ConnectionTarget, gateApp: boolean): boolean =>
+  !gateApp && target._tag !== "PrimaryConnectionTarget" && !isDesktopLocalConnectionTarget(target);
 
 export function agentControlledBrowserCloseConfirmation(
   surfaces: readonly RightPanelSurface[],
@@ -381,6 +390,8 @@ export function resolveWorktreeSetupProgress(input: {
   threadId: ThreadId;
   localPreparing: boolean;
   runStatus: NonNullable<Thread["latestRun"]>["status"] | undefined;
+  /** False when the preparing run launches in the current checkout and makes no worktree. */
+  preparesWorktree?: boolean;
   latest: WorktreeSetupSnapshot | null | undefined;
   held: WorktreeSetupSnapshot | null;
 }) {
@@ -391,7 +402,7 @@ export function resolveWorktreeSetupProgress(input: {
     snapshot,
     isPreparingWorktree:
       input.localPreparing ||
-      input.runStatus === "preparing" ||
+      (input.runStatus === "preparing" && input.preparesWorktree !== false) ||
       (snapshot?.phase === "running" && !worktreeSetupAgentStarted(snapshot)),
   };
 }
@@ -540,6 +551,7 @@ export function buildLocalDraftThread(
     modelSelection: fallbackModelSelection,
     runtimeMode: draftThread.runtimeMode,
     interactionMode: draftThread.interactionMode,
+    ...(draftThread.sessionType ? { sessionType: draftThread.sessionType } : {}),
     branch: draftThread.branch,
     worktreePath: draftThread.worktreePath,
     activeProviderThreadId: null,
@@ -567,6 +579,7 @@ export function buildLocalDraftThread(
 
 export function resolveComposerProviderSelection(input: {
   entries: ReadonlyArray<ProviderInstanceEntry>;
+  manualAccountIds?: ReadonlySet<ProviderInstanceId> | undefined;
   candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
   lockedProvider: ProviderDriverKind | null;
   lockedInstanceId: ProviderInstanceId | null | undefined;
@@ -574,10 +587,13 @@ export function resolveComposerProviderSelection(input: {
   const requestedInstanceId = input.candidateInstanceIds.find(
     (candidate) => candidate != null && candidate !== NO_PROVIDER_MODEL_SELECTION.instanceId,
   );
+  const automaticEntries = input.manualAccountIds
+    ? input.entries.filter((entry) => !input.manualAccountIds?.has(entry.instanceId))
+    : input.entries;
   const requestedDriverKind =
     input.lockedProvider ??
     input.entries.find((entry) => entry.instanceId === requestedInstanceId)?.driverKind ??
-    input.entries[0]?.driverKind ??
+    automaticEntries[0]?.driverKind ??
     ProviderDriverKind.make("unconfigured");
   const lockedContinuationGroupKey = input.lockedProvider
     ? (input.entries.find((entry) => entry.instanceId === input.lockedInstanceId)
@@ -602,11 +618,12 @@ export function resolveComposerProviderSelection(input: {
         ),
       )
       .find((entry) => entry !== undefined) ??
-    resolveSelectableProviderInstanceEntry(
-      compatibleEntries.filter((entry) => entry.driverKind === requestedDriverKind),
-      undefined,
-    ) ??
-    resolveSelectableProviderInstanceEntry(compatibleEntries, undefined);
+    resolveAutomaticProviderInstanceEntry(
+      input.manualAccountIds
+        ? compatibleEntries.filter((entry) => !input.manualAccountIds?.has(entry.instanceId))
+        : compatibleEntries,
+      requestedDriverKind,
+    );
   const unavailableProviderInstanceId = selectedProviderEntry
     ? undefined
     : input.lockedProvider

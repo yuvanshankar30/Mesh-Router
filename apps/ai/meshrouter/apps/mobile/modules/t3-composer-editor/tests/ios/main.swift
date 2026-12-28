@@ -271,7 +271,11 @@ private final class ImmediateImageProvider: NSItemProvider {
   init(image: UIImage) {
     self.image = image
     super.init()
-    registerObject(image, visibility: .all)
+    // PNG by name: left to itself, macOS 27 offers a lossy HEIC first.
+    registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { completion in
+      completion(image.pngData(), nil)
+      return nil
+    }
   }
 
   override func loadObject(
@@ -334,6 +338,16 @@ gifEditor.onPasteImages = { urls in
   exit(0)
 }
 
+// The pixels, not the PNG bytes: some systems write the same picture as a different file.
+private func pixels(_ picture: UIImage?) -> Data? {
+  guard let source = picture?.cgImage,
+        let context = CGContext(data: nil, width: source.width, height: source.height, bitsPerComponent: 8,
+                                bytesPerRow: source.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+  context.draw(source, in: CGRect(x: 0, y: 0, width: source.width, height: source.height))
+  return context.data.map { Data(bytes: $0, count: source.width * source.height * 4) }
+}
+
 // A provider that finishes on a later main-queue turn, like a full-size photo still loading.
 private let deferredPNG = image.pngData()!
 private let deferredProvider = NSItemProvider()
@@ -356,8 +370,7 @@ DispatchQueue.main.async {
     return
   }
   try? FileManager.default.removeItem(at: url)
-  check(decoded.cgImage?.width == image.cgImage?.width &&
-        decoded.cgImage?.height == image.cgImage?.height && data == image.pngData(),
+  check(decoded.cgImage?.width == image.cgImage?.width && pixels(decoded) != nil && pixels(decoded) == pixels(image),
         "The attachment must contain the pasted image's pixels")
   check(pasteEditor.text == "Keep this draft", "Image paste must preserve the draft text")
   print("Composer provider-paste checks passed")

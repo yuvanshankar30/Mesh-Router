@@ -39,6 +39,7 @@ import { assetEnvironment } from "../state/assets";
 import { attachmentEnvironment } from "../state/attachments";
 import { readEnvironmentScope, readPreparedConnection } from "../state/session";
 import type { AttachmentUploadState, ReadyAttachmentUpload } from "./attachmentUploadState";
+import { blockReloadWhile } from "./reloadSafety";
 import { forgetVoiceRecording, readVoiceRecording } from "./voiceRecordingStore";
 
 const UPLOAD_STALL_TIMEOUT_MS = 5 * 60_000;
@@ -50,6 +51,12 @@ interface AttachmentUploadStore {
 export const useAttachmentUploadStore = create<AttachmentUploadStore>(() => ({
   uploadsByImageId: {},
 }));
+
+blockReloadWhile(() =>
+  Object.values(useAttachmentUploadStore.getState().uploadsByImageId).some(
+    ({ status }) => status === "uploading",
+  ),
+);
 
 interface UploadJob {
   readonly image: ComposerImageAttachment | ComposerFileAttachment;

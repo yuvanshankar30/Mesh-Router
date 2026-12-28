@@ -1,4 +1,5 @@
 import type { DesktopPreviewColorScheme } from "@t3tools/contracts/ipc";
+import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { Minus, MoreVertical, Plus as PlusIcon, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
@@ -20,6 +21,8 @@ import {
   MenuTrigger,
 } from "~/components/ui/menu";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+
+import { PreviewViewportMenu } from "./PreviewViewportMenu";
 
 const COLOR_SCHEME_OPTIONS: ReadonlyArray<{
   value: DesktopPreviewColorScheme;
@@ -48,8 +51,10 @@ interface Props {
   actions: PreviewMoreMenuActions;
   zoomFactor: number;
   colorScheme: DesktopPreviewColorScheme;
-  deviceToolbarVisible: boolean;
-  onToggleDeviceToolbar: () => void;
+  viewport: PreviewViewportSetting;
+  onViewportChange: (viewport: PreviewViewportSetting) => void;
+  /** Opens the size fields in the device toolbar. */
+  onCustomViewport: () => void;
   nativePictureInPicture: boolean;
   profileLabel: ReactNode;
   findShortcutLabel?: string | null;
@@ -83,8 +88,9 @@ export function PreviewMoreMenu({
   actions,
   zoomFactor,
   colorScheme,
-  deviceToolbarVisible,
-  onToggleDeviceToolbar,
+  viewport,
+  onViewportChange,
+  onCustomViewport,
   nativePictureInPicture,
   profileLabel,
   findShortcutLabel,
@@ -120,9 +126,12 @@ export function PreviewMoreMenu({
           </MenuItem>
         ) : null}
         {move ? <MenuItem onClick={move.onMove}>{move.label}</MenuItem> : null}
-        <MenuItem onClick={onToggleDeviceToolbar} disabled={disabled}>
-          {deviceToolbarVisible ? gt`Hide device toolbar` : gt`Show device toolbar`}
-        </MenuItem>
+        <PreviewViewportMenu
+          disabled={disabled}
+          viewport={viewport}
+          onChange={onViewportChange}
+          onCustom={onCustomViewport}
+        />
         <MenuSub>
           <MenuSubTrigger disabled={disabled}>
             <T>Appearance</T>

@@ -87,6 +87,16 @@ export function isLoopbackHost(host: string): boolean {
   return false;
 }
 
+/** Whether a page's address only opens on the machine that serves it. */
+export function isLoopbackUrl(rawUrl: string): boolean {
+  try {
+    const { hostname } = new URL(rawUrl);
+    return isLoopbackHost(hostname) || isLocalLoopbackHost(hostname);
+  } catch {
+    return false;
+  }
+}
+
 export class PreviewUrlNormalizationError extends Schema.TaggedError<PreviewUrlNormalizationError>()(
   "PreviewUrlNormalizationError",
   {

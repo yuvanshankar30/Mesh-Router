@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { transcribeWithGate } from "./gate.ts";
+import { checkGateVoice, transcribeWithGate } from "./gate.ts";
 
 const audio = new Uint8Array([1, 2, 3]);
 
@@ -15,6 +15,87 @@ function run(send: typeof globalThis.fetch, signal = new AbortController().signa
 }
 
 const reply = (status: number, body: unknown = { error: "x" }) => Response.json(body, { status });
+
+function check(send: typeof globalThis.fetch, signal = new AbortController().signal) {
+  return checkGateVoice({ fetch: send, origin: "https://gate.test", signal });
+}
+
+function unansweredFetch() {
+  return vi.fn<typeof fetch>(
+    (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("Aborted", "AbortError")),
+        );
+      }),
+  );
+}
+
+describe("checkGateVoice", () => {
+  it("asks the gate whether voice typing has a key", async () => {
+    const send = vi.fn<typeof fetch>(async () => reply(200, { available: true }));
+    await expect(check(send)).resolves.toBeUndefined();
+    expect(send.mock.calls[0]?.[0]).toBe("https://gate.test/gate/voice");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("says before recording that voice typing needs a key", async () => {
+    const send = vi.fn<typeof fetch>(async () => reply(200, { available: false }));
+    await expect(check(send)).rejects.toMatchObject({
+      code: "not-set-up",
+      message: "Voice typing needs a Groq key. Whoever runs the gate can add one.",
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a signed-out check and leaves other failures to transcription", async () => {
+    await expect(check(async () => reply(401, { error: "signed_out" }))).rejects.toMatchObject({
+      code: "unavailable",
+      message: "Sign in again to use voice typing.",
+    });
+    await expect(check(async () => reply(503))).resolves.toBeUndefined();
+    await expect(
+      check(async () => {
+        throw new TypeError("offline");
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("carries on after two seconds when the gate does not answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const send = unansweredFetch();
+      const pending = check(send);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await expect(pending).resolves.toBeUndefined();
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops waiting as soon as the caller cancels", async () => {
+    vi.useFakeTimers();
+    try {
+      const send = unansweredFetch();
+      const aborted = new AbortController();
+      const pending = check(send, aborted.signal);
+      const outcome = expect(pending).rejects.toMatchObject({ code: "cancelled" });
+      aborted.abort();
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends nothing when already aborted", async () => {
+    const aborted = new AbortController();
+    aborted.abort();
+    const unused = vi.fn<typeof fetch>();
+    await expect(check(unused, aborted.signal)).rejects.toMatchObject({ code: "cancelled" });
+    expect(unused).not.toHaveBeenCalled();
+  });
+});
 
 describe("transcribeWithGate", () => {
   it("posts the bytes as they are and returns the text, empty included", async () => {
@@ -39,6 +120,15 @@ describe("transcribeWithGate", () => {
     await expect(run(send)).rejects.toMatchObject({
       code,
       message: expect.stringContaining(message),
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the gate has no voice typing set up", async () => {
+    const send = vi.fn<typeof fetch>(async () => reply(503, { error: "voice_unavailable" }));
+    await expect(run(send)).rejects.toMatchObject({
+      code: "not-set-up",
+      message: "Voice typing needs a Groq key. Whoever runs the gate can add one.",
     });
     expect(send).toHaveBeenCalledTimes(1);
   });

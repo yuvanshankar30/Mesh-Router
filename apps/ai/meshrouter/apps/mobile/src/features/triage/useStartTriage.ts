@@ -20,7 +20,8 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { usePrepareTriage } from "./usePrepareTriage";
 
-const CLI_COMMAND = "npx t3 triage";
+// Run in the MeshRouter folder. It publishes no packages, so `npx t3` would start upstream T3 Code.
+const CLI_COMMAND = "node apps/server/dist/bin.mjs triage";
 
 /**
  * In-app `t3 triage`, as on web: the server writes the session files and
@@ -37,7 +38,7 @@ export function useStartTriage() {
   const fail = (message: string) =>
     Dialog.alert(
       gt`Could not start triage`,
-      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in a terminal on that machine instead.`,
+      gt`${{ message }} Run ${{ command: CLI_COMMAND }} in the MeshRouter folder on that machine instead.`,
       [
         {
           text: gt`Copy command`,

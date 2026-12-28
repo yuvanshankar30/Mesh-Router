@@ -97,6 +97,7 @@ vi.mock("expo-file-system", () => {
 vi.mock("../lib/uuid", () => ({
   uuidv4: () => `upload-${++native.nextUuid}`,
 }));
+vi.mock("../gate/session", () => ({ gateOriginHeader: () => ({}) }));
 vi.mock("../features/sharing/incoming-share-storage", () => ({
   loadIncomingShareDrafts: async () => [],
 }));

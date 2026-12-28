@@ -17,6 +17,8 @@ export interface AppBarAction {
   readonly iconScale?: number;
   /** Android: always in the overflow menu, never a toolbar button. */
   readonly overflowOnly?: boolean;
+  /** iOS: stays a button when a narrow bar moves the others into one More menu. */
+  readonly staysInBar?: boolean;
   /** iOS: false shares one glass capsule with neighbouring items. Defaults to true. */
   readonly separateBackground?: boolean;
 }

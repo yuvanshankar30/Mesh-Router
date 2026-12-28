@@ -11,6 +11,7 @@ import type {
   ConnectionHop,
   SupervisorConnectionState,
 } from "./model.ts";
+import { gateTokenRefusedText } from "./errors.ts";
 import { presentConnectionState } from "./presentation.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -122,6 +123,8 @@ function headline(
       return resolve(msg`This device's session on ${{ host }} expired`);
     case "session_revoked":
       return resolve(msg`This device's access to ${{ host }} was revoked`);
+    case "gate_token_refused":
+      return resolve(gateTokenRefusedText(host));
     case "missing_credential":
       return resolve(msg`MeshRouter on ${{ host }} did not receive this device's sign-in`);
     case "dpop_proof_rejected":
@@ -245,6 +248,11 @@ function steps(
           : resolve(
               msg`This device's access to ${{ host }} was revoked. Pair it again with a new pairing link from ${{ host }}.`,
             ),
+      ];
+    case "gate_token_refused":
+      return [
+        resolve(msg`On ${{ host }}, issue a new token for the gate.`),
+        resolve(msg("Save it as the gate's secret for that computer. Then retry.")),
       ];
     case "missing_credential":
       return [
@@ -374,7 +382,7 @@ function helpSection(
     case "offline":
       return "this-device-cant-reach-t3-connect";
     case "outdated":
-      return "the-host-runs-an-older-t3-code";
+      return "the-host-runs-an-older-meshrouter";
     case "clock_skew":
       return "the-clock-is-off";
     case "session_pending":
@@ -382,6 +390,7 @@ function helpSection(
     case "approval_pending":
     case "session_expired":
     case "session_revoked":
+    case "gate_token_refused":
     case "missing_credential":
     case "dpop_proof_rejected":
     case "not_linked":
@@ -394,10 +403,10 @@ function helpSection(
     case "tunnel_pending":
       return "the-hosts-tunnel-is-offline";
     case "server_error":
-      return "t3-code-on-the-host-returned-an-error";
+      return "meshrouter-on-the-host-returned-an-error";
     case "origin_unreachable":
     case "invalid_response":
-      return "the-tunnel-works-but-t3-code-does-not-answer";
+      return "the-tunnel-works-but-meshrouter-does-not-answer";
     case "dns":
     case "tls":
     case "refused":
@@ -423,7 +432,7 @@ function helpSection(
     case "server":
       return failure?.reason === "authentication" || failure?.reason === "permission"
         ? "sign-in-account-or-link-problems"
-        : "the-tunnel-works-but-t3-code-does-not-answer";
+        : "the-tunnel-works-but-meshrouter-does-not-answer";
   }
 }
 

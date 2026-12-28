@@ -4,6 +4,7 @@ import type {
   DesktopUpdateActionResult,
   DesktopUpdateState,
 } from "@t3tools/contracts/ipc";
+import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { mSource, msg } from "gt-react";
 
@@ -12,7 +13,6 @@ import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
 
-const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "pingdotgg/t3code";
 const GITHUB_REPOSITORY_SEGMENT = /^[A-Za-z0-9._-]+$/u;
 
 function isValidRepositorySegment(value: string | undefined): value is string {
@@ -27,7 +27,7 @@ function desktopReleaseRepositoryUrl(repository: string | undefined): string {
   const releaseRepository =
     isValidRepositorySegment(owner) && isValidRepositorySegment(name) && extra.length === 0
       ? configuredRepository
-      : DEFAULT_DESKTOP_RELEASE_REPOSITORY;
+      : MESHROUTER_REPOSITORY;
   return `https://github.com/${releaseRepository}/releases`;
 }
 

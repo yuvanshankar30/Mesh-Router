@@ -12,6 +12,7 @@ import {
 
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
+import { onTooltipCover, tooltipIsCovered } from "./open-popups";
 import { usePortalContainer } from "./portal-container";
 
 // Base UI's default, restated because a padding object zeroes the sides it omits.
@@ -94,14 +95,25 @@ function Tooltip<Payload>(props: TooltipPrimitive.Root.Props<Payload>) {
   useEffect(() => () => tracker?.release(actionsRef), [actionsRef, tracker]);
 
   const [describedTrigger, setDescribedTrigger] = useState<Element | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a menu that opens over the page closes an open tooltip from behind it
+  useEffect(() => {
+    if (!describedTrigger) return;
+    return onTooltipCover(() => {
+      if (tooltipIsCovered(describedTrigger)) actionsRef.current?.close();
+    });
+  }, [actionsRef, describedTrigger]);
 
   return (
     <TooltipHoverContext value={tracker ? actionsRef : null}>
       <TooltipDescribedTriggerContext value={describedTrigger}>
         <TooltipPrimitive.Root
           {...props}
-          actionsRef={tracker ? actionsRef : props.actionsRef}
+          actionsRef={actionsRef}
           onOpenChange={(open, details) => {
+            if (open && tooltipIsCovered(details.trigger)) {
+              details.cancel();
+              return;
+            }
             props.onOpenChange?.(open, details);
             if (details.isCanceled) return;
             setDescribedTrigger(open ? (details.trigger ?? null) : null);

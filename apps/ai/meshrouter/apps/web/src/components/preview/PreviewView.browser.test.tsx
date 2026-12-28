@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   nativeServerTab: false,
   streamedServerTab: false,
   serverEpoch: null as string | null,
+  serverUrl: "http://example.com/",
   servers: [] as PreviewableServer[],
   recordingTabIds: new Set<string>(),
   recordingRuntimeTabId: null as string | null,
@@ -88,6 +89,7 @@ vi.mock(import("./previewBridge"), async (original) => ({
     onFindResult: vi.fn(() => () => undefined),
   } as never,
 }));
+vi.mock(import("~/env"), async (original) => ({ ...(await original()), isGateApp: () => true }));
 vi.mock(import("~/browserHistoryStore"), async (original) => ({
   ...(await original()),
   recordVisitForThread: mocks.recordVisitForThread,
@@ -146,7 +148,7 @@ vi.mock(import("~/previewStateStore"), async (original) => ({
               threadId: "thread-1",
               tabId: "tab-1",
               runtime: mocks.nativeServerTab || mocks.streamedServerTab ? "server" : "desktop",
-              navStatus: { _tag: "Success", url: "http://example.com/", title: "Example" },
+              navStatus: { _tag: "Success", url: mocks.serverUrl, title: "Example" },
               canGoBack: false,
               canGoForward: false,
               updatedAt: "2026-07-13T00:00:00.000Z",
@@ -254,6 +256,7 @@ function setup() {
   mocks.nativeServerTab = false;
   mocks.streamedServerTab = false;
   mocks.serverEpoch = null;
+  mocks.serverUrl = "http://example.com/";
   mocks.servers = [];
   mocks.recordingTabIds = new Set();
   mocks.recordingRuntimeTabId = null;
@@ -317,6 +320,19 @@ describe("PreviewView", () => {
       .element(page.getByText("Open the chat this capture came from and try again."))
       .toBeVisible();
     expect(mocks.readArtifact).toHaveBeenCalledOnce();
+  });
+
+  it("offers the system browser only for a page this device can reach", async () => {
+    setup();
+    mocks.streamedServerTab = true;
+    await using screen = await render(view());
+    const open = page.getByRole("button", { name: "Open in system browser" });
+    await expect.element(open).toBeInTheDocument();
+    for (const host of ["127.0.0.1", "localhost", "0.0.0.0", "[::1]"]) {
+      mocks.serverUrl = `http://${host}:41877/index.html`;
+      await screen.rerender(<div key={host}>{view()}</div>);
+      await expect.element(open).not.toBeInTheDocument();
+    }
   });
 
   it("disables Float preview over chat on an idle server tab until a page loads", async () => {

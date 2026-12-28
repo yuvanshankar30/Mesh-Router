@@ -1,5 +1,15 @@
-import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import {
+  EnvironmentId,
+  ProviderThreadId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import {
   injectMcpAppDocumentBootstrap,
@@ -37,16 +47,18 @@ ask(3, "ui/update-model-context", { content: [{ type: "text", text: "note" }] })
 ${sizeChanged(777)}`;
 
 const asset = vi.hoisted(() => ({ html: "", proof: undefined as string | undefined }));
-const commands = vi.hoisted(() => ({ labels: [] as Array<string> }));
+const commands = vi.hoisted(() => ({ labels: [] as Array<string>, inputs: [] as unknown[] }));
 const setup = (html: string, proof: string | null = DOCUMENT_PROOF) => {
   asset.html = html;
   asset.proof = proof ?? undefined;
   commands.labels = [];
+  commands.inputs = [];
 };
 
 vi.mock(import("~/state/use-atom-command"), () => ({
-  useAtomCommand: ((command: { readonly label: string }) => async () => {
+  useAtomCommand: ((command: { readonly label: string }) => async (input: unknown) => {
     commands.labels.push(command.label);
+    commands.inputs.push(input);
     return {
       _tag: "Success",
       value: { callable: true, readOnly: true, content: [], contents: [] },
@@ -63,8 +75,46 @@ vi.mock(import("~/assets/longLivedAssetUrls"), () => ({
   }),
 }));
 
+import { serverEnvironment } from "../../state/server";
+import { environmentSession } from "../../state/session";
+import { threadEnvironment } from "../../state/threads";
 import { McpAppFrame } from "./McpAppFrame";
+import { McpSignInAction } from "./McpSignInAction";
 import { attachMcpAppDocumentLink } from "./mcpAppDocumentLink";
+
+it("turns an MCP server back on where it was turned off", async () => {
+  setup("");
+  const environmentId = EnvironmentId.make("environment");
+  const settings = { ...DEFAULT_SERVER_SETTINGS, disabledAgentMcpServers: ["docs", "tracker"] };
+  using _settings = vi
+    .spyOn(serverEnvironment, "settingsValueAtom")
+    .mockReturnValue(Atom.make(settings));
+  using _start = vi
+    .spyOn(threadEnvironment.mcpSignInStart, "permissionAtom")
+    .mockReturnValue(Atom.make(true));
+  using _session = vi
+    .spyOn(environmentSession, "sessionStateAtom")
+    .mockReturnValue(
+      Atom.make(
+        AsyncResult.success({ authenticated: true, scopes: [AuthSettingsWriteScope] } as never),
+      ),
+    );
+  await using screen = await render(
+    <McpSignInAction
+      environmentId={environmentId}
+      threadId={ThreadId.make("thread")}
+      providerThreadId={ProviderThreadId.make("provider-thread")}
+      server="docs"
+      noticeAt={0}
+    />,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Turn on docs for agents in MeshRouter" }),
+  );
+  expect(commands.inputs).toEqual([
+    { environmentId, input: { patch: { disabledAgentMcpServers: ["tracker"] } } },
+  ]);
+});
 
 describe("McpAppFrame", () => {
   it("stops the bridge when the app navigates away", async () => {

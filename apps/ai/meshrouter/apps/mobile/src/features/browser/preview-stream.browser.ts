@@ -1,3 +1,4 @@
+import { createBrowserAnnotationLink } from "@t3tools/client-runtime/preview/browser-annotation";
 import {
   createPreviewFramePainter,
   createPreviewStreamClient,
@@ -9,7 +10,12 @@ import {
   type PreviewStreamViewport,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 
-import type { PreviewStreamConfiguration, PreviewStreamMessage } from "./preview-stream-document";
+import { type AnnotateCommand, createStreamMarks } from "./preview-stream-marks";
+import {
+  VIEWER_BACKGROUND,
+  type PreviewStreamConfiguration,
+  type PreviewStreamMessage,
+} from "./preview-stream-document";
 
 declare global {
   interface Window {
@@ -46,6 +52,7 @@ const AGENT_CURSOR_SVG =
 interface Viewer {
   readonly stop: () => void;
   readonly command: (input: PreviewStreamInput) => void;
+  readonly annotate: (command: AnnotateCommand) => void;
   readonly togglePictureInPicture: () => void;
 }
 
@@ -60,6 +67,10 @@ export function command(input: PreviewStreamInput) {
   activeViewer?.command(input);
 }
 
+export function annotate(command: AnnotateCommand) {
+  activeViewer?.annotate(command);
+}
+
 export function pictureInPicture() {
   activeViewer?.togglePictureInPicture();
 }
@@ -71,7 +82,8 @@ export function start(configuration: PreviewStreamConfiguration) {
     window.ReactNativeWebView.postMessage(JSON.stringify(message));
   };
   const { interactive } = configuration;
-  document.body.style.background = configuration.background;
+  document.body.style.setProperty(VIEWER_BACKGROUND, configuration.background);
+  document.body.style.background = `var(${VIEWER_BACKGROUND})`;
   const container = document.createElement("div");
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
@@ -142,6 +154,10 @@ export function start(configuration: PreviewStreamConfiguration) {
     sendPictureInPictureFrame();
   });
   const send = (message: PreviewStreamInput) => client?.send(message) ?? false;
+  const annotationLink = createBrowserAnnotationLink();
+  const sendSize = () => {
+    if (interactive && size && !marks.holding()) send({ type: "resize", ...size });
+  };
   const clearInput = () => {
     if (wheelFrame !== null) cancelAnimationFrame(wheelFrame);
     if (mouseFrame !== null) cancelAnimationFrame(mouseFrame);
@@ -159,6 +175,7 @@ export function start(configuration: PreviewStreamConfiguration) {
   const connect = () => {
     if (client) reportStatus("connecting");
     client?.stop();
+    annotationLink.connect(null);
     control = null;
     clearInput();
     if (!cap || stopped) return;
@@ -172,7 +189,13 @@ export function start(configuration: PreviewStreamConfiguration) {
         interactive,
       },
       {
-        onFrame: (jpeg) => painter.paint(jpeg),
+        onFrame: (jpeg) => {
+          painter.paint(jpeg);
+          annotationLink.changed();
+        },
+        onInspectSupported: () => annotationLink.connect((message) => next.send(message)),
+        onInspect: annotationLink.answered,
+        onDocumentChanged: annotationLink.changed,
         onPointer: showAgentCursor,
         onClipboard: (text) => post({ type: "clipboard", text }),
         onDownload: (download) => post({ type: "download", ...download }),
@@ -182,6 +205,7 @@ export function start(configuration: PreviewStreamConfiguration) {
           if (viewport?.width === page.width && viewport.height === page.height) return;
           viewport = page;
           post({ type: "viewport", width: page.width, height: page.height });
+          annotationLink.resized(page);
         },
         onProbe: (result) => {
           if (control?.controller !== "you") return;
@@ -214,12 +238,12 @@ export function start(configuration: PreviewStreamConfiguration) {
           if (nextControl.controller !== "you") clearInput();
           else {
             input.disabled = !interactive;
-            if (interactive && size && previous?.controller !== "you")
-              next.send({ type: "resize", ...size });
+            if (previous?.controller !== "you") sendSize();
           }
         },
         onConnectedChange: (connected) => {
           if (!connected) {
+            annotationLink.connect(null);
             control = null;
             clearInput();
             if (streaming) reportStatus("connecting");
@@ -242,7 +266,7 @@ export function start(configuration: PreviewStreamConfiguration) {
     const next = { width: Math.round(rect.width), height: Math.round(rect.height) };
     if (size?.width === next.width && size.height === next.height) return;
     size = next;
-    if (interactive) send({ type: "resize", ...next });
+    sendSize();
     const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     const side = Math.max(next.width, next.height);
     const width = Math.round((interactive ? next.width : side) * ratio);
@@ -340,6 +364,18 @@ export function start(configuration: PreviewStreamConfiguration) {
     };
     wheelFrame ??= requestAnimationFrame(flushWheel);
   };
+
+  const pan = (clientX: number, clientY: number, deltaX: number, deltaY: number) => {
+    const point = pagePoint(clientX, clientY, true);
+    if (point) queueWheel(point, deltaX * point.scale, deltaY * point.scale);
+  };
+  const marks = createStreamMarks({
+    link: annotationLink,
+    container,
+    post,
+    pan,
+    onRelease: () => sendSize(),
+  });
 
   const flushMouse = () => {
     if (mouseFrame !== null) cancelAnimationFrame(mouseFrame);
@@ -454,14 +490,12 @@ export function start(configuration: PreviewStreamConfiguration) {
       return;
     }
     touch.panning = true;
-    const point = pagePoint(event.clientX, event.clientY, true);
-    if (point) {
-      queueWheel(
-        point,
-        (touch.last.clientX - event.clientX) * point.scale,
-        (touch.last.clientY - event.clientY) * point.scale,
-      );
-    }
+    pan(
+      event.clientX,
+      event.clientY,
+      touch.last.clientX - event.clientX,
+      touch.last.clientY - event.clientY,
+    );
     touch.last = event;
   };
   const releaseMouse = (event: PointerEvent, cancelled: boolean) => {
@@ -659,7 +693,7 @@ export function start(configuration: PreviewStreamConfiguration) {
       });
     }
     container.prepend(element);
-    canvas.style.background = configuration.background;
+    canvas.style.background = `var(${VIEWER_BACKGROUND})`;
     video = element;
     track = captured instanceof CanvasCaptureMediaStreamTrack ? captured : null;
   }
@@ -696,6 +730,7 @@ export function start(configuration: PreviewStreamConfiguration) {
   activeViewer = {
     stop: () => {
       stopped = true;
+      marks.stop();
       observer.disconnect();
       window.removeEventListener("blur", onBlur);
       visualViewport?.removeEventListener("resize", followVisualViewport);
@@ -713,6 +748,10 @@ export function start(configuration: PreviewStreamConfiguration) {
     command: (message) => {
       probe = null;
       send(message);
+    },
+    annotate: (next) => {
+      if (next.do === "start") input.blur();
+      marks.command(next);
     },
     togglePictureInPicture,
   };

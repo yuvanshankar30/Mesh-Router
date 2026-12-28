@@ -7,17 +7,22 @@ import { AppState } from "react-native";
 
 import { appAtomRegistry } from "../state/atom-registry";
 import {
+  checkGateSession,
   GATE_ORIGIN,
   gateSessionAtom,
   gateSignOutsAtom,
+  noteComputersListed,
   readKnownComputers,
   writeKnownComputers,
 } from "./session";
 
 const POLL_MS = 15_000;
 
-/** Ids of the listed computers that are off, joined by commas; one string, so equal lists compare equal. */
-export const offlineComputersAtom = Atom.make("").pipe(Atom.keepAlive);
+/**
+ * Names of the computers that are off and that this phone cannot list yet, one per line. Null until
+ * the gate has answered.
+ */
+export const unseenComputersAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
 
 const cameOnlineListeners = new Set<() => void>();
 
@@ -27,13 +32,17 @@ export function onComputerCameOnline(listener: () => void): () => void {
 }
 
 /** Calls `tick` now, every poll interval while the app is open, on return to it, and after sign-in. */
-function installPolling(tick: () => void): () => void {
+export function installGatePolling(tick: () => void): () => void {
   const poll = () => {
     if (AppState.currentState === "background") return;
     if (appAtomRegistry.get(gateSessionAtom).state !== "signed-out") tick();
   };
   poll();
-  const timer = setInterval(poll, POLL_MS);
+  const timer = setInterval(() => {
+    // The first check can fail, and nothing else repeats it while the app stays open.
+    if (appAtomRegistry.get(gateSessionAtom).state === "unknown") void checkGateSession();
+    poll();
+  }, POLL_MS);
   const appState = AppState.addEventListener("change", poll);
   const session = appAtomRegistry.subscribe(gateSessionAtom, ({ state }) => {
     poll();
@@ -50,7 +59,7 @@ function installPolling(tick: () => void): () => void {
 const pollTicks = Stream.callback<void>(
   (queue) =>
     Effect.acquireRelease(
-      Effect.sync(() => installPolling(() => Queue.offerUnsafe(queue, undefined))),
+      Effect.sync(() => installGatePolling(() => Queue.offerUnsafe(queue, undefined))),
       (release) => Effect.sync(release),
     ).pipe(Effect.asVoid),
   { bufferSize: 1, strategy: "sliding" },
@@ -76,10 +85,12 @@ export const gateRegistrations = signOuts.pipe(
       ticks: pollTicks,
       read: readKnownComputers,
       write: writeKnownComputers,
-      onPolled: (offline) => appAtomRegistry.set(offlineComputersAtom, offline.join()),
+      onPolled: (_offline, _known, unseen) =>
+        appAtomRegistry.set(unseenComputersAtom, unseen.join("\n")),
       onCameOnline: () => {
         for (const listener of cameOnlineListeners) listener();
       },
     }),
   ),
+  Stream.tap(() => Effect.sync(noteComputersListed)),
 );

@@ -1,3 +1,4 @@
+import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -34,7 +35,7 @@ import { codexAuthHandoffUrl } from "@t3tools/shared/codexAuthHandoff";
 import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
 import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useLocale, useMessages } from "gt-react";
 
 import { useFinishedToast } from "../../hooks/useFinishedToast";
 import { ensureLocalApi } from "../../localApi";
@@ -169,6 +170,7 @@ function ManagedCodexSetup({
   readonly allowExistingCli?: boolean;
 }) {
   const resolveMessage = useMessages();
+  const locale = useLocale();
   const gt = useGT();
   const megabytes = new Intl.NumberFormat(useFormattingLocale(), {
     minimumFractionDigits: 1,
@@ -611,6 +613,7 @@ function ManagedCodexSetup({
     gt`Use your ChatGPT subscription.`
   );
 
+  const signInEnd = providerSignInEndMessage(provider?.auth.signInEnd, resolveMessage, locale);
   const handoffUrl =
     needsManualCallback && url && auth?.flowId && providerAuthReturnUrl(returnUrl.toString())
       ? codexAuthHandoffUrl(
@@ -752,7 +755,7 @@ function ManagedCodexSetup({
         title={gt`ChatGPT account`}
         description={accountDescription}
         status={
-          downloadPercent !== null || installNote || logoutWarning || problem ? (
+          downloadPercent !== null || installNote || logoutWarning || problem || signInEnd ? (
             <div className="space-y-1">
               {downloadPercent !== null ? (
                 <DownloadProgress
@@ -761,6 +764,7 @@ function ManagedCodexSetup({
                 />
               ) : null}
               {installNote ? <p>{installNote}</p> : null}
+              {signInEnd ? <p>{signInEnd}</p> : null}
               {logoutWarning ? <p role="alert">{logoutWarning}</p> : null}
               {problem ? (
                 <p role="alert" className="text-destructive [overflow-wrap:anywhere]">

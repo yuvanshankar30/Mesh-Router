@@ -1,7 +1,8 @@
-# Installs the T3 Code CLI from a GitHub Release archive on Windows. Needs
+# Installs the MeshRouter CLI from a GitHub Release archive on Windows. Needs
 # only PowerShell 5.1+; no Node, npm, or compiler.
 #
-#   irm https://t3.codes/install.ps1 | iex
+# MeshRouter publishes no releases yet, so this stops with an error. Run it from
+# source instead: docs/guides/meshrouter-setup.md at the top of the repository.
 #
 # Environment:
 #   T3CODE_CHANNEL           release train to follow: stable, nightly, or preview
@@ -9,15 +10,15 @@
 #   T3CODE_VERSION           exact version to install (overrides T3CODE_CHANNEL)
 #   T3CODE_HOME              T3 home directory (default: ~\.t3)
 #   T3CODE_INSTALL_BIN_DIR   where t3.exe is linked (default: ~\.local\bin)
-#   T3CODE_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
+#   T3CODE_RELEASE_BASE_URL  explicit MeshRouter release mirror
 #
 # The archive is unpacked into $T3CODE_HOME\runtime\versions\<version>, the
 # same layout `t3 service install` uses, so the service reuses this download.
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$repo = "pingdotgg/t3code"
-$baseUrl = if ($env:T3CODE_RELEASE_BASE_URL) { $env:T3CODE_RELEASE_BASE_URL.TrimEnd("/") } else { "https://github.com/$repo/releases/download" }
+$repo = "yuvanshankar30/Mesh-Router"
+$baseUrl = ([string] $env:T3CODE_RELEASE_BASE_URL).Trim().TrimEnd("/")
 $t3Home = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME ".t3" }
 $binDir = if ($env:T3CODE_INSTALL_BIN_DIR) { $env:T3CODE_INSTALL_BIN_DIR } else { Join-Path $HOME ".local\bin" }
 # Absolute, so PATH never gets a folder that changes with the working directory.
@@ -28,10 +29,25 @@ function Fail([string] $message) {
   exit 1
 }
 
+if (-not $baseUrl) { Fail "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md" }
+function Test-UpstreamRelease([string] $uri) {
+  return $uri -match "pingdotgg|\bt3\.(codes|chat|gg|tools)\b|\bt3tools\.com\b"
+}
+
+function Assert-ReleaseDestination([string] $uri) {
+  if (Test-UpstreamRelease $uri) {
+    Fail "The release mirror redirected to an upstream address. Download refused."
+  }
+}
+
+if (Test-UpstreamRelease $baseUrl) {
+  Fail "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
+}
+
 $terminal = -not [Console]::IsErrorRedirected -and $env:TERM -ne "dumb"
 $interactive = $terminal -and $Host.UI.SupportsVirtualTerminal
 if ($interactive) {
-  # Legacy code pages may support ANSI escapes but not the logo or bar glyphs.
+  # Legacy code pages may support ANSI escapes but not the progress bar glyphs.
   $glyphs = -join [char[]](0x2588, 0x2580, 0x2584, 0x25A0, 0x00B7)
   $encoding = [Console]::Error.Encoding
   $interactive = $encoding.GetString($encoding.GetBytes($glyphs)) -eq $glyphs
@@ -80,7 +96,13 @@ function Invoke-Retrying([scriptblock] $request) {
 function Fetch([string] $uri, [string] $destination, [switch] $progress) {
   if (-not $progress -or -not $interactive) {
     $ProgressPreference = if ($progress -and $terminal) { "Continue" } else { "SilentlyContinue" }
-    Invoke-Retrying { Invoke-WebRequest -Uri $uri -OutFile $destination -UseBasicParsing }
+    $download = Invoke-Retrying { Invoke-WebRequest -Uri $uri -OutFile $destination -PassThru -UseBasicParsing }
+    $finalUri = if ($download.BaseResponse -is [Net.HttpWebResponse]) {
+      $download.BaseResponse.ResponseUri
+    } else {
+      $download.BaseResponse.RequestMessage.RequestUri
+    }
+    Assert-ReleaseDestination $finalUri
     return
   }
   Add-Type -AssemblyName System.Net.Http
@@ -93,6 +115,7 @@ function Fetch([string] $uri, [string] $destination, [switch] $progress) {
       if ($response.IsSuccessStatusCode -or -not (Wait-Retry ([int]$response.StatusCode) $attempt)) { break }
       $response.Dispose()
     }
+    Assert-ReleaseDestination $response.RequestMessage.RequestUri
     $response.EnsureSuccessStatusCode() | Out-Null
     $source = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
     $file = [IO.File]::Create($destination)
@@ -118,20 +141,7 @@ function Fetch([string] $uri, [string] $destination, [switch] $progress) {
   }
 }
 if ($interactive) {
-  # Block characters are constructed so this file also loads correctly in PowerShell 5.1.
-  $mark = @(
-    "########## ######## ",
-    "    ###       _##^  ",
-    "    ###       ####_ ",
-    "    ###    _     ###",
-    "    ###    #######^ "
-  )
-  [Console]::Error.WriteLine()
-  for ($i = 0; $i -lt $mark.Length; $i++) {
-    $row = $mark[$i].Replace('#', [char]0x2588).Replace('^', [char]0x2580).Replace('_', [char]0x2584)
-    $label = if ($i -eq 1) { "     ${bold}T3 Code$reset" } elseif ($i -eq 2) { "     ${muted}CLI installer$reset" } else { "" }
-    [Console]::Error.WriteLine("  $bold$row$reset$label")
-  }
+  [Console]::Error.WriteLine("`n  ${bold}MeshRouter${reset} CLI installer")
   [Console]::Error.WriteLine()
 }
 Step "Finding your release..."
@@ -182,8 +192,18 @@ $versionsDir = Join-Path $t3Home "runtime\versions"
 $targetDir = Join-Path $versionsDir $version
 $marker = Join-Path $targetDir ".install-complete"
 
+function Test-MeshRouterVersion([string] $executable) {
+  try {
+    $identity = & $executable --version 2>$null
+    return $LASTEXITCODE -eq 0 -and "$identity" -ceq "MeshRouter v$version"
+  } catch {
+    return $false
+  }
+}
+
 if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
-    (Test-Path -LiteralPath $marker -PathType Leaf) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $version)) {
+    (Test-Path -LiteralPath $marker -PathType Leaf) -and ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $version) -and
+    (Test-MeshRouterVersion (Join-Path $targetDir "t3.exe"))) {
   Step "Version $version is already downloaded."
 } else {
   New-Item -ItemType Directory -Force -Path $versionsDir | Out-Null
@@ -191,14 +211,14 @@ if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
   New-Item -ItemType Directory -Path $staging | Out-Null
   try {
     if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
-    [Console]::Error.WriteLine("  ${muted}Installing$reset T3 Code $bold$version$reset`n")
+    [Console]::Error.WriteLine("  ${muted}Installing$reset MeshRouter $bold$version$reset`n")
     Step "Downloading..."
     try {
       Fetch "$baseUrl/v$version/SHA256SUMS" (Join-Path $staging "SHA256SUMS")
     } catch {
       $status = $_.Exception.Response.StatusCode.value__
       if ($status -eq 404) {
-        Fail "t3 $version has no release archive for win32-$arch; releases before the self-contained CLI can only be installed with 'npm install -g t3@$version'"
+        Fail "t3 $version has no release archive for win32-$arch"
       }
       throw
     }
@@ -212,7 +232,7 @@ if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
     $actual = (Get-FileHash -Algorithm SHA256 (Join-Path $staging $archive)).Hash.ToLowerInvariant()
     if ($actual -ne $expected) { Fail "checksum mismatch for $archive" }
 
-    Step "Extracting T3 Code..."
+    Step "Extracting MeshRouter..."
     # The archive module reads the global preference, not the caller's local scope.
     $savedProgress = $global:ProgressPreference
     try {
@@ -222,8 +242,9 @@ if ((Test-Path -LiteralPath (Join-Path $targetDir "t3.exe") -PathType Leaf) -and
     Get-ChildItem (Join-Path $staging $stem) | Move-Item -Destination $staging
     Remove-Item (Join-Path $staging $stem), (Join-Path $staging $archive), (Join-Path $staging "SHA256SUMS") -Recurse -Force
 
-    & (Join-Path $staging "t3.exe") --version | Out-Null
-    if ($LASTEXITCODE -ne 0) { Fail "the downloaded executable does not run" }
+    if (-not (Test-MeshRouterVersion (Join-Path $staging "t3.exe"))) {
+      Fail "the downloaded executable did not identify itself as MeshRouter v$version"
+    }
     Set-Content -Path (Join-Path $staging ".install-complete") -Value $version -NoNewline
 
     if (Test-Path $targetDir) { Remove-Item $targetDir -Recurse -Force }
@@ -264,7 +285,7 @@ if (-not ((Test-Path $launchers) -and ((Get-Content $launchers) -contains $shimP
   [System.IO.File]::AppendAllText($launchers, "$shimPath`r`n", (New-Object System.Text.UTF8Encoding $false))
 }
 if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
-[Console]::Error.WriteLine("  ${green}Installed T3 Code $version$reset`n")
+[Console]::Error.WriteLine("  ${green}Installed MeshRouter $version$reset`n")
 if ($binDir.Contains(";")) {
   # PATH would split the folder at the `;`, so name the command in full instead.
   Write-Host "  Run ${bold}& '$($shim.Replace("'", "''"))'$reset to get started.`n"
@@ -281,6 +302,6 @@ if ($binDir.Contains(";")) {
   } elseif ($added) {
     Write-Host "  Run ${bold}t3$reset to get started. For new windows, add $binDir to your PATH.`n"
   } else {
-    Write-Host "  Run ${bold}t3$reset to use T3 Code here, or ${bold}t3 up$reset to use it from your other devices.`n"
+    Write-Host "  Run ${bold}t3$reset to use MeshRouter here, or ${bold}t3 up$reset to use it from your other devices.`n"
   }
 }

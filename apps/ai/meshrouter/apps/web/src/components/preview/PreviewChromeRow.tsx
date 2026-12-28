@@ -189,7 +189,8 @@ export function PreviewChromeRow({
                   }}
                   placeholder={gt`Search or enter URL`}
                   aria-label={gt`Search or enter URL`}
-                  data-workspace-focus-default
+                  // While marking up a page, its tools take lost focus: here it would raise a phone's keyboard.
+                  data-workspace-focus-default={pickActive ? undefined : ""}
                   spellCheck={false}
                   disabled={inputDisabled}
                   data-preview-url-input
@@ -238,6 +239,7 @@ export function PreviewChromeRow({
                 }
                 aria-label={pickActive ? gt`Cancel annotation` : gt`Annotate preview`}
                 aria-pressed={pickActive ? "true" : "false"}
+                data-preview-annotate
                 type="button"
               />
             }

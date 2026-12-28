@@ -70,7 +70,13 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
     providerSessionId: ProviderSessionId,
     providerThreadId: ProviderThreadId,
     providerTurnId: ProviderTurnId,
-    subagent: Schema.optional(Schema.Struct({ id: NodeId, nativeTaskId: Schema.String })),
+    subagent: Schema.optional(
+      Schema.Struct({
+        id: NodeId,
+        nativeTaskId: Schema.String,
+        stopAllForRun: Schema.optional(RunId),
+      }),
+    ),
     keepDelegatedTasks: Schema.optional(Schema.Literal(true)),
   }),
   Schema.Struct({
@@ -315,6 +321,10 @@ export interface EffectOutboxV2Shape {
     commandId: CommandId,
   ) => Effect.Effect<ReadonlyArray<OrchestrationEffectV2>, EffectOutboxError>;
   /** Each message's first steer effect: it records which runs were queued before the message. */
+  /** Every retained request to stop native subagents, settled or not. */
+  readonly listSubagentStops: (
+    threadId: ThreadId,
+  ) => Effect.Effect<ReadonlyArray<OrchestrationEffectV2>, EffectOutboxError>;
   readonly firstSteers: (
     threadId: ThreadId,
     messageIds: ReadonlyArray<MessageId>,
@@ -729,6 +739,22 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
               : new EffectOutboxError({ operation: "list", cause }),
           ),
         ),
+      listSubagentStops: (threadId) =>
+        sql<EffectRow>`
+          SELECT *
+          FROM orchestration_v2_effect_outbox
+          WHERE thread_id = ${threadId}
+            AND effect_type = 'provider-turn.interrupt'
+            AND json_extract(payload_json, '$.subagent') IS NOT NULL
+        `.pipe(
+          NodeSqliteClient.readOnly,
+          Effect.flatMap((rows) => decodeRows("list-subagent-stops", rows)),
+          Effect.mapError((cause) =>
+            isEffectOutboxError(cause)
+              ? cause
+              : new EffectOutboxError({ operation: "list-subagent-stops", cause }),
+          ),
+        ),
       firstSteers: (threadId, messageIds) =>
         (messageIds.length === 0
           ? Effect.succeed([])
@@ -1083,6 +1109,36 @@ export const layer: Layer.Layer<EffectOutboxV2, never, SqlClient.SqlClient> = La
                     AND recovery_run.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
                     AND json_extract(recovery_run.payload_json, '$.restartContinuationOfRunId') =
                       json_extract(orchestration_v2_effect_outbox.payload_json, '$.sourceRunId')
+                )
+              )
+              -- Recovery reads a stop for as long as a subagent it covers is open, or its run can
+              -- still launch one.
+              AND NOT (
+                effect_type = 'provider-turn.interrupt'
+                AND json_extract(payload_json, '$.subagent') IS NOT NULL
+                AND (
+                  EXISTS (
+                    SELECT 1 FROM orchestration_v2_projection_subagents AS agent
+                    WHERE agent.thread_id = orchestration_v2_effect_outbox.thread_id
+                      AND agent.origin = 'provider_native'
+                      AND agent.status IN ('pending', 'running', 'waiting')
+                      AND (
+                        COALESCE(json_extract(agent.payload_json, '$.stopRunId'), agent.run_id) =
+                          json_extract(orchestration_v2_effect_outbox.payload_json, '$.subagent.stopAllForRun')
+                        -- A group stop's own id only names the agent that carried it.
+                        OR (
+                          json_extract(orchestration_v2_effect_outbox.payload_json, '$.subagent.stopAllForRun') IS NULL
+                          AND agent.subagent_id =
+                            json_extract(orchestration_v2_effect_outbox.payload_json, '$.subagent.id')
+                        )
+                      )
+                  )
+                  OR EXISTS (
+                    SELECT 1 FROM orchestration_v2_projection_runs AS stopped_run
+                    WHERE stopped_run.run_id =
+                        json_extract(orchestration_v2_effect_outbox.payload_json, '$.subagent.stopAllForRun')
+                      AND stopped_run.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+                  )
                 )
               )
             LIMIT ${PRUNE_BATCH_SIZE}

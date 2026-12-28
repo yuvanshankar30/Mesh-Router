@@ -9,6 +9,7 @@ import {
   resolveThreadPullRequestChains,
   threadPullRequestKeyOf,
 } from "@t3tools/client-runtime/thread-pull-requests";
+import { THREAD_PANEL_ROWS_VISIBLE } from "@t3tools/client-runtime/state/thread-panel";
 import { useMessages } from "gt-react";
 import type { ComponentProps, MouseEvent as ReactMouseEvent } from "react";
 
@@ -18,16 +19,23 @@ import {
   findProjectOnChangeRequestHost,
 } from "@t3tools/client-runtime/change-request-links";
 
-import type { ComposerThreadTarget } from "~/composerDraftStore";
+import {
+  type ComposerThreadTarget,
+  type DraftId,
+  useComposerDraftStore,
+} from "~/composerDraftStore";
 import { useProjects, useQuietThreadShell } from "~/state/entities";
-import { threadEnvironment } from "~/state/threads";
+import { useEnvironmentQuery } from "~/state/query";
+import { threadEnvironment, useBranchPullRequestLinkedElsewhere } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { vcsEnvironment } from "~/state/vcs";
 import { setThreadDetailsExpanded, useThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import {
   useLinkedPullRequestStatus,
   prStatusIndicator,
+  resolveDisplayedThreadPr,
   useThreadDisplayedPullRequest,
 } from "../ThreadStatusIndicators";
 
@@ -116,33 +124,29 @@ function ThreadDetailsPrRows({
       : pullRequestListLines(resolveThreadPullRequestChains(links))
           .map((line) => line.link)
           .filter((link) => threadPullRequestKeyOf(link) !== threadPullRequestKeyOf(currentLink));
-  if (rest.length === 0) return currentRow;
-
-  // Open, the toggle stays where it was pressed, above the rows it revealed, so it folds them
-  // without a scroll past the list.
+  const visible = expanded ? rest : rest.slice(0, THREAD_PANEL_ROWS_VISIBLE - 1);
+  const hidden = rest.length - (THREAD_PANEL_ROWS_VISIBLE - 1);
   return (
     <>
       {currentRow}
-      <ThreadDetailsMoreButton
-        expanded={expanded}
-        remaining={rest.length}
-        onToggle={() => setThreadDetailsExpanded(threadRef, "pullRequests", !expanded)}
-      />
-      {expanded ? (
-        <div data-thread-details-pr-list className="flex flex-col">
-          {rest.map((link) => (
-            <ThreadDetailsPrLinkRow
-              key={threadPullRequestKeyOf(link)}
-              environmentId={row.environmentId}
-              projectId={projectId}
-              link={link}
-              onOpen={(event) => onOpenLink(event, link.url)}
-              onActed={row.onActed}
-              onStopWatching={stopWatching(link)}
-              composerTarget={row.composerTarget}
-            />
-          ))}
-        </div>
+      {visible.map((link) => (
+        <ThreadDetailsPrLinkRow
+          key={threadPullRequestKeyOf(link)}
+          environmentId={row.environmentId}
+          projectId={projectId}
+          link={link}
+          onOpen={(event) => onOpenLink(event, link.url)}
+          onActed={row.onActed}
+          onStopWatching={stopWatching(link)}
+          composerTarget={row.composerTarget}
+        />
+      ))}
+      {hidden > 0 ? (
+        <ThreadDetailsMoreButton
+          expanded={expanded}
+          remaining={hidden}
+          onToggle={() => setThreadDetailsExpanded(threadRef, "pullRequests", !expanded)}
+        />
       ) : null}
     </>
   );
@@ -204,6 +208,55 @@ export function ThreadDetailsThreadPrRows({
       onOpen={(event) => openPrLink(event, url)}
       composerTarget={composerTarget}
       {...(onActed ? { onActed } : {})}
+    />
+  );
+}
+
+/** The chat's pull requests where it works in a repository: linked ones, and its branch's own. */
+export function ThreadDetailsBranchPrRows({
+  threadRef,
+  project,
+  cwd,
+  worktreePath,
+  draftId,
+  branchOverride,
+  composerTarget,
+}: {
+  threadRef: ScopedThreadRef;
+  project: EnvironmentProject | null;
+  cwd: string;
+  worktreePath: string | null;
+  draftId?: DraftId | undefined;
+  /** The branch picked for the next send, before the server has it. */
+  branchOverride?: string | null | undefined;
+  composerTarget?: ComposerThreadTarget | undefined;
+}) {
+  const thread = useQuietThreadShell(threadRef);
+  const draft = useComposerDraftStore((store) =>
+    draftId ? store.getDraftSession(draftId) : store.getDraftThreadByRef(threadRef),
+  );
+  const status = useEnvironmentQuery(
+    vcsEnvironment.status({ environmentId: threadRef.environmentId, input: { cwd } }),
+  );
+  const detected = resolveDisplayedThreadPr({
+    threadBranch:
+      branchOverride !== undefined ? branchOverride : (thread?.branch ?? draft?.branch ?? null),
+    gitStatus: status.data,
+    pullRequests: thread?.pullRequests,
+  });
+  const linkedElsewhere = useBranchPullRequestLinkedElsewhere(
+    threadRef.environmentId,
+    thread ?? (draft ? { projectId: draft.projectId, worktreePath, pullRequests: [] } : null),
+    detected,
+  );
+  return (
+    <ThreadDetailsThreadPrRows
+      threadRef={threadRef}
+      project={project}
+      branchPr={linkedElsewhere ? null : detected}
+      branchSourceControlProvider={status.data?.sourceControlProvider}
+      onActed={() => status.refresh()}
+      composerTarget={composerTarget}
     />
   );
 }

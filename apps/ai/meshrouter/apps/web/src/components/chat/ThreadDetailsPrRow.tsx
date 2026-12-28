@@ -13,16 +13,19 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
   ArrowUpRightIcon,
+  CopyIcon,
   EyeIcon,
   EyeOffIcon,
   FileDiffIcon,
   GitBranchIcon,
+  MoreHorizontalIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { ComposerThreadTarget } from "~/composerDraftStore";
+import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { cn } from "~/lib/utils";
@@ -76,13 +79,13 @@ import {
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { textDirection } from "~/textDirection";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
-  THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./threadDetailsPanelStyles";
 
 // A null checks response is settled; polling cannot find checks.
@@ -192,6 +195,7 @@ export function ThreadDetailsPrRow({
     (project?.id as ProjectId | undefined) ?? null,
   );
   const [confirmingMerge, setConfirmingMerge] = useState(false);
+  const { copyToClipboard } = useCopyToClipboard();
 
   const rowAction =
     pendingAction === "ready" || pendingAction === "merge"
@@ -454,7 +458,7 @@ export function ThreadDetailsPrRow({
         }
       : rowAction === "ready"
         ? {
-            label: gt({ context: "verb, marks a draft pull request ready for review" })`Ready`,
+            label: gt({ context: "verb, marks a draft pull request ready for review" })`Mark ready`,
             pendingLabel: gt`Marking...`,
             pending: actionPending,
             destructive: false,
@@ -520,131 +524,137 @@ export function ThreadDetailsPrRow({
 
   const watching =
     onStopWatching !== undefined && (detail?.state ?? pr?.state ?? "open") === "open";
-  const watchControl = (part: "secondary" | "icon") =>
-    watching ? (
-      <SharedTooltipTrigger
-        render={
-          <ThreadDetailsControl
-            type="button"
-            variant="ghost"
-            size="sm"
-            part={part}
-            className="group/watch"
-            aria-label={gt`Stop watching #${{ number }}`}
-            onClick={onStopWatching}
-          />
-        }
-        label={
-          <>
-            <T>
-              Watching: the agent wakes when checks finish, someone comments, or the branch
-              conflicts. Click to stop.
-            </T>
-          </>
-        }
-      >
-        <EyeIcon
-          aria-hidden
-          className={cn(part === "icon" ? "size-3.5" : "size-4", "group-hover/watch:hidden")}
-        />
-        <EyeOffIcon
-          aria-hidden
-          className={cn(part === "icon" ? "size-3.5" : "size-4", "hidden group-hover/watch:block")}
-        />
-      </SharedTooltipTrigger>
-    ) : null;
-
-  // The title row wraps to two lines; a conventional-commit prefix eats most of one line.
-  const openRow = (text: string, part: "row" | "primary", wrap = false) => (
-    <SharedTooltipTrigger
-      {...rowTooltip}
-      render={
-        <ThreadDetailsControl
-          type="button"
-          variant="ghost"
-          size="sm"
-          part={wrap ? "title" : part}
-          aria-label={openAriaLabel}
-          onPointerEnter={preloadPullRequestDetailPanel}
-          onFocus={preloadPullRequestDetailPanel}
-          onClick={onOpen}
-          onAuxClick={onOpen}
-        />
-      }
-    >
-      {icon}
-      <span
-        className={cn(
-          "min-w-0 flex-1 text-left",
-          wrap
-            ? "line-clamp-2 wrap-anywhere whitespace-normal leading-4.5"
-            : cn("truncate", THREAD_DETAILS_PANEL_LABEL_CLASS),
-        )}
-        dir={wrap ? textDirection(text) : undefined}
-      >
-        {text}
-      </span>
-    </SharedTooltipTrigger>
-  );
-
-  const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
+  const url = detail?.url ?? pr?.url;
+  const actionBlocked = actionPending || handoff !== null || mergeBlockedReason !== null;
+  const rowTitle = title === undefined || title === "" ? label : title;
+  const repositoryName = reference?.repository.split("/").at(-1);
+  const showChecks = detail !== null && checksRollup !== null && !conflicting;
 
   return (
     <>
-      {detail !== null && (showChecks || trailingAction !== null || watching) ? (
-        <div className="pb-1.5">
-          {openRow(detail.title, "row", true)}
-          <div className="flex h-5 min-w-0 items-center gap-0.5 ps-9 pe-2.5 text-xs text-muted-foreground pointer-coarse:h-8">
-            <span aria-hidden className="me-1 shrink-0 tabular-nums">
-              #{number}
-            </span>
-            {showChecks && checksRollup !== null ? (
-              <PullRequestChecksPopover
-                checksState={checksRollup}
-                checks={detail.checks}
-                variant="count"
-                render={
-                  <ThreadDetailsControl
-                    part="checks"
-                    tone={checksRollup === "failing" ? "destructive" : "default"}
-                  />
-                }
-              />
-            ) : null}
-            {watchControl("icon")}
-            <span className="flex-1" />
-            {trailingAction ? (
-              <SharedTooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    part="meta"
-                    tone={trailingAction.destructive ? "destructive" : "primary"}
-                    disabled={actionPending || handoff !== null}
-                    aria-disabled={mergeBlockedReason !== null || undefined}
-                    aria-description={mergeBlockedReason ?? undefined}
-                    onClick={mergeBlockedReason === null ? trailingAction.onClick : undefined}
-                  />
-                }
-                label={mergeBlockedReason ?? trailingAction.tooltip}
-              >
-                {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
-                {trailingAction.suffix}
-              </SharedTooltipTrigger>
-            ) : null}
-          </div>
-        </div>
-      ) : watching ? (
+      <div className="group/pull-request pb-1">
         <div className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}>
-          {openRow(label, "primary")}
-          <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
-          {watchControl("secondary")}
+          <SharedTooltipTrigger
+            {...rowTooltip}
+            render={
+              <ThreadDetailsControl
+                type="button"
+                variant="ghost"
+                size="sm"
+                part="primary"
+                aria-label={openAriaLabel}
+                onPointerEnter={preloadPullRequestDetailPanel}
+                onFocus={preloadPullRequestDetailPanel}
+                onClick={onOpen}
+                onAuxClick={onOpen}
+              />
+            }
+          >
+            {icon}
+            <span
+              className={cn("min-w-0 flex-1 truncate text-left", THREAD_DETAILS_PANEL_LABEL_CLASS)}
+              dir={textDirection(rowTitle)}
+            >
+              {rowTitle}
+            </span>
+          </SharedTooltipTrigger>
+          <Menu>
+            <MenuTrigger
+              render={
+                <ThreadDetailsControl
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  part="secondary"
+                  aria-label={gt`More actions for #${{ number }}`}
+                />
+              }
+            >
+              <MoreHorizontalIcon aria-hidden className="size-4 text-muted-foreground" />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem onClick={onOpen}>
+                <ArrowUpRightIcon aria-hidden />
+                <T>Open</T>
+              </MenuItem>
+              {url ? (
+                <MenuItem onClick={() => copyToClipboard(url)}>
+                  <CopyIcon aria-hidden />
+                  <T>Copy link</T>
+                </MenuItem>
+              ) : null}
+              {watching ? (
+                <MenuItem onClick={onStopWatching}>
+                  <EyeOffIcon aria-hidden />
+                  <T>Stop watching</T>
+                </MenuItem>
+              ) : null}
+            </MenuPopup>
+          </Menu>
         </div>
-      ) : (
-        openRow(label, "row")
-      )}
+        <div className="flex h-5 min-w-0 items-center gap-2 ps-9 pe-2 text-xs text-muted-foreground">
+          <span dir="ltr" className="min-w-0 truncate tabular-nums">
+            {repositoryName ? `${repositoryName} ` : null}#{number}
+          </span>
+          {detail !== null ? (
+            <PullRequestDiffStat
+              formatCount={formatCount}
+              additions={detail.additions}
+              deletions={detail.deletions}
+            />
+          ) : null}
+          <span className="flex-1" />
+          {watching ? (
+            <SharedTooltipTrigger
+              render={<span className="inline-flex shrink-0" />}
+              label={
+                <T>
+                  Watching: the agent wakes when checks finish, someone comments, or the branch
+                  conflicts
+                </T>
+              }
+            >
+              <EyeIcon role="img" aria-label={gt`Watching`} className="size-3.5" />
+            </SharedTooltipTrigger>
+          ) : null}
+          {showChecks ? (
+            <PullRequestChecksPopover
+              checksState={checksRollup}
+              checks={detail.checks}
+              variant="count"
+              render={
+                <ThreadDetailsControl
+                  part="checks"
+                  tone={checksRollup === "failing" ? "destructive" : "default"}
+                />
+              }
+            />
+          ) : null}
+        </div>
+        {trailingAction ? (
+          <div className="ps-9 pt-1 pb-0.5">
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  part="meta"
+                  tone={trailingAction.destructive ? "destructive" : "primary"}
+                  disabled={actionPending || handoff !== null}
+                  aria-disabled={mergeBlockedReason !== null || undefined}
+                  aria-description={mergeBlockedReason ?? undefined}
+                  onClick={actionBlocked ? undefined : trailingAction.onClick}
+                />
+              }
+              label={mergeBlockedReason ?? trailingAction.tooltip}
+            >
+              {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
+              {trailingAction.suffix}
+            </SharedTooltipTrigger>
+          </div>
+        ) : null}
+      </div>
       {rowAction === "merge" ? (
         <AlertDialog open={confirmingMerge} onOpenChange={(open) => setConfirmingMerge(open)}>
           <AlertDialogPopup>

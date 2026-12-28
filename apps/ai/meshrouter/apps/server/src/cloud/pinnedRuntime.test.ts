@@ -7,6 +7,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -28,6 +29,7 @@ import {
   type PinnedRuntimeProgress,
   prunePinnedRuntimes,
 } from "./pinnedRuntime.ts";
+import { ReleasesPublished } from "./releaseSource.ts";
 import { SERVICE_LAUNCHER_CONTEXT_ENV, SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
 const version = "1.2.3";
@@ -72,7 +74,33 @@ const extractingRunner = (fs: FileSystem.FileSystem, path: Path.Path, commands: 
       }),
   });
 
-it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
+const withReleases = Layer.merge(NodeServices.layer, Layer.succeed(ReleasesPublished, true));
+
+it.layer(withReleases)("ensurePinnedRuntimeInstalled", (it) => {
+  it.effect("refuses before downloading anything, a mirror included, when none are published", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-no-releases-" });
+      const error = yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version: "1.2.3",
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        httpClient: HttpClient.make((request) => Effect.die(`unexpected request ${request.url}`)),
+        runner: ProcessRunner.ProcessRunner.of({
+          run: (input) => Effect.die(`unexpected process ${input.command}`),
+        }),
+        releaseBaseUrl: "https://mirror.example.com/releases",
+        validate: () => Effect.void,
+      }).pipe(Effect.provideService(ReleasesPublished, false), Effect.flip);
+      assert.equal(error._tag, "PinnedRuntimePreflightBlockedError");
+      assert.deepEqual(yield* fs.readDirectory(baseDir), []);
+    }),
+  );
+
   it.effect("installs the verified release archive as the runtime executable", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -521,7 +549,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
+it.layer(withReleases)("prunePinnedRuntimes", (it) => {
   const lsofRunner = (stdout: string) =>
     ProcessRunner.ProcessRunner.of({
       run: () =>

@@ -4,7 +4,7 @@ import { cn } from "~/lib/utils";
 
 import { renderClosingPositioner } from "./closing-positioner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
-import { usePortalContainer } from "./portal-container";
+import { usePopupBoundary, usePortalContainer } from "./portal-container";
 
 const PopoverCreateHandle = PopoverPrimitive.createHandle;
 
@@ -53,6 +53,7 @@ function PopoverPopup({
   keepMounted = false,
   anchor,
   touchBackdrop = false,
+  sizedByCss = false,
   ...props
 }: PopoverPrimitive.Popup.Props & {
   padding?: keyof typeof popoverViewportPaddingClassName;
@@ -67,14 +68,19 @@ function PopoverPopup({
   anchor?: PopoverPrimitive.Positioner.Props["anchor"];
   width?: keyof typeof popoverPopupWidthClassName;
   touchBackdrop?: boolean;
+  /**
+   * Skips the measured size that animates between contents. Needed when the layout itself depends
+   * on the available space, which is unknown while measuring.
+   */
+  sizedByCss?: boolean;
 }) {
   // Viewport rekeys on close; persistent single-trigger forms need stable containers for drafts and submit
   // guards.
-  const Viewport = keepMounted ? "div" : PopoverPrimitive.Viewport;
+  const Viewport = keepMounted || sizedByCss ? "div" : PopoverPrimitive.Viewport;
   return (
     <PopoverPrimitive.Portal container={usePortalContainer()} keepMounted={keepMounted}>
       {/* A kept-mounted portal stays mounted while closed, so it cannot tell when it is open. */}
-      {keepMounted ? null : <OpenPopupRegistration />}
+      {keepMounted ? null : <OpenPopupRegistration coversTooltips={variant !== "panel"} />}
       {touchBackdrop ? (
         // On touch, the backdrop consumes outside taps so closing cannot also activate the control beneath.
         <PopoverPrimitive.Backdrop
@@ -87,15 +93,16 @@ function PopoverPopup({
         alignOffset={alignOffset}
         anchor={anchor}
         collisionAvoidance={collisionAvoidance}
+        collisionBoundary={usePopupBoundary()}
         collisionPadding={variant === "panel" ? 0 : undefined}
         className={cn(
           "h-(--positioner-height) max-h-(--available-height) w-(--positioner-width) max-w-(--available-width) data-anchor-hidden:pointer-events-none data-anchor-hidden:opacity-0",
           // Kept-mounted positioners first paint at the window origin, so a transform transition slides them in from there.
           !keepMounted && "transition-transform data-instant:transition-none",
           // A panel opened as a popover joins the popover tier (50), so a resized preview
-          // mini-player (47–49) never paints over it.
+          // mini-player (47–49) never paints over it. It is a sheet at the anchor's edge.
           variant === "panel"
-            ? "z-50 w-[min(calc(var(--thread-details-panel-width)+--spacing(4)),calc(var(--anchor-width)---spacing(2)))] transition-[top] duration-150 ease-out data-instant:transition-[top] motion-reduce:transition-none motion-reduce:data-instant:transition-none"
+            ? "z-50 w-[min(var(--thread-details-panel-width),var(--anchor-width))] transition-[top] duration-150 ease-out data-instant:transition-[top] motion-reduce:transition-none motion-reduce:data-instant:transition-none"
             : "z-[130]",
         )}
         data-slot="popover-positioner"
@@ -118,7 +125,7 @@ function PopoverPopup({
               "shadow-[0_16px_40px_-18px_rgb(0_0_0/55%)] dark:shadow-[0_18px_44px_-18px_rgb(0_0_0/80%)]",
             width !== "auto" && ["max-w-[calc(100vw-2rem)]", popoverPopupWidthClassName[width]],
             variant === "panel" &&
-              "w-full overflow-visible rounded-none border-0 bg-transparent shadow-none before:hidden [backdrop-filter:none] [-webkit-backdrop-filter:none]",
+              "w-full overflow-visible rounded-none border-0 bg-transparent shadow-none transition-[translate,opacity] before:hidden data-ending-style:translate-x-4 data-ending-style:scale-100 data-starting-style:translate-x-4 data-starting-style:scale-100",
             className,
           )}
           data-slot="popover-popup"
@@ -131,8 +138,7 @@ function PopoverPopup({
                 ? "py-1 [--viewport-inline-padding:--spacing(2)]"
                 : popoverViewportPaddingClassName[padding],
               !tooltipStyle && "not-data-transitioning:overflow-y-auto",
-              variant === "panel" &&
-                "overflow-visible py-2 [--viewport-inline-padding:--spacing(2)]",
+              variant === "panel" && "overflow-visible rounded-none",
             )}
             data-slot="popover-viewport"
           >

@@ -5,13 +5,8 @@ import {
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ChatFileAttachment, ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
 import {
-  COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
-  COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
-  COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX,
-  COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX,
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
   type ComposerContextId,
   type ComposerContextRecord,
@@ -29,7 +24,6 @@ import {
 import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { mSource, msg, plural as gtPlural, part, select } from "gt-react";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import {
   collectComposerContextReferences,
@@ -44,18 +38,17 @@ import {
 } from "@t3tools/shared/reviewCommentFormat";
 
 import {
+  previewAnnotationContextId,
+  previewAnnotationContextLabel,
+  previewAnnotationContextRecord,
+} from "@t3tools/client-runtime/preview/annotation-context";
+import { clampContextText } from "@t3tools/client-runtime/preview/element-context";
+import {
   type ComposerContextReference,
   producerIdFromComposerContextId,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
-import {
-  clampOptionalShortString,
-  clampPageTitle,
-  clampPageUrl,
-  normalizeElementContextSelection,
-  truncateString,
-} from "./elementContext";
 import {
   formatTerminalContextLabel,
   normalizeTerminalContextText,
@@ -66,20 +59,13 @@ import type { MessageResolver } from "~/i18n/messages";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
 
-const PREVIEW_LABEL_MAX_CHARS = 48;
+export {
+  previewAnnotationContextId,
+  previewAnnotationContextLabel,
+  previewAnnotationContextRecord,
+} from "@t3tools/client-runtime/preview/annotation-context";
+
 const RESPONSE_LABEL_MAX_CHARS = 64;
-
-// Truncate selections to wire bounds before persistence to avoid send-time encoding failures.
-const TRUNCATION_MARKER = "\n… truncated …";
-
-function clampContextText(value: string, max: number): string {
-  if (value.length <= max) return value;
-  let end = Math.max(0, max - TRUNCATION_MARKER.length);
-  // Never end on a lone high surrogate.
-  const last = value.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return `${value.slice(0, end)}${TRUNCATION_MARKER}`;
-}
 
 type ReviewCommentPresentation = ReviewCommentContext | ReviewCommentContextRecord;
 
@@ -319,26 +305,6 @@ export function pullRequestContextKindLabel(
   return `${capitalizeTerm(state)} ${term}`;
 }
 
-/** Without `resolve` the fallback stays English, for records sent to the agent. */
-export function previewAnnotationContextLabel(
-  annotation: PreviewAnnotationPayload,
-  resolve?: MessageResolver,
-): string {
-  const comment = annotation.comment.trim().replace(/\s+/g, " ");
-  if (comment) {
-    if (comment.length <= PREVIEW_LABEL_MAX_CHARS) return comment;
-    const characters = Array.from(comment);
-    let end = 0;
-    for (let units = 0; units + characters[end]!.length < PREVIEW_LABEL_MAX_CHARS; end++) {
-      units += characters[end]!.length;
-    }
-    end = graphemeCutIndex(characters, end);
-    return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}…`;
-  }
-  const fallback = msg("Preview annotation");
-  return annotation.pageTitle?.trim() || (resolve ?? mSource)(fallback);
-}
-
 export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {
   return {
     kind: "terminal",
@@ -349,10 +315,6 @@ export function terminalContextReference(context: TerminalContextDraft): Compose
 
 export function reviewCommentContextId(commentId: string): ComposerContextId {
   return toKindScopedComposerContextId("review-comment", commentId);
-}
-
-export function previewAnnotationContextId(annotationId: string): ComposerContextId {
-  return toKindScopedComposerContextId("preview-annotation", annotationId);
 }
 
 export function reviewCommentContextReference(
@@ -468,74 +430,6 @@ export function reviewCommentContextRecord(
       ? { fenceLanguage: clampReviewCommentFenceLanguage(comment.fenceLanguage) }
       : {}),
     ...(comment.pullRequest !== undefined ? { pullRequest: comment.pullRequest } : {}),
-  };
-}
-
-// Stored in the record and read by the agent, so it stays English.
-function previewAnnotationTargetSummary(annotation: PreviewAnnotationPayload): string {
-  const parts: string[] = [];
-  const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-  if (annotation.elements.length > 0)
-    parts.push(plural(annotation.elements.length, "selected element"));
-  if (annotation.regions.length > 0) parts.push(plural(annotation.regions.length, "marked region"));
-  if (annotation.strokes.length > 0) parts.push(plural(annotation.strokes.length, "drawing"));
-  return parts.join(", ");
-}
-
-export function previewAnnotationContextRecord(
-  annotation: PreviewAnnotationPayload,
-  options?: { screenshotContextId?: string | undefined },
-): PreviewAnnotationContextRecord {
-  // The screenshot still shows every target; the record keeps as many as it can hold.
-  const targets = annotation.elements
-    .flatMap((target) => {
-      const element = normalizeElementContextSelection(target.element);
-      return element ? [{ id: target.id, element }] : [];
-    })
-    .slice(0, COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX);
-  const styleChanges = annotation.styleChanges.slice(0, COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX);
-  return {
-    version: 1,
-    contextId: previewAnnotationContextId(annotation.id),
-    kind: "preview-annotation",
-    label: sanitizeComposerContextLabel(
-      previewAnnotationContextLabel(annotation),
-      "preview-annotation",
-    ),
-    annotationId: annotation.id,
-    pageUrl: clampPageUrl(annotation.pageUrl),
-    pageTitle: clampPageTitle(annotation.pageTitle),
-    comment: clampContextText(
-      annotation.comment.trim(),
-      COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
-    ),
-    targetSummary: previewAnnotationTargetSummary(annotation),
-    styleChanges: styleChanges.map((change) =>
-      truncateString(
-        `${change.property}: ${change.previousValue || "(unset)"} → ${change.value}`,
-        COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
-      ),
-    ),
-    ...(targets.length > 0
-      ? {
-          elements: targets.map((target) => target.element),
-          elementIds: targets.map((target) => target.id),
-        }
-      : {}),
-    styleChangeDetails: styleChanges.map((change) => ({
-      ...change,
-      selector: clampOptionalShortString(change.selector),
-      previousValue: truncateString(
-        change.previousValue,
-        COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
-      ),
-      value: truncateString(change.value, COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS),
-    })),
-    ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
-    ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
-    ...(options?.screenshotContextId !== undefined
-      ? { screenshotContextId: toKindScopedComposerContextId("image", options.screenshotContextId) }
-      : {}),
   };
 }
 

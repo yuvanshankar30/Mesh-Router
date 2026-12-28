@@ -19,6 +19,7 @@ import {
   MULTIPLE_ACCOUNTS_FAQ_URL,
   type NewProviderOption,
   type NewProviderForm,
+  missingApiProgramNote,
   newProviderEnvironmentNote,
   newProviderForm,
   newProviderOptions,
@@ -35,6 +36,15 @@ import {
   updateNewProviderSecret,
   updateNewProviderText,
 } from "@t3tools/client-runtime/new-provider";
+import {
+  apiAccountProblems,
+  apiAccountsAllowed,
+  newApiAccountId,
+  newApiAccountInstance,
+  suggestedApiAccountName,
+} from "@t3tools/client-runtime/api-accounts";
+import { providerInstanceFailureText } from "@t3tools/client-runtime/provider-instance-settings";
+import { getApiProvider } from "@t3tools/shared/apiProviders";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { type ProviderSecretSetting } from "@t3tools/client-runtime/provider-secret-forms";
 import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
@@ -63,6 +73,13 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { uuidv4 } from "../../lib/uuid";
 import { serverEnvironment } from "../../state/server";
+import {
+  ApiAccountDetails,
+  type ApiAccountForm,
+  ApiProviderChoices,
+  newApiAccountForm,
+  useApiKeyCheck,
+} from "./ApiAccountDetails";
 import { MatrixListRow } from "./components/EnvironmentMatrix";
 import { FormEnvironments } from "./FormEnvironments";
 import { ProviderConfigSections } from "./ProviderFields";
@@ -120,7 +137,7 @@ export function AddProviderSheet(props: {
   readonly environments: ReadonlyArray<ProvidersEnvironment>;
   /** Runs once the sheet has left, with where the provider was added if the user got that far. */
   readonly onClose: (
-    added: SentProvider | null,
+    added: Pick<SentProvider, "instanceId"> | null,
     environmentIds: ReadonlyArray<EnvironmentId>,
   ) => void;
 }) {
@@ -142,6 +159,17 @@ export function AddProviderSheet(props: {
   const [finished, setFinished] = useState(false);
   const [landedShown, setLandedShown] = useState(false);
   const view = newProviderView(form, environments, m);
+  const [api, setApi] = useState<ApiAccountForm | null>(null);
+  const [apiSaving, setApiSaving] = useState(false);
+  const [apiAdded, setApiAdded] = useState<{
+    readonly instanceId: SentProvider["instanceId"];
+    readonly environmentId: EnvironmentId;
+  } | null>(null);
+  const checker = useApiKeyCheck();
+  const apiEnvironments = environments.filter(
+    ({ config, canManage }) =>
+      config !== null && canManage && apiAccountsAllowed(config.managedPolicy),
+  );
   const saving = form.choice.saving.size > 0;
   // A save whose reply was lost completes when its environment reconnects and reports the provider.
   const landed = view !== null && view.targets.complete && view.targets.landed;
@@ -168,6 +196,55 @@ export function AddProviderSheet(props: {
         "sign-in",
       ];
     });
+  const chooseApi = (providerId: string) => {
+    const [first] = apiEnvironments;
+    if (first === undefined) return;
+    checker.reset();
+    setApi(newApiAccountForm(providerId, first.environmentId));
+  };
+  const apiEnvironment = apiEnvironments.find(
+    ({ environmentId }) => environmentId === api?.environmentId,
+  );
+  const apiInstances = apiEnvironment?.config?.settings.providerInstances;
+  const apiNote =
+    api === null || apiEnvironment === undefined
+      ? null
+      : missingApiProgramNote(apiEnvironment, api.draft.harness);
+  const apiProgramNote = apiNote === null ? null : m(apiNote);
+  const saveApi = async (current: ApiAccountForm) => {
+    Keyboard.dismiss();
+    if (apiSaving) return;
+    setApiSaving(true);
+    const instanceId = newApiAccountId(current.draft);
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      serverEnvironment.mutateProviderInstance,
+      {
+        environmentId: current.environmentId,
+        input: {
+          patch: {},
+          providerInstanceMutation: {
+            operation: "create",
+            instanceId,
+            instance: newApiAccountInstance(
+              current.draft,
+              current.draft.name ?? suggestedApiAccountName(current.draft, apiInstances),
+            ),
+          },
+        },
+      },
+      // A failure's cause can hold the key, so it's shown and not logged.
+      { reportFailure: false, reportDefect: false },
+    );
+    setApiSaving(false);
+    if (result._tag === "Failure") {
+      const error = providerInstanceFailureText(result, m);
+      setApi((latest) => (latest === null ? latest : { ...latest, error }));
+      return;
+    }
+    setApiAdded({ instanceId, environmentId: current.environmentId });
+    setFinished(true);
+  };
   const reportFailure = (outcome: SaveOutcome, title: string) => {
     const failure = newProviderLateFailure(outcome, title, m);
     if (failure !== null) Dialog.alert(failure.title, failure.message);
@@ -386,7 +463,52 @@ export function AddProviderSheet(props: {
             </SheetFormScrollView>
           ),
         };
-  const question = newProviderCloseQuestion(form, view, environments);
+  const apiPage: SheetPage | null =
+    api === null
+      ? null
+      : {
+          key: "api",
+          title: getApiProvider(api.draft.providerId)?.name ?? api.draft.providerId,
+          onBack: () => {
+            checker.reset();
+            setApi(null);
+          },
+          confirm: {
+            label: gt`Add account`,
+            disabled:
+              apiEnvironment === undefined ||
+              !apiAccountProblems(api.draft, checker.check, false, m).canSave,
+            loading: apiSaving,
+            onPress: () => void saveApi(api),
+          },
+          children: (
+            <SheetFormScrollView>
+              <ApiAccountDetails
+                form={api}
+                onChange={(update) =>
+                  setApi((current) => (current === null ? current : update(current)))
+                }
+                checker={checker}
+                environments={apiEnvironments}
+                programNote={apiProgramNote}
+                instances={apiInstances}
+                saving={apiSaving}
+                onAddAnyway={() => void saveApi(api)}
+              />
+            </SheetFormScrollView>
+          ),
+        };
+  const typedApi = api !== null && (api.draft.apiKey !== "" || api.draft.models.length > 0);
+  const question =
+    newProviderCloseQuestion(form, view, environments) ??
+    (typedApi
+      ? {
+          title: gt`Discard changes?`,
+          message: gt`Your unsaved changes will be lost.`,
+          stay: gt`Keep editing`,
+          leave: gt`Discard changes`,
+        }
+      : null);
   const askToClose =
     question === null
       ? undefined
@@ -419,7 +541,7 @@ export function AddProviderSheet(props: {
       open={!finished && !discarded}
       onCloseRequest={askToClose}
       // An agent can take minutes to download, and is still added after the sheet has closed.
-      dismissDisabled={saving && view?.downloads !== true}
+      dismissDisabled={apiSaving || (saving && view?.downloads !== true)}
       pages={[
         ...(environmentsPage === null ? [] : [environmentsPage]),
         ...(agentPage === null ? [] : [agentPage]),
@@ -427,12 +549,15 @@ export function AddProviderSheet(props: {
         ...(signInPage === null ? [] : [signInPage]),
         ...(secretPage === null ? [] : [secretPage]),
         ...(variablePage === null ? [] : [variablePage]),
+        ...(apiPage === null ? [] : [apiPage]),
       ]}
       onClose={() =>
-        props.onClose(
-          finished ? (view?.sent ?? null) : null,
-          (view?.added ?? []).map(({ environmentId }) => environmentId),
-        )
+        apiAdded === null
+          ? props.onClose(
+              finished ? (view?.sent ?? null) : null,
+              (view?.added ?? []).map(({ environmentId }) => environmentId),
+            )
+          : props.onClose(apiAdded, [apiAdded.environmentId])
       }
     >
       <SheetFormScrollView>
@@ -452,6 +577,9 @@ export function AddProviderSheet(props: {
             disabled={saving}
             onChoose={choose}
           />
+        )}
+        {apiEnvironments.length === 0 ? null : (
+          <ApiProviderChoices disabled={saving} onChoose={chooseApi} />
         )}
       </SheetFormScrollView>
     </Sheet>

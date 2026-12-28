@@ -7,6 +7,11 @@ import type {
   PreviewStreamSelectMenu,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 
+import type { AnnotateMessage } from "./preview-stream-marks";
+
+/** The body's color, which the app changes with its theme while the viewer runs. */
+export const VIEWER_BACKGROUND = "--viewer-background";
+
 export interface PreviewStreamConfiguration {
   readonly access: DeviceHubAccess;
   readonly threadId: string;
@@ -23,6 +28,7 @@ export interface PreviewStreamConfiguration {
 }
 
 export type PreviewStreamMessage =
+  | AnnotateMessage
   | ({ readonly type: "control" } & PreviewStreamControl)
   | {
       readonly type: "status";
@@ -64,6 +70,8 @@ export function previewStreamDocument(
   canvas, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   video { pointer-events: none; }
+  /* Fitted like the canvas under it, so both show the page at the same place. */
+  svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* The agent's pointer, positioned over the letterboxed frame by the viewer script. */
   .agent-cursor {
     position: absolute; left: 0; top: 0; width: 20px; height: 20px; pointer-events: none;

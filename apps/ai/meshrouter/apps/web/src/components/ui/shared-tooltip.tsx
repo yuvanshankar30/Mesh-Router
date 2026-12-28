@@ -22,6 +22,7 @@ import {
   type SafePolygonSide,
 } from "~/lib/safePolygon";
 
+import { onTooltipCover, tooltipIsCovered } from "./open-popups";
 import {
   Tooltip,
   TooltipPopup,
@@ -183,6 +184,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
     const show: SharedTooltipApi["show"] = (anchor, content, immediate) => {
       stopSafePolygon();
       clearTimer();
+      if (tooltipIsCovered(anchor)) return;
       const active = current.current?.open ? current.current : null;
       const next = {
         ...content,
@@ -377,6 +379,17 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
       stopSafePolygon,
     };
   });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a menu that opens over the page drops the tooltip or hover card from behind it
+  useEffect(
+    () =>
+      onTooltipCover(() => {
+        for (const anchor of [pending.current?.anchor, current.current?.anchor]) {
+          if (anchor && tooltipIsCovered(anchor)) api.dismiss(anchor);
+        }
+      }),
+    [api],
+  );
 
   const activeAnchor = state?.open ? state.anchor : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- links the active trigger DOM element to the shared tooltip popup via aria-describedby

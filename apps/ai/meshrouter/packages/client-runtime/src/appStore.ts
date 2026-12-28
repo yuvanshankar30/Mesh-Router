@@ -1,4 +1,5 @@
 /* oxlint-disable effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/global-timers -- plain callbacks both mobile clients run outside an Effect runtime */
+import { MESHROUTER_SETUP_GUIDE_URL } from "@t3tools/contracts/meshrouterLinks";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -6,16 +7,10 @@ import * as Schema from "effect/Schema";
 
 export type StorePlatform = "ios" | "android";
 
-const APP_STORE_PAGE = "https://apps.apple.com/app/id6787819824";
-const PLAY_STORE_PAGE = "https://play.google.com/store/apps/details?id=com.t3tools.t3code";
+// MeshRouter has no store listing, and the listings under T3 Code's ids are T3 Code's apps.
+export const storePageUrl = (_platform: StorePlatform): string => MESHROUTER_SETUP_GUIDE_URL;
 
-export const storePageUrl = (platform: StorePlatform): string =>
-  platform === "ios" ? APP_STORE_PAGE : PLAY_STORE_PAGE;
-
-export const storeReviewUrl = (platform: StorePlatform): string =>
-  platform === "ios"
-    ? `${APP_STORE_PAGE}?action=write-review`
-    : `${PLAY_STORE_PAGE}&showAllReviews=true`;
+export const storeReviewUrl = (_platform: StorePlatform): string => MESHROUTER_SETUP_GUIDE_URL;
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;

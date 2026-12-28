@@ -38,6 +38,8 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { usePaneRole } from "../../components/ui/Pane";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useContentTopInset } from "../../components/ui/useBarInset";
+import { isGateApp } from "../../gate/isGateApp";
+import { useNoComputersText } from "../../gate/UnseenComputers";
 import { type MessageResolver } from "../../i18n/messages";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -118,6 +120,7 @@ export function IssuesScreen(
   } = {},
 ) {
   const gt = useGT();
+  const noComputers = useNoComputersText();
   const messages = useMessages();
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabControls()!;
@@ -638,7 +641,9 @@ export function IssuesScreen(
                           ? gt`Reconnect to load issues.`
                           : environments.length > 0
                             ? gt`Update the environment's MeshRouter server to browse issues.`
-                            : gt`Add an environment in Settings to browse its issues.`)
+                            : isGateApp
+                              ? noComputers
+                              : gt`Add an environment in Settings to browse its issues.`)
                 }
                 variant="plain"
               />

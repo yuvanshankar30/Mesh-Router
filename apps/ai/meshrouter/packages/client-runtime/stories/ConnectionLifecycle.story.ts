@@ -725,6 +725,40 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     },
   );
 
+  it.effect("keeps a computer behind the gate switched off, and its address fixed", () => {
+    const mac = Story.Host.define("env-gate-mac", {
+      label: "Studio",
+      httpBaseUrl: "https://gate-mac.example.test",
+    });
+    const pc = Story.Host.define("env-gate-pc", {
+      label: "Workshop",
+      httpBaseUrl: "https://gate-pc.example.test",
+    });
+
+    return Story.make({ name: "gate-computer-off-and-fixed", hosts: [mac, pc] })(
+      Connection.setGateComputers(mac),
+      Connection.expectAddressNotEditable(mac, "http://192.168.1.9:3773"),
+      Connection.expectEntry(mac, {
+        enabled: true,
+        profileHttpBaseUrl: "https://gate.example.test/env/env-gate-mac/",
+      }),
+
+      Story.Client.setEnabled(mac, false),
+      Connection.expectStorage(mac, { disabled: true }),
+      Connection.setGateComputers(mac, pc),
+      Connection.expectEntry(mac, { enabled: false }),
+      Connection.expectEntry(pc, { enabled: true }),
+      Story.Client.restart(),
+      Connection.setGateComputers(mac),
+      Connection.expectEntry(mac, { enabled: false }),
+
+      Story.Client.setEnabled(mac, true),
+      Connection.expectStorage(mac, { disabled: false }),
+      Connection.setGateComputers(mac, pc),
+      Connection.expectEntry(mac, { enabled: true }),
+    );
+  });
+
   it.effect(
     "keeps gen 1 when live probe beats mobile replacement, skips direct on credentials-changed, rescues timed-out probe, and detects silent-socket stalls",
     () => {

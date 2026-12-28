@@ -106,10 +106,17 @@ export function useWorktreeSetup(input: {
       );
     }
   }
+  // Runs launched in the current checkout prepare without making a worktree.
+  const activeRun =
+    activityRun === null ? undefined : runs.find((run) => run.id === activityRun.runId);
+  const runPreparesWorktree =
+    activeRun?.workspacePreparation === undefined ||
+    activeRun.workspacePreparation.type === "worktree";
   const { snapshot: liveSnapshot, isPreparingWorktree } = resolveWorktreeSetupProgress({
     threadId: target.threadId,
     localPreparing,
     runStatus: activityRun?.status,
+    preparesWorktree: runPreparesWorktree,
     latest: latestSnapshot,
     held: heldSnapshot,
   });

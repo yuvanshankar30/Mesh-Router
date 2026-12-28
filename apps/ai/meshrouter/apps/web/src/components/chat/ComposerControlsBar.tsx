@@ -11,7 +11,8 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { NORMAL_SESSION_TYPE } from "@t3tools/client-runtime/session-types";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -26,6 +27,7 @@ import {
   ComposerPickerFooter,
   describeComposerEffort,
 } from "./ComposerModelEffort";
+import { useComposerSessionType, useSessionTypeCopy } from "./ComposerSessionType";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 
@@ -58,6 +60,9 @@ export function ComposerControlsBar(props: {
   defaultRuntimeMode: RuntimeMode | undefined;
   compatibleRuntimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
+  projectId: ProjectId | null;
+  /** What the thread or draft works as. Null is Normal. */
+  sessionType: string | null;
   composerControlsCollapsed: boolean;
   composerControlsHidden: boolean;
   restingHiddenBlockCount: number;
@@ -66,13 +71,14 @@ export function ComposerControlsBar(props: {
   providerSetupInstanceId: ProviderInstanceId | undefined;
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
   onAddProvider: (() => void) | undefined;
+  onManageAccount: ((instanceId: ProviderInstanceId) => void) | undefined;
   providerCatalogPending: boolean;
   isSendBusy: boolean;
   multipleModelsEnabled: boolean;
   multipleModelSelections: ChatComposerProps["multipleModelSelections"];
   onMultipleModelSelectionsChange: ChatComposerProps["onMultipleModelSelectionsChange"];
   selectedModelSelection: ModelSelection;
-  onProviderModelSelect: ChatComposerProps["onProviderModelSelect"];
+  onProviderModelSelect: (...pick: Parameters<ChatComposerProps["onProviderModelSelect"]>) => void;
   activeThreadModelSelection: ChatComposerProps["activeThreadModelSelection"];
   selectedModelForPickerWithCustomFallback: string;
   lockedProvider: ChatComposerProps["lockedProvider"];
@@ -111,6 +117,7 @@ export function ComposerControlsBar(props: {
     providerSetupInstanceId,
     onOpenProviderSetup,
     onAddProvider,
+    onManageAccount,
     providerCatalogPending,
     isSendBusy,
     multipleModelsEnabled,
@@ -164,6 +171,20 @@ export function ComposerControlsBar(props: {
     onPromptEdit,
   });
   const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m);
+  const sessionType = useComposerSessionType({
+    environmentId,
+    projectId: props.projectId,
+    sessionType: props.sessionType,
+    target: routeKind === "draft" && draftId ? draftId : routeThreadRef,
+    listing: modelPickerOpen,
+  });
+  const sessionTypeCopy = useSessionTypeCopy();
+  const chosenType = sessionType?.choices.find((choice) => choice.value === sessionType.value);
+  // Normal is what every chat is unless someone chose otherwise, so the button leaves it out.
+  const chosenTypeName =
+    chosenType && !chosenType.missing && chosenType.value !== NORMAL_SESSION_TYPE
+      ? sessionTypeCopy(chosenType).label
+      : null;
   const restingBlockDefs = showModeBlock
     ? [
         {
@@ -217,9 +238,30 @@ export function ComposerControlsBar(props: {
         "group/model-trigger",
         MODEL_TRIGGER_STATES,
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
+        // The model name and the session type then share a tight button instead of one hiding the other.
+        chosenTypeName !== null && "[&_[data-chat-provider-model-picker-label]]:basis-auto",
       )}
-      triggerSuffix={effort.suffix}
-      triggerDetail={effort.detail}
+      triggerSuffix={
+        chosenTypeName === null ? (
+          effort.suffix
+        ) : (
+          <>
+            {/* A narrow composer has no room for all three; the button's label still has the effort. */}
+            <span className="hidden @xs/composer-surface:contents">{effort.suffix}</span>
+            <span
+              dir="auto"
+              className="max-w-28 min-w-0 truncate rounded-sm bg-foreground/[0.08] px-1 text-xs @xs/composer-surface:px-1.5 leading-5"
+            >
+              {chosenTypeName}
+            </span>
+          </>
+        )
+      }
+      triggerDetail={
+        chosenTypeName === null
+          ? effort.detail
+          : [effort.detail, gt`Works as: ${{ name: chosenTypeName }}`].filter(Boolean).join(" · ")
+      }
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"
       }
@@ -227,6 +269,7 @@ export function ComposerControlsBar(props: {
       footer={
         <ComposerPickerFooter
           traits={traitsInput}
+          sessionType={sessionType}
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
@@ -246,17 +289,14 @@ export function ComposerControlsBar(props: {
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
       {...(onAddProvider ? { onAddProvider } : {})}
+      {...(onManageAccount ? { onManageAccount } : {})}
     />
   );
   return showProviderUnavailable ? (
     <ComposerControl
       type="button"
       disabled={!providerSetupInstanceId}
-      onClick={() => {
-        if (providerSetupInstanceId) {
-          onOpenProviderSetup(providerSetupInstanceId);
-        }
-      }}
+      onClick={() => onOpenProviderSetup()}
       data-chat-provider-unavailable="true"
       className="shrink-0"
     >

@@ -1,1 +1,4 @@
 assets-dist/
+.wrangler/
+# The Auth emulator
+firebase-debug.log

@@ -113,10 +113,15 @@ function retryDelayMs(failures: number, random: number): number {
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
 
+const telemetryIngestHost = Config.String("T3CODE_TELEMETRY_HOST").pipe(Config.withDefault(""));
+export const hasFeedbackReceiver = telemetryIngestHost.pipe(
+  Effect.map((host) => host.trim() !== ""),
+  Effect.orElseSucceed(() => false),
+);
+
 const TelemetryEnvConfig = Config.all({
-  ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
-    Config.withDefault("https://ingest.t3.codes"),
-  ),
+  // No default host: without one, `resolveTelemetryStatus` keeps the tier off.
+  ingestHost: telemetryIngestHost,
   flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
   maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),

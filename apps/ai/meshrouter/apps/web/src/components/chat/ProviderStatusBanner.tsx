@@ -1,3 +1,13 @@
+import {
+  getProviderSignInEndWarning,
+  providerSignInEndMessage,
+} from "@t3tools/client-runtime/provider-status";
+import {
+  apiProgramInstaller,
+  apiProgramMissingText,
+  apiProgramName,
+  isApiProgramMissing,
+} from "@t3tools/client-runtime/api-accounts";
 import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -6,7 +16,7 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { mSource, msg, T, useGT, useMessages } from "gt-react";
+import { mSource, msg, T, useGT, useLocale, useMessages } from "gt-react";
 import { memo, useRef, useState, useSyncExternalStore } from "react";
 import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
@@ -32,18 +42,26 @@ function getIncompatibleVersion(status: ServerProvider) {
     : null;
 }
 
+export function isProviderStatusBannerWarning(status: ServerProvider): boolean {
+  const incompatible = getIncompatibleVersion(status);
+  return incompatible?.status !== "broken" && (status.status !== "error" || incompatible !== null);
+}
+
 export function getProviderStatusBannerKey(status: ServerProvider | null): string | null {
   if (!status || status.status === "disabled") return null;
   const incompatible = getIncompatibleVersion(status);
+  const end = getProviderSignInEndWarning(status);
+  const signInKey = end ? [end.reason] : [];
   if (incompatible) {
     return [
       status.instanceId,
       incompatible.status,
       status.version ?? "",
       incompatible.message ?? "",
+      ...signInKey,
     ].join("\u0000");
   }
-  if (status.status === "ready") return null;
+  if (status.status === "ready" && !end) return null;
   // Antigravity validates credentials at session start; unknown restart auth is not failure.
   if (
     status.driver === "antigravity" &&
@@ -53,9 +71,13 @@ export function getProviderStatusBannerKey(status: ServerProvider | null): strin
   ) {
     return null;
   }
-  return [status.instanceId, status.status, status.auth.status, status.message ?? ""].join(
-    "\u0000",
-  );
+  return [
+    status.instanceId,
+    status.status,
+    status.auth.status,
+    status.message ?? "",
+    ...signInKey,
+  ].join("\u0000");
 }
 
 export function shouldShowProviderStatusBanner(
@@ -131,6 +153,7 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
+  if (isApiProgramMissing(status)) return apiProgramMissingText(status.driver, resolve);
   if (status.message) return status.message;
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (!status.installed && hasProviderSetup(status)) {
@@ -153,6 +176,24 @@ export function getProviderStatusMessage(
       : resolve(msg`${{ provider: providerName }} provider has limited availability.`);
 }
 
+export function getProviderStatusBannerMessage(
+  status: ServerProvider,
+  messages: MessageResolver,
+  locale: string,
+): string {
+  const incompatible = getIncompatibleVersion(status);
+  const signInWarning = providerSignInEndMessage(
+    getProviderSignInEndWarning(status),
+    messages,
+    locale,
+  );
+  const existingMessage =
+    signInWarning && status.status === "ready" && !incompatible && status.models.length > 0
+      ? status.message
+      : (incompatible?.message ?? getProviderStatusMessage(status, messages));
+  return [existingMessage, signInWarning].filter(Boolean).join("\n");
+}
+
 export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   environmentId,
   onDismiss,
@@ -166,11 +207,13 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const locale = useLocale();
   const navigate = useNavigate();
   const { environments } = useEnvironments();
   const canRefresh = useAtomValue(serverEnvironment.refreshProviders.permissionAtom(environmentId));
   // Welcome refuses Set up without this, so the banner offers it only with it.
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     label: "Refresh provider status",
   });
@@ -209,7 +252,9 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   }
 
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
-  const setup = canManageProviders ? welcomeSetupFor(status) : null;
+  // An API account has nothing to set up itself: its program is installed on that one's account.
+  const installer = apiProgramInstaller(status, providers ?? []);
+  const setup = canManageProviders ? welcomeSetupFor(installer ?? status) : null;
   // Welcome sets up only its first-class rows; another instance signs in from a dialog here.
   const openSetup = () => {
     const policy = appAtomRegistry.get(
@@ -218,7 +263,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
     const allowed = (
       appAtomRegistry.get(serverEnvironment.providersValueAtom(environmentId)) ?? []
     ).filter((provider) => isManagedDriverAllowed(policy, provider.driver));
-    const instanceId = status.instanceId;
+    const { instanceId } = installer ?? status;
     if (welcomeGuidesInstance(allowed, instanceId)) {
       void navigate({
         to: "/welcome",
@@ -230,7 +275,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
         environmentId,
         environmentLabel: computer,
         instanceId,
-        name: providerName,
+        name: installer ? apiProgramName(status.driver) : providerName,
       });
     }
   };
@@ -244,19 +289,25 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
           <Alert role="status" surface="glass" controlAlignment="first-line">
             <InfoIcon />
             <AlertTitle>
-              {setup === "install"
-                ? gt`${{ provider: providerName }} is not set up on ${{ computer }}`
-                : gt`${{ provider: providerName }} is not signed in on ${{ computer }}`}
+              {installer
+                ? gt`${{ program: apiProgramName(status.driver) }} is not installed on ${{ computer }}`
+                : setup === "install"
+                  ? gt`${{ provider: providerName }} is not set up on ${{ computer }}`
+                  : gt`${{ provider: providerName }} is not signed in on ${{ computer }}`}
             </AlertTitle>
             <AlertDescription>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span>
-                  {setup === "install"
-                    ? gt`Install it and sign in. It takes about a minute.`
-                    : gt`Sign in to use it here.`}
+                  {installer
+                    ? gt`${{ provider: providerName }} runs on it. You don't need to sign in to it for this account.`
+                    : setup === "install"
+                      ? gt`Install it and sign in. It takes about a minute.`
+                      : gt`Sign in to use it here.`}
                 </span>
                 <Button size="xs" onClick={openSetup}>
-                  {gt`Set up ${{ provider: providerName }}`}
+                  {installer
+                    ? gt`Install ${{ agent: apiProgramName(status.driver) }}`
+                    : gt`Set up ${{ provider: providerName }}`}
                 </Button>
               </div>
             </AlertDescription>
@@ -285,9 +336,9 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
         ? gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is known to be broken`
         : gt`${{ provider: providerName }} ${{ version: status.version ?? "" }} is unsupported`
       : gt`${{ provider: providerName }} provider status`;
-  const message = incompatible?.message ?? getProviderStatusMessage(status, messages);
-  const isWarning =
-    incompatible?.status !== "broken" && (status.status === "warning" || incompatible !== null);
+  const signInWarning = getProviderSignInEndWarning(status);
+  const message = getProviderStatusBannerMessage(status, messages, locale);
+  const isWarning = isProviderStatusBannerWarning(status);
 
   return (
     <>
@@ -333,7 +384,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
               aria-label={
                 status.status === "error"
                   ? gt`Dismiss ${{ provider: providerName }} provider error`
-                  : status.status === "warning"
+                  : status.status === "warning" || signInWarning
                     ? gt`Dismiss ${{ provider: providerName }} provider warning`
                     : status.status === "ready"
                       ? gt`Dismiss ${{ provider: providerName }} provider ready`

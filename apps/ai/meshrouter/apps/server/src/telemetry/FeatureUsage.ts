@@ -1,5 +1,6 @@
 import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { BUILT_IN_SESSION_TYPES } from "@t3tools/contracts/sessionType";
 
 export interface FeatureUsage {
   readonly feature: string;
@@ -42,6 +43,14 @@ const COMMAND_FEATURES: {
   "thread.runtime-mode.set": (command) => use("thread.runtime_mode.set", command.runtimeMode),
   "thread.interaction-mode.set": (command) =>
     use("thread.interaction_mode.set", command.interactionMode),
+  // A person's own file names stay out of analytics.
+  "thread.session-type.set": ({ sessionType }) =>
+    use(
+      "thread.session_type.set",
+      sessionType === null
+        ? "normal"
+        : (BUILT_IN_SESSION_TYPES.find((type) => type === sessionType) ?? "custom"),
+    ),
   "run.interrupt": () => ({ feature: "run.interrupt" }),
   "queued-message.promote-to-steer": () => ({ feature: "queue.steer" }),
   "queued-run.edit": () => ({ feature: "queue.edit" }),

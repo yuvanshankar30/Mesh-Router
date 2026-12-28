@@ -72,6 +72,7 @@ import { ProviderModelsRow } from "./ProviderModelsRow";
 import { ProviderSecretSheet, ProviderVariableSheet } from "./ProviderSecretSheets";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import { leaveSettingsPage, pushSettingsPage } from "./settings-navigation";
+import { ApiAccountSection } from "./ApiAccountSection";
 import { ProviderAccount } from "./ProviderAccount";
 import { ProviderProgramSection, ProviderVersionSection } from "./ProviderProgram";
 import { ProviderUsageAccess } from "./ProviderUsageAccess";
@@ -261,6 +262,7 @@ function ProviderDetail(props: {
       </ProviderPage>
     );
   }
+  const apiAccount = row.explicitInstance?.apiProvider !== undefined;
   const description = describeProviderInstance(
     { config: environment.serverConfig, providers, row, projectIds },
     m,
@@ -312,7 +314,12 @@ function ProviderDetail(props: {
   const managedCodex = row.driver === "codex" && readCodexSetupMode(instance.config) === "managed";
 
   const confirmRemoval = () => {
-    const { question, consequence } = providerInstanceRemovalPrompt(row, m);
+    const prompt = providerInstanceRemovalPrompt(row, m);
+    const computer = environment.label;
+    const question = apiAccount ? gt`Remove ${{ name }}?` : prompt.question;
+    const consequence = apiAccount
+      ? gt`Its API key is deleted from ${{ computer }}. Chats stay, but need another account to continue.`
+      : prompt.consequence;
     void Dialog.confirm({
       title: question,
       message: consequence,
@@ -338,7 +345,7 @@ function ProviderDetail(props: {
   const { enablementNote, enableDenial, enablement } = description;
   // Off in some checkouts only: the switch can still turn off the rest.
   const denied = !enablement.enabled && !enablement.mixed && enableDenial !== undefined;
-  const status = providerPageStatus(provider, enablement, instance.config, m);
+  const status = providerPageStatus(provider, enablement, instance.config, environment.label, m);
   const signInKey = providerSignInKeyRow({
     description,
     disabled,
@@ -428,18 +435,28 @@ function ProviderDetail(props: {
             locked={locked}
           />
         ) : null}
-        {!locked && provider && canManageProviderAccount(provider) ? (
+        {apiAccount ? (
+          <ApiAccountSection
+            environment={environment}
+            instanceId={instanceId}
+            instance={instance}
+            disabled={disabled}
+            save={save}
+          />
+        ) : !locked && provider && canManageProviderAccount(provider) ? (
           <ProviderAccount environment={environment} provider={provider} signInKey={signInKey} />
         ) : signInKey === null ? null : (
           <SettingsSection title={gt`Account`} footer={signInKey.footer}>
             {signInKey.row}
           </SettingsSection>
         )}
-        <ProviderUsageAccess
-          instance={instance}
-          disabled={disabled}
-          onApply={(next) => void saveNow(next)}
-        />
+        {apiAccount ? null : (
+          <ProviderUsageAccess
+            instance={instance}
+            disabled={disabled}
+            onApply={(next) => void saveNow(next)}
+          />
+        )}
         {provider?.nativeSessions?.canList === true ? (
           <SettingsSection>
             <SettingsRow
@@ -455,7 +472,7 @@ function ProviderDetail(props: {
             />
           </SettingsSection>
         ) : null}
-        {managedCodex ? null : (
+        {managedCodex || apiAccount ? null : (
           <ProviderProgramSection
             environment={environment}
             provider={provider}
@@ -479,7 +496,7 @@ function ProviderDetail(props: {
               onPress={() => void saveNow(withCodexSetupMode(instance, "existing"))}
             />
           </ProviderProgramSection>
-        ) : description.definition === undefined ? (
+        ) : apiAccount ? null : description.definition === undefined ? (
           <SettingsSection
             title={gt`Runtime`}
             footer={
@@ -505,16 +522,20 @@ function ProviderDetail(props: {
             onApply={(next) => void saveNow(next)}
           />
         )}
-        <ProviderModelsRow
-          environment={environment}
-          description={description}
-          providers={providers}
-        />
-        <ProviderEnvironmentSection
-          description={description}
-          disabled={disabled}
-          onOpenVariable={(variable) => setSheet({ kind: "variable", name: variable })}
-        />
+        {apiAccount ? null : (
+          <>
+            <ProviderModelsRow
+              environment={environment}
+              description={description}
+              providers={providers}
+            />
+            <ProviderEnvironmentSection
+              description={description}
+              disabled={disabled}
+              onOpenVariable={(variable) => setSheet({ kind: "variable", name: variable })}
+            />
+          </>
+        )}
         <View onLayout={({ nativeEvent }) => placeSection("accentColor", nativeEvent.layout.y)}>
           <SettingsSection
             title={gt`Appearance`}

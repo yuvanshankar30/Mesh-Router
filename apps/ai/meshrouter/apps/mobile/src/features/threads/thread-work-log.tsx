@@ -1281,7 +1281,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         onLongPress={() => props.onCopyRow({ row, fetchedItem: null, isRead: false })}
       >
         <View className="flex-1 py-1">
-          <View className="flex-row items-center gap-1.5">
+          <View className="flex-row flex-wrap items-center gap-x-1.5">
             <WorkLogIconSlot>
               <WorkLogIcon
                 icon="exclamationmark.circle"
@@ -1292,8 +1292,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             <Text
               className={
                 warning
-                  ? "min-w-0 flex-1 font-t3-medium text-sm text-warning-foreground"
-                  : "min-w-0 flex-1 font-t3-medium text-sm text-adaptive-rose-600-400"
+                  ? "max-w-[85%] grow font-t3-medium text-sm text-warning-foreground"
+                  : "max-w-[85%] grow font-t3-medium text-sm text-adaptive-rose-600-400"
               }
             >
               {label}
@@ -1995,6 +1995,8 @@ export function ThreadThinkingRow(props: {
   readonly providerStartingLabel?: string | undefined;
   /** The starting provider, whose logo replaces the thinking icon. */
   readonly providerStartingDriver?: string | undefined;
+  readonly providerStartingApiProviderId?: string | undefined;
+  readonly providerStartingName?: string | undefined;
   readonly streamingSource?: ThreadFeedStreamingTextSource | undefined;
 }) {
   const gt = useGT();
@@ -2023,7 +2025,12 @@ export function ThreadThinkingRow(props: {
         iconNode={
           driver === undefined ? undefined : (
             <View style={{ opacity: 0.7 }}>
-              <ProviderIcon provider={driver} size={14} />
+              <ProviderIcon
+                provider={driver}
+                apiProviderId={props.providerStartingApiProviderId}
+                displayName={props.providerStartingName}
+                size={14}
+              />
             </View>
           )
         }

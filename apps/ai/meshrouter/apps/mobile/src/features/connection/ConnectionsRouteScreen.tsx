@@ -15,6 +15,7 @@ import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { isGateApp } from "../../gate/isGateApp";
+import { UnseenComputers } from "../../gate/UnseenComputers";
 
 export function ConnectionsRouteScreen() {
   const gt = useGT();
@@ -126,6 +127,7 @@ export function ConnectionsRouteScreen() {
             </View>
           ) : null}
         </View>
+        {connectedEnvironments.length > 0 ? <UnseenComputers /> : null}
         {(isGateApp ? [] : connectedEnvironments)
           .filter((environment) => environment.connectionState === "connected")
           .map((environment) => (

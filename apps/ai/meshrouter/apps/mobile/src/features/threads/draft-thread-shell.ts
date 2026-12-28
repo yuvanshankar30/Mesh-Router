@@ -15,6 +15,7 @@ export function draftThreadShell(
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
     readonly interactionMode: ProviderInteractionMode;
+    readonly sessionType: string | null;
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
@@ -30,6 +31,7 @@ export function draftThreadShell(
     modelSelection: input.modelSelection,
     runtimeMode: input.runtimeMode,
     interactionMode: input.interactionMode,
+    sessionType: input.sessionType,
     branch: input.branch,
     pullRequests: [],
     worktreePath: input.worktreePath,

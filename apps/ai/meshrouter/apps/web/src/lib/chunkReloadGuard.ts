@@ -2,10 +2,16 @@
 // Keyed by build and kept across boots: a chunk loaded after boot can fail on every visit.
 const CHUNK_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded";
 
+/** The id the build wrote into this page, which changes with its files. A dev page has none. */
+export function pageBuildId(): string | null {
+  const meta = globalThis.document?.querySelector<HTMLMetaElement>('meta[name="build-id"]');
+  return meta?.content || null;
+}
+
 export function reloadOnceForChunkLoadError(
   getStorage: () => Storage = () => window.sessionStorage,
   reload: () => void = () => window.location.reload(),
-  build = import.meta.env.APP_VERSION,
+  build = pageBuildId() ?? import.meta.env.APP_VERSION,
 ): boolean {
   let alreadyReloaded: boolean;
   try {

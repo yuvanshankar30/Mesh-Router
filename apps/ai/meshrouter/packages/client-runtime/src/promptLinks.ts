@@ -7,6 +7,7 @@ import type {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
 } from "@t3tools/contracts/threadPullRequest";
+import { ownAccountsFirst } from "@t3tools/shared/apiProviders";
 import { canonicalRepositoryPath } from "@t3tools/shared/git";
 import { resolveSelectableModel, type SelectableModelOption } from "@t3tools/shared/model";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -208,13 +209,16 @@ const PROVIDER_ALIASES: Record<string, string> = {
 };
 
 /**
- * Ready instances are searched before warning ones for the requested model. `exact` is
- * false when none offers it, so the first instance's default model stands in. Null when no
- * usable instance of that provider exists; the user's default applies then.
+ * Ready instances are searched before warning ones for the requested model, and API accounts last.
+ * `exact` is false when none offers it, so the first instance's default model stands in. Null when
+ * no usable instance of that provider exists; the user's default applies then.
  */
 export function resolvePromptLinkModelSelection(
   providers: ReadonlyArray<
-    Pick<ServerProvider, "instanceId" | "driver" | "enabled" | "availability" | "status"> & {
+    Pick<
+      ServerProvider,
+      "instanceId" | "driver" | "enabled" | "availability" | "status" | "apiProvider"
+    > & {
       readonly models: ReadonlyArray<
         SelectableModelOption & { readonly isDefault?: boolean | undefined }
       >;
@@ -229,10 +233,13 @@ export function resolvePromptLinkModelSelection(
       provider.enabled &&
       provider.availability !== "unavailable",
   );
-  const candidates = [
-    ...usable.filter((provider) => provider.status === "ready"),
-    ...usable.filter((provider) => provider.status === "warning"),
-  ];
+  const candidates = ownAccountsFirst(
+    [
+      ...usable.filter((provider) => provider.status === "ready"),
+      ...usable.filter((provider) => provider.status === "warning"),
+    ],
+    (provider) => provider.apiProvider !== undefined,
+  );
   const fallback = candidates[0];
   if (fallback === undefined) return null;
   if (request.model !== null) {

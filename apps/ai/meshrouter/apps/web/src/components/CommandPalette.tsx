@@ -49,11 +49,13 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
+  AuthSettingsWriteScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
 import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import type { Project } from "@t3tools/contracts/project";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
@@ -71,6 +73,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
+  FoldersIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -125,13 +128,19 @@ import {
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
+import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
+import { isGateApp } from "../env";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
 import { serverEnvironment } from "../state/server";
 import { threadEnvironment } from "../state/threads";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentsWithScope,
+} from "~/state/session";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -489,6 +498,18 @@ function OpenCommandPaletteDialog(props: {
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
   const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
+  const updateServerSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const settingsWritable = useEnvironmentsWithScope(environments, AuthSettingsWriteScope);
+  const threadGroupMachines = environments.filter(
+    ({ environmentId, connection, serverConfig }) =>
+      connection.phase === "connected" &&
+      serverConfig?.environment.capabilities.threadGroups === true &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "threadGroupsEnabled") &&
+      settingsWritable.has(environmentId),
+  );
+  const threadGroupsOn = threadGroupMachines.every(
+    ({ serverConfig }) => serverConfig?.settings.threadGroupsEnabled === true,
+  );
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
@@ -1155,7 +1176,13 @@ function OpenCommandPaletteDialog(props: {
       cloneLookupGeneration.current += 1;
       setIsRemoteProjectLookingUp(false);
     }
-    const resolvedQuery = canBrowsePaths ? resolvePastedPath(query, nextQuery) : nextQuery;
+    const resolvedQuery = canBrowsePaths
+      ? resolvePastedPath(
+          query,
+          nextQuery,
+          getAddProjectInitialQueryForEnvironment(browseEnvironmentId),
+        )
+      : nextQuery;
     // A rewritten paste has no matching offsets, so its caret lands at the end.
     if (
       source instanceof HTMLInputElement &&
@@ -1914,6 +1941,26 @@ function OpenCommandPaletteDialog(props: {
     run: () => updateClientSettings({ boringSidebarEnabled: !boringSidebarEnabled }),
   });
 
+  if (threadGroupMachines.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-thread-groups",
+      title: threadGroupsOn ? gt`Turn off thread groups` : gt`Turn on thread groups`,
+      searchTerms: ["toggle thread groups", "chat folders", "organize", gt`Thread groups`],
+      icon: <FoldersIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await Promise.all(
+          threadGroupMachines.map(({ environmentId }) =>
+            updateServerSettings({
+              environmentId,
+              input: { patch: { threadGroupsEnabled: !threadGroupsOn } },
+            }),
+          ),
+        );
+      },
+    });
+  }
+
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({
       kind: "action",
@@ -1959,33 +2006,36 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:use-in-another-app",
-    searchTerms: [
-      "mcp",
-      "connector",
-      "another app",
-      "poke",
-      "claude",
-      "chatgpt",
-      "grok",
-      "muse",
-      "instinct",
-      "openclaw",
-      "hermes",
-    ],
-    title: gt`Use MeshRouter in another app (MCP)`,
-    icon: <PlugIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      openUseInAnotherApp(
-        currentProjectEnvironmentId ??
-          (paletteRouteTarget?.kind === "server"
-            ? paletteRouteTarget.threadRef.environmentId
-            : null),
-      );
-    },
-  });
+  // The gate refuses the MCP and sign-in paths other apps would use.
+  if (hasCloudPublicConfig() && !isGateApp()) {
+    actionItems.push({
+      kind: "action",
+      value: "action:use-in-another-app",
+      searchTerms: [
+        "mcp",
+        "connector",
+        "another app",
+        "poke",
+        "claude",
+        "chatgpt",
+        "grok",
+        "muse",
+        "instinct",
+        "openclaw",
+        "hermes",
+      ],
+      title: gt`Use MeshRouter in another app (MCP)`,
+      icon: <PlugIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        openUseInAnotherApp(
+          currentProjectEnvironmentId ??
+            (paletteRouteTarget?.kind === "server"
+              ? paletteRouteTarget.threadRef.environmentId
+              : null),
+        );
+      },
+    });
+  }
 
   if (workflowsReachable) {
     actionItems.push({

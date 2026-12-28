@@ -56,12 +56,25 @@ export function getThreadErrorBannerMessage(error: string): string {
     : error;
 }
 
+export function isApiKeyErrorMessage(error: string | null): boolean {
+  if (error === null) return false;
+  const message = getThreadErrorBannerMessage(error);
+  return (
+    message.includes("rejected the API key. Change it under Manage account.") ||
+    /^Add an API key for .+\.$/.test(message) ||
+    /^The API key for .+ has characters a key can't have\.$/.test(message)
+  );
+}
+
 export function getThreadErrorBannerKey(
   threadKey: string,
   error: string | null,
   source: string | null = null,
+  runId: string | null = null,
 ): string | null {
-  return error === null ? null : `${threadKey}\u0000${source ?? ""}\u0000${error}`;
+  return error === null
+    ? null
+    : `${threadKey}\u0000${source ?? ""}\u0000${runId ?? ""}\u0000${error}`;
 }
 
 export function shouldShowThreadErrorBanner(

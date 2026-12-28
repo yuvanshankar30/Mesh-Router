@@ -34,7 +34,7 @@ export function ThreadSideChatsRow(props: {
         <Pressable
           accessibilityLabel={gt`Close`}
           accessibilityRole="button"
-          className="size-10 items-center justify-center active:opacity-70"
+          className="size-11 items-center justify-center active:opacity-70"
           onPress={props.onClose}
         >
           <SymbolView name="xmark" size={12} tintColorClassName="accent-foreground-muted" />
@@ -78,7 +78,7 @@ export function ThreadSideChatsRow(props: {
                         ? gt`Open side chat ${{ title: sideChat.title }}, needs approval`
                         : gt`Open side chat ${{ title: sideChat.title }}, needs input`
                   }
-                  className="max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
+                  className="min-h-11 max-w-48 flex-row items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1"
                   accessibilityActions={[{ name: "delete", label: gt`Delete side chat` }]}
                   onAccessibilityAction={(event) => {
                     if (event.nativeEvent.actionName === "delete") confirmDeleteThread(sideChat);

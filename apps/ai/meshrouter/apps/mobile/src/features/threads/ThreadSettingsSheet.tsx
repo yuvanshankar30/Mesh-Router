@@ -32,6 +32,8 @@ import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
 } from "@t3tools/shared/model";
+import { pushSettingsPage } from "../settings/settings-navigation";
+import { apiHarnessLabel, apiServiceName } from "@t3tools/client-runtime/api-accounts";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { type NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Haptics from "expo-haptics";
@@ -45,7 +47,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { READABLE_WIDTH_STYLE, ROW_MIN_HEIGHT } from "../../components/ui/listMetrics";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, {
@@ -64,6 +66,7 @@ import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { withUniwind } from "uniwind";
 import { cn } from "../../lib/cn";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import {
   buildModelOptions,
@@ -111,6 +114,11 @@ import {
 import { useBarOverlap, useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
 import { ModelRow } from "./ThreadSettingsRows";
+import {
+  type SessionTypeOption,
+  useSessionTypeOptions,
+  useThreadSessionType,
+} from "./use-session-type";
 import {
   compatibleRuntimeModeForChoices,
   runtimeModeChoicesForSupportedModes,
@@ -229,20 +237,52 @@ function OptionMenu(props: {
   }>;
   readonly isLast?: boolean;
   readonly compact?: boolean;
+  /** Drawn before the value: a native menu row can't hold the logo itself. */
+  readonly leading?: ReactNode;
+  readonly extraAction?: { readonly label: string; readonly onPress: () => void } | undefined;
 }) {
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+  const value = (
+    <>
+      {props.leading}
+      <Text
+        className={
+          props.compact
+            ? "min-w-0 shrink text-xs text-foreground-muted"
+            : "min-w-0 shrink text-[15px] text-foreground-muted"
+        }
+        numberOfLines={stacked ? undefined : 1}
+      >
+        {props.value}
+      </Text>
+      <SymbolView
+        name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
+        size={12}
+        tintColorClassName="accent-icon-subtle"
+        type="monochrome"
+      />
+    </>
+  );
   return (
     <Menu
       accessible
       accessibilityRole="button"
       accessibilityLabel={[props.label, props.value].filter(Boolean).join(", ")}
-      actions={props.choices.map((item) => ({
-        id: item.id,
-        title: item.label,
-        ...(item.description ? { subtitle: item.description } : {}),
-        state: item.selected ? "on" : "off",
-        attributes: { disabled: !!item.disabled },
-      }))}
+      actions={[
+        ...props.choices.map((item) => ({
+          id: item.id,
+          title: item.label,
+          ...(item.description ? { subtitle: item.description } : {}),
+          state: item.selected ? ("on" as const) : ("off" as const),
+          attributes: { disabled: !!item.disabled },
+        })),
+        ...(props.extraAction ? [{ id: EXTRA_ACTION_ID, title: props.extraAction.label }] : []),
+      ]}
       onPressAction={({ nativeEvent }) => {
+        if (nativeEvent.event === EXTRA_ACTION_ID) {
+          props.extraAction?.onPress();
+          return;
+        }
         const choice = props.choices.find((item) => item.id === nativeEvent.event);
         if (choice && !choice.disabled) {
           void Haptics.selectionAsync();
@@ -253,39 +293,36 @@ function OptionMenu(props: {
       <View
         className={cn(
           props.compact
-            ? "min-h-[44px] max-w-[88px] flex-row items-center gap-1"
+            ? "min-h-[44px] flex-row items-center gap-1"
             : "min-h-[48px] flex-row items-center gap-2 ml-[16px] pr-[14px] py-[10px]",
+          props.compact && !stacked && "max-w-[88px]",
+          stacked && !props.compact && "flex-col gap-y-0",
           !props.compact && !props.isLast && "border-b border-border-subtle",
         )}
       >
         {!props.compact && (
           <>
-            <Text className="shrink-0 text-base text-foreground" numberOfLines={1}>
+            <Text
+              className={cn("text-base text-foreground", stacked ? "w-full" : "shrink-0")}
+              numberOfLines={stacked ? undefined : 1}
+            >
               {props.label}
             </Text>
-            <View className="grow" />
+            {stacked ? null : <View className="grow" />}
           </>
         )}
-        <Text
-          className={
-            props.compact
-              ? "shrink text-xs text-foreground-muted"
-              : "shrink text-[15px] text-foreground-muted"
-          }
-          numberOfLines={1}
-        >
-          {props.value}
-        </Text>
-        <SymbolView
-          name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
-          size={12}
-          tintColorClassName="accent-icon-subtle"
-          type="monochrome"
-        />
+        {stacked ? (
+          <View className="w-full min-w-0 flex-row items-center gap-1.5">{value}</View>
+        ) : (
+          value
+        )}
       </View>
     </Menu>
   );
 }
+
+/** Account ids are words, so this never collides with one. */
+const EXTRA_ACTION_ID = "action:manage-account";
 
 function AccountMenu(props: {
   readonly id: ProviderInstanceId;
@@ -294,6 +331,7 @@ function AccountMenu(props: {
 }) {
   const session = useThreadSettingsSession();
   const gt = useGT();
+  const m = useMessages();
   const now = useNowMinuteMs();
   const group = session.catalog.byId.get(props.id);
   const accounts =
@@ -303,13 +341,20 @@ function AccountMenu(props: {
         (!props.options ||
           props.options.some((option) => option.selection.instanceId === entry.instanceId)),
     ) ?? [];
-  if (accounts.length < 2) return null;
+  const selected = accounts.find((entry) => entry.instanceId === props.id);
+  // A lone API account still shows its row, which holds "Manage account".
+  if (accounts.length < 2 && selected?.apiProviderId === undefined) return null;
   const choices = accounts.map((entry) => {
     const provider = entry.snapshot;
     const option = props.options?.find((model) => model.selection.instanceId === entry.instanceId);
     const disabled = !entry.selectable || !!option?.isUnavailable || !!option?.isHidden;
     const limit = tightestUsageWindow(provider, props.model, now);
-    const usage = limit ? gt`${{ remaining: remainingPercent(limit) }}% left` : undefined;
+    const usage =
+      entry.apiProviderId !== undefined
+        ? `${apiHarnessLabel(entry.driverKind, m)} · ${gt`Usage limits unknown`}`
+        : limit
+          ? gt`${{ remaining: remainingPercent(limit) }}% left`
+          : undefined;
     const reason = !disabled
       ? undefined
       : !provider.installed
@@ -338,6 +383,24 @@ function AccountMenu(props: {
           : [current?.label, current?.description].filter(Boolean).join(" · ")
       }
       choices={choices}
+      leading={
+        selected?.apiProviderId === undefined ? undefined : (
+          <ProviderIcon
+            provider={selected.driverKind}
+            apiProviderId={selected.apiProviderId}
+            displayName={selected.displayName}
+            size={16}
+          />
+        )
+      }
+      extraAction={
+        selected?.apiProviderId === undefined || !session.manageAccount
+          ? undefined
+          : {
+              label: gt`Manage account`,
+              onPress: () => session.manageAccount?.(selected.instanceId),
+            }
+      }
     />
   );
   return props.options ? (
@@ -352,9 +415,10 @@ function SwitchRow(props: {
   readonly value: boolean;
   readonly onValueChange: (value: boolean) => void;
 }) {
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   return (
     <View className="ml-4 min-h-[48px] flex-row items-center justify-between gap-2 border-b border-border-subtle pr-3.5 py-2">
-      <Text className="shrink text-base text-foreground" numberOfLines={1}>
+      <Text className="shrink text-base text-foreground" numberOfLines={stacked ? undefined : 2}>
         {props.label}
       </Text>
       <ThemedSwitch
@@ -382,6 +446,9 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  /** Absent where a thread's session type cannot be chosen, such as a scheduled task. */
+  readonly sessionType?: string | null;
+  readonly onUpdateSessionType?: (choice: string) => void;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -399,6 +466,8 @@ type ThreadSettingsSessionValue = {
   readonly account: Account | undefined;
   readonly selectAccount: (account: Account, option?: ModelOption) => void;
   readonly currentSlug: string | null;
+  /** Absent without an environment. */
+  readonly manageAccount?: ((instanceId: ProviderInstanceId) => void) | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly providerGroups: ReadonlyArray<ProviderGroup>;
@@ -408,6 +477,8 @@ type ThreadSettingsSessionValue = {
   readonly runtimeMode: RuntimeMode;
   readonly runtimeModeChoices: ReadonlyArray<RuntimeModeChoice>;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly sessionTypes: ReadonlyArray<SessionTypeOption> | null;
+  readonly onUpdateSessionType: ((choice: string) => void) | undefined;
   readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
   readonly displayedModelSelection: ModelSelection | null;
@@ -433,6 +504,7 @@ function ThreadSettingsSessionProvider(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const navigation = useNavigation();
   const registry = use(RegistryContext);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
@@ -624,6 +696,12 @@ function ThreadSettingsSessionProvider(
     props.runtimeMode,
     runtimeModeChoices,
   );
+  const sessionTypes = useSessionTypeOptions({
+    environmentId: props.onUpdateSessionType ? props.environmentId : null,
+    projectId: props.projectId,
+    sessionType: props.sessionType ?? null,
+    listing: true,
+  });
 
   const applyOptionChange = (id: string, value: string | boolean) => {
     const descriptor = displayedDescriptors.find((entry) => entry.id === id);
@@ -690,6 +768,12 @@ function ThreadSettingsSessionProvider(
   };
 
   const environmentId = props.environmentId;
+  const manageAccount = environmentId
+    ? (instanceId: ProviderInstanceId) => {
+        props.onClose();
+        pushSettingsPage(navigation, "SettingsProvider", { environmentId, instanceId });
+      }
+    : undefined;
   // Like the web picker's open tab: scanning every provider would spawn a probe per provider.
   const scannedInstanceId = account?.instanceId ?? providerInstanceId;
   const currentSlug =
@@ -730,6 +814,8 @@ function ThreadSettingsSessionProvider(
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
+    sessionTypes,
+    onUpdateSessionType: props.onUpdateSessionType,
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
@@ -747,6 +833,7 @@ function ThreadSettingsSessionProvider(
     account,
     selectAccount,
     currentSlug,
+    manageAccount,
     selectRail: (key: string) => {
       setRailChoice(key);
       setChosenId(undefined);
@@ -997,6 +1084,7 @@ function ThreadSettingsOptionsItem(props: {
   readonly showModel: boolean;
 }) {
   const gt = useGT();
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const m = useMessages();
   const session = useThreadSettingsSession();
   const configs = useAtomValue(environmentServerConfigsAtom);
@@ -1009,12 +1097,15 @@ function ThreadSettingsOptionsItem(props: {
   return (
     <View className="px-[10px] pt-[10px] pb-[12px]">
       <ChatGptSharingStatus provider={selectedProvider} />
-      <View className="mb-1.5 flex-row items-center gap-1.5 pl-1.5">
+      <View className={cn("mb-1.5 gap-1.5 pl-1.5", !stacked && "flex-row items-center")}>
         <Text className="text-xs font-t3-semibold text-foreground-muted">
           <T>Options</T>
         </Text>
         {props.showModel && session.currentModelLabel ? (
-          <Text className="shrink text-xs text-foreground-muted" numberOfLines={1}>
+          <Text
+            className="shrink text-xs text-foreground-muted"
+            numberOfLines={stacked ? undefined : 1}
+          >
             {`· ${session.currentModelLabel}`}
           </Text>
         ) : null}
@@ -1089,6 +1180,22 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
+        {session.sessionTypes ? (
+          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+            <OptionMenu
+              label={gt({
+                context: "label before what kind of work a chat does, such as Research",
+              })`Works as`}
+              value={session.sessionTypes.find((option) => option.selected)?.label}
+              choices={session.sessionTypes.map((option) => ({
+                ...option,
+                onPress: () => {
+                  if (!option.selected) session.onUpdateSessionType?.(option.id);
+                },
+              }))}
+            />
+          </Animated.View>
+        ) : null}
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <OptionMenu
             isLast
@@ -1116,6 +1223,7 @@ function ThreadSettingsOptionsItem(props: {
 
 function ModelRail() {
   const gt = useGT();
+  const m = useMessages();
   const session = useThreadSettingsSession();
   const choices = [
     {
@@ -1125,8 +1233,9 @@ function ModelRail() {
     },
     ...session.catalog.providers.map(({ key, target }) => ({
       key,
-      label:
-        target.driverKind === "acpRegistry"
+      label: target.snapshot.apiProvider
+        ? `${apiServiceName(target.snapshot.apiProvider, target.displayName)}, ${apiHarnessLabel(target.driverKind, m)}`
+        : target.driverKind === "acpRegistry"
           ? target.displayName
           : (PROVIDER_DISPLAY_NAMES[target.driverKind] ?? target.displayName),
       provider: target.snapshot,
@@ -1158,7 +1267,13 @@ function ModelRail() {
             >
               {provider ? (
                 <View style={{ opacity: selected ? 1 : 0.72 }}>
-                  <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={24} />
+                  <ProviderIcon
+                    provider={provider.driver}
+                    iconUrl={provider.iconUrl}
+                    apiProviderId={provider.apiProvider?.id}
+                    displayName={provider.displayName}
+                    size={24}
+                  />
                 </View>
               ) : (
                 <SymbolView
@@ -1252,8 +1367,15 @@ function ThreadSettingsMainContent(props: {
   const catalogItems = buildThreadSettingsCatalogItems(session, m, locale);
   const [height, setHeight] = useState(0);
   const searching = session.searchQuery.trim().length > 0;
+  const { fontScale } = useWindowDimensions();
   const pinsOptions =
-    !searching && height >= Math.max(400, 200 + session.displayedDescriptors.length * 50);
+    !searching &&
+    fontScale < LARGE_TEXT_SCALE &&
+    height >=
+      Math.max(
+        400,
+        200 + (session.displayedDescriptors.length + (session.sessionTypes ? 1 : 0)) * 50,
+      );
   const showModel = !catalogItems.some(
     (item) => item.kind === "model" && session.isApplied(item.option),
   );
@@ -1279,6 +1401,8 @@ function ThreadSettingsMainContent(props: {
             <ProviderIcon
               provider={model.providerDriver}
               iconUrl={model.providerIconUrl}
+              apiProviderId={model.providerApiId}
+              displayName={model.providerLabel}
               size={15}
             />
           ) : (
@@ -1289,8 +1413,14 @@ function ThreadSettingsMainContent(props: {
               type="monochrome"
             />
           )}
-          <Text className="shrink text-xs font-t3-semibold text-foreground-muted" numberOfLines={1}>
-            {(item.group && session.account && session.account.driverKind !== "acpRegistry"
+          <Text
+            className="shrink text-xs font-t3-semibold text-foreground-muted"
+            numberOfLines={fontScale >= LARGE_TEXT_SCALE ? undefined : 1}
+          >
+            {(item.group &&
+            session.account &&
+            !session.account.apiProviderId &&
+            session.account.driverKind !== "acpRegistry"
               ? PROVIDER_DISPLAY_NAMES[session.account.driverKind]
               : undefined) ??
               item.group?.providerLabel ??
@@ -1472,6 +1602,11 @@ export function ExistingThreadSettingsRouteScreen({
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
+  const sessionType = useThreadSessionType({
+    environmentId: route.params.environmentId,
+    threadId: route.params.threadId,
+    sessionType: selectedThread?.sessionType ?? null,
+  });
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1522,6 +1657,8 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      sessionType={sessionType.sessionType}
+      onUpdateSessionType={sessionType.update}
       onClose={() => navigation.goBack()}
     />
   );
@@ -1545,6 +1682,8 @@ export function NewTaskThreadSettingsRouteScreen() {
       onUpdateOptionSelections={flow.setSelectedModelOptions}
       runtimeMode={flow.runtimeMode}
       onUpdateRuntimeMode={flow.setRuntimeMode}
+      sessionType={flow.sessionType}
+      onUpdateSessionType={flow.setSessionType}
       onClose={() => navigation.goBack()}
     />
   );

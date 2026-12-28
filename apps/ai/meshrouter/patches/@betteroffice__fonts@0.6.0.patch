@@ -1,0 +1,13 @@
+diff --git a/dist/index.js b/dist/index.js
+index 44bb4a411c39795da8908e59d05663c9e7d1788f..07114237e1e630375287238826198123ae0cad4e 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -112,7 +112,7 @@ async function instantiate(url) {
+     if (typeof fetch !== "function") throw new Error("Cannot fetch font decoder wasm");
+     const response = await fetch(url, {
+       signal: AbortSignal.timeout(3e4),
+-      credentials: "omit",
++      credentials: "same-origin",
+       referrerPolicy: "no-referrer"
+     });
+     if (!response.ok) {

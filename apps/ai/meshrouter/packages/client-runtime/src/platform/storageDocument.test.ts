@@ -343,6 +343,11 @@ describe("ConnectionCatalogDocument", () => {
     expect(removeConnectionFromCatalog(disabled, ENVIRONMENT_ID).disabledEnvironmentIds).toEqual(
       [],
     );
+    // A computer behind the gate has no saved registration.
+    expect(
+      setConnectionEnabledInCatalog(EMPTY_CONNECTION_CATALOG_DOCUMENT, ENVIRONMENT_ID, false)
+        .disabledEnvironmentIds,
+    ).toEqual([ENVIRONMENT_ID]);
   });
 
   it("keeps every route of an environment and drops only a removed route's records", () => {

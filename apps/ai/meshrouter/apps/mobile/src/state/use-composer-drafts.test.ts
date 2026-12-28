@@ -220,6 +220,7 @@ import {
   retargetNewTaskDraft,
   setComposerDraftText,
   cutComposerDraftImageIds,
+  insertComposerDraftAnnotation,
   insertComposerDraftContext,
   rememberComposerDraftSelection,
   setComposerDraftAttachmentUpload,
@@ -897,6 +898,57 @@ describe("mobile composer drafts", () => {
     expect(getComposerDraftSnapshot(draftKey).context).toBeUndefined();
   });
 
+  it("adds a marked-up page with its picture and says which element was picked", () => {
+    const key = "environment-1:marked-page";
+    setComposerDraftText(key, "Look at");
+    const picture = {
+      type: "image" as const,
+      id: "page-picture",
+      name: "preview-annotation-1.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 4,
+      previewUri: "file:///page.jpg",
+      fileUri: "file:///page.jpg",
+    };
+    const element = {
+      pageUrl: "http://127.0.0.1:4000/",
+      pageTitle: "Shop",
+      tagName: "button",
+      selector: "#save",
+      htmlPreview: "<button>Save</button>",
+      componentName: null,
+      source: null,
+      stack: [],
+      styles: "color: red;",
+      pickedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const annotation = {
+      id: "1",
+      pageUrl: element.pageUrl,
+      pageTitle: element.pageTitle,
+      comment: "Make this bigger",
+      elements: [{ id: "a", element, rect: { x: 0, y: 0, width: 10, height: 10 } }],
+      regions: [],
+      strokes: [],
+      styleChanges: [],
+      screenshot: null,
+      createdAt: element.pickedAt,
+    };
+    expect(insertComposerDraftAnnotation(key, annotation, picture)).toBe(true);
+    const draft = getComposerDraftSnapshot(key);
+    expect(draft.text).toMatch(/^Look at \[Make this bigger\]\(t3-context:/);
+    expect(draft.attachments).toEqual([picture]);
+    const [record, image] = draft.context!.records;
+    expect(record).toMatchObject({
+      kind: "preview-annotation",
+      comment: "Make this bigger",
+      elements: [{ selector: "#save" }],
+      screenshotContextId: image!.contextId,
+    });
+    expect(image).toMatchObject({ kind: "image", attachmentId: picture.id });
+    expect(composerContextSendBlockReason(draft.context)).toBeNull();
+  });
+
   it("keeps one photo when its cut chip is pasted back into the draft", () => {
     const key = "environment-1:cut-photo";
     const photo = {
@@ -1506,6 +1558,22 @@ describe("mobile composer drafts", () => {
     });
     retargetNewTaskDraft(key, to);
     expect(getComposerDraftSnapshot(key).workspaceSelection).toBeUndefined();
+  });
+
+  it("keeps a session type on a move unless it is a file the new place does not have", () => {
+    const here = { environmentId: EnvironmentId.make("env-1"), projectId: ProjectId.make("p1") };
+    const nextProject = { ...here, projectId: ProjectId.make("p2") };
+    const nextComputer = { ...nextProject, environmentId: EnvironmentId.make("env-2") };
+    const moved = (sessionType: string, to: typeof here) => {
+      const key = createNewTaskDraft(here);
+      updateComposerDraftSettings(key, { sessionType });
+      retargetNewTaskDraft(key, to);
+      return getComposerDraftSnapshot(key).sessionType;
+    };
+    expect(moved("research", nextComputer)).toBe("research");
+    expect(moved("computer:review", nextProject)).toBe("computer:review");
+    expect(moved("computer:review", nextComputer)).toBeUndefined();
+    expect(moved("project:review", nextProject)).toBeUndefined();
   });
 
   it("keeps a new worktree's base when a new-task draft switches machine", () => {

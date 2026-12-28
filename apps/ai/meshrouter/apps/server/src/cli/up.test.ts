@@ -17,6 +17,7 @@ import * as Command from "effect/cli/Command";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { ReleasesPublished } from "../cloud/releaseSource.ts";
 import { upsertServiceEnv } from "./service.ts";
 import { connectEnabled, planRoutes, statusCommand, upCommand } from "./up.ts";
 
@@ -138,7 +139,13 @@ const answering = (text: string) =>
   });
 
 it.layer(
-  Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
+  Layer.mergeAll(
+    NodeServices.layer,
+    NodeCrypto.layer,
+    NetService.layer,
+    FetchHttpClient.layer,
+    Layer.succeed(ReleasesPublished, true),
+  ),
 )("t3 up", (it) => {
   it.effect.each<{
     readonly label: string;
@@ -315,7 +322,11 @@ it.layer(
         })),
         Effect.provide(
           Layer.mergeAll(
-            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({
+                env: { T3CODE_RELEASE_BASE_URL: "https://releases.example.test" },
+              }),
+            ),
             Layer.fresh(TestConsole.layer),
           ),
         ),

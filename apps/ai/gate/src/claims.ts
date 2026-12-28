@@ -8,6 +8,11 @@ export function allowedEmail(email: unknown): string | null {
   return ALLOWED_EMAILS.includes(lower) ? lower : null;
 }
 
+/** What a device calls itself, safe to show as plain text: no control or invisible characters. */
+export function deviceName(name: string): string {
+  return [...name.replace(/\p{C}/gu, "").trim()].slice(0, 40).join("") || "Device";
+}
+
 /** The checks on a token whose signature (if any) has been dealt with. */
 export function checkClaims(payload: JWTPayload, projectId: string): string | null {
   const now = Math.floor(Date.now() / 1000);

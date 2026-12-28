@@ -20,6 +20,12 @@ T3 Connect is optional and disabled in a fresh clone. Public configuration belon
 repository-root `.env` or `.env.local`, not an `apps/mobile/.env` file. See
 [`../../.env.example`](../../.env.example).
 
+## Dictation (iPhone and Watch)
+
+The iPhone app, its keyboard and the Watch app can dictate with the owner's own Groq key. They keep that key in the Keychain and send it only to Groq. Without a key, the app's microphone button and the Watch use the gate's voice typing as before; the keyboard's Dictate stays off.
+
+See [Voice input](../../docs/user/voice-input.md) for setup and use.
+
 ## Development
 
 For simulator, emulator, or Android phone development, boot or connect a device, then install the
@@ -138,7 +144,7 @@ Run static checks for mobile native code:
 node ../../scripts/mobile-native-static-check.ts
 ```
 
-The native lint task runs SwiftLint for Swift plus ktlint and detekt for Kotlin. Missing native tools are reported as warnings and skipped locally. CI installs the default toolset from `apps/mobile/Brewfile` before running the native checks.
+The native lint task runs SwiftLint for Swift plus ktlint and detekt for Kotlin. Missing native tools are reported as warnings and skipped locally. Install the default toolset from `apps/mobile/Brewfile` first. `checks.sh` does not run this task.
 
 ## EAS Builds
 

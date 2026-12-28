@@ -1,11 +1,22 @@
-// The two native screens, in the gate sign-in page's colours and the phone app's words.
+// The native screens, in the gate sign-in page's colours and the phone app's words.
 import AppKit
 import SwiftUI
 
 @MainActor @Observable
-final class SignInModel {
+final class ConnectModel {
     var busy = false
-    var failed = false
+    /// Shown while the website has to approve.
+    var number: String? {
+        didSet { announce(number.map(ConnectText.approve)) }
+    }
+    var message: String? {
+        didSet { announce(message) }
+    }
+
+    /// VoiceOver does not notice text that appears by itself.
+    private func announce(_ text: String?) {
+        if let text { AccessibilityNotification.Announcement(text).post() }
+    }
 }
 
 extension NSColor {
@@ -51,9 +62,10 @@ private struct Screen<Content: View>: View {
     }
 }
 
-struct SignInScreen: View {
-    let model: SignInModel
-    let signIn: () -> Void
+struct ConnectScreen: View {
+    let model: ConnectModel
+    let paste: () -> Void
+    let cancel: () -> Void
 
     var body: some View {
         Screen {
@@ -61,29 +73,38 @@ struct SignInScreen: View {
                 .resizable()
                 .frame(width: 88, height: 88)
                 .accessibilityHidden(true)
-            Text("MeshRouter").font(.system(size: 22, weight: .semibold))
-            Button(action: signIn) {
-                HStack(spacing: 8) {
-                    Text("Continue with Google")
-                    if model.busy { ProgressView().controlSize(.small).tint(.white) }
+            Text("Connect to your website").font(.system(size: 22, weight: .semibold))
+            if let number = model.number {
+                Text(ConnectText.approve(number))
+                Button("Cancel", action: cancel)
+                    .buttonStyle(PrimaryButton())
+                    .keyboardShortcut(.cancelAction)
+            } else {
+                Button(action: paste) {
+                    HStack(spacing: 8) {
+                        Text("Paste code")
+                        if model.busy { ProgressView().controlSize(.small).tint(.white) }
+                    }
                 }
+                .buttonStyle(PrimaryButton())
+                .disabled(model.busy)
+                .keyboardShortcut(.defaultAction)
             }
-            .buttonStyle(PrimaryButton())
-            .disabled(model.busy)
-            .keyboardShortcut(.defaultAction)
-            Text(model.failed ? "Couldn't sign you in." : " ")
+            Text(model.message ?? " ")
                 .foregroundStyle(Color(nsColor: .gateError))
         }
     }
 }
 
-struct OfflineScreen: View {
+struct RetryScreen: View {
+    let title: String
+    let advice: String?
     let retry: () -> Void
 
     var body: some View {
         Screen {
-            Text("Can't reach MeshRouter").font(.system(size: 22, weight: .semibold))
-            Text("Check your internet connection.")
+            Text(title).font(.system(size: 22, weight: .semibold))
+            if let advice { Text(advice) }
             Button("Try again", action: retry)
                 .buttonStyle(PrimaryButton())
                 .keyboardShortcut(.defaultAction)

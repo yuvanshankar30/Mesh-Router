@@ -1,6 +1,44 @@
 import { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
-import { describe, expect, it } from "vite-plus/test";
-import { observeTimelineRun } from "./timelineScrollAnchoring";
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  observeTimelineRun,
+  rememberTimelinePosition,
+  saveTimelinePositions,
+} from "./timelineScrollAnchoring";
+
+it("keeps the reading position and the opened rows over a reload", async () => {
+  const items = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  } as Storage;
+  const position = {
+    rowId: "row",
+    offsetWithinRow: 12,
+    scrollOffset: 340,
+    atEnd: false,
+    ordinal: 7,
+    disclosures: {
+      runs: { expandedRunIds: new Set([RunId.make("opened")]), autoExpandedRunId: null },
+      workGroups: new Set(["group"]),
+      attempts: new Set<never>(),
+      workGroupState: {
+        scrollPositions: new Map([["group", { entryId: "entry", offset: 3 }]]),
+        expandedEntries: new Set(["entry"]),
+      },
+    },
+  };
+  rememberTimelinePosition("environment:thread", position, false);
+  saveTimelinePositions(storage);
+
+  vi.resetModules();
+  vi.stubGlobal("window", { sessionStorage: storage, localStorage: storage });
+  const reloaded = await import("./timelineScrollAnchoring");
+  vi.unstubAllGlobals();
+  expect(reloaded.readTimelinePosition("environment:thread")).toEqual(position);
+  expect(items.size).toBe(0);
+});
 
 describe("observeTimelineRun", () => {
   const existing = {

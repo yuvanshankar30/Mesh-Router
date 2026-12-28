@@ -678,6 +678,8 @@ export function resolveLiveThreadBranchUpdate(input: {
 export type ChangesLineTotals = {
   readonly insertions: number;
   readonly deletions: number;
+  /** Untracked new files whose lines are not counted; 0 when the stats cannot tell. */
+  readonly newFiles: number;
   /** Ref the counts compare against; `null` means they are uncommitted changes against HEAD. */
   readonly baseRef: string | null;
   /** `null` when the selected totals carry no per-file stats. */
@@ -702,6 +704,7 @@ export function resolveChangesTotals(
     return {
       insertions,
       deletions,
+      newFiles: 0,
       baseRef: branchPreview.baseRef,
       breakdown: summarizeChangedFiles(branchPreview.files),
     };
@@ -709,15 +712,18 @@ export function resolveChangesTotals(
   if (!status) return null;
   const branch = status.branchChanges;
   const tree = { ...status.workingTree, baseRef: null };
+  const treeNewFiles =
+    tree.filesOmitted !== true ? tree.files.filter((file) => file.untracked === true).length : 0;
   const selected =
     branch && (branch.insertions > 0 || branch.deletions > 0)
       ? branch
-      : tree.insertions > 0 || tree.deletions > 0
+      : tree.insertions > 0 || tree.deletions > 0 || treeNewFiles > 0
         ? tree
         : (branch ?? tree);
   return {
     insertions: selected.insertions,
     deletions: selected.deletions,
+    newFiles: selected === tree ? treeNewFiles : 0,
     baseRef: selected.baseRef,
     breakdown:
       selected === tree && tree.filesOmitted !== true

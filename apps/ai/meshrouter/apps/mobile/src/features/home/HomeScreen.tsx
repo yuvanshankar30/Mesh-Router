@@ -139,7 +139,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
-import { AccountUsageBar, ACCOUNT_USAGE_BAR_HEIGHT, useAccountEmail } from "./AccountUsageBar";
+import { AccountUsageBar, useAccountEmail, useAccountUsageBarHeight } from "./AccountUsageBar";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
@@ -149,6 +149,7 @@ import {
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
 import { isGateApp } from "../../gate/isGateApp";
+import { MissingComputers, useNoComputersText } from "../../gate/UnseenComputers";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
@@ -641,6 +642,7 @@ export function HomeScreen(props: HomeScreenProps) {
         scopedProjectGroup !== null ||
         (threadListLayout.projectFolders?.length ?? 0) > 0));
   const accountEmail = useAccountEmail();
+  const accountBarHeight = useAccountUsageBarHeight();
   // iPhone only, and out of the way while searching or selecting.
   const showsAccountBar =
     Platform.OS === "ios" &&
@@ -655,7 +657,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const listPaddingBottom = Math.max(
     noticeClearance,
     Platform.OS === "ios"
-      ? iosBottomClearance + (showsAccountBar ? ACCOUNT_USAGE_BAR_HEIGHT : 0)
+      ? iosBottomClearance + (showsAccountBar ? accountBarHeight : 0)
       : floatingTabsEnabled && workspace
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
@@ -1003,12 +1005,17 @@ export function HomeScreen(props: HomeScreenProps) {
     props.projects.length,
     m,
   );
+  const noComputers = useNoComputersText();
+  const emptyDetail =
+    isGateApp && !emptyState.loading && !props.catalogState.hasConnections
+      ? noComputers
+      : emptyState.detail;
   const bottomNotice = (
     <ThreadUndoNotice
       visible={props.visible}
       onOpenThread={props.onOpenThread}
       onClearanceChange={setNoticeClearance}
-      bottomOffset={showsAccountBar ? ACCOUNT_USAGE_BAR_HEIGHT : 0}
+      minimumBottom={showsAccountBar ? iosBottomClearance + accountBarHeight + 8 : 0}
       selectionBar={selectionBar}
     />
   );
@@ -1050,7 +1057,7 @@ export function HomeScreen(props: HomeScreenProps) {
               <View className="w-full max-w-[430px]">
                 <EmptyState
                   title={emptyState.title}
-                  detail={emptyState.detail}
+                  detail={emptyDetail}
                   actionLabel={
                     emptyState.showsAddEnvironment && !isGateApp ? gt`Add environment` : undefined
                   }
@@ -1075,6 +1082,8 @@ export function HomeScreen(props: HomeScreenProps) {
                     <AppActivityIndicator colorClassName="accent-icon-muted" />
                   </View>
                 ) : null}
+                {/* With no computer connected, the text above already says why. */}
+                {isGateApp && props.catalogState.hasReadyEnvironment ? <MissingComputers /> : null}
               </View>
             </View>
             {recentSearchesOverlay}
@@ -1218,20 +1227,27 @@ export function HomeScreen(props: HomeScreenProps) {
                 // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
                 ListHeaderComponentStyle={{ zIndex: 1 }}
                 ListFooterComponent={
-                  settledShelfExpanded && threadListLayout.hiddenSettledCount > 0 ? (
-                    <ThreadListShowMoreRow
-                      pane={sidebarSurface ? "sidebar" : "screen"}
-                      hiddenCount={threadListLayout.hiddenSettledCount}
-                      {...(olderSettledShelf.loading
-                        ? { state: "loading" as const }
-                        : olderSettledFailed
-                          ? { state: "failed" as const }
-                          : {})}
-                      onPress={() =>
-                        showMoreOlderSettled(olderSettledShelf, olderSettledFailed, showMoreSettled)
-                      }
-                    />
-                  ) : null
+                  <>
+                    {settledShelfExpanded && threadListLayout.hiddenSettledCount > 0 ? (
+                      <ThreadListShowMoreRow
+                        pane={sidebarSurface ? "sidebar" : "screen"}
+                        hiddenCount={threadListLayout.hiddenSettledCount}
+                        {...(olderSettledShelf.loading
+                          ? { state: "loading" as const }
+                          : olderSettledFailed
+                            ? { state: "failed" as const }
+                            : {})}
+                        onPress={() =>
+                          showMoreOlderSettled(
+                            olderSettledShelf,
+                            olderSettledFailed,
+                            showMoreSettled,
+                          )
+                        }
+                      />
+                    ) : null}
+                    {isGateApp ? <MissingComputers /> : null}
+                  </>
                 }
                 // Rows inset their own content, so the card needs the same inset to clear the edges.
                 ListEmptyComponent={

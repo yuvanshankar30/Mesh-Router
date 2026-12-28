@@ -341,6 +341,7 @@ function PrimaryActionButton(props: {
 
 function ProjectPathInput(props: {
   readonly value: string;
+  readonly prefill: string;
   readonly onChangeText: (value: string) => void;
   readonly onSubmit: () => void;
 }) {
@@ -350,7 +351,9 @@ function ProjectPathInput(props: {
       accessibilityLabel={gt`Folder path`}
       className="rounded-[24px] px-4 py-0 text-base leading-snug"
       value={props.value}
-      onChangeText={(text) => props.onChangeText(resolvePastedPath(props.value, text))}
+      onChangeText={(text) =>
+        props.onChangeText(resolvePastedPath(props.value, text, props.prefill))
+      }
       autoCapitalize="none"
       autoCorrect={false}
       placeholder="~/projects/my-app"
@@ -470,7 +473,14 @@ function useBrowsePathInput(
       : path;
   };
 
-  return { isBrowseNavigating, pathInput, setPathInput, navigateToBrowsePath, resolveHomePath };
+  return {
+    initialDirectory,
+    isBrowseNavigating,
+    pathInput,
+    setPathInput,
+    navigateToBrowsePath,
+    resolveHomePath,
+  };
 }
 
 function useEnvironmentOptions(
@@ -1545,8 +1555,14 @@ export function AddProjectLocalFolderScreen(props: {
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
-  const { isBrowseNavigating, navigateToBrowsePath, pathInput, setPathInput, resolveHomePath } =
-    useBrowsePathInput(environment);
+  const {
+    initialDirectory,
+    isBrowseNavigating,
+    navigateToBrowsePath,
+    pathInput,
+    setPathInput,
+    resolveHomePath,
+  } = useBrowsePathInput(environment);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gt = useGT();
@@ -1622,7 +1638,12 @@ export function AddProjectLocalFolderScreen(props: {
           {workspace ? (
             <Text className="text-sm text-foreground-secondary">{environment.label}</Text>
           ) : null}
-          <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
+          <ProjectPathInput
+            prefill={initialDirectory}
+            value={pathInput}
+            onChangeText={setPathInput}
+            onSubmit={submitPath}
+          />
           <PrimaryActionButton
             label={workspace ? gt`Use folder` : gt`Add project`}
             disabled={
@@ -1689,8 +1710,14 @@ export function AddProjectDestinationScreen(props: {
       ? getCloneDirectoryPath(remoteUrl, true, repositoryName)
       : null;
   const cloneDirectoryName = ghqDirectoryPath?.split("/").at(-1) ?? repositoryName;
-  const { isBrowseNavigating, navigateToBrowsePath, pathInput, setPathInput, resolveHomePath } =
-    useBrowsePathInput(environment, cloneDirectoryName, ghqDirectoryPath ?? repositoryName);
+  const {
+    initialDirectory,
+    isBrowseNavigating,
+    navigateToBrowsePath,
+    pathInput,
+    setPathInput,
+    resolveHomePath,
+  } = useBrowsePathInput(environment, cloneDirectoryName, ghqDirectoryPath ?? repositoryName);
   const openExistingProject = useOpenExistingProject(environment);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1839,7 +1866,12 @@ export function AddProjectDestinationScreen(props: {
       ) : null}
       {environment ? (
         <>
-          <ProjectPathInput value={pathInput} onChangeText={setPathInput} onSubmit={submitPath} />
+          <ProjectPathInput
+            prefill={initialDirectory}
+            value={pathInput}
+            onChangeText={setPathInput}
+            onSubmit={submitPath}
+          />
           <PrimaryActionButton
             label={
               clonedProject

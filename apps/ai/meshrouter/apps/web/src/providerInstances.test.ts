@@ -1,5 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { providerGroupKey } from "@t3tools/client-runtime/model-picker-accounts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyProviderInstanceSettings,
@@ -7,6 +9,7 @@ import {
   getDefaultProviderInstanceModel,
   isProviderInstancePickerReady,
   resolveDefaultProviderModelSelection,
+  resolveProjectDefaultProviderModelSelection,
   resolveProviderInstanceInitials,
   resolveSelectableProviderInstance,
 } from "./providerInstances";
@@ -49,6 +52,35 @@ const model = (slug: string, isCustom = false, isDefault = false) => ({
   isCustom,
   ...(isDefault ? { isDefault: true } : {}),
   capabilities: {},
+});
+
+describe("resolveProjectDefaultProviderModelSelection", () => {
+  it.each(["codex", "claudeAgent"])(
+    "prefers an own Claude account to an API account on %s",
+    (driver) => {
+      const api = {
+        ...provider({
+          provider: ProviderDriverKind.make(driver),
+          instanceId: "api-openrouter",
+          models: [model("paid", true, true)],
+        }),
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+      };
+      const own = provider({
+        provider: ProviderDriverKind.make("claudeAgent"),
+        instanceId: "claudeAgent",
+        models: [model("opus")],
+      });
+      const settings = {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { [api.instanceId]: { driver: api.driver, enabled: true } },
+      };
+      const pick = (providers: ReadonlyArray<ServerProvider>) =>
+        resolveProjectDefaultProviderModelSelection(providers, settings, null)?.instanceId;
+      expect(pick([api, own])).toBe("claudeAgent");
+      expect(pick([api])).toBe("api-openrouter");
+    },
+  );
 });
 
 describe("isProviderInstancePickerReady", () => {
@@ -375,5 +407,20 @@ describe("resolveProviderInstanceInitials", () => {
       "BO",
       "BA",
     ]);
+  });
+});
+
+describe("API accounts", () => {
+  it("never join the person's own accounts of the same program", () => {
+    const claude = ProviderDriverKind.make("claudeAgent");
+    const entries = deriveProviderInstanceEntries([
+      provider({ provider: claude, instanceId: "claudeAgent" }),
+      {
+        ...provider({ provider: claude, instanceId: "api-openrouter" }),
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+      },
+    ]);
+
+    expect(new Set(entries.map(providerGroupKey)).size).toBe(2);
   });
 });

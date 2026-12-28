@@ -182,6 +182,11 @@ export function createProjectEnvironmentAtoms<R, E>(
           (result, isCurrent) => fileMetadata.rememberEntries(input.cwd, result.entries, isCurrent),
         ),
     }),
+    sessionTypes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:session-types:list",
+      tag: WS_METHODS.sessionTypesList,
+      staleTimeMs: 5_000,
+    }),
     listIgnoredFiles: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:projects:list-ignored-files",
       tag: WS_METHODS.projectsListIgnoredFiles,

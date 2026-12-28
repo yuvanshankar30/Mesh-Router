@@ -1,6 +1,7 @@
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { type M, mSource, msg } from "gt-i18n";
 
+import { apiProgramMissingText, apiProgramName, isApiProgramMissing } from "./apiAccounts.ts";
 import {
   missingProviderProgram,
   type ProviderInstanceEnablement,
@@ -39,6 +40,7 @@ export function providerPageStatus(
   provider: ServerProvider | undefined,
   enablement: ProviderInstanceEnablement,
   config: unknown,
+  environment: string,
   resolve: M = mSource,
 ): ProviderPageStatus {
   const state = providerCellState(provider, enablement);
@@ -47,6 +49,16 @@ export function providerPageStatus(
   const summary = getProviderInstanceSummary(provider, enabled, resolve);
   const text = summary.account ?? summary.headline;
   const dot = providerStatusTone(provider, enabled);
+  if (provider !== undefined && isApiProgramMissing(provider)) {
+    const line = apiProgramMissingText(provider.driver, resolve);
+    const program = apiProgramName(provider.driver);
+    return {
+      dot,
+      text,
+      line,
+      full: `${line} ${resolve(msg`Install ${{ program }} on ${{ environment }} from its own page in Settings → Providers.`)}`,
+    };
+  }
   // The Account section offers the sign-in, and the install where T3 Code can do it.
   if (
     state.kind !== "failed" ||

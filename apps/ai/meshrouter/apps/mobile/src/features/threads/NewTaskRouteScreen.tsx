@@ -24,9 +24,10 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { Button } from "../../components/ui/Button";
@@ -52,6 +53,7 @@ import {
 } from "./new-task-project-selection";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { isGateApp } from "../../gate/isGateApp";
+import { useNoComputersText } from "../../gate/UnseenComputers";
 
 type NewTaskRouteParams = {
   readonly incomingShareId?: string | string[];
@@ -67,6 +69,7 @@ type NewTaskRouteParams = {
 function deriveProjectEmptyState(
   catalogState: WorkspaceState,
   resolve: MessageResolver,
+  noComputers: string,
 ): {
   readonly title: string;
   readonly detail: string;
@@ -83,7 +86,7 @@ function deriveProjectEmptyState(
   if (!catalogState.hasConnections) {
     return {
       title: resolve(msg("No environments connected")),
-      detail: resolve(msg("Add an environment before creating a task.")),
+      detail: isGateApp ? noComputers : resolve(msg("Add an environment before creating a task.")),
       loading: false,
     };
   }
@@ -174,6 +177,7 @@ function NewTaskHeader(props: {
 export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRouteParams | undefined>) {
   const gt = useGT();
   const m = useMessages();
+  const { fontScale } = useWindowDimensions();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
   const { projectScopes, selectedEnvironmentId, setProject } = useNewTaskFlow();
@@ -212,7 +216,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
             )}`
     : null;
   const screenTitle = incomingShare ? gt`Start a task` : gt`Choose project`;
-  const projectEmptyState = deriveProjectEmptyState(catalogState, m);
+  const projectEmptyState = deriveProjectEmptyState(catalogState, m, useNoComputersText());
   const serverConfigs = useServerConfigs();
   const listScopes = pickableProjectGroups(projectScopes).filter(
     (scope) =>
@@ -440,7 +444,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     <Text className="text-base font-t3-bold leading-snug">
                       <T>No project</T>
                     </Text>
-                    <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
+                    <Text
+                      className="text-xs leading-snug text-foreground-muted"
+                      numberOfLines={lineLimit(1, fontScale)}
+                    >
                       <T>Start a task without a project</T>
                     </Text>
                   </View>
@@ -620,7 +627,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                         <Text
                           className="text-xs leading-snug text-foreground-muted"
                           ellipsizeMode="middle"
-                          numberOfLines={1}
+                          numberOfLines={lineLimit(1, fontScale)}
                         >
                           {hasMultipleProjects
                             ? gt`${plural(

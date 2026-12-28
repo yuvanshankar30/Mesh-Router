@@ -101,9 +101,12 @@ function distinguishingInitials(
 export function resolveProviderInstanceInitials(
   entry: ProviderInstanceInitialsEntry,
   entries: Iterable<ProviderInstanceInitialsEntry>,
+  shareLogo?: SharesProviderLogo,
 ): string {
   const initials = providerInstanceInitials(entry.displayName);
-  const siblings = Array.from(entries).filter((candidate) => isBadgeSibling(entry, candidate));
+  const siblings = Array.from(entries).filter((candidate) =>
+    isBadgeSibling(entry, candidate, shareLogo),
+  );
   const siblingInitials = siblings.map((sibling) => providerInstanceInitials(sibling.displayName));
   const taken = new Set(siblingInitials);
   for (const [index, sibling] of siblings.entries()) {
@@ -113,7 +116,7 @@ export function resolveProviderInstanceInitials(
       group.length > 1
         ? (distinguishingInitials(sibling, group).find(
             (candidate) => candidate && !taken.has(candidate),
-          ) ?? own)
+          ) ?? `#${index + 1}`)
         : own;
     taken.add(resolved);
     if (sibling.instanceId === entry.instanceId) return resolved;
@@ -164,27 +167,41 @@ export function providerInstanceTabMetrics(iconSize: number) {
 interface ProviderInstanceBadgeEntry {
   readonly driverKind: ProviderDriverKind;
   readonly acpRegistryAgentId?: string | undefined;
+  readonly apiProviderId?: string | undefined;
   readonly enabled: boolean;
 }
 
-/** Instances whose logos look alike, so only their badges tell them apart. */
-function isBadgeSibling(entry: ProviderInstanceBadgeEntry, candidate: ProviderInstanceBadgeEntry) {
-  if (candidate.driverKind !== entry.driverKind) return false;
+type SharesProviderLogo = (
+  entry: ProviderInstanceBadgeEntry,
+  candidate: ProviderInstanceBadgeEntry,
+) => boolean;
+
+const sharesProviderLogo: SharesProviderLogo = (entry, candidate) =>
+  candidate.driverKind === entry.driverKind &&
+  candidate.apiProviderId === entry.apiProviderId &&
+  (entry.driverKind !== "acpRegistry" || candidate.acpRegistryAgentId === entry.acpRegistryAgentId);
+
+function isBadgeSibling(
+  entry: ProviderInstanceBadgeEntry,
+  candidate: ProviderInstanceBadgeEntry,
+  shareLogo?: SharesProviderLogo,
+) {
   // Historical threads still need to distinguish accounts that are all disabled.
-  if (entry.enabled && !candidate.enabled) return false;
   return (
-    entry.driverKind !== "acpRegistry" || candidate.acpRegistryAgentId === entry.acpRegistryAgentId
+    (!entry.enabled || candidate.enabled) &&
+    (sharesProviderLogo(entry, candidate) || shareLogo?.(entry, candidate) === true)
   );
 }
 
 export function shouldShowInstanceBadge(
   entry: ProviderInstanceBadgeEntry & { readonly accentColor?: string | undefined },
   entries: Iterable<ProviderInstanceBadgeEntry>,
+  shareLogo?: SharesProviderLogo,
 ): boolean {
   if (normalizeProviderAccentColor(entry.accentColor)) return true;
   let sharedProviderCount = 0;
   for (const candidate of entries) {
-    if (isBadgeSibling(entry, candidate) && ++sharedProviderCount > 1) return true;
+    if (isBadgeSibling(entry, candidate, shareLogo) && ++sharedProviderCount > 1) return true;
   }
   return false;
 }

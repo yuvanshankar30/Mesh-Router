@@ -22,6 +22,9 @@ function t3Home() {
   return path.resolve(raw);
 }
 
+const isUpstreamRelease = (url) =>
+  /pingdotgg|\bt3\.(?:codes|chat|gg|tools)\b|\bt3tools\.com\b/i.test(url);
+
 const isTransient = (status) => status === 408 || status === 429 || status >= 500;
 
 async function get(url) {
@@ -35,6 +38,10 @@ async function get(url) {
       if (attempt === 4) throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (attempt - 1)));
+  }
+  if (isUpstreamRelease(response.url)) {
+    await response.body?.cancel();
+    throw new Error("The release mirror redirected to an upstream address. Download refused.");
   }
   if (response.status === 404) {
     throw new Error(
@@ -64,7 +71,7 @@ async function download(url, file) {
         shown = step;
         const percent = total ? ` ${step}%` : "";
         process.stderr.write(
-          `\r\x1b[2Kt3: downloading T3 Code ${version}${percent} (${(received / 1048576).toFixed(1)} MB)`,
+          `\r\x1b[2Kt3: downloading MeshRouter ${version}${percent} (${(received / 1048576).toFixed(1)} MB)`,
         );
       }
     }
@@ -77,11 +84,30 @@ async function download(url, file) {
 
 const executable = (dir) => path.join(dir, process.platform === "win32" ? "t3.exe" : "t3");
 
+const probeVersion = (dir) =>
+  spawnSync(executable(dir), ["--version"], {
+    stdio: ["ignore", "pipe", "pipe"],
+    encoding: "utf8",
+    timeout: 30_000,
+    killSignal: "SIGKILL",
+  });
+
+const isMeshRouter = (probe) =>
+  probe.status === 0 && probe.stdout.trim() === `MeshRouter v${version}`;
+
 async function install(dir, key) {
+  const base = (process.env.T3CODE_RELEASE_BASE_URL ?? "").trim().replace(/\/+$/, "");
+  if (!base) {
+    throw new Error(
+      "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md",
+    );
+  }
+  if (isUpstreamRelease(base)) {
+    throw new Error(
+      "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded.",
+    );
+  }
   const archive = `t3-${version}-${key}.${process.platform === "win32" ? "zip" : "tar.gz"}`;
-  const base = (
-    process.env.T3CODE_RELEASE_BASE_URL || "https://github.com/pingdotgg/t3code/releases/download"
-  ).replace(/\/+$/, "");
   const sums = await (await get(`${base}/v${version}/SHA256SUMS`)).text();
   const expected = /^([0-9a-f]{64})\s+\*?(.+)$/im;
   const line = sums
@@ -106,18 +132,13 @@ async function install(dir, key) {
     });
     if (extract.status !== 0) throw new Error(`could not extract ${archive}`);
     fs.rmSync(file);
-    const validate = spawnSync(executable(staging), ["--version"], {
-      stdio: ["ignore", "ignore", "pipe"],
-      encoding: "utf8",
-      timeout: 30_000,
-      killSignal: "SIGKILL",
-    });
-    if (validate.status !== 0) {
+    const validate = probeVersion(staging);
+    if (!isMeshRouter(validate)) {
       throw executableError(
         key,
         validate.error?.message ||
           validate.stderr?.trim() ||
-          `--version exited with ${validate.signal || validate.status}`,
+          `the downloaded executable did not identify itself as MeshRouter v${version}`,
       );
     }
     fs.writeFileSync(path.join(staging, ".install-complete"), `${version}\n`);
@@ -131,7 +152,8 @@ const isComplete = (dir) => {
   try {
     return (
       fs.readFileSync(path.join(dir, ".install-complete"), "utf8").trim() === version &&
-      fs.statSync(executable(dir)).isFile()
+      fs.statSync(executable(dir)).isFile() &&
+      isMeshRouter(probeVersion(dir))
     );
   } catch {
     return false;
@@ -179,8 +201,8 @@ async function main() {
   const key = `${process.platform}-${process.arch}`;
   if (!SUPPORTED.includes(key)) {
     throw new Error(
-      `no T3 Code CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` +
-        "The desktop app is at https://github.com/pingdotgg/t3code/releases",
+      `no MeshRouter CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` +
+        "Run a server from source: https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md",
     );
   }
   const dir = path.join(t3Home(), "runtime", "versions", version);
@@ -239,7 +261,7 @@ function killTree(child) {
 
 function executableError(key, detail) {
   return new Error(
-    `could not run T3 Code ${version} for ${key}: ${detail}` +
+    `could not run MeshRouter ${version} for ${key}: ${detail}` +
       (process.platform === "linux"
         ? "\nThe Linux release requires glibc; musl-based systems such as Alpine are not supported. Use a glibc-based Linux environment."
         : ""),

@@ -26,7 +26,7 @@ import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
-import { GATE_ORIGIN } from "../../gate/session";
+import { GATE_ORIGIN, gateFetch } from "../../gate/session";
 import * as Clipboard from "expo-clipboard";
 
 import { AppText } from "../../components/ui/AppText";
@@ -39,15 +39,18 @@ import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
 
+import type { AnnotateCommand, AnnotateMessage } from "./preview-stream-marks";
 import {
   previewStreamDocument,
   previewStreamMessage,
+  VIEWER_BACKGROUND,
   type PreviewStreamConfiguration,
 } from "./preview-stream-document";
 
 export interface PreviewStreamRef {
   readonly command: (input: PreviewStreamInput) => void;
   readonly paste: () => void;
+  readonly annotate: (command: AnnotateCommand) => void;
   readonly togglePictureInPicture: () => void;
 }
 
@@ -66,6 +69,7 @@ type NativeStreamBridge = {
   /** The direction a drag scrolls the page, every few dozen pixels of it. */
   readonly onScrollDirection?: (direction: "up" | "down") => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
+  readonly onAnnotate?: (message: AnnotateMessage) => void;
   readonly onPictureInPicture?: (state: PreviewPictureInPictureState, detail?: string) => void;
   /** True while frames show, so commands reach the page. */
   readonly onStreamingChange?: (streaming: boolean) => void;
@@ -95,7 +99,7 @@ async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean)
     }
   }
   try {
-    const response = await fetch(chooser.uploadUrl, {
+    const response = await gateFetch(chooser.uploadUrl, {
       method: "POST",
       body,
       credentials: chooser.credentials ? "include" : "omit",
@@ -194,12 +198,14 @@ function AuthorizedPreviewStream({
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
+  // A new configuration loads the viewer again, which drops the marks and the control.
+  const [firstBackground] = useState(props.background);
   const configuration = JSON.stringify({
     access: props.access,
     threadId: props.threadId,
     tabId: props.tabId,
     interactive: props.interactive,
-    background: props.background,
+    background: firstBackground,
     labels: {
       page: gt`Browser page`,
       pageInput: gt`Browser page input`,
@@ -250,6 +256,7 @@ function PreviewStreamDocumentView({
   onViewport,
   onScrollDirection,
   onControl,
+  onAnnotate,
   onPictureInPicture,
   onStreamingChange,
   onRetry,
@@ -352,6 +359,12 @@ function PreviewStreamDocumentView({
       streamEnded();
     };
   }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- gives a running viewer the color of a new theme
+  useLayoutEffect(() => {
+    webView.current?.injectJavaScript(
+      `document.body?.style.setProperty("${VIEWER_BACKGROUND}", ${JSON.stringify(background)}); true;`,
+    );
+  }, [background]);
   const source = {
     html: previewStreamDocument(
       configuration,
@@ -364,6 +377,10 @@ function PreviewStreamDocumentView({
   useImperativeHandle(ref, () => ({
     command,
     paste,
+    annotate: (next) =>
+      webView.current?.injectJavaScript(
+        `window.T3PreviewStream?.annotate(${JSON.stringify(next)}); true;`,
+      ),
     togglePictureInPicture: () =>
       webView.current?.injectJavaScript("window.T3PreviewStream?.pictureInPicture(); true;"),
   }));
@@ -375,8 +392,8 @@ function PreviewStreamDocumentView({
     <View className="flex-1" style={{ backgroundColor: background }}>
       {/* With control, the bar's menu offers releasing it, so the row would only take space. */}
       {!compact && control?.controller !== "you" ? (
-        <View className="flex-row items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
-          <AppText className="text-xs text-foreground-muted">
+        <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
+          <AppText className="shrink text-xs text-foreground-muted">
             {previewStreamControlLabel(control, messages)}
           </AppText>
           {control?.canOperate ? (
@@ -472,6 +489,13 @@ function PreviewStreamDocumentView({
                 return;
               case "pictureInPicture":
                 onPictureInPicture?.(message, message.detail);
+                return;
+              case "marks":
+              case "marksCleared":
+              case "note":
+              case "unreadable":
+              case "marked":
+                onAnnotate?.(message);
                 return;
               case "status":
                 if (message.status !== "connecting") clearBootstrapTimer();

@@ -157,7 +157,7 @@ function providerStartingPhase(phase: string | undefined, provider: string) {
 
 /** The instances a client knows, so a run names its provider before the provider session exists. */
 export type ProviderDrivers = ReadonlyArray<
-  Pick<ServerProvider, "instanceId" | "driver" | "displayName">
+  Pick<ServerProvider, "instanceId" | "driver" | "displayName" | "apiProvider">
 >;
 
 /** A provider that has not produced output yet: its logo, and the step it reports. */
@@ -165,6 +165,8 @@ export function presentProviderStarting(input: {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind | undefined;
   readonly displayName?: string | undefined;
+  /** The API provider the account pays, whose logo replaces the program's. */
+  readonly apiProviderId?: string | undefined;
   readonly phase?: string | undefined;
 }): Pick<
   ThreadRunSummary,
@@ -182,7 +184,15 @@ export function presentProviderStarting(input: {
     providerStartingLabelMsg: label,
     ...(input.driver === undefined
       ? {}
-      : { providerStarting: { instanceId: input.instanceId, driver: input.driver } }),
+      : {
+          providerStarting: {
+            instanceId: input.instanceId,
+            driver: input.driver,
+            ...(input.apiProviderId === undefined
+              ? {}
+              : { apiProviderId: input.apiProviderId, displayName: input.displayName }),
+          },
+        }),
   };
 }
 
@@ -208,6 +218,7 @@ function providerStarting(
     instanceId: run.providerInstanceId,
     driver: session?.driver ?? provider?.driver,
     displayName: provider?.displayName,
+    apiProviderId: provider?.apiProvider?.id,
     phase,
   });
 }
@@ -995,7 +1006,9 @@ export function presentPendingBackgroundWork(
 ): PendingBackgroundWorkPresentation | null {
   if (tasks.length === 0) return null;
   const waiting = backgroundWorkHoldsCompletion(tasks);
-  const items = tasks
+  // An ended subagent is named only while its report is all the thread waits on.
+  const atWork = tasks.filter((task) => task.endedSubagent !== true);
+  const items = (backgroundWorkHoldsCompletion(atWork) ? atWork : tasks)
     .map((task): PendingBackgroundWorkItem => {
       const description = task.description?.trim();
       const label =

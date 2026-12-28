@@ -171,9 +171,11 @@ import {
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import {
   lastUserMessageRowIndex,
+  missesRememberedRow,
   resolveTimelineOpeningTarget,
   holdTimelineRowTarget,
   startTimelinePositionRestore,
+  timelineRowOrdinal,
   type TimelineRowTarget,
 } from "./useTimelinePositionRestore";
 import {
@@ -262,6 +264,9 @@ const TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH = {
   ...TIMELINE_MAINTAIN_SCROLL_AT_END,
   animated: true,
 } as const satisfies MaintainScrollAtEndOptions;
+
+/** How long an opening thread may load its way back to where the reader was. */
+const REMEMBERED_ROW_WAIT_MS = 30_000;
 
 const CITED_HISTORY_LOADING: CitedHistory = { _tag: "loading" };
 
@@ -907,7 +912,40 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // release follow where nothing listens.
   const [attachedViewport, setAttachedViewport] = useState<TimelineViewport | null>(null);
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
-  const restoreReady = restoringThreadPosition && rows.length > 0;
+  const [unreachableRowIn, setUnreachableRowIn] = useState<string | null>(null);
+  const missingRow =
+    restoringThreadPosition &&
+    rows.length > 0 &&
+    citationRequest === null &&
+    unreachableRowIn !== listIdentityKey
+      ? missesRememberedRow(rows, rememberedPosition)
+      : null;
+  const awaitingRow =
+    missingRow === "turn-work" ||
+    (missingRow === "earlier-turns" &&
+      (syncing || (historyControls?.hasMoreHistory === true && historyControls.error === null)));
+  const restoreReady = restoringThreadPosition && rows.length > 0 && !awaitingRow;
+  const loadsTowardRow =
+    awaitingRow && missingRow === "earlier-turns" && !syncing && historyControls?.loading === false;
+  const loadTowardRow = useEffectEvent(() => historyControls?.onLoadEarlier());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads page after page until the list holds the row the reader was on
+  useEffect(() => {
+    if (!loadsTowardRow) return;
+    loadTowardRow();
+    // A thread that is just being replaced by a fresher copy ignores the request.
+    const retry = setInterval(loadTowardRow, 1_000);
+    return () => clearInterval(retry);
+  }, [loadsTowardRow]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the reader's own scroll, or the time limit, ends the wait for the row
+  useEffect(() => {
+    if (!awaitingRow) return;
+    const timer = setTimeout(() => setUnreachableRowIn(listIdentityKey), REMEMBERED_ROW_WAIT_MS);
+    const unsubscribe = attachedViewport?.subscribe(() => setPositionedThreadKey(listIdentityKey));
+    return () => {
+      clearTimeout(timer);
+      unsubscribe?.();
+    };
+  }, [attachedViewport, awaitingRow, listIdentityKey]);
   const reportLeftEnd = useStableCallback(() => onIsAtEndChange(false));
   const [heldOpeningTarget, setHeldOpeningTarget] = useState<{
     readonly identity: string;
@@ -1162,6 +1200,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           offsetWithinRow: element.getBoundingClientRect().top - row.getBoundingClientRect().top,
           scrollOffset: element.scrollTop,
           atEnd: isAtEnd,
+          ordinal: timelineRowOrdinal(rows, index!),
           disclosures: {
             runs: paintedRunFolds,
             workGroups: paintedExpandedWorkGroupIds,

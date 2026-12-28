@@ -315,6 +315,8 @@ import {
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
 import { SavedSessionRows } from "../gate/savedSessions/SavedSessionRows";
+import { UnseenComputers } from "../gate/UnseenComputers";
+import { SavedChatsNote } from "../gate/savedSessions/SavedChatsNote";
 import { useOfflineRows } from "../gate/savedSessions/store";
 
 declare module "@tanstack/react-router" {
@@ -340,6 +342,7 @@ function sameSidebarProviderEntries(
       other.accentColor !== entry.accentColor ||
       other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
       other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
+      other.apiProviderId !== entry.apiProviderId ||
       other.models !== entry.models
     ) {
       return false;
@@ -4587,6 +4590,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           {showThreadList && scopedProjectGroups.length === 0 ? (
             <SavedSessionRows layout={rowLayout} />
           ) : null}
+          {showThreadList ? <SavedChatsNote /> : null}
+          {showThreadList ? <UnseenComputers /> : null}
         </SidebarGroup>
       </SidebarContent>
       <SidebarChromeFooter isElectron={isElectron} />

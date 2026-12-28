@@ -1,6 +1,8 @@
 // A stand-in T3 server.
 const closes = [];
 const calls = [];
+/** What the other computer does when asked for its list: "refuse", "silent" or nothing, for an empty list. */
+let linked = "";
 const thread = (id, more = {}) => ({
   id,
   projectId: "p1",
@@ -16,8 +18,14 @@ const thread = (id, more = {}) => ({
   lineage: { parentThreadId: null },
   ...more,
 });
+const agent = (id, parent, more = {}) =>
+  thread(id, {
+    lineage: { parentThreadId: parent, relationshipToParent: "subagent", rootThreadId: "busy" },
+    ...more,
+  });
 const answers = {
   "server.getConfig": {
+    environment: { capabilities: { threadStop: true } },
     settings: {
       defaultRuntimeMode: "auto",
       projectSettingsOverrides: {
@@ -75,8 +83,24 @@ const answers = {
           },
         ],
       },
+      {
+        instanceId: "api-openrouter",
+        driver: "codex",
+        displayName: "Work key",
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+        enabled: true,
+        status: "ready",
+        models: [{ slug: "z-ai/glm-5.4", name: "GLM 5.4", isDefault: true }],
+      },
       { instanceId: "off", driver: "codex", enabled: false, status: "disabled", models: [] },
       { instanceId: "many", driver: "opencode", enabled: true, status: "ready", models: [{}] },
+      {
+        instanceId: "plain",
+        driver: "opencode",
+        enabled: true,
+        status: "ready",
+        models: [{ slug: "first" }, { slug: "second" }],
+      },
     ],
   },
   "orchestration.launchThread": { threadId: "t" },
@@ -90,8 +114,22 @@ export default {
     const url = new URL(request.url);
     const headers = Object.fromEntries(request.headers);
     const path = url.pathname;
+    // Accepts the request and never answers, like a frozen server.
+    if (headers.authorization === "Bearer frozen")
+      await new Promise((resolve) => setTimeout(resolve, 60_000));
+    // Answers later than most requests may take, like a server that installs its browser first.
+    if (url.searchParams.has("slow")) await new Promise((resolve) => setTimeout(resolve, 3000));
+    const expired = headers.authorization === "Bearer expired";
+    if (path === "/api/auth/session") return Response.json({ authenticated: !expired });
+    if (expired && (path.startsWith("/api/") || path === "/ws"))
+      return Response.json({ code: "auth_invalid" }, { status: 401 });
     if (request.headers.get("upgrade") === "websocket") {
       if (path === "/ws/refuse") return new Response("secret detail", { status: 403 });
+      if (path === "/api/preview/tunnel" && url.searchParams.get("port") === "1")
+        return new Response("secret detail", {
+          status: 404,
+          headers: { "x-t3-tunnel-port-refused": "secret detail" },
+        });
       const [client, server] = Object.values(new WebSocketPair());
       server.binaryType = "arraybuffer";
       server.accept();
@@ -112,10 +150,23 @@ export default {
       server.addEventListener("close", (event) => closes.push(event.code));
       return new Response(null, { status: 101, webSocket: client });
     }
+    if (path === "/thread-stop") {
+      answers["server.getConfig"].environment.capabilities.threadStop = url.search === "?on";
+      return new Response("");
+    }
+    if (path === "/linked") {
+      linked = url.search.slice(1);
+      return new Response("");
+    }
     if (path === "/closes") return Response.json(closes);
     if (path === "/calls") return Response.json(calls.splice(0));
     if (path === "/api/orchestration/shell") {
       if (headers["x-t3-orchestration-protocol"] !== "2") return new Response("", { status: 400 });
+      if (headers.authorization === "Bearer token-mac") {
+        if (linked === "refuse") return new Response("", { status: 500 });
+        if (linked === "silent") await new Promise((resolve) => setTimeout(resolve, 10_000));
+        return Response.json({ projects: [], threads: [] });
+      }
       return Response.json({
         projects: [{ id: "p1", title: "hello" }],
         threads: [
@@ -124,6 +175,16 @@ export default {
           thread("asks", { pendingRuntimeRequest: { id: "r" } }),
           thread("gone", { archivedAt: "2026-12-26T10:00:00.000Z" }),
           thread("child", { lineage: { parentThreadId: "old" } }),
+          agent("helper", "busy", { status: "running", activeRunId: "run:h" }),
+          agent("nested", "helper", { status: "waiting" }),
+          agent("own", "helper", { status: "running", creationSource: "provider" }),
+          agent("finished", "busy"),
+          // Its turn is over, and it waits for its own build.
+          agent("builds", "finished", {
+            pendingBackgroundTasks: [{ taskId: "b", kind: "command", awaited: true }],
+          }),
+          // The archived fork of "busy" that it works for is not listed.
+          agent("fork-helper", "fork", { status: "running", activeRunId: "run:f" }),
         ],
       });
     }
@@ -149,6 +210,64 @@ export default {
           ],
         },
       });
+    if (path === "/api/orchestration/threads/helped/bounded") {
+      const message = (id, text, more = {}) => ({
+        id,
+        role: "user",
+        text,
+        createdAt: "2026-12-26T10:00:00.000Z",
+        createdBy: "user",
+        creationSource: "web",
+        ...more,
+      });
+      const server = { createdBy: "agent", creationSource: "server" };
+      return Response.json({
+        projection: {
+          thread: thread("helped"),
+          runs: [],
+          runtimeRequests: [],
+          messages: [
+            message("m1", "Get the site ready"),
+            message(
+              "m2",
+              [
+                'Delegated task "Check "every" link" [completed] in child thread thread:delegated-task:command%3Amcp%3Ade56 (…a1b2):\nAll links work.\n\nNo more to do.',
+                "Delegated task [failed] (…c3d4). Use task_status with taskId node:c3d4 to read the result.",
+                "Delegated task node:e5f6 reached a terminal state. Use task_status with taskId node:e5f6 to read the result.",
+              ].join("\n\n"),
+              server,
+            ),
+            message("m3", "Delegated task node:1 asked a question and is still working. Read it…", {
+              ...server,
+              notification: { summary: 'Delegated task "Links" has a question' },
+            }),
+            message("m4", "Continue where you left off.", server),
+            message("m5", "Please also check the menu", {
+              createdBy: "agent",
+              creationSource: "mcp",
+            }),
+            message("m6", "All done", { role: "assistant", createdBy: "agent" }),
+          ],
+        },
+      });
+    }
+    if (path === "/api/orchestration/threads/broken/bounded")
+      return Response.json({
+        projection: {
+          thread: thread("broken"),
+          runs: [
+            { id: "run:0", status: "failed" },
+            { id: "run:1", status: "failed" },
+          ],
+          runtimeRequests: [],
+          messages: [],
+          turnItems: [
+            { type: "error", runId: "run:0", failure: { message: "An older problem" } },
+            { type: "error", runId: "run:1", failure: { message: `Not found. ${"x".repeat(500)}` } },
+            { type: "user_message", runId: "run:1" },
+          ],
+        },
+      });
     if (path.startsWith("/api/orchestration/threads/")) return new Response("no", { status: 404 });
     if (path === "/.well-known/t3/environment") return Response.json({});
     if (path === "/page.html")
@@ -159,6 +278,13 @@ export default {
     if (path === "/image.svg") return reply("<svg/>", "image/svg+xml");
     if (path === "/feed.xml") return reply("<a/>", "application/xml");
     if (path === "/file.pdf") return reply("%PDF", "application/pdf");
+    // What a taken-over computer could send.
+    if (path === "/fake.pdf")
+      return reply("<script>1</script>", "application/pdf; a=b, text/html");
+    if (path === "/fake-list.pdf")
+      return reply("<script>1</script>", "application/pdf, text/html; a=b");
+    if (path === "/fake-mark")
+      return new Response("", { headers: { "x-meshrouter-signin": "1" } });
     if (path === "/noisy")
       return reply("ok", "text/plain", {
         "set-cookie": "t3=1",

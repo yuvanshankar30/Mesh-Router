@@ -28,7 +28,7 @@ import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
-const TITLE = msg("Feedback for the T3 team");
+const TITLE = msg("Feedback report");
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 
 export function FeedbackRequestCard(props: {
@@ -37,11 +37,13 @@ export function FeedbackRequestCard(props: {
   readonly iconColor: ColorValue;
 }) {
   const m = useMessages();
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const { item, visibility } = props.projectedItem;
   const [open, setOpen] = useState(false);
   if (item.type !== "feedback_request") return null;
   const display = feedbackRequestDisplay(item, visibility, m);
   if (display.kind === "pending") {
+    if (config?.environment.capabilities.agentFeedback !== true) return null;
     return <PendingFeedbackRequest environmentId={props.environmentId} item={item} />;
   }
   const icon: AppSymbolName =
@@ -116,7 +118,7 @@ function PendingFeedbackRequest(props: {
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
         <Text className="font-t3-bold text-base text-foreground">
-          <T>Send this report to the T3 team?</T>
+          <T>Send this feedback report?</T>
         </Text>
         <Text className="font-sans text-xs text-foreground-muted">
           <T>This is everything that leaves your machine. Nothing is sent unless you tap Send.</T>

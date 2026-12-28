@@ -17,6 +17,8 @@ export function ComposerModelControl(props: {
   readonly provider: ProviderDriverKind | undefined;
   readonly reportedSelection?: ModelSelection | null | undefined;
   readonly prompt: string;
+  /** What the thread works as, when that isn't Normal. */
+  readonly sessionType?: string | undefined;
   readonly surfaceColor: string;
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
@@ -30,7 +32,7 @@ export function ComposerModelControl(props: {
     selections: props.selection?.options,
   });
   const promptTraits = getPromptControlledTraits(descriptors, props.prompt);
-  const summary = props.provider
+  const traits = props.provider
     ? buildTraitsTriggerDisplay(
         {
           descriptors,
@@ -42,6 +44,7 @@ export function ComposerModelControl(props: {
         m,
       ).label
     : "";
+  const summary = [traits, props.sessionType].filter(Boolean).join(" · ");
   const badge = props.modelOption?.providerBadge;
   const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const providerNameLabel = badge
@@ -70,6 +73,7 @@ export function ComposerModelControl(props: {
         badge?.showBadge ? (
           <ProviderInstanceIcon
             iconUrl={props.modelOption?.providerIconUrl}
+            apiProviderId={props.modelOption?.providerApiId}
             provider={props.modelOption?.providerDriver}
             displayName={badge.displayName}
             accentColor={badge.accentColor}
@@ -81,6 +85,8 @@ export function ComposerModelControl(props: {
         ) : (
           <ProviderIcon
             iconUrl={props.modelOption?.providerIconUrl}
+            apiProviderId={props.modelOption?.providerApiId}
+            displayName={props.modelOption?.providerLabel}
             provider={props.modelOption?.providerDriver}
             size={size}
           />

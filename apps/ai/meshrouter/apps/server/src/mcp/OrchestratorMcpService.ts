@@ -94,6 +94,7 @@ import {
   resolveProjectProviderInstanceEnabled,
   type ServerSettings as ServerSettingsValues,
 } from "@t3tools/contracts/settings";
+import { ownAccountsFirst } from "@t3tools/shared/apiProviders";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import {
   getProviderOptionCurrentValue,
@@ -119,15 +120,18 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Struct from "effect/Struct";
 
 import * as ServerConfig from "../config.ts";
+import { sessionTypeProblem } from "../sessionTypes.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
@@ -1577,7 +1581,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
     case "secret_request":
       return `Asked the user for ${item.label}: ${item.secretStatus}.`;
     case "feedback_request":
-      return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the T3 team: ${item.feedbackStatus}.`;
+      return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the MeshRouter team: ${item.feedbackStatus}.`;
     case "handoff_request":
       return `Asked the user to move this thread${item.label === undefined ? "" : ` to ${item.label}`}: ${
         item.failure === undefined
@@ -1795,6 +1799,9 @@ function threadListRowsWithinBudget(
 
 const make = Effect.gen(function* () {
   const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+  const sessionTypeFiles = yield* Effect.context<
+    FileSystem.FileSystem | Path.Path | ServerConfig.ServerConfig
+  >();
   const observe = yield* HistoryReads.HistoryReads;
   const random = yield* SecureRandom.SecureRandom;
   const digest = yield* Digest.Digest;
@@ -2102,6 +2109,24 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => undefined),
         );
 
+  /** Refuses a session type nobody wrote, so a child never silently starts without it. */
+  const requireSessionType = Effect.fn("OrchestratorMcpService.requireSessionType")(function* (
+    id: string | undefined,
+    projectId: ProjectId,
+  ) {
+    if (id === undefined) return;
+    const projectRoot = yield* projects.getById(projectId).pipe(
+      Effect.map((project) =>
+        Option.getOrNull(Option.map(project, ({ workspaceRoot }) => workspaceRoot)),
+      ),
+      Effect.orElseSucceed(() => null),
+    );
+    const problem = yield* sessionTypeProblem(id, projectRoot).pipe(
+      Effect.provide(sessionTypeFiles),
+    );
+    if (problem !== undefined) return yield* failure("invalid_request", problem);
+  });
+
   const scanWorkspace = (
     instanceId: ServerProvider["instanceId"],
     cwd: string,
@@ -2233,7 +2258,10 @@ const make = Effect.gen(function* () {
       );
       const orderedCandidates = [
         ...(inheritedCandidate === undefined ? [] : [inheritedCandidate]),
-        ...healthyCandidates.filter((candidate) => candidate !== inheritedCandidate),
+        ...ownAccountsFirst(
+          healthyCandidates.filter((candidate) => candidate !== inheritedCandidate),
+          (candidate) => candidate.apiProvider !== undefined,
+        ),
       ];
       for (const candidate of orderedCandidates) {
         const enabledForProject =
@@ -3004,7 +3032,7 @@ const make = Effect.gen(function* () {
         return yield* failure(
           "invalid_request",
           parent === undefined
-            ? "bindToCurrentThread needs an agent running inside a T3 thread."
+            ? "bindToCurrentThread needs an agent running inside a MeshRouter thread."
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
@@ -3108,7 +3136,7 @@ const make = Effect.gen(function* () {
           return yield* failure(
             "invalid_request",
             parent === undefined
-              ? "bindToCurrentThread needs an agent running inside a T3 thread."
+              ? "bindToCurrentThread needs an agent running inside a MeshRouter thread."
               : "bindToCurrentThread binds to this thread, which belongs to a different project.",
           );
         }
@@ -3625,6 +3653,7 @@ const make = Effect.gen(function* () {
         parent.thread.interactionMode,
         input.interactionMode,
       );
+      yield* requireSessionType(input.sessionType, parent.thread.projectId);
       let workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
       const childRepositories = Effect.fn("OrchestratorMcpService.childRepositories")(function* () {
         const repositories = yield* threadLaunch
@@ -3729,6 +3758,7 @@ const make = Effect.gen(function* () {
               modelSelection: target.modelSelection,
               runtimeMode,
               interactionMode,
+              ...(input.sessionType === undefined ? {} : { sessionType: input.sessionType }),
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
               // Async delegations wake the parent on every child terminal; wait
               // delegations deliver through the blocking tool call until `awaitTask`
@@ -4074,6 +4104,7 @@ const make = Effect.gen(function* () {
                 parent.thread.interactionMode,
                 request.interactionMode,
               );
+              yield* requireSessionType(request.sessionType, parent.thread.projectId);
               yield* assertTargetEnabledForProject(parent, commandId, target);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
@@ -4107,6 +4138,9 @@ const make = Effect.gen(function* () {
                   modelSelection: target.modelSelection,
                   runtimeMode,
                   interactionMode,
+                  ...(request.sessionType === undefined
+                    ? {}
+                    : { sessionType: request.sessionType }),
                   branch: parent.thread.branch,
                   worktreePath: parent.thread.worktreePath,
                   ...(parent.thread.toolOverrides === undefined
@@ -4249,7 +4283,7 @@ const make = Effect.gen(function* () {
               "target_required",
               scope.client?.linked === true
                 ? "Pass projectId, or allProjects: true for every project, explicitly for calls to a linked environment."
-                : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
+                : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a MeshRouter thread.",
             ),
           );
       if (!input.allProjects && input.projectId !== undefined) {
@@ -4892,6 +4926,8 @@ export const layer: Layer.Layer<
   OrchestratorMcpService,
   never,
   | ServerConfig.ServerConfig
+  | FileSystem.FileSystem
+  | Path.Path
   | SecureRandom.SecureRandom
   | Digest.Digest
   | ThreadManagementService.ThreadManagementService

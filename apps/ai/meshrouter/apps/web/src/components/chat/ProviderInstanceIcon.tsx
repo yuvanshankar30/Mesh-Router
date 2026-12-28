@@ -7,6 +7,7 @@ import {
   providerInstanceInitials,
   providerInstanceTabMetrics,
 } from "@t3tools/client-runtime/state/provider-instance-display";
+import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
 
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
@@ -94,6 +95,8 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   accentColor?: string | undefined;
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
+  /** An API account draws its provider's logo, or initials, instead of the program's. */
+  apiProviderId?: string | undefined;
   showBadge?: boolean;
   badgeText?: string | undefined;
   badgeContent?: "initials" | "none";
@@ -109,8 +112,11 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   badgeClassName?: string;
   indicatorBackground?: string;
 }) {
-  const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
-  const packageIcon = providerClients.get(props.driverKind)?.icon;
+  const isApiAccount = props.apiProviderId !== undefined;
+  const Icon = isApiAccount ? null : (PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null);
+  const packageIcon = isApiAccount
+    ? apiProviderLogo(props.apiProviderId)
+    : providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const accentStyle = accentColor
@@ -217,6 +223,16 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           className={cn("size-5 shrink-0", iconClassName)}
           aria-hidden
         />
+      ) : isApiAccount ? (
+        <span
+          className={cn(
+            "inline-flex size-5 shrink-0 items-center justify-center rounded-sm border text-4xs font-semibold leading-none text-foreground",
+            iconClassName,
+          )}
+          aria-hidden
+        >
+          {providerInstanceInitials(props.displayName)}
+        </span>
       ) : Icon ? (
         <Icon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
       ) : (

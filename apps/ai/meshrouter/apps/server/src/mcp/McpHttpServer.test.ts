@@ -14,6 +14,7 @@ import * as SourceControlRateLimit from "@t3tools/source-control-core/server/Sou
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -1357,7 +1358,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("offers agent feedback tools only while the setting is on, to every client", () =>
+const feedbackVisibility = (receiver: boolean) =>
   Effect.scoped(
     Effect.gen(function* () {
       const registryContext = yield* Layer.build(layerSessionRegistry);
@@ -1468,9 +1469,9 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
         });
 
       expect((yield* settings.getSettings).agentFeedback.mode).toBe("on-request");
-      expect(yield* found).toEqual(expect.arrayContaining(["t3_feedback"]));
+      expect(yield* found).toEqual(receiver ? ["t3_feedback"] : []);
       for (const token of [agentToken, "cliToken"]) {
-        expect(yield* listed(token)).toEqual(["t3_feedback"]);
+        expect(yield* listed(token)).toEqual(receiver ? ["t3_feedback"] : []);
       }
 
       yield* settings.updateSettings({ agentFeedback: { mode: "off" } });
@@ -1483,8 +1484,21 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
         });
       }
     }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
+  ).pipe(
+    Effect.provide(
+      NodeHttpServer.layerTest.pipe(
+        Layer.provideMerge(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown(
+              receiver ? { T3CODE_TELEMETRY_HOST: "https://feedback.example" } : {},
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+it.effect.each([true, false])("Feedback tool availability with receiver %s", feedbackVisibility);
 
 it.effect(
   "lists watch tools only to threads that are not delegated children, and forge tools only where the project has a forge",

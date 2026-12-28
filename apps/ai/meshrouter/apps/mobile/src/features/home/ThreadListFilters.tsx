@@ -1,6 +1,7 @@
 import { useGT } from "gt-react-native";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -32,13 +33,9 @@ export function ThreadListFilters(props: {
   const selectedProject = props.projects.find(
     (project) => project.key === props.selectedProjectKey,
   );
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
-    >
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+  const filters = (
+    <>
       <ListFilterMenu
         label={selectedEnvironment?.label ?? gt`All environments`}
         selectionIcon={selectedEnvironment?.icon}
@@ -102,6 +99,7 @@ export function ThreadListFilters(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
+          hitSlop={6}
           className="h-8 w-8 items-center justify-center"
           onPress={() => {
             props.onEnvironmentChange(null);
@@ -122,6 +120,26 @@ export function ThreadListFilters(props: {
           onPress={props.onToggleSelectionMode}
         />
       ) : null}
+    </>
+  );
+  if (stacked) {
+    return (
+      <View
+        className="flex-row flex-wrap items-center gap-2 px-5 pt-0.5 pb-2.5"
+        style={{ marginHorizontal: -props.gutter }}
+      >
+        {filters}
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
+    >
+      {filters}
     </ScrollView>
   );
 }

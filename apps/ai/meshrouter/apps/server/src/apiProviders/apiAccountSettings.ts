@@ -1,0 +1,100 @@
+/**
+ * The rules every saved API account follows, whatever a client sent: its own config folder, no
+ * launch overrides, and one key variable that is always secret.
+ */
+import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import { getApiProvider, resolveApiProviderEndpoint } from "@t3tools/shared/apiProviders";
+import * as Equal from "effect/Equal";
+import type * as Path from "effect/Path";
+
+import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
+
+export const apiAccountHomePath = (
+  path: Path.Path,
+  stateDir: string,
+  id: ProviderInstanceId,
+): string => path.join(stateDir, "api-accounts", id);
+
+// These ids are the person's own Claude and Codex accounts even before anything is saved for them.
+const DEFAULT_ACCOUNT_IDS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
+
+const cleanApiAccount = (
+  id: ProviderInstanceId,
+  previous: ProviderInstanceConfig | undefined,
+  entry: ProviderInstanceConfig,
+  homePath: string,
+): { readonly entry: ProviderInstanceConfig } | { readonly problem: string } => {
+  // An older client drops the field it does not know.
+  const apiProvider = entry.apiProvider ?? previous?.apiProvider;
+  if (apiProvider === undefined) return { entry };
+  if (previous ? previous.apiProvider === undefined : DEFAULT_ACCOUNT_IDS.has(id)) {
+    return { problem: "This account already exists. Add the API provider as a new account." };
+  }
+  if (previous && previous.driver !== entry.driver) {
+    return {
+      problem:
+        "A saved API account keeps the program it runs with. Add the provider again to use the other one.",
+    };
+  }
+  const harness = apiHarnessOf(entry.driver);
+  if (harness === undefined) {
+    return { problem: "An API account runs with Claude Code or Codex." };
+  }
+  const resolved = resolveApiProviderEndpoint(apiProvider, harness);
+  if (!resolved.ok) {
+    const name = getApiProvider(apiProvider.id)?.name ?? apiProvider.id;
+    return { problem: endpointProblemDetail(resolved.problem, name, harness) };
+  }
+  const key = entry.environment?.findLast((variable) => variable.name === API_ACCOUNT_KEY_VARIABLE);
+  if (key && typeof key.value !== "string") {
+    return { problem: "Type the API key. A secret manager reference can't be used here." };
+  }
+  const config =
+    entry.config !== null && typeof entry.config === "object" && !Array.isArray(entry.config)
+      ? entry.config
+      : {};
+  const { environment: _environment, ...rest } = entry;
+  return {
+    entry: {
+      ...rest,
+      apiProvider,
+      ...(key ? { environment: [{ ...key, sensitive: true }] } : {}),
+      config: {
+        ...config,
+        homePath,
+        launchArgs: "",
+        ...(harness === "codex" ? { shadowHomePath: "", setupMode: "existing" } : {}),
+      },
+    },
+  };
+};
+
+/** Entries this save left alone are not rechecked, so one odd account can't block other saves. */
+export const normalizeApiAccounts = (
+  current: ServerSettings,
+  next: ServerSettings,
+  homePathFor: (id: ProviderInstanceId) => string,
+):
+  | { readonly settings: ServerSettings }
+  | { readonly problem: string; readonly instanceId: ProviderInstanceId } => {
+  const providerInstances: Record<string, ProviderInstanceConfig> = { ...next.providerInstances };
+  for (const [rawId, entry] of Object.entries(next.providerInstances)) {
+    const id = rawId as ProviderInstanceId;
+    const previous = current.providerInstances[id];
+    if (previous !== undefined && Equal.equals(previous, entry)) continue;
+    const cleaned = cleanApiAccount(id, previous, entry, homePathFor(id));
+    if ("problem" in cleaned) return { problem: cleaned.problem, instanceId: id };
+    providerInstances[id] = cleaned.entry;
+  }
+  return {
+    settings: {
+      ...next,
+      providerInstances: providerInstances as ServerSettings["providerInstances"],
+    },
+  };
+};

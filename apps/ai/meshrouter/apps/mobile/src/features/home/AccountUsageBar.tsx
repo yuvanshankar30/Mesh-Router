@@ -5,7 +5,7 @@ import {
   usageRing,
   withReadableLimits,
 } from "@t3tools/shared/usageLimits";
-import { useGT } from "gt-react-native";
+import { useMessages } from "gt-react-native";
 import { use } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -18,8 +18,12 @@ import { environmentPresentations } from "../../state/presentation";
 import { useAtomValueWhileVisible } from "./home-route-visibility";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useRefreshLimits } from "../usage/UsageLimitsSection";
+import { useScaledTextRole, useTextScale } from "../settings/appearance/useScaledTextRole";
+import { accountUsageAccessibility, accountUsageBarHeight } from "./accountUsageBarPresentation";
 
-export const ACCOUNT_USAGE_BAR_HEIGHT = 52;
+export function useAccountUsageBarHeight(): number {
+  return accountUsageBarHeight(useScaledTextRole("body").lineHeight, useTextScale());
+}
 
 const RING_SIZE = 22;
 const RING_STROKE = 3;
@@ -58,7 +62,12 @@ function UsageRing(props: { readonly usedPercent: number }) {
     fill: "none",
   } as const;
   return (
-    <Svg width={RING_SIZE} height={RING_SIZE}>
+    <Svg
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      width={RING_SIZE}
+      height={RING_SIZE}
+    >
       <Circle {...circle} stroke={track} />
       {used > 0 ? (
         <Circle
@@ -75,7 +84,8 @@ function UsageRing(props: { readonly usedPercent: number }) {
 
 /** The account and its usage, fixed above the tab bar; opens the Usage tab. */
 export function AccountUsageBar(props: { readonly email: string; readonly bottom: number }) {
-  const gt = useGT();
+  const m = useMessages();
+  const height = useAccountUsageBarHeight();
   const selectTab = useSelectWorkspaceTab();
   // Reads limits, and refreshes them, as the Usage tab does.
   const { now } = useRefreshLimits(null, true);
@@ -87,25 +97,33 @@ export function AccountUsageBar(props: { readonly email: string; readonly bottom
     collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
   );
   const name = accountName(props.email);
-  const percent = ring === null ? null : Math.round(ring.usedPercent);
   return (
-    <View className="absolute inset-x-0 bg-screen" style={{ bottom: props.bottom }}>
+    // Down to the screen's edge, so no chat shows between this row and the tab bar.
+    <View
+      className="absolute inset-x-0 bottom-0 border-t border-border-subtle bg-screen"
+      style={{ paddingBottom: props.bottom }}
+    >
       <Pressable
-        accessibilityLabel={percent === null ? gt`Usage` : gt`Usage, ${{ percent }}% used`}
+        {...accountUsageAccessibility(name, ring?.usedPercent ?? null, m)}
         accessibilityRole="button"
         className="flex-row items-center gap-3 px-5"
         onPress={() => selectTab("usage")}
         style={({ pressed }) => ({
-          height: ACCOUNT_USAGE_BAR_HEIGHT,
+          height,
           opacity: pressed ? 0.6 : 1,
         })}
       >
         <View className="h-8 w-8 items-center justify-center rounded-full bg-subtle-strong">
-          <Text className="text-sm font-t3-medium text-foreground">
+          {/* One letter in a fixed circle; the whole name is beside it. */}
+          <Text className="text-sm font-t3-medium text-foreground" maxFontSizeMultiplier={1.4}>
             {props.email.charAt(0).toUpperCase()}
           </Text>
         </View>
-        <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={1}>
+        <Text
+          className="min-w-0 flex-1 text-base text-foreground"
+          adjustsFontSizeToFit
+          numberOfLines={1}
+        >
           {name}
         </Text>
         <UsageRing usedPercent={ring?.usedPercent ?? 0} />

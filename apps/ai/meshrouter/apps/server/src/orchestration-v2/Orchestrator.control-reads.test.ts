@@ -2509,6 +2509,55 @@ it.effect("ending a wait on or stopping a subagent does not read old records", (
         },
       ],
     );
+    const siblingId = NodeId.make("node:native-sibling");
+    yield* projections.apply({
+      ...event,
+      id: EventId.make("event:native-stop:sibling"),
+      type: "subagent.updated",
+      payload: {
+        ...running,
+        id: siblingId,
+        origin: "provider_native",
+        driver,
+        childThreadId: null,
+        nativeTaskRef: { driver, nativeId: "sibling-task", strength: "strong" },
+      },
+    });
+    yield* projections.apply({
+      ...event,
+      id: EventId.make("event:native-stop:resumed"),
+      type: "subagent.updated",
+      payload: {
+        ...running,
+        id: nativeId,
+        runId: RunId.make("run:native-resumed"),
+        origin: "provider_native",
+        driver,
+        childThreadId: null,
+        nativeTaskRef: { driver, nativeId: "native-task", strength: "strong" },
+      },
+    });
+    const batchId = CommandId.make("stop-native-group");
+    yield* orchestrator.dispatch({
+      type: "subagent.stop",
+      commandId: batchId,
+      threadId: parentThreadId,
+      runId: parentRun.id,
+      subagentId: nativeId,
+      allForRun: true,
+    });
+    assert.deepEqual(
+      (yield* outbox.listByCommandId(batchId)).map(({ request }) => request),
+      [
+        {
+          type: "provider-turn.interrupt",
+          providerSessionId: sessionId,
+          providerThreadId,
+          providerTurnId: ProviderTurnId.make(`${providerThreadId}:turn:2`),
+          subagent: { id: siblingId, nativeTaskId: "sibling-task", stopAllForRun: parentRun.id },
+        },
+      ],
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 

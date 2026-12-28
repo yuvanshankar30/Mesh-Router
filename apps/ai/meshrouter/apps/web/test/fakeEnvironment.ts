@@ -76,6 +76,7 @@ const descriptor = {
     worktreeLaunchWithoutBaseRef: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
     threadStop: true,
+    sessionTypes: true,
   },
 };
 const auth = {
@@ -690,6 +691,21 @@ export function pushThreadEvent(event: OrchestrationV2DomainEvent): void {
   if (subscriber === undefined) throw new Error(`No subscription to thread ${event.threadId}`);
   sequence += 1;
   Effect.runSync(Queue.offer(subscriber, { kind: "event", sequence, event }));
+}
+
+/** The server names what a thread works as, whichever client chose it. */
+export function pushSessionType(threadId: ThreadId, sessionType: string | null): void {
+  if (shellSubscriber === null) throw new Error("No subscription to the shell");
+  const thread = shellOf(threads.find(({ id }) => id === threadId)!);
+  sequence += 1;
+  Effect.runSync(
+    Queue.offer(shellSubscriber, {
+      kind: "thread.updated",
+      sequence,
+      location: "active",
+      thread: { ...thread, sessionType },
+    }),
+  );
 }
 
 export async function rejectPendingCommand(message: string): Promise<void> {

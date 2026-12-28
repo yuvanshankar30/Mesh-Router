@@ -1,16 +1,28 @@
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { useCallback, useEffect, useRef } from "react";
+import { AccessibilityInfo } from "react-native";
+import { resolveMarkedText } from "@t3tools/client-runtime/errors";
 import {
   voiceInputBlocksSubmission,
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
+import { useGT, useMessages } from "gt-react-native";
 
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
+import * as Dialog from "../../components/ui/Dialog";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { plainWordsMessage } from "./dictationMessages";
+import {
+  draftChanged,
+  forgetPlainWords,
+  landPlainWords,
+  plainWordsAtom,
+  plainWordsFor,
+} from "./plainWords";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
 import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
@@ -20,6 +32,8 @@ const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: n
 export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
   readonly label: string;
+  /** The draft as the box shows it now: sending or typing ends the plain-words note. */
+  readonly draftText: string;
   readonly readDraftMessage: () => string | null;
   readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly readResetGeneration?: () => number;
@@ -27,6 +41,8 @@ export function useVoiceInputController(input: {
   readonly readSelection?: () => ComposerEditorSelection;
   readonly disabled?: boolean;
   readonly hidden?: boolean;
+  /** For a draft that going back to the route alone does not show, such as one on another tab. */
+  readonly onOpen?: () => void;
   readonly recordingHandler?: VoiceInputTarget["recordingHandler"];
   readonly onChangeDraftMessage: (value: string, selection: ComposerEditorSelection) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
@@ -34,6 +50,9 @@ export function useVoiceInputController(input: {
   const global = useGlobalVoiceInput();
   const { session } = global;
   const route = useRoute();
+  const messages = useMessages();
+  const gt = useGT();
+  const plainWords = useAtomValue(plainWordsAtom);
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -55,73 +74,103 @@ export function useVoiceInputController(input: {
     }, [input.hidden, input.ownerKey, session]),
   );
 
-  const start = useCallback(() => {
-    const captured = latestInput.current;
-    const { ownerKey } = captured;
-    if (
-      !mounted.current ||
-      !ownerKey ||
-      ownerKey !== input.ownerKey ||
-      captured.disabled ||
-      captured.hidden ||
-      !session.getSnapshot().focusedOwners.has(ownerKey)
-    )
-      return;
-    const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
-    void session.start({
-      ...createVoiceInputTarget(
-        ownerKey,
-        captured.readDraftMessage,
-        (text, selection) => {
-          captured.onChangeDraftMessage(text, selection);
-          if (ownsDraft()) {
-            latestInput.current.onChangeSelection(selection);
-          }
-        },
-        () =>
-          (ownsDraft() ? latestInput.current : captured).readSelection?.() ?? captured.selection,
-      ),
-      readResetGeneration: captured.readResetGeneration,
-      waitForDraft: captured.waitForDraft,
-      label: captured.label,
-      recordingHandler: captured.recordingHandler ?? null,
-      open: () => {
-        // The inspector's private stack can still report its thread after the pane closes.
-        const root = rootNavigationRef.getRootState();
-        if (!root) return;
-        const { routes, index } = root;
-        // Reopening a recording creates a new route key. Sidebar selection can also reuse
-        // the old key for another thread, so match the draft before popping to it.
-        const at = routes.findLastIndex((entry) => {
-          if (entry.key === route.key && (entry.params === route.params || ownsDraft()))
-            return true;
-          if (entry.name === "Issue" && route.name === "Issue") {
-            const key = selectedIssueKeyOf(route.params);
-            return key !== null && selectedIssueKeyOf(entry.params) === key;
-          }
-          if (entry.name !== "Thread" || route.name !== "Thread") return false;
-          const current = entry.params as ReactNavigation.RootParamList["Thread"];
-          const original = route.params as ReactNavigation.RootParamList["Thread"];
-          if (isNewTaskDraftKey(ownerKey)) return current?.draft?.draftId === ownerKey;
-          return (
-            original?.threadId !== undefined &&
-            current?.threadId === original.threadId &&
-            current.environmentId === original.environmentId
-          );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a send or an edit, from wherever it comes, ends the note for good
+  useEffect(() => {
+    draftChanged(input.ownerKey, input.draftText);
+  }, [input.ownerKey, input.draftText]);
+
+  const startRecording = useCallback(
+    function run(deleteKept: boolean) {
+      const captured = latestInput.current;
+      const { ownerKey } = captured;
+      if (
+        !mounted.current ||
+        !ownerKey ||
+        ownerKey !== input.ownerKey ||
+        captured.disabled ||
+        captured.hidden ||
+        !session.getSnapshot().focusedOwners.has(ownerKey)
+      )
+        return;
+      const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
+      // Recording elsewhere, or as raw sound, deletes the recording kept for Retry.
+      if (
+        !deleteKept &&
+        session.controller.holdsRecording &&
+        (session.ownerKey !== ownerKey || captured.recordingHandler)
+      ) {
+        void Dialog.confirm({
+          title: gt`A recording is still waiting. Delete it and start a new one?`,
+          confirmText: gt`Delete`,
+          destructive: true,
+          onConfirm: () => run(true),
         });
-        if (at !== -1) {
-          if (at !== index) rootNavigationRef.dispatch(StackActions.pop(index - at));
-          return;
-        }
-        // Project picker routes create a new draft unless we reopen the one they created.
-        const params =
-          route.name === "Thread" && isNewTaskDraftKey(ownerKey)
-            ? { draft: { draftId: ownerKey } }
-            : route.params;
-        rootNavigationRef.dispatch(StackActions.push(route.name, params));
-      },
-    });
-  }, [input.ownerKey, route.key, route.name, route.params, session]);
+        return;
+      }
+      forgetPlainWords();
+      void session.start({
+        ...createVoiceInputTarget(
+          ownerKey,
+          captured.readDraftMessage,
+          (text, selection) => {
+            captured.onChangeDraftMessage(text, selection);
+            const plain = landPlainWords(ownerKey, text);
+            if (plain) {
+              const said = resolveMarkedText(plainWordsMessage(plain).i18nMessage, messages);
+              AccessibilityInfo.announceForAccessibility(said);
+            }
+            if (ownsDraft()) {
+              latestInput.current.onChangeSelection(selection);
+            }
+          },
+          () =>
+            (ownsDraft() ? latestInput.current : captured).readSelection?.() ?? captured.selection,
+        ),
+        readResetGeneration: captured.readResetGeneration,
+        waitForDraft: captured.waitForDraft,
+        label: captured.label,
+        recordingHandler: captured.recordingHandler ?? null,
+        open: () => {
+          captured.onOpen?.();
+          // The inspector's private stack can still report its thread after the pane closes.
+          const root = rootNavigationRef.getRootState();
+          if (!root) return;
+          const { routes, index } = root;
+          // Reopening a recording creates a new route key. Sidebar selection can also reuse
+          // the old key for another thread, so match the draft before popping to it.
+          const at = routes.findLastIndex((entry) => {
+            if (entry.key === route.key && (entry.params === route.params || ownsDraft()))
+              return true;
+            if (entry.name === "Issue" && route.name === "Issue") {
+              const key = selectedIssueKeyOf(route.params);
+              return key !== null && selectedIssueKeyOf(entry.params) === key;
+            }
+            if (entry.name !== "Thread" || route.name !== "Thread") return false;
+            const current = entry.params as ReactNavigation.RootParamList["Thread"];
+            const original = route.params as ReactNavigation.RootParamList["Thread"];
+            if (isNewTaskDraftKey(ownerKey)) return current?.draft?.draftId === ownerKey;
+            return (
+              original?.threadId !== undefined &&
+              current?.threadId === original.threadId &&
+              current.environmentId === original.environmentId
+            );
+          });
+          if (at !== -1) {
+            if (at !== index) rootNavigationRef.dispatch(StackActions.pop(index - at));
+            return;
+          }
+          // Project picker routes create a new draft unless we reopen the one they created.
+          const params =
+            route.name === "Thread" && isNewTaskDraftKey(ownerKey)
+              ? { draft: { draftId: ownerKey } }
+              : route.params;
+          rootNavigationRef.dispatch(StackActions.push(route.name, params));
+        },
+      });
+    },
+    [gt, input.ownerKey, messages, route.key, route.name, route.params, session],
+  );
+  const start = useCallback(() => startRecording(false), [startRecording]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
@@ -142,7 +191,13 @@ export function useVoiceInputController(input: {
       }
     }, [micVisible, prewarmConnection]),
   );
+  const plain = plainWordsFor(plainWords, input.ownerKey, input.draftText);
+  const plainWordsNotice =
+    plain && state.phase === "idle"
+      ? resolveMarkedText(plainWordsMessage(plain).i18nMessage, messages)
+      : null;
   return {
+    plainWordsNotice,
     dictationEdit: session.dictationEditFor(input.ownerKey),
     isAvailable,
     state,

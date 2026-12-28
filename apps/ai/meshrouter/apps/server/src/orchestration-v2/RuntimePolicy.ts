@@ -3,16 +3,23 @@ import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPoli
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { isRuntimeModeAbove, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS } from "@t3tools/provider-core/server/sessionTypes";
+import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { resolveSessionType, type SessionTypeInstructions } from "../sessionTypes.ts";
 import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -88,6 +95,36 @@ export function providerRuntimeMode(
     : "approval-required";
 }
 
+/** Tells a conversation that once had a session type that it has none now. */
+const NO_SESSION_TYPE: SessionTypeInstructions = { name: "Normal", instructions: "" };
+
+/** The Plan type as instructions. A helper held to Plan by its parent keeps its own type too. */
+const writePlan = (own: SessionTypeInstructions | undefined): SessionTypeInstructions => {
+  const plan = BUILT_IN_SESSION_TYPE_INSTRUCTIONS.plan;
+  return own === undefined || own.instructions === ""
+    ? { name: "Plan", instructions: plan }
+    : { name: `Plan, ${own.name}`, instructions: `${plan.trim()}\n\n${own.instructions}` };
+};
+
+/** OpenCode 1.x plans with its `plan` agent, unless the user picked another or turned it off. */
+const runsPlanAsAgent = (
+  { driver, models }: Pick<ServerProvider, "driver" | "models">,
+  modelSelection: ModelSelection,
+) => {
+  if (driver !== "opencode") return false;
+  const agents = models
+    .find((model) => model.slug === modelSelection.model)
+    ?.capabilities?.optionDescriptors?.flatMap((option) =>
+      option.id === "agent" && option.type === "select" ? option.options : [],
+    );
+  // Clients store the default agent beside any other option the user changes.
+  const agent = getModelSelectionStringOptionValue(modelSelection, "agent");
+  return (
+    agents?.some(({ id }) => id === "plan") === true &&
+    (agent === undefined || agents.some(({ id, isDefault }) => id === agent && isDefault === true))
+  );
+};
+
 const refuseAboveCeiling = (
   managedPolicy: ServerSettings.ServerSettingsService["Service"]["managedPolicy"],
   thread: OrchestrationV2AppThread,
@@ -134,6 +171,9 @@ export const layerFromProjectStore: Layer.Layer<
   | ServerSettings.ServerSettingsService
   | WorkspaceFolders.WorkspaceFolders
   | AgentSourceControlEnvironment.AgentSourceControlEnvironment
+  | ServerConfig.ServerConfig
+  | FileSystem.FileSystem
+  | Path.Path
 > = Layer.effect(
   RuntimePolicyV2,
   Effect.gen(function* () {
@@ -141,6 +181,9 @@ export const layerFromProjectStore: Layer.Layer<
     const agentEnvironment = yield* AgentSourceControlEnvironment.AgentSourceControlEnvironment;
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
+    const fileContext = yield* Effect.context<
+      ServerConfig.ServerConfig | FileSystem.FileSystem | Path.Path
+    >();
     // The same ceiling the orchestrator enforces, fixed for the server's life.
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const { managedPolicy } = serverSettings;
@@ -149,10 +192,14 @@ export const layerFromProjectStore: Layer.Layer<
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
         yield* refuseAboveCeiling(managedPolicy, input.thread);
         const instance = yield* providerInstances.getInstance(input.modelSelection.instanceId);
-        const supportedRuntimeModes =
-          instance === undefined
-            ? undefined
-            : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
+        const snapshot = instance === undefined ? undefined : yield* instance.snapshot.getSnapshot;
+        const supportedRuntimeModes = snapshot?.supportedRuntimeModes;
+        const sessionTypeId = input.thread.sessionType;
+        const plans = input.thread.interactionMode === "plan" || sessionTypeId === "plan";
+        // Without a plan mode of its own a provider gets the Plan type as instructions instead,
+        // whatever put the thread in Plan: Pi and Muse Code refuse the mode.
+        const writtenPlan = plans && snapshot?.showInteractionModeToggle === false;
+        const passesPlan = !writtenPlan || runsPlanAsAgent(snapshot, input.modelSelection);
         const cwd =
           input.thread.worktreePath ??
           (yield* projects.get(input.thread.projectId).pipe(
@@ -180,7 +227,7 @@ export const layerFromProjectStore: Layer.Layer<
           ));
         const policy = {
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
-          interactionMode: input.thread.interactionMode,
+          interactionMode: passesPlan ? input.thread.interactionMode : "default",
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
         };
@@ -211,13 +258,40 @@ export const layerFromProjectStore: Layer.Layer<
             instanceSetsToken ? Effect.succeed({}) : agentEnvironment.forCheckout(cwd),
           ),
         );
-        const [workspace, environment] = yield* Effect.all([readWorkspace, readEnvironment], {
-          concurrency: 2,
-        });
+        // Undefined for a thread that never had a session type, which keeps its instructions as is.
+        const readOwnType =
+          sessionTypeId === undefined
+            ? Effect.undefined
+            : sessionTypeId === null
+              ? Effect.succeed(NO_SESSION_TYPE)
+              : sessionTypeId === "plan"
+                ? Effect.succeed({ ...NO_SESSION_TYPE, name: "Plan" })
+                : projects.get(input.thread.projectId).pipe(
+                    Effect.map((project) =>
+                      Option.getOrNull(Option.map(project, ({ workspaceRoot }) => workspaceRoot)),
+                    ),
+                    Effect.orElseSucceed(() => null),
+                    Effect.flatMap((projectRoot) => resolveSessionType(sessionTypeId, projectRoot)),
+                    Effect.provide(fileContext),
+                    Effect.tap((type) =>
+                      type === undefined
+                        ? Effect.logWarning("The thread's session type file is missing.", {
+                            sessionTypeId,
+                          })
+                        : Effect.void,
+                    ),
+                    Effect.map((type) => type ?? NO_SESSION_TYPE),
+                  );
+        const readSessionType = writtenPlan ? Effect.map(readOwnType, writePlan) : readOwnType;
+        const [workspace, environment, sessionType] = yield* Effect.all(
+          [readWorkspace, readEnvironment, readSessionType],
+          { concurrency: 3 },
+        );
         return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
           ...(Object.keys(environment).length === 0 ? {} : { environment }),
+          ...(sessionType === undefined ? {} : { sessionType }),
         });
       }),
     });

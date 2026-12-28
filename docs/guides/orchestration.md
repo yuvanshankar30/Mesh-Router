@@ -5,6 +5,8 @@ These are the rules for doing that in [MeshRouter](../../apps/ai/README.md). The
 A **worktree** is a separate folder with its own branch of the same project, so edits there don't touch anyone else's files.
 A **linked computer** is another computer connected to this one in MeshRouter, where a helper can also run.
 
+A chat set to **Works as: Orchestrate** is told to read and follow this page ([session types](../../apps/ai/meshrouter/docs/user/session-types.md)). A helper doesn't take over that setting, so pass `sessionType` to `delegate_task` when one fits.
+
 What a person asks for in the chat comes before these rules, except that no agent can give another agent a person's approval.
 
 ## What the server does for you
@@ -172,7 +174,7 @@ What is wrong with it:
 3. Call `orchestrator_capabilities` and pick the account the person named.
 4. Send full briefs, with `isolation: "worktree"` for every helper that writes.
 5. End your turn when you have nothing else to do. A finished helper wakes you, so don't keep checking.
-6. Read each change, run the tests, then bring the work together one branch at a time.
+6. Read each change, run the tests ([`checks.sh`](../../checks.sh), nothing runs on GitHub), then bring the work together one branch at a time.
 7. Tell the person what was done, what was tested, what failed and what needs their yes.
 
 [service]: ../../apps/ai/meshrouter/apps/server/src/mcp/OrchestratorMcpService.ts

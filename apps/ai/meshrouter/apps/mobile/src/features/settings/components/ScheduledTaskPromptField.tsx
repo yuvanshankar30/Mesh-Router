@@ -6,6 +6,7 @@ import type { ComposerEditorSelection } from "../../../components/ComposerEditor
 import {
   ComposerDictationButton,
   ComposerDictationError,
+  PlainWordsNote,
   ComposerDictationLevelPill,
   VoiceWaveform,
 } from "../../voice-input/ComposerDictationControl";
@@ -92,6 +93,7 @@ export function ScheduledTaskPromptField(props: {
         code={voice.state.errorCode}
         onDismiss={voice.cancel}
       />
+      {voice.plainWordsNotice ? <PlainWordsNote text={voice.plainWordsNotice} /> : null}
     </View>
   );
 }

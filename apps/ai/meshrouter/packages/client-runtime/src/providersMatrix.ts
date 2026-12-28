@@ -1,3 +1,4 @@
+import { providerGroupKey } from "./modelPickerAccounts.ts";
 import {
   AuthProvidersManageScope,
   type AuthSessionState,
@@ -122,6 +123,7 @@ export interface ProviderAccountRow extends MatrixRow {
   /** One per instance, for `openProviderPage`. */
   readonly keys: ReadonlyArray<string>;
   readonly driver: string;
+  readonly apiProviderId?: string | undefined;
   readonly iconUrl: string | undefined;
   readonly accentColor: string | undefined;
   readonly cells: ReadonlyArray<ProviderCell>;
@@ -304,7 +306,11 @@ export function providerCellState(
 }
 
 /** The agents of the ACP Registry are providers of their own. */
-function providerKey({ driver, explicitInstance }: ProviderInstanceRow): string {
+function providerKey({ instanceId, driver, explicitInstance }: ProviderInstanceRow): string {
+  const apiProviderId = explicitInstance?.apiProvider?.id;
+  if (apiProviderId !== undefined) {
+    return providerGroupKey({ instanceId, driverKind: driver, apiProviderId, enabled: true });
+  }
   if (driver !== "acpRegistry") return driver;
   const local = readProviderConfigText(explicitInstance?.config, "source") === "local";
   const agent = local ? null : readProviderConfigText(explicitInstance?.config, "agentId");
@@ -328,7 +334,10 @@ function accountName(
 ): { readonly name: string; readonly account?: string; readonly provider?: string } {
   const { driver } = match.cells[0]!.instance;
   const names = match.cells.map(({ name }) => name);
-  if (driver === "acpRegistry") return { name: names[0]! };
+  // An API account goes by its own name, which starts as its provider's.
+  if (driver === "acpRegistry" || match.cells[0]!.instance.explicitInstance?.apiProvider) {
+    return { name: names[0]! };
+  }
   const provider = resolveProviderInstanceDisplayName({
     instanceId: defaultInstanceIdForDriver(driver),
     driver,
@@ -439,6 +448,7 @@ function accountRows(
       states,
       added: new Set(match.cells.map(({ environment }) => environment.environmentId)),
       driver: first.instance.driver,
+      apiProviderId: first.instance.explicitInstance?.apiProvider?.id,
       iconUrl: match.cells.find(({ provider }) => provider?.iconUrl)?.provider?.iconUrl,
       accentColor: match.cells
         .map(({ instance }) => normalizeProviderAccentColor(instance.explicitInstance?.accentColor))

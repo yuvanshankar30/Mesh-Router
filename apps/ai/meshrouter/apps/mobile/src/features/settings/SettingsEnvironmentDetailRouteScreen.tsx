@@ -1,7 +1,8 @@
+import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
 import { serverUpdateFailureText, splitMoreInfoLink } from "@t3tools/client-runtime/state/server";
-import { T, useGT, useMessages, Var } from "gt-react-native";
+import { T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -59,6 +60,7 @@ export function SettingsEnvironmentDetailRouteScreen({
 
 function EnvironmentDetail({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  const locale = useLocale();
   const messages = useMessages();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -426,6 +428,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                             <ProviderIcon
                               provider={provider.driver}
                               iconUrl={provider.iconUrl}
+                              apiProviderId={provider.apiProvider?.id}
+                              displayName={provider.displayName}
                               size={18}
                             />
                             <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
@@ -471,6 +475,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           {provider.compatibilityAdvisory?.message ? (
                             <Text selectable className="text-sm text-foreground-muted">
                               {provider.compatibilityAdvisory.message}
+                            </Text>
+                          ) : null}
+                          {provider.auth.signInEnd ? (
+                            <Text selectable className="text-sm text-foreground-muted">
+                              {providerSignInEndMessage(provider.auth.signInEnd, messages, locale)}
                             </Text>
                           ) : null}
                           {provider.unavailableReason || provider.message ? (

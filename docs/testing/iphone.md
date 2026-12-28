@@ -1,0 +1,95 @@
+# iPhone test (20 minutes)
+
+Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
+
+Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
+([gate](../../apps/ai/gate/src/core.ts)).
+
+## Before you start (not part of the 20 minutes)
+
+- [ ] Your gate is running and your address is in the build (`MESHROUTER_GATE_URL`, read by
+      [app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)). Without it the app says
+      **This copy has no web app address.** The gate is the new one: `apps/ai/ops/check-gate.sh <site-url>` says `OK`.
+- [ ] With a free Apple account, also set `T3CODE_IOS_PERSONAL_TEAM=1` and
+      `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The
+      install [stops opening after 7 days](https://developer.apple.com/support/compare-memberships/).
+- [ ] Both computers are on. Each has a project and a signed-in AI account.
+- [ ] One chat already exists with a long history (50 or more messages).
+- [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
+
+## Connect with a code (3 min)
+
+Have your website open and signed in on a computer. Start with a phone that is not connected and was never
+asked for the camera (delete the app first, or reset it in Settings > General > Transfer or Reset).
+
+- [ ] Open the app. **Expect:** **Welcome to MeshRouter**, **Scan code** and **Paste code**. No Google button.
+- [ ] Copy any other text, then tap **Paste code**. **Expect:** **That isn't a MeshRouter code.**
+- [ ] On the website open the account menu, **Devices**, **Connect a device**, and sign in with Google.
+      **Expect:** a QR code and **Copy code**.
+- [ ] Tap **Scan code** on the phone. **Expect:** iOS asks for the camera and names the code from your website. Allow it and scan.
+- [ ] **Expect:** both screens show the same four digits, and the phone is still not connected. Tap **Cancel** on the phone, then **Scan code**
+      and scan the same QR code again. **Expect:** **That code was used or is too old. Get a new one.**
+- [ ] On the website choose **Cancel**, make a new code and scan it. Compare the digits, then choose **Connect** on the website.
+      **Expect:** the website says **Approved** and the thread list opens on the phone.
+- [ ] Open **Devices** on the website. **Expect:** your iPhone by its model name, last used today. With a Watch: **With Apple Watch.**
+- [ ] Tap the gear tab. **Expect:** **Account** shows your email.
+- [ ] Tap **Environments**. **Expect:** **pc** and **mac**, both connected.
+
+## Chat and voice (4 min)
+
+- [ ] Go to the threads tab and tap the **New thread** button (pencil). Choose a project on **mac**. Type "Say hello" and tap **Send**. **Expect:** the answer appears as it is written.
+- [ ] Tap the microphone (**Start dictation**) for the first time. **Expect:** iOS asks to use the microphone. Allow it.
+- [ ] Say one sentence, then tap **Stop voice input**. **Expect:** your words appear in the message box. Nothing is sent yet.
+- [ ] Start dictation, stay silent, stop. **Expect:** **No speech was detected.** No invented words.
+- [ ] Start dictation, then press and hold the stop button. **Expect:** cancelled. The message box is unchanged.
+- [ ] Start dictation, press Home, come back after 10 seconds. **Expect:** the app is usable and the microphone is not still recording. Write down what happened to the words.
+- [ ] Send a task that takes a minute, then tap **Stop agent** (leave the message box empty). **Expect:** the run stops.
+
+## Long chats (2 min)
+
+- [ ] Open the long chat. **Expect:** it opens at the newest message within a few seconds.
+- [ ] Scroll up fast to the top. Tap **Load earlier activity** if it shows. **Expect:** older messages appear and your place does not jump.
+- [ ] Tap **Scroll to end**. **Expect:** back at the newest message.
+- [ ] Tap the message box and type three lines. **Expect:** the keyboard does not cover the text or the Send button.
+
+## Switching computers (2 min)
+
+- [ ] Start a new thread on **pc**. **Expect:** it answers from the PC.
+- [ ] Open a **mac** thread, then a **pc** thread, then the **mac** one again. **Expect:** each shows its own messages.
+- [ ] In the thread list filter, pick **pc**, then **All environments**. **Expect:** only PC threads, then all.
+- [ ] Put the PC to sleep. Wait 30 seconds. **Expect:** **pc** shows as not connected. **mac** still works and PC threads stay in the list.
+- [ ] Wake the PC. **Expect:** it reconnects by itself within a minute.
+
+## Network lost and back (2 min)
+
+- [ ] With a chat open, turn on Airplane Mode. **Expect:** **You are offline**. The chat stays readable.
+- [ ] Type a message and tap the send button. **Expect:** it is kept or clearly refused. It is never lost silently. Write down which.
+- [ ] Turn Airplane Mode off. **Expect:** reconnects without a restart. The message is sent once at most.
+- [ ] Start a long task, switch from Wi-Fi to mobile data. **Expect:** the answer keeps coming, with no doubled text.
+
+## App closed and reopened (1 min)
+
+- [ ] Start a long task. Swipe the app away. Wait 30 seconds. Open it. **Expect:** no welcome screen, and the task shows its new progress.
+- [ ] Turn on Airplane Mode, swipe the app away, open it. **Expect:** your computers and threads still show, marked offline. Turn Airplane Mode off.
+
+## Sign out and remove (4 min)
+
+- [ ] In Airplane Mode, gear tab, **Account**, **Sign out**. **Expect:** **Couldn't sign out**. You are still signed in.
+- [ ] Network on. **Account**, **Sign out**. **Expect:** the welcome screen. No threads show behind it.
+- [ ] Swipe the app away and open it. **Expect:** still the welcome screen.
+- [ ] Connect again, this time with **Copy code** on the website and **Paste code** on the phone (open the website in Safari
+      on the phone, or use the shared clipboard). **Expect:** the thread list opens.
+- [ ] With a chat open on the phone, choose **Remove** next to it in **Devices**. **Expect:** the welcome screen within
+      a minute, and no chats behind it. The Watch signs out too.
+- [ ] Connect again. Open the Watch app near the phone. **Expect:** it signs in by itself within a minute.
+- [ ] On the phone tap **Sign out everywhere**. Reload the browser. **Expect:** the browser is signed out too.
+
+A connected phone stays signed in for 30 days at most, or 14 days without use. A browser stays signed in for 24 hours at most, or
+8 hours without use ([limits](../../apps/ai/gate/src/config.ts)). When the time is up the phone shows the
+welcome screen but keeps its chats and unsent messages.
+
+Based on [the gate session code](../../apps/ai/meshrouter/apps/mobile/src/gate/session.ts),
+[home](../../apps/ai/meshrouter/apps/mobile/src/features/home/HomeScreen.tsx),
+[voice input](../../apps/ai/meshrouter/apps/mobile/src/features/voice-input/ComposerDictationControl.tsx) and
+[threads](../../apps/ai/meshrouter/apps/mobile/src/features/threads/ThreadComposer.tsx).
+These steps were written from the code and not run on a phone.

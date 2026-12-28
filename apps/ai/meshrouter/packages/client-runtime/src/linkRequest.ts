@@ -11,6 +11,7 @@ import type {
 import { resolveEnvironmentMachineKind, type ServerConfig } from "@t3tools/contracts/server";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import {
   connectionErrorText,
@@ -30,6 +31,11 @@ export const offersLinkedEnvironments = (
 ): boolean =>
   config?.environment.capabilities.peerLinks === true &&
   config.managedPolicy?.limits?.linkedEnvironments !== false;
+
+/** Whether an environment's link names were read and name at least one machine. */
+export const hasLinkedMachine = (
+  names: AsyncResult.AsyncResult<{ readonly links: ReadonlyArray<PeerLinkName> }, unknown>,
+): boolean => AsyncResult.isSuccess(names) && names.value.links.length > 0;
 
 /**
  * The machines an environment's agents can work on, by name: its unexpired links (the server

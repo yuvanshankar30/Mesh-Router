@@ -122,6 +122,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   tags: "keep",
   group: "keep",
   toolOverrides: "keep",
+  sessionType: "keep",
   lastResultAt: "null",
   lastVisitedAt: "null",
   opens: "null",

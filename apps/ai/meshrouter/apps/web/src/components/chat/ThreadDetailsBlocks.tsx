@@ -19,7 +19,10 @@ import { usePortalContainer } from "../ui/portal-container";
 import { updateClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
-import { THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS } from "./threadDetailsPanelStyles";
+import {
+  THREAD_DETAILS_PANEL_DIVIDER_CLASS,
+  THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
+} from "./threadDetailsPanelStyles";
 import {
   moveThreadDetailsBlock,
   THREAD_DETAILS_BLOCKS,
@@ -90,7 +93,10 @@ export function ThreadDetailsBlocks(props: {
       ),
     });
   };
-  const groupTitles = { workspace: gt`Workspace`, versionControl: gt`Version Control` };
+  const groupTitles = {
+    environment: gt`Environment`,
+    changes: gt({ context: "thread details section: version control changes" })`Changes`,
+  };
   const sortableIds = sameIdsAsBefore(
     shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
@@ -174,7 +180,8 @@ export function ThreadDetailsBlocks(props: {
                 // `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon.
                 className={cn(
                   "not-has-[[data-thread-details-block]>*]:hidden",
-                  "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]>*)~&]:border-t",
+                  THREAD_DETAILS_PANEL_DIVIDER_CLASS,
+                  "[[data-thread-details-unit]:has([data-thread-details-block]>*)~&]:before:block",
                 )}
               >
                 {group === null ? (
@@ -183,7 +190,8 @@ export function ThreadDetailsBlocks(props: {
                   <ThreadDetailsSection
                     headingId={`thread-details-${run[0]!.id}-group-heading`}
                     title={groupTitles[group]}
-                    showHeading={false}
+                    // A group split by reordering names itself once.
+                    showHeading={runs.findIndex((other) => other[0]!.group === group) === index}
                     separated={false}
                   >
                     <div className="flex flex-col">{rows}</div>

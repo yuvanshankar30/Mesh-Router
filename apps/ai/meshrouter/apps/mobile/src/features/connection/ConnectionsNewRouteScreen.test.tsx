@@ -1,10 +1,16 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
-const { Children, harness } = vi.hoisted(() => ({
+const { Children, Labelled, harness } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  Labelled: (props: { label?: string; accessibilityLabel?: string; children?: ReactNode }) => (
+    <button type="button" aria-label={props.accessibilityLabel ?? props.label}>
+      {props.children}
+    </button>
+  ),
   harness: {
     // The app-wide error slot other features (composer sends, branch refreshes) write to.
     pendingConnectionError: null as string | null,
@@ -17,6 +23,8 @@ const { Children, harness } = vi.hoisted(() => ({
       isFocused: () => harness.isFocused,
     },
     leaveSettingsPage: vi.fn(),
+    unseenComputersAtom: {},
+    unseenComputers: null as string | null,
     haptics: vi.fn(async () => {}),
   },
 }));
@@ -24,7 +32,8 @@ const { Children, harness } = vi.hoisted(() => ({
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   View: Children,
-  Pressable: Children,
+  Pressable: Labelled,
+  Platform: { OS: "ios" },
   Linking: { openSettings: vi.fn() },
   StyleSheet: { absoluteFill: {} },
 }));
@@ -42,7 +51,12 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => harness.navigation,
   useRoute: () => ({ name: "ConnectionsNew" }),
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) =>
+    atom === harness.unseenComputersAtom ? harness.unseenComputers : null,
+}));
+vi.mock("../../gate/computers", () => ({ unseenComputersAtom: harness.unseenComputersAtom }));
+vi.mock("../../state/workspace", () => ({ useWorkspaceEnvironments: () => [] }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ isLoaded: false, isSignedIn: false }) }));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
@@ -129,8 +143,26 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
     onRemoveEnvironmentPress: vi.fn(),
   }),
 }));
+vi.mock("../../components/ui/Button", () => ({ Button: Labelled }));
+vi.mock("../../components/ui/IconButton", () => ({ IconButton: Labelled }));
+vi.mock("../../components/ui/ThemedSwitch", () => ({ ThemedSwitch: Labelled }));
+vi.mock("../../components/EnvironmentMachineSymbol", () => ({
+  EnvironmentMachineSymbol: () => null,
+}));
+vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => null } }));
+vi.mock("../../state/presentation", () => ({
+  environmentPresentations: { presentationAtom: () => null },
+}));
+vi.mock("./ConnectionDiagnosisDetails", () => ({
+  ConnectionDiagnosisDetails: () => null,
+  useConnectionDiagnosis: () => ({ diagnosis: null }),
+}));
+vi.mock("./ConnectionFormField", () => ({ ConnectionFormField: Labelled }));
+vi.mock("./ConnectionStatusDot", () => ({ ConnectionStatusDot: () => null }));
+vi.mock("./ConnectionTraceId", () => ({ ConnectionTraceId: () => null }));
 
 import { ConnectionsNewRouteScreen } from "./ConnectionsNewRouteScreen";
+import { LocalEnvironmentList } from "./LocalEnvironmentList";
 
 it("splits a pasted pairing link and preserves the code during address edits", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -165,6 +197,56 @@ it("splits a pasted pairing link and preserves the code during address edits", (
       expect(code.value).toBe("replacement-code");
     }
   } finally {
+    act(() => root.unmount());
+  }
+});
+
+it("says which computers are off, and offers no way to remove one or change its address", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const environmentId = EnvironmentId.make("env-pc");
+  const workshop = {
+    environmentId,
+    environmentLabel: "Workshop",
+    displayUrl: "https://gate.test/env/pc/",
+    isRelayManaged: false,
+    isEnabled: true,
+    isPinned: false,
+    connectionState: "connected",
+    connectionError: null,
+    connectionErrorTraceId: null,
+  } as const;
+  const show = (environments: ReadonlyArray<typeof workshop>) =>
+    act(() =>
+      root.render(
+        <LocalEnvironmentList
+          environments={environments}
+          expandedId={environmentId}
+          onToggle={vi.fn()}
+          onReconnect={vi.fn()}
+          onRemove={vi.fn()}
+          onSetEnabled={vi.fn()}
+          onUpdate={vi.fn()}
+        />,
+      ),
+    );
+  try {
+    show([]);
+    expect(container.textContent).toContain("Looking for your computers.");
+    harness.unseenComputers = "Workshop\nStudio";
+    show([]);
+    expect(container.textContent).toContain("Your computers are off: Workshop, Studio.");
+
+    show([workshop]);
+    const labels = [...container.querySelectorAll("button")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+    expect(labels).toContain("Reconnect environment");
+    expect(labels).not.toContain("Remove environment");
+    expect(labels).not.toContain("URL");
+  } finally {
+    harness.unseenComputers = null;
     act(() => root.unmount());
   }
 });

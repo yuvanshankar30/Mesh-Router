@@ -927,7 +927,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     );
   });
 
-  it("invalidates live-query reuse when MCP credentials rotate or tracked folders change", () => {
+  it("invalidates live-query reuse when MCP credentials, tracked folders or the session type change", () => {
     const threadId = ThreadId.make("thread-claude-mcp-credential-rotation");
     const mcpSession = makeMcpSession(threadId);
     const queryPolicy = ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy(
@@ -963,6 +963,13 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
               extraRoots: [folderPath],
             },
       );
+    const typedKey = (instructions: string) =>
+      ClaudeAdapter.claudeEffectiveQueryPolicyKey(queryPolicy, overrides, undefined, {
+        name: "Research",
+        instructions,
+      });
+    assert.notEqual(typedKey("Search."), initialKey);
+    assert.notEqual(typedKey("Search."), typedKey("Search more."));
     assert.equal(keyFor(), initialKey);
     assert.notEqual(keyFor("/repos/api"), initialKey);
     assert.notEqual(keyFor("/repos/api"), keyFor("/repos/api-moved"));
@@ -1066,7 +1073,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.equal(systemPrompt.preset, "claude_code");
     assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
     assert.include(systemPrompt.append ?? "", "call `t3_background_wait`");
-    assert.notInclude(systemPrompt.append ?? "", "## T3 Code devices");
+    assert.notInclude(systemPrompt.append ?? "", "## MeshRouter devices");
 
     const logged = ClaudeAdapter.loggedClaudeQueryOptions(options);
     assert.equal(logged.hasMcpServers, true);
@@ -5107,6 +5114,81 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("tells a process kept for background work what the chat works as now, once", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const as = (name: string, instructions = `Do ${name}.`) => ({
+        runtimePolicy: { sessionType: { name, instructions } },
+      });
+      const lastPrompt = () => JSON.stringify(h.claude.offers().at(-1)?.message.content);
+      yield* h.startTurn("Request 1", as("Orchestrate"));
+      const originalOpts = h.claude.latestOptions();
+      yield* h.claude.emitAndWait(wakeTaskStarted);
+      yield* h.finishTurn();
+
+      yield* h.startTurn("Request 2", as("Research"));
+      yield* h.finishTurn();
+      assert.include(lastPrompt(), "Do Research.");
+      assert.include(lastPrompt(), "Request 2");
+
+      yield* h.startTurn("Request 3", as("Research"));
+      yield* h.finishTurn();
+      assert.notInclude(lastPrompt(), "session_type");
+
+      yield* h.startTurn("Request 4", as("Normal", ""));
+      yield* h.finishTurn();
+      assert.include(lastPrompt(), "no longer apply");
+
+      yield* h.startTurn("Request 5", as("Orchestrate"));
+      yield* h.finishTurn();
+      assert.include(lastPrompt(), "Do Orchestrate.");
+      assert.strictEqual(h.claude.latestOptions(), originalOpts);
+      assert.deepEqual(
+        h.publishedRoster().map((t) => t.taskId),
+        [WAKE_TASK_ID],
+      );
+
+      // The messages outlive the process: a restarted server must not leave them in force.
+      const restarted = yield* makeClaudeHarness();
+      const resumed = { providerThread: h.lastProviderThread(), nativeThreadHasTurns: true };
+      yield* restarted.startTurn("Request 6", { ...resumed, ...as("Normal", "") });
+      assert.equal(restarted.claude.latestOptions()?.resume, NATIVE_SESSION);
+      assert.include(
+        JSON.stringify(restarted.claude.offers().at(-1)?.message.content),
+        "no longer apply",
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("tells a resumed session what the chat works as now, once", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const as = (name: string, instructions = `Do ${name}.`) => ({
+        runtimePolicy: { sessionType: { name, instructions } },
+      });
+      const lastPrompt = () => JSON.stringify(h.claude.offers().at(-1)?.message.content);
+      yield* h.startTurn("Request 1", as("Orchestrate"));
+      yield* h.finishTurn();
+      assert.notInclude(lastPrompt(), "session_type");
+      const firstOptions = h.claude.latestOptions();
+
+      // Nothing runs, so the change replaces the process, and Claude keeps the first system prompt.
+      yield* h.startTurn("Request 2", as("Research"));
+      yield* h.finishTurn();
+      assert.notStrictEqual(h.claude.latestOptions(), firstOptions);
+      assert.equal(h.claude.latestOptions()?.resume, NATIVE_SESSION);
+      assert.include(lastPrompt(), "Do Research.");
+
+      yield* h.startTurn("Request 3", as("Research"));
+      yield* h.finishTurn();
+      assert.notInclude(lastPrompt(), "session_type");
+
+      yield* h.startTurn("Request 4", as("Normal", ""));
+      yield* h.finishTurn();
+      assert.include(lastPrompt(), "no longer apply");
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   // regression: #63514 a renewed GH_TOKEN must not fail as a model/setting change
   it.effect("keeps background shell work when the repository's GitHub token is renewed", () =>
     Effect.gen(function* () {
@@ -7108,7 +7190,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       const terminal = yield* h.awaitTerminal(1);
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
-      assert.include(terminal.failure.message, "run `claude auth login`");
+      assert.include(terminal.failure.message, "run 'claude auth login'");
       assert.include(terminal.failure.message, configDir);
       assert.include(terminal.failure.message, encodeJsonString(cwd));
       assert.notInclude(terminal.failure.message, "repeated API errors");
@@ -11251,6 +11333,7 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
     readonly runId?: string;
     readonly skipTranscript?: boolean;
     readonly ambient?: boolean;
+    readonly parentTaskId?: string;
   }) =>
     F.taskStarted({
       taskId: input.taskId,
@@ -11264,6 +11347,7 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
       ...(input.runId === undefined ? {} : { runId: input.runId }),
       ...(input.skipTranscript === undefined ? {} : { skipTranscript: input.skipTranscript }),
       ...(input.ambient === undefined ? {} : { ambient: input.ambient }),
+      ...(input.parentTaskId === undefined ? {} : { parentTaskId: input.parentTaskId }),
     });
 
   const subagentAssistant = (input: {
@@ -11458,7 +11542,7 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         (e) =>
           e.type === "provider_thread.updated" &&
           e.providerThread.pendingBackgroundTasks?.some(
-            (t) => t.taskId === TASK_ID && t.kind === "background_task",
+            (t) => t.taskId === TASK_ID && t.kind === "background_task" && t.endedSubagent === true,
           ) === true,
       );
       assert.isAtLeast(owedAt, 0);
@@ -11749,6 +11833,15 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
           spawnDepth: 2,
           prompt: "Reply with NESTED_OK",
         }),
+        // Claude streams no frames of the nested agent, so only this start names its owner.
+        subagentStarted({
+          taskId: "task-owned-deep",
+          toolUseId: "toolu-owned-deep",
+          description: "Deep check",
+          isBackgrounded: false,
+          spawnDepth: 3,
+          parentTaskId: NESTED_TASK,
+        }),
       ]);
       yield* h.claude.emit(
         F.taskProgress({ taskId: OUTER_TASK, description: "Waiting on the nested check" }),
@@ -11758,6 +11851,11 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         (e) => e.subagent.progress === "Waiting on the nested check",
       );
       const whileIdle = latest(NESTED_TASK)?.status;
+      assert.deepInclude(latest("task-owned-deep"), {
+        status: "running",
+        title: "Deep check",
+        parentNodeId: latest(NESTED_TASK)!.id,
+      });
 
       yield* h.startTurn("Any news?");
       yield* h.claude.emitAndWait(
@@ -11785,7 +11883,8 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         {
           whileIdle: "running",
           title: "Nested check",
-          model: "claude-haiku-5-5",
+          // Nothing reported it, and the owner's can be another one.
+          model: null,
           parentNodeId: outer?.id,
           status: "completed",
         },
@@ -12050,6 +12149,251 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("shows each subagent's type, usage, activity and owner until it ends", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const latest = (taskId: string) =>
+        h.harness
+          .eventsOf("subagent.updated")
+          .findLast((e) => e.subagent.nativeTaskRef?.nativeId === taskId)?.subagent;
+      const usage = (tokens: number, tools: number) => ({
+        total_tokens: tokens,
+        tool_uses: tools,
+        duration_ms: 1_000,
+      });
+
+      yield* h.startTurn("Start a team.");
+      yield* h.claude.emitAll([
+        subagentStarted({ taskId: "worker", toolUseId: "toolu-worker" }),
+        // Only the task frame names the owner: its own frames were not streamed.
+        subagentStarted({
+          taskId: "nested",
+          toolUseId: "toolu-nested",
+          parentTaskId: "worker",
+          spawnDepth: 2,
+        }),
+        F.assistantToolUse({
+          id: "toolu-mate",
+          name: "Agent",
+          input: { description: "Join the team", prompt: "Help.", subagent_type: "Explore" },
+        }),
+        F.taskStarted({
+          taskId: "mate",
+          toolUseId: "toolu-mate",
+          description: "Join the team",
+          taskType: "in_process_teammate",
+          prompt: "Help.",
+        }),
+        F.toolResult(
+          { toolUseId: "toolu-mate", content: "Spawned." },
+          { toolUseResult: { status: "teammate_spawned" } },
+        ),
+        subagentStarted({ taskId: "housekeeping", ambient: true, skipTranscript: true }),
+        F.taskProgress({ taskId: "housekeeping", description: "Writing notes" }),
+        F.taskProgress({
+          taskId: "worker",
+          description: "Reading files",
+          summary: "Comparing the last two commits",
+          usage: usage(1_200, 3),
+        }),
+      ]);
+      yield* h.harness.awaitMatchingEvent(() => latest("worker")?.totalTokens === 1_200);
+
+      const running = latest("worker");
+      assert.deepInclude(running, {
+        status: "running",
+        agentType: "general-purpose",
+        progress: "Comparing the last two commits",
+        toolCalls: 3,
+      });
+      assert.equal(latest("nested")?.parentNodeId, running?.id);
+      assert.deepInclude(latest("mate"), { status: "running", agentType: "Explore" });
+      assert.isUndefined(latest("housekeeping"));
+
+      yield* h.claude.emitAll([
+        F.taskNotification({
+          taskId: "nested",
+          toolUseId: "toolu-nested",
+          status: "failed",
+          summary: "API error",
+          usage: usage(0, 0),
+        }),
+        F.taskNotification({
+          taskId: "worker",
+          toolUseId: "toolu-worker",
+          summary: "Both commits are fine.",
+          usage: usage(2_400, 5),
+        }),
+        F.taskNotification({
+          taskId: "mate",
+          toolUseId: "toolu-mate",
+          status: "stopped",
+          usage: usage(300, 1),
+        }),
+        F.result({ result: "The team finished." }),
+      ]);
+      yield* h.awaitTerminal(1);
+
+      assert.deepInclude(latest("worker"), {
+        status: "completed",
+        result: "Both commits are fine.",
+        totalTokens: 2_400,
+        toolCalls: 5,
+      });
+      assert.equal(latest("nested")?.status, "failed");
+      assert.isUndefined(latest("nested")?.totalTokens);
+      assert.deepInclude(latest("mate"), { status: "cancelled", totalTokens: 300 });
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("reads the model and steps of a subagent's own subagent from its transcript", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const configDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-nested-" });
+      const transcripts = NodePath.join(configDir, "projects", "p", NATIVE_SESSION, "subagents");
+      yield* fs.makeDirectory(transcripts, { recursive: true });
+      const line = (
+        uuid: string,
+        entry: Record<string, unknown>,
+        at = "2026-10-17T05:08:07.524Z",
+      ) => `${encodeJsonString({ isSidechain: true, uuid, timestamp: at, ...entry })}\n`;
+      const said = (uuid: string, content: unknown, stop?: string) => ({
+        type: "assistant",
+        effort: "low",
+        message: {
+          role: "assistant",
+          id: `msg-${uuid}`,
+          model: "claude-sonnet-5-5",
+          content: [content],
+          ...(stop === undefined ? {} : { stop_reason: stop }),
+        },
+      });
+      const file = NodePath.join(transcripts, "agent-leaf.jsonl");
+      const call = {
+        type: "tool_use",
+        id: "toolu-leaf-ls",
+        name: "Bash",
+        input: { command: "ls" },
+      };
+      const written =
+        line("prompt", { type: "user", message: { role: "user", content: "List" } }) +
+        line("call", said("call", call));
+      yield* fs.writeFileString(file, written);
+
+      const h = yield* makeClaudeHarness({ environment: { CLAUDE_CONFIG_DIR: configDir } });
+      const leaf = () =>
+        h.harness
+          .eventsOf("subagent.updated")
+          .findLast((e) => e.subagent.nativeTaskRef?.nativeId === "leaf")?.subagent;
+      const steps = () => [
+        ...new Map(
+          h.harness
+            .eventsOf("turn_item.updated")
+            .filter((e) => e.turnItem.threadId === leaf()?.childThreadId)
+            .map((e) => [e.turnItem.id, `${e.turnItem.type} ${e.turnItem.status}`]),
+        ).values(),
+      ];
+      const start = (toolUseId: string, prompt: string) =>
+        subagentStarted({
+          taskId: "leaf",
+          toolUseId,
+          isBackgrounded: false,
+          spawnDepth: 2,
+          parentTaskId: "middle",
+          prompt,
+        });
+      yield* h.startTurn("Start one.");
+      yield* h.claude.emitAll([
+        F.assistantToolUse({
+          id: "toolu-middle",
+          name: "Agent",
+          input: { description: "Middle", prompt: "Go", model: "claude-haiku-5-5" },
+        }),
+        subagentStarted({ taskId: "middle", toolUseId: "toolu-middle" }),
+      ]);
+      yield* h.claude.emitAndWait(start("toolu-leaf", "List"));
+      yield* h.harness.awaitMatchingEvent(() => leaf() !== undefined);
+      assert.isNull(leaf()?.model);
+      assert.isUndefined(leaf()?.modelSelection);
+
+      yield* TestClock.adjust("1 second");
+      yield* h.harness.awaitMatchingEvent(
+        () => leaf()?.model !== null && steps().includes("command_execution running"),
+      );
+      assert.deepEqual(leaf()?.modelSelection, {
+        instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
+        model: "claude-sonnet-5-5",
+        options: [{ id: "effort", value: "low" }],
+      });
+      const childModel = h.harness
+        .eventsOf("app_thread.created")
+        .findLast((e) => e.appThread.id === leaf()?.childThreadId)?.appThread.modelSelection.model;
+      assert.equal(childModel, "claude-sonnet-5-5");
+
+      // The last lines land with the notice that it ended.
+      const answer = { tool_use_id: "toolu-leaf-ls", type: "tool_result", content: "a.txt" };
+      const finished =
+        written +
+        line("answer", { type: "user", message: { role: "user", content: [answer] } }) +
+        line("report", said("report", { type: "text", text: "One file" }, "end_turn"));
+      yield* fs.writeFileString(file, finished);
+      const ended = (summary: string) =>
+        F.taskNotification({ taskId: "leaf", toolUseId: "toolu-leaf", summary });
+      yield* h.claude.emitAndWait(ended("One file"));
+      const all = [
+        "user_message completed",
+        "command_execution completed",
+        "assistant_message completed",
+      ];
+      yield* h.harness.awaitMatchingEvent(() => leaf()?.status === "completed");
+      assert.equal(leaf()?.result, "One file");
+      assert.deepEqual(steps(), all);
+
+      // Woken again, it shows only what is new.
+      yield* h.claude.emitAndWait(start("toolu-wake", "Again"));
+      yield* fs.writeFileString(
+        file,
+        finished + line("again", said("again", { type: "text", text: "Still one" }, "end_turn")),
+      );
+      yield* h.claude.emitAndWait(ended("Still one"));
+      yield* h.finishTurn();
+      assert.deepEqual(steps(), [...all, "user_message completed", "assistant_message completed"]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  // Claude reports the stop first, then ends the launch call with an error.
+  it.effect.each([
+    ["Stop generation", "user-rejected", "The user doesn't want to proceed with this tool use."],
+    ["its own Stop", "interrupted", "[Request interrupted by user for tool use]"],
+  ] as const)("keeps a foreground subagent stopped by %s cancelled", ([, kind, content]) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Run one agent.");
+      yield* h.claude.emitAll([
+        subagentStarted({ taskId: "blocking", toolUseId: "toolu-blocking", isBackgrounded: false }),
+        F.taskNotification({
+          taskId: "blocking",
+          toolUseId: "toolu-blocking",
+          status: "stopped",
+          summary: "Audit recent commits",
+        }),
+        F.toolResult(
+          { toolUseId: "toolu-blocking", content, isError: true },
+          {
+            toolUseResult: `Error: ${content}`,
+            toolResultMeta: [{ id: "toolu-blocking", non_execution_kind: kind }],
+          },
+        ),
+        F.result({ result: "Stopped." }),
+      ]);
+      yield* h.awaitTerminal(1);
+
+      const last = h.harness.eventsOf("subagent.updated").at(-1)?.subagent;
+      assert.equal(last?.status, "cancelled");
+      assert.notInclude(last?.result ?? "", content);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("holds subagent frames that precede task_started and shows its result once", () =>
     Effect.gen(function* () {
       const TASK_ID = "task-early-subagent";
@@ -12153,6 +12497,497 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         });
         assert.deepEqual(h.claude.stoppedTaskIds(), ["agent-stop"]);
         assert.equal(h.claude.closeCount(), 0);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "Stop all reaches siblings and late launches before the first stop is acknowledged",
+    () =>
+      Effect.gen(function* () {
+        const first = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const h = yield* makeClaudeHarness({
+          query: {
+            onStopTask: (id) =>
+              id === "first"
+                ? Deferred.succeed(first, undefined).pipe(Effect.andThen(Deferred.await(release)))
+                : Effect.void,
+            onInterrupt: () => Effect.die("Stop all must leave the reply running"),
+          },
+        });
+        const launch = (taskId: string) =>
+          h.claude.emitAndWait(subagentStarted({ taskId, toolUseId: `toolu-${taskId}` }));
+        const turn = yield* h.startTurn("Start agents.");
+        const agents = ["first", ...Array.from({ length: 17 }, (_, i) => `agent-${i}`)];
+        for (const id of agents.slice(0, 13)) yield* launch(id);
+        const stopping = yield* h.runtime.stopSubagent!({
+          providerThread: h.providerThread,
+          nativeTaskId: "first",
+          stopAllForRun: turn.runId,
+        }).pipe(Effect.forkScoped);
+        yield* Deferred.await(first);
+        for (const id of agents.slice(13)) yield* launch(id);
+        yield* TestClock.adjust(0);
+        assert.sameMembers([...h.claude.stoppedTaskIds()], agents);
+        yield* Deferred.succeed(release, undefined);
+        for (const taskId of agents) {
+          yield* h.claude.emitAndWait(
+            F.taskNotification({
+              taskId,
+              toolUseId: `toolu-${taskId}`,
+              status: "stopped",
+              summary: "Stopped",
+            }),
+          );
+        }
+        yield* Fiber.join(stopping);
+        yield* h.finishTurn("All stopped.");
+        yield* h.startTurn("New work.", { providerTurnOrdinal: 2 });
+        yield* launch("next");
+        yield* TestClock.adjust(0);
+        assert.sameMembers([...h.claude.stoppedTaskIds()], agents);
+        assert.equal(h.claude.closeCount(), 0);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    { stopOwner: true, followUpOpen: false },
+    { stopOwner: false, followUpOpen: false },
+    { stopOwner: true, followUpOpen: true },
+    { stopOwner: false, followUpOpen: true },
+    { stopOwner: true, followUpOpen: true, ownerEnded: true },
+    { stopOwner: false, followUpOpen: true, ownerEnded: true },
+  ])(
+    "Stop all targets the nested helper's owning run (stop owner=$stopOwner, follow-up open=$followUpOpen, owner ended=$ownerEnded)",
+    ({ stopOwner, followUpOpen, ownerEnded = false }) =>
+      Effect.gen(function* () {
+        const firstStop = yield* Deferred.make<void>();
+        const h = yield* makeClaudeHarness({
+          query: {
+            onStopTask: () => Deferred.succeed(firstStop, undefined).pipe(Effect.asVoid),
+          },
+        });
+        const launch = (taskId: string) =>
+          h.claude.emitAndWait(subagentStarted({ taskId, toolUseId: `toolu-${taskId}` }));
+        const owner = yield* h.startTurn("Start outer helper.");
+        yield* h.claude.emitAndWait(
+          F.assistantToolUse({
+            id: "toolu-outer",
+            name: "Agent",
+            input: { description: "Outer", prompt: "Audit" },
+          }),
+        );
+        yield* launch("outer");
+        yield* h.finishTurn();
+        const followUp = yield* h.startTurn("Start another helper.");
+        yield* launch("other");
+        if (!followUpOpen) yield* h.finishTurn();
+        const target = stopOwner ? "outer" : "other";
+        const stopping = yield* h.runtime.stopSubagent!({
+          providerThread: h.providerThread,
+          nativeTaskId: target,
+          stopAllForRun: stopOwner ? owner.runId : followUp.runId,
+        }).pipe(Effect.forkScoped);
+        yield* Deferred.await(firstStop);
+        if (ownerEnded) {
+          yield* h.claude.emitAndWait(
+            F.taskNotification({
+              taskId: "outer",
+              toolUseId: "toolu-outer",
+              status: stopOwner ? "stopped" : "completed",
+              summary: "Ended",
+            }),
+          );
+        }
+        yield* h.claude.emitAll([
+          F.assistantToolUse(
+            {
+              id: "toolu-nested",
+              name: "Agent",
+              input: { description: "Nested check", prompt: "Check" },
+            },
+            { parentToolUseId: "toolu-outer" },
+          ),
+          subagentStarted({
+            taskId: "nested",
+            toolUseId: "toolu-nested",
+            spawnDepth: 2,
+          }),
+        ]);
+        const nested = yield* h.harness.awaitEventOf(
+          "subagent.updated",
+          (e) => e.subagent.nativeTaskRef?.nativeId === "nested",
+        );
+        // Only a run that still listens can record the launch; its owner's run still stops it.
+        assert.equal(nested.subagent.runId, ownerEnded ? followUp.runId : owner.runId);
+        assert.equal(nested.subagent.stopRunId, ownerEnded ? owner.runId : undefined);
+        yield* TestClock.adjust(0);
+        assert.sameMembers(
+          [...h.claude.stoppedTaskIds()],
+          stopOwner ? [target, "nested"] : [target],
+        );
+        for (const taskId of h.claude.stoppedTaskIds()) {
+          yield* h.claude.emitAndWait(
+            F.taskNotification({
+              taskId,
+              toolUseId: `toolu-${taskId}`,
+              status: "stopped",
+              summary: "Stopped",
+            }),
+          );
+        }
+        yield* Fiber.join(stopping);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each(["recovers", "never stops"] as const)(
+    "retries a helper launched after Stop all settled, and shows when it %s",
+    (outcome) =>
+      Effect.gen(function* () {
+        let lateStops = 0;
+        const h = yield* makeClaudeHarness({
+          query: {
+            onStopTask: (id) =>
+              id === "late" && (++lateStops === 1 || outcome === "never stops")
+                ? Effect.fail(
+                    new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+                      method: "stopTask",
+                      cause: new Error("Stop rejected"),
+                    }),
+                  )
+                : Effect.void,
+          },
+        });
+        const stopped = (taskId: string) =>
+          h.claude.emitAndWait(
+            F.taskNotification({
+              taskId,
+              toolUseId: `toolu-${taskId}`,
+              status: "stopped",
+              summary: "Stopped",
+            }),
+          );
+        const notices = () =>
+          h.harness
+            .eventsOf("turn_item.updated")
+            .flatMap((e) => (e.turnItem.type === "system_notice" ? [e.turnItem.message] : []));
+        const turn = yield* h.startTurn("Start agents.");
+        yield* h.claude.emitAndWait(subagentStarted({ taskId: "first", toolUseId: "toolu-first" }));
+        const stopping = yield* h.runtime.stopSubagent!({
+          providerThread: h.providerThread,
+          nativeTaskId: "first",
+          stopAllForRun: turn.runId,
+        }).pipe(Effect.forkScoped);
+        yield* TestClock.adjust(0);
+        yield* stopped("first");
+        yield* Fiber.join(stopping);
+
+        yield* h.claude.emitAndWait(subagentStarted({ taskId: "late", toolUseId: "toolu-late" }));
+        yield* TestClock.adjust("1 second");
+        assert.equal(lateStops, 2);
+        if (outcome === "recovers") yield* stopped("late");
+        yield* TestClock.adjust("1 minute");
+        if (outcome === "recovers") {
+          assert.equal(lateStops, 2);
+          assert.isEmpty(notices());
+          return;
+        }
+        yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "system_notice" && e.turnItem.message.includes("Stop all"),
+        );
+        assert.equal(lateStops, 3);
+        assert.lengthOf(notices(), 1);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each(["later run", "stopped run"] as const)(
+    "a retried stop spares new work the helper got from a %s",
+    (sender) =>
+      Effect.gen(function* () {
+        let lateStops = 0;
+        const h = yield* makeClaudeHarness({
+          query: {
+            onStopTask: (id) =>
+              id === "late" && ++lateStops === 1
+                ? Effect.fail(
+                    new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+                      method: "stopTask",
+                      cause: new Error("Stop rejected"),
+                    }),
+                  )
+                : Effect.void,
+          },
+        });
+        const turn = yield* h.startTurn("Start agents.");
+        // No helper runs yet, so this settles at once and leaves the run marked.
+        yield* h.runtime.stopSubagent!({
+          providerThread: h.providerThread,
+          nativeTaskId: "none",
+          stopAllForRun: turn.runId,
+        });
+        yield* h.claude.emitAndWait(subagentStarted({ taskId: "late", toolUseId: "toolu-late" }));
+        yield* TestClock.adjust(0);
+        assert.equal(lateStops, 1);
+        if (sender === "later run") {
+          yield* h.finishTurn();
+          yield* h.startTurn("Give it more work.", { providerTurnOrdinal: 2 });
+        }
+        yield* h.claude.emitAndWait(
+          subagentStarted({ taskId: "late", toolUseId: "toolu-message", prompt: "New work" }),
+        );
+        yield* TestClock.adjust(0);
+        // Work sent by the stopped run gets a stop of its own.
+        assert.equal(lateStops, sender === "later run" ? 1 : 2);
+        if (sender === "stopped run") {
+          yield* h.claude.emitAndWait(
+            F.taskNotification({
+              taskId: "late",
+              toolUseId: "toolu-message",
+              status: "stopped",
+              summary: "Stopped",
+            }),
+          );
+        }
+        yield* TestClock.adjust("1 minute");
+        assert.equal(lateStops, sender === "later run" ? 1 : 2);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("bounds late stops with the initial batch and reports their failures", () =>
+    Effect.gen(function* () {
+      const saturated = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      let entered = 0;
+      const h = yield* makeClaudeHarness({
+        query: {
+          onStopTask: (id) =>
+            Effect.gen(function* () {
+              if (++entered === 32) yield* Deferred.succeed(saturated, undefined);
+              yield* Deferred.await(release);
+              if (id === "late")
+                return yield* new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+                  method: "stopTask",
+                  cause: new Error("Stop rejected"),
+                });
+            }),
+        },
+      });
+      const turn = yield* h.startTurn("Start agents.");
+      const agents = Array.from({ length: 32 }, (_, i) => `agent-${i}`);
+      for (const taskId of agents) {
+        yield* h.claude.emitAndWait(subagentStarted({ taskId, toolUseId: `toolu-${taskId}` }));
+      }
+      const stopping = yield* h.runtime.stopSubagent!({
+        providerThread: h.providerThread,
+        nativeTaskId: agents[0]!,
+        stopAllForRun: turn.runId,
+      }).pipe(Effect.exit, Effect.forkScoped);
+      yield* Deferred.await(saturated);
+      yield* h.claude.emitAndWait(subagentStarted({ taskId: "late", toolUseId: "toolu-late" }));
+      yield* TestClock.adjust(0);
+      assert.equal(entered, 32);
+      yield* Deferred.succeed(release, undefined);
+      for (const taskId of agents) {
+        yield* h.claude.emitAndWait(
+          F.taskNotification({
+            taskId,
+            toolUseId: `toolu-${taskId}`,
+            status: "stopped",
+            summary: "Stopped",
+          }),
+        );
+      }
+      assert.isTrue(Exit.isFailure(yield* Fiber.join(stopping)));
+      assert.equal(entered, 33);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("a rejected native interrupt leaves the reply and its wakes live", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness({
+        query: {
+          onInterrupt: () =>
+            Effect.fail(
+              new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+                method: "interrupt",
+                cause: new Error("Stop rejected"),
+              }),
+            ),
+        },
+      });
+      yield* h.startTurn("Start agent.");
+      yield* h.claude.emitAndWait(subagentStarted({ taskId: "agent", toolUseId: "toolu-agent" }));
+      const stopped = yield* h.runtime
+        .interruptTurn({
+          providerThread: h.providerThread,
+          providerTurnId: h.lastProviderTurn().id,
+          requestRuntimeRestart: true,
+        })
+        .pipe(Effect.exit);
+      assert.isTrue(Exit.isFailure(stopped));
+      yield* h.finishTurn("Agent is working.");
+      assert.equal((yield* h.awaitTerminal(1)).status, "completed");
+      yield* h.claude.emitAndWait(
+        F.taskNotification({ taskId: "agent", toolUseId: "toolu-agent" }),
+      );
+      assert.lengthOf(h.continuationRequests, 1);
+      assert.equal(h.claude.closeCount(), 0);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "a rejected interrupt still closes the process once its turn ended as interrupted",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness({
+          query: {
+            onInterrupt: (ctrl) =>
+              ctrl
+                .emitAndWait(
+                  F.result({
+                    result: "",
+                    subtype: "error_during_execution",
+                    errors: ["Error: Request was aborted."],
+                    terminalReason: "aborted_tools",
+                  }),
+                )
+                .pipe(
+                  Effect.andThen(
+                    Effect.fail(
+                      new ClaudeAdapter.ClaudeAgentSdkQueryRunnerError({
+                        method: "interrupt",
+                        cause: new Error("Stop rejected"),
+                      }),
+                    ),
+                  ),
+                ),
+          },
+        });
+        yield* h.startTurn("Start agent.");
+        yield* h.claude.emitAndWait(subagentStarted({ taskId: "agent", toolUseId: "toolu-agent" }));
+        yield* h.runtime.interruptTurn({
+          providerThread: h.providerThread,
+          providerTurnId: h.lastProviderTurn().id,
+          requestRuntimeRestart: true,
+        });
+        assert.equal((yield* h.awaitTerminal(1)).status, "interrupted");
+        assert.equal(h.claude.closeCount(), 1);
+        yield* h.harness.awaitEventOf(
+          "subagent.updated",
+          (e) =>
+            e.subagent.nativeTaskRef?.nativeId === "agent" && e.subagent.status === "cancelled",
+        );
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "an interrupted active reply loses its buffered helper wakes when the SDK exits before the abort result",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness({
+          query: { onInterrupt: (ctrl) => ctrl.endStream },
+        });
+        yield* h.startTurn("Start agent.");
+        yield* h.claude.emitAndWait(subagentStarted({ taskId: "agent", toolUseId: "toolu-agent" }));
+        yield* h.finishTurn("Agent is working.");
+        yield* h.claude.emitAndWait(
+          F.taskNotification({ taskId: "agent", toolUseId: "toolu-agent" }),
+        );
+        yield* h.awaitContinuation(1);
+        assert.isTrue(h.publishedRoster().some((t) => t.endedSubagent));
+        const reply = yield* h.startTurn("Intervening reply.");
+        const { providerTurn } = yield* h.harness.awaitEventOf(
+          "provider_turn.updated",
+          (e) => e.providerTurn.runAttemptId === reply.attemptId,
+        );
+        yield* h.runtime.interruptTurn({
+          providerThread: h.lastProviderThread(),
+          providerTurnId: providerTurn.id,
+          requestRuntimeRestart: true,
+        });
+        assert.equal((yield* h.awaitTerminal(2)).status, "interrupted");
+        assert.deepEqual(h.publishedRoster(), []);
+        assert.lengthOf(h.continuationRequests, 1);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("a retry-budget stop keeps a finished helper's wake when the SDK exits first", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness({ query: { onInterrupt: (ctrl) => ctrl.endStream } });
+      yield* h.startTurn("Start agent.");
+      yield* h.claude.emitAndWait(subagentStarted({ taskId: "agent", toolUseId: "toolu-agent" }));
+      yield* h.finishTurn("Agent is working.");
+      yield* h.claude.emitAndWait(
+        F.taskNotification({ taskId: "agent", toolUseId: "toolu-agent" }),
+      );
+      yield* h.awaitContinuation(1);
+      yield* h.startTurn("Intervening reply.", { providerTurnOrdinal: 2 });
+      yield* h.claude.emitAndWait(
+        F.apiRetry({ attempt: 1, errorStatus: 503, error: "server_error" }),
+      );
+      yield* TestClock.adjust("10 minutes");
+      assert.equal((yield* h.awaitTerminal(2)).status, "failed");
+      assert.isTrue(h.publishedRoster().some((task) => task.endedSubagent));
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "a helper finishing between the abort result and process exit cannot wake an interrupted reply",
+    () =>
+      Effect.gen(function* () {
+        const report = (taskId: string) =>
+          F.taskNotification({
+            taskId,
+            toolUseId: `toolu-${taskId}`,
+            summary: "Done",
+          });
+        const h = yield* makeClaudeHarness({
+          query: {
+            onInterrupt: (ctrl) =>
+              ctrl
+                .emitAndWait(
+                  F.result({
+                    result: "",
+                    subtype: "error_during_execution",
+                    errors: ["Error: Request was aborted."],
+                    terminalReason: "aborted_tools",
+                  }),
+                )
+                .pipe(Effect.andThen(ctrl.emitAndWait(report("late")))),
+          },
+        });
+        yield* h.startTurn("Start agents.");
+        for (const taskId of ["first", "late"]) {
+          yield* h.claude.emitAndWait(subagentStarted({ taskId, toolUseId: `toolu-${taskId}` }));
+        }
+        yield* h.finishTurn("Agents are working.");
+        yield* h.claude.emitAndWait(report("first"));
+        yield* h.awaitContinuation(1);
+        yield* h.claude.emitAndWait(F.assistantText("Checking reports."));
+        const wake = yield* h.startWakeTurn("Agent finished.", { providerTurnOrdinal: 2 });
+        const { providerTurn } = yield* h.harness.awaitEventOf(
+          "provider_turn.updated",
+          (e) => e.providerTurn.runAttemptId === wake.attemptId,
+        );
+        yield* h.runtime.interruptTurn({
+          providerThread: h.lastProviderThread(),
+          providerTurnId: providerTurn.id,
+          requestRuntimeRestart: true,
+        });
+        assert.equal((yield* h.awaitTerminal(2)).status, "interrupted");
+        yield* TestClock.adjust(0);
+        assert.deepEqual(h.publishedRoster(), []);
+        assert.lengthOf(h.continuationRequests, 1);
+        assert.equal(
+          h.harness
+            .eventsOf("subagent.updated")
+            .findLast((e) => e.subagent.nativeTaskRef?.nativeId === "late")?.subagent.status,
+          "completed",
+        );
+        // A wake run queued before the stop finds nothing left to replay.
+        yield* h.startWakeTurn("Agent finished.", { providerTurnOrdinal: 3 });
+        assert.equal((yield* h.awaitTerminal(3)).status, "completed");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -12700,6 +13535,22 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         ),
       );
       assert.deepEqual(h.claude.stoppedTaskIds(), [WORKFLOW_TASK_ID]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("a workflow the user stopped after the turn opens no follow-up run", () =>
+    Effect.gen(function* () {
+      const h = yield* makeWorkflowHarness();
+      yield* h.startTurn("Run the workflow.");
+      yield* launchWorkflow(h);
+      yield* h.finishTurn("Started.");
+      yield* h.runtime.stopTask!({ providerThread: h.providerThread, taskId: WORKFLOW_TASK_ID });
+      yield* h.claude.emitAndWait(workflowNotification("stopped"));
+
+      assert.equal(wfCoordinatorEvents(h).at(-1)?.subagent.status, "cancelled");
+      assert.equal(wfMemberEvents(h, 2).at(-1)?.subagent.status, "cancelled");
+      assert.lengthOf(h.continuationRequests, 0);
+      assert.isFalse(yield* h.hasPendingBackgroundWork);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

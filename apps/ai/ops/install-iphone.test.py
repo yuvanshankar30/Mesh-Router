@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Runs install-iphone.sh from start to end with stand-ins for Xcode, the iPhone, the Watch, Apple
+and the site. Needs no phone, Apple ID, network or packages: python3 apps/ai/ops/install-iphone.test.py"""
+import json, os, pathlib, plistlib, shutil, subprocess, sys, tempfile, unittest
+
+OPS = pathlib.Path(__file__).resolve().parent
+APP, SITE, TEAM = "com.yourname.meshrouter", "https://meshrouter.test", "TEAM000001"
+PHONE, WATCH = "PHONE-UDID", "WATCH-UDID"
+
+# One program plays every tool. It reads the scene from a file and notes each call.
+TOOL = r'''#!/usr/bin/env python3
+import json, os, pathlib, plistlib, sys
+home = pathlib.Path(os.environ["HOME"])
+scene = json.loads((home / "scene.json").read_text())
+name, args = pathlib.Path(sys.argv[0]).name, sys.argv[1:]
+with open(home / "calls.txt", "a") as calls: calls.write(" ".join([name] + args) + "\n")
+def value(flag): return args[args.index(flag) + 1]
+def fail(text): sys.stderr.write(text + "\n"); sys.exit(1)
+
+if name == "caffeinate":
+    os.execvp(args[1], args[1:])
+elif name == "xcodebuild":
+    if "-version" in args: print("Xcode %s\nBuild version 1" % scene["xcode"])
+    elif "-showsdks" in args: print("iOS 27 -sdk iphoneos27.3\nwatchOS 27 -sdk watchos27.3")
+    elif value("-scheme") == "MeshRouterWatch":
+        if scene["watch_build"]: fail(scene["watch_build"])
+    elif scene["build"]: fail(scene["build"])
+    else:
+        env = os.environ
+        app_id, group = env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"]
+        app = pathlib.Path(value("-derivedDataPath")) / "Build/Products/Release-iphoneos/MeshRouter.app"
+        common = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "NSMicrophoneUsageDescription": "x"}
+        def part(path, info, rights, devices):
+            path.mkdir(parents=True)
+            (path / "Info.plist").write_bytes(plistlib.dumps({**common, **info}))
+            (path / "rights").write_bytes(plistlib.dumps(rights))
+            import datetime
+            (path / "embedded.mobileprovision").write_bytes(plistlib.dumps(
+                {"ExpirationDate": datetime.datetime(2030, 1, 8), "ProvisionedDevices": devices}))
+        shared = {"com.apple.security.application-groups": [group], "keychain-access-groups": ["T." + group]}
+        known = ["PHONE-UDID"] + ([] if scene["watch_build"] else ["WATCH-UDID"])
+        part(app, {"CFBundleIdentifier": app_id, "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "NSCameraUsageDescription": "x",
+                   "UIBackgroundModes": ["audio"], "MinimumOSVersion": "18.0"}, {**shared, **scene["rights"]}, known)
+        part(app / "PlugIns/MeshRouterKeyboard.appex", {"CFBundleIdentifier": app_id + ".keyboard", "NSExtension": {
+            "NSExtensionPointIdentifier": "com.apple.keyboard-service",
+            "NSExtensionAttributes": {"RequestsOpenAccess": scene["full_access"]}}}, shared, known)
+        part(app / "Watch/MeshRouterWatch.app", {"CFBundleIdentifier": app_id + ".watchkitapp", "MinimumOSVersion": "10.0",
+            "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "WKCompanionAppBundleIdentifier": app_id}, {}, known)
+        (app / "main.jsbundle").write_bytes(b"x" * 1_000_001)
+elif name == "xcrun":
+    if args[1:3] == ["list", "devices"]:
+        pathlib.Path(value("--json-output")).write_text(json.dumps({"result": {"devices": scene["devices"]}}))
+    elif "lockState" in args:
+        pathlib.Path(value("--json-output")).write_text(json.dumps({"result": {"passcodeRequired": scene["locked"]}}))
+    elif "install" in args and value("--device") == "PHONE-UDID" and scene["install"]: fail(scene["install"])
+    elif "launch" in args and scene["launch"]: fail(scene["launch"])
+elif name == "defaults": sys.stdout.buffer.write(plistlib.dumps(scene["xcode_settings"]))
+elif name == "security": sys.stdout.buffer.write(pathlib.Path(args[-1]).read_bytes())
+elif name == "codesign": sys.stdout.buffer.write((pathlib.Path(args[-1]) / "rights").read_bytes())
+elif name == "df": print("Filesystem x\ndisk 900 1 %s 1%%" % scene["free"])
+elif name == "ioreg": print(scene["usb"])
+elif name == "curl":
+    pathlib.Path(value("-o")).write_text(scene["site"][1]); print(scene["site"][0], end="")
+'''
+TOOLS = "caffeinate xcodebuild xcrun defaults security codesign df ioreg curl pod node".split()
+
+
+def device(kind, udid, **changes):
+    has = {"pairing": "paired", "state": "disconnected", "developer": "enabled", "version": "27.3",
+           "fidelity": "physical", **changes}
+    return {"identifier": "ID", "properties": {
+        "hardware": {"productFamily": kind, "udid": udid, "fidelity": has["fidelity"]},
+        "connection": {"pairingState": has["pairing"], "state": has["state"]},
+        "software": {"osVersionNumber": {"stringValue": has["version"]}},
+        "state": {"developerModeStatus": has["developer"]}}}
+
+
+def teams(*ids):
+    return {"IDEProvisioningTeamByIdentifier": {"account": [
+        {"teamID": i, "teamName": "Personal", "isFreeProvisioningTeam": True} for i in ids]}}
+
+
+class Install(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = pathlib.Path(folder.name).resolve()
+        self.home, ai = root / "home", root / "repo/apps/ai"
+        tools = self.home / ".nvm/versions/node/v26.15.1/bin"
+        expo = ai / "meshrouter/apps/mobile/node_modules/.bin/expo"
+        for path in (tools, expo.parent, ai / "ops"): path.mkdir(parents=True)
+        for path in [tools / name for name in TOOLS] + [expo]:
+            path.write_text(TOOL)
+            path.chmod(0o755)
+        for name in ("install-iphone.sh", "check-gate.sh"): shutil.copy(OPS / name, ai / "ops")
+        self.script = ai / "ops/install-iphone.sh"
+        self.saved = self.home / "Library/Application Support/MeshRouter/iphone-install.txt"
+        self.scene = {"xcode": "27.3", "free": 90, "usb": "", "site": [403, '{"error":"refused"}'], "locked": False,
+                      "devices": [device("iPhone", "SIMULATED", fidelity="simulated"), device("iPhone", PHONE),
+                                  device("appleWatch", WATCH)],
+                      "xcode_settings": teams(TEAM), "watch_build": "", "build": "", "install": "", "launch": "",
+                      "rights": {}, "full_access": True}
+
+    def run_it(self, *args, env=None, **scene):
+        (self.home / "scene.json").write_text(json.dumps({**self.scene, **scene}))
+        (self.home / "calls.txt").write_text("")
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE} if env is None else env
+        done = subprocess.run(["/bin/bash", self.script, *args], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, env={"HOME": str(self.home), "PATH": os.environ["PATH"], **settings})
+        self.calls = (self.home / "calls.txt").read_text()
+        return done.returncode, done.stdout + done.stderr
+
+    def stops(self, says, *args, **scene):
+        code, out = self.run_it(*args, **scene)
+        self.assertEqual(code, 1, out)
+        self.assertIn(says, out)
+        return out
+
+    def test_installs_on_the_iphone_and_watch_and_remembers(self):
+        code, out = self.run_it()
+        self.assertEqual(code, 0, out)
+        for text in ("Installed on the iPhone.", "It opens until", "Installed on the Watch.", "Allow Full Access"):
+            self.assertIn(text, out)
+        self.assertEqual(self.saved.read_text(), f"site={SITE}\napp={APP}\nteam={TEAM}\n")
+        builds = [line for line in self.calls.splitlines() if line.startswith("xcodebuild -workspace")]
+        self.assertEqual([("MeshRouterWatch" in b, f"id={PHONE}" in b) for b in builds], [(True, False), (False, True)])
+        self.assertIn(f"process launch --device {PHONE} {APP}", self.calls)
+        # Seven days later: the same, without the settings.
+        code, out = self.run_it(env={})
+        self.assertEqual(code, 0, out)
+
+    def test_check_builds_nothing(self):
+        code, out = self.run_it("check")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("-workspace", self.calls)
+        self.assertFalse(self.saved.exists())
+
+    def test_says_what_is_missing(self):
+        phone = lambda **changes: [device("iPhone", PHONE, **changes)]
+        for says, scene in [
+            ("Xcode 26 or later", {"xcode": "16.4"}),
+            ("Disk space: 3 GB free", {"free": 3}),
+            ("Apple ID in Xcode", {"xcode_settings": {}}),
+            ("no team yet", {"xcode_settings": {"DVTDeveloperAccountManagerAppleIDLists": {"x": ["one"]}}}),
+            ("Several teams", {"xcode_settings": teams(TEAM, "TEAM000002")}),
+            ("Update your website first", {"site": [401, "{}"]}),
+            ("connect it with a cable", {"devices": []}),
+            ("doesn't trust this Mac", {"devices": [], "usb": "+-o iPhone@1"}),
+            ("tap Trust and type", {"devices": phone(pairing="unpaired")}),
+            ("out of reach", {"devices": phone(state="unavailable")}),
+            ("Developer Mode on the iPhone", {"devices": phone(developer="disabled")}),
+            ("too old", {"devices": phone(version="17.6")}),
+            ("Several iPhones", {"devices": phone() + [device("iPhone", "OTHER")]}),
+            ("The iPhone is locked", {"locked": True}),
+        ]:
+            with self.subTest(says):
+                self.stops(says, **scene)
+                self.assertNotIn("-workspace", self.calls)
+
+    def test_settings(self):
+        self.stops("placeholder", env={"MESHROUTER_APP_ID": "com.example.meshrouter", "MESHROUTER_GATE_URL": SITE})
+        self.stops("https://host", env={"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": "http://meshrouter.test"})
+        self.stops("MESHROUTER_APP_ID", env={})
+
+    def test_keeps_the_app_id_and_team_of_the_first_install(self):
+        self.saved.parent.mkdir(parents=True)
+        self.saved.write_text(f"site={SITE}\napp={APP}\nteam={TEAM}\n")
+        self.stops("second, empty app", env={"MESHROUTER_APP_ID": "com.yourname.other"})
+        self.stops("no longer signed in to the Apple ID", xcode_settings=teams("TEAM000002"))
+        code, out = self.run_it(xcode_settings=teams(TEAM, "TEAM000002"))
+        self.assertEqual(code, 0, out)
+
+    def test_without_a_watch_the_iphone_still_gets_the_app(self):
+        code, out = self.run_it(devices=[device("iPhone", PHONE)])
+        self.assertEqual(code, 0, out)
+        self.assertIn("No Watch found", out)
+        self.assertIn("open the Watch app on the iPhone", out)
+
+    def test_a_watch_apple_does_not_know(self):
+        code, out = self.run_it(watch_build="error: Unable to find a destination")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Apple has not been told about your Watch", out)
+        self.assertNotIn("Installed on the Watch", out)
+
+    def test_build_problems_in_plain_words(self):
+        for xcode, says in [
+            ('error: No Account for Team "X".', "Xcode has to sign in again"),
+            ('error: "x" cannot be registered to your development team because it is not available.', "another Apple ID"),
+            ("error: Your maximum App ID limit has been reached", "This app needs 3"),
+            ("error: something new", "something new"),
+        ]:
+            with self.subTest(says):
+                out = self.stops(says, build=xcode)
+                self.assertNotIn("devicectl device install", self.calls)
+                self.assertFalse(self.saved.exists(), out)
+        # A Watch problem before it is not the reason.
+        out = self.stops("something new", build="error: something new", watch_build="error: No Account for Team")
+        self.assertNotIn("sign in again", out)
+
+    def test_never_installs_a_wrong_app(self):
+        self.stops("aps-environment", rights={"aps-environment": "development"})
+        self.assertNotIn("devicectl device install", self.calls)
+        self.stops("Full Access", full_access=False)
+        self.assertNotIn("devicectl device install", self.calls)
+
+    def test_install_and_open_problems(self):
+        out = self.stops("already has 3 apps", install="reached the maximum number of installed apps using a free developer profile")
+        self.assertNotIn("Installed on", out)
+        code, out = self.run_it(launch="invalid code signature")
+        self.assertEqual(code, 0, out)
+        self.assertIn("VPN & Device Management", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

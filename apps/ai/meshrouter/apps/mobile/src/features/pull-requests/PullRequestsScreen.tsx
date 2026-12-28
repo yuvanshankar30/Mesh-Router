@@ -23,6 +23,8 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import { isGateApp } from "../../gate/isGateApp";
+import { useNoComputersText } from "../../gate/UnseenComputers";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjects } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
@@ -105,6 +107,7 @@ export function PullRequestsScreen(
 ) {
   const navigation = useNavigation();
   const gt = useGT();
+  const noComputers = useNoComputersText();
   const primaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabControls()!;
   const tab = useWorkspaceTabsSelector((state) => state.tabs.pullRequests)!;
@@ -452,7 +455,9 @@ export function PullRequestsScreen(
                     ? gt`Reconnect to load pull requests that aren't saved on this device.`
                     : targets.length
                       ? gt`Pull requests from the selected environments' projects appear here.`
-                      : gt`Add an environment in Settings to browse its pull requests.`)
+                      : isGateApp
+                        ? noComputers
+                        : gt`Add an environment in Settings to browse its pull requests.`)
                 }
                 variant="plain"
               />

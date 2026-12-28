@@ -1,14 +1,24 @@
 // The production Worker plus the few levers the tests need. Never deployed.
-import type { Env } from "../src/config.ts";
+import { type Env, LIMITS } from "../src/config.ts";
 import handler, { Gate as Production } from "../src/index.ts";
+
+// Waiting out the real limits would take most of a minute.
+Object.assign(LIMITS, { connectMs: 2000, previewConnectMs: 8000, readMs: 2000, watchListMs: 2000 });
 
 export class Gate extends Production {
   async age(ms: number) {
     this.ctx.storage.sql.exec("UPDATE sessions SET created = created - ?, seen = seen - ?", ms, ms);
+    this.ctx.storage.sql.exec("UPDATE devices SET removed = removed - ?", ms);
     await this.ctx.storage.setAlarm(Date.now() + 2500);
   }
   ageCodes(ms: number) {
     this.ctx.storage.sql.exec("UPDATE one_time_codes SET created = created - ?", ms);
+  }
+  ageConnects(ms: number) {
+    this.ctx.storage.sql.exec("UPDATE connects SET created = created - ?", ms);
+  }
+  renameConnects(email: string) {
+    this.ctx.storage.sql.exec("UPDATE connects SET email = ?", email);
   }
   async rearm() {
     await this.arm();
@@ -31,6 +41,8 @@ export default {
     if (url.pathname === "/__test/reset") await stub.reset();
     if (url.pathname === "/__test/age") await stub.age(Number(value));
     if (url.pathname === "/__test/age-codes") await stub.ageCodes(Number(value));
+    if (url.pathname === "/__test/age-connects") await stub.ageConnects(Number(value));
+    if (url.pathname === "/__test/rename-connects") await stub.renameConnects(value);
     if (url.pathname === "/__test/rearm") await stub.rearm();
     if (url.pathname === "/__test/rename") await stub.rename(value);
     return new Response("ok");

@@ -4,6 +4,8 @@ import { commands, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, fakeTimers, render } from "../../../test/render";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./menu";
+import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "./preview-card";
 import { SharedTooltipProvider, SharedTooltipTrigger } from "./shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "./tooltip";
 
@@ -305,4 +307,63 @@ it("describes a focused trigger with its tooltip, next to the trigger's own desc
 
   await userEvent.keyboard("{Tab}");
   await expect.element(trigger).toHaveAccessibleDescription("Own hint.");
+});
+
+it("keeps the page's tooltips and hover cards closed under an open menu", async () => {
+  await using screen = await render(
+    <SharedTooltipProvider>
+      <div className="flex flex-col items-start gap-10 p-20">
+        <Tooltip>
+          <TooltipTrigger delay={0}>Single</TooltipTrigger>
+          <TooltipPopup>Single tip</TooltipPopup>
+        </Tooltip>
+        <SharedTooltipTrigger label="Shared tip" render={<button type="button" />}>
+          Shared
+        </SharedTooltipTrigger>
+        <PreviewCard>
+          <PreviewCardTrigger delay={0} render={<button type="button" />}>
+            Card
+          </PreviewCardTrigger>
+          <PreviewCardPopup>Card details</PreviewCardPopup>
+        </PreviewCard>
+      </div>
+      <Menu modal={false}>
+        <MenuTrigger className="fixed right-4 bottom-4">Open menu</MenuTrigger>
+        <MenuPopup>
+          <MenuItem>
+            <Tooltip>
+              <TooltipTrigger delay={0} render={<span />}>
+                Inside
+              </TooltipTrigger>
+              <TooltipPopup>Inside tip</TooltipPopup>
+            </Tooltip>
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    </SharedTooltipProvider>,
+  );
+  const tips = [
+    ["Single", "Single tip"],
+    ["Shared", "Shared tip"],
+    ["Card", "Card details"],
+  ] as const;
+  const menu = screen.getByText("Open menu").element() as HTMLElement;
+
+  for (const [trigger, tip] of tips) {
+    await userEvent.hover(screen.getByText(trigger, { exact: true }));
+    await expect.element(page.getByText(tip)).toBeVisible();
+    // Opened without the pointer, which stays on the trigger.
+    await act(() => menu.click());
+    await expect.element(page.getByRole("menuitem")).toBeVisible();
+    await expect.element(page.getByText(tip)).not.toBeInTheDocument();
+
+    await userEvent.hover(screen.getByText(trigger, { exact: true }));
+    // A tooltip that belongs to the menu still opens, and by then the page's had its chance.
+    await userEvent.hover(page.getByText("Inside", { exact: true }));
+    await expect.element(page.getByText("Inside tip")).toBeVisible();
+    await expect.element(page.getByText(tip)).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("menuitem")).not.toBeInTheDocument();
+    await commands.resetPointer();
+  }
 });

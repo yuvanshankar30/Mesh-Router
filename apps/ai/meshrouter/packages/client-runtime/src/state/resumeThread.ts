@@ -21,6 +21,7 @@ export async function resumeThread<E>(input: {
     readonly id: ThreadId;
     readonly runtimeMode: RuntimeMode;
     readonly interactionMode: ProviderInteractionMode;
+    readonly sessionType?: string | null;
   };
   readonly resumableRunId: RunId | null;
   readonly queueHeld: boolean;
@@ -46,7 +47,8 @@ export async function resumeThread<E>(input: {
       });
       if (saved._tag === "Failure") return saved;
     }
-    if (interactionMode !== thread.interactionMode) {
+    // The Plan session type keeps its own mode.
+    if (interactionMode !== thread.interactionMode && thread.sessionType !== "plan") {
       const saved = await input.setInteractionMode({
         environmentId,
         input: { threadId: thread.id, interactionMode, createdAt },

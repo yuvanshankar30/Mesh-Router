@@ -14,8 +14,6 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeEvents from "node:events";
 import * as NodeHttp from "node:http";
 
-import { npmReleaseDatabaseMigration } from "@t3tools/shared/cliRelease";
-
 import { buildNpmLauncher } from "./build-npm-launcher.ts";
 
 const VERSION = "1.2.3";
@@ -52,7 +50,7 @@ const serveFakeRelease = Effect.fn("test.serveFakeRelease")(function* (
   root: string,
   executable = `#!/bin/sh
 if [ -n "$T3CODE_TEST_CALLS" ]; then echo "$*|$T3CODE_NPM_LAUNCHER_PATH" >> "$T3CODE_TEST_CALLS"; fi
-if [ "$1" = "--version" ]; then echo "${VERSION}"; exit 0; fi
+if [ "$1" = "--version" ]; then echo "MeshRouter v${VERSION}"; exit 0; fi
 echo "stub $* launcher=$T3CODE_NPM_LAUNCHER_PATH"
 exit 7
 `,
@@ -137,7 +135,7 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         assert.deepStrictEqual(manifest.bin, { t3: "./bin/t3.mjs" });
         assert.isUndefined(manifest.dependencies);
         assert.isUndefined(manifest.optionalDependencies);
-        assert.isAbove(npmReleaseDatabaseMigration(manifest) ?? 0, 0);
+        assert.isAbove((manifest.t3code as { databaseMigration: number }).databaseMigration, 0);
 
         const installed = path.join(root, "installed");
         yield* fs.makeDirectory(installed);
@@ -186,14 +184,17 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         assert.equal(release.requests.length, requestsAfterFirst);
         assert.deepStrictEqual(
           (yield* fs.readFileString(env.T3CODE_TEST_CALLS)).trim().split("\n"),
-          ["--version|", `serve a b|${launcher}`, `--version|${launcher}`],
+          ["--version|", `serve a b|${launcher}`, "--version|", `--version|${launcher}`],
         );
 
         yield* fs.writeFileString(path.join(versionDir, "t3"), "#!/t3-test-missing-loader\n");
         for (const _attempt of [1, 2]) {
-          const cached = yield* run(process.execPath, [launcher, "serve"], { cwd: root, env });
+          const cached = yield* run(process.execPath, [launcher, "serve"], {
+            cwd: root,
+            env: { ...env, T3CODE_RELEASE_BASE_URL: "" },
+          });
           assert.equal(cached.exitCode, 1, cached.stderr);
-          assert.include(cached.stderr, "could not run");
+          assert.include(cached.stderr, "MeshRouter has no downloads yet");
           assert.equal(release.requests.length, requestsAfterFirst);
           assert.equal(
             yield* fs.readFileString(path.join(versionDir, ".install-complete")),
@@ -204,7 +205,7 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         const ipcServer = path.join(home, "runtime/versions", VERSION, "t3");
         yield* fs.writeFileString(
           ipcServer,
-          `#!${process.execPath}\nprocess.on("SIGTERM", () => process.exit(23));\nprocess.on("message", (m) => process.send({ reply: m }));\nprocess.send({ args: process.argv.slice(2) });\n`,
+          `#!${process.execPath}\nif (process.argv[2] === "--version") { console.log("MeshRouter v${VERSION}"); process.exit(0); }\nprocess.on("SIGTERM", () => process.exit(23));\nprocess.on("message", (m) => process.send({ reply: m }));\nprocess.send({ args: process.argv.slice(2) });\n`,
         );
         const legacy = NodeChildProcess.fork(
           path.join(packageDir, "dist/bin.mjs"),
@@ -243,7 +244,10 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         yield* fs.makeDirectory(staleDir, { recursive: true });
         yield* fs.writeFileString(path.join(staleDir, "t3"), "");
         yield* fs.makeDirectory(peerDir);
-        yield* fs.writeFileString(path.join(peerDir, "t3"), '#!/bin/sh\necho "peer $*"\nexit 7\n');
+        yield* fs.writeFileString(
+          path.join(peerDir, "t3"),
+          `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "MeshRouter v${VERSION}"; exit 0; fi\necho "peer $*"\nexit 7\n`,
+        );
         yield* fs.chmod(path.join(peerDir, "t3"), 0o755);
         yield* fs.writeFileString(path.join(peerDir, ".install-complete"), `${VERSION}\n`);
         yield* fs.writeFileString(path.join(peerDir, "sidecar"), "peer sidecar");
@@ -301,15 +305,14 @@ fs.readFileSync = (file, ...rest) => {
 };
 `,
         );
-        const recovered = yield* run(
-          process.execPath,
-          ["--import", peerHook, launcher, "--version"],
-          { cwd: root, env: { ...env, T3CODE_HOME: staleHome } },
-        );
+        const recovered = yield* run(process.execPath, ["--import", peerHook, launcher, "serve"], {
+          cwd: root,
+          env: { ...env, T3CODE_HOME: staleHome },
+        });
         const checks = (yield* fs.readFileString(peerChecks)).trim().split("\n");
         assert.isAtLeast(checks.length, 2);
-        assert.deepStrictEqual([...new Set(checks)], ["7|peer --version|peer sidecar"]);
-        assert.equal(recovered.stdout.trim(), "peer --version", recovered.stderr);
+        assert.deepStrictEqual([...new Set(checks)], [`0|MeshRouter v${VERSION}|peer sidecar`]);
+        assert.equal(recovered.stdout.trim(), "peer serve", recovered.stderr);
         assert.equal(recovered.exitCode, 7);
         assert.deepStrictEqual(yield* fs.readDirectory(path.join(staleHome, "runtime/versions")), [
           VERSION,
@@ -336,7 +339,7 @@ fs.readFileSync = (file, ...rest) => {
           cwd: root,
           env: { ...env, T3CODE_HOME: staleOnlyHome },
         });
-        assert.equal(replaced.stdout.trim(), VERSION, replaced.stderr);
+        assert.equal(replaced.stdout.trim(), `MeshRouter v${VERSION}`, replaced.stderr);
         assert.equal(replaced.exitCode, 0);
         assert.deepStrictEqual(
           yield* fs.readDirectory(path.join(staleOnlyHome, "runtime/versions")),
@@ -349,7 +352,7 @@ fs.readFileSync = (file, ...rest) => {
           cwd: root,
           env: { ...env, T3CODE_HOME: staleOnlyHome },
         });
-        assert.equal(repaired.stdout.trim(), VERSION, repaired.stderr);
+        assert.equal(repaired.stdout.trim(), `MeshRouter v${VERSION}`, repaired.stderr);
         assert.equal(repaired.exitCode, 0);
 
         release.corruptChecksum();

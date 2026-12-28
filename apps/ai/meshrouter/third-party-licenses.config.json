@@ -1,6 +1,22 @@
 {
   "customNotices": [
     {
+      "bundles": ["web", "mobile"],
+      "license": "MIT",
+      "name": "LobeHub icons (@lobehub/icons-static-svg path data)",
+      "version": "1.107.0",
+      "sourceUrl": "https://github.com/lobehub/lobe-icons",
+      "generatedNotices": [
+        {
+          "licenseId": "MIT",
+          "copyrights": ["Copyright (c) 2023 LobeHub"],
+          "preamble": [
+            "Provider names and logos belong to their owners and only identify the service."
+          ]
+        }
+      ]
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

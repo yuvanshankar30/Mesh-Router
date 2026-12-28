@@ -1,4 +1,9 @@
 import {
+  ApiProviderCheckError,
+  CheckApiProviderInput,
+  CheckApiProviderResult,
+} from "./apiProvider.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -63,6 +68,7 @@ import {
 } from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
+import { SessionTypesListInput, SessionTypesListResult } from "./sessionType.ts";
 import {
   ProviderAuthCancelInput,
   ProviderAuthCompleteInput,
@@ -550,6 +556,7 @@ export const WS_METHODS = {
   projectsSearchContents: "projects.searchContents",
   projectsSearchEntries: "projects.searchEntries",
   projectsWriteFile: "projects.writeFile",
+  sessionTypesList: "sessionTypes.list",
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
@@ -704,6 +711,7 @@ export const WS_METHODS = {
   serverSetTelemetryTier: "server.setTelemetryTier",
   serverReportClientError: "server.reportClientError",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
+  serverCheckApiProvider: "server.checkApiProvider",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
@@ -1352,6 +1360,12 @@ const WsServerReportClientErrorRpc = Rpc.make(WS_METHODS.serverReportClientError
   error: EnvironmentAuthorizationError,
 });
 
+const WsServerCheckApiProviderRpc = Rpc.make(WS_METHODS.serverCheckApiProvider, {
+  payload: CheckApiProviderInput,
+  success: CheckApiProviderResult,
+  error: Schema.Union([ApiProviderCheckError, EnvironmentAuthorizationError]),
+});
+
 const WsServerListTextGeneratorModelsRpc = Rpc.make(WS_METHODS.serverListTextGeneratorModels, {
   payload: ListTextGeneratorModelsInput,
   success: ListTextGeneratorModelsResult,
@@ -1844,6 +1858,12 @@ const WsProjectsSearchEntriesRpc = Rpc.make(WS_METHODS.projectsSearchEntries, {
   payload: ProjectSearchEntriesInput,
   success: ProjectSearchEntriesResult,
   error: Schema.Union([ProjectSearchEntriesError, EnvironmentAuthorizationError]),
+});
+
+const WsSessionTypesListRpc = Rpc.make(WS_METHODS.sessionTypesList, {
+  payload: SessionTypesListInput,
+  success: SessionTypesListResult,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsProjectsSearchContentsRpc = Rpc.make(WS_METHODS.projectsSearchContents, {
@@ -2891,6 +2911,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerSetTelemetryTierRpc,
   WsServerReportClientErrorRpc,
   WsServerListTextGeneratorModelsRpc,
+  WsServerCheckApiProviderRpc,
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
@@ -2978,6 +2999,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsReadFileRpc,
   WsProjectsSearchContentsRpc,
   WsProjectsSearchEntriesRpc,
+  WsSessionTypesListRpc,
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,

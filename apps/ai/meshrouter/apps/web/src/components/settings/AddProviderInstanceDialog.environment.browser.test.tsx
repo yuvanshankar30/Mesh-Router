@@ -1,8 +1,10 @@
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
+
+import "~/index.css";
 
 import { act, render } from "../../../test/render";
 
@@ -143,6 +145,29 @@ function setup() {
 }
 
 describe("AddProviderInstanceDialog environment routing", () => {
+  it("keeps Next off until a provider is chosen", async () => {
+    setup();
+    await using _screen = await render(dialog());
+    expect(button("Next").disabled).toBe(true);
+    await choose("Codex");
+    expect(button("Next").disabled).toBe(false);
+  });
+
+  it("keeps the current step's name visible on a narrow screen", async () => {
+    setup();
+    await page.viewport(390, 844);
+    try {
+      await using _screen = await render(dialog());
+      const current = document.querySelector<HTMLElement>('[aria-current="step"]');
+      expect(current).not.toBeNull();
+      const label = current!.lastElementChild;
+      expect(label?.textContent).toBe("Provider");
+      expect(getComputedStyle(label!).display).not.toBe("none");
+    } finally {
+      await page.viewport(1280, 800);
+    }
+  });
+
   it("chooses an unused identity for another account without replacing configured instances", async () => {
     setup();
     settingsHooks.read.mockReturnValue({

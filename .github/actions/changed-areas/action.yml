@@ -1,0 +1,28 @@
+name: Find the changed areas
+description: Says which checks this run needs. Expects a checkout of the branch with its history.
+outputs:
+  web: { value: "${{ steps.areas.outputs.web }}" }
+  server: { value: "${{ steps.areas.outputs.server }}" }
+  phone: { value: "${{ steps.areas.outputs.phone }}" }
+  shared: { value: "${{ steps.areas.outputs.shared }}" }
+  gate: { value: "${{ steps.areas.outputs.gate }}" }
+  mac: { value: "${{ steps.areas.outputs.mac }}" }
+  iphone: { value: "${{ steps.areas.outputs.iphone }}" }
+  types: { value: "${{ steps.areas.outputs.types }}" }
+runs:
+  using: composite
+  steps:
+    # A pull request compares with its base, a run/ branch with where it left main.
+    # Main and runs started by hand check everything.
+    - id: areas
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+          files=$(git -c core.quotepath=off diff --name-only --no-renames HEAD^1 HEAD)
+        elif [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF != refs/heads/main ]]; then
+          files=$(git -c core.quotepath=off diff --name-only --no-renames origin/main...HEAD)
+        else
+          files=everything
+        fi
+        bash .github/changed-areas.sh <<< "$files" | tee -a "$GITHUB_OUTPUT"

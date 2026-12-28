@@ -5,6 +5,8 @@ import { View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { isGateApp } from "../../gate/isGateApp";
+import { useNoComputersText } from "../../gate/UnseenComputers";
 import { ConnectionEnvironmentRow } from "./ConnectionEnvironmentRow";
 
 type EnvironmentRowProps = ComponentProps<typeof ConnectionEnvironmentRow>;
@@ -30,6 +32,7 @@ export function LocalEnvironmentList({
   readonly onToggle: (environmentId: EnvironmentId) => void;
   readonly draftUrls?: Readonly<Partial<Record<EnvironmentId, string>>>;
 }) {
+  const noComputers = useNoComputersText();
   if (environments.length === 0) {
     return (
       <View
@@ -47,9 +50,13 @@ export function LocalEnvironmentList({
         <Text className="text-center text-sm leading-normal text-foreground-muted">
           <T>No environments connected yet.</T>
           {"\n"}
-          <T>
-            Tap <Text className="font-t3-bold text-foreground">+</Text> to add one.
-          </T>
+          {isGateApp ? (
+            noComputers
+          ) : (
+            <T>
+              Tap <Text className="font-t3-bold text-foreground">+</Text> to add one.
+            </T>
+          )}
         </Text>
       </View>
     );

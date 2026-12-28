@@ -647,6 +647,9 @@ function stampRecoveryDraftProject(queuedMessage: QueuedThreadMessage, draftKey:
       createdAt: queuedMessage.createdAt,
     },
     ...(queuedMessage.creation.group ? { group: queuedMessage.creation.group } : {}),
+    ...(queuedMessage.creation.sessionType
+      ? { sessionType: queuedMessage.creation.sessionType }
+      : {}),
   });
 }
 
@@ -953,7 +956,8 @@ export function createThreadOutboxDelivery(): {
       }
     }
 
-    if (settings.interactionMode !== thread.interactionMode) {
+    // The Plan session type keeps its own mode.
+    if (settings.interactionMode !== thread.interactionMode && thread.sessionType !== "plan") {
       if (!hasAccess()) return;
       const interactionResult = yield* deliveryCommand(threadEnvironment.setInteractionMode, {
         environmentId: queuedMessage.environmentId,
@@ -1290,6 +1294,7 @@ export function createThreadOutboxDelivery(): {
           ...(workspace.repositories === undefined
             ? {}
             : { worktreeRepositories: workspace.repositories }),
+          ...(creation.sessionType ? { sessionType: creation.sessionType } : {}),
           ...(creation.group &&
           appAtomRegistry.get(
             serverEnvironment.threadGroupsEnabledAtom(queuedMessage.environmentId),

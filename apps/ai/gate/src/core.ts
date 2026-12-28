@@ -1,5 +1,5 @@
 import { COMPUTERS, type Env, type GateConfig, LIMITS } from "./config.ts";
-import { gateClass, sha256 } from "./gate.ts";
+import { type Fresh, gateClass, sha256 } from "./gate.ts";
 import { appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
 import { computer, proxy, requestHeaders, target } from "./proxy.ts";
 import { transcribe } from "./voice.ts";
@@ -12,10 +12,13 @@ const WATCH_SEND = "/gate/watch/send";
 const MAX_PROMPT = 65_536;
 /** The phone app opens this page in the system's sign-in sheet, also while a browser is signed in. */
 const APP_SIGN_IN = "/signin/app";
+/** Where a signed-in browser makes the code that connects an iPhone or a Mac app. */
+const CONNECT = "/signin/connect";
 /** 32 random bytes as base64url: session tokens, app codes, and the app's secret and its hash. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-const signedOut = () => json(401, { error: "signed_out" });
+const signedOut = (removed = false) =>
+  json(401, { error: "signed_out", ...(removed ? { removed } : {}) });
 const limited = () => json(429, { error: "rate_limited" });
 const notFound = () => json(404, { error: "not_found" });
 const refused = () => json(403, { error: "refused" });
@@ -27,6 +30,8 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
 
   const cookie = (value: string, maxAge: number) =>
     `${config.cookie.name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${config.cookie.secure ? "; Secure" : ""}`;
+
+  const welcome = ({ token, maxAge }: Fresh) => empty(204, { "set-cookie": cookie(token, maxAge) });
 
   function readToken(request: Request): string | null {
     for (const part of (request.headers.get("cookie") ?? "").split(";")) {
@@ -78,7 +83,11 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     );
   };
 
-  async function signInPage(env: E, request: Request): Promise<Response> {
+  async function signInPage(
+    env: E,
+    request: Request,
+    extraHeaders?: Record<string, string>,
+  ): Promise<Response> {
     const { FIREBASE_API_KEY: apiKey, FIREBASE_AUTH_DOMAIN: authDomain } = env;
     if (!apiKey || !authDomain) throw new Error("Firebase web config is missing");
     const extra = config.extra?.(env);
@@ -95,7 +104,8 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       .replaceAll("&", "&amp;")
       .replaceAll('"', "&quot;")
       .replaceAll("<", "&lt;");
-    const headers = secure(new Headers({ "content-type": "text/html; charset=utf-8" }), {
+    const type = { "content-type": "text/html; charset=utf-8" };
+    const headers = secure(new Headers({ ...type, ...extraHeaders }), {
       csp: signInCsp(authDomain, extra?.connect),
     });
     const html = (await page.text()).replace("{{CONFIG}}", () => escaped);
@@ -150,25 +160,29 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     );
   }
 
+  /** `problem: "token"` means the computer answers but refuses the gate's own token. */
   async function computers(env: E): Promise<Response> {
     const list = await Promise.all(
       COMPUTERS.map(async (id) => {
         const upstream = computer(config, env, id);
-        let online = false;
-        if (upstream) {
-          try {
-            const response = await upstream.send("/.well-known/t3/environment", {
-              headers: requestHeaders(new Headers(), upstream.token),
-              redirect: "manual",
-              signal: AbortSignal.timeout(3000),
-            });
-            online = response.ok;
+        const off = { id, label: id, online: false };
+        if (!upstream) return off;
+        try {
+          const response = await upstream.send("/api/auth/session", {
+            headers: requestHeaders(new Headers(), upstream.token),
+            redirect: "manual",
+            signal: AbortSignal.timeout(LIMITS.statusMs),
+          });
+          if (!response.ok) {
             await response.body?.cancel();
-          } catch {
-            online = false;
+            return off;
           }
+          const session = (await response.json()) as { authenticated?: boolean } | null;
+          const refused = session?.authenticated === false;
+          return { ...off, online: true, ...(refused ? { problem: "token" } : {}) };
+        } catch {
+          return off;
         }
-        return { id, label: id, online };
       }),
     );
     return json(200, { computers: list });
@@ -181,6 +195,35 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     const next = new URL(url);
     next.protocol = "https:";
     return config.origin(next) ? empty(308, { location: next.href }) : null;
+  }
+
+  /** The website's own calls: it alone lets devices in, sees them and removes them. */
+  async function deviceCall(stub: Stub, request: Request, call: string, hash: string) {
+    switch (call) {
+      case "GET /gate/devices":
+        return json(200, await stub.devices(hash));
+      case "GET /gate/devices/code":
+        return json(200, await stub.codeState(hash));
+      case "POST /gate/devices/code": {
+        if (!(await stub.count(`codes:${hash}`, LIMITS.connectCodesPerSession))) return limited();
+        const body = await readBody(request, "idToken");
+        const email = body ? await config.verify(body.idToken) : null;
+        const code = email ? await stub.createConnectCode(email, hash) : null;
+        return code ? json(200, { code }) : refused();
+      }
+      case "POST /gate/devices/approve": {
+        const body = await readBody(request, "number");
+        return body && (await stub.approveConnectCode(hash, body.number)) ? empty(204) : refused();
+      }
+      case "POST /gate/devices/remove": {
+        const body = await readBody(request, "id");
+        if (!body) return json(400, { error: "bad_request" });
+        await stub.remove(body.id);
+        return empty(204);
+      }
+      default:
+        return notFound();
+    }
   }
 
   async function route(request: Request, env: E): Promise<Response> {
@@ -214,8 +257,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       const email = body ? await config.verify(body.idToken) : null;
       if (!email) return refused();
       const fresh = await stub.create(email, hash);
-      if (!fresh) return refused();
-      return empty(204, { "set-cookie": cookie(fresh, LIMITS.sessionMs / 1000) });
+      return fresh ? welcome(fresh) : refused();
     }
 
     // The phone app's sign-in: the page trades a Google sign-in for a one-time code, and the app
@@ -235,8 +277,26 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       const owner = await stub.redeemAppCode(body.code, body.verifier);
       if (!owner) return refused();
       const fresh = await stub.create(owner.email, hash, owner.parent);
-      if (!fresh) return refused();
-      return empty(204, { "set-cookie": cookie(fresh, LIMITS.sessionMs / 1000) });
+      return fresh ? welcome(fresh) : refused();
+    }
+
+    // An app shows a code from the website, then waits until that browser approves it. Web pages
+    // always send sec-fetch-site and the apps never do.
+    const finish = path === "/gate/app/connect/finish";
+    if ((finish || path === "/gate/app/connect") && method === "POST") {
+      if (site !== null) return refused();
+      if (!(await stub.connectAllowed(ip))) return limited();
+      if (finish) {
+        const body = await readBody(request, "code", "verifier");
+        if (!body || !TOKEN.test(body.code) || !TOKEN.test(body.verifier)) return refused();
+        const fresh = await stub.finishConnect(body.code, body.verifier, hash);
+        if (!fresh) return refused();
+        return fresh === "waiting" ? empty(202) : welcome(fresh);
+      }
+      const body = await readBody(request, "code", "challenge", "name");
+      if (!body || !TOKEN.test(body.code) || !TOKEN.test(body.challenge)) return refused();
+      const number = await stub.claimConnectCode(body.code, body.challenge, body.name);
+      return number === null ? refused() : json(200, { number });
     }
 
     const active = path === "/gate/active" && method === "POST";
@@ -248,13 +308,17 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       return empty(204, { "set-cookie": cookie("", 0) });
     }
 
-    if (path === APP_SIGN_IN && read && !upgrade) return signInPage(env, request);
+    if ((path === APP_SIGN_IN || path === CONNECT) && read && !upgrade)
+      return signInPage(env, request);
 
     if (session.state !== "ok") {
-      if (!read || upgrade || isGate || isEnv) return signedOut();
+      if (!read || upgrade || isGate || isEnv) return signedOut(session.removed);
       if (SIGN_IN_FILES.has(path))
         return withHeaders(await asset(env, request, path), NO_CONTENT_CSP, path);
-      return path === "/" || isPage(request) ? signInPage(env, request) : signedOut();
+      // The Mac app reads this header, to show its own Connect screen instead of this page.
+      return path === "/" || isPage(request)
+        ? signInPage(env, request, { "x-meshrouter-signin": "1" })
+        : signedOut(session.removed);
     }
 
     if (isGate) {
@@ -267,13 +331,23 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
             projectId: config.projectId,
             ...(env.FIREBASE_APP_ID ? { appId: env.FIREBASE_APP_ID } : {}),
           },
+          createdAt: new Date(session.createdAt).toISOString(),
           expiresAt: new Date(session.expiresAt).toISOString(),
+          // The idle limit may end it sooner. Reading this is not use, so it renews nothing.
+          endsAt: new Date(session.endsAt).toISOString(),
         });
       }
+      if (path === "/gate/voice" && method === "GET")
+        return json(200, { available: Boolean(env.GROQ_API_KEY) });
       if (active) return empty(204);
       if (path === "/gate/computers" && method === "GET") return computers(env);
+      if ((path === "/gate/devices" || path.startsWith("/gate/devices/")) && hash) {
+        if (session.kind !== "website") return json(403, { error: "website_only" });
+        return deviceCall(stub, request, `${method} ${path}`, hash);
+      }
       // The phone, signed in, vouches for its own watch: same exchange, no second Google sign-in.
       if (path === "/gate/app/watch" && method === "POST" && hash) {
+        if (session.kind === "watch") return refused();
         if (!(await stub.signInAllowed(ip))) return limited();
         const body = await readBody(request, "challenge");
         if (!body || !TOKEN.test(body.challenge)) return refused();

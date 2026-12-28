@@ -48,6 +48,7 @@ import {
   withCodexAppServerClient,
 } from "../CodexProvider.ts";
 import { resolveCodexLaunchArgs } from "../codexLaunchArgs.ts";
+import { makeSignInEndWatch, readCodexSignInEnd } from "../signInEnd.ts";
 import {
   watchDirectoryEntry,
   watchDirectoryReplacements,
@@ -212,6 +213,7 @@ export const CodexDriver: ProviderDriver<
     accentColor,
     environment,
     enabled,
+    usageAccess = Effect.succeed(false),
     config,
   }) {
     if (config.setupMode === "managed")
@@ -221,6 +223,7 @@ export const CodexDriver: ProviderDriver<
         accentColor,
         environment,
         enabled,
+        usageAccess,
         config,
       });
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -331,6 +334,14 @@ export const CodexDriver: ProviderDriver<
         ),
     });
 
+    const signInEnd = makeSignInEndWatch({
+      rereads: true,
+      access: usageAccess,
+      read: readCodexSignInEnd(homeLayout.effectiveHomePath ?? homeLayout.sharedHomePath).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, pathService),
+      ),
+    });
     // Kick the TTL-gated manifest refresh in the background and classify with the in-memory
     // manifest, so a slow or hung fetch never delays the provider check.
     const checkProvider = modelCatalog.refreshInBackground.pipe(
@@ -342,7 +353,7 @@ export const CodexDriver: ProviderDriver<
           currentCatalog,
           (draft, catalog) => stampIdentity(applyCodexModelCatalog(draft, catalog)),
           { concurrent: true },
-        ),
+        ).pipe(Effect.flatMap(signInEnd.stamp)),
       ),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -545,6 +556,7 @@ export const CodexDriver: ProviderDriver<
       }),
     );
     if (effectiveConfig.enabled) {
+      yield* signInEnd.watch(snapshot.refresh).pipe(Effect.forkScoped);
       yield* homeChanges.pipe(
         // A running app-server can keep using the previous login after auth.json changes.
         Stream.tap(() =>

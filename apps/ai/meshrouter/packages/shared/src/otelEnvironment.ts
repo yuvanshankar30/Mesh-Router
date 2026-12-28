@@ -350,8 +350,9 @@ const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
 
 /**
  * The tier a host runs at and what locks it. Precedence: managed policy, `DO_NOT_TRACK`,
- * `T3CODE_TELEMETRY_ENABLED=false`, `T3CODE_TELEMETRY_TIER`, `T3CODE_TELEMETRY_ENABLED=true`,
- * CI detection, then the saved choice. An opt-out always wins over an opt-in.
+ * `T3CODE_TELEMETRY_ENABLED=false`, a missing `T3CODE_TELEMETRY_HOST`, `T3CODE_TELEMETRY_TIER`,
+ * `T3CODE_TELEMETRY_ENABLED=true`, CI detection, then the saved choice. An opt-out always wins
+ * over an opt-in.
  */
 export function resolveTelemetryStatus(input: {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -379,6 +380,8 @@ export function resolveTelemetryStatus(input: {
   if (T3CODE_TRUE.includes(read("DO_NOT_TRACK"))) return locked("off", "DO_NOT_TRACK");
   const enabled = read("T3CODE_TELEMETRY_ENABLED");
   if (T3CODE_FALSE.includes(enabled)) return locked("off", "T3CODE_TELEMETRY_ENABLED");
+  // MeshRouter has no telemetry service, and a home shared with T3 Code can hold a saved opt-in.
+  if (read("T3CODE_TELEMETRY_HOST") === "") return locked("off", "T3CODE_TELEMETRY_HOST");
   const tier = read("T3CODE_TELEMETRY_TIER");
   // A value we cannot read may be an opt-out, so it never turns telemetry on.
   if (tier !== "") return locked(isTelemetryTier(tier) ? tier : "off", "T3CODE_TELEMETRY_TIER");

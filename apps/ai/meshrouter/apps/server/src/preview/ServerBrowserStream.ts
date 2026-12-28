@@ -39,6 +39,7 @@ const textDecoder = new TextDecoder();
 const MAX_FRAME_WIDTH = 7680;
 const MAX_FRAME_HEIGHT = 4320;
 const FRAME_CAP_SUPPORTED = JSON.stringify({ type: "frameCapSupported" });
+const INSPECT_SUPPORTED = JSON.stringify({ type: "inspectSupported" });
 
 const intValue = (raw: unknown, fallback: number, max: number) => {
   const value = Number(raw);
@@ -164,7 +165,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
             Buffer.byteLength(attached.message) <= 123
               ? attached.message
-              : "T3's headless browser is not available.",
+              : "MeshRouter's headless browser is not available.",
           ),
         );
         return HttpServerResponse.empty();
@@ -196,6 +197,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       const write = (data: Uint8Array | string) => writeAll([data]);
       // Clients older servers never told this keep reconnecting to change the cap.
       yield* write(FRAME_CAP_SUPPORTED);
+      if (canOperate) yield* write(INSPECT_SUPPORTED);
       // Frames are frequent and share the session span.
       const sendFrame = Effect.fnUntraced(function* (frame: Frame, now: number) {
         // Viewers ack every binary message and cannot decode an empty one, so it paints
@@ -238,7 +240,9 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             case "selectMenuClosed":
             case "popup":
             case "pointer":
-            case "probe": {
+            case "probe":
+            case "inspect":
+            case "documentChanged": {
               const { _tag: type, ...data } = output;
               return write(JSON.stringify({ type, ...data }));
             }
@@ -334,11 +338,15 @@ const isBrowserUnavailable = Schema.is(
 const encodeHostSetup = Schema.encodeSync(Schema.fromJsonString(PreviewStreamHostSetup));
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 // ws throws on a close reason over 123 bytes; the full command goes ahead as a message.
+// Never `npx t3` here: MeshRouter publishes no packages, so that runs upstream T3 Code, as root.
 const closeReason = (setup: PreviewStreamHostSetup) => {
   const reason = encodeHostSetup(setup);
   return Buffer.byteLength(reason) <= 123
     ? reason
-    : encodeHostSetup({ need: setup.need, command: "sudo npx t3 browser setup" });
+    : encodeHostSetup({
+        need: setup.need,
+        command: "sudo node apps/server/dist/bin.mjs browser setup",
+      });
 };
 
 // The request span already covers this download route.

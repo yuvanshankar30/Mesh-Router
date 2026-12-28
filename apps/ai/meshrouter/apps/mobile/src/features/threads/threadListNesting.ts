@@ -3,6 +3,8 @@ import {
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { msg, mSource, part, plural } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import type { ThreadListRowItem, ThreadListThreadItem } from "./threadList";
@@ -46,6 +48,48 @@ export function threadListDot(input: {
     default:
       return null;
   }
+}
+
+const DOT_LABEL = {
+  attention: msg("Needs you"),
+  failed: msg({ context: "thread status" })`Failed`,
+  unread: msg({ context: "thread has a reply not yet read" })`Unread`,
+  working: msg({ context: "thread status" })`Working`,
+} as const;
+
+/** What a status dot's colour says, for VoiceOver. */
+export function threadListDotLabel(dot: ThreadListDot, resolve: MessageResolver = mSource): string {
+  return resolve(DOT_LABEL[dot]);
+}
+
+/** What a row shows only as a dot or a number, read after its label. */
+export function threadListRowAccessibilityValue(
+  input: {
+    readonly dot: ThreadListDot | null;
+    readonly subagents: number;
+    readonly tokens: string | null;
+  },
+  resolve: MessageResolver = mSource,
+): string | undefined {
+  const { subagents: count, tokens } = input;
+  const value = [
+    input.dot === null ? null : threadListDotLabel(input.dot, resolve),
+    count > 0
+      ? resolve(
+          msg`${plural(
+            { count },
+            {
+              one: part`${{ count }} subagent running`,
+              other: part`${{ count }} subagents running`,
+            },
+          )}`,
+        )
+      : null,
+    tokens === null ? null : resolve(msg`${{ tokens }} tokens used`),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return value || undefined;
 }
 
 /**

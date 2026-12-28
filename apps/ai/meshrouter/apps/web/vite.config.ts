@@ -18,6 +18,7 @@ import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
+import { buildIdPlugin } from "./vite/buildId";
 import { desktopFrontendPlugin } from "./vite/desktopFrontend";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
@@ -443,6 +444,7 @@ export default defineConfig(({ command, mode }) => {
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),
+      builtDev ? undefined : buildIdPlugin(),
       builtDev
         ? undefined
         : thirdPartyLicensesPlugin({
@@ -478,15 +480,6 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     define: {
-      // Tests keep the upstream behavior and stub this flag where they need the gate.
-      // MESHROUTER_GATE=0 builds a client for one computer, without the meshrouter.example.com sign-in.
-      ...(mode === "test"
-        ? {}
-        : {
-            "import.meta.env.VITE_T3_GATE": JSON.stringify(
-              process.env.MESHROUTER_GATE === "0" ? "" : "1",
-            ),
-          }),
       "import.meta.env.VITE_WS_URL": JSON.stringify(configuredWsUrl ?? ""),
       // Override .env URLs with empty values in single-origin dev so clients use window.location.origin.
       "import.meta.env.VITE_HTTP_URL": JSON.stringify(configuredHttpUrl ?? ""),

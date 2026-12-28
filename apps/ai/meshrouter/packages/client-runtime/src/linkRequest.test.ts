@@ -2,6 +2,7 @@ import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSche
 import type { ServerConfig } from "@t3tools/contracts/server";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { BearerConnectionProfile } from "./connection/catalog.ts";
@@ -19,6 +20,7 @@ import {
   linkRequestTarget,
   linkRequestTargetName,
   staleLinkChoices,
+  hasLinkedMachine,
 } from "./linkRequest.ts";
 
 const item = {
@@ -148,6 +150,15 @@ const discovered = (
           },
         } as unknown as RelayEnvironmentStatusResponse),
   error: Option.none(),
+});
+
+describe("hasLinkedMachine", () => {
+  it("needs a link that was read", () => {
+    const link = { environmentId: EnvironmentId.make("mac"), label: "Studio" };
+    expect(hasLinkedMachine(AsyncResult.initial(true))).toBe(false);
+    expect(hasLinkedMachine(AsyncResult.success({ links: [] }))).toBe(false);
+    expect(hasLinkedMachine(AsyncResult.success({ links: [link] }))).toBe(true);
+  });
 });
 
 describe("linkedEnvironmentName", () => {

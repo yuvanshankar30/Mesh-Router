@@ -1,10 +1,11 @@
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, ControlText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { ModelOption } from "../../lib/modelOptions";
 
 export type ModelRowProps = {
@@ -31,19 +32,19 @@ export function ModelRowContent(
     },
 ) {
   const gt = useGT();
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const badge = props.option.providerBadge;
   const disabled =
     props.option.isUnavailable === true || (props.option.isHidden === true && !props.selected);
   const providerNameLabel =
     !props.accountMenu && props.showProvider && badge?.showBadge ? badge.displayName : null;
   const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
-  return (
+  const card = cn("mx-[8px] mb-[2px] rounded-xl", props.selected && "bg-grouped-card");
+  const separateAccount = stacked && !!props.accountMenu;
+  const row = (
     <View
       style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
-      className={cn(
-        "mx-[8px] mb-[2px] flex-row items-center rounded-xl pl-[12px] pr-[3px]",
-        props.selected && "bg-grouped-card",
-      )}
+      className={cn("flex-row items-center pl-[12px] pr-[3px]", !separateAccount && card)}
     >
       <Pressable
         accessibilityLabel={[
@@ -69,6 +70,7 @@ export function ModelRowContent(
             {badge?.showBadge ? (
               <ProviderInstanceIcon
                 iconUrl={props.option.providerIconUrl}
+                apiProviderId={props.option.providerApiId}
                 provider={props.option.providerDriver}
                 displayName={badge.displayName}
                 accentColor={badge.accentColor}
@@ -80,6 +82,8 @@ export function ModelRowContent(
             ) : (
               <ProviderIcon
                 iconUrl={props.option.providerIconUrl}
+                apiProviderId={props.option.providerApiId}
+                displayName={props.option.providerLabel}
                 provider={props.option.providerDriver}
                 size={20}
               />
@@ -87,28 +91,28 @@ export function ModelRowContent(
           </View>
         ) : null}
         <View className="min-w-0 flex-1 py-1.5">
-          <View className="flex-row items-center gap-[8px]">
+          <View className={stacked ? "items-start gap-1" : "flex-row items-center gap-[8px]"}>
             <Text
               className={cn(
                 "min-w-0 shrink text-base text-foreground",
                 props.selected ? "font-t3-semibold" : "font-t3-medium",
               )}
-              numberOfLines={2}
+              numberOfLines={stacked ? undefined : 2}
             >
               {props.option.label}
             </Text>
             {props.option.isDefault ? (
               <View className="rounded-md bg-foreground/[0.07] px-1.5 py-0.5">
-                <Text className="text-3xs font-t3-semibold text-foreground-muted">
+                <ControlText className="text-3xs font-t3-semibold text-foreground-muted">
                   {gt({ context: "badge on the default model" })`Default`}
-                </Text>
+                </ControlText>
               </View>
             ) : null}
             {props.option.isLegacy ? (
               <View className="rounded-md bg-foreground/[0.05] px-1.5 py-0.5">
-                <Text className="text-3xs font-t3-medium text-foreground-muted">
+                <ControlText className="text-3xs font-t3-medium text-foreground-muted">
                   {gt({ context: "badge on an older model" })`Legacy`}
-                </Text>
+                </ControlText>
               </View>
             ) : null}
             {props.option.isHidden ? (
@@ -125,7 +129,7 @@ export function ModelRowContent(
           {subtitle ? (
             <Text
               className="text-xs text-foreground-muted"
-              numberOfLines={props.subtitleNumberOfLines}
+              numberOfLines={stacked ? undefined : props.subtitleNumberOfLines}
             >
               {subtitle}
             </Text>
@@ -136,7 +140,7 @@ export function ModelRowContent(
         </View>
         {props.trailingSelection}
       </Pressable>
-      {props.accountMenu}
+      {stacked ? null : props.accountMenu}
       <Pressable
         accessibilityLabel={
           props.isFavorite
@@ -156,6 +160,13 @@ export function ModelRowContent(
           type="monochrome"
         />
       </Pressable>
+    </View>
+  );
+  if (!separateAccount) return row;
+  return (
+    <View className={card}>
+      {row}
+      <View className="mx-3">{props.accountMenu}</View>
     </View>
   );
 }

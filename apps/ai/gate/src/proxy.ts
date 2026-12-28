@@ -1,4 +1,4 @@
-import { COMPUTERS, type ComputerId, type Env, type GateConfig } from "./config.ts";
+import { COMPUTERS, type ComputerId, type Env, type GateConfig, LIMITS } from "./config.ts";
 import { COMPUTER_CSP, json, secure } from "./http.ts";
 
 /**
@@ -55,7 +55,7 @@ const DROPPED_REQUEST =
   /^(cookie|authorization|proxy-authorization|dpop|origin|referer|host|forwarded|x-real-ip|true-client-ip|cdn-loop|connection|keep-alive|upgrade|te|accept-encoding|sec-websocket-(key|version|extensions|accept)|cf-.*|x-forwarded-.*|x-gate-.*)$/;
 
 const DROPPED_RESPONSE =
-  /^(set-cookie|set-cookie2|server|x-powered-by|clear-site-data|strict-transport-security|service-worker-allowed|refresh|link|alt-svc|report-to|reporting-endpoints|nel|connection|keep-alive|transfer-encoding|access-control-.*)$/;
+  /^(x-meshrouter-signin|set-cookie|set-cookie2|server|x-powered-by|clear-site-data|strict-transport-security|service-worker-allowed|refresh|link|alt-svc|report-to|reporting-endpoints|nel|connection|keep-alive|transfer-encoding|access-control-.*)$/;
 
 export function requestHeaders(incoming: Headers, token: string): Headers {
   const headers = new Headers();
@@ -73,6 +73,20 @@ export function computer<E extends Env>(config: GateConfig<E>, env: E, id: Compu
   return token && send ? { token, send } : null;
 }
 
+/** Gives up when no reply has started within `ms`. A reply that has started may take any time. */
+export async function startsWithin(
+  ms: number,
+  send: (signal: AbortSignal) => Promise<Response>,
+): Promise<Response> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try {
+    return await send(stop.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const offline = () => json(503, { error: "computer_offline" });
 
 export async function proxy<E extends Env>(
@@ -83,14 +97,18 @@ export async function proxy<E extends Env>(
 ): Promise<Response> {
   const upstream = computer(config, env, id);
   if (!upstream) return offline();
+  const init: RequestInit = {
+    method: request.method,
+    headers: requestHeaders(request.headers, upstream.token),
+    body: request.body,
+    redirect: "manual",
+  };
+  const read = request.method === "GET" || request.method === "HEAD";
   let response: Response;
   try {
-    response = await upstream.send(path, {
-      method: request.method,
-      headers: requestHeaders(request.headers, upstream.token),
-      body: request.body,
-      redirect: "manual",
-    });
+    response = read
+      ? await startsWithin(LIMITS.readMs, (signal) => upstream.send(path, { ...init, signal }))
+      : await upstream.send(path, init);
   } catch {
     return offline();
   }
@@ -113,7 +131,10 @@ export async function proxy<E extends Env>(
   // A second policy only ever narrows the computer's own. PDF viewers refuse sandboxed pages,
   // and a reply typed as PDF with nosniff cannot run as a document.
   const type = headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-  if (type !== "application/pdf") {
+  if (type === "application/pdf") {
+    // Browsers believe the last type in "application/pdf; a=b, text/html", so only this one goes on.
+    headers.set("content-type", "application/pdf");
+  } else {
     headers.set("content-security-policy", theirs ? `${theirs}, ${COMPUTER_CSP}` : COMPUTER_CSP);
   }
   return new Response(response.body, {

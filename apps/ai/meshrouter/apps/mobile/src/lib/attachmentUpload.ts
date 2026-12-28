@@ -217,6 +217,7 @@ async function uploadFileBytes(
   onTransportFailure?: () => void,
 ): Promise<void> {
   const { File, FileMode, Paths, UploadType } = await import("expo-file-system");
+  const { gateOriginHeader } = await import("../gate/session");
   if (signal.aborted) throw new Error("Upload cancelled.");
   if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
     throw translatableError(msg("This connection cannot upload attachments."));
@@ -252,7 +253,10 @@ async function uploadFileBytes(
       result = await file.upload(url, {
         httpMethod: "POST",
         uploadType: UploadType.BINARY_CONTENT,
-        headers: { "Content-Type": composerAttachmentWireMimeType(attachment) },
+        headers: {
+          "Content-Type": composerAttachmentWireMimeType(attachment),
+          ...gateOriginHeader(url),
+        },
         signal,
         // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
         onProgress: ({ bytesSent, totalBytes }) => {

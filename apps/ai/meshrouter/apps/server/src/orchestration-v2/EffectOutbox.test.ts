@@ -353,6 +353,68 @@ it.layer(layerTest)("EffectOutboxV2 and EffectWorkerV2", (it) => {
     }).pipe(Effect.provide(layerIsolatedOutbox)),
   );
 
+  it.effect("keeps an old stop while recovery can still need it", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const sql = yield* SqlClient.SqlClient;
+      const old = DateTime.formatIso(
+        DateTime.subtractDuration(
+          yield* DateTime.now,
+          Duration.sum(EffectOutbox.SETTLED_EFFECT_RETENTION, Duration.minutes(1)),
+        ),
+      );
+      const stops = [
+        ["open-agent", '{"subagent":{"id":"open"}}'],
+        ["open-in-run", '{"subagent":{"id":"ended","stopAllForRun":"run:open-agent"}}'],
+        ["adopted", '{"subagent":{"id":"ended","stopAllForRun":"run:owner"}}'],
+        ["carrier-moved", '{"subagent":{"id":"open","stopAllForRun":"run:ended"}}'],
+        ["run-active", '{"subagent":{"id":"ended","stopAllForRun":"run:active"}}'],
+        ["ended-agent", '{"subagent":{"id":"ended"}}'],
+        ["ended-run", '{"subagent":{"id":"ended","stopAllForRun":"run:ended"}}'],
+        ["reply", "{}"],
+      ] as const;
+      for (const [id, payload] of stops) {
+        yield* sql`
+          INSERT INTO orchestration_v2_effect_outbox (
+            effect_id, command_id, thread_id, effect_type, payload_json, status,
+            available_at, created_at, updated_at, completed_at
+          ) VALUES (${id}, ${id}, 'thread:stops', 'provider-turn.interrupt', ${payload},
+            'succeeded', ${old}, ${old}, ${old}, ${old})
+        `;
+      }
+      for (const [id, runId, status, payload] of [
+        ["open", "run:open-agent", "running", "{}"],
+        ["nested", "run:ended", "running", '{"stopRunId":"run:owner"}'],
+        ["ended", "run:ended", "completed", "{}"],
+      ] as const) {
+        yield* sql`
+          INSERT INTO orchestration_v2_projection_subagents (
+            subagent_id, thread_id, run_id, parent_node_id, provider, origin, status,
+            updated_at, payload_json
+          ) VALUES (${id}, 'thread:stops', ${runId}, 'root', 'claudeAgent', 'provider_native',
+            ${status}, ${old}, ${payload})
+        `;
+      }
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+        VALUES ('run:active', 'thread:stops', 1, 'claudeAgent', 'running', ${old}, '{}'),
+          ('run:ended', 'thread:stops', 2, 'claudeAgent', 'completed', ${old}, '{}')
+      `;
+      const remaining = Effect.map(
+        sql<{ readonly effect_id: string }>`
+          SELECT effect_id FROM orchestration_v2_effect_outbox ORDER BY effect_id
+        `,
+        (rows) => rows.map((row) => row.effect_id),
+      );
+      assert.equal(yield* outbox.pruneSettled, 4);
+      assert.deepEqual(yield* remaining, ["adopted", "open-agent", "open-in-run", "run-active"]);
+      yield* sql`UPDATE orchestration_v2_projection_subagents SET status = 'cancelled'`;
+      yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed'`;
+      assert.equal(yield* outbox.pruneSettled, 4);
+    }).pipe(Effect.provide(layerIsolatedOutbox)),
+  );
+
   it.effect("wakes claimers when cancellation unblocks same-thread work", () =>
     Effect.gen(function* () {
       const outbox = yield* EffectOutbox.EffectOutboxV2;

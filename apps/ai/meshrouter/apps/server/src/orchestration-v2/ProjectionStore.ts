@@ -492,6 +492,8 @@ function toolRowsPastHandoff<Row extends { readonly type: string }>(
 
 // Whole inputs of a long thread can exceed the heap before the handoff budget picks any.
 const HANDOFF_COMMAND_INPUT_CHARS = 2_000;
+// As many helpers as one import brings.
+const RUNLESS_SUBAGENT_LIMIT = 100;
 
 // V8 slices retain the whole source string until selection finishes; a copy does not.
 const copyText = (text: string) => Buffer.from(text, "utf16le").toString("utf16le");
@@ -2562,6 +2564,14 @@ const runlessWorkActivityStatus = (
 ): NonNullable<OrchestrationV2ThreadShell["activityRunStatus"]> | null =>
   status === "pending" ? "starting" : status === "running" || status === "waiting" ? status : null;
 
+const runlessTerminalStatus = (status: string | null | undefined) =>
+  status === "completed" ||
+  status === "interrupted" ||
+  status === "failed" ||
+  status === "cancelled"
+    ? status
+    : "idle";
+
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadShell {
@@ -2748,7 +2758,7 @@ export function threadShellFromProjection(
             )
             .toSorted((left, right) => right.ordinal - left.ordinal)[0]?.tokenUsage?.usedTokens ??
           null),
-    status: latestRun?.status ?? "idle",
+    status: latestRun?.status ?? runlessTerminalStatus(runlessWork?.status),
     ...threadErrorSummary(
       latestRootProviderFailure(latestRun, projection.turnItems),
       providerSession?.lastError ?? null,
@@ -2794,6 +2804,9 @@ export function threadShellFromProjection(
     ...(projection.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: projection.thread.toolOverrides }),
+    ...(projection.thread.sessionType === undefined
+      ? {}
+      : { sessionType: projection.thread.sessionType }),
     lastResultAt: projection.thread.lastResultAt ?? null,
     lastVisitedAt: projection.thread.lastVisitedAt,
     opens: projection.thread.opens ?? null,
@@ -3080,6 +3093,9 @@ function shellFromState(input: {
     ...(input.state.thread.toolOverrides === undefined
       ? {}
       : { toolOverrides: input.state.thread.toolOverrides }),
+    ...(input.state.thread.sessionType === undefined
+      ? {}
+      : { sessionType: input.state.thread.sessionType }),
     lastResultAt: input.state.thread.lastResultAt ?? null,
     lastVisitedAt: input.state.thread.lastVisitedAt,
     opens: input.state.thread.opens ?? null,
@@ -6626,6 +6642,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               UNION ALL
               SELECT rowid FROM orchestration_v2_projection_subagents
               WHERE parent_node_id IN (SELECT value FROM json_each(${cohortNodeIds}))
+              UNION ALL
+              -- No run or retained node leads to an imported chat's tasks. The inner read finds
+              -- them in a covering index, so a chat without any loads no other task.
+              SELECT rowid FROM (
+                SELECT rowid FROM orchestration_v2_projection_subagents
+                WHERE rowid IN (
+                  SELECT rowid FROM orchestration_v2_projection_subagents
+                    INDEXED BY orchestration_v2_projection_subagents_settled_idx
+                  WHERE thread_id = ${threadId} AND run_id IS NULL
+                )
+                ORDER BY COALESCE(started_at, '') DESC, subagent_id DESC
+                LIMIT ${RUNLESS_SUBAGENT_LIMIT}
+              )
             )
               -- Unary + keeps the thread check on the selected rows instead of the whole thread.
               AND +thread_id = ${threadId}
@@ -13303,14 +13332,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         `CASE WHEN json_valid(t.payload_json) THEN ${read}(t.payload_json, '${path}') END`,
       );
 
-    // Mirrors threadShellFromProjection: a provider-native subagent's live runless root turn.
+    // A native agent's root leaves the live index when it ends. Its parent's task holds the
+    // same outcome, keyed by the fork node, without scanning the child's tool call history.
     const runlessWorkShellColumn = (column: "status" | "started_at") => {
-      const value = sql.literal(`n.${column}`);
-      return sql`CASE
-        WHEN json_extract(t.payload_json, '$.creationSource') = 'provider'
-          AND ${indexedField("$.lineage.relationshipToParent")} = 'subagent'
-        THEN (
-          SELECT ${value}
+      const live = sql`(
+          SELECT ${sql.literal(`n.${column}`)}
           FROM orchestration_v2_projection_nodes n
             INDEXED BY orchestration_v2_projection_nodes_live_idx
           WHERE n.thread_id = t.thread_id
@@ -13318,7 +13344,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             AND n.kind = 'root_turn' AND n.run_id IS NULL
           ORDER BY n.started_at DESC, n.node_id DESC
           LIMIT 1
-        )
+        )`;
+      return sql`CASE
+        WHEN json_extract(t.payload_json, '$.creationSource') = 'provider'
+          AND ${indexedField("$.lineage.relationshipToParent")} = 'subagent'
+        THEN ${
+          column === "started_at"
+            ? live
+            : sql`COALESCE(${live}, (
+          SELECT s.status FROM orchestration_v2_projection_subagents s
+          WHERE s.subagent_id = json_extract(t.payload_json, '$.forkedFrom.nodeId')
+            AND s.child_thread_id = t.thread_id
+            AND s.status IN ('completed', 'interrupted', 'failed', 'cancelled')
+        ))`
+        }
       END`;
     };
 
@@ -14235,7 +14274,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             ? null
             : yield* decodeTurnItemPayload(row.terminal_failure_payload_json);
         let latestRunId = row.latest_run_id === null ? null : RunId.make(row.latest_run_id);
-        let latestRunStatus = shellStatusFromStoredRunStatus(row.latest_run_status);
+        let latestRunStatus =
+          row.latest_run_status === null
+            ? runlessTerminalStatus(row.runless_work_status)
+            : shellStatusFromStoredRunStatus(row.latest_run_status);
         let latestRunRequestedAt =
           row.latest_run_requested_at === null
             ? null

@@ -14,6 +14,7 @@ import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
 import * as Settings from "../serverSettings.ts";
+import { hasFeedbackReceiver } from "../telemetry/AnalyticsService.ts";
 import { providerDimensions } from "../telemetry/ProviderDimensions.ts";
 import {
   FEEDBACK_AWAITING_APPROVAL_NOTE,
@@ -21,7 +22,7 @@ import {
   type FeedbackInput,
   type FeedbackLimitError,
   type FeedbackNotRequestedError,
-  type FeedbackOffError,
+  FeedbackOffError,
   type FeedbackReport,
   type FeedbackSource,
   FeedbackStorageError,
@@ -83,12 +84,14 @@ const make = Effect.fn("FeedbackService.make")(function* (
   const settings = yield* Settings.ServerSettingsService;
   const random = yield* SecureRandom.SecureRandom;
   const store = yield* Store.FeedbackStore;
+  const feedbackReceiver = yield* hasFeedbackReceiver;
   const failures = yield* ToolFailures.ToolFailures;
 
   const submit = Effect.fn("FeedbackService.submit")(function* (
     input: FeedbackInput,
     caller: FeedbackCaller,
   ) {
+    if (!feedbackReceiver) return yield* new FeedbackOffError({});
     const { agentFeedback } = yield* settings.getSettings.pipe(Effect.mapError(storageError));
     // Early, so a refused report shows no card; storing applies the rule again under the lock.
     yield* Store.allowedBy(agentFeedback.mode, input.userRequested, caller.source);

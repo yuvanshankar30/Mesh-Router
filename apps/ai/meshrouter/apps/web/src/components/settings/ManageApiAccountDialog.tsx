@@ -1,0 +1,410 @@
+import {
+  apiAccountCheckInput,
+  apiAccountModelsOf,
+  apiHarnessLabel,
+  savedApiModelChoice,
+  withApiAccountAddress,
+  withApiAccountKey,
+  withApiAccountModels,
+  withFoundModels,
+} from "@t3tools/client-runtime/api-accounts";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import {
+  accountUsesSmallestContextWindow,
+  getApiProvider,
+  resolveApiProviderEndpoint,
+} from "@t3tools/shared/apiProviders";
+import { useGT, useMessages } from "gt-react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+
+import {
+  useEnvironmentSettings,
+  usePersistEnvironmentProviderInstanceMutation,
+} from "../../hooks/useSettings";
+import { readLocalApi } from "../../localApi";
+import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { Alert, AlertDescription } from "../ui/alert";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Input } from "../ui/input";
+import { Spinner } from "../ui/spinner";
+import { Switch } from "../ui/switch";
+import { toastManager } from "../ui/toast";
+import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
+import { AddressHint, ApiProviderMark, CheckButton, CheckStatus, Field } from "./ApiAccountForm";
+import { ApiModelPicker } from "./ApiModelPicker";
+import { SecretInput } from "./SecretInput";
+import { useApiProviderCheck } from "./useApiProviderCheck";
+
+interface ManageProps {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly instanceId: ProviderInstanceId;
+  readonly onClose: () => void;
+  /** A new key was saved, so an earlier key error on the thread is out of date. */
+  readonly onKeySaved?: ((instanceId: ProviderInstanceId) => void) | undefined;
+}
+
+/** One saved API account: name, key, models, address, on or off, and removing it. */
+export function ManageApiAccountDialog(props: ManageProps) {
+  const gt = useGT();
+  const settings = useEnvironmentSettings(props.environmentId);
+  const instance = settings.providerInstances[props.instanceId];
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+    >
+      <WizardPopup>
+        {instance?.apiProvider ? (
+          <ManageForm {...props} instance={instance} />
+        ) : (
+          <>
+            <WizardHeader title={gt`Manage account`} />
+            <WizardPanel>
+              <p className="text-sm text-muted-foreground">{gt`That API account no longer exists.`}</p>
+            </WizardPanel>
+            <WizardFooter>
+              <Button size="sm" variant="ghost" onClick={props.onClose}>
+                {gt`Close`}
+              </Button>
+            </WizardFooter>
+          </>
+        )}
+      </WizardPopup>
+    </Dialog>
+  );
+}
+
+function ManageForm({
+  environmentId,
+  environmentLabel,
+  instanceId,
+  instance,
+  onClose,
+  onKeySaved,
+}: ManageProps & { readonly instance: ProviderInstanceConfig }) {
+  const gt = useGT();
+  const m = useMessages();
+  const id = useId();
+  const persist = usePersistEnvironmentProviderInstanceMutation(environmentId);
+  const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const { check, reset, start } = useApiProviderCheck(environmentId);
+  const providerId = instance.apiProvider!.id;
+  const provider = getApiProvider(providerId);
+  const providerName = provider?.name ?? providerId;
+  const harness = instance.driver === "codex" ? "codex" : "claudeAgent";
+  const editableAddress = provider !== undefined && provider.address !== "fixed";
+  const savedName = instance.displayName ?? providerName;
+  const savedAddress =
+    instance.apiProvider!.baseUrl ?? (editableAddress ? (provider.chatBaseUrl ?? "") : "");
+  const hasKey = (instance.environment ?? []).some(
+    (variable) => variable.name === API_ACCOUNT_KEY_VARIABLE,
+  );
+  const savedModels = apiAccountModelsOf(instance);
+
+  const [name, setName] = useState(savedName);
+  const [enabled, setEnabled] = useState(instance.enabled !== false);
+  const [choice, setChoice] = useState(() => savedApiModelChoice(instance));
+  const { models } = choice;
+  const [address, setAddress] = useState(savedAddress);
+  const [changingKey, setChangingKey] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const keyRef = useRef<HTMLInputElement>(null);
+
+  const addressChanged = editableAddress && address.trim() !== savedAddress;
+  const keyChanged = apiKey.trim() !== "";
+  const showKeyField = changingKey || (addressChanged && hasKey);
+  const addressProblem =
+    addressChanged &&
+    !resolveApiProviderEndpoint({ id: providerId, baseUrl: address.trim() }, harness).ok;
+  const missingKey = addressChanged && hasKey && !keyChanged;
+  const modelsChanged =
+    models.length !== savedModels.length ||
+    models.some((model, index) => model.id !== savedModels[index]?.id);
+  const nameChanged = name.trim() !== "" && name.trim() !== savedName;
+  const enabledChanged = enabled !== (instance.enabled !== false);
+  const changed = nameChanged || enabledChanged || modelsChanged || addressChanged || keyChanged;
+  // A new key or address is saved only after it was checked.
+  const needsCheck = addressChanged || keyChanged;
+  const unreachable =
+    check.state === "failed" && (check.reason === "unreachable" || check.reason === "timeout");
+  const valid = changed && !addressProblem && !missingKey && models.length > 0;
+  const canSave = valid && (!needsCheck || check.state === "ok");
+
+  const runCheck = () => {
+    void start(
+      addressChanged
+        ? apiAccountCheckInput({
+            providerId,
+            harness,
+            baseUrl: address,
+            apiKey,
+          })
+        : { type: "saved", instanceId, ...(keyChanged ? { apiKey: apiKey.trim() } : {}) },
+      {
+        // At the saved address every saved model stays, whether or not the list has it.
+        found: (found) =>
+          setChoice((current) =>
+            withFoundModels(addressChanged ? current : { ...current, listed: [] }, found),
+          ),
+        badKey: () => keyRef.current?.focus(),
+      },
+    );
+  };
+
+  const fail = (error: unknown) =>
+    setSaveError(
+      error instanceof Error
+        ? (thrownErrorMessage(error, m) ?? error.message)
+        : gt`The settings update failed.`,
+    );
+
+  const save = async () => {
+    if (busy || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
+    let next: ProviderInstanceConfig = {
+      ...instance,
+      enabled,
+      ...(nameChanged ? { displayName: name.trim() } : {}),
+    };
+    if (modelsChanged) next = withApiAccountModels(next, models);
+    if (addressChanged) next = withApiAccountAddress(next, address, apiKey);
+    else if (keyChanged) next = withApiAccountKey(next, apiKey);
+    setBusy(true);
+    setSaveError(null);
+    const result = await persist({ operation: "upsert", instanceId, instance: next });
+    setBusy(false);
+    if (result._tag === "Failure") return fail(squashAtomCommandFailure(result));
+    toastManager.add({
+      type: "success",
+      title: gt`${{ provider: name.trim() || savedName }} saved`,
+    });
+    if (keyChanged) onKeySaved?.(instanceId);
+    onClose();
+  };
+
+  const remove = async () => {
+    if (busy || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
+    const confirmed = await readLocalApi()?.dialogs.confirm(
+      gt`Remove ${{ name: savedName }}? Its API key is deleted from ${{ computer: environmentLabel }}. Chats stay, but need another account to continue.`,
+      { variant: "destructive" },
+    );
+    if (!confirmed) return;
+    setBusy(true);
+    setSaveError(null);
+    const result = await persist({ operation: "remove", instanceId });
+    setBusy(false);
+    if (result._tag === "Failure") return fail(squashAtomCommandFailure(result));
+    toastManager.add({ type: "success", title: gt`${{ provider: savedName }} removed` });
+    onClose();
+  };
+
+  // A browser drops Enter while Save is disabled, so the checked fields handle it themselves.
+  const submit = (event: { readonly preventDefault: () => void }) => {
+    event.preventDefault();
+    if (canSave) void save();
+    else if (needsCheck && valid) runCheck();
+  };
+  const submitOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) submit(event);
+  };
+
+  return (
+    <>
+      <WizardHeader title={gt`Manage account`} />
+      <WizardPanel>
+        <form id={`${id}-form`} noValidate className="grid min-w-0 gap-4" onSubmit={submit}>
+          <div className="flex items-center gap-3">
+            <ApiProviderMark
+              providerId={providerId}
+              name={savedName}
+              harness={harness}
+              className="size-6"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">{providerName}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {apiHarnessLabel(instance.driver, m)}
+              </p>
+            </div>
+          </div>
+
+          <Field label={gt({ context: "noun, display name" })`Name`} htmlFor={`${id}-name`}>
+            <Input
+              id={`${id}-name`}
+              size="sm"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+
+          {editableAddress ? (
+            <Field label={gt`Address`} htmlFor={`${id}-address`}>
+              <Input
+                id={`${id}-address`}
+                dir="ltr"
+                size="sm"
+                type="url"
+                inputMode="url"
+                spellCheck={false}
+                autoCapitalize="off"
+                aria-invalid={addressProblem}
+                value={address}
+                onChange={(event) => {
+                  reset();
+                  setAddress(event.target.value);
+                }}
+                onKeyDown={submitOnEnter}
+              />
+              {addressProblem ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {gt`Use an https address, or http only for an address on your own network.`}
+                </p>
+              ) : null}
+              {missingKey ? (
+                <p className="text-xs text-muted-foreground">{gt`Enter the key again to use a new address.`}</p>
+              ) : null}
+              <AddressHint provider={provider} environmentLabel={environmentLabel} />
+            </Field>
+          ) : null}
+
+          <div className="grid min-w-0 gap-1.5">
+            <span className="text-sm font-medium text-foreground">{gt`API key`}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                {hasKey
+                  ? gt({ context: "an API key is stored" })`Saved`
+                  : gt({ context: "no API key is stored" })`None`}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-expanded={showKeyField}
+                disabled={!canManage || (addressChanged && hasKey)}
+                onClick={() => {
+                  reset();
+                  setApiKey("");
+                  setChangingKey((open) => !open);
+                }}
+              >
+                {showKeyField && !addressChanged
+                  ? gt`Keep current key`
+                  : hasKey
+                    ? gt`Change key`
+                    : gt`Add key`}
+              </Button>
+            </div>
+            {showKeyField ? (
+              <SecretInput
+                ref={keyRef}
+                size="sm"
+                autoFocus={changingKey}
+                aria-label={gt`New API key`}
+                aria-describedby={`${id}-status`}
+                aria-invalid={check.state === "failed" && check.reason === "badKey"}
+                placeholder={gt`Paste your API key`}
+                value={apiKey}
+                onChange={(event) => {
+                  reset();
+                  setApiKey(event.target.value);
+                }}
+                onKeyDown={submitOnEnter}
+              />
+            ) : null}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <CheckButton
+                checking={check.state === "checking"}
+                disabled={!canManage || addressProblem || missingKey}
+                onCheck={runCheck}
+              >
+                {!needsCheck
+                  ? gt`Find models`
+                  : hasKey || keyChanged
+                    ? gt`Check key`
+                    : gt`Check connection`}
+              </CheckButton>
+              <CheckStatus
+                id={`${id}-status`}
+                providerId={providerId}
+                hasKey={hasKey || keyChanged}
+                check={check}
+              />
+            </div>
+            {needsCheck ? (
+              <p className="text-xs text-warning-foreground">
+                {gt`Chats running on this account will stop.`}
+              </p>
+            ) : null}
+          </div>
+
+          <ApiModelPicker
+            found={check.state === "ok" ? check.models : []}
+            chosen={models}
+            onChange={(next) => setChoice((current) => ({ ...current, models: next }))}
+            problem={models.length === 0 ? gt`Choose at least one model.` : null}
+            usesSmallestContext={
+              provider !== undefined && accountUsesSmallestContextWindow(provider, harness)
+            }
+          />
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-foreground">
+            {gt`Account on`}
+            <Switch checked={enabled} onCheckedChange={setEnabled} />
+          </label>
+        </form>
+      </WizardPanel>
+      {saveError !== null || !canManage ? (
+        <div className="px-6 pt-4">
+          <Alert variant={saveError !== null ? "error" : "info"}>
+            <AlertDescription>
+              {saveError ?? gt`This session can view providers but can't change their settings.`}
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : null}
+      <WizardFooter
+        leading={
+          <Button
+            size="sm"
+            variant="destructive-outline"
+            disabled={busy || !canManage}
+            onClick={() => void remove()}
+          >
+            {gt`Remove account`}
+          </Button>
+        }
+      >
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>
+          {gt`Cancel`}
+        </Button>
+        {valid && needsCheck && unreachable ? (
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void save()}>
+            {gt`Save anyway`}
+          </Button>
+        ) : null}
+        <Button
+          type="submit"
+          form={`${id}-form`}
+          size="sm"
+          disabled={busy || !canManage || !canSave}
+        >
+          {busy ? <Spinner aria-hidden /> : null}
+          {gt`Save`}
+        </Button>
+      </WizardFooter>
+    </>
+  );
+}

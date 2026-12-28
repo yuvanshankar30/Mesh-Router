@@ -67,7 +67,7 @@ export function ChatCanvas({
   store: ChatCanvasStore;
   /** Beside the canvas, so it decides which remembered width the first layout uses. */
   rightPanelOpen: boolean;
-  /** The thread whose details card sits on the canvas; other threads' measurements are stale. */
+  /** The thread whose details card sits on the canvas. */
   threadRef: ScopedThreadRef | null;
   /** The thread's mini player while it renders on this canvas. */
   preview: ChatCanvasPreview | null;
@@ -80,7 +80,6 @@ export function ChatCanvas({
   const detailsCardWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
-  const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
   useLayoutEffect(() => {
     const element = elementRef.current;
@@ -188,7 +187,6 @@ export function ChatCanvas({
   );
   const model = resolveChatCanvasModel({
     measurements,
-    detailsCardMeasurement,
     threadRef,
     preview,
     detailsCardInlineOpen,
@@ -198,7 +196,6 @@ export function ChatCanvas({
     lane: model.lane,
     layout: model.layout,
     previewKey: preview?.key ?? null,
-    measureDetailsCard: store.getState().measureDetailsCard,
     detailsCardTopInset: model.detailsCardTopInset,
     preferredDetailsCard: model.preferredDetailsCard,
     detailsCardPlacement: model.detailsCardPlacement,

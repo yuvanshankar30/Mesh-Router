@@ -86,6 +86,7 @@ import {
 import { parseActiveThreadPath, type HardwareKeyboardCommand } from "./hardwareKeyboardCommands";
 import { threadJumpIndex } from "./threadKeyboardShortcuts";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { hasMeshRouterDictation } from "../../native/meshrouterDictation";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -415,6 +416,17 @@ export function CommandPalette(props: {
         searchTerms: ["limits", "accounts", "quota"],
         run: () => openSettings(navigation, "SettingsUsage"),
       },
+      ...(hasMeshRouterDictation
+        ? [
+            {
+              key: "dictation",
+              kind: "action" as const,
+              title: gt`Dictation`,
+              searchTerms: ["voice", "dictation", "groq", "tone", "keyboard"],
+              run: () => selectTab("dictation"),
+            },
+          ]
+        : []),
       {
         key: "archive",
         kind: "action",

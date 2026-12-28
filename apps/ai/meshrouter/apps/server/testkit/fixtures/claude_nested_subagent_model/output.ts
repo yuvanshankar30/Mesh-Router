@@ -36,14 +36,19 @@ export function assertClaudeNestedSubagentModelOutput(
   const outer = byTask(OUTER_TASK_ID);
   const nested = byTask(NESTED_TASK_ID);
 
+  for (const agent of [outer, nested]) {
+    assert.equal(agent.agentType, "general-purpose");
+    assert.isAbove(agent.totalTokens ?? 0, 0, "a finished subagent keeps its token count");
+  }
   assert.equal(outer.parentNodeId, rootNodeId);
   assert.equal(outer.model, SUBAGENT_MODEL);
 
   assert.equal(nested.parentNodeId, outer.id, "a nested subagent hangs off its owner");
-  assert.equal(nested.model, SUBAGENT_MODEL, "a nested subagent runs on its owner's model");
+  // Only its transcript names its model, and a recording has none.
+  assert.isNull(nested.model);
+  assert.isUndefined(nested.modelSelection);
   const subagentSelection = { instanceId: outer.providerInstanceId, model: SUBAGENT_MODEL };
   assert.deepEqual(outer.modelSelection, subagentSelection);
-  assert.deepEqual(nested.modelSelection, subagentSelection);
   const nestedNode = projection.nodes.find((node) => node.id === nested.id);
   assert.isDefined(nestedNode);
   assert.equal(nestedNode.parentNodeId, outer.id);

@@ -150,8 +150,8 @@ function DocumentWebPreview(
           onLoad={(event) => {
             if (!event.nativeEvent.loading && !failed.current) props.onLoad?.();
           }}
-          onLoadEnd={() => {
-            cutLoad.handleLoadEnd();
+          onLoadEnd={(event) => {
+            cutLoad.handleLoadEnd(event);
             setLoadProgress(0);
           }}
           onError={(event) => handleLoadError(event.nativeEvent.url, event.nativeEvent.description)}

@@ -1,11 +1,15 @@
 import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { memo, useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import {
+  updateClientSettings,
+  useClientSettings,
+  useEnvironmentIdentificationMode,
+} from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { isHomeDraftOpen } from "../../homeDraft";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -14,8 +18,13 @@ import {
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
+import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
+import { requestConfirmDialog } from "../../confirmDialog";
+import { isGateApp } from "../../env";
 import { useAccountName } from "../../gate/accountName";
+import { DevicesDialog } from "../../gate/DevicesDialog";
 import { signOut, signOutEverywhere } from "../../gate/session";
+import { NOTIFICATION_MODE_LABELS } from "../../threadNotifications";
 import { useTheme } from "../../hooks/useTheme";
 import { toastManager } from "../ui/toast";
 import { primaryServerKeybindingsAtom } from "../../state/server";
@@ -39,10 +48,12 @@ import {
 } from "../ui/sidebar";
 import {
   Menu,
+  MenuCheckboxItem,
   MenuItem,
   MenuPopup,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuRadioItemIndicator,
   MenuSeparator,
   MenuTrigger,
 } from "../ui/menu";
@@ -243,7 +254,27 @@ function SidebarPageRow({
 function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
   const gt = useGT();
   const { appearanceMode, setAppearanceMode } = useTheme();
+  const m = useMessages();
+  const notify = useClientSettings((settings) => settings.notificationMode !== "off");
+  const setNotify = async (on: boolean) => {
+    // Browsers ask only inside the click, so this comes first. An iPhone tab has no Notification.
+    const allowed =
+      !on ||
+      (typeof Notification !== "undefined" &&
+        (await Notification.requestPermission()) === "granted");
+    await updateClientSettings({
+      notificationMode: on ? "notifications-and-sound" : "off",
+      inAppNotificationsEnabled: on,
+    });
+    if (allowed) return;
+    toastManager.add({
+      type: "warning",
+      title: gt`This browser blocks notifications`,
+      description: gt`You will still see and hear them while MeshRouter is open. To get them in the background, allow notifications for this site in your browser.`,
+    });
+  };
   const name = useAccountName() ?? gt`Account`;
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const endSession = (end: () => Promise<void>) =>
     void end().catch(() =>
       toastManager.add({
@@ -252,48 +283,90 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
         description: gt`You are still signed in. Try again.`,
       }),
     );
+  const signOutHere = async () => {
+    const drafts = Object.values(useComposerDraftStore.getState().draftsByThreadKey);
+    if (
+      drafts.some((draft) => draft && composerDraftHasUserContent(draft)) &&
+      !(await requestConfirmDialog(
+        gt`Sign out? Messages you have not sent are deleted from this browser.`,
+        { variant: "destructive" },
+      ))
+    )
+      return;
+    endSession(signOut);
+  };
+  const signOutOnEveryDevice = async () => {
+    const confirmed = await requestConfirmDialog(
+      gt`Sign out everywhere? This ends the session on every device, and messages you have not sent are deleted from this browser.`,
+      { variant: "destructive" },
+    );
+    if (confirmed) endSession(signOutEverywhere);
+  };
   return (
-    <Menu>
-      <MenuTrigger render={<SidebarMenuButton aria-label={gt`Account`} />}>
-        <span
-          aria-hidden
-          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sidebar-foreground text-xs font-semibold text-sidebar"
-        >
-          {name.charAt(0)}
-        </span>
-        <span>{name}</span>
-      </MenuTrigger>
-      <MenuPopup align="start" side="top">
-        <MenuRadioGroup value={appearanceMode} onValueChange={setAppearanceMode}>
-          <MenuRadioItem value="system">
-            <T>System</T>
-          </MenuRadioItem>
-          <MenuRadioItem value="light">
-            <T>Light</T>
-          </MenuRadioItem>
-          <MenuRadioItem value="dark">
-            <T>Dark</T>
-          </MenuRadioItem>
-        </MenuRadioGroup>
-        <MenuSeparator />
-        <MenuItem onClick={onOpenWrapped}>
-          <T>Wrapped 2026</T>
-        </MenuItem>
-        <MenuItem onClick={() => endSession(signOut)}>
-          <T>Sign out</T>
-        </MenuItem>
-        <MenuItem onClick={() => endSession(signOutEverywhere)}>
-          <T>Sign out everywhere</T>
-        </MenuItem>
-        <MenuSeparator />
-        <MenuItem
-          className="text-xs text-muted-foreground"
-          render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}
-        >
-          <T>Unofficial fork based on T3 Code source</T>
-        </MenuItem>
-      </MenuPopup>
-    </Menu>
+    <>
+      <Menu>
+        <MenuTrigger render={<SidebarMenuButton aria-label={gt`Account`} />}>
+          <span
+            aria-hidden
+            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sidebar-foreground text-xs font-semibold text-sidebar"
+          >
+            {name.charAt(0)}
+          </span>
+          <span>{name}</span>
+        </MenuTrigger>
+        <MenuPopup align="start" side="top">
+          <MenuRadioGroup value={appearanceMode} onValueChange={setAppearanceMode}>
+            <MenuRadioItem value="system">
+              <span className="flex items-center justify-between gap-4">
+                <T>System</T>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+            <MenuRadioItem value="light">
+              <span className="flex items-center justify-between gap-4">
+                <T>Light</T>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+            <MenuRadioItem value="dark">
+              <span className="flex items-center justify-between gap-4">
+                <T>Dark</T>
+                <MenuRadioItemIndicator />
+              </span>
+            </MenuRadioItem>
+          </MenuRadioGroup>
+          <MenuSeparator />
+          <MenuCheckboxItem checked={notify} onCheckedChange={(on) => void setNotify(on)}>
+            {m(NOTIFICATION_MODE_LABELS["notifications-and-sound"])}
+          </MenuCheckboxItem>
+          <MenuItem onClick={onOpenWrapped}>
+            <T>Wrapped 2026</T>
+          </MenuItem>
+          {/* A local app has no sign-in and so nothing to list or end. */}
+          {isGateApp() ? (
+            <>
+              <MenuItem onClick={() => setDevicesOpen(true)}>
+                <T>Devices</T>
+              </MenuItem>
+              <MenuItem onClick={() => void signOutHere()}>
+                <T>Sign out</T>
+              </MenuItem>
+              <MenuItem onClick={() => void signOutOnEveryDevice()}>
+                <T>Sign out everywhere</T>
+              </MenuItem>
+            </>
+          ) : null}
+          <MenuSeparator />
+          <MenuItem
+            className="text-xs text-muted-foreground"
+            render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}
+          >
+            <T>Unofficial fork based on T3 Code source</T>
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+      <DevicesDialog open={devicesOpen} onOpenChange={setDevicesOpen} />
+    </>
   );
 }
 

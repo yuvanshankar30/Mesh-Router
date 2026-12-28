@@ -13,7 +13,7 @@ import {
 import { formatSelectedEffort } from "@t3tools/client-runtime/state/thread-execution";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { getTraitsSpeedDisplay, TraitsSpeedIcon } from "./TraitsSpeed";
-import { useGT, useMessages } from "gt-react";
+import { part, plural, useGT, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 import {
   BotIcon,
@@ -27,12 +27,17 @@ import {
 import { ThreadHoverCard } from "../ThreadHoverCard";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { deriveProviderInstanceEntries, shouldShowInstanceBadge } from "../../providerInstances";
 
 export function SubagentTooltipContent(props: {
   title: string;
+  agentType?: string | undefined;
   model: string | null;
+  tokens?: number | null | undefined;
+  toolCalls?: number | undefined;
   providerInstanceId: ProviderInstanceId;
   origin: OrchestrationV2Subagent["origin"];
   modelSelection?: OrchestrationV2Subagent["modelSelection"];
@@ -51,6 +56,7 @@ export function SubagentTooltipContent(props: {
   progress?: string | null | undefined;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   const messages = useMessages();
   const childSelection =
     props.modelSelection ??
@@ -145,6 +151,7 @@ export function SubagentTooltipContent(props: {
             displayName={entry?.displayName ?? props.provider?.displayName ?? driver}
             accentColor={entry?.accentColor}
             acpRegistryIconUrl={props.provider?.iconUrl}
+            apiProviderId={props.provider?.apiProvider?.id}
             showBadge={showInstanceBadge && entry?.accentColor !== undefined}
             badgeContent="none"
             badgeClassName="h-2 min-w-2 px-0"
@@ -155,7 +162,9 @@ export function SubagentTooltipContent(props: {
         )}
         <span className="inline-flex min-w-0 items-center gap-1 text-foreground/75">
           <span className="min-w-0 truncate">
-            {showInstanceBadge ? `${modelLabel} · ${entry.displayName}` : modelLabel}
+            {[props.agentType, modelLabel, showInstanceBadge ? entry.displayName : null]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
           {effort || speed?.speedIcon ? (
             <span className="inline-flex shrink-0 items-center gap-1">
@@ -194,14 +203,25 @@ export function SubagentTooltipContent(props: {
                     ? gt({ context: "subagent status" })`completed`
                     : props.status === "failed"
                       ? gt({ context: "subagent status" })`failed`
-                      : props.status === "cancelled"
-                        ? gt({ context: "subagent status" })`cancelled`
-                        : props.status === "interrupted"
-                          ? gt({ context: "subagent status" })`interrupted`
-                          : (props.status as string).replaceAll("_", " ")}
+                      : props.status === "cancelled" || props.status === "interrupted"
+                        ? gt({ context: "subagent status" })`stopped`
+                        : (props.status as string).replaceAll("_", " ")}
         </span>
         {props.elapsed}
       </div>
+      {props.tokens ? (
+        <div className="tabular-nums">
+          {props.toolCalls
+            ? gt`${{ tokens: formatContextWindowTokens(props.tokens, locale) }} tokens · ${plural(
+                { count: props.toolCalls },
+                {
+                  one: part`${{ count: props.toolCalls }} tool call`,
+                  other: part`${{ count: props.toolCalls }} tool calls`,
+                },
+              )}`
+            : gt`${{ tokens: formatContextWindowTokens(props.tokens, locale) }} tokens`}
+        </div>
+      ) : null}
       {metadata.map(({ label, value }, index) => {
         const Icon =
           props.childThread?.branch && !(hasProjectRow && index === 0) ? GitBranchIcon : FolderIcon;

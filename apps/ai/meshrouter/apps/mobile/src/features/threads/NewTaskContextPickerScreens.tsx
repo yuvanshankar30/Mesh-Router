@@ -21,7 +21,7 @@ import { T, useGT, useMessages, Var } from "gt-react-native";
 
 import { useRef, useState, type ReactNode } from "react";
 import { sanitizeNewRefName } from "@t3tools/shared/git";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -37,6 +37,7 @@ import { vcsEnvironment } from "../../state/vcs";
 import { useRefreshBranchesOnFocus } from "./use-refresh-branches-on-focus";
 import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
+import { lineLimit } from "../../lib/lineLimit";
 import { branchBadgeLabel, useNewTaskFlow } from "./new-task-flow-provider";
 import { checkoutNewTaskBranch } from "./checkout-new-task-branch";
 import { filterNewTaskBranches } from "./new-task-context-presentation";
@@ -66,6 +67,7 @@ function EnvironmentPickerRow(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const { fontScale } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const { presentation } = useEnvironmentPresentation(props.environmentId);
   const { diagnosis, state } = useConnectionDiagnosis(props.environmentId, presentation);
@@ -91,12 +93,18 @@ function EnvironmentPickerRow(props: {
             tintColorClassName="accent-icon-muted"
           />
           <View className="min-w-0 flex-1 gap-1">
-            <Text className="text-base font-t3-medium text-foreground" numberOfLines={1}>
+            <Text
+              className="text-base font-t3-medium text-foreground"
+              numberOfLines={lineLimit(1, fontScale)}
+            >
               {props.title}
             </Text>
             <View className="flex-row items-center gap-1.5">
               <ConnectionStatusDot state={connection?.phase ?? "offline"} pulse={false} size={6} />
-              <Text className="shrink text-xs text-foreground-muted" numberOfLines={2}>
+              <Text
+                className="shrink text-xs text-foreground-muted"
+                numberOfLines={lineLimit(2, fontScale)}
+              >
                 {status}
               </Text>
             </View>
@@ -112,7 +120,7 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ selected: props.pinned }}
           onPress={props.onTogglePinned}
-          className="min-h-11 min-w-10 items-center justify-center active:opacity-65"
+          className="min-h-11 min-w-11 items-center justify-center active:opacity-65"
         >
           <SymbolView
             name="pin"

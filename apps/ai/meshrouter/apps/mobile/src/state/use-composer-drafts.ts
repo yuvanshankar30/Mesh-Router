@@ -1,6 +1,7 @@
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { previewAnnotationContextRecord } from "@t3tools/client-runtime/preview/annotation-context";
 import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
 import {
   type AttachmentAddition,
@@ -26,6 +27,7 @@ import {
   OrchestrationMessageContext,
 } from "@t3tools/contracts/composerContext";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { ModelOptionMemory } from "@t3tools/client-runtime/model-option-memory";
 import {
   ModelSelection as ModelSelectionSchema,
@@ -71,6 +73,7 @@ import {
   formatComposerContextReference,
   sanitizeComposerContextLabel,
   replaceComposerContextReferences,
+  toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 import { imageMimeType } from "@t3tools/shared/image";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -84,7 +87,11 @@ import {
   registerComposerAttachmentUnusedHandler,
   retainComposerAttachmentFileForPreview,
 } from "../lib/composerAttachmentPreviewRetention";
-import type { DraftComposerAttachment, FileBackedComposerAttachment } from "../lib/composerImages";
+import type {
+  DraftComposerAttachment,
+  DraftComposerImageAttachment,
+  FileBackedComposerAttachment,
+} from "../lib/composerImages";
 import { SerializedAsyncQueue } from "../lib/serialized-async-queue";
 import { appAtomRegistry } from "./atom-registry";
 import {
@@ -492,6 +499,22 @@ export function insertComposerDraftContext(
   return inserted;
 }
 
+/** Adds a marked-up browser page, with the picture its record points to. */
+export function insertComposerDraftAnnotation(
+  draftKey: string,
+  annotation: PreviewAnnotationPayload,
+  picture: DraftComposerImageAttachment | null,
+): boolean {
+  const record = previewAnnotationContextRecord(annotation, { screenshotContextId: picture?.id });
+  const image =
+    picture && attachmentContextRecord(picture, toKindScopedComposerContextId("image", picture.id));
+  return insertComposerDraftContext(draftKey, {
+    text: formatComposerContextReference(record),
+    context: { version: 1, records: image ? [record, image] : [record] },
+    attachments: picture ? [picture] : [],
+  });
+}
+
 function draftWithInsertedContext(
   draftKey: string,
   draft: ComposerDraft,
@@ -546,6 +569,8 @@ export interface ComposerDraft {
   readonly project?: ComposerDraftProject;
   /** A new task started from a group heading: its thread joins this group. */
   readonly group?: ThreadGroup;
+  /** What a new task's thread will work as. Absent is Normal. */
+  readonly sessionType?: string | undefined;
 }
 
 export interface ComposerDraftProject {
@@ -589,6 +614,7 @@ export type ComposerDraftSettingsUpdate = Pick<
   | "workspaceSelection"
   | "project"
   | "group"
+  | "sessionType"
 >;
 
 const ComposerDraftWorkspaceSelectionSchema = Schema.Struct({
@@ -625,6 +651,7 @@ const ComposerDraftSchema = Schema.Struct({
   workspaceSelection: Schema.optional(ComposerDraftWorkspaceSelectionSchema),
   project: Schema.optional(ComposerDraftProjectSchema),
   group: Schema.optional(ThreadGroupSchema),
+  sessionType: Schema.optional(Schema.String),
 });
 
 const decodeComposerDraft = Schema.decodeUnknownOption(ComposerDraftSchema);
@@ -848,6 +875,7 @@ function isEmptyDraft(draft: ComposerDraft): boolean {
     draft.runtimeMode === undefined &&
     draft.interactionMode === undefined &&
     draft.freshContext !== true &&
+    draft.sessionType === undefined &&
     draft.workspaceSelection === undefined
   );
 }
@@ -2037,6 +2065,7 @@ export function clearComposerDraftContentState(
     workspaceSelection,
     project: _project,
     group: _group,
+    sessionType: _sessionType,
     ...retained
   } = existing;
   const draft = {
@@ -2374,7 +2403,12 @@ export function retargetNewTaskDraft(
     ) {
       return current;
     }
-    const { workspaceSelection, ...retained } = normalizeDraft(existing);
+    const { workspaceSelection, sessionType, ...retained } = normalizeDraft(existing);
+    // A person's own type is a file on the old computer or in the old project.
+    const keepsSessionType =
+      sessionType !== undefined &&
+      (!sessionType.includes(":") ||
+        (sessionType.startsWith("computer:") && stamp?.environmentId === project.environmentId));
     // The PR checkout is recreated on the target machine, so only the old local path is dropped.
     const base = options?.keepWorktreeBase ? newWorktreeBase(workspaceSelection) : null;
     const keptWorkspaceSelection =
@@ -2402,6 +2436,7 @@ export function retargetNewTaskDraft(
       ...current,
       [draftKey]: {
         ...retained,
+        ...(keepsSessionType ? { sessionType } : {}),
         ...(keptWorkspaceSelection ? { workspaceSelection: keptWorkspaceSelection } : {}),
         attachments,
         project: {

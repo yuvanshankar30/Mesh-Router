@@ -34,8 +34,12 @@ export function FeedbackRequestCard(props: {
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
 }) {
   const m = useMessages();
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const { item } = props;
   const display = feedbackRequestDisplay(item, props.visibility, m);
+  if (display.kind === "pending" && config?.environment.capabilities.agentFeedback !== true) {
+    return null;
+  }
   if (display.kind !== "pending") {
     const Icon =
       display.kind === "pending-elsewhere"

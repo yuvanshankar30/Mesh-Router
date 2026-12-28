@@ -202,6 +202,8 @@ const CommandRow = memo(function CommandRow(props: {
       ) : props.item.type === "model" ? (
         <ProviderIcon
           iconUrl={props.item.option.providerIconUrl}
+          apiProviderId={props.item.option.providerApiId}
+          displayName={props.item.option.providerLabel}
           provider={props.item.option.providerDriver}
           size={16}
         />

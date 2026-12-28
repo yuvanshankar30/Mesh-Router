@@ -1,11 +1,15 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { T, useGT } from "gt-react";
+import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import { T, useGT, useMessages } from "gt-react";
 import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 
 import { openCommandPalette } from "../commandPaletteBus";
+import { environmentCatalog } from "../connection/catalog";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
-import { usePrimaryEnvironmentId } from "../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { useAtomCommand } from "../state/use-atom-command";
+import { connectionFailures } from "./NoProjectsHero.logic";
 import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -13,6 +17,11 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 export function NoProjectsHero() {
   const gt = useGT();
+  const m = useMessages();
+  const { environments } = useEnvironments();
+  const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
+  // Its projects are unknown, so "add a project" alone would read as if they were gone.
+  const { failed, allFailed } = connectionFailures(environments);
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
@@ -31,18 +40,36 @@ export function NoProjectsHero() {
           <div className="w-full max-w-lg px-8 py-12">
             <EmptyHeader className="max-w-none">
               <EmptyTitle>
-                <T>What should we work on?</T>
+                {allFailed ? <T>Could not connect</T> : <T>What should we work on?</T>}
               </EmptyTitle>
-              <EmptyDescription>
-                {scratchTargetEnvironmentId === null
-                  ? gt`Add a project to start your first thread.`
-                  : gt`Add a project, or start without one.`}
-              </EmptyDescription>
+              {failed.map((environment) => (
+                <EmptyDescription key={environment.environmentId}>
+                  {connectionErrorText(environment.connection, m) ?? environment.label}
+                </EmptyDescription>
+              ))}
+              {allFailed ? null : (
+                <EmptyDescription>
+                  {scratchTargetEnvironmentId === null
+                    ? gt`Add a project to start your first thread.`
+                    : gt`Add a project, or start without one.`}
+                </EmptyDescription>
+              )}
               <div className="mt-6 flex justify-center gap-2">
-                <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
-                  <PlusIcon className="size-4" />
-                  <T>Add project</T>
-                </Button>
+                {allFailed ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      for (const { environmentId } of failed) void retryEnvironment(environmentId);
+                    }}
+                  >
+                    <T>Retry now</T>
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
+                    <PlusIcon className="size-4" />
+                    <T>Add project</T>
+                  </Button>
+                )}
                 {scratchTargetEnvironmentId === null ? null : (
                   <Button
                     size="sm"

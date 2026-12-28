@@ -10,6 +10,13 @@ export const MOBILE_TYPOGRAPHY = {
   display: { fontSize: 30, lineHeight: 36 },
 } as const;
 
+/** Twice the size, as WCAG 1.4.4 asks. iOS goes past three times, which leaves a row one word. */
+export const MAX_TEXT_SCALE = 2;
+/** For text in pills, chips and toolbars, whose height is fixed. */
+export const MAX_CONTROL_TEXT_SCALE = 1.4;
+/** From this text size on, labels wrap and a row puts its value under its label. */
+export const LARGE_TEXT_SCALE = 1.5;
+
 export const MOBILE_CODE_SURFACE = {
   rowHeight: 22,
   gutterWidth: 46,

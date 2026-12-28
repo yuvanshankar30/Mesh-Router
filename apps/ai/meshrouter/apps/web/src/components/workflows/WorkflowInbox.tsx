@@ -19,6 +19,7 @@ import {
 } from "@t3tools/client-runtime/workflows";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MESHROUTER_USER_DOCS_URL } from "@t3tools/contracts/meshrouterLinks";
 import {
   type WorkflowRunReference,
   type WorkflowRunSubject,
@@ -42,6 +43,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { resolveShortcutCommand } from "../../keybindings";
+import { blockReloadWhile } from "../../lib/reloadSafety";
 import { latinLetterKey } from "../../lib/surfaceShortcutKey";
 import { cn, isMacPlatform } from "../../lib/utils";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
@@ -93,14 +95,18 @@ import {
 const isWorkflowRequestError = Schema.is(WorkflowRequestError);
 
 // Unsent reasons outlive the inbox, which unmounts while its environment reconnects.
-const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) =>
-  Atom.make<ReadonlyMap<string, string>>(new Map()).pipe(Atom.keepAlive),
-);
+const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) => {
+  const reasons = Atom.make<ReadonlyMap<string, string>>(new Map()).pipe(Atom.keepAlive);
+  blockReloadWhile(() =>
+    [...appAtomRegistry.get(reasons).values()].some((reason) => reason.trim() !== ""),
+  );
+  return reasons;
+});
 
 const EVERY_KIND = "*";
 const EVERY_WORKFLOW = "";
 const SKELETON_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const WORKFLOWS_GUIDE_URL = "https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md";
+const WORKFLOWS_GUIDE_URL = `${MESHROUTER_USER_DOCS_URL}/workflows.md`;
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

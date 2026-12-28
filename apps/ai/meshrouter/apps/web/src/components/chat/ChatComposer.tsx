@@ -168,6 +168,14 @@ import {
   useComposerDraftStore,
   useComposerThreadDraft,
 } from "../../composerDraftStore";
+import { isProviderInstancePickerReady } from "../../providerInstances";
+import {
+  dismissAddedApiAccount,
+  offerAddedApiAccount,
+  setAccountRequiresPick,
+  useAddedApiAccount,
+  useChatApiAccounts,
+} from "./chatApiAccounts";
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
@@ -322,7 +330,7 @@ import { observeResize } from "~/lib/observeResize";
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 import { toastManager } from "../ui/toast";
 
-import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, BuildingIcon, PlayIcon, PlusIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
@@ -662,18 +670,22 @@ export interface ChatComposerProps {
     cursorAdjacentToMention: boolean,
   ) => void;
 
+  manualAccountIds: ReadonlySet<ProviderInstanceId> | undefined;
   onProviderModelSelect: (
     instanceId: ProviderInstanceId,
     model: string,
     options?: { focusComposer?: boolean },
-  ) => void;
-  onOpenProviderSetup: (instanceId: ProviderInstanceId) => void;
+  ) => boolean;
+  /** Without an instance, opens the setup page and starts nothing. */
+  onOpenProviderSetup: (instanceId?: ProviderInstanceId) => void;
   getModelDisabledReason: (instanceId: ProviderInstanceId, model: string) => string | null;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
 
   focusComposer: () => void;
   scheduleComposerFocus: () => void;
   setThreadError: (threadId: ThreadId | null, error: string | null) => void;
+  /** A new key was saved on an account managed from this composer. */
+  onApiKeySaved?: ((instanceId: ProviderInstanceId) => void) | undefined;
   onExpandImage: (preview: ExpandedImagePreview) => void;
   onFileOpen: (attachment: ChatFileAttachment) => void;
 }
@@ -838,6 +850,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     focusComposer,
     scheduleComposerFocus,
     setThreadError,
+    onApiKeySaved,
     onExpandImage,
     onFileOpen,
     editingQueuedAttachments,
@@ -1318,13 +1331,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       activeProjectDefaultModelSelection?.instanceId,
     ],
     lockedProvider,
+    manualAccountIds: props.manualAccountIds,
     lockedInstanceId:
       activeThreadModelSelection?.instanceId ?? activeThread?.runtime?.providerInstanceId,
   });
   const noProviderAvailable =
     selectedProviderEntry === undefined && multipleModelSelections === null;
   const providerCatalogPending = noProviderAvailable && !providerCatalogKnown;
-  const showProviderUnavailable = noProviderAvailable && !providerCatalogPending;
+  const waitingForProviderChoice =
+    noProviderAvailable &&
+    providerInstanceEntries.some(
+      (entry) =>
+        props.manualAccountIds?.has(entry.instanceId) && isProviderInstancePickerReady(entry),
+    );
+  const showProviderUnavailable =
+    noProviderAvailable && !providerCatalogPending && !waitingForProviderChoice;
   const providerSetupInstanceId = noProviderAvailable
     ? (unavailableProviderInstanceId ??
       (lockedProvider === null
@@ -1332,11 +1353,51 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         : undefined))
     : undefined;
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  // One object per open, so a late close from an earlier wizard cannot clear a newer one.
-  const [addProviderRequest, setAddProviderRequest] = useState<{
+  const chatKey = scopedThreadKey(routeThreadRef);
+  const hiddenThread = use(HiddenThreadContext);
+  type ProviderWizardRequest = {
+    chatKey: string;
     environmentId: EnvironmentId;
-  } | null>(null);
-  const openAddProvider = useStableCallback(() => setAddProviderRequest({ environmentId }));
+    manageInstanceId: ProviderInstanceId | undefined;
+  };
+  const [providerWizard, setProviderWizard] = useState<ProviderWizardRequest | null>(null);
+  const providerWizardRef = useRef<ProviderWizardRequest | null>(null);
+  const addProviderRequest =
+    !hiddenThread && providerWizard?.chatKey === chatKey ? providerWizard : null;
+  if (providerWizard !== null && addProviderRequest === null) {
+    setProviderWizard(null);
+  }
+  const openProviderWizard = useStableCallback((manageInstanceId?: ProviderInstanceId) => {
+    const request = { chatKey, environmentId, manageInstanceId };
+    providerWizardRef.current = request;
+    setProviderWizard(request);
+  });
+  const closeProviderWizard = useStableCallback((request: ProviderWizardRequest) => {
+    if (providerWizardRef.current !== request) return;
+    providerWizardRef.current = null;
+    setProviderWizard(null);
+  });
+  const completeProviderWizard = useStableCallback(
+    (request: ProviderWizardRequest, instanceId: ProviderInstanceId, name: string) => {
+      if (
+        composerMountedRef.current &&
+        addProviderRequest === request &&
+        providerWizardRef.current === request
+      ) {
+        offerAddedApiAccount(request.chatKey, { instanceId, name });
+      }
+    },
+  );
+  const dismissAddedAccount = useStableCallback(() => dismissAddedApiAccount(chatKey));
+  const pickProviderModel = useStableCallback(
+    (...pick: Parameters<ChatComposerProps["onProviderModelSelect"]>) => {
+      if (!onProviderModelSelect(...pick)) return;
+      if (props.manualAccountIds?.has(pick[0])) setAccountRequiresPick(chatKey, pick[0], false);
+      if (useChatApiAccounts.getState().offers[chatKey]?.instanceId === pick[0]) {
+        dismissAddedAccount();
+      }
+    },
+  );
   // Called before the derivation below: a hook between it and its uses stops React Compiler
   // from caching the mode options, and the footer then re-renders on every keystroke.
   const managedPolicy = useManagedPolicy(environmentId);
@@ -1409,6 +1470,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModelOptionsForDispatch,
   );
   const selectedModelForPicker = selectedModel;
+  // No hook may sit between this map and the plain code that reads it: React Compiler then stops
+  // caching it, and the model picker re-renders on every keystroke.
   const modelOptionsByInstance = new Map<ProviderInstanceId, ReadonlyArray<AppModelOption>>();
   for (const entry of providerInstanceEntries) {
     modelOptionsByInstance.set(
@@ -1429,6 +1492,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? selectedModelForPicker
       : (normalizeModelSlug(selectedModelForPicker, selectedProvider) ?? selectedModelForPicker);
   })();
+
+  const addedAccount = useAddedApiAccount({
+    chatKey,
+    entries: providerInstanceEntries,
+    savedAccounts: settings.providerInstances,
+    modelOptionsByInstance,
+    lockedProvider,
+    lockedContinuationGroupKey,
+    getModelDisabledReason,
+  });
+  const chooseAddedAccount = useStableCallback(() => {
+    if (addedAccount?.model === undefined || addedAccount.blockReason !== null) return;
+    handleMultipleModelSelectionsChangeStable(null);
+    pickProviderModel(addedAccount.instanceId, addedAccount.model);
+  });
 
   const [composerCursor, setComposerCursor] = useState(() => {
     const value = isLiteralPendingAnswer ? (activePendingProgress?.customAnswer ?? prompt) : prompt;
@@ -1502,7 +1580,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
 
   const backgroundThread = use(BackgroundThreadContext);
-  const hiddenThread = use(HiddenThreadContext);
   // The window that shows this composer: a thread pop-out's keys and focus are its own.
   const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to keydown, window blur and the desktop paste-as-text event to arm plain-text paste
@@ -2540,10 +2617,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // The pending Submit button follows the answer's own blockers, matching submitComposer.
   const primaryActionSendDisabledReason =
     (activePendingProgress ? attachmentBlockReason : sendDisabledReason) ??
+    (activePendingProgress
+      ? null
+      : projectSelectionRequired
+        ? gt`Choose a project above to start a thread`
+        : showProviderUnavailable
+          ? gt`No provider is enabled`
+          : waitingForProviderChoice
+            ? gt`Choose model`
+            : null) ??
     (speechInput.preparing ? gt`Preparing voice input` : null);
   const primaryActionEnvironmentUnavailable =
-    environmentUnavailable !== null ||
-    (!activePendingProgress && (noProviderAvailable || projectSelectionRequired));
+    environmentUnavailable !== null || (!activePendingProgress && providerCatalogPending);
   const composerSuggestionsVisible =
     composerMenuOpen && !hiddenThread && !speechInput.freezesEditor;
   const composerSuggestionListVisible = composerSuggestionsVisible && composerMenuItems.length > 0;
@@ -3229,10 +3314,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       );
     },
   });
-  const handleSubmitMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const submitFromClick = (
+    event: React.MouseEvent<HTMLButtonElement>,
+    alternateModifier: boolean,
+  ) => {
     event.preventDefault();
     const running = phase === "running" || phase === "connecting";
-    const alternateModifier = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
     submitComposer(
       event,
       resolveComposerDispatchMode({
@@ -3244,7 +3331,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       running && alternateModifier ? "alternate" : undefined,
     );
   };
-  const handleSubmitMessageStable = useStableCallback(handleSubmitMessage);
+  const handleSubmitMessageStable = useStableCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) =>
+      submitFromClick(event, isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey),
+  );
+  const handleSubmitAlternateStable = useStableCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => submitFromClick(event, true),
+  );
   const submitCitationAndSend = () => {
     return submitComposer(
       undefined,
@@ -3520,6 +3613,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         defaultRuntimeMode={props.defaultRuntimeMode}
         compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
         handleRuntimeModeChange={handleRuntimeModeChange}
+        projectId={activeThread?.projectId ?? null}
+        sessionType={activeThread?.sessionType ?? null}
         composerControlsCollapsed={composerControlsCollapsed}
         effortDisplay={settings.effortDisplay}
         permissionsShownInStrip={props.permissionsShownInStrip}
@@ -3529,14 +3624,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         showProviderUnavailable={showProviderUnavailable}
         providerSetupInstanceId={providerSetupInstanceId}
         onOpenProviderSetup={onOpenProviderSetup}
-        onAddProvider={canAddProvider ? openAddProvider : undefined}
+        onAddProvider={canAddProvider ? openProviderWizard : undefined}
+        onManageAccount={canManageProviders ? openProviderWizard : undefined}
         providerCatalogPending={providerCatalogPending}
         isSendBusy={isSendBusy}
         multipleModelsEnabled={routeKind === "draft" && supportsMultipleModels}
         multipleModelSelections={multipleModelSelections}
         onMultipleModelSelectionsChange={handleMultipleModelSelectionsChangeStable}
         selectedModelSelection={selectedModelSelection}
-        onProviderModelSelect={onProviderModelSelect}
+        onProviderModelSelect={pickProviderModel}
         activeThreadModelSelection={activeThreadModelSelection}
         selectedModelForPickerWithCustomFallback={selectedModelForPickerWithCustomFallback}
         lockedProvider={lockedProvider}
@@ -3616,12 +3712,44 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         },
       ]
     : [];
+  const addedAccountBannerItems: readonly ComposerBannerStackItem[] =
+    addedAccount !== null
+      ? [
+          {
+            id: "added-api-account",
+            variant: "info",
+            icon: <PlusIcon />,
+            title: gt`New account: ${{ account: addedAccount.name }}`,
+            description:
+              addedAccount.blockReason ??
+              (addedAccount.model === undefined
+                ? gt`Waiting for models.`
+                : gt`Use it in this chat or keep the current one.`),
+            actions: (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={addedAccount.model === undefined || addedAccount.blockReason !== null}
+                onClick={chooseAddedAccount}
+              >
+                <T>Use in this chat</T>
+              </Button>
+            ),
+            dismissLabel: gt`Dismiss added account notice`,
+            onDismiss: dismissAddedAccount,
+          },
+        ]
+      : [];
+  const baseBannerItems: readonly ComposerBannerStackItem[] = [
+    ...props.bannerItems,
+    ...addedAccountBannerItems,
+    ...replyBannerItems,
+  ];
   const bannerItems: readonly ComposerBannerStackItem[] =
     runtimeModeCeilingDenial === undefined || activePendingProgress
-      ? [...props.bannerItems, ...replyBannerItems]
+      ? baseBannerItems
       : [
-          ...props.bannerItems,
-          ...replyBannerItems,
+          ...baseBannerItems,
           {
             id: "managed-runtime-mode",
             variant: "warning",
@@ -5240,7 +5368,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <button
                     type="button"
                     data-chat-composer-transition-actions="true"
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground"
                     disabled={collapsedComposerPrimaryActionDisabled}
                     aria-label={collapsedComposerPrimaryActionLabel}
                     aria-busy={composerSendHeld || isSendBusy || undefined}
@@ -5579,6 +5707,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     preserveComposerFocusOnPointerDown={isMobileViewport}
                     isEditingQueuedMessage={isEditingQueuedMessage}
                     onSubmitMessage={handleSubmitMessageStable}
+                    onSubmitAlternate={handleSubmitAlternateStable}
                     onResume={onResume}
                     onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
                     onInterrupt={handleInterruptPrimaryActionStable}
@@ -5649,9 +5778,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <Suspense fallback={null}>
           <LazyComposerAddProviderDialog
             environmentId={addProviderRequest.environmentId}
-            onClose={() =>
-              setAddProviderRequest((current) => (current === addProviderRequest ? null : current))
+            manageInstanceId={addProviderRequest.manageInstanceId}
+            onApiAccountSaveAttempt={(instanceId, phase) =>
+              setAccountRequiresPick(addProviderRequest.chatKey, instanceId, phase === "started")
             }
+            onApiAccountAdded={(instanceId, name) =>
+              completeProviderWizard(addProviderRequest, instanceId, name)
+            }
+            onApiKeySaved={onApiKeySaved}
+            onClose={() => closeProviderWizard(addProviderRequest)}
           />
         </Suspense>
       ) : null}

@@ -162,6 +162,8 @@ export function SegmentedControl<Value extends string | number>(
               accessibilityRole={props.role ?? "button"}
               accessibilityLabel={option.accessibilityLabel ?? option.label}
               accessibilityState={{ selected }}
+              // Compact and default segments are under 44pt tall.
+              hitSlop={{ top: 9, bottom: 9 }}
               onPress={() => props.onSelect(option.value)}
               className={cn(
                 segmentWidth === undefined && "flex-1",

@@ -388,7 +388,7 @@ export const make = Effect.gen(function* () {
     capabilities: CAPABILITIES,
     unavailableRequirement: {
       missing:
-        "Install the src CLI and run `src auth login --web`, save a TanStack Source token in Settings, or set SRC_TOKEN on the server.",
+        "Install the src CLI and run `src auth login --web`, save a TanStack Source token in the MeshRouter phone app under Settings, or set SRC_TOKEN on the server.",
       unauthenticated:
         "TanStack Source refused the server's credential. Run `src auth login --web` again, or replace the token saved in Settings.",
     },
@@ -859,7 +859,7 @@ export const make = Effect.gen(function* () {
         default:
           return yield* failure(
             input.action,
-            `TanStack Source cannot ${input.action} from T3 Code.`,
+            `TanStack Source cannot ${input.action} from MeshRouter.`,
           );
       }
     }),

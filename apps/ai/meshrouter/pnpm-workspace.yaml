@@ -127,6 +127,7 @@ overrides:
   react-native-image-viewing: 0.2.2
   "@react-native/normalize-colors": 0.88.1
   "@exodus/bytes": 1.15.1
+  "@betteroffice/fonts": 0.6.0
   mdast-util-math: 3.0.0
   micromark-extension-llm-math: 3.1.0
   micromark: 4.0.2
@@ -250,11 +251,6 @@ overrides:
   vite: "catalog:"
   vite-plus: "catalog:"
   yaml: "catalog:"
-  # @vercel/routing-utils pins exactly 6.1.0, which has a ReDoS advisory (GHSA-9wv6-86v2-598j).
-  "@vercel/routing-utils>path-to-regexp": 6.3.0
-  # zod 3 has a high advisory (GHSA-mrhx-c7xc-m3w5) fixed only in 4.6.6. @vercel/config only
-  # builds a z.object of z.string().regex() and calls parse, which zod 4 keeps unchanged.
-  "@vercel/config>zod": 4.6.7
 
 packageExtensions:
   # Our patch makes @effect/vitest import vite-plus/test. A catalog: spec here
@@ -347,6 +343,9 @@ patchedDependencies:
   knip@6.53.0: patches/knip@6.53.0.patch
   # The SDK spawns the CLI itself. The hook reports that process, so an agent scope can hold and reap it.
   "@microsoft/copilot-sdk@2.0.16": patches/@microsoft__copilot-sdk@2.0.16.patch
+  # The font decoder is fetched with the site's cookie: the sign-in gate refuses it without one, and
+  # Office files then lay out with made-up letter widths.
+  "@betteroffice/fonts@0.6.0": patches/@betteroffice__fonts@0.6.0.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.

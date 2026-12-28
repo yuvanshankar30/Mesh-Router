@@ -94,6 +94,7 @@ const makeSupervisor = Effect.fn("TestEnvironmentCommands.makeSupervisor")(funct
   readonly projectionRequests?: ThreadId[];
   readonly projectionInputs?: OrchestrationV2GetThreadProjectionInput[];
   readonly advertiseThreadStop?: boolean;
+  readonly subagentStopAllForRun?: boolean;
 }) {
   const client = {
     [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
@@ -142,6 +143,7 @@ const makeSupervisor = Effect.fn("TestEnvironmentCommands.makeSupervisor")(funct
       environment: {
         capabilities: {
           repositoryIdentity: true,
+          subagentStopAllForRun: input.subagentStopAllForRun,
           ...(input.advertiseThreadStop === true ? { threadStop: true } : {}),
         },
       },
@@ -1089,6 +1091,40 @@ describe("V2 environment commands", () => {
             subagentId,
           },
         ]);
+      }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect.each([true, false])(
+    "Stop all reaches every native sibling (batch support: %s)",
+    (supported) =>
+      Effect.gen(function* () {
+        const commands: OrchestrationV2Command[] = [];
+        const supervisor = yield* makeSupervisor({
+          commands,
+          projects: [],
+          subagentStopAllForRun: supported,
+        });
+        const runId = RunId.make("run");
+        const subagentId = NodeId.make("agent");
+        const sibling = NodeId.make("sibling");
+        yield* interruptThreadTurn({
+          commandId: CommandId.make("stop"),
+          threadId: v2ThreadId,
+          subagentId,
+          stopAllForRun: { runId, siblings: [sibling] },
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+        const single = {
+          type: "subagent.stop",
+          commandId: "stop",
+          threadId: v2ThreadId,
+          runId,
+          subagentId,
+        };
+        expect(commands).toEqual(
+          supported
+            ? [{ ...single, allForRun: true }]
+            : [single, { ...single, subagentId: sibling, commandId: "stop:1" }],
+        );
       }).pipe(Effect.provide(layerTestRandom)),
   );
 

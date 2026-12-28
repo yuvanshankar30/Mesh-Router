@@ -48,7 +48,7 @@ export {
   VOICE_AUDIO_GRANT_STORAGE_KEY,
   voiceAudioGrantSavedKey,
 } from "./destination.ts";
-export { transcribeWithGate } from "./gate.ts";
+export { checkGateVoice, transcribeWithGate } from "./gate.ts";
 export { openSpeechStream } from "./stream.ts";
 export {
   VoiceTranscriptionError,

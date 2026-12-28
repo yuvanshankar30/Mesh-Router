@@ -54,6 +54,8 @@ export function ThreadHeader(props: {
   readonly cwd: string | null;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  /** Opens the chat's details sheet. A draft has none. */
+  readonly onOpenDetails?: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -135,6 +137,7 @@ export function ThreadHeader(props: {
       selected: filesVisible,
       disabled: !props.gitControls.canOpenFiles,
       separateBackground: false,
+      staysInBar: props.onOpenDetails === undefined,
       onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
     });
   }
@@ -156,6 +159,15 @@ export function ThreadHeader(props: {
           Dialog.alert(gt`Open in ${{ editor: "Devin" }}`, atomCommandFailureMessage(result, m));
         }
       },
+    });
+  }
+  if (props.onOpenDetails) {
+    actions.push({
+      accessibilityLabel: gt`Chat details`,
+      icon: "info.circle",
+      separateBackground: false,
+      staysInBar: true,
+      onPress: props.onOpenDetails,
     });
   }
   const threadMenu =

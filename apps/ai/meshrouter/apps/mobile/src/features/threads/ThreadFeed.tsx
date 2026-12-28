@@ -2520,6 +2520,8 @@ function renderFeedEntry(
         waitingOnSubagents={entry.waitingOnSubagents}
         providerStartingLabel={entry.providerStartingLabel}
         providerStartingDriver={entry.providerStartingDriver}
+        providerStartingApiProviderId={entry.providerStartingApiProviderId}
+        providerStartingName={entry.providerStartingName}
         streamingSource={entry.streamingSource}
       />
     );

@@ -1,5 +1,7 @@
 import * as NodeModule from "node:module";
 import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 import { act, createElement, useContext, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
@@ -15,11 +17,26 @@ import {
 import {
   initialWorkspaceTabsState,
   workspaceTabsReducer,
+  workspaceUsesColumns,
   type WorkspaceTab,
   type WorkspaceTabsState,
 } from "./workspace-tabs-state";
 
 describe("workspace root navigation", () => {
+  it("treats dictation as a single-page tab with no search state changes", () => {
+    const initial = initialWorkspaceTabsState();
+    expect(initial.tabs.dictation).toEqual({
+      query: "",
+      searchMode: "resting",
+      scrollOffset: 0,
+      searchEntryOffset: 0,
+    });
+    expect(workspaceUsesColumns("dictation")).toBe(false);
+    const selected = workspaceTabsReducer(initial, { type: "select", tab: "dictation" });
+    expect(selected.selectedTab).toBe("dictation");
+    expect(workspaceTabsReducer(selected, { type: "search" })).toBe(selected);
+  });
+
   it("retains separate queries and positions across tabs, and cancels only the current search", () => {
     let state = initialWorkspaceTabsState();
     state = workspaceTabsReducer(state, { type: "scroll", tab: "threads", offset: 640 });

@@ -30,7 +30,8 @@ function findModel(provider: ServerProvider, model: string) {
 /**
  * The model a new scheduled task starts on: the project's default, then the environment's, then
  * the first model the picker lists (its default first). Each must be one the task can run and
- * the picker lists; a hidden default falls back within its own provider first.
+ * the picker lists; a hidden default falls back within its own provider first. An API account is
+ * used unasked only when none of the person's own accounts can run.
  */
 export function scheduledTaskDefaultModel(
   source: ScheduledTaskModelSource | null,
@@ -72,10 +73,15 @@ export function scheduledTaskDefaultModel(
     return provider.models
       .filter((model) => !model.isLegacy && (model.isCustom || !hidden.has(model.slug)))
       .sort((a, b) => (order.get(a.slug) ?? Infinity) - (order.get(b.slug) ?? Infinity))
-      .map((model) => ({ instanceId: provider.instanceId, model }));
+      .map((model) => ({
+        instanceId: provider.instanceId,
+        model,
+        isApiAccount: provider.apiProvider !== undefined,
+      }));
   });
+  const own = listed.filter(({ isApiAccount }) => !isApiAccount);
   const sameProvider = listed.filter(({ instanceId }) => instanceId === hiddenDefaultInstanceId);
-  const candidates = sameProvider.length > 0 ? sameProvider : listed;
+  const candidates = [sameProvider, own, listed].find((group) => group.length > 0) ?? [];
   const fallback = candidates.find(({ model }) => model.isDefault) ?? candidates[0];
   return fallback ? { instanceId: fallback.instanceId, model: fallback.model.slug } : null;
 }

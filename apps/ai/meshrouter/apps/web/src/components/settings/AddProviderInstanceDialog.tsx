@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { acpRegistryAgentConfig } from "@t3tools/client-runtime/acp-agents";
+import {
+  type ApiAccountDraft,
+  apiAccountsAllowed,
+  newApiAccountDraft,
+} from "@t3tools/client-runtime/api-accounts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   acpManualProblems,
@@ -22,6 +27,7 @@ import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import { getApiProvider } from "@t3tools/shared/apiProviders";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
@@ -57,6 +63,9 @@ import { AcpRegistrySearchStep, useAcpRegistrySearch } from "./AcpRegistrySearch
 import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
+import { AddApiAccountStep, type ApiAccountSaveAttempt } from "./ApiAccountForm";
+import { ApiProviderList } from "./ApiProviderList";
+import { ManageApiAccountDialog } from "./ManageApiAccountDialog";
 import { providerClients } from "./providerDriverMeta";
 import { ProviderEnvironmentSection } from "./ProviderEnvironmentSection";
 import { ProviderSettingsForm } from "./ProviderSettingsForm";
@@ -84,10 +93,11 @@ const ACP_COMMAND_FORM = pickAcpFields("commandPath");
 const ACP_ID_FORM = pickAcpFields("agentId");
 const ACP_ID_ADVANCED_FORM = pickAcpFields("commandPath", "authMethodId");
 
-/** What is being added: a built-in provider, or one of the three ways to add another agent. */
+/** What is being added: a built-in provider, an API provider, or another agent. */
 type Choice =
   | { readonly kind: "provider"; readonly driver: ProviderDriverKind }
   | { readonly kind: "agent"; readonly agent: AcpRegistrySearchAgent }
+  | { readonly kind: "api"; readonly providerId: string }
   | { readonly kind: "command" }
   | { readonly kind: "agentId" };
 
@@ -96,7 +106,9 @@ const choiceKey = (choice: Choice): string =>
     ? choice.driver
     : choice.kind === "agent"
       ? `agent:${choice.agent.id}`
-      : choice.kind;
+      : choice.kind === "api"
+        ? `api:${choice.providerId}`
+        : choice.kind;
 
 interface Draft {
   /** Null while the name is the suggested one. */
@@ -274,8 +286,14 @@ interface AddProviderInstanceDialogProps {
   readonly environmentLabel: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onCreated?: (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => void;
+  readonly onApiAccountSaveAttempt?: ApiAccountSaveAttempt | undefined;
+  readonly onApiAccountAdded?: (instanceId: ProviderInstanceId, name: string) => void;
+  /** A new key was saved on an account managed from this dialog. */
+  readonly onApiKeySaved?: ((instanceId: ProviderInstanceId) => void) | undefined;
   /** Opens at the agent search instead of the built-in providers. */
   readonly showMoreProviders?: boolean;
+  /** Puts the API providers first, for someone who asked to use a key. */
+  readonly showApiProviders?: boolean;
   /** False leaves out the choice to connect a ChatGPT account, as the Welcome page does. */
   readonly offerChatGptAccount?: boolean;
   /** False where `onCreated` opens the new provider's page, which has its own sign-in. */
@@ -288,7 +306,11 @@ export function AddProviderInstanceDialog({
   environmentLabel,
   onOpenChange,
   onCreated,
+  onApiAccountSaveAttempt,
+  onApiAccountAdded,
+  onApiKeySaved,
   showMoreProviders = false,
+  showApiProviders = false,
   offerChatGptAccount = true,
   signInAfterAdding = true,
 }: AddProviderInstanceDialogProps) {
@@ -318,10 +340,10 @@ export function AddProviderInstanceDialog({
       CODEX_DRIVER_KIND,
   }));
   // The tile Back returns to after an agent was opened from the list below the tiles.
-  const [selectedDriver, setSelectedDriver] = useState(
-    choice.kind === "provider" ? choice.driver : CODEX_DRIVER_KIND,
-  );
+  const [selectedDriver, setSelectedDriver] = useState<ProviderDriverKind | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [apiDrafts, setApiDrafts] = useState<Record<string, ApiAccountDraft>>({});
+  const [managing, setManaging] = useState<ProviderInstanceId | null>(null);
   const [codexAccount, setCodexAccount] = useState<"cli" | "chatgpt">("cli");
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -417,6 +439,8 @@ export function AddProviderInstanceDialog({
       setSaveError(null);
       setStep(1);
     });
+    // The API step focuses its own first field.
+    if (next.kind === "api") return;
     // From the top, so a narrow screen doesn't open past what comes before the name.
     formRef.current?.scrollIntoView({ block: "start" });
     nameRef.current?.focus({ preventScroll: true });
@@ -515,8 +539,25 @@ export function AddProviderInstanceDialog({
     );
   }
 
-  const choiceName =
-    choice.kind === "provider"
+  if (managing !== null) {
+    return (
+      <ManageApiAccountDialog
+        environmentId={environmentId}
+        environmentLabel={environmentLabel}
+        instanceId={managing}
+        onClose={() => setManaging(null)}
+        onKeySaved={onApiKeySaved}
+      />
+    );
+  }
+
+  const apiChoice = choice.kind === "api" ? choice : null;
+  const apiDraft = apiChoice
+    ? (apiDrafts[apiChoice.providerId] ?? newApiAccountDraft(apiChoice.providerId))
+    : null;
+  const choiceName = apiChoice
+    ? (getApiProvider(apiChoice.providerId)?.name ?? apiChoice.providerId)
+    : choice.kind === "provider"
       ? definition.label
       : choice.kind === "agent"
         ? choice.agent.name
@@ -525,6 +566,13 @@ export function AddProviderInstanceDialog({
           : gt`Registry ID`;
   const managedFields = driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason };
   const setConfig = (config: Record<string, unknown> | undefined) => updateDraft({ config });
+  const apiProviders = apiAccountsAllowed(managedPolicy) ? (
+    <ApiProviderList
+      instances={settings.providerInstances}
+      onChoose={(providerId) => openDetails({ kind: "api", providerId })}
+      onManage={setManaging}
+    />
+  ) : null;
 
   return (
     <Dialog
@@ -541,8 +589,9 @@ export function AddProviderInstanceDialog({
             ? popupRef.current
             : ((showMoreProviders
                 ? searchRef.current
-                : popupRef.current?.querySelector<HTMLElement>('[role="radio"][data-checked]')) ??
-              true)
+                : popupRef.current?.querySelector<HTMLElement>(
+                    showApiProviders ? 'input[type="search"]' : '[role="radio"]',
+                  )) ?? true)
         }
       >
         {created ? (
@@ -574,301 +623,342 @@ export function AddProviderInstanceDialog({
                 summaries={[choiceName, null]}
                 showSummaries
                 isStepDisabled={(index) =>
-                  isSaving || isPreparingAgent || (index === 1 && options.length === 0)
+                  isSaving || isPreparingAgent || (index === 1 && !apiChoice && !selectedDriver)
                 }
                 onStepChange={(next) => {
                   if (next === step) return;
                   if (next === 0) goBack();
-                  else openDetails({ kind: "provider", driver: selectedDriver });
+                  else if (apiChoice) openDetails(apiChoice);
+                  else if (selectedDriver)
+                    openDetails({ kind: "provider", driver: selectedDriver });
                 }}
               />
             </WizardHeader>
 
-            <WizardPanel>
-              {step === 0 ? (
-                <div className="grid gap-6">
-                  {options.length > 0 ? (
-                    <ProviderOptionGrid
-                      options={options}
-                      added={addedDrivers}
-                      value={selectedDriver}
-                      disabled={isPreparingAgent}
-                      onValueChange={(value) => setSelectedDriver(ProviderDriverKind.make(value))}
-                    />
-                  ) : null}
-                  {agentsAllowed ? (
-                    <AcpRegistrySearchStep
-                      environmentId={environmentId}
-                      registry={registry}
-                      providerInstances={settings.providerInstances}
-                      onPrepared={(agent) => openDetails({ kind: "agent", agent })}
-                      onManualConfiguration={() => openDetails({ kind: "agentId" })}
-                      onLocalConfiguration={() => openDetails({ kind: "command" })}
-                      searchInputRef={searchRef}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-
-              {/* Stays mounted behind step one, so Back loses nothing, not even unfinished rows. */}
-              <form
-                key={key}
-                id={formId}
-                ref={formRef}
-                noValidate
-                className={cn("grid scroll-mt-5 gap-4", step === 0 && "hidden")}
-                onSubmit={handleSubmit}
-                onKeyDown={handleFormKeyDown}
-              >
-                {choice.kind === "agent" ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p dir="auto" className="truncate text-sm font-medium text-foreground">
-                        {choice.agent.name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        <T>
-                          Version <Var>{choice.agent.version}</Var>
-                        </T>
-                      </p>
+            {step === 1 && apiChoice && apiDraft ? (
+              <AddApiAccountStep
+                key={apiChoice.providerId}
+                environmentId={environmentId}
+                environmentLabel={environmentLabel}
+                draft={apiDraft}
+                onDraftChange={(patch) =>
+                  setApiDrafts((existing) => ({
+                    ...existing,
+                    [apiChoice.providerId]: {
+                      ...(existing[apiChoice.providerId] ??
+                        newApiAccountDraft(apiChoice.providerId)),
+                      ...patch,
+                    },
+                  }))
+                }
+                onBack={goBack}
+                onSaveAttempt={onApiAccountSaveAttempt}
+                onAdded={(id, name) => {
+                  onApiAccountAdded?.(id, name);
+                  if (!closed.current) close();
+                }}
+              />
+            ) : (
+              <>
+                <WizardPanel>
+                  {step === 0 ? (
+                    <div className="grid grid-cols-1 gap-6">
+                      {showApiProviders ? apiProviders : null}
+                      {options.length > 0 ? (
+                        <ProviderOptionGrid
+                          options={options}
+                          added={addedDrivers}
+                          value={selectedDriver}
+                          disabled={isPreparingAgent}
+                          onValueChange={(value) =>
+                            setSelectedDriver(ProviderDriverKind.make(value))
+                          }
+                        />
+                      ) : null}
+                      {showApiProviders ? null : apiProviders}
+                      {agentsAllowed ? (
+                        <AcpRegistrySearchStep
+                          environmentId={environmentId}
+                          registry={registry}
+                          providerInstances={settings.providerInstances}
+                          onPrepared={(agent) => openDetails({ kind: "agent", agent })}
+                          onManualConfiguration={() => openDetails({ kind: "agentId" })}
+                          onLocalConfiguration={() => openDetails({ kind: "command" })}
+                          searchInputRef={searchRef}
+                        />
+                      ) : null}
                     </div>
-                    <AgentLinks agent={choice.agent} />
-                  </div>
-                ) : null}
-                {choosesCodexAccount ? (
-                  <CodexAccountChoice
-                    value={codexAccount}
-                    environmentLabel={environmentLabel}
-                    onChange={setCodexAccount}
-                  />
-                ) : null}
-                <MultipleAccountsNote environmentId={environmentId} driver={driver} />
+                  ) : null}
 
-                {usesChatGpt ? null : (
-                  <>
-                    <SettingsGroup>
-                      <SettingsRow
-                        title={
-                          <label htmlFor="add-provider-label">
-                            {gt({ context: "noun, display name" })`Name`}
-                          </label>
-                        }
-                        status={
-                          shownNameProblem ? (
-                            <span
-                              id="add-provider-label-error"
-                              role="alert"
-                              className="text-destructive"
-                            >
-                              {shownNameProblem}
-                            </span>
-                          ) : undefined
-                        }
-                        control={
-                          <Input
-                            ref={nameRef}
-                            id="add-provider-label"
-                            aria-describedby={
-                              shownNameProblem ? "add-provider-label-error" : undefined
-                            }
-                            aria-invalid={shownNameProblem !== null}
-                            size="sm"
-                            className="w-full @min-[32rem]/settings-row:w-56"
-                            placeholder={gt`e.g. Work`}
-                            value={label}
-                            onChange={(event) => updateDraft({ label: event.target.value })}
-                          />
-                        }
-                      />
-                      {choice.kind === "command" || choice.kind === "agentId" ? (
-                        // The problem goes under the command, above its arguments.
-                        <div
-                          data-required
-                          className="flex flex-col [&>[data-slot=settings-row]:nth-child(2)]:order-2 [&>[data-slot=settings-row]:nth-child(2)]:border-t [&>[data-slot=settings-row]:nth-child(2)]:border-border/50"
-                        >
-                          <ProviderSettingsForm
-                            definition={choice.kind === "command" ? ACP_COMMAND_FORM : ACP_ID_FORM}
-                            value={draft.config}
-                            idPrefix={`add-provider-${key}`}
-                            onChange={setConfig}
-                            environmentId={environmentId}
-                          />
-                          {attempted && requiredProblem ? (
-                            <p
-                              role="alert"
-                              className="order-1 px-3 pb-3 text-xs text-destructive sm:px-4"
-                            >
-                              {requiredProblem}
+                  {/* Stays mounted behind step one, so Back loses nothing, not even unfinished rows. */}
+                  {apiChoice ? null : (
+                    <form
+                      key={key}
+                      id={formId}
+                      ref={formRef}
+                      noValidate
+                      className={cn("grid scroll-mt-5 gap-4", step === 0 && "hidden")}
+                      onSubmit={handleSubmit}
+                      onKeyDown={handleFormKeyDown}
+                    >
+                      {choice.kind === "agent" ? (
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p dir="auto" className="truncate text-sm font-medium text-foreground">
+                              {choice.agent.name}
                             </p>
-                          ) : null}
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              <T>
+                                Version <Var>{choice.agent.version}</Var>
+                              </T>
+                            </p>
+                          </div>
+                          <AgentLinks agent={choice.agent} />
                         </div>
                       ) : null}
-                      <SettingsRow
-                        title={gt`Accent color`}
-                        description={gt`Optional marker shown in the picker.`}
-                        control={
-                          <ProviderAccentColorPicker
-                            displayName={label || definition.label}
-                            value={draft.accentColor || undefined}
-                            onCommit={(accentColor) => updateDraft({ accentColor })}
-                            layout="inline"
-                          />
-                        }
-                      />
-                    </SettingsGroup>
-
-                    <Collapsible
-                      data-advanced
-                      open={advancedOpen}
-                      onOpenChange={(next) => setAdvancedOpen(next)}
-                    >
-                      <CollapsibleTrigger
-                        render={<Button size="sm" variant="ghost" className="w-fit" />}
-                      >
-                        <ChevronRightIcon
-                          aria-hidden
-                          className={cn("transition-transform", advancedOpen && "rotate-90")}
+                      {choosesCodexAccount ? (
+                        <CodexAccountChoice
+                          value={codexAccount}
+                          environmentLabel={environmentLabel}
+                          onChange={setCodexAccount}
                         />
-                        {gt({ context: "section of optional provider settings" })`Advanced`}
-                      </CollapsibleTrigger>
-                      {/* WizardPanel already animates its height, so the fold opens without its own. */}
-                      <CollapsiblePanel animate={false} keepMounted>
-                        <SettingsGroup className="mt-2">
-                          <SettingsRow
-                            title={
-                              <label htmlFor="add-provider-instance-id">
-                                <T>Instance ID</T>
-                              </label>
-                            }
-                            description={
-                              <span id="add-provider-instance-id-description">
-                                <T>
-                                  How settings files refer to this provider. It can't be changed
-                                  later.
-                                </T>
-                              </span>
-                            }
-                            status={
-                              shownIdProblem ? (
-                                <span
-                                  id="add-provider-instance-id-error"
-                                  role="alert"
-                                  className="text-destructive"
-                                >
-                                  {shownIdProblem}
-                                </span>
-                              ) : undefined
-                            }
-                            control={
-                              <Input
-                                dir="ltr"
-                                id="add-provider-instance-id"
-                                aria-describedby={
-                                  shownIdProblem
-                                    ? "add-provider-instance-id-description add-provider-instance-id-error"
-                                    : "add-provider-instance-id-description"
-                                }
-                                aria-invalid={shownIdProblem !== null}
-                                size="sm"
-                                className="w-full @min-[32rem]/settings-row:w-56"
-                                spellCheck={false}
-                                value={instanceId}
-                                onChange={(event) =>
-                                  updateDraft({ instanceIdOverride: event.target.value })
-                                }
-                              />
-                            }
-                          />
-                          {choice.kind === "provider" &&
-                          deriveProviderSettingsFields(definition, undefined, m).length > 0 ? (
-                            <ProviderSettingsForm
-                              definition={definition}
-                              value={draft.config}
-                              idPrefix={`add-provider-${key}`}
-                              onChange={setConfig}
-                              managed={managedFields}
-                              environmentId={environmentId}
-                            />
-                          ) : null}
-                          {choice.kind === "agentId" ? (
-                            <ProviderSettingsForm
-                              definition={ACP_ID_ADVANCED_FORM}
-                              value={draft.config}
-                              idPrefix={`add-provider-${key}`}
-                              onChange={setConfig}
-                              environmentId={environmentId}
-                            />
-                          ) : null}
-                          {choice.kind === "command" ? (
-                            <ProviderEnvironmentSection
-                              environment={draft.environment}
-                              onChange={(environment) => updateDraft({ environment })}
-                              secretSources={secretSources}
-                              environmentId={environmentId}
-                            />
-                          ) : null}
-                        </SettingsGroup>
-                      </CollapsiblePanel>
-                    </Collapsible>
-                  </>
-                )}
-              </form>
-            </WizardPanel>
+                      ) : null}
+                      <MultipleAccountsNote environmentId={environmentId} driver={driver} />
 
-            {saveError !== null || !canManageProviders ? (
-              <div className="px-6 pt-4">
-                {saveError !== null ? (
-                  <Alert variant="error">
-                    <AlertDescription>{saveError}</AlertDescription>
-                  </Alert>
-                ) : (
-                  <Alert variant="info" role="note">
-                    <AlertDescription>
-                      {gt`This session can view providers but can't change their settings.`}
-                    </AlertDescription>
-                  </Alert>
-                )}
-              </div>
-            ) : null}
-            <WizardFooter>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={isSaving}
-                onClick={step === 0 ? close : goBack}
-              >
-                {step === 0 ? gt`Cancel` : gt`Back`}
-              </Button>
-              {step === 1 ? (
-                <Button
-                  key="add"
-                  type="submit"
-                  form={formId}
-                  size="sm"
-                  disabled={isSaving || !canManageProviders}
-                >
-                  {isSaving ? (
-                    <>
-                      <Spinner aria-hidden />
-                      <T>Adding…</T>
-                    </>
-                  ) : usesChatGpt ? (
-                    <T>Continue</T>
-                  ) : (
-                    <T>Add provider</T>
+                      {usesChatGpt ? null : (
+                        <>
+                          <SettingsGroup>
+                            <SettingsRow
+                              title={
+                                <label htmlFor="add-provider-label">
+                                  {gt({ context: "noun, display name" })`Name`}
+                                </label>
+                              }
+                              status={
+                                shownNameProblem ? (
+                                  <span
+                                    id="add-provider-label-error"
+                                    role="alert"
+                                    className="text-destructive"
+                                  >
+                                    {shownNameProblem}
+                                  </span>
+                                ) : undefined
+                              }
+                              control={
+                                <Input
+                                  ref={nameRef}
+                                  id="add-provider-label"
+                                  aria-describedby={
+                                    shownNameProblem ? "add-provider-label-error" : undefined
+                                  }
+                                  aria-invalid={shownNameProblem !== null}
+                                  size="sm"
+                                  className="w-full @min-[32rem]/settings-row:w-56"
+                                  placeholder={gt`e.g. Work`}
+                                  value={label}
+                                  onChange={(event) => updateDraft({ label: event.target.value })}
+                                />
+                              }
+                            />
+                            {choice.kind === "command" || choice.kind === "agentId" ? (
+                              // The problem goes under the command, above its arguments.
+                              <div
+                                data-required
+                                className="flex flex-col [&>[data-slot=settings-row]:nth-child(2)]:order-2 [&>[data-slot=settings-row]:nth-child(2)]:border-t [&>[data-slot=settings-row]:nth-child(2)]:border-border/50"
+                              >
+                                <ProviderSettingsForm
+                                  definition={
+                                    choice.kind === "command" ? ACP_COMMAND_FORM : ACP_ID_FORM
+                                  }
+                                  value={draft.config}
+                                  idPrefix={`add-provider-${key}`}
+                                  onChange={setConfig}
+                                  environmentId={environmentId}
+                                />
+                                {attempted && requiredProblem ? (
+                                  <p
+                                    role="alert"
+                                    className="order-1 px-3 pb-3 text-xs text-destructive sm:px-4"
+                                  >
+                                    {requiredProblem}
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            <SettingsRow
+                              title={gt`Accent color`}
+                              description={gt`Optional marker shown in the picker.`}
+                              control={
+                                <ProviderAccentColorPicker
+                                  displayName={label || definition.label}
+                                  value={draft.accentColor || undefined}
+                                  onCommit={(accentColor) => updateDraft({ accentColor })}
+                                  layout="inline"
+                                />
+                              }
+                            />
+                          </SettingsGroup>
+
+                          <Collapsible
+                            data-advanced
+                            open={advancedOpen}
+                            onOpenChange={(next) => setAdvancedOpen(next)}
+                          >
+                            <CollapsibleTrigger
+                              render={<Button size="sm" variant="ghost" className="w-fit" />}
+                            >
+                              <ChevronRightIcon
+                                aria-hidden
+                                className={cn("transition-transform", advancedOpen && "rotate-90")}
+                              />
+                              {gt({ context: "section of optional provider settings" })`Advanced`}
+                            </CollapsibleTrigger>
+                            {/* WizardPanel already animates its height, so the fold opens without its own. */}
+                            <CollapsiblePanel animate={false} keepMounted>
+                              <SettingsGroup className="mt-2">
+                                <SettingsRow
+                                  title={
+                                    <label htmlFor="add-provider-instance-id">
+                                      <T>Instance ID</T>
+                                    </label>
+                                  }
+                                  description={
+                                    <span id="add-provider-instance-id-description">
+                                      <T>
+                                        How settings files refer to this provider. It can't be
+                                        changed later.
+                                      </T>
+                                    </span>
+                                  }
+                                  status={
+                                    shownIdProblem ? (
+                                      <span
+                                        id="add-provider-instance-id-error"
+                                        role="alert"
+                                        className="text-destructive"
+                                      >
+                                        {shownIdProblem}
+                                      </span>
+                                    ) : undefined
+                                  }
+                                  control={
+                                    <Input
+                                      dir="ltr"
+                                      id="add-provider-instance-id"
+                                      aria-describedby={
+                                        shownIdProblem
+                                          ? "add-provider-instance-id-description add-provider-instance-id-error"
+                                          : "add-provider-instance-id-description"
+                                      }
+                                      aria-invalid={shownIdProblem !== null}
+                                      size="sm"
+                                      className="w-full @min-[32rem]/settings-row:w-56"
+                                      spellCheck={false}
+                                      value={instanceId}
+                                      onChange={(event) =>
+                                        updateDraft({ instanceIdOverride: event.target.value })
+                                      }
+                                    />
+                                  }
+                                />
+                                {choice.kind === "provider" &&
+                                deriveProviderSettingsFields(definition, undefined, m).length >
+                                  0 ? (
+                                  <ProviderSettingsForm
+                                    definition={definition}
+                                    value={draft.config}
+                                    idPrefix={`add-provider-${key}`}
+                                    onChange={setConfig}
+                                    managed={managedFields}
+                                    environmentId={environmentId}
+                                  />
+                                ) : null}
+                                {choice.kind === "agentId" ? (
+                                  <ProviderSettingsForm
+                                    definition={ACP_ID_ADVANCED_FORM}
+                                    value={draft.config}
+                                    idPrefix={`add-provider-${key}`}
+                                    onChange={setConfig}
+                                    environmentId={environmentId}
+                                  />
+                                ) : null}
+                                {choice.kind === "command" ? (
+                                  <ProviderEnvironmentSection
+                                    environment={draft.environment}
+                                    onChange={(environment) => updateDraft({ environment })}
+                                    secretSources={secretSources}
+                                    environmentId={environmentId}
+                                  />
+                                ) : null}
+                              </SettingsGroup>
+                            </CollapsiblePanel>
+                          </Collapsible>
+                        </>
+                      )}
+                    </form>
                   )}
-                </Button>
-              ) : options.length > 0 ? (
-                <Button
-                  key="next"
-                  size="sm"
-                  disabled={isPreparingAgent}
-                  onClick={() => openDetails({ kind: "provider", driver: selectedDriver })}
-                >
-                  <T>Next</T>
-                </Button>
-              ) : null}
-            </WizardFooter>
+                </WizardPanel>
+
+                {saveError !== null || !canManageProviders ? (
+                  <div className="px-6 pt-4">
+                    {saveError !== null ? (
+                      <Alert variant="error">
+                        <AlertDescription>{saveError}</AlertDescription>
+                      </Alert>
+                    ) : (
+                      <Alert variant="info" role="note">
+                        <AlertDescription>
+                          {gt`This session can view providers but can't change their settings.`}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </div>
+                ) : null}
+                <WizardFooter>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={isSaving}
+                    onClick={step === 0 ? close : goBack}
+                  >
+                    {step === 0 ? gt`Cancel` : gt`Back`}
+                  </Button>
+                  {step === 1 ? (
+                    <Button
+                      key="add"
+                      type="submit"
+                      form={formId}
+                      size="sm"
+                      disabled={isSaving || !canManageProviders}
+                    >
+                      {isSaving ? (
+                        <>
+                          <Spinner aria-hidden />
+                          <T>Adding…</T>
+                        </>
+                      ) : usesChatGpt ? (
+                        <T>Continue</T>
+                      ) : (
+                        <T>Add provider</T>
+                      )}
+                    </Button>
+                  ) : options.length > 0 ? (
+                    <Button
+                      key="next"
+                      size="sm"
+                      disabled={isPreparingAgent || selectedDriver === null}
+                      onClick={() => {
+                        if (selectedDriver)
+                          openDetails({ kind: "provider", driver: selectedDriver });
+                      }}
+                    >
+                      <T>Next</T>
+                    </Button>
+                  ) : null}
+                </WizardFooter>
+              </>
+            )}
           </>
         )}
       </WizardPopup>

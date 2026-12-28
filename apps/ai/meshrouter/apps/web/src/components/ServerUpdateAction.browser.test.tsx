@@ -14,21 +14,10 @@ type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const testState = vi.hoisted(() => ({
   updateServer: vi.fn(),
   toast: vi.fn(),
-  clipboard: vi.fn(),
   sessionAtom: null as unknown,
   serverVersions: new Map<string, string>(),
 }));
 
-vi.mock(import("~/hooks/useCopyToClipboard"), async (original) => ({
-  ...(await original()),
-  useCopyToClipboard: ((options: { onCopy: (context: { command: string }) => void }) => ({
-    copyToClipboard: (command: string, context: { command: string }) => {
-      testState.clipboard(command);
-      options.onCopy(context);
-    },
-    isCopied: false,
-  })) as never,
-}));
 vi.mock(import("~/state/session"), async (original) => {
   const actual = await original();
   return {
@@ -96,7 +85,6 @@ function setSession(session: SessionResult) {
 function setup(): Disposable {
   testState.updateServer.mockReset();
   testState.toast.mockReset();
-  testState.clipboard.mockReset();
   testState.serverVersions.clear();
   sessionAtom = Atom.make<SessionResult>(AsyncResult.success(currentSession));
   testState.sessionAtom = sessionAtom;
@@ -134,6 +122,15 @@ function renderAction(props: Partial<Parameters<typeof ServerUpdateAction>[0]> =
 }
 
 describe("ServerUpdateAction", () => {
+  it("offers a rebuild, never an upstream T3 Code command, for a server it cannot update", async () => {
+    using _state = setup();
+    await using screen = await renderAction({ selfUpdate: null });
+    expect(button(screen)).toBeUndefined();
+    expect(screen.container.textContent).toBe(
+      "Rebuild MeshRouter on that computer to update it. See apps/ai/ops/README.md.",
+    );
+  });
+
   it.each([
     { serverUpdateScope: undefined, scopes: ["orchestration:operate"], allowed: true },
     {

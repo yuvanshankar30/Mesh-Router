@@ -630,6 +630,142 @@ it.effect("re-import brings a continued transcript into an import thread with no
   }).pipe(Effect.scoped, Effect.provide(persistence)),
 );
 
+it.effect("imports a Claude session's helpers as finished chats of their own, once", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const at = (minute: number) => `2026-09-01T10:0${minute}:00.000Z`;
+    const helper = (id: string, parentId: string | null, minute: number, reply?: string) => ({
+      id,
+      parentId,
+      title: `Task ${id}`,
+      agentType: "Explore",
+      model: "claude-haiku-4-5",
+      updatedAt: at(minute + 2),
+      failed: reply === "API Error",
+      unfinished: reply === "Half way",
+      messages: [
+        { role: "user" as const, text: `Do ${id}`, createdAt: at(minute) },
+        ...(reply === undefined
+          ? []
+          : [{ role: "assistant" as const, text: reply, createdAt: at(minute + 2) }]),
+      ],
+    });
+    const session = (helpers: ReadonlyArray<ReturnType<typeof helper>>, size: number) => {
+      const source = candidate(
+        CLAUDE_MODEL_SELECTION,
+        "6c1b2a3d-4e5f-4a6b-9c8d-0e1f2a3b4c5d",
+        "claudeAgent",
+      );
+      source.source.size = size;
+      source.thread.messages[1]!.createdAt = at(5);
+      return { ...source, thread: { ...source.thread, helpers } };
+    };
+    const first = session([helper("a2", "a1", 3), helper("a1", null, 2, "Done a1")], 100);
+    const threadId = importId(first);
+    yield* (yield* makeImporter([first])).run;
+
+    const parent = yield* projections.getThreadRecords(threadId, ["subagents", "turnItems"]);
+    expect(parent.subagents).toMatchObject([
+      {
+        title: "Task a1",
+        agentType: "Explore",
+        model: "claude-haiku-4-5",
+        status: "completed",
+        result: "Done a1",
+      },
+    ]);
+    expect(parent.turnItems.map((item) => item.type)).toEqual([
+      "user_message",
+      "subagent",
+      "assistant_message",
+    ]);
+    const childId = parent.subagents[0]!.childThreadId!;
+    const child = yield* projections.getThreadRecords(childId, [
+      "messages",
+      "subagents",
+      "turnItems",
+      "nodes",
+    ]);
+    expect(child.thread.lineage).toMatchObject({
+      parentThreadId: threadId,
+      relationshipToParent: "subagent",
+    });
+    expect(child.messages.map((message) => message.text)).toEqual(["Do a1", "Done a1"]);
+    expect(child.subagents).toMatchObject([{ title: "Task a2", status: "interrupted" }]);
+    // The helper it started comes before its report, as it did in the session.
+    expect(child.turnItems.map((item) => item.type)).toEqual([
+      "user_message",
+      "subagent",
+      "assistant_message",
+    ]);
+    // Clients read whether the chat still works from this node.
+    expect(child.nodes).toMatchObject([{ kind: "root_turn", runId: null, status: "completed" }]);
+
+    const again = session(
+      [...first.thread.helpers, helper("a4", "a3", 7), helper("a3", null, 6, "API Error")],
+      200,
+    );
+    const importer = yield* makeImporter([again]);
+    yield* importer.run;
+    const helpers = (yield* projections.getThreadRecords(threadId, ["subagents"])).subagents;
+    expect(helpers.map(({ title, status }) => [title, status]).sort()).toEqual([
+      ["Task a1", "completed"],
+      ["Task a3", "failed"],
+    ]);
+    const createdBy = ({ published }: typeof importer) =>
+      published.filter((stored) => "event" in stored && stored.event.type === "thread.created");
+    expect(createdBy(importer)).toHaveLength(2);
+
+    // No run or node leads to them, and a client opens the chat from this window.
+    const opened = yield* projections.getThreadSnapshotWindow(threadId, {
+      rowLimit: 1,
+      userTurnLimit: 1,
+      deferWork: true,
+      pruneOffWindowMessages: true,
+    });
+    expect(opened.projection.subagents.map(({ title }) => title)).toEqual(["Task a1", "Task a3"]);
+
+    // One imported while it still worked has no report; the next import brings it.
+    const working = helper("a5", null, 1, "Half way");
+    yield* (yield* makeImporter([session([...again.thread.helpers, working], 300)])).run;
+    const a5 = Effect.gen(function* () {
+      const { subagents } = yield* projections.getThreadRecords(threadId, ["subagents"]);
+      const row = subagents.find(({ title }) => title === "Task a5")!;
+      const { messages } = yield* projections.getThreadRecords(row.childThreadId!, ["messages"]);
+      return { status: row.status, result: row.result, texts: messages.map(({ text }) => text) };
+    });
+    expect(yield* a5).toEqual({
+      status: "interrupted",
+      result: null,
+      texts: ["Do a5", "Half way"],
+    });
+    const done = {
+      ...working,
+      unfinished: false,
+      messages: [
+        ...working.messages,
+        { role: "assistant" as const, text: "Done a5", createdAt: at(4) },
+      ],
+    };
+    const later = yield* makeImporter([session([...again.thread.helpers, done], 400)]);
+    yield* later.run;
+    expect(yield* a5).toEqual({
+      status: "completed",
+      result: "Done a5",
+      texts: ["Do a5", "Half way", "Done a5"],
+    });
+    expect(createdBy(later)).toEqual([]);
+
+    const nestedId = child.subagents[0]!.childThreadId!;
+    expect((yield* projections.getThreadShell(nestedId))?.status).toBe("interrupted");
+    const finished = helper("a2", "a1", 3, "Nested report");
+    yield* (yield* makeImporter([session([finished, first.thread.helpers[1]!], 500)])).run;
+    expect((yield* projections.getThreadShell(nestedId))?.status).toBe("completed");
+    const nested = yield* projections.getThreadProjection(nestedId);
+    expect(ProjectionStore.threadShellFromProjection(nested).status).toBe("completed");
+  }).pipe(Effect.scoped, Effect.provide(persistence)),
+);
+
 it.effect("re-import brings back a deleted import thread with its continued transcript", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;

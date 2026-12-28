@@ -172,6 +172,11 @@ export interface SetThreadInteractionModeInput extends ThreadCommandInput {
   readonly interactionMode: ProviderInteractionMode;
 }
 
+export interface SetThreadSessionTypeInput extends ThreadCommandInput {
+  /** Null is Normal. */
+  readonly sessionType: string | null;
+}
+
 export interface SetThreadToolOverridesInput extends ThreadCommandInput {
   readonly toolOverrides: ThreadToolOverrides;
 }
@@ -192,6 +197,7 @@ interface StartThreadBootstrap {
     readonly branch: string | null;
     readonly worktreePath: string | null;
     readonly createdAt: string;
+    readonly sessionType?: string;
     /** The group the new thread starts in. */
     readonly group?: ThreadGroup;
   };
@@ -249,6 +255,7 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
 export interface InterruptThreadTurnInput extends ThreadCommandInput {
   readonly runId?: RunId;
   readonly subagentId?: NodeId;
+  readonly stopAllForRun?: { readonly runId: RunId; readonly siblings: ReadonlyArray<NodeId> };
   readonly turnId?: string;
 }
 
@@ -864,6 +871,17 @@ export const setThreadInteractionMode = Effect.fn("EnvironmentCommands.setThread
   },
 );
 
+export const setThreadSessionType = Effect.fn("EnvironmentCommands.setThreadSessionType")(
+  function* (input: SetThreadSessionTypeInput) {
+    return yield* dispatch({
+      type: "thread.session-type.set",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      sessionType: input.sessionType,
+    });
+  },
+);
+
 export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadToolOverrides")(
   function* (input: SetThreadToolOverridesInput) {
     return yield* dispatch({
@@ -959,6 +977,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       workspaceStrategy,
+      ...(bootstrap?.sessionType === undefined ? {} : { sessionType: bootstrap.sessionType }),
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
       initialMessage: {
         messageId: input.message.messageId,
@@ -1042,6 +1061,36 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
 ) {
   let threadId = input.threadId;
   if (input.subagentId !== undefined) {
+    const group = input.stopAllForRun;
+    if (group !== undefined) {
+      const config = yield* getInitialServerConfig();
+      const commandId = yield* allocateCommandId(input);
+      const command = {
+        type: "subagent.stop" as const,
+        commandId,
+        threadId,
+        runId: group.runId,
+        subagentId: input.subagentId,
+      };
+      if (config.environment.capabilities.subagentStopAllForRun) {
+        return yield* dispatch({ ...command, allForRun: true });
+      }
+      // Older servers ignore allForRun. Send every stop even if one agent already ended.
+      const results = yield* Effect.forEach(
+        [input.subagentId, ...group.siblings],
+        (subagentId, index) =>
+          Effect.exit(
+            dispatch({
+              ...command,
+              subagentId,
+              commandId: index === 0 ? commandId : CommandId.make(`${commandId}:${index}`),
+            }),
+          ),
+      );
+      for (const result of results)
+        if (Exit.isFailure(result)) return yield* Effect.failCause(result.cause);
+      return yield* results.at(-1)!;
+    }
     const projection = yield* getProjection(input.threadId, {
       fields: ["subagents"],
       subagentId: input.subagentId,
