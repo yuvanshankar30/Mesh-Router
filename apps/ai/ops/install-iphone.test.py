@@ -191,6 +191,17 @@ class Install(unittest.TestCase):
         self.assertNotIn("NO_WATCH", self.saved.read_text())
         self.stops("Update your website first", site=[401, "{}"])
 
+    def test_keeps_the_project_only_with_the_watch_app(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE, "MESHROUTER_KEEP_PROJECT": "1"}
+        code, out = self.run_it(env=settings)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Using the project as it is", out)
+        self.assertNotIn("expo prebuild", self.calls)
+        code, out = self.run_it(env={**settings, "MESHROUTER_NO_WATCH": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertIn("MESHROUTER_KEEP_PROJECT is ignored", out)
+        self.assertIn("expo prebuild", self.calls)
+
     def certificate(self, unit, days="30"):
         done = subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", os.devnull, "-days", days,
                                "-subj", f"/CN=Apple Development: x/OU={unit}/O=x"], capture_output=True, text=True, check=True)

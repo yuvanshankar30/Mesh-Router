@@ -12,7 +12,8 @@
 #   MESHROUTER_TEAM      only if Xcode has several teams
 # For one run only, never remembered:
 #   MESHROUTER_SITE_LATER=1  install although the site can't connect the app yet
-#   MESHROUTER_KEEP_PROJECT=1  build the project as it was made last, which is quicker
+#   MESHROUTER_KEEP_PROJECT=1  build the project as it was made last, which is quicker.
+#                        Not together with MESHROUTER_NO_WATCH
 #   MESHROUTER_NO_WATCH=1    leave the Watch app out, if Apple refuses to sign it
 #
 # It never asks for a password. Xcode has the Apple ID. With a free one the app opens for 7 days;
@@ -367,7 +368,9 @@ prepare() {
   # Xcode shortens /private/tmp to /tmp, and the bundler then finds no files.
   export PROJECT_ROOT=$mobile
   cd "$mobile"
-  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ]; then
+  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && [ "${MESHROUTER_NO_WATCH:-}" = 1 ]; then
+    echo "Making the project again: without the Watch app it is another one. MESHROUTER_KEEP_PROJECT is ignored."
+  elif [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ]; then
     echo "Using the project as it is."
     : >"$log"
     return
