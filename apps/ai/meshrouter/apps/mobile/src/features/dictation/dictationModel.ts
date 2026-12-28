@@ -93,7 +93,20 @@ export const DICTATION_LANGUAGES: readonly DictationLanguageOption[] = [
 /* oxlint-enable t3code/no-untranslated-copy */
 
 /** What the model on the iPhone doesn't know, of the languages above. The engine has its whole list. */
-const NOT_ON_PHONE = new Set(["ja", "ko", "zh", "ar", "hi", "tr", "no", "he", "vi", "th", "id", "ca"]);
+const NOT_ON_PHONE = new Set([
+  "ja",
+  "ko",
+  "zh",
+  "ar",
+  "hi",
+  "tr",
+  "no",
+  "he",
+  "vi",
+  "th",
+  "id",
+  "ca",
+]);
 
 export const isLanguageOnPhone = (code: string | undefined) => !NOT_ON_PHONE.has(code ?? "");
 
