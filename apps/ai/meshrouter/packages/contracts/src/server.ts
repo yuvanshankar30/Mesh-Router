@@ -324,6 +324,8 @@ export const ServerProvider = Schema.Struct({
       canAuthenticate: Schema.Boolean,
       canInstall: Schema.Boolean,
       documentationUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2_048))),
+      /** True when another instance signs in through the same stored login. */
+      sharedSignIn: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   nativeSessions: Schema.optional(

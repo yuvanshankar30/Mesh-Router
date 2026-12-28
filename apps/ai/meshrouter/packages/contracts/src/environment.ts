@@ -144,6 +144,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Hide the switch when absent; older servers silently drop per-project provider patches. */
   projectProviderInstanceOverrides: Schema.optionalKey(Schema.Boolean),
   threadSnooze: Schema.optionalKey(Schema.Boolean),
+  /** `create` mutations give a second account its own folder. */
+  providerAccountFolders: Schema.optionalKey(Schema.Boolean),
   /** Threads take a session type and `sessionTypes.list` answers; hide the choice where absent. */
   sessionTypes: Schema.optionalKey(Schema.Boolean),
   /** Serves `orchestration.forceStopThread`; hide Force stop where it is absent. */

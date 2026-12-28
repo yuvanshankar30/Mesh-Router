@@ -13,6 +13,14 @@ export const isProviderSignInActive = (
 ): boolean =>
   auth?.phase === "starting" || auth?.phase === "waiting" || auth?.phase === "verifying";
 
+/** Signing in here would replace a login that another instance also uses. */
+export const isProviderSignInShared = (provider: Pick<ServerProvider, "auth" | "setup">): boolean =>
+  provider.setup?.sharedSignIn === true && provider.auth.status !== "unauthenticated";
+
+export const SHARED_SIGN_IN_NOTE = msg(
+  "Uses the same sign-in as another provider on this computer.",
+);
+
 /** Some agents can't say whether they are signed in, so a sign-in that just worked counts too. */
 export const isProviderSignedIn = (
   provider: Pick<ServerProvider, "auth">,
