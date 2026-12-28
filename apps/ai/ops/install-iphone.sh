@@ -3,6 +3,7 @@
 # it. A free Apple ID is enough. In plain words, step by step: docs/guides/install-iphone.md
 #   install-iphone.sh            check, build, install and open
 #   install-iphone.sh check      only say what is still missing
+#   install-iphone.sh build      build and sign without a phone, so that the install is quick later
 #   install-iphone.sh rehearse   build and check the app without a phone, Apple ID or signing
 #
 # Set these the first time. After an install they are remembered on this Mac, outside this repo.
@@ -13,7 +14,8 @@
 # For one run only, never remembered:
 #   MESHROUTER_SITE_LATER=1  install although the site can't connect the app yet
 #   MESHROUTER_KEEP_PROJECT=1  build the project as it was made last, which is quicker.
-#                        Not together with MESHROUTER_NO_WATCH
+#                        Not together with MESHROUTER_NO_WATCH, and not for the weekly renewal: whether
+#                        Xcode makes new profiles in a kept project has not been tried
 #   MESHROUTER_NO_WATCH=1    leave the Watch app out, if Apple refuses to sign it
 #
 # It never asks for a password. Xcode has the Apple ID. With a free one the app opens for 7 days;
@@ -23,8 +25,8 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8
 
 command=${1:-install}
 case "$command" in
-  install | check | rehearse) ;;
-  *) echo "usage: install-iphone.sh [check|rehearse]" >&2; exit 2 ;;
+  install | check | build | rehearse) ;;
+  *) echo "usage: install-iphone.sh [check|build|rehearse]" >&2; exit 2 ;;
 esac
 
 ops="$(cd "$(dirname "$0")" && pwd)"
@@ -298,8 +300,10 @@ run_check() {
   check_mac
   if [ "$command" != rehearse ]; then
     check_account
-    check_site
-    check_devices
+    if [ "$command" != build ]; then
+      check_site
+      check_devices
+    fi
   fi
   if [ "$missing" -gt 0 ]; then
     echo
@@ -370,11 +374,14 @@ prepare() {
   cd "$mobile"
   if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && [ "${MESHROUTER_NO_WATCH:-}" = 1 ]; then
     echo "Making the project again: without the Watch app it is another one. MESHROUTER_KEEP_PROJECT is ignored."
+    MESHROUTER_KEEP_PROJECT=
   elif [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ]; then
     echo "Using the project as it is."
     : >"$log"
     return
   fi
+  # Higher each time, so that iOS sees an update.
+  export MESHROUTER_BUILD_NUMBER=${MESHROUTER_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
   node_modules/.bin/expo prebuild --platform ios --no-install --clean >"$log" 2>&1 \
     || stop "That failed. Everything is in $log"
   pod install --project-directory=ios >>"$log" 2>&1 \
@@ -469,6 +476,20 @@ for folder in ("Library/Developer/Xcode/UserData/Provisioning Profiles",
 PY
 }
 
+# Whether the signed parts of the last build name this iPhone. Then a build needs no iPhone.
+phone_is_known() {
+  python3 -I - "$1" "$phone" <<'PY'
+import glob, os, plistlib, subprocess, sys
+app, phone = sys.argv[1:]
+paths = [app] + glob.glob(app + "/PlugIns/*.appex") + glob.glob(app + "/Watch/*.app")
+for path in paths:
+    read = subprocess.run(["security", "cms", "-D", "-i", path + "/embedded.mobileprovision"], capture_output=True)
+    try: known = plistlib.loads(read.stdout).get("ProvisionedDevices", [])
+    except Exception: sys.exit(1)
+    if phone not in known: sys.exit(1)
+PY
+}
+
 # Prints when the app stops opening. Exits with 3 if the Watch is not in the Watch app's profile.
 read_profiles() {
   python3 -I - "$1" "$watch" <<'PY'
@@ -532,10 +553,15 @@ case "$command" in
 esac
 
 prepare
+# The same destination as the last build, or Xcode builds more than what changed.
+to="id=$phone"
+if [ "$command" = build ] || { [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] && phone_is_known "$app"; }; then
+  to=generic/platform=iOS
+fi
 remove_old_profiles
 signing=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM="$team"
   CODE_SIGN_STYLE=Automatic)
-rm -rf "$app"
+[ "$command" != build ] && [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ] || rm -rf "$app"
 if [ -n "$watch" ]; then
   # The Watch app opens only on a Watch that Apple knows. Building for the iPhone names the iPhone.
   echo "Telling Apple about your Watch..."
@@ -545,12 +571,12 @@ fi
 echo "Building. The first time takes 10 to 20 minutes. macOS may ask to use a signing key: type the"
 echo "password of this Mac and click Always Allow."
 marks=$(wc -c <"$log")
-build -scheme MeshRouter -destination "id=$phone" -destination-timeout 60 "${signing[@]}" || {
+build -scheme MeshRouter -destination "$to" -destination-timeout 60 "${signing[@]}" || {
   # Without the Apple ID, what Xcode itself signed with before can still be enough.
   tail -c "+$((marks + 1))" "$log" | grep -q "error: No Account" &&
     echo "The Apple ID can't be reached from here. Trying with what Xcode already made..." &&
     marks=$(wc -c <"$log") &&
-    build -scheme MeshRouter -destination "id=$phone" -destination-timeout 60 \
+    build -scheme MeshRouter -destination "$to" -destination-timeout 60 \
       DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic
 } || {
   # Only this build's lines: a Watch problem above must not be taken for this one.
@@ -558,6 +584,12 @@ build -scheme MeshRouter -destination "id=$phone" -destination-timeout 60 "${sig
   build_failed "$work/build-end.log"
 }
 check_product "$app" signed
+if [ "$command" = build ]; then
+  read_profiles "$app"
+  echo "Built and signed, not installed. To install: connect the iPhone and run this command with"
+  echo "MESHROUTER_KEEP_PROJECT=1 in front and without the word build."
+  exit 0
+fi
 
 echo "Installing. Keep the iPhone unlocked."
 until xcrun devicectl device install app --device "$phone" "$app" >"$work/install.log" 2>&1; do

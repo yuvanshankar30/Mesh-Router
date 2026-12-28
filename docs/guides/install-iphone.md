@@ -60,7 +60,8 @@ apps/ai/ops/install-iphone.sh
 ```
 
 It remembers your app id and site. Nothing is lost: chats, sign-in, key and settings stay. You can do
-it earlier too, and the 7 days start again. **Don't delete the app from the iPhone**: that does delete
+it earlier too, and the 7 days start again. Leave out `MESHROUTER_KEEP_PROJECT=1` here: renewing with a
+kept project has not been tried. **Don't delete the app from the iPhone**: that does delete
 its data.
 
 ## What a free Apple ID can't do
@@ -79,6 +80,8 @@ column "Apple Developer". Read on 27 December 2026.
 
 - Run the same command again after each fix. To only see the list, add `check` at the end.
 - "belongs to another Apple ID or team": sign in to Xcode with the Apple ID you used before.
+- To build and sign now and connect the iPhone later, add `build` at the end. Soon after, run the command
+  with `MESHROUTER_KEEP_PROJECT=1` in front and without `build`.
 - To try the build without an iPhone or Apple ID, add `rehearse` at the end.
 - The full text of the last run is in `~/Library/Caches/MeshRouter-iphone/build.log`. You can delete
   that folder to free disk space; the next build is then slower.

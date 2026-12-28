@@ -32,7 +32,7 @@ elif name == "xcodebuild":
         app = pathlib.Path(value("-derivedDataPath")) / "Build/Products/Release-iphoneos/MeshRouter.app"
         common = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "NSMicrophoneUsageDescription": "x"}
         def part(path, info, rights, devices):
-            path.mkdir(parents=True)
+            path.mkdir(parents=True, exist_ok=True)
             (path / "Info.plist").write_bytes(plistlib.dumps({**common, **info}))
             (path / "rights").write_bytes(plistlib.dumps(rights))
             import datetime
@@ -132,6 +132,43 @@ class Install(unittest.TestCase):
         # Seven days later: the same, without the settings.
         code, out = self.run_it(env={})
         self.assertEqual(code, 0, out)
+
+    def test_builds_without_a_phone_and_installs_later(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE}
+        code, out = self.run_it("build", devices=[], site=[401, "{}"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("generic/platform=iOS", self.calls)
+        self.assertNotIn("devicectl", self.calls)
+        code, out = self.run_it(env={**settings, "MESHROUTER_KEEP_PROJECT": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertIn("Installed on the iPhone.", out)
+        self.assertNotIn("expo prebuild", self.calls)
+        self.assertNotIn(f"-destination id={PHONE}", self.calls)
+        # Another iPhone has to be named to Apple first.
+        code, out = self.run_it(env={**settings, "MESHROUTER_KEEP_PROJECT": "1"}, devices=[device("iPhone", "NEW")])
+        self.assertIn("-destination id=NEW", self.calls)
+
+    def test_old_profiles_go_also_when_the_project_is_kept(self):
+        import datetime
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+        folder = self.home / "Library/Developer/Xcode/UserData/Provisioning Profiles"
+        def profile(name, app, days, team=TEAM):
+            (folder / f"{name}.mobileprovision").write_bytes(plistlib.dumps({
+                "Entitlements": {"application-identifier": f"{team}.{app}"}, "TeamIdentifier": [team],
+                "ExpirationDate": now + datetime.timedelta(days=days)}))
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE}
+        for args, env in ([], settings), (["build"], settings), ([], {**settings, "MESHROUTER_KEEP_PROJECT": "1"}):
+            with self.subTest(args=args, kept="MESHROUTER_KEEP_PROJECT" in env):
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.mkdir(parents=True)
+                profile("old", APP, 2)
+                profile("old-keyboard", APP + ".keyboard", 2)
+                profile("last-day", APP, 6.5)
+                profile("other-app", "com.yourname.other", 2)
+                profile("other-team", APP, 2, "TEAM000002")
+                code, out = self.run_it(*args, env=env)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(sorted(path.stem for path in folder.iterdir()), ["last-day", "other-app", "other-team"])
 
     def test_check_builds_nothing(self):
         code, out = self.run_it("check")
