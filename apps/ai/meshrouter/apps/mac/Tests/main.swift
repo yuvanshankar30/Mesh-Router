@@ -45,6 +45,10 @@ for local in [LocalState.tooOld, .none] {
     check(launch(site: .unavailable, local: local) == .unreachable, "no answer")
 }
 check(launch(site: nil, local: .none) == .notRunning(tooOld: false), "nothing running")
+check(
+    launch(site: .signedOut, local: .none, usedThisMac: true) == .notRunning(tooOld: false),
+    "used this Mac, its server is away: no code")
+check(launch(site: .signedIn, local: .none, usedThisMac: true) == .site, "used this Mac, the site knows the app")
 check(launch(site: nil, local: .tooOld) == .notRunning(tooOld: true), "too old")
 
 // Connect a device: the website's own page, or without a website the guide
