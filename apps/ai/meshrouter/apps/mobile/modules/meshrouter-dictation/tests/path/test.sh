@@ -11,8 +11,8 @@ sed 's#"https://api.groq.com#standInAddress + "#' ios/Engine/DictationNames.swif
 [ "$(grep -c standInAddress build/path/DictationNames.swift)" = 3 ]
 sources=(build/path/DictationNames.swift)
 for file in ios/Engine/*.swift; do [ "${file##*/}" = DictationNames.swift ] || sources+=("$file"); done
-# Files with UIKit or WebKit need a phone and stay out.
-while IFS= read -r file; do sources+=("$file"); done < <(grep -L -E '^import (UIKit|WebKit)' "$keyboard"/*.swift)
+# Files with UIKit or WebKit need a phone and stay out, and so does the bridge to the speech model's package.
+while IFS= read -r file; do sources+=("$file"); done < <(grep -L -E '^import (UIKit|WebKit|LocalSpeech)' "$keyboard"/*.swift)
 xcrun swiftc -j 2 -O -D DEBUG -swift-version 6 -default-isolation MainActor -warnings-as-errors \
   -target arm64-apple-macosx15.0 -o build/path/run "${sources[@]}" tests/Support.swift tests/path/*.swift
 # The system's log of this run, debug lines included.
