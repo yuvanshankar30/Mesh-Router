@@ -249,6 +249,7 @@ export type ProjectionRecoveryKind =
   | "restart-continuations"
   | "subagent-results"
   | "delegated-completions"
+  | "delegated-questions"
   | "unread-steers";
 
 export type ProjectionLimitRecoveryCandidate = Pick<
@@ -7949,6 +7950,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 WHERE CASE WHEN json_valid(payload_json)
                   THEN json_type(payload_json, '$.delegatedCompletion.delivery') = 'object'
                   ELSE 0 END
+              `;
+            case "delegated-questions":
+              return sql`
+                SELECT request.thread_id
+                FROM orchestration_v2_projection_runtime_requests AS request
+                JOIN orchestration_v2_projection_subagents AS task
+                  ON task.child_thread_id = request.thread_id
+                WHERE request.status = 'pending'
+                  AND request.kind = 'user_input'
+                  AND task.origin = 'app_owned'
+                  AND task.status IN ('pending', 'running', 'waiting', 'idle')
               `;
             case "subagent-results":
               return sql`
