@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var retry: () -> Void = {}
     private var window: NSWindow!
     private var shown = Shown.nothing
+    /// Seconds between looks for this Mac's server while it is away.
+    private var waits = 2
     /// Outdates the answers of checks that are still on their way.
     private var generation = 0
     private var colourWatchers: [NSKeyValueObservation] = []
@@ -170,10 +172,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func follow(_ state: SessionState?, _ local: LocalState, _ server: LocalServer?, _ current: Int) async {
-        switch launch(site: state, local: local) {
+        let lastShown = UserDefaults.standard.string(forKey: Self.lastShownKey)
+        switch launch(site: state, local: local, usedThisMac: lastShown == "mac") {
         case .site: showSite()
         case .thisMac:
-            let lastShown = UserDefaults.standard.string(forKey: Self.lastShownKey)
             guard let server, await openThisMac(server, current) else {
                 guard current == generation else { return }
                 return await follow(state, .none, nil, current)
@@ -360,6 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         web.point(at: origin, isSite: isSite)
         UserDefaults.standard.set(isSite ? "site" : "mac", forKey: Self.lastShownKey)
         show(.web)
+        waits = 2
         if let url, url.path() == "/pair" {
             // A pairing link is loaded as it is, once.
             web.webView.load(URLRequest(url: url))
@@ -378,6 +381,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showUnavailable(_ screen: Shown) {
         web.unload()
         show(screen)
+        if case .notRunning = screen { waitForThisMac() }
+    }
+
+    /// Opens this Mac's server as soon as it is back, for example after an update restarted it.
+    private func waitForThisMac() {
+        let current = generation
+        let pause = waits
+        // A server that runs but does not let the app in is asked less and less often.
+        waits = min(waits * 2, 60)
+        Task {
+            while true {
+                try? await Task.sleep(for: .seconds(pause))
+                guard current == generation, case .notRunning = shown else { return }
+                let (local, _) = await findLocal()
+                guard current == generation, case .notRunning = shown else { return }
+                if local == .running { return retry() }
+            }
+        }
     }
 
     private func retryScreen(_ title: String, _ advice: String?) -> NSView {

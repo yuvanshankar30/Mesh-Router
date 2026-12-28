@@ -15,7 +15,7 @@ import type { CodexSettings } from "@t3tools/contracts/settings";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 
-import { API_ACCOUNT_MARKER_VARIABLE } from "../apiProviders/apiAccountSettings.ts";
+import { API_ACCOUNT_MARKER_VARIABLE } from "@t3tools/contracts/apiProvider";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";

@@ -6,10 +6,12 @@ import {
   type ProviderInstanceConfig,
 } from "@t3tools/contracts/providerInstance";
 import { type ApiHarness, resolveApiProviderEndpoint } from "@t3tools/shared/apiProviders";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
 import { compileClaudeModelSelection } from "../../claudeModelOptions.ts";
+import { validateModelOptions } from "../../mcp/OrchestratorMcpService.ts";
 import { BUNDLED_CLAUDE_MODEL_CATALOG } from "../../provider/ClaudeModelCatalog.ts";
 import { apiAccountModels } from "../apiAccountSnapshot.ts";
 import { make } from "./ApiBridgeLive.ts";
@@ -210,9 +212,25 @@ describe("the effort control of an API account", () => {
     apiProvider: { id },
     config: { customModels: [{ slug: "glm-5.4", name: "GLM" }] },
   });
+  it.effect("lets a helper be delegated with a level it offers, and no other", () =>
+    Effect.gen(function* () {
+      const account = {
+        instanceId: ProviderInstanceId.make("api-effort"),
+        driver: ProviderDriverKind.make("claudeAgent"),
+        models: apiAccountModels(entry("claudeAgent", "custom-openai")),
+      } as unknown as ServerProvider;
+      const check = (value: string) =>
+        validateModelOptions(account, "glm-5.4", [{ id: "effort", value }]);
+      assert.deepStrictEqual(yield* check("high"), [{ id: "effort", value: "high" }]);
+      assert.include((yield* Effect.flip(check("max"))).message, "must be one of");
+    }),
+  );
+
   const descriptor = (driver: ApiHarness, id: string) => {
     const found = apiAccountModels(entry(driver, id))[0]!.capabilities!.optionDescriptors![0]!;
     assert.strictEqual(found.type, "select");
+    // A badge on the option already named Default would read "Default Default".
+    assert.isTrue(found.type === "select" && found.options.every((option) => !option.isDefault));
     return found.type === "select"
       ? { id: found.id, options: found.options.map((option) => option.id) }
       : undefined;

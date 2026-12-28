@@ -64,10 +64,12 @@ enum LocalState: Equatable, Sendable { case running, tooOld, none }
 enum Launch: Equatable { case site, thisMac, connect, unreachable, notRunning(tooOld: Bool) }
 
 /// What to open, on launch and when the site session ends. `site` is nil without a site address.
-func launch(site: SessionState?, local: LocalState) -> Launch {
+/// A person who used this Mac's server has no use for a code: that server is only away for a moment.
+func launch(site: SessionState?, local: LocalState, usedThisMac: Bool = false) -> Launch {
     if site == .signedIn { return .site }
     if local == .running { return .thisMac }
     switch site {
+    case .signedOut where usedThisMac: return .notRunning(tooOld: local == .tooOld)
     case .signedOut: return .connect
     case .unavailable: return .unreachable
     case .signedIn, nil: return .notRunning(tooOld: local == .tooOld)

@@ -3,7 +3,11 @@
  * folder, the loopback bridge's address and token, and none of the person's own credentials.
  * Nothing here is saved, because the port and token change on every run.
  */
-import { API_ACCOUNT_KEY_VARIABLE, type ServerApiProvider } from "@t3tools/contracts/apiProvider";
+import {
+  API_ACCOUNT_KEY_VARIABLE,
+  API_ACCOUNT_MARKER_VARIABLE,
+  type ServerApiProvider,
+} from "@t3tools/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
@@ -25,7 +29,7 @@ import type * as Scope from "effect/Scope";
 
 import { CLAUDE_HOST_SESSION_VARIABLES } from "../provider/Drivers/ClaudeHome.ts";
 import type * as ApiBridge from "./ApiBridge.ts";
-import { API_ACCOUNT_MARKER_VARIABLE, apiAccountHomePath } from "./apiAccountSettings.ts";
+import { apiAccountHomePath } from "./apiAccountSettings.ts";
 import { writePiAccountFiles } from "./piAccountFiles.ts";
 import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 

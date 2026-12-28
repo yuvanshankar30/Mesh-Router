@@ -1,4 +1,7 @@
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
+import {
+  API_ACCOUNT_KEY_VARIABLE,
+  API_ACCOUNT_MARKER_VARIABLE,
+} from "@t3tools/contracts/apiProvider";
 import type { ProviderInstanceEnvironment } from "@t3tools/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -40,10 +43,12 @@ export const withVendorCliInstallPath = Effect.fnUntraced(function* (
   return { ...env, [key]: [current, ...missing].join(delimiter) };
 });
 
-// An API account's key is for the server's own bridge; no child process gets it. Windows reads
-// names without regard to case.
-const withoutApiAccountKey = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
-  const names = Object.keys(env).filter((name) => name.toUpperCase() === API_ACCOUNT_KEY_VARIABLE);
+// Windows reads names without regard to case.
+const withoutVariables = (
+  env: NodeJS.ProcessEnv,
+  ...variables: ReadonlyArray<string>
+): NodeJS.ProcessEnv => {
+  const names = Object.keys(env).filter((name) => variables.includes(name.toUpperCase()));
   if (names.length === 0) return env;
   const next = { ...env };
   for (const name of names) delete next[name];
@@ -55,7 +60,13 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
   baseEnv: NodeJS.ProcessEnv = process.env,
 ) {
   // Commands the agent runs inherit this env; the AppImage mount's libraries would shadow the system's.
-  const hostEnv = withoutApiAccountKey(stripAppImageRuntimeEnv(baseEnv));
+  // An API account's key is for the server's own bridge; no child process gets it. Its marker
+  // marks only that account, so one inherited from the server's own shell must not.
+  const hostEnv = withoutVariables(
+    stripAppImageRuntimeEnv(baseEnv),
+    API_ACCOUNT_KEY_VARIABLE,
+    API_ACCOUNT_MARKER_VARIABLE,
+  );
   if (!environment || environment.length === 0) {
     return hostEnv;
   }
@@ -78,5 +89,5 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
     if (typeof variable.value !== "string") delete next[name];
     else next[name] = expandHomeVariable(name, variable.value, home);
   }
-  return withoutApiAccountKey(next);
+  return withoutVariables(next, API_ACCOUNT_KEY_VARIABLE);
 });
