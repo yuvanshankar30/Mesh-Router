@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { inheritedProviderCredentialNames } from "@t3tools/provider-core/server/accountFolder";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
@@ -84,6 +85,14 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
     CLAUDE_CODE_MCP_APPS_HOST: "1",
   };
   for (const name of CLAUDE_HOST_SESSION_VARIABLES) delete baseEnvironment[name];
+  // An added account signs in for itself, whatever key the server itself was started with.
+  for (const name of inheritedProviderCredentialNames(
+    "claudeAgent",
+    config.homePath.trim(),
+    instanceEnvironment,
+  )) {
+    delete baseEnvironment[name];
+  }
   // The desktop runs the server as Node through Electron. Commands Claude runs inherit its env, so
   // an Electron app they start (T3 Code itself, VS Code) would run as Node and exit.
   delete baseEnvironment.ELECTRON_RUN_AS_NODE;

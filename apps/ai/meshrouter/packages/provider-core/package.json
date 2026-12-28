@@ -5,6 +5,7 @@
   "exports": {
     "./client": "./src/client.ts",
     "./modelShortName": "./src/modelShortName.ts",
+    "./server/accountFolder": "./src/server/accountFolder.ts",
     "./server/adapterDriver": "./src/server/adapterDriver.ts",
     "./server/attachmentPrompt": "./src/server/attachmentPrompt.ts",
     "./server/promptSuggestion": "./src/server/promptSuggestion.ts",
@@ -45,6 +46,7 @@
     "./server/snapshotProbe": "./src/server/snapshotProbe.ts",
     "./server/snapshotSettings": "./src/server/snapshotSettings.ts",
     "./server/subagentProjection": "./src/server/subagentProjection.ts",
+    "./server/terminalSignIn": "./src/server/terminalSignIn.ts",
     "./server/textGeneration": "./src/server/textGeneration.ts",
     "./server/textGenerationOperations": "./src/server/textGenerationOperations.ts",
     "./server/textGenerationPolicy": "./src/server/textGenerationPolicy.ts",

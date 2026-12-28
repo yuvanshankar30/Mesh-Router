@@ -32,6 +32,8 @@ To use one key through both programs, add the provider twice. Some providers onl
 
 Claude Code and Codex send long instructions and about 100 tool descriptions with every message. Pick a model that can call tools and has a context window of at least 64,000 tokens; 128,000 or more is better. For a local server, raise its context length to match.
 
+**Effort** works as for other models. **Default** sends no level, and a provider that refuses a level is asked again without it.
+
 ## Change, turn off, or remove an account
 
 Open the account in the model picker and choose **Manage account**. On a phone, select the account in **Settings → Providers**.

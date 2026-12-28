@@ -1,8 +1,6 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError, type ProviderAuthMethod } from "@t3tools/contracts/providerSetup";
 import type { AcpRegistrySettings } from "../settings.ts";
-import * as NodeUtil from "node:util";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -10,7 +8,6 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
-import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
@@ -19,24 +16,15 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
+import {
+  appendSignInDetail,
+  runSignInTerminal,
+} from "@t3tools/provider-core/server/terminalSignIn";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
-
-const MAX_ERROR_MESSAGE_LENGTH = 500;
-
-const appendDetail = (detail: string, reason: string): string => {
-  let message = reason.trim();
-  if (message.length > MAX_ERROR_MESSAGE_LENGTH) {
-    message = `${graphemePrefix(message, MAX_ERROR_MESSAGE_LENGTH).trimEnd()}…`;
-  }
-  if (message.length === 0) return detail;
-  const trimmed = detail.trimEnd();
-  const prefix = trimmed.endsWith(".") ? `${trimmed} ` : `${trimmed}. `;
-  return `${prefix}${message}`;
-};
 
 const requestError = (cause: unknown) => {
   const unwrapped = Cause.isCause(cause) ? Cause.squash(cause) : cause;
@@ -45,7 +33,7 @@ const requestError = (cause: unknown) => {
 
 const formatFailureDetail = (detail: string, cause?: unknown): string => {
   const error = requestError(cause);
-  return error ? appendDetail(detail, error.errorMessage) : detail;
+  return error ? appendSignInDetail(detail, error.errorMessage) : detail;
 };
 
 // JSON-RPC leaves `data` open. The ACP SDKs put the reason behind a generic message there, as a
@@ -58,27 +46,9 @@ const describeFailure = (error: ProviderSetupError): string => {
       : Predicate.hasProperty(data, "details") && typeof data.details === "string"
         ? data.details
         : "";
-  return error.detail.includes(details.trim()) ? error.detail : appendDetail(error.detail, details);
-};
-
-const MAX_LOGIN_OUTPUT_LINES = 5;
-
-const lastPrintedLines = (output: string): string => {
-  const lines = NodeUtil.stripVTControlCharacters(output)
-    .split("\n")
-    .map((line) => line.trimEnd())
-    // A carriage return inside a line redraws it, so only the text after the last one is visible.
-    .map((line) => line.slice(line.lastIndexOf("\r") + 1).trim())
-    .filter((line) => line.length > 0)
-    .slice(-MAX_LOGIN_OUTPUT_LINES)
-    .join(" ");
-  if (lines.length <= MAX_ERROR_MESSAGE_LENGTH) return lines;
-  let tail = lines.slice(-(MAX_ERROR_MESSAGE_LENGTH - 1));
-  const firstCodeUnit = tail.charCodeAt(0);
-  if (firstCodeUnit >= 0xdc00 && firstCodeUnit <= 0xdfff) {
-    tail = tail.slice(1);
-  }
-  return `…${tail.trimStart()}`;
+  return error.detail.includes(details.trim())
+    ? error.detail
+    : appendSignInDetail(error.detail, details);
 };
 
 type Runtime = Pick<
@@ -231,77 +201,15 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
         "start",
         "Interactive provider login is unavailable on this environment.",
       );
-    const exited = yield* Deferred.make<number>();
-    const output = yield* Queue.sliding<string>(64);
-    const process = yield* pty.value
-      .spawn({
-        shell: resolved.spawn.command,
-        args: [...resolved.spawn.args, ...(method.args ?? [])],
-        cwd: options.cwd,
-        cols: 80,
-        rows: 24,
-        env: { ...options.environment, ...resolved.spawn.env, ...method.env },
-      })
-      .pipe(
-        Effect.mapError((cause) =>
-          failure("start", "Could not open the provider sign-in terminal.", cause),
-        ),
-      );
-    // Kept in the callback so output that arrives just before exit is not lost to the reader.
-    let printed = "";
-    const detachData = process.onData((data) => {
-      printed = (printed + data).slice(-4_096);
-      Queue.offerUnsafe(output, data.slice(-16_384));
+    yield* runSignInTerminal({
+      pty: pty.value,
+      instanceId: options.instanceId,
+      command: resolved.spawn.command,
+      args: [...resolved.spawn.args, ...(method.args ?? [])],
+      cwd: options.cwd,
+      env: { ...options.environment, ...resolved.spawn.env, ...method.env },
+      context,
     });
-    const detachExit = process.onExit(({ exitCode }) => {
-      Deferred.doneUnsafe(exited, Effect.succeed(exitCode));
-    });
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        detachData();
-        detachExit();
-        try {
-          process.kill();
-        } catch {}
-      }),
-    );
-    let transcript = "";
-    let outputOffset = 0;
-    const update = () =>
-      context.setInteraction(
-        { type: "terminal", id: "terminal", output: transcript, outputOffset },
-        (response) =>
-          response.type === "terminal"
-            ? Effect.try({
-                try: () => {
-                  if (response.size) process.resize(response.size.cols, response.size.rows);
-                  if (response.data)
-                    process.write(PtyAdapter.ptyInput(response.data, response.binary));
-                },
-                catch: () =>
-                  failure("respond", "The provider sign-in terminal is no longer available."),
-              })
-            : Effect.void,
-      );
-    yield* update();
-    yield* Queue.take(output).pipe(
-      Effect.flatMap((data) => {
-        outputOffset += data.length;
-        transcript = (transcript + data).slice(-16_384);
-        return update();
-      }),
-      Effect.forever,
-      Effect.forkScoped,
-    );
-    if ((yield* Deferred.await(exited)) !== 0)
-      return yield* new ProviderSetupError({
-        instanceId: options.instanceId,
-        operation: "start",
-        detail: appendDetail(
-          "The provider login command did not finish successfully.",
-          lastPrintedLines(printed),
-        ),
-      });
   });
 
   const authenticate = Effect.fn("AcpRegistryAuth.authenticate")(function* (

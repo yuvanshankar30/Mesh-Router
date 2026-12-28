@@ -3877,10 +3877,14 @@
   "03c71348cabe53ec": "Installation fehlgeschlagen",
   "139d0f8f88f38576": "Anmeldung fehlgeschlagen",
   "06d3ece653f15dc6": "Doku",
+  "5d6502840b693b16": "Anmeldung hinzufügen",
   "17d92bc7d0d96b75": "Konto wechseln",
   "667cfc8bcb7590ba": "Anmeldeseite öffnen",
   "19c9f7874920b6af": "Terminal-Antwort",
   "589f0207741dde84": "Antwort senden",
+  "fca5110ec050c61c": "Eingabetaste drücken",
+  "51db7704c76cd28b": "Pfeil nach oben drücken",
+  "19de560558d51bc7": "Pfeil nach unten drücken",
   "1f32e116266bab27": "Unverschlüsselt speichern",
   "9d0b4fc88b00d724": "Nicht speichern",
   "54696ff0d5fe1b8e": "Verbinden",
@@ -7628,6 +7632,14 @@
     " ist nicht installiert. Du kannst es beim Anmelden installieren."
   ],
   "6f09460a39aa7994": "Die Angaben verwenden ein Secret einer anderen Umgebung. Füge den Anbieter hier separat hinzu.",
+  "7b08634723170a91": "Bekommt eine eigene Anmeldung. Einstellungen, Skills und Chatverlauf werden geteilt.",
+  "f2a79858eea07d70": "Bekommt eine eigene Anmeldung. Skills, Befehle, Agenten und CLAUDE.md werden geteilt, der Chatverlauf nicht.",
+  "06320ee34aacdf95": "Bekommt eine eigene Anmeldung und einen eigenen Chatverlauf. Einstellungen werden geteilt.",
+  "0b33780fb95282b0": "Bekommt eine eigene Anmeldung. Einstellungen, Skills, Prompts, Erweiterungen, Themes und installierte Pakete werden geteilt. Pakete aus einem lokalen Ordner nicht.",
+  "c38c5e8dc68201c8": "Bekommt eine eigene Anmeldung.",
+  "f566d91daa23259b": [["provider"], " behält eine Anmeldung pro Computer. Ein zweites Konto braucht einen eigenen Schlüssel oder ein eigenes Token."],
+  "e1a96167e12d41f8": "Muse Code behält eine Anmeldung pro Computer.",
+  "a92ff95704e03d6a": "Ein Konto pro Agent.",
   "7e8b2685127adcda": [
     [
       "provider"
@@ -7685,6 +7697,7 @@
     ],
     " ist nicht installiert"
   ],
+  "d2b1f87b40015543": "Gemeinsame Anmeldung",
   "a4656c0da1840e7b": [
     [
       "names"
@@ -25592,6 +25605,7 @@
   "5a4824588f511bd9": "Modelle",
   "bdd4f321d5e8a584": "Die Aktualisierung der Einstellungen ist fehlgeschlagen.",
   "d6cd96276e3373fc": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt.",
+  "429e90816617ff74": "Die Anmeldung bleibt auf dem Computer. Um sie zu entfernen, melde dich ab, bevor du das Konto entfernst.",
   "2d27e987622232bd": [
     "Den Anbieter ",
     [
@@ -25693,6 +25707,7 @@
   "ff96bb4d949b8f78": "Gemini- oder Vertex-AI-Express-Schlüssel.",
   "945b72d3ecaa2705": "Die ID des Projekts, nicht sein Name.",
   "179f379d4573d10f": "z. B. dsh",
+  "d5dad9e69417968a": "Verwendet dieselbe Anmeldung wie ein anderer Anbieter auf diesem Computer.",
   "0739a81c1e02a6b3": "Angemeldet.",
   "3a94f973b9a860e6": [
     "Aktiviere ",

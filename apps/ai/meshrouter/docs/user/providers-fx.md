@@ -8,10 +8,10 @@ Run [fx](https://fx.sh) in MeshRouter using the fx login and backends configured
    ```bash
    curl -fsSL https://fx.sh/setup.sh | bash
    ```
-2. Run `fx login` on that machine.
-3. Enable **fx** in **Settings → Providers** and refresh (set **Command** if `fx` isn't on `PATH`).
+2. Enable **fx** in **Settings → Providers** and refresh (set **Command** if `fx` isn't on `PATH`).
+3. Choose **Sign in** and pick how. fx signs in from a terminal inside MeshRouter.
 
-All fx instances on a machine share that machine's fx login.
+All fx instances on a machine share that machine's fx login. A second account needs its own `AI_GATEWAY_API_KEY` in that instance's **Environment variables**.
 
 - **Updates**: Click **Update** in **Settings → Providers** for standalone (`fx upgrade`) or Homebrew (`fx-agent`) installs. Update mise, MacPorts, Nix, or dev-channel installs manually.
 

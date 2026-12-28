@@ -3,7 +3,7 @@ import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider
 import { tightestUsageWindow } from "@t3tools/client-runtime/model-picker-accounts";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
-import { T, useGT, useMessages } from "gt-react";
+import { T, msg, useGT, useMessages } from "gt-react";
 import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
@@ -33,7 +33,7 @@ export interface ModelPickerAccounts {
   accountReason: (entry: ProviderInstanceEntry) => string | null;
   onSelect: (entry: ProviderInstanceEntry) => void;
   onAdd?: (() => void) | undefined;
-  /** Opens the manage dialog of an API account. */
+  /** Opens the manage dialog of an API account, or the sign-in of an agent account. */
   onManage?: ((entry: ProviderInstanceEntry) => void) | undefined;
 }
 
@@ -65,7 +65,12 @@ export function ModelPickerAccountMenu(
   const label = gt({ context: "which login of a provider to use" })`Account`;
   const name = props.selected.displayName;
   const current = usage(props.selected);
-  const manage = props.selected.apiProviderId === undefined ? undefined : props.onManage;
+  // A signed-in account has no setup prompt, so this is the way back to its sign-in.
+  const manage =
+    props.selected.apiProviderId !== undefined ||
+    props.selected.snapshot.setup?.canAuthenticate === true
+      ? props.onManage
+      : undefined;
   return (
     <PickerOptionMenu
       trigger={
@@ -105,8 +110,13 @@ export function ModelPickerAccountMenu(
         }}
       >
         {props.accounts.map((entry) => {
-          const reason = props.accountReason(entry);
-          const { summary, detail } = usage(entry);
+          // An account waiting for its sign-in can be picked to sign in, so it keeps its name.
+          const signedOut =
+            entry.snapshot.auth.status === "unauthenticated" && props.isSelectable(entry);
+          const reason = signedOut ? null : props.accountReason(entry);
+          const { summary, detail } = signedOut
+            ? { summary: null, detail: m(msg("Not signed in")) }
+            : usage(entry);
           return (
             <MenuRadioItem
               key={entry.instanceId}

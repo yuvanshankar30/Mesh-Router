@@ -4,7 +4,9 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   isProviderSignedIn,
   isProviderSignInActive,
+  isProviderSignInShared,
   providerNames,
+  SHARED_SIGN_IN_NOTE,
 } from "@t3tools/client-runtime/provider-sign-in";
 import {
   isProviderCheckPending,
@@ -33,12 +35,13 @@ export function ProviderWizardAuthenticationStep({
   readonly onFinish: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const provider = useAtomValue(providersIgnoringCheckedAtAtom(environmentId), (providers) =>
     providers.find((candidate) => candidate.instanceId === instanceId),
   );
   const query = useEnvironmentQuery(
     serverEnvironment.providerAuthState({ environmentId, input: { instanceId } }),
-    useMessages(),
+    m,
   );
   const auth = query.data;
   const active = isProviderSignInActive(auth);
@@ -56,13 +59,18 @@ export function ProviderWizardAuthenticationStep({
       signedIn ||
       provider.auth.status === "unauthenticated" ||
       !isProviderSnapshotHealthy(provider));
-  const done = signedIn || (!checking && !needsAccount);
+  // A new sign-in here would replace the one another provider uses, so none is offered.
+  const shared =
+    provider !== undefined && provider.installed && !active && isProviderSignInShared(provider);
+  const done = shared || signedIn || (!checking && !needsAccount);
 
   return (
     <>
       <WizardPanel className="min-h-72">
         <SettingsGroup variant="plain">
-          {provider?.setup?.canInstall ? (
+          {shared ? (
+            <SettingsRow title={gt`Account`} description={m(SHARED_SIGN_IN_NOTE)} />
+          ) : provider?.setup?.canInstall ? (
             // Installs the provider's CLI first when it is missing, then signs in.
             <ProviderSetupSection
               environmentId={environmentId}

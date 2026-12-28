@@ -50,6 +50,22 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
     );
   });
 
+  it.effect("drops an inherited key only for an added account's own folder", () =>
+    Effect.gen(function* () {
+      const host = { ANTHROPIC_API_KEY: "host-key", CLAUDE_CODE_OAUTH_TOKEN: "host-token" };
+      const folder = "/state/provider-accounts/claudeAgent/3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+      const own = [{ name: "ANTHROPIC_API_KEY", value: "own-key", sensitive: false }];
+      const merged = (homePath: string, instance?: typeof own) =>
+        mergeClaudeProcessEnvironment({ homePath, enabled: false }, instance, host);
+
+      const added = yield* merged(folder);
+      expect(added.ANTHROPIC_API_KEY).toBeUndefined();
+      expect(added.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
+      expect((yield* merged(folder, own)).ANTHROPIC_API_KEY).toBe("own-key");
+      expect((yield* merged("/home/me/.claude-work")).ANTHROPIC_API_KEY).toBe("host-key");
+    }),
+  );
+
   // regression: #63619 Claude Code declares io.modelcontextprotocol/ui to MCP servers only with this set
   it.effect("launches Claude Code as an MCP Apps host", () =>
     Effect.gen(function* () {

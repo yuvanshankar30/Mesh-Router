@@ -1,6 +1,8 @@
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -17,6 +19,14 @@ const settingsHooks = vi.hoisted(() => ({
   read: vi.fn(() => ({ providerInstances: {} })),
   mutate: vi.fn(),
   useMutation: vi.fn(),
+}));
+/** Set by the account tests, which run the real sign-in step on reported providers. */
+const accounts = vi.hoisted(() => ({
+  on: false,
+  providers: null as unknown,
+  config: null as unknown,
+  auth: null as unknown,
+  command: vi.fn(),
 }));
 const preparedAgent = vi.hoisted((): AcpRegistrySearchAgent => ({
   id: "kilo",
@@ -74,21 +84,66 @@ vi.mock(import("./AcpRegistrySearchStep"), async (original) => ({
     </div>
   )) as never,
 }));
-vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => ({
-  ...(await original()),
-  ProviderWizardAuthenticationStep: (props: {
-    environmentId: string;
-    instanceId: string;
-    onFinish: () => void;
-  }) => (
-    <section aria-label="Sign-in step">
-      {props.environmentId}/{props.instanceId}
-      <button type="button" onClick={props.onFinish}>
-        Finish sign-in
-      </button>
-    </section>
-  ),
-}));
+vi.mock(import("./ProviderWizardAuthenticationStep"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    ProviderWizardAuthenticationStep: (
+      props: Parameters<typeof actual.ProviderWizardAuthenticationStep>[0],
+    ) =>
+      accounts.on ? (
+        <actual.ProviderWizardAuthenticationStep {...props} />
+      ) : (
+        <section aria-label="Sign-in step">
+          {props.environmentId}/{props.instanceId}
+          <button type="button" onClick={props.onFinish}>
+            Finish sign-in
+          </button>
+        </section>
+      ),
+  };
+});
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    providersIgnoringCheckedAtAtom: ((id: EnvironmentId) =>
+      accounts.on ? accounts.providers : actual.providersIgnoringCheckedAtAtom(id)) as never,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: ((id: EnvironmentId) =>
+        accounts.on ? accounts.config : actual.serverEnvironment.configValueAtom(id)) as never,
+      providerAuthState: ((target: never) =>
+        accounts.on ? null : actual.serverEnvironment.providerAuthState(target)) as never,
+    },
+  };
+});
+vi.mock(import("../../state/query"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useEnvironmentQuery: ((...args: Parameters<typeof actual.useEnvironmentQuery>) =>
+      accounts.on
+        ? { data: accounts.auth, error: null, isPending: false, refresh: () => {} }
+        : actual.useEnvironmentQuery(...args)) as never,
+  };
+});
+vi.mock(import("../../state/use-atom-command"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useAtomCommand: ((...args: Parameters<typeof actual.useAtomCommand>) =>
+      accounts.on ? accounts.command : actual.useAtomCommand(...args)) as never,
+  };
+});
+vi.mock(import("../../state/environments"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useEnvironments: (() =>
+      accounts.on ? { environments: [] } : actual.useEnvironments()) as never,
+  };
+});
 
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 
@@ -136,6 +191,7 @@ const choose = (provider: string) =>
 const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
 
 function setup() {
+  accounts.on = false;
   actions.canManageProviders = true;
   actions.toast.mockReset();
   actions.onOpenChange.mockReset();
@@ -309,5 +365,204 @@ describe("AddProviderInstanceDialog environment routing", () => {
       title: "Deepseek Harness added",
     });
     expect(signInStep()).toBeNull();
+  });
+});
+
+const snapshot = (
+  instanceId: string,
+  driver: string,
+  patch: Record<string, unknown> = {},
+): ServerProvider =>
+  ({
+    instanceId,
+    driver,
+    enabled: true,
+    installed: true,
+    version: "1.0.0",
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+    ...patch,
+  }) as unknown as ServerProvider;
+
+const signedOut = { auth: { status: "unauthenticated" }, setup: { canAuthenticate: true } };
+
+function setupAccounts({
+  providers,
+  accountFolders = true,
+  auth = { phase: "idle", methods: [{ id: "login", name: "Sign in" }] },
+}: {
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly accountFolders?: boolean;
+  readonly auth?: Record<string, unknown>;
+}) {
+  // Claude and Codex have their first account before the settings name it, the others don't.
+  // A "_2" is what the dialog is about to add, so only its report is here yet.
+  setup();
+  accounts.on = true;
+  settingsHooks.read.mockReturnValue({
+    providerInstances: Object.fromEntries(
+      providers
+        .filter(({ instanceId }) => !/^(claudeAgent|codex)$|_2$/.test(instanceId))
+        .map(({ instanceId, driver }) => [instanceId, { driver }]),
+    ),
+  });
+  accounts.providers = Atom.make(providers);
+  accounts.config = Atom.make({
+    environment: { capabilities: { providerAccountFolders: accountFolders } },
+  });
+  accounts.auth = {
+    flowId: null,
+    authorizationUrl: null,
+    interaction: null,
+    message: null,
+    ...auth,
+  };
+  accounts.command.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
+}
+
+const queryButton = (label: string) =>
+  [...document.querySelectorAll("button")].find((element) => element.textContent?.trim() === label);
+const tile = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((element) =>
+    element.textContent?.startsWith(name),
+  )!;
+const text = () => document.body.textContent ?? "";
+async function add(name: string) {
+  await act(async () => tile(name).click());
+  await click("Next");
+  await click("Add provider");
+}
+
+describe("AddProviderInstanceDialog accounts", () => {
+  it("says on a tile how many accounts there are and that another can be added", async () => {
+    setupAccounts({
+      providers: [
+        snapshot("claudeAgent", "claudeAgent"),
+        snapshot("githubCopilot", "githubCopilot"),
+      ],
+    });
+    await using _screen = await render(dialog());
+    expect(tile("Claude").textContent).toContain("1 account · add another");
+    expect(tile("GitHub Copilot").textContent).toContain("Added");
+    expect(tile("GitHub Copilot").textContent).not.toContain("add another");
+    expect(tile("Grok Build").textContent).toBe("Grok Build");
+  });
+
+  it("names a second account, says what it shares and opens its sign-in", async () => {
+    setupAccounts({
+      providers: [
+        snapshot("claudeAgent", "claudeAgent"),
+        snapshot("claudeAgent_2", "claudeAgent", signedOut),
+      ],
+    });
+    await using _screen = await render(dialog());
+    await act(async () => tile("Claude").click());
+    await click("Next");
+    expect(document.querySelector<HTMLInputElement>("#add-provider-label")!.value).toBe("Claude 2");
+    expect(text()).toContain("Gets its own sign-in. Skills, commands, agents and CLAUDE.md");
+    await click("Add provider");
+    expect(text()).toContain("Sign in to Claude 2");
+    expect(button("Sign in")).toBeDefined();
+    expect(button("Skip for now")).toBeDefined();
+    expect(actions.onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("does not open a second Claude's sign-in on a server that shares its folder", async () => {
+    setupAccounts({ providers: [snapshot("claudeAgent", "claudeAgent")], accountFolders: false });
+    await using _screen = await render(dialog());
+    await act(async () => tile("Claude").click());
+    await click("Next");
+    expect(text()).not.toContain("Gets its own sign-in");
+    await click("Add provider");
+    expect(actions.onOpenChange).toHaveBeenCalledWith(false);
+    expect(text()).not.toContain("Sign in to Claude 2");
+  });
+
+  it("offers no sign-in where it would replace a shared one", async () => {
+    setupAccounts({
+      providers: [
+        snapshot("githubCopilot", "githubCopilot"),
+        snapshot("githubCopilot_2", "githubCopilot", {
+          setup: { canAuthenticate: true, sharedSignIn: true },
+        }),
+      ],
+    });
+    await using _screen = await render(dialog());
+    await act(async () => tile("GitHub Copilot").click());
+    await click("Next");
+    expect(text()).toContain("GitHub Copilot keeps one sign-in per computer.");
+    await click("Add provider");
+    expect(text()).toContain("Uses the same sign-in as another provider on this computer.");
+    expect(queryButton("Sign in")).toBeUndefined();
+    await click("Done");
+    expect(actions.onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  const second = (patch: Record<string, unknown>) => [
+    snapshot("opencode", "opencode"),
+    snapshot("opencode_2", "opencode", { ...signedOut, ...patch }),
+  ];
+  const methods = [{ id: "login", name: "Sign in" }];
+  it.each<[string, Record<string, unknown>, Record<string, unknown>, string]>([
+    ["signing in", {}, { phase: "starting", methods }, "Starting sign-in…"],
+    [
+      "waiting for the browser",
+      {},
+      { phase: "waiting", methods, flowId: "flow", authorizationUrl: "https://example.test/" },
+      "Waiting for you to finish in your browser…",
+    ],
+    [
+      "failed",
+      {},
+      { phase: "failed", methods, message: "The login stopped." },
+      "The login stopped.",
+    ],
+    ["cancelled", {}, { phase: "cancelled", methods }, "Sign-in cancelled."],
+    ["program missing", { installed: false }, { phase: "idle", methods }, "Install OpenCode to"],
+    [
+      "free models only",
+      { auth: { status: "unknown" }, message: "Free models only. Not signed in." },
+      { phase: "idle", methods },
+      "Free models only. Not signed in.",
+    ],
+  ])("has words for %s", async (_name, patch, auth, words) => {
+    setupAccounts({ providers: second(patch), auth });
+    await using _screen = await render(dialog());
+    await add("OpenCode");
+    // The first OpenCode keeps its own ID.
+    expect(settingsHooks.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ instanceId: "opencode_2" }),
+    );
+    await vi.waitFor(() => expect(text()).toContain(words));
+  });
+
+  it("works from the keyboard on a narrow screen", async () => {
+    setupAccounts({
+      providers: [
+        snapshot("claudeAgent", "claudeAgent"),
+        snapshot("claudeAgent_2", "claudeAgent", signedOut),
+      ],
+    });
+    await page.viewport(390, 844);
+    try {
+      await using _screen = await render(dialog());
+      await act(async () => tile("Claude").focus());
+      await userEvent.keyboard(" ");
+      expect(tile("Claude").getAttribute("aria-checked")).toBe("true");
+      await act(async () => button("Next")!.focus());
+      await userEvent.keyboard("{Enter}");
+      // The name field has focus, so Enter adds it.
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(text()).toContain("Sign in to Claude 2"));
+      const popup = document.querySelector('[role="dialog"]')!;
+      await vi.waitFor(() => expect(popup.contains(document.activeElement)).toBe(true));
+      expect(popup.scrollWidth).toBeLessThanOrEqual(popup.clientWidth);
+    } finally {
+      await page.viewport(1280, 800);
+    }
   });
 });

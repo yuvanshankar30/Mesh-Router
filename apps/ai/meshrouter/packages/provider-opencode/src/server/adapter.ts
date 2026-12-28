@@ -74,6 +74,11 @@ import {
   structuralProtocolMethod,
   summarizeNativeProtocolPayload,
 } from "@t3tools/provider-core/server/nativeProtocolLogging";
+import {
+  inheritedProviderCredentialNames,
+  openCodeAccountFolder,
+  withoutVariables,
+} from "@t3tools/provider-core/server/accountFolder";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
@@ -5750,7 +5755,17 @@ export const OpenCodeAdapterDriver: ProviderAdapterDriver<
       return yield* makeOpenCodeAdapter({
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
-        environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),
+        environment: yield* mergeProviderInstanceEnvironment(
+          input.environment,
+          withoutVariables(
+            hostEnvironment,
+            inheritedProviderCredentialNames(
+              "opencode",
+              openCodeAccountFolder(input.environment),
+              input.environment,
+            ),
+          ),
+        ),
         ...(providerEventLoggers.native === undefined
           ? {}
           : { nativeEventLogger: providerEventLoggers.native }),

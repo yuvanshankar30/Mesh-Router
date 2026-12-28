@@ -9,6 +9,7 @@ import {
   chooseAcpAgent,
   chooseNewProvider,
   updateNewProviderArguments,
+  newProviderAccountNote,
   newProviderCloseQuestion,
   newProviderLateFailure,
   newProviderVariable,
@@ -50,6 +51,7 @@ import { type ProviderSecretSetting } from "@t3tools/client-runtime/provider-sec
 import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { managedPolicyKeepsAccountFolder } from "@t3tools/contracts/managedPolicy";
 import { acpAgentChoices, acpAgentSearchKey } from "@t3tools/client-runtime/acp-agents";
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { useAtomValue } from "@effect/atom-react";
@@ -719,12 +721,31 @@ function ProviderDetails(props: {
     );
   }
   const agentUrl = view.agent?.website || view.agent?.repository || null;
+  // Says how a second account of a kind that is set up already gets on with the first.
+  const accountNote =
+    !fixed &&
+    !chatGpt &&
+    view.picked.some(({ providers }) => providers.some(({ driver }) => driver === draft.driver))
+      ? newProviderAccountNote(
+          draft.driver,
+          view.picked.every(
+            ({ config }) =>
+              config?.environment.capabilities.providerAccountFolders === true &&
+              !managedPolicyKeepsAccountFolder(
+                config.managedPolicy?.limits?.providers?.lockedInstanceFields?.[draft.driver],
+                draft.driver,
+              ),
+          ),
+          m,
+        )
+      : null;
   const notes = [
     fixed ? undefined : view.programNote === null ? undefined : m(view.programNote),
     draft.driver === "claudeAgent" && !fixed
       ? gt`To use an account that is already signed in, enter its config folder below.`
       : undefined,
     chatGpt ? gt`MeshRouter downloads and manages Codex for you.` : undefined,
+    accountNote ?? undefined,
     !view.downloads || fixed
       ? undefined
       : view.picked.length === 1

@@ -3,7 +3,11 @@
  * folder, the loopback bridge's address and token, and none of the person's own credentials.
  * Nothing here is saved, because the port and token change on every run.
  */
-import { API_ACCOUNT_KEY_VARIABLE, type ServerApiProvider } from "@t3tools/contracts/apiProvider";
+import {
+  API_ACCOUNT_KEY_VARIABLE,
+  API_ACCOUNT_MARKER_VARIABLE,
+  type ServerApiProvider,
+} from "@t3tools/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
@@ -197,6 +201,7 @@ export const makePrepareApiAccount = (services: {
       ...(harness === "claudeAgent"
         ? claudeVariables(launch)
         : { [BRIDGE_TOKEN_VARIABLE]: launch.token }),
+      [API_ACCOUNT_MARKER_VARIABLE]: "1",
       NO_PROXY: noProxy,
       no_proxy: noProxy,
     };

@@ -809,6 +809,111 @@ it.layer(
   });
 
   describe("ProviderRegistry.layer", () => {
+    it.effect("marks a sign-in that another instance also uses", () =>
+      Effect.gen(function* () {
+        const driver = ProviderDriverKind.make("kiro");
+        const makeInstance = (id: string, key: string, enabled = true): ProviderInstance => {
+          const provider: ServerProvider = {
+            instanceId: ProviderInstanceId.make(id),
+            driver,
+            status: "ready",
+            enabled: true,
+            installed: true,
+            auth: { status: "authenticated" },
+            checkedAt: "2026-06-10T00:00:00.000Z",
+            version: "1.0.0",
+            models: [],
+            slashCommands: [],
+            skills: [],
+            setup: { canAuthenticate: true, canInstall: false },
+          };
+          return {
+            instanceId: provider.instanceId,
+            driverKind: driver,
+            continuationIdentity: { driverKind: driver, continuationKey: id },
+            displayName: undefined,
+            enabled,
+            auth: { credentialBinding: { owner: "provider", key } } as NonNullable<
+              ProviderInstance["auth"]
+            >,
+            snapshot: {
+              resolveMaintenance: () =>
+                Effect.succeed(
+                  makeManualOnlyProviderMaintenanceCapabilities({
+                    provider: driver,
+                    packageName: null,
+                  }),
+                ),
+              getSnapshot: Effect.succeed(provider),
+              refresh: Effect.succeed(provider),
+              streamChanges: Stream.empty,
+              applyUsageLimits: () => Effect.void,
+            },
+            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+            textGeneration: {} as ProviderInstance["textGeneration"],
+          };
+        };
+        const instances = yield* Ref.make([
+          makeInstance("kiro", "kiro-login"),
+          makeInstance("kiro_work", "kiro-login"),
+          makeInstance("kiro_other", "other"),
+          // Turned off, so it takes no sign-in button away from the one in use.
+          makeInstance("kiro_off", "other", false),
+        ]);
+        const changes = yield* PubSub.unbounded<void>();
+        const scope = yield* Scope.make();
+        yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
+        const services = yield* Layer.build(
+          ProviderRegistry.layer.pipe(
+            Layer.provide(layerUnusedMutator),
+            Layer.provideMerge(
+              Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+                getInstance: (id) =>
+                  Ref.get(instances).pipe(
+                    Effect.map((all) => all.find((entry) => entry.instanceId === id)),
+                  ),
+                listInstances: Ref.get(instances),
+                listUnavailable: Effect.succeed([]),
+                streamChanges: Stream.fromPubSub(changes),
+                subscribeChanges: PubSub.subscribe(changes),
+              }),
+            ),
+            Layer.provideMerge(
+              ServerConfig.layerTest(process.cwd(), { prefix: "t3-shared-sign-in-" }),
+            ),
+            Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
+            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
+        ).pipe(Scope.provide(scope));
+        const registry = yield* ProviderRegistry.ProviderRegistry.pipe(Effect.provide(services));
+        const shared = Effect.map(registry.getProviders, (providers) =>
+          providers
+            .filter((provider) => provider.setup?.sharedSignIn === true)
+            .map((provider) => String(provider.instanceId))
+            .toSorted(),
+        );
+        assert.deepStrictEqual(yield* shared, ["kiro", "kiro_off", "kiro_work"]);
+
+        // The other account is removed, so the sign-in is no longer shared.
+        const removed = yield* registry.streamChanges.pipe(
+          Stream.filter((providers) =>
+            providers.every(
+              (provider) =>
+                provider.instanceId === "kiro_off" || provider.setup?.sharedSignIn !== true,
+            ),
+          ),
+          Stream.runHead,
+          Effect.forkChild({ startImmediately: true }),
+        );
+        yield* Ref.update(instances, (all) =>
+          all.filter((entry) => entry.instanceId !== "kiro_work"),
+        );
+        yield* PubSub.publish(changes, undefined);
+        yield* Fiber.join(removed);
+        assert.deepStrictEqual(yield* shared, ["kiro_off"]);
+      }),
+    );
+
     it("marks folder catalogs pending when a machine refresh changes the machine models", () => {
       const machineModel = {
         slug: "opencode/big-pickle",

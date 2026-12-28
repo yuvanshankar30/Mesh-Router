@@ -37,6 +37,8 @@ export interface ClaudeCatalogModel {
 
 export interface ClaudeModelCatalog {
   readonly models: ReadonlyArray<ClaudeCatalogModel>;
+  /** An API account: only a level the person picked is sent, never a model's default. */
+  readonly chosenEffortOnly?: boolean;
 }
 
 function tryResolveClaudeModelCatalog(
@@ -159,7 +161,7 @@ export function scopeClaudeModelCatalog(
     });
   }
 
-  return { models: [...builtInModels, ...customCatalogModels] };
+  return { ...catalog, models: [...builtInModels, ...customCatalogModels] };
 }
 
 const CLAUDE_EFFORT_LABELS: Readonly<Record<string, string>> = {
@@ -303,6 +305,7 @@ export function withClaudeCodeModelRoutes(
   }
   if (apiModels.size === 0) return catalog;
   return {
+    ...catalog,
     models: catalog.models.map((entry) => {
       const apiModel = apiModels.get(entry.model.slug);
       return apiModel ? { ...entry, apiModel } : entry;
@@ -570,7 +573,7 @@ export function resolveClaudeCatalogEffort(
   model: string | null | undefined,
   raw: string | null | undefined,
 ): string | undefined {
-  if (!resolveClaudeCatalogModel(catalog, model)) {
+  if (catalog.chosenEffortOnly || !resolveClaudeCatalogModel(catalog, model)) {
     const effort = raw?.trim();
     return effort && (CLAUDE_EFFORT_LEVELS as ReadonlyArray<string>).includes(effort)
       ? effort

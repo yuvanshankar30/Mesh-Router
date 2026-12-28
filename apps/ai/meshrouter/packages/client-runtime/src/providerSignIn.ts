@@ -1,4 +1,4 @@
-import type { ProviderAuthState } from "@t3tools/contracts/providerSetup";
+import type { ProviderAuthMethod, ProviderAuthState } from "@t3tools/contracts/providerSetup";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { type M, mSource, type Msg, msg } from "gt-i18n";
 
@@ -12,6 +12,20 @@ export const isProviderSignInActive = (
   auth: Pick<ProviderAuthState, "phase"> | null | undefined,
 ): boolean =>
   auth?.phase === "starting" || auth?.phase === "waiting" || auth?.phase === "verifying";
+
+/** Signing in here would replace a login that another instance also uses. */
+export const isProviderSignInShared = (provider: Pick<ServerProvider, "auth" | "setup">): boolean =>
+  provider.setup?.sharedSignIn === true && provider.auth.status !== "unauthenticated";
+
+export const SHARED_SIGN_IN_NOTE = msg(
+  "Uses the same sign-in as another provider on this computer.",
+);
+
+/** How to sign in with a terminal's only method, which no menu would show. */
+export const onlySignInHint = (
+  methods: ReadonlyArray<Pick<ProviderAuthMethod, "type" | "description">>,
+): string | null =>
+  methods.length === 1 && methods[0]!.type === "terminal" ? methods[0]!.description : null;
 
 /** Some agents can't say whether they are signed in, so a sign-in that just worked counts too. */
 export const isProviderSignedIn = (
@@ -104,6 +118,10 @@ export function providerAccountStatus(
   }
   if (!provider.installed) return resolve(msg`Install ${{ provider: program }} to sign in.`);
   if (provider.auth.status === "unknown") {
+    // OpenCode reports ready with an unknown sign-in only when its free models are all it has.
+    if (provider.driver === "opencode" && provider.status === "ready") {
+      return resolve(msg("Not connected."));
+    }
     return resolve(msg("MeshRouter can't tell whether you're signed in."));
   }
   if (providerUsesCredentials(provider)) return resolve(msg("Not connected."));

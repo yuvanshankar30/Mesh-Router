@@ -42,6 +42,8 @@ export interface PtyProcess {
 export interface PtySpawnInput {
   shell: string;
   args?: string[];
+  /** Windows: the arguments as one ready command line, which is not quoted again. */
+  commandLine?: string | undefined;
   cwd: string;
   cols: number;
   rows: number;

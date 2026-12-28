@@ -3906,10 +3906,14 @@
   "03c71348cabe53ec": "Échec de l’installation",
   "139d0f8f88f38576": "Échec de la connexion",
   "06d3ece653f15dc6": "Documentation",
+  "5d6502840b693b16": "Ajouter une connexion",
   "17d92bc7d0d96b75": "Changer de compte",
   "667cfc8bcb7590ba": "Ouvrir la page de connexion",
   "19c9f7874920b6af": "Réponse du terminal",
   "589f0207741dde84": "Envoyer la réponse",
+  "fca5110ec050c61c": "Appuyer sur Entrée",
+  "51db7704c76cd28b": "Appuyer sur Haut",
+  "19de560558d51bc7": "Appuyer sur Bas",
   "1f32e116266bab27": "Enregistrer sans chiffrement",
   "9d0b4fc88b00d724": "Ne pas enregistrer",
   "54696ff0d5fe1b8e": "Se connecter",
@@ -7649,6 +7653,14 @@
     " n’est pas installé. Vous pourrez l’installer en vous connectant."
   ],
   "6f09460a39aa7994": "Les informations utilisent un secret d’un autre environnement. Ajoutez le fournisseur ici séparément.",
+  "7b08634723170a91": "A sa propre connexion. Les réglages, les compétences et l’historique des discussions sont partagés.",
+  "f2a79858eea07d70": "A sa propre connexion. Les compétences, les commandes, les agents et CLAUDE.md sont partagés, pas l’historique des discussions.",
+  "06320ee34aacdf95": "A sa propre connexion et son propre historique des discussions. Les réglages sont partagés.",
+  "0b33780fb95282b0": "A sa propre connexion. Les paramètres, les compétences, les prompts, les extensions, les thèmes et les paquets installés sont partagés. Les paquets ajoutés depuis un dossier local ne le sont pas.",
+  "c38c5e8dc68201c8": "A sa propre connexion.",
+  "f566d91daa23259b": [["provider"], " ne garde qu’une connexion par ordinateur. Un deuxième compte a besoin de sa propre clé ou de son propre jeton."],
+  "e1a96167e12d41f8": "Muse Code ne garde qu’une connexion par ordinateur.",
+  "a92ff95704e03d6a": "Un compte par agent.",
   "7e8b2685127adcda": [
     [
       "provider"
@@ -7706,6 +7718,7 @@
     ],
     " n’est pas installé"
   ],
+  "d2b1f87b40015543": "Connexion partagée",
   "a4656c0da1840e7b": [
     [
       "names"
@@ -25585,6 +25598,7 @@
   "5a4824588f511bd9": "modèles",
   "bdd4f321d5e8a584": "La mise à jour des paramètres a échoué.",
   "d6cd96276e3373fc": "Ses paramètres enregistrés, y compris une éventuelle commande personnalisée, seront supprimés.",
+  "429e90816617ff74": "Sa connexion reste sur l’ordinateur. Pour la supprimer, déconnectez-vous avant de supprimer le compte.",
   "2d27e987622232bd": [
     "Supprimer le fournisseur ",
     [
@@ -25686,6 +25700,7 @@
   "ff96bb4d949b8f78": "Clé Gemini ou clé express Vertex AI.",
   "945b72d3ecaa2705": "L’ID du projet, pas son nom.",
   "179f379d4573d10f": "ex. dsh",
+  "d5dad9e69417968a": "Utilise la même connexion qu’un autre fournisseur sur cet ordinateur.",
   "0739a81c1e02a6b3": "Connecté.",
   "3a94f973b9a860e6": [
     "Activez ",

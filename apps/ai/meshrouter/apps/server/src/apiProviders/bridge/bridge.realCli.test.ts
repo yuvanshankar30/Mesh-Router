@@ -213,6 +213,7 @@ const runCodex = async (
   cwd: string,
   prompt: string,
   resume?: string,
+  effort?: string,
 ) => {
   const child = NodeChildProcess.spawn(
     programPath("codex")!,
@@ -248,7 +249,11 @@ const runCodex = async (
     const { thread } = resume
       ? await call("thread/resume", { ...options, threadId: resume })
       : await call("thread/start", options);
-    await call("turn/start", { threadId: thread.id, input: [{ type: "text", text: prompt }] });
+    await call("turn/start", {
+      threadId: thread.id,
+      input: [{ type: "text", text: prompt }],
+      ...(effort ? { effort } : {}),
+    });
     await Promise.race([finished, closed]);
     return { text: JSON.stringify(seen), thread: thread.id as string };
   } finally {
@@ -315,6 +320,23 @@ const rejectKey: FakeHandler = (_, response) =>
 const messagesSent = (body: Record<string, unknown>) => body.messages as Array<Record<string, any>>;
 
 describe.skipIf(!enabled || !programPath("claude"))("real Claude Code through the bridge", () => {
+  it.live("sends the picked effort, and none for Default", () =>
+    Effect.gen(function* () {
+      const { fake, work, launch } = yield* setup("claudeAgent", agent);
+      const { env, config } = yield* launch();
+      const unset = { env: { ...env, CLAUDE_CODE_EFFORT_LEVEL: "unset" }, config };
+      yield* Effect.promise(() => runClaude(unset, work, "Say hello."));
+      const before = fake.requests.length;
+      yield* Effect.promise(() =>
+        runClaude({ env, config }, work, "Say hello.", undefined, { effort: "low" }),
+      );
+      for (const request of fake.requests.slice(0, before)) {
+        assert.notProperty(request.body, "reasoning_effort");
+      }
+      assert.strictEqual(fake.requests.at(-1)!.body.reasoning_effort, "low");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.live("uses two tools, finishes, and resumes after a restart", () =>
     Effect.gen(function* () {
       const { fake, work, launch, assertClean } = yield* setup("claudeAgent", agent);
@@ -413,6 +435,20 @@ describe.skipIf(!enabled || !programPath("claude"))("real Claude Code tool calls
 });
 
 describe.skipIf(!enabled || !programPath("codex"))("real Codex through the bridge", () => {
+  it.live("sends the picked effort, and none for Default", () =>
+    Effect.gen(function* () {
+      const { fake, work, launch } = yield* setup("codex", agent);
+      const launched = yield* launch();
+      const { thread } = yield* Effect.promise(() =>
+        runCodex(launched, work, "Say hello.", undefined, "low"),
+      );
+      assert.strictEqual(fake.requests.at(-1)!.body.reasoning_effort, "low");
+      // "low" would otherwise stay with the thread.
+      yield* Effect.promise(() => runCodex(launched, work, "Again.", thread, "default"));
+      assert.notProperty(fake.requests.at(-1)!.body, "reasoning_effort");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.live("uses two tools, finishes, and resumes after a restart", () =>
     Effect.gen(function* () {
       const { fake, work, launch, assertClean } = yield* setup("codex", agent);

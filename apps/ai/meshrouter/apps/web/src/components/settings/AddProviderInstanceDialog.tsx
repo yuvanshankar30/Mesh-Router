@@ -11,10 +11,13 @@ import {
   acpManualProblems,
   defaultNewProviderName,
   NEW_PROVIDER_DEFINITIONS,
+  newProviderAccountKind,
+  newProviderAccountNote,
   newProviderInstance,
   newProviderInstanceId,
   newProviderInstanceIdProblem,
   newProviderNameProblem,
+  newProviderSignsInAfterAdding,
   takenProviderInstanceIds,
 } from "@t3tools/client-runtime/new-provider";
 import {
@@ -26,7 +29,10 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import {
+  isManagedDriverAllowed,
+  managedPolicyKeepsAccountFolder,
+} from "@t3tools/contracts/managedPolicy";
 import { getApiProvider } from "@t3tools/shared/apiProviders";
 import {
   ProviderDriverKind,
@@ -35,7 +41,7 @@ import {
 } from "@t3tools/contracts/providerInstance";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import * as Schema from "effect/Schema";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -46,7 +52,7 @@ import {
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { useManagedPolicy } from "../../state/managedPolicy";
-import { providersIgnoringCheckedAtAtom } from "../../state/server";
+import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -135,13 +141,14 @@ const newDraft = (choice: Choice): Draft => ({
 
 function ProviderOptionGrid({
   options,
-  added,
+  accounts,
   value,
   disabled,
   onValueChange,
 }: {
   readonly options: ReadonlyArray<ProviderClientDefinition>;
-  readonly added: ReadonlySet<string>;
+  /** How many providers of each driver are set up already. */
+  readonly accounts: ReadonlyMap<string, number>;
   readonly value: ProviderDriverKind | null;
   readonly disabled: boolean;
   readonly onValueChange: (value: string) => void;
@@ -157,38 +164,55 @@ function ProviderOptionGrid({
       }}
       className="grid grid-cols-1 sm:grid-cols-2"
     >
-      {options.map((option) => (
-        <RadioPrimitive.Root
-          key={option.driverKind}
-          value={option.driverKind}
-          className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
-        >
-          <ProviderInstanceIcon
-            driverKind={option.driverKind}
-            displayName={option.label}
-            iconClassName="size-4"
-          />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {option.label}
-          </span>
-          {option.badgeLabel ? (
-            <Badge variant="warning" size="sm">
-              {option.badgeLabel}
-            </Badge>
-          ) : null}
-          {added.has(option.driverKind) ? (
-            <span className="text-xs text-muted-foreground">
-              {gt({ context: "provider is already set up" })`Added`}
-            </span>
-          ) : null}
-          <RadioPrimitive.Indicator
-            className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-            aria-hidden
+      {options.map((option) => {
+        const count = accounts.get(option.driverKind) ?? 0;
+        const another = count > 0 && newProviderAccountKind(option.driverKind) === "separate";
+        return (
+          <RadioPrimitive.Root
+            key={option.driverKind}
+            value={option.driverKind}
+            className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
           >
-            <CheckIcon className="size-3.5 shrink-0" />
-          </RadioPrimitive.Indicator>
-        </RadioPrimitive.Root>
-      ))}
+            <ProviderInstanceIcon
+              driverKind={option.driverKind}
+              displayName={option.label}
+              iconClassName="size-4"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-foreground">
+                {option.label}
+              </span>
+              {another ? (
+                <span className="block text-xs text-muted-foreground">
+                  {gt`${plural(
+                    { count },
+                    {
+                      one: part`${{ count }} account · add another`,
+                      other: part`${{ count }} accounts · add another`,
+                    },
+                  )}`}
+                </span>
+              ) : null}
+            </span>
+            {option.badgeLabel ? (
+              <Badge variant="warning" size="sm">
+                {option.badgeLabel}
+              </Badge>
+            ) : null}
+            {count > 0 && !another ? (
+              <span className="text-xs text-muted-foreground">
+                {gt({ context: "provider is already set up" })`Added`}
+              </span>
+            ) : null}
+            <RadioPrimitive.Indicator
+              className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+              aria-hidden
+            >
+              <CheckIcon className="size-3.5 shrink-0" />
+            </RadioPrimitive.Indicator>
+          </RadioPrimitive.Root>
+        );
+      })}
     </RadioGroup>
   );
 }
@@ -328,16 +352,21 @@ export function AddProviderInstanceDialog({
     isManagedDriverAllowed(managedPolicy, option.driverKind),
   );
   const agentsAllowed = isManagedDriverAllowed(managedPolicy, ACP_DRIVER_KIND);
-  const addedDrivers = new Set<string>(
-    deriveProviderInstanceRows(settings, serverProviders).map((row) => row.driver),
+  const driverAccounts = new Map<string, number>();
+  for (const row of deriveProviderInstanceRows(settings, serverProviders)) {
+    driverAccounts.set(row.driver, (driverAccounts.get(row.driver) ?? 0) + 1);
+  }
+  const serverMakesAccountFolders = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.providerAccountFolders === true,
   );
 
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<Choice>(() => ({
     kind: "provider",
     driver:
-      (options.find((option) => !addedDrivers.has(option.driverKind)) ?? options[0])?.driverKind ??
-      CODEX_DRIVER_KIND,
+      (options.find((option) => !driverAccounts.has(option.driverKind)) ?? options[0])
+        ?.driverKind ?? CODEX_DRIVER_KIND,
   }));
   // The tile Back returns to after an agent was opened from the list below the tiles.
   const [selectedDriver, setSelectedDriver] = useState<ProviderDriverKind | null>(null);
@@ -371,6 +400,13 @@ export function AddProviderInstanceDialog({
   const key = choiceKey(choice);
   const driver = choice.kind === "provider" ? choice.driver : ACP_DRIVER_KIND;
   const definition = providerClients.get(driver) ?? ACP_DEFINITION;
+  // A policy that owns this driver's folders leaves a further account on the first one's.
+  const getsAccountFolder =
+    serverMakesAccountFolders &&
+    !managedPolicyKeepsAccountFolder(
+      managedPolicy?.limits?.providers?.lockedInstanceFields?.[driver],
+      driver,
+    );
   const draft = drafts[key] ?? newDraft(choice);
   const updateDraft = (patch: Partial<Draft>) => {
     setSaveError(null);
@@ -505,7 +541,13 @@ export function AddProviderInstanceDialog({
     if (
       signInAfterAdding &&
       !closed.current &&
-      (driver === CODEX_DRIVER_KIND || choice.kind === "agent" || choice.kind === "agentId")
+      // A local command is no agent the registry knows how to sign in.
+      choice.kind !== "command" &&
+      newProviderSignsInAfterAdding({
+        driver,
+        apiProvider: false,
+        serverMakesAccountFolders: getsAccountFolder,
+      })
     ) {
       setCreated({ instanceId: id, name });
       return;
@@ -564,6 +606,10 @@ export function AddProviderInstanceDialog({
         : choice.kind === "command"
           ? gt`Local command`
           : gt`Registry ID`;
+  const accountNote =
+    choice.kind === "provider" && driverAccounts.has(driver) && !usesChatGpt
+      ? newProviderAccountNote(driver, getsAccountFolder, m)
+      : null;
   const managedFields = driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason };
   const setConfig = (config: Record<string, unknown> | undefined) => updateDraft({ config });
   const apiProviders = apiAccountsAllowed(managedPolicy) ? (
@@ -667,7 +713,7 @@ export function AddProviderInstanceDialog({
                       {options.length > 0 ? (
                         <ProviderOptionGrid
                           options={options}
-                          added={addedDrivers}
+                          accounts={driverAccounts}
                           value={selectedDriver}
                           disabled={isPreparingAgent}
                           onValueChange={(value) =>
@@ -723,6 +769,9 @@ export function AddProviderInstanceDialog({
                           onChange={setCodexAccount}
                         />
                       ) : null}
+                      {accountNote === null ? null : (
+                        <p className="px-1 text-xs text-muted-foreground">{accountNote}</p>
+                      )}
                       <MultipleAccountsNote environmentId={environmentId} driver={driver} />
 
                       {usesChatGpt ? null : (

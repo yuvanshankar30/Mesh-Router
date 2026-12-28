@@ -3948,10 +3948,14 @@
   "03c71348cabe53ec": "Installation failed",
   "139d0f8f88f38576": "Sign-in failed",
   "06d3ece653f15dc6": "Docs",
+  "5d6502840b693b16": "Add a sign-in",
   "17d92bc7d0d96b75": "Switch account",
   "667cfc8bcb7590ba": "Open sign-in page",
   "19c9f7874920b6af": "Terminal response",
   "589f0207741dde84": "Send response",
+  "fca5110ec050c61c": "Press Enter",
+  "51db7704c76cd28b": "Press Up",
+  "19de560558d51bc7": "Press Down",
   "1f32e116266bab27": "Save without encryption",
   "9d0b4fc88b00d724": "Don't save",
   "54696ff0d5fe1b8e": "Connect",
@@ -7675,6 +7679,14 @@
     " isn't installed. You can install it when you sign in."
   ],
   "6f09460a39aa7994": "The details use a secret of another environment. Add the provider here separately.",
+  "7b08634723170a91": "Gets its own sign-in. Settings, skills and chat history are shared.",
+  "f2a79858eea07d70": "Gets its own sign-in. Skills, commands, agents and CLAUDE.md are shared, chat history is not.",
+  "06320ee34aacdf95": "Gets its own sign-in and chat history. Settings are shared.",
+  "0b33780fb95282b0": "Gets its own sign-in. Settings, skills, prompts, extensions, themes and installed packages are shared. Packages added from a local folder are not.",
+  "c38c5e8dc68201c8": "Gets its own sign-in.",
+  "f566d91daa23259b": [["provider"], " keeps one sign-in per computer. A second account needs its own key or token."],
+  "e1a96167e12d41f8": "Muse Code keeps one sign-in per computer.",
+  "a92ff95704e03d6a": "One account per agent.",
   "7e8b2685127adcda": [
     [
       "provider"
@@ -7732,6 +7744,7 @@
     ],
     " isn't installed"
   ],
+  "d2b1f87b40015543": "Shared sign-in",
   "a4656c0da1840e7b": [
     "Using ",
     [
@@ -25709,6 +25722,7 @@
   "5a4824588f511bd9": "models",
   "bdd4f321d5e8a584": "The settings update failed.",
   "d6cd96276e3373fc": "Its saved settings, including any custom command, will be removed.",
+  "429e90816617ff74": "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
   "2d27e987622232bd": [
     "Remove the ",
     [
@@ -25810,6 +25824,7 @@
   "ff96bb4d949b8f78": "Gemini or Vertex AI express key.",
   "945b72d3ecaa2705": "The project's ID, not its name.",
   "179f379d4573d10f": "e.g. dsh",
+  "d5dad9e69417968a": "Uses the same sign-in as another provider on this computer.",
   "0739a81c1e02a6b3": "Signed in.",
   "3a94f973b9a860e6": [
     "Turn on ",

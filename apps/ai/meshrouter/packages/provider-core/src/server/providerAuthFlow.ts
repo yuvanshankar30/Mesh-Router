@@ -56,11 +56,14 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
   readonly methods: Effect.Effect<ReadonlyArray<ProviderAuthMethod>, ProviderSetupError>;
   readonly defaultMethodId?: string;
   readonly refreshMethodsAfterAuth?: boolean;
-  /** Fail with ProviderSetupError containing safe text for the user, never native token data. */
+  /**
+   * Fail with ProviderSetupError containing safe text for the user, never native token data.
+   * "signedOut" says it ran but left no sign-in, so that clients don't report one.
+   */
   readonly authenticate: (
     methodId: string,
     context: ProviderAuthFlowContext,
-  ) => Effect.Effect<void, ProviderSetupError, Scope.Scope>;
+  ) => Effect.Effect<void | "signedOut", ProviderSetupError, Scope.Scope>;
   readonly logout: Effect.Effect<void | string, ProviderSetupError>;
   readonly removeMethod?: (methodId: string) => Effect.Effect<void, ProviderSetupError>;
   /**
@@ -322,7 +325,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                 detail: "The provider did not advertise this sign-in method.",
               });
             yield* stopSessions.pipe(Effect.ensuring(stopOwnedSessions));
-            yield* options.authenticate(methodId, {
+            return yield* options.authenticate(methodId, {
               flowId: id,
               expiresAt: flow.expiresAt,
               ...(returnUrl ? { returnUrl } : {}),
@@ -383,14 +386,16 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                     if (closed || active !== flow) return;
                     if (options.refreshMethodsAfterAuth) yield* refreshMethods;
                     if (closed || active !== flow) return;
+                    const signedOut = Exit.isSuccess(result) && result.value === "signedOut";
                     yield* publish(flow, {
-                      phase: Exit.isSuccess(result) ? "succeeded" : "failed",
+                      ...(signedOut
+                        ? { phase: "idle", flowId: null, message: "No sign-in is saved." }
+                        : Exit.isSuccess(result)
+                          ? { phase: "succeeded", message: "Sign-in complete." }
+                          : { phase: "failed", message: failureMessage(result.cause) }),
                       interaction: null,
                       authorizationUrl: null,
                       expiresAt: null,
-                      message: Exit.isSuccess(result)
-                        ? "Sign-in complete."
-                        : failureMessage(result.cause),
                     });
                     if (closed || active !== flow) return;
                     active = undefined;

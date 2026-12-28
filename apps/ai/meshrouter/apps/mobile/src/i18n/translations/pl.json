@@ -4471,10 +4471,14 @@
   "03c71348cabe53ec": "Instalacja nie powiodła się",
   "139d0f8f88f38576": "Logowanie nie powiodło się",
   "06d3ece653f15dc6": "Dokumentacja",
+  "5d6502840b693b16": "Dodaj logowanie",
   "17d92bc7d0d96b75": "Zmień konto",
   "667cfc8bcb7590ba": "Otwórz stronę logowania",
   "19c9f7874920b6af": "Odpowiedź terminala",
   "589f0207741dde84": "Wyślij odpowiedź",
+  "fca5110ec050c61c": "Naciśnij Enter",
+  "51db7704c76cd28b": "Naciśnij strzałkę w górę",
+  "19de560558d51bc7": "Naciśnij strzałkę w dół",
   "1f32e116266bab27": "Zapisz bez szyfrowania",
   "9d0b4fc88b00d724": "Nie zapisuj",
   "54696ff0d5fe1b8e": "Połącz",
@@ -8496,6 +8500,14 @@
     " nie jest zainstalowany. Możesz go zainstalować podczas logowania."
   ],
   "6f09460a39aa7994": "Te dane używają sekretu z innego środowiska. Dodaj tu dostawcę osobno.",
+  "7b08634723170a91": "Ma własne logowanie. Ustawienia, umiejętności i historia czatów są wspólne.",
+  "f2a79858eea07d70": "Ma własne logowanie. Umiejętności, polecenia, agenci i CLAUDE.md są wspólne, historia czatów nie.",
+  "06320ee34aacdf95": "Ma własne logowanie i historię czatów. Ustawienia są wspólne.",
+  "0b33780fb95282b0": "Ma własne logowanie. Ustawienia, umiejętności, prompty, rozszerzenia, motywy i zainstalowane pakiety są wspólne. Pakiety dodane z folderu lokalnego nie są.",
+  "c38c5e8dc68201c8": "Ma własne logowanie.",
+  "f566d91daa23259b": [["provider"], " przechowuje jedno logowanie na komputer. Drugie konto wymaga własnego klucza lub tokenu."],
+  "e1a96167e12d41f8": "Muse Code przechowuje jedno logowanie na komputer.",
+  "a92ff95704e03d6a": "Jedno konto na agenta.",
   "7e8b2685127adcda": [
     [
       "provider"
@@ -8553,6 +8565,7 @@
     ],
     " nie jest zainstalowany"
   ],
+  "d2b1f87b40015543": "Wspólne logowanie",
   "a4656c0da1840e7b": [
     "Używanie ",
     [
@@ -31404,6 +31417,7 @@
   "5a4824588f511bd9": "modele",
   "bdd4f321d5e8a584": "Aktualizacja ustawień nie powiodła się.",
   "d6cd96276e3373fc": "Zapisane ustawienia tego dostawcy, w tym niestandardowe polecenie, zostaną usunięte.",
+  "429e90816617ff74": "Dane logowania zostają na komputerze. Aby je usunąć, wyloguj się przed usunięciem konta.",
   "2d27e987622232bd": [
     "Usunąć dostawcę ",
     [
@@ -31505,6 +31519,7 @@
   "ff96bb4d949b8f78": "Klucz Gemini lub ekspresowy klucz Vertex AI.",
   "945b72d3ecaa2705": "Identyfikator projektu, a nie jego nazwa.",
   "179f379d4573d10f": "np. dsh",
+  "d5dad9e69417968a": "Używa tego samego logowania co inny dostawca na tym komputerze.",
   "0739a81c1e02a6b3": "Zalogowano.",
   "3a94f973b9a860e6": [
     "Włącz ",

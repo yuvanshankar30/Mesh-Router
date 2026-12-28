@@ -26,6 +26,8 @@ export interface CompiledClaudeModelSelection {
   readonly settings: Readonly<Record<string, boolean>>;
   /** The alias of a custom model named like one, which Claude Code would otherwise expand. */
   readonly pinnedAlias: string | undefined;
+  /** Default on an API account: Claude Code is told to send no level at all. */
+  readonly effortUnset?: boolean;
   readonly queryIdentity: string;
 }
 
@@ -65,9 +67,11 @@ export function compileClaudeModelSelection(
     resolveClaudeModelSlug(catalog, selection.model) === apiModelId
       ? apiModelId
       : undefined;
+  const effortUnset = catalog.chosenEffortOnly === true && effort === undefined;
   return {
     apiModelId,
     effort,
+    ...(effortUnset ? { effortUnset } : {}),
     promptEffort,
     settings,
     pinnedAlias,

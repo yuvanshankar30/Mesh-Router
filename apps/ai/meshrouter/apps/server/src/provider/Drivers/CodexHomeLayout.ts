@@ -9,6 +9,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as PlatformError from "effect/PlatformError";
 
+import { isProviderAccountFolder } from "@t3tools/provider-core/server/accountFolder";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
@@ -93,12 +94,18 @@ const BUNDLED_MARKETPLACE = "openai-bundled";
 
 const quoteCliArg = (value: string) => `"${value.replace(/["\\$`]/g, "\\$&")}"`;
 
+// An added account keeps its sign-in in its own folder; a keyring would be shared with the first.
+const FILE_CREDENTIALS_ARG = `-c ${quoteCliArg('cli_auth_credentials_store="file"')}`;
+
 export function codexHomeLaunchArgs(path: Path.Path, layout: CodexHomeLayout, launchArgs: string) {
   const homePath = layout.effectiveHomePath;
   if (layout.mode !== "authOverlay" || homePath === undefined) return launchArgs;
   const source = path.join(homePath, ".tmp", "bundled-marketplaces", BUNDLED_MARKETPLACE);
   const setting = `marketplaces.${BUNDLED_MARKETPLACE}.source=${JSON.stringify(source)}`;
-  const override = `-c ${quoteCliArg(setting)}`;
+  const override = [
+    `-c ${quoteCliArg(setting)}`,
+    ...(isProviderAccountFolder(homePath) ? [FILE_CREDENTIALS_ARG] : []),
+  ].join(" ");
   // User launch args come last so an explicit source still wins.
   return launchArgs.length > 0 ? `${override} ${launchArgs}` : override;
 }
@@ -107,9 +114,16 @@ export function withCodexSqliteHome(
   layout: CodexHomeLayout,
   environment: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
+  if (layout.mode !== "authOverlay") return environment;
+  // `T3CODE_CODEX_LAUNCH_ARGS` replaces the launch args, and with them an added account's store.
+  const replaced = environment.T3CODE_CODEX_LAUNCH_ARGS?.trim();
+  const next =
+    replaced && isProviderAccountFolder(layout.effectiveHomePath ?? "")
+      ? { ...environment, T3CODE_CODEX_LAUNCH_ARGS: `${FILE_CREDENTIALS_ARG} ${replaced}` }
+      : environment;
   // A root sqlite_home in the shared config.toml still wins over this, for every instance alike.
-  if (layout.mode !== "authOverlay" || environment.CODEX_SQLITE_HOME?.trim()) return environment;
-  return { ...environment, CODEX_SQLITE_HOME: layout.sharedHomePath };
+  if (next.CODEX_SQLITE_HOME?.trim()) return next;
+  return { ...next, CODEX_SQLITE_HOME: layout.sharedHomePath };
 }
 
 const CodexShadowHomeContext = {
