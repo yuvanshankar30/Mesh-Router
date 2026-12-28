@@ -1696,6 +1696,11 @@ export const ServerSettings = Schema.Struct({
   maxRunningHelpers: RunningHelpersLimit.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_MAX_RUNNING_HELPERS)),
   ),
+  /**
+   * A delegated task whose account is full may start on another account of the same provider that
+   * reports usage left and is not billed per use. Off asks the person instead.
+   */
+  switchTaskAccounts: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: durable workflows from the workflows folder of the T3 home. Off runs none of them. */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
@@ -2482,6 +2487,7 @@ export const ServerSettingsPatch = Schema.Struct({
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
   maxHelperDepth: Schema.optionalKey(HelperDepthLimit),
   maxRunningHelpers: Schema.optionalKey(RunningHelpersLimit),
+  switchTaskAccounts: Schema.optionalKey(Schema.Boolean),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),

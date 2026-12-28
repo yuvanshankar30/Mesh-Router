@@ -131,6 +131,9 @@
       },
       "locked": true
     },
+    "maxHelperDepth": { "value": 3, "locked": true },
+    "maxRunningHelpers": { "value": 8, "locked": true },
+    "switchTaskAccounts": { "value": false, "locked": true },
     "textGenerators": { "value": {}, "locked": true },
     "threadGroupsEnabled": { "value": false, "locked": true },
     "threadTitleInstructions": { "value": "", "locked": true },

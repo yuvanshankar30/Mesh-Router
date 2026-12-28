@@ -416,6 +416,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   ))}
                 </SettingsSection>
                 {projectSelected ? null : (
+                  <SettingsSection title={gt`Helpers`}>
+                    <SettingsSwitchRow
+                      icon="arrow.left.arrow.right"
+                      label={gt`Switch accounts for helpers`}
+                      subtitle={managedSubtitle(
+                        "switchTaskAccounts",
+                        gt`When an account is full, start a helper on another account of the same provider that has usage left. Accounts billed per use are never picked.`,
+                      )}
+                      value={uniform("switchTaskAccounts")}
+                      disabled={disabledFor("switchTaskAccounts")}
+                      onValueChange={(value) => write({ switchTaskAccounts: value })}
+                    />
+                  </SettingsSection>
+                )}
+                {projectSelected ? null : (
                   <SettingsSection>
                     <SettingsSwitchRow
                       icon="text.bubble"

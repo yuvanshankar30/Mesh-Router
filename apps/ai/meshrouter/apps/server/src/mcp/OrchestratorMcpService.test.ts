@@ -1048,19 +1048,26 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
           }),
         ),
         // The wrapper ignores run filters, so every task's commands are loaded for each.
-        turnItems: ([
-          [proven, 0],
-          [broken, 1],
-        ] as const).map(([taskId, exitCode], ordinal) =>
+        turnItems: (
+          [
+            [proven, 0],
+            [broken, 1],
+          ] as const
+        ).map(([taskId, exitCode], ordinal) =>
           makeTurnItem(childThreadId, TurnItemId.make(`item:${taskId}`), EPOCH, {
             type: "command_execution",
             runId: RunId.make(`run:${taskId}`),
             ordinal,
             input: "pnpm test",
+            cwd: "/repo",
             exitCode,
           }),
         ),
       });
+      const inRepo = {
+        ...childProjection,
+        thread: { ...childProjection.thread, worktreePath: "/repo" },
+      };
       const scope: McpInvocationScope = {
         environmentId: EnvironmentId.make("environment:mcp-proof"),
         requestNamespace: "provider-session:mcp-proof",
@@ -1091,7 +1098,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
               ThreadManagementService.ThreadManagementService.of({
                 ...real,
                 getThreadRecords: (threadId) =>
-                  Effect.succeed(threadId === parentThreadId ? parentProjection : childProjection),
+                  Effect.succeed(threadId === parentThreadId ? parentProjection : inRepo),
                 delegatedTaskResultPending: () => Effect.succeed(false),
                 dispatch: () => Effect.succeed(emptyDispatchResult),
               }),
@@ -3236,9 +3243,47 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             delegated.accountReason,
             "OpenCode 2 was named for this task. It has usage left.",
           );
-          // The caller's own account is full, so an unnamed task moves to the one with room.
+          // The caller's own account is full. Until the person allows switching, nothing starts.
+          const refused = yield* service.delegateTask(caller, { task: "Fix" }).pipe(Effect.flip);
+          assert.include(refused.message, '"Use OpenCode 2"');
+          // The chat gets one notice for a task, however often the agent asks for it, and another
+          // for another task.
+          yield* service.delegateTask(caller, { task: "Fix" }).pipe(Effect.flip);
+          yield* service
+            .delegateTask(caller, { task: "Test", clientRequestId: "request-test" })
+            .pipe(Effect.flip);
+          const notices = orchestrator
+            .getThreadProjection(parentThreadId)
+            .pipe(
+              Effect.map(({ turnItems }) =>
+                turnItems.flatMap((item) =>
+                  item.type === "system_notice" && item.accountOffer !== undefined ? [item] : [],
+                ),
+              ),
+            );
+          const offers = yield* notices;
+          assert.deepEqual(
+            offers.map(({ accountOffer }) => [accountOffer!.task, accountOffer!.others]),
+            [
+              ["Fix", [{ instanceId: alternate, name: "OpenCode 2" }]],
+              ["Test", [{ instanceId: alternate, name: "OpenCode 2" }]],
+            ],
+          );
+          assert.equal(offers[1]!.accountOffer!.requestId, "request-test");
+          // Linked computers read this text, so no account is named in it.
+          for (const offer of offers) assert.notInclude(offer.message, "OpenCode");
+          const settings = yield* ServerSettings.ServerSettingsService;
+          yield* settings.updateSettings({ switchTaskAccounts: true });
           const moved = yield* service.delegateTask(caller, { task: "Fix" });
           assert.equal(moved.providerInstanceId, alternate);
+          // The task started, so its choice is closed; the other one is still open.
+          assert.deepEqual(
+            (yield* notices).map(({ accountOffer }) => [accountOffer!.task, accountOffer!.started]),
+            [
+              ["Fix", true],
+              ["Test", undefined],
+            ],
+          );
           assert.equal(moved.model, model);
           assert.equal(
             moved.accountReason,
@@ -3266,58 +3311,60 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       }),
   );
 
-  it.effect("starts nothing when no account has room or Ultracode is asked of another provider", () =>
-    Effect.gen(function* () {
-      const codex = ProviderDriverKind.make("codex");
-      const full = {
-        checkedAt: "2026-09-13T00:00:00.000Z",
-        windows: [{ id: "weekly", kind: "weekly" as const, label: "Weekly", usedPercent: 100 }],
-      };
-      const account = (id: string, usageLimits?: ServerProvider["usageLimits"]) => ({
-        ...providerSnapshot({
-          instanceId: ProviderInstanceId.make(id),
-          driver: codex,
-          model: "gpt-5.4",
-        }),
-        usageLimits,
-      });
-      yield* Effect.gen(function* () {
-        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        const ask = yield* service.delegateTask(scope, { task: "Review" }).pipe(Effect.flip);
-        assert.equal(ask.code, "provider_unavailable");
-        assert.include(ask.message, "Nothing was started");
-        assert.include(ask.message, "codex-unknown) has unknown usage");
-        const ultracode = yield* service
-          .delegateTask(scope, {
-            task: "Review",
-            target: {
-              providerInstanceId: codexInstanceId,
-              options: [{ id: "effort", value: "ultracode" }],
-            },
-          })
-          .pipe(Effect.flip);
-        assert.equal(ultracode.code, "invalid_request");
-        assert.include(ultracode.message, "Ultracode runs only on Claude accounts");
-      }).pipe(
-        Effect.provide(
-          layerOrchestratorMcp({
-            providers: [account(codexInstanceId, full), account("codex-unknown")],
-            adapterInstanceIds: [codexInstanceId, ProviderInstanceId.make("codex-unknown")],
-            wrapThreads: (real) =>
-              ThreadManagementService.ThreadManagementService.of({
-                ...real,
-                hasReceipt: () => Effect.succeed(false),
-                getThreadRecords: () =>
-                  Effect.succeed(
-                    parentProjection([], { instanceId: codexInstanceId, model: "gpt-5.4" }),
-                  ),
-                isProviderInstanceEnabledForProject: () => Effect.succeed(true),
-                dispatch: () => Effect.die("nothing may be dispatched"),
-              }),
+  it.effect(
+    "starts nothing when no account has room or Ultracode is asked of another provider",
+    () =>
+      Effect.gen(function* () {
+        const codex = ProviderDriverKind.make("codex");
+        const full = {
+          checkedAt: "2026-09-13T00:00:00.000Z",
+          windows: [{ id: "weekly", kind: "weekly" as const, label: "Weekly", usedPercent: 100 }],
+        };
+        const account = (id: string, usageLimits?: ServerProvider["usageLimits"]) => ({
+          ...providerSnapshot({
+            instanceId: ProviderInstanceId.make(id),
+            driver: codex,
+            model: "gpt-5.4",
           }),
-        ),
-      );
-    }),
+          usageLimits,
+        });
+        yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          const ask = yield* service.delegateTask(scope, { task: "Review" }).pipe(Effect.flip);
+          assert.equal(ask.code, "provider_unavailable");
+          assert.include(ask.message, "Nothing was started");
+          assert.include(ask.message, "codex-unknown) has unknown usage");
+          const ultracode = yield* service
+            .delegateTask(scope, {
+              task: "Review",
+              target: {
+                providerInstanceId: codexInstanceId,
+                options: [{ id: "effort", value: "ultracode" }],
+              },
+            })
+            .pipe(Effect.flip);
+          assert.equal(ultracode.code, "invalid_request");
+          assert.include(ultracode.message, "Ultracode runs only on Claude accounts");
+        }).pipe(
+          Effect.provide(
+            layerOrchestratorMcp({
+              providers: [account(codexInstanceId, full), account("codex-unknown")],
+              adapterInstanceIds: [codexInstanceId, ProviderInstanceId.make("codex-unknown")],
+              wrapThreads: (real) =>
+                ThreadManagementService.ThreadManagementService.of({
+                  ...real,
+                  hasReceipt: () => Effect.succeed(false),
+                  getThreadRecords: () =>
+                    Effect.succeed(
+                      parentProjection([], { instanceId: codexInstanceId, model: "gpt-5.4" }),
+                    ),
+                  isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+                  dispatch: () => Effect.die("nothing may be dispatched"),
+                }),
+            }),
+          ),
+        );
+      }),
   );
 
   it.effect("driver-only delegation skips an instance the project turned off", () =>
@@ -4715,6 +4762,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           },
           {
             name: "old Ultracode effort level",
+            claude: true,
             target: { model: "ultracode-model", options: { effort: "ultracode" } },
             expected: {
               instanceId: codexInstanceId,
@@ -4871,7 +4919,15 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             Effect.provide(
               layerOrchestratorMcp({
                 settings: "settings" in testCase ? testCase.settings : {},
-                providers,
+                // Ultracode is offered only by Claude accounts.
+                providers:
+                  "claude" in testCase
+                    ? providers.map((provider) =>
+                        provider.instanceId === codexInstanceId
+                          ? { ...provider, driver: ProviderDriverKind.make("claudeAgent") }
+                          : provider,
+                      )
+                    : providers,
                 adapterInstanceIds: [codexInstanceId, peerId, antigravityId],
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({

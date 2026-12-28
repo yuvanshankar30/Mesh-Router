@@ -1,5 +1,6 @@
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 
+import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
 import {
   CommandId,
   MessageId,
@@ -15,6 +16,7 @@ import {
   sideChatContextThreadId,
   idleCompactionOf,
   isOrchestrationV2WorkActive,
+  type OrchestrationV2AccountOffer,
   latestProviderTurnForAttempt,
   liveQuestionRequestIds,
   type OrchestrationV2ForceStopThreadResult,
@@ -133,6 +135,7 @@ import * as Struct from "effect/Struct";
 import * as ServerConfig from "../config.ts";
 import { sessionTypeProblem } from "../sessionTypes.ts";
 import * as ContextHandoffService from "../orchestration-v2/ContextHandoffService.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -166,8 +169,10 @@ import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingEr
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { closeAccountOffers, writeAccountOfferNotice } from "./accountOfferNotice.ts";
 import {
   callerThread,
   clientModeCeiling,
@@ -179,6 +184,7 @@ import {
 import * as SpawnGroup from "./spawnGroup.ts";
 import {
   chooseTaskAccount,
+  costsExtra,
   offeredOptionDescriptors,
   offersUltracode,
   picksUltracode,
@@ -958,9 +964,7 @@ function taskProofRuns(
   if (resultRun === undefined) return [];
   const ownRuns =
     followupRuns ??
-    childRuns.filter(
-      (run) => run.delegatedTaskId === undefined || run.delegatedTaskId === task.id,
-    );
+    childRuns.filter((run) => run.delegatedTaskId === undefined || run.delegatedTaskId === task.id);
   return ownRuns.filter(
     (run) =>
       run.status !== "rolled_back" && (run.id === resultRun.id || !runRanAfter(run, resultRun)),
@@ -1849,6 +1853,8 @@ const make = Effect.gen(function* () {
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const eventSink = yield* EventSink.EventSinkV2;
+  const ids = yield* IdAllocator.IdAllocatorV2;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
 
   const requireProject = (projectId: ProjectId) =>
@@ -2270,6 +2276,10 @@ const make = Effect.gen(function* () {
     readonly skipAgentModeRefusal?: boolean;
     /** Weigh usage across the provider's accounts and record why one was chosen. */
     readonly chooseAccount?: boolean;
+    /** Told the accounts to offer the person when the task is refused for a full one. */
+    readonly onAccountOffer?: (
+      offer: Pick<OrchestrationV2AccountOffer, "full" | "others"> | undefined,
+    ) => void;
   }): Effect.fn.Return<ResolvedTarget, OrchestratorMcpFailure> {
     const requestedInstanceId = input.target?.providerInstanceId;
     const requestedDriver = input.target?.driverKind;
@@ -2360,14 +2370,20 @@ const make = Effect.gen(function* () {
             advertisedModel(candidate, model) !== undefined ||
             antigravitySuffixedModel(candidate, model) !== undefined,
         );
+        const { switchTaskAccounts } = yield* serverSettings.getSettings.pipe(
+          Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+        );
         const choice = chooseTaskAccount({
           named: requestedInstanceId,
           own,
+          fallback: startProvider.instanceId,
+          maySwitch: switchTaskAccounts,
           // With no account offering the model, the check below names the ones that exist.
           accounts: offering.length > 0 ? offering : [startProvider],
           model,
           now: yield* Clock.currentTimeMillis,
         });
+        input.onAccountOffer?.("ask" in choice ? choice.offer : undefined);
         if ("ask" in choice) return yield* failure("provider_unavailable", choice.ask);
         accountReason = choice.reason;
         if (instanceId === own) {
@@ -2533,24 +2549,24 @@ const make = Effect.gen(function* () {
   const loadTaskEvidence = Effect.fn("OrchestratorMcpService.loadTaskEvidence")(function* (
     task: OrchestrationV2Subagent,
     runs: ReadonlyArray<OrchestrationV2Run>,
+    laterRuns: ReadonlyArray<OrchestrationV2Run>,
   ) {
     if (task.childThreadId === null || runs.length === 0) {
-      return { runs, turnItems: [], checkpoints: [], checkpointScopes: [] };
+      return { runs, laterRuns, turnItems: [], checkpoints: [], checkpointScopes: [] };
     }
-    const { checkpoints, checkpointScopes } = yield* threadManagement
-      .getThreadRecords(task.childThreadId, ["checkpoints", "checkpointScopes"])
-      .pipe(Effect.mapError(threadManagementFailure));
+    const { checkpoints, checkpointScopes } = yield* threadManagement.getThreadRecords(
+      task.childThreadId,
+      ["checkpoints", "checkpointScopes"],
+    );
     const { turnItems } =
       task.checks === undefined || task.checks.length === 0
         ? { turnItems: [] }
-        : yield* threadManagement
-            .getThreadRecords(task.childThreadId, ["turnItems"], {
-              turnItemRunIds: runs.map((run) => run.id),
-              turnItemTypes: TASK_EVIDENCE_TURN_ITEM_TYPES,
-            })
-            .pipe(Effect.mapError(threadManagementFailure));
-    return { runs, turnItems, checkpoints, checkpointScopes };
-  });
+        : yield* threadManagement.getThreadRecords(task.childThreadId, ["turnItems"], {
+            turnItemRunIds: [...runs, ...laterRuns].map((run) => run.id),
+            turnItemTypes: TASK_EVIDENCE_TURN_ITEM_TYPES,
+          });
+    return { runs, laterRuns, turnItems, checkpoints, checkpointScopes };
+  }, Effect.mapError(threadManagementFailure));
 
   const readTask = Effect.fn("OrchestratorMcpService.readTask")(function* (
     scope: McpThreadInvocationScope,
@@ -2712,10 +2728,25 @@ const make = Effect.gen(function* () {
       ? taskVerification({
           status,
           checks: task.checks ?? [],
-          evidence: yield* loadTaskEvidence(
-            task,
-            taskProofRuns(childControls.runs, task, executionRun, followupRuns),
-          ),
+          evidence: {
+            ...(yield* loadTaskEvidence(
+              task,
+              taskProofRuns(childControls.runs, task, executionRun, followupRuns),
+              executionRun === undefined
+                ? []
+                : childControls.runs.filter(
+                    (run) => run.status !== "rolled_back" && runRanAfter(run, executionRun),
+                  ),
+            )),
+            folder:
+              childControls.thread.worktreePath ??
+              (task.checks === undefined || task.checks.length === 0
+                ? null
+                : yield* requireProject(childControls.thread.projectId).pipe(
+                    Effect.map(({ workspaceRoot }) => workspaceRoot),
+                    Effect.orElseSucceed(() => null),
+                  )),
+          },
         })
       : undefined;
     const result = {
@@ -3649,6 +3680,7 @@ const make = Effect.gen(function* () {
       const searchTerms = foldSearchText(input.search ?? "")
         .split(/\s+/)
         .filter(Boolean);
+      const now = yield* Clock.currentTimeMillis;
       return {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
@@ -3689,6 +3721,7 @@ const make = Effect.gen(function* () {
             driverKind: provider.driver,
             displayName: provider.displayName ?? null,
             usage: capabilityUsage(provider.usageLimits),
+            costsExtra: costsExtra(provider, undefined, now),
             models: listed.map((model) => {
               const options = offeredOptionDescriptors(
                 provider,
@@ -3775,15 +3808,42 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      let accountOffer: Pick<OrchestrationV2AccountOffer, "full" | "others"> | undefined;
+      // Names this task in its offer: the caller's own id, or one made from the task's text.
+      const taskDigest = canonicalJsonDigest(input.task);
+      const offerRequestId = input.clientRequestId ?? taskDigest;
       const target = yield* resolveTargetRechecking({
         parent,
         target: input.target,
         providers,
+        onAccountOffer: (offer) => {
+          accountOffer = offer;
+        },
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
         chooseAccount: !isRetryOfAcceptedDelegation,
-      });
+      }).pipe(
+        // The person's one-tap choice; the agent is told the same in the failure.
+        Effect.tapError(() =>
+          accountOffer === undefined
+            ? Effect.void
+            : writeAccountOfferNotice({
+                eventSink,
+                ids,
+                run: parentRun,
+                offer: {
+                  ...accountOffer,
+                  requestId: offerRequestId,
+                  task: (firstLineTitle(input.title) ?? input.task).slice(0, 80).trim(),
+                },
+              }).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("Unable to show the account offer", { cause }),
+                ),
+              ),
+        ),
+      );
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
         input.runtimeMode,
@@ -3894,6 +3954,7 @@ const make = Effect.gen(function* () {
               parentRunId: parentRun.id,
               parentNodeId,
               task: taskPrompt(input),
+              ...(input.checks === undefined ? {} : { checks: input.checks }),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
               ...(target.accountReason === undefined
@@ -3947,6 +4008,24 @@ const make = Effect.gen(function* () {
               runId: childRunEvent.event.payload.id,
             });
           }
+          // A task refused earlier for a full account has started, so its choice is closed.
+          yield* threadManagement
+            .getThreadRecords(scope.thread.threadId, ["turnItems"], {
+              turnItemTypes: ["system_notice"],
+            })
+            .pipe(
+              Effect.flatMap(({ turnItems }) =>
+                closeAccountOffers({
+                  eventSink,
+                  ids,
+                  items: turnItems,
+                  requestIds: [offerRequestId, taskDigest],
+                }),
+              ),
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Unable to close the account offer", { cause }),
+              ),
+            );
           return yield* input.mode === "wait"
             ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
             : restore(readTask(scope, taskId, false, true));
@@ -5107,4 +5186,6 @@ export const layer: Layer.Layer<
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
   | RemoteDelegation.RemoteDelegation
+  | EventSink.EventSinkV2
+  | IdAllocator.IdAllocatorV2
 > = Layer.effect(OrchestratorMcpService, make);

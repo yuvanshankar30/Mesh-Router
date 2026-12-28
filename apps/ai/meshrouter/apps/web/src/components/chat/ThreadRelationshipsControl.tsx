@@ -657,6 +657,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           providerInstanceId: subagent.providerInstanceId,
           origin: subagent.origin,
           modelSelection: subagent.modelSelection,
+          accountReason: subagent.accountReason,
         },
       ],
     ),

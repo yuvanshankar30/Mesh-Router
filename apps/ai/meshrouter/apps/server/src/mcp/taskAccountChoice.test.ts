@@ -2,7 +2,11 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { chooseTaskAccount, offeredOptionDescriptors } from "./taskAccountChoice.ts";
+import {
+  chooseLinkedAccount,
+  chooseTaskAccount,
+  offeredOptionDescriptors,
+} from "./taskAccountChoice.ts";
 
 const now = Date.parse("2026-09-13T00:00:00.000Z");
 const checkedAt = "2026-09-13T00:00:00.000Z";
@@ -14,6 +18,21 @@ const used = (usedPercent: number, id = "five_hour"): Limits => ({
   checkedAt,
   windows: [{ id, kind: "session", label: "Session", usedPercent, resetsAt }],
 });
+
+/** A full window the provider keeps serving for money. */
+const overage: Limits = {
+  checkedAt,
+  windows: [
+    {
+      id: "five_hour",
+      kind: "session",
+      label: "Session",
+      usedPercent: 100,
+      resetsAt,
+      overageAllowed: true,
+    },
+  ],
+};
 
 function account(id: string, usageLimits?: Limits): ServerProvider {
   return {
@@ -33,14 +52,24 @@ function account(id: string, usageLimits?: Limits): ServerProvider {
   };
 }
 
-const choose = (accounts: ReadonlyArray<ServerProvider>, named?: string, own = "own") =>
+const choose = (
+  accounts: ReadonlyArray<ServerProvider>,
+  { named, maySwitch = true }: { named?: string | undefined; maySwitch?: boolean } = {},
+) =>
   chooseTaskAccount({
     named: named === undefined ? undefined : ProviderInstanceId.make(named),
-    own: ProviderInstanceId.make(own),
+    own: ProviderInstanceId.make("own"),
+    fallback: accounts[0]!.instanceId,
+    maySwitch,
     accounts,
     model,
     now,
   });
+
+const billedPerUse = (id: string, usageLimits?: Limits): ServerProvider => ({
+  ...account(id, usageLimits),
+  apiProvider: { id: "openrouter", name: "OpenRouter" },
+});
 
 describe("chooseTaskAccount", () => {
   it.each([
@@ -85,27 +114,95 @@ describe("chooseTaskAccount", () => {
     {
       name: "reads a failed usage check as unknown, not as room",
       accounts: [
+        account("own", used(100)),
         account("stale", { ...used(0)!, unavailable: { reason: "probeFailed" } }),
         account("room", used(80)),
       ],
       picked: "room",
-      reason: "ROOM has usage left.",
+      reason: `This chat's account, OWN, is full until ${resetsAt}. ROOM has usage left.`,
     },
     {
-      name: "runs another provider's only account although its usage is unknown",
-      accounts: [account("only")],
-      picked: "only",
-      reason: "ONLY is the only account that can run this. It has unknown usage.",
+      name: "takes the first account of another provider although its usage is unknown",
+      accounts: [account("first"), account("second", used(0))],
+      picked: "first",
+      reason: "FIRST was picked for this provider. It has unknown usage.",
+    },
+    {
+      name: "passes over an account billed per use",
+      accounts: [account("own", used(100)), billedPerUse("api", used(0)), account("b", used(1))],
+      picked: "b",
+      reason: `This chat's account, OWN, is full until ${resetsAt}. B has usage left.`,
+    },
+    {
+      name: "passes over an account signed in with an API key",
+      accounts: [
+        account("own", used(100)),
+        { ...account("key", used(0)), auth: { status: "authenticated" as const, type: "apiKey" } },
+        account("b", used(1)),
+      ],
+      picked: "b",
+      reason: `This chat's account, OWN, is full until ${resetsAt}. B has usage left.`,
+    },
+    {
+      name: "does not count paid overage as room",
+      accounts: [account("own", used(100)), account("over", overage), account("b", used(1))],
+      picked: "b",
+      reason: `This chat's account, OWN, is full until ${resetsAt}. B has usage left.`,
+    },
+    {
+      name: "does not take an API account because only the provider was named",
+      accounts: [billedPerUse("api", used(0)), account("b")],
+      picked: "b",
+      reason: "B was picked for this provider. It has unknown usage.",
     },
   ])("$name", ({ accounts, named, picked, reason }) => {
-    expect(choose(accounts, named)).toEqual({ instanceId: picked, reason });
+    expect(choose(accounts, { named })).toEqual({ instanceId: picked, reason });
+  });
+
+  it("asks when every account of the named provider costs extra", () => {
+    const choice = choose([billedPerUse("api", used(0)), account("over", overage)]);
+    expect(choice).toHaveProperty("ask");
+  });
+
+  it("picks a linked computer's account only when it says it costs nothing extra", () => {
+    const linked = (id: string, costs?: boolean) => ({
+      providerInstanceId: ProviderInstanceId.make(id),
+      costsExtra: costs,
+    });
+    const preferred = ProviderInstanceId.make("same");
+    expect(chooseLinkedAccount([linked("same", true), linked("plan", false)], preferred)).toBe(
+      "plan",
+    );
+    expect(chooseLinkedAccount([linked("plan", false), linked("same", false)], preferred)).toBe(
+      "same",
+    );
+    expect(chooseLinkedAccount([linked("same"), linked("api", true)], preferred)).toBeUndefined();
+  });
+
+  it("asks, naming the account with room, while switching is off", () => {
+    const choice = choose([account("own", used(100)), account("work", used(5))], {
+      maySwitch: false,
+    });
+    expect(choice).toEqual({
+      ask: expect.stringContaining('"Use WORK"'),
+      offer: {
+        full: { instanceId: "own", name: "OWN" },
+        others: [{ instanceId: "work", name: "WORK" }],
+      },
+    });
   });
 
   it.each([
-    { name: "every account is full", accounts: [account("own", used(100)), account("b", used(100))] },
+    {
+      name: "every account is full",
+      accounts: [account("own", used(100)), account("b", used(100))],
+    },
     { name: "the rest have unknown usage", accounts: [account("own", used(100)), account("b")] },
     { name: "the only account is full", accounts: [account("b", used(100))] },
-    { name: "several accounts all have unknown usage", accounts: [account("a"), account("b")] },
+    {
+      name: "only an account billed per use has room",
+      accounts: [account("own", used(100)), billedPerUse("api", used(0))],
+    },
   ])("asks when $name", ({ accounts }) => {
     const choice = choose(accounts);
     expect(choice).toHaveProperty("ask");

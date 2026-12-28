@@ -1,13 +1,15 @@
+import type { OrchestrationV2AccountOffer } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import { billsPerUse } from "@t3tools/shared/apiProviders";
 import { exhaustedUsageWindow, planUsageWindows } from "@t3tools/shared/usageLimits";
 
 export type TaskAccountChoice =
   /** `reason` is stored with the task and shown to the person. */
   | { readonly instanceId: ProviderInstanceId; readonly reason: string }
   /** No account can be picked without the person; says why and what they can choose. */
-  | { readonly ask: string };
+  | { readonly ask: string; readonly offer?: Pick<OrchestrationV2AccountOffer, "full" | "others"> };
 
 function accountUsage(account: ServerProvider, model: string | undefined, now: number) {
   const limits = account.usageLimits;
@@ -16,6 +18,23 @@ function accountUsage(account: ServerProvider, model: string | undefined, now: n
   if (full !== undefined) {
     const until = full.resetsAt === undefined ? "" : ` until ${full.resetsAt}`;
     return { state: "full", text: `is full${until}` } as const;
+  }
+  // A full window the provider still serves is paid overage.
+  if (
+    limits !== undefined &&
+    exhaustedUsageWindow(
+      {
+        ...account,
+        usageLimits: {
+          ...limits,
+          windows: limits.windows.map(({ overageAllowed: _, ...window }) => window),
+        },
+      },
+      now,
+      model ?? null,
+    ) !== undefined
+  ) {
+    return { state: "extra", text: "is past its plan, so more use is billed" } as const;
   }
   const reported =
     limits !== undefined &&
@@ -28,15 +47,45 @@ function accountUsage(account: ServerProvider, model: string | undefined, now: n
 }
 
 /**
- * Picks the account for a delegated task: the named one, else the chat's own unless it is full,
- * else one of the same provider that reports room, else the person decides. Unknown usage is not
- * room: such an account runs only as the chat's own or as the only one, never as a replacement.
+ * True when more work on the account costs money beyond a plan. Such an account is never picked
+ * for the person.
+ */
+export const costsExtra = (account: ServerProvider, model: string | undefined, now: number) =>
+  billsPerUse(account) || accountUsage(account, model, now).state === "extra";
+
+/** The accounts of one driver on a linked computer, as its capabilities report them. */
+export interface LinkedAccount {
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly costsExtra?: boolean | undefined;
+}
+
+/**
+ * The account a task runs on over there when the caller named none: the preferred one, else the
+ * first that says it costs nothing extra. An older computer says neither, so the caller names one.
+ */
+export const chooseLinkedAccount = (
+  candidates: ReadonlyArray<LinkedAccount>,
+  preferred: ProviderInstanceId,
+): ProviderInstanceId | undefined => {
+  const free = candidates.filter((candidate) => candidate.costsExtra === false);
+  return (free.find(({ providerInstanceId }) => providerInstanceId === preferred) ?? free[0])
+    ?.providerInstanceId;
+};
+
+/**
+ * Picks the account for a delegated task: the named one, else the one it would run on unless that
+ * is full. Another account takes over only when the person allowed it and it reports room: unknown
+ * usage is not room. One that costs extra is used only when it was named or is the chat's own.
  */
 export function chooseTaskAccount(input: {
   /** The account the caller asked for. It is never replaced, even when full. */
   readonly named: ProviderInstanceId | undefined;
   /** The account the delegating chat runs on. */
   readonly own: ProviderInstanceId;
+  /** The account the task would run on if `own` is not among `accounts`. */
+  readonly fallback: ProviderInstanceId;
+  /** The setting that lets a task move to another account by itself. */
+  readonly maySwitch: boolean;
   /** Accounts of one provider that can run the task, in the person's order. */
   readonly accounts: ReadonlyArray<ServerProvider>;
   readonly model: string | undefined;
@@ -45,6 +94,7 @@ export function chooseTaskAccount(input: {
   const accounts = input.accounts.map((account) => ({
     instanceId: account.instanceId,
     name: account.displayName ?? account.instanceId,
+    costsExtra: costsExtra(account, input.model, input.now),
     usage: accountUsage(account, input.model, input.now),
   }));
   const pick = ({ instanceId }: (typeof accounts)[number], reason: string) => ({
@@ -57,23 +107,43 @@ export function chooseTaskAccount(input: {
     return pick(named, `${named.name} was named for this task. It ${named.usage.text}.`);
   }
   const own = accounts.find(({ instanceId }) => instanceId === input.own);
-  if (own !== undefined && own.usage.state !== "full") {
-    return pick(own, `${own.name} is this chat's account. It ${own.usage.text}.`);
+  const fallback = accounts.find(({ instanceId }) => instanceId === input.fallback);
+  // With no account of the chat's own here, one that costs nothing extra stands in for it.
+  const current =
+    own ??
+    (fallback?.costsExtra === false
+      ? fallback
+      : accounts.find((account) => !account.costsExtra && account.usage.state !== "full"));
+  if (current !== undefined && current.usage.state !== "full") {
+    const role = own === undefined ? "was picked for this provider" : "is this chat's account";
+    return pick(current, `${current.name} ${role}. It ${current.usage.text}.`);
   }
-  const withRoom = accounts.find(({ usage }) => usage.state === "room");
-  if (withRoom !== undefined) {
+  const spares = accounts.filter(
+    (account) => !account.costsExtra && account.usage.state === "room",
+  );
+  const spare = spares[0];
+  if (spare !== undefined && input.maySwitch) {
     const why = own === undefined ? "" : `This chat's account, ${own.name}, ${own.usage.text}. `;
-    return pick(withRoom, `${why}${withRoom.name} ${withRoom.usage.text}.`);
+    return pick(spare, `${why}${spare.name} ${spare.usage.text}.`);
   }
-  const [only] = accounts;
-  if (accounts.length === 1 && only?.usage.state === "unknown") {
-    return pick(only, `${only.name} is the only account that can run this. It ${only.usage.text}.`);
+  if (spare !== undefined && current !== undefined) {
+    const offered = ({ instanceId, name }: (typeof accounts)[number]) => ({ instanceId, name });
+    return {
+      offer: {
+        full: offered(current),
+        others: spares.map(offered),
+      },
+      ask: `Nothing was started: ${current.name} ${current.usage.text}. ${spare.name} has usage left, but moving a task to another account by itself is turned off. Ask the user, offering "Use ${spare.name}" and "Wait" as choices if you can. If they choose the account, pass target.providerInstanceId "${spare.instanceId}".`,
+    };
   }
   const listed = accounts
-    .map(({ instanceId, name, usage }) => `${name} (${instanceId}) ${usage.text}`)
+    .map(
+      ({ instanceId, name, usage, costsExtra }) =>
+        `${name} (${instanceId}) ${usage.text}${costsExtra ? " and costs extra" : ""}`,
+    )
     .join("; ");
   return {
-    ask: `Nothing was started: no account is known to have usage left. ${listed}. Ask the user which account to use or whether to wait, then pass their choice as target.providerInstanceId.`,
+    ask: `Nothing was started: no account can be picked without the person. ${listed}. Ask the user which account to use or whether to wait, then pass their choice as target.providerInstanceId.`,
   };
 }
 

@@ -73,6 +73,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
+  ArrowLeftRightIcon,
   FoldersIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
@@ -509,6 +510,16 @@ function OpenCommandPaletteDialog(props: {
   );
   const threadGroupsOn = threadGroupMachines.every(
     ({ serverConfig }) => serverConfig?.settings.threadGroupsEnabled === true,
+  );
+  const accountSwitchMachines = environments.filter(
+    ({ environmentId, connection, serverConfig }) =>
+      connection.phase === "connected" &&
+      serverConfig !== null &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "switchTaskAccounts") &&
+      settingsWritable.has(environmentId),
+  );
+  const accountSwitchOn = accountSwitchMachines.every(
+    ({ serverConfig }) => serverConfig?.settings.switchTaskAccounts === true,
   );
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
@@ -1954,6 +1965,28 @@ function OpenCommandPaletteDialog(props: {
             updateServerSettings({
               environmentId,
               input: { patch: { threadGroupsEnabled: !threadGroupsOn } },
+            }),
+          ),
+        );
+      },
+    });
+  }
+
+  if (accountSwitchMachines.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-task-account-switching",
+      title: accountSwitchOn
+        ? gt`Stop helpers from switching accounts`
+        : gt`Let helpers switch to another account when one is full`,
+      searchTerms: ["account", "usage limit", "delegate", "subagent", gt`Switch accounts`],
+      icon: <ArrowLeftRightIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await Promise.all(
+          accountSwitchMachines.map(({ environmentId }) =>
+            updateServerSettings({
+              environmentId,
+              input: { patch: { switchTaskAccounts: !accountSwitchOn } },
             }),
           ),
         );

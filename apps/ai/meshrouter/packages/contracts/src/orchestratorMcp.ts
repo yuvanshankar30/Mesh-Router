@@ -923,6 +923,8 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
   driverKind: ProviderDriverKind,
   displayName: Schema.NullOr(Schema.String),
   usage: Schema.optional(OrchestratorMcpUsage),
+  /** More use is billed: an API account or paid overage. Never picked by itself. */
+  costsExtra: Schema.optional(Schema.Boolean),
   models: Schema.Array(
     Schema.Struct({
       id: Schema.String,

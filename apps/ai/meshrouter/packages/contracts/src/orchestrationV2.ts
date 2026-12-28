@@ -2128,6 +2128,26 @@ const OrchestrationV2McpSignIn = Schema.Struct({
   requested: Schema.optionalKey(Schema.Literal(true)),
 });
 
+const OrchestrationV2OfferedAccount = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  name: Schema.String,
+});
+
+/**
+ * A delegated task that was not started because its account is full and switching by itself is
+ * off. `others` have usage left and are not billed per use, so the person can pick one.
+ */
+export const OrchestrationV2AccountOffer = Schema.Struct({
+  full: OrchestrationV2OfferedAccount,
+  others: Schema.Array(OrchestrationV2OfferedAccount),
+  /** The refused task's own request, which the person's choice names. */
+  requestId: TrimmedNonEmptyString,
+  task: TrimmedNonEmptyString,
+  /** The task started since, so there is nothing left to pick. */
+  started: Schema.optional(Schema.Boolean),
+});
+export type OrchestrationV2AccountOffer = typeof OrchestrationV2AccountOffer.Type;
+
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
   from: ModelSelection,
@@ -2397,6 +2417,10 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       ...base,
       type: Schema.Literal("command_execution"),
       input: Schema.String,
+      /** The folder it ran in, when the provider or the chat says. */
+      cwd: Schema.optional(Schema.String),
+      /** `cwd` is the chat's work folder, not one the provider reported for this command. */
+      cwdAssumed: Schema.optional(Schema.Boolean),
       /** The provider returned a preview. Null when the saved path is unavailable. */
       savedOutputPath: Schema.optional(Schema.NullOr(Schema.String)),
       description: Schema.optional(Schema.String),
@@ -2464,6 +2488,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       message: Schema.String,
       level: Schema.optional(OrchestrationV2SystemNoticeLevel),
       mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+      /** Clients that know this show their own text and buttons; others show `message`. */
+      accountOffer: Schema.optional(OrchestrationV2AccountOffer),
     }),
     Schema.Struct({
       ...base,
@@ -4444,6 +4470,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
     /** Its run there is queued: the task is pending until `delegated_task.remote.start`. */
     queued: Schema.optional(Schema.Boolean),
+    /** Recorded after a restart, when the parent run that asked for it may have ended. */
+    recovered: Schema.optional(Schema.Boolean),
   }),
   /** The queued run there of a pending remote task started: the task runs. */
   Schema.Struct({
