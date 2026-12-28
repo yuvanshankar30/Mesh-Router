@@ -106,8 +106,28 @@ function wrangler(gate, args, input) {
   return spawnSync(program, [...first, ...args], { cwd: gate, encoding: "utf8", input });
 }
 
-const gateConfig = (gate) =>
-  readFileSync(path.join(gate, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+function gateConfig(gate) {
+  const file = path.join(gate, "wrangler.jsonc");
+  if (!existsSync(file)) {
+    throw new Error(
+      "apps/ai/gate/wrangler.jsonc is missing, so nothing was changed. Run `pnpm settings` in " +
+        "apps/ai/gate, which makes it from apps/ai/settings.json, then run renew again.",
+    );
+  }
+  return readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
+}
+
+/** The settings can give a computer's secret another name. */
+function secretName(gate) {
+  let own;
+  try {
+    const { computers } = JSON.parse(gateConfig(gate)).vars.GATE_SETTINGS;
+    own = computers.find(({ id }) => id === computer)?.tokenSecret;
+  } catch {
+    // A file made by hand has no settings in it.
+  }
+  return own ?? `T3_TOKEN_${computer.toUpperCase().replaceAll("-", "_")}`;
+}
 
 /** The public repo ships placeholders, and a token saved with those would reach no gate. */
 const hasExampleValues = (gate) => /YOUR_|\bexample\.com\b/.test(gateConfig(gate));
@@ -131,14 +151,15 @@ async function renew() {
   if (!COMPUTER_ID.test(computer ?? "")) {
     throw new Error("Give the computer's name at the gate: lower-case letters, digits and dashes.");
   }
-  const secret = `T3_TOKEN_${computer.toUpperCase().replaceAll("-", "_")}`;
   const gate = path.join(import.meta.dirname, "..", "gate");
   if (hasExampleValues(gate)) {
     throw new Error(
       "apps/ai/gate/wrangler.jsonc still holds example values (YOUR_..., example.com), so nothing " +
-        "was changed. Put your own Worker's values in it, then run renew again.",
+        "was changed. Put your own values in apps/ai/settings.json, run `pnpm settings` in apps/ai/gate, " +
+        "then run renew again.",
     );
   }
+  const secret = secretName(gate);
   // Asked for a Worker that does not exist, "secret put" makes an empty one and reports success.
   const found = wrangler(gate, ["secret", "list"]);
   if (found.status !== 0) {

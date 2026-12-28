@@ -5,12 +5,8 @@
 #   ./checks.sh web gate       only these parts
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
-<<<<<<< 4af0ab59
-#   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
-=======
 #   ./checks.sh install        the Mac install script, with stand-in tools. Needs a Mac
-#   ./checks.sh apple          watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
->>>>>>> w/p-56
+#   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
 #   ./checks.sh scripts        T3 Code's scripts. Known to fail: they import folders this repo leaves out
 #
 # Prints one PASS or FAIL line per part and exits with 1 if any part failed or could not run.
@@ -24,13 +20,8 @@ app=$root/apps/ai/meshrouter
 
 types='types-server types-web types-phone types-shared'
 translations='translations-phone translations-web'
-<<<<<<< 4af0ab59
 apple='dictation watch mac iphone'
-all="$types $translations gate shared phone web server $apple"
-=======
-apple='watch mac iphone'
 all="$types $translations gate install shared phone web server $apple"
->>>>>>> w/p-56
 
 part_app-packages() { pnpm install --frozen-lockfile; }
 
@@ -143,16 +134,12 @@ missing_for() {
       ;;
   esac
   case $1 in
-<<<<<<< 4af0ab59
-    dictation | watch | mac) return ;;
-=======
     install)
       [ "$(uname)" = Darwin ] || echo 'needs a Mac'
       command -v node >/dev/null || echo 'needs Node'
       return
       ;;
-    watch | mac) return ;;
->>>>>>> w/p-56
+    dictation | watch | mac) return ;;
     iphone) command -v pod >/dev/null || { echo 'needs CocoaPods'; return; } ;;
   esac
   echo "$tools_problem"
@@ -282,11 +269,7 @@ for part in "${parts[@]}"; do
     continue
   fi
   waiting+=("$part")
-<<<<<<< 4af0ab59
-  case $part in gate | dictation | watch | mac) ;; *) packages=needed ;; esac
-=======
-  case $part in gate | install | watch | mac) ;; *) packages=needed ;; esac
->>>>>>> w/p-56
+  case $part in gate | install | dictation | watch | mac) ;; *) packages=needed ;; esac
 done
 
 echo "Logs: $logs"
@@ -298,11 +281,7 @@ if [ -n "$packages" ]; then
     kept=()
     for part in "${waiting[@]}"; do
       case $part in
-<<<<<<< 4af0ab59
-        gate | dictation | watch | mac) kept+=("$part") ;;
-=======
-        gate | install | watch | mac) kept+=("$part") ;;
->>>>>>> w/p-56
+        gate | install | dictation | watch | mac) kept+=("$part") ;;
         *) fail "$part" 'did not run: the packages were not installed' ;;
       esac
     done

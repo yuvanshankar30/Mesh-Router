@@ -139,14 +139,9 @@ What is installed there, the scripts and the Claude sign-in: [`windows/README.md
 
 `-RemoveData` keeps `C:\meshrouter\t3\worktrees`, where T3 Code puts the worktrees it creates.
 
-<<<<<<< 4af0ab59
-The gate's bearer token for each computer is issued with T3's CLI and stored only as a Worker
-secret: see [`../gate/README.md`](../gate/README.md#secrets) and
+The gate's bearer token for each computer is issued with T3's CLI (`renew` does it) and stored only
+as a Worker secret: see [`../gate/README.md`](../gate/README.md#secrets) and
 [`docs/guides/web-app.md`](../../../docs/guides/web-app.md). Removing a task or a tunnel does not
-=======
-The gate's bearer token for each computer is issued with T3's CLI (`renew` does it) and stored only as a
-Worker secret: see [`../gate/README.md`](../gate/README.md#secrets). Removing a task or a tunnel does not
->>>>>>> w/p-56
 revoke that token.
 
 ## Update

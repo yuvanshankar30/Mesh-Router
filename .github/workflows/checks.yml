@@ -2,12 +2,6 @@ name: Checks
 
 # Pull requests can come from forks of this public repo, so this must stay `pull_request`
 # (never `pull_request_target`), read-only and without secrets.
-<<<<<<< 4af0ab59
-=======
-# ./checks.sh runs the same checks on your own computer. Change a check in both files.
-# The Watch, Mac and iPhone parts need a Mac with Xcode, and the install part needs a Mac, so only
-# ./checks.sh runs them.
->>>>>>> w/p-56
 on:
   pull_request:
   # main also fills the package cache that pull requests read. Push to run/<name> to test work

@@ -62,28 +62,9 @@ Do this once, in an administrator PowerShell. You need Git and a clone of this r
 
 ## Update
 
-<<<<<<< 4af0ab59
-MeshRouter has no published releases, so it never updates itself. Running agents stop during an update.
-
-1. In an administrator PowerShell, get the new source: `git pull` in the clone.
-2. Stop the server. The task starts again every minute unless it is disabled, and ending it leaves Node
-   running:
-
-   ```powershell
-   Stop-ScheduledTask 'MeshRouter Server'
-   Disable-ScheduledTask 'MeshRouter Server'
-   Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -eq 'C:\meshrouter\node\node.exe' | Stop-Process -Force
-   ```
-
-3. Repeat step 2 of Install.
-4. Repeat step 4 of Install. `install-service.ps1` enables the task again and starts it.
-
-If the gate serves the app, deploy it from the same source too: see [`../../gate/README.md`](../../gate/README.md#deploy).
-=======
-Use `meshrouter.ps1 update`: see [`../README.md`](../README.md#install-and-update). Running agents stop
+MeshRouter has no published releases, so it never updates itself. Use `meshrouter.ps1 update`: see [`../README.md`](../README.md#install-and-update). Running agents stop
 during an update. If the gate serves the app, deploy it from the same source too: see
 [`../../gate/README.md`](../../gate/README.md#deploy).
->>>>>>> w/p-56
 
 ## AI accounts and skills
 

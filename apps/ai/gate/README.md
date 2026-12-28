@@ -113,12 +113,8 @@ One Worker secret per computer, its T3 bearer token. There are no defaults: with
 1. On each computer, issue a session token for the gate with the T3 server's CLI:
    `t3 auth session issue --label gate --ttl <lifetime> --token-only` (the default scopes are the
    standard client ones; narrow them with `--scopes`). When it expires, issue and put a new one.
-<<<<<<< 4af0ab59
-2. From `apps/ai/gate`, run `pnpm settings` to generate the ignored configuration and list the required secret names. Paste each token when asked (never on the command line), for example:
-=======
    `apps/ai/ops` does steps 1 and 2 with one command: see `renew` in its README.
-2. From `apps/ai/gate`, paste each when asked (never on the command line):
->>>>>>> w/p-56
+2. From `apps/ai/gate`, run `pnpm settings` to generate the ignored configuration and list the required secret names. Paste each token when asked (never on the command line), for example:
    `pnpm exec wrangler secret put T3_TOKEN_PC` and `pnpm exec wrangler secret put T3_TOKEN_MAC`.
 
 The Firebase values in the settings are the public web config. Keep bearer tokens and voice keys in Worker secrets.

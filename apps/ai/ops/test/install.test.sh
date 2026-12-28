@@ -247,6 +247,11 @@ run status
 check "status shows the version and server" says "answers on port"
 check "status shows what undo gives" says "undo gives:"
 
+mv "$repo/apps/ai/gate/wrangler.jsonc" "$tmp/wrangler.jsonc"
+run renew
+check "renew stops without the gate's configuration" failed
+check "and says how to make it" says "pnpm settings"
+mv "$tmp/wrangler.jsonc" "$repo/apps/ai/gate/wrangler.jsonc"
 run renew
 check "renew stops on example values" failed
 check "and says so" says "example values"
@@ -258,6 +263,13 @@ sessions() { [ "$(grep -o sessionId "$runner/t3/sessions.json" | wc -l | tr -d '
 run renew
 check "renew works" ok
 check "renew saves the secret for this Mac" grep -qx token-1 "$fake/secrets/T3_TOKEN_MAC"
+echo '{ "name": "gate", "vars": { "GATE_SETTINGS": { "computers": [{ "id": "studio-3", "tokenSecret": "OTHER_NAME" }] } } }' \
+  >"$repo/apps/ai/gate/wrangler.jsonc"
+run renew studio-3
+check "renew uses the secret's name from the settings" grep -q token- "$fake/secrets/OTHER_NAME"
+rm "$runner/t3/sessions.json"
+echo "$own_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
+run renew
 run renew studio-2
 check "renew takes another name" grep -qx token-2 "$fake/secrets/T3_TOKEN_STUDIO_2"
 check "the old token stays until the gate uses the new one" sessions 2
