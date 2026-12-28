@@ -15,6 +15,7 @@ import type { CodexSettings } from "@t3tools/contracts/settings";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 
+import { API_ACCOUNT_MARKER_VARIABLE } from "../apiProviders/apiAccountSettings.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -318,7 +319,9 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
         (fellBack
           ? undefined
           : getModelSelectionStringOptionValue(modelSelection, "reasoningEffort")) ??
-        DEFAULT_TEXT_GENERATION_REASONING_EFFORT;
+        (effectiveEnvironment[API_ACCOUNT_MARKER_VARIABLE]
+          ? "default"
+          : DEFAULT_TEXT_GENERATION_REASONING_EFFORT);
       const serviceTier =
         resolved || fellBack ? undefined : getCodexServiceTierOptionValue(modelSelection);
       const binary = effectiveConfig.binaryPath || "codex";

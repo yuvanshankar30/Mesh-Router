@@ -260,6 +260,7 @@ describe("launching an API account", () => {
       const { environment, config, routes } = yield* launch(account());
       assert.deepStrictEqual(environment, {
         CLAUDE_CODE_USER_EMAIL: "",
+        MESHROUTER_API_ACCOUNT: "1",
         ANTHROPIC_API_KEY: "",
         OPENAI_API_KEY: "",
         T3CODE_CODEX_LAUNCH_ARGS: "",

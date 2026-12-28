@@ -2869,6 +2869,8 @@ function canApplyClaudeSelectionLive(
   return (
     live.settings.alwaysThinkingEnabled === next.settings.alwaysThinkingEnabled &&
     (next.effort !== undefined || live.effort === undefined) &&
+    // A process started with CLAUDE_CODE_EFFORT_LEVEL=unset takes no level until it restarts.
+    (!live.effortUnset || next.effort === undefined) &&
     live.pinnedAlias === next.pinnedAlias
   );
 }
@@ -3179,10 +3181,15 @@ export function makeClaudeQueryOptions(input: {
   const browserInstructions =
     input.mcpServers !== undefined && input.browserToolsAvailable === true;
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
-  const environment =
+  const chromeEnvironment =
     input.claudeInChrome === true && browserInstructions && input.environment !== undefined
       ? { ...input.environment, CLAUDE_CODE_ENABLE_CFC: "1" }
       : input.environment;
+  // Without this Claude Code sends "high" when no level was picked.
+  const environment =
+    compiledSelection.effortUnset && chromeEnvironment !== undefined
+      ? { ...chromeEnvironment, CLAUDE_CODE_EFFORT_LEVEL: "unset" }
+      : chromeEnvironment;
   const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
   const options: ClaudeAgentSdkQueryOptions = {
     model: compiledSelection.apiModelId,

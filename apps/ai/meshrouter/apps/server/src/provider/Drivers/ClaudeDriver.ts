@@ -18,6 +18,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
+import { API_ACCOUNT_MARKER_VARIABLE } from "../../apiProviders/apiAccountSettings.ts";
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -131,9 +132,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const catalogService = yield* ModelCatalog.ModelCatalog;
-    const modelCatalog = catalogService
-      .current(DRIVER_KIND)
-      .pipe(Effect.map(resolveClaudeModelCatalog));
+    const chosenEffortOnly = environment.some(
+      (variable) => variable.name === API_ACCOUNT_MARKER_VARIABLE,
+    );
+    const modelCatalog = catalogService.current(DRIVER_KIND).pipe(
+      Effect.map((current) => {
+        const catalog = resolveClaudeModelCatalog(current);
+        return chosenEffortOnly ? { ...catalog, chosenEffortOnly } : catalog;
+      }),
+    );
     const processEnv = yield* mergeClaudeProcessEnvironment(
       { ...config, enabled },
       environment,

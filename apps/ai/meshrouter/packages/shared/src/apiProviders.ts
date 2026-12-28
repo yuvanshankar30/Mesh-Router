@@ -16,7 +16,9 @@ export type ApiProviderQuirk =
   | "no-stop"
   | "thought-signature"
   | "echo-reasoning-content"
-  | "echo-reasoning-details";
+  | "echo-reasoning-details"
+  /** Takes `reasoning: {effort}` rather than `reasoning_effort`. */
+  | "reasoning-object";
 
 export interface ApiProviderDefinition {
   readonly id: string;
@@ -94,7 +96,7 @@ export const API_PROVIDERS: ReadonlyArray<ApiProviderDefinition> = [
     modelsUrl: "https://openrouter.ai/api/v1/models/user",
     keyUrl: "https://openrouter.ai/settings/keys",
     defaultModels: ["anthropic/claude-sonnet-5.6", "openai/gpt-6.3-astra", "z-ai/glm-5.4"],
-    quirks: ["echo-reasoning-details"],
+    quirks: ["echo-reasoning-details", "reasoning-object"],
   }),
   provider({
     id: "anthropic",
@@ -388,6 +390,14 @@ const byId = new Map(API_PROVIDERS.map((definition) => [definition.id, definitio
 export const getApiProvider = (id: string | undefined): ApiProviderDefinition | undefined =>
   id === undefined ? undefined : byId.get(id);
 
+/** The effort levels an account of this provider offers, lowest first. */
+export const apiEffortLevels = (providerId: string | undefined): ReadonlyArray<string> => [
+  "low",
+  "medium",
+  "high",
+  ...(providerId === "openai" ? ["xhigh"] : providerId === "anthropic" ? ["xhigh", "max"] : []),
+];
+
 /** A translated provider may cap the context below what the chosen models allow. */
 export const accountUsesSmallestContextWindow = (
   provider: Pick<ApiProviderDefinition, "id">,
@@ -479,10 +489,15 @@ export const resolveApiProviderEndpoint = (
   if (!baseUrl) return { ok: false, problem: "addressMissing" };
   const modelsUrl =
     definition.modelsUrl ?? `${baseUrl}${wire === "anthropic" ? "/v1/models" : "/models"}`;
+  // Vercel's gateway arrives as a custom address.
+  const provider =
+    URL.parse(baseUrl)?.hostname === "ai-gateway.vercel.sh"
+      ? { ...definition, quirks: [...definition.quirks, "reasoning-object" as const] }
+      : definition;
   return {
     ok: true,
     endpoint: {
-      provider: definition,
+      provider,
       harness,
       wire,
       baseUrl,

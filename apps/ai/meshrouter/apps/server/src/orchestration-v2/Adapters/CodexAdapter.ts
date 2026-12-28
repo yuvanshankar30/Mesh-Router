@@ -1,3 +1,4 @@
+import { API_ACCOUNT_MARKER_VARIABLE } from "../../apiProviders/apiAccountSettings.ts";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -3372,7 +3373,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               expectedTurnId: nativeTurnId,
               turnTrigger: "automation",
               prompt: PROMPT_SUGGESTION_INSTRUCTION,
-              effort: "low",
+              // An API account sends its provider no level nobody picked.
+              effort: adapterOptions.environment?.[API_ACCOUNT_MARKER_VARIABLE] ? "default" : "low",
             });
             yield* adapterOptions.sampleUsage
               .record({

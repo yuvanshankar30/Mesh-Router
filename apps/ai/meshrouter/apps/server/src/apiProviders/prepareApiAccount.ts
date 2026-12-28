@@ -24,7 +24,7 @@ import type * as Scope from "effect/Scope";
 
 import { CLAUDE_HOST_SESSION_VARIABLES } from "../provider/Drivers/ClaudeHome.ts";
 import type * as ApiBridge from "./ApiBridge.ts";
-import { apiAccountHomePath } from "./apiAccountSettings.ts";
+import { API_ACCOUNT_MARKER_VARIABLE, apiAccountHomePath } from "./apiAccountSettings.ts";
 import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
 export interface PreparedApiAccount {
@@ -197,6 +197,7 @@ export const makePrepareApiAccount = (services: {
       ...(harness === "claudeAgent"
         ? claudeVariables(launch)
         : { [BRIDGE_TOKEN_VARIABLE]: launch.token }),
+      [API_ACCOUNT_MARKER_VARIABLE]: "1",
       NO_PROXY: noProxy,
       no_proxy: noProxy,
     };

@@ -7,6 +7,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 
+import { apiEffortLevels } from "@t3tools/shared/apiProviders";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -20,9 +21,15 @@ import {
   anthropicToolNames,
   makeAnthropicWriter,
 } from "./anthropic.ts";
-import { type ChatRequest, correctiveRemoval, type Removed, toChatBody } from "./chatRequest.ts";
+import {
+  type ChatRequest,
+  correctiveRemoval,
+  EFFORT_REFUSAL,
+  type Removed,
+  toChatBody,
+} from "./chatRequest.ts";
 import { type ChatDelta, chunkError, makeChatCollector } from "./chatStream.ts";
-import { directAnthropicBody, directResponsesBody } from "./direct.ts";
+import { askedEffort, directAnthropicBody, directResponsesBody, withoutEffort } from "./direct.ts";
 import {
   type BridgeFailure,
   cutOff,
@@ -72,6 +79,8 @@ interface Exchange {
   readonly abort: AbortController;
   readonly format: "anthropic" | "responses";
   readonly options: ApiBridgeOptions;
+  /** Models that refused an effort level, for as long as the server runs. */
+  readonly noEffort: Set<string>;
   status: number;
 }
 
@@ -253,6 +262,18 @@ const isStream = (reply: NodeHttp.IncomingMessage) =>
 const succeeded = (reply: NodeHttp.IncomingMessage) =>
   (reply.statusCode ?? 0) >= 200 && (reply.statusCode ?? 0) < 300;
 
+const effortKey = ({ route }: Exchange, model: string) =>
+  JSON.stringify([route.instanceId, route.endpoint.baseUrl, model]);
+
+/** The picked level as this provider knows it. Codex says "default" for none. */
+const offeredEffort = (providerId: string, asked: unknown): string | undefined => {
+  const levels = apiEffortLevels(providerId);
+  if (typeof asked !== "string") return undefined;
+  if (levels.includes(asked)) return asked;
+  if (asked === "minimal") return levels[0];
+  return asked === "xhigh" || asked === "max" ? levels.at(-1) : undefined;
+};
+
 /** Claude Code or Codex to a provider that only has Chat Completions. */
 const translate = async (exchange: Exchange, body: Json, model: string) => {
   const { route, format } = exchange;
@@ -272,6 +293,10 @@ const translate = async (exchange: Exchange, body: Json, model: string) => {
     makeWriter = () =>
       makeResponsesWriter({ model, provider, name, quirks, tools: converted.tools });
   }
+
+  const refused = effortKey(exchange, model);
+  const effort = offeredEffort(provider, askedEffort(body));
+  if (effort && !exchange.noEffort.has(refused)) request = { ...request, effort };
 
   const removed = new Set<Removed>();
   let reply: NodeHttp.IncomingMessage;
@@ -295,6 +320,7 @@ const translate = async (exchange: Exchange, body: Json, model: string) => {
     if (!removal) return sendFailure(exchange, failure);
     removed.add(removal);
   }
+  if (removed.has("effort")) exchange.noEffort.add(refused);
 
   const collector = makeChatCollector(
     request.messages.flatMap((message) =>
@@ -410,21 +436,34 @@ const passThrough = async (
 ) => {
   const { response, format } = exchange;
   const key = Redacted.value(exchange.route.apiKey);
+  const refused = effortKey(exchange, String(body.model));
+  let sent = exchange.noEffort.has(refused) ? withoutEffort(body) : body;
+  let retried = false;
   let reply: NodeHttp.IncomingMessage;
-  try {
-    reply = await callProvider(
-      exchange,
-      `${exchange.route.endpoint.baseUrl}${path}`,
-      headers,
-      JSON.stringify(body),
-    );
-  } catch (error) {
-    return sendFailure(exchange, transportFailure(exchange, error));
+  for (;;) {
+    try {
+      reply = await callProvider(
+        exchange,
+        `${exchange.route.endpoint.baseUrl}${path}`,
+        headers,
+        JSON.stringify(sent),
+      );
+    } catch (error) {
+      return sendFailure(exchange, transportFailure(exchange, error));
+    }
+    if (succeeded(reply)) break;
+    const status = reply.statusCode ?? 502;
+    const { failure, detail } = await statusFailure(exchange, reply);
+    const refusesEffort =
+      !retried &&
+      (status === 400 || status === 422) &&
+      askedEffort(sent) !== undefined &&
+      EFFORT_REFUSAL.test(detail);
+    if (!refusesEffort) return sendFailure(exchange, failure);
+    retried = true;
+    sent = withoutEffort(sent);
   }
-  if (!succeeded(reply)) {
-    const { failure } = await statusFailure(exchange, reply);
-    return sendFailure(exchange, failure);
-  }
+  if (retried) exchange.noEffort.add(refused);
 
   if (!isStream(reply)) {
     const whole = await readReply(reply).catch(() => "");
@@ -539,6 +578,7 @@ export const make = Effect.fn("ApiBridge.make")(function* (
   const log = Effect.runForkWith(services);
   /** Keyed by the sha256 of the token; the token itself is not kept. */
   const routes = new Map<string, Route>();
+  const noEffort = new Set<string>();
   let active = 0;
   let port = 0;
   let server: NodeHttp.Server | undefined;
@@ -575,6 +615,7 @@ export const make = Effect.fn("ApiBridge.make")(function* (
       abort,
       format: entry.route.endpoint.harness === "codex" ? "responses" : "anthropic",
       options,
+      noEffort,
       status: 200,
     };
     active += 1;
