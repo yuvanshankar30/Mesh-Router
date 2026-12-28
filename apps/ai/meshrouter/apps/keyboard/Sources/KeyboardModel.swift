@@ -9,6 +9,8 @@ protocol KeyboardField: AnyObject {
     var id: UUID? { get }
     var before: String? { get }
     var after: String? { get }
+    /// Whether a line break is only that. Where Return says Send or Go, one might send the text.
+    var takesLines: Bool { get }
     func insert(_ text: String)
     func deleteBackward()
 }
@@ -154,8 +156,8 @@ final class KeyboardModel {
             guard count > 0 else { return nil }
             let name = String(decoding: code.prefix(count), as: UTF8.self)
             // The wait of a limit is over or unknown by then.
-            return [.noKey, .keyUnreadable, .badKey, .offline, .slow, .limit(seconds: nil), .heardNothing, .tooLong, .failed,
-                    .modelMissing, .keyboardTooSmall, .modelStopped, .languageNotOnPhone]
+            return [.noKey, .keyUnreadable, .badKey, .offline, .lost, .slow, .limit(seconds: nil), .blocked, .heardNothing, .tooLong,
+                    .failed, .modelMissing, .keyboardTooSmall, .modelStopped, .languageNotOnPhone]
                 .first { $0.code == name }
         }
         set {
@@ -414,7 +416,7 @@ final class KeyboardModel {
             } else {
                 // The person moved on: offer it, don't paste it.
                 let waiting = store.last
-                store.save(result.text)
+                store.save(result.text, heard: old.heard)
                 keepWaiting(waiting, with: result.text)
                 forgetUndo()
                 offerLast()
@@ -617,7 +619,9 @@ final class KeyboardModel {
 
     private func insert(_ text: String, heard: String) {
         guard let field else { return }
-        let fitted = TextFit.fit(text, before: field.before, after: field.after)
+        let fitted = TextFit.fit(
+            field.takesLines ? text : TextFit.oneLine(text), before: field.before, after: field.after,
+            exactly: WordList(store.settings.words).isCommand(text))
         field.insert(fitted)
         onSay?("Text inserted")
         guard let spot = spot() else { return }

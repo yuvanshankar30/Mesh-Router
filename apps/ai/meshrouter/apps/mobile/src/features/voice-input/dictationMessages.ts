@@ -16,6 +16,12 @@ export function dictationProblemMessage(problem: DictationProblem, waitSeconds?:
       return translatableMessage(msg("Groq refused your key. Replace it in the Dictation tab."));
     case "offline":
       return translatableMessage(msg("No internet. Try again."));
+    case "lost":
+      return translatableMessage(msg("The connection broke. Try another network."));
+    case "blocked":
+      return translatableMessage(
+        msg("Groq blocked this. Turn off your VPN or check your key’s permissions."),
+      );
     case "slow":
       return translatableMessage(msg("Groq took too long. Try again."));
     case "limit":

@@ -74,10 +74,15 @@ public nonisolated enum DictationProblem: Error, Equatable, Sendable {
     case noKey
     case keyUnreadable
     case badKey
+    /// The phone has no internet.
     case offline
+    /// It has, but the connection to Groq broke twice.
+    case lost
     case slow
     /// Seconds to wait, when Groq said.
     case limit(seconds: Int?)
+    /// Groq refused every speech model (403): a VPN, or a key without these models.
+    case blocked
     /// Ask "Send anyway?", then call `write` with `evenIfQuiet`.
     case heardNothing
     /// Under 0.3 seconds: a slip, so say nothing.
@@ -99,8 +104,10 @@ public nonisolated enum DictationProblem: Error, Equatable, Sendable {
         case .keyUnreadable: "keyUnreadable"
         case .badKey: "badKey"
         case .offline: "offline"
+        case .lost: "lost"
         case .slow: "slow"
         case .limit: "limit"
+        case .blocked: "blocked"
         case .heardNothing: "heardNothing"
         case .tooShort: "tooShort"
         case .tooLong: "tooLong"
@@ -177,6 +184,8 @@ public nonisolated struct SavedText: Codable, Equatable, Identifiable, Sendable 
     public var id: UUID
     public var text: String
     public var at: Date
+    /// The words before clean-up. Only in the history, and only when they differ from the text.
+    public var heard: String?
     /// Only for a last text dictated in the app: the keyboard's waiting text in front of it, or empty.
     var waited: String?
 

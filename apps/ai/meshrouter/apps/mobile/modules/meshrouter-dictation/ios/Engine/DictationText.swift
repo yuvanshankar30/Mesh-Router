@@ -14,19 +14,20 @@ public nonisolated enum TextFit {
         we we're were what when where which while who why with would yes you you're your
         """.split(separator: " ").map(String.init))
 
-    public static func fit(_ text: String, before: String?, after: String?) -> String {
+    /// `exactly` changes only the spaces around it.
+    public static func fit(_ text: String, before: String?, after: String?, exactly: Bool = false) -> String {
         var text = text
         guard !text.isEmpty else { return text }
         let before = before ?? "", after = after ?? ""
 
         let lastWritten = before.last { $0 != " " && $0 != "\t" }
-        if let lastWritten, !".?!:\n…。？！".contains(lastWritten) {
+        if !exactly, let lastWritten, !".?!:\n…。？！".contains(lastWritten) {
             let first = text.prefix { $0.isLetter || $0 == "'" || $0 == "’" }
             if commonWords.contains(first.lowercased().replacingOccurrences(of: "’", with: "'")) {
                 text = first.lowercased() + text.dropFirst(first.count)
             }
         }
-        if let next = after.first(where: { !$0.isWhitespace }), next.isLetter, next.isLowercase,
+        if !exactly, let next = after.first(where: { !$0.isWhitespace }), next.isLetter, next.isLowercase,
            text.hasSuffix("."), !text.hasSuffix("..") {
             text.removeLast()
         }
@@ -42,6 +43,26 @@ public nonisolated enum TextFit {
             text += " "
         }
         return text
+    }
+
+    /// For a field where a line break might send the text: paragraphs and numbered lines join with a space,
+    /// bullets with a comma. One line starting with "- " is no list: "- 5 degrees".
+    public static func oneLine(_ text: String) -> String {
+        func isBullet(_ line: String) -> Bool { ["- ", "* ", "• "].contains { line.hasPrefix($0) } }
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard lines.count > 1 else { return lines.first ?? "" }
+        let isList = lines.filter(isBullet).count > 1
+        var line = ""
+        var afterBullet = false
+        for var piece in lines {
+            let isBullet = isList && isBullet(piece)
+            if isBullet { piece = piece.dropFirst(2).trimmingCharacters(in: .whitespaces) }
+            guard !piece.isEmpty else { continue }
+            let ended = line.last.map { ".,;:!?…".contains($0) } ?? true
+            line += line.isEmpty ? piece : (isBullet && afterBullet && !ended ? ", " : " ") + piece
+            afterBullet = isBullet
+        }
+        return line
     }
 
     /// Chinese and Japanese writing, which puts no spaces between sentences.
@@ -71,16 +92,47 @@ public nonisolated struct WordList: Sendable {
         }
     }
 
+    /// What to spell right. A sign-off or an address on the right side is something to type, and no vocabulary.
+    private var spellings: [String] {
+        entries.filter { $0.heard == nil || (!$0.typed.contains(",") && $0.typed.split(separator: " ").count <= 4) }
+            .map(\.typed)
+    }
+
     /// The right spellings for Groq's speech model, within its 224 tokens. Null when there are none.
     public var prompt: String? {
         var seen = Set<String>()
         var prompt = ""
-        for entry in entries where seen.insert(entry.typed).inserted {
-            let longer = prompt.isEmpty ? entry.typed : prompt + ", " + entry.typed
+        for spelling in spellings where seen.insert(spelling).inserted {
+            let longer = prompt.isEmpty ? spelling : prompt + ", " + spelling
             if longer.utf8.count <= Self.longestPrompt { prompt = longer }
         }
         return prompt.isEmpty ? nil : prompt
     }
+
+    /// The right spellings for the clean-up, each once. A phone's list can be long, so only its first 2,000 bytes.
+    var terms: [String] {
+        var seen = Set<String>()
+        var size = 0
+        return spellings.filter {
+            guard seen.insert($0.lowercased()).inserted, size + $0.utf8.count <= 2_000 else { return false }
+            size += $0.utf8.count + 2
+            return true
+        }
+    }
+
+    /// What to type when the whole dictation is the left side of a "heard = right" line, exactly as the line has it.
+    /// Capitals, accents and the marks around it don't count. FreeFlow's voice macros work like this.
+    func command(_ text: String) -> String? {
+        func plain(_ text: String) -> String {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+                .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        }
+        let said = plain(text)
+        guard !said.isEmpty else { return nil }
+        return entries.first { $0.heard.map(plain) == said }?.typed
+    }
+    /// Whether `text` is what `command` gave.
+    func isCommand(_ text: String) -> Bool { entries.contains { $0.heard != nil && $0.typed == text } }
 
     /// Replaces the known mishearings.
     public func fix(_ text: String) -> String {

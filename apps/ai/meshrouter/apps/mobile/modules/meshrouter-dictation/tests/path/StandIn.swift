@@ -100,6 +100,7 @@ final class CountingField: KeyboardField {
     var inserts = 0
     var before: String? { text }
     var after: String? { "" }
+    let takesLines = true
     func insert(_ new: String) {
         text += new
         inserts += 1

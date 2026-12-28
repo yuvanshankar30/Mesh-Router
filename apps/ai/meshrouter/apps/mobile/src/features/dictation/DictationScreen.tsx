@@ -978,7 +978,7 @@ function DictationPage({
         footer={
           onPhone
             ? gt`One per line. On this iPhone, only lines with “heard = right” work.`
-            : gt`One per line. Use “heard = right” for a word it keeps getting wrong.`
+            : gt`One per line. Use “heard = right” for a word it keeps getting wrong. Say only the left side, and the right side is typed exactly.`
         }
       >
         <View>
@@ -1028,6 +1028,15 @@ function DictationPage({
                 key={item.id}
                 actions={[
                   { id: "copy", title: gt`Copy`, image: "doc.on.doc" },
+                  ...(item.heard === undefined
+                    ? []
+                    : [
+                        {
+                          id: "copyHeard",
+                          title: gt`Copy original words`,
+                          image: "text.bubble" as const,
+                        },
+                      ]),
                   {
                     id: "delete",
                     title: gt`Delete`,
@@ -1036,8 +1045,9 @@ function DictationPage({
                   },
                 ]}
                 onPressAction={({ nativeEvent }) => {
-                  if (nativeEvent.event === "copy") {
-                    void Clipboard.setStringAsync(item.text).catch(() => {});
+                  if (nativeEvent.event === "copy" || nativeEvent.event === "copyHeard") {
+                    const text = nativeEvent.event === "copy" ? item.text : item.heard;
+                    void Clipboard.setStringAsync(text ?? item.text).catch(() => {});
                     return;
                   }
                   void meshrouterDictation.deleteHistory(item.id).then(() => {

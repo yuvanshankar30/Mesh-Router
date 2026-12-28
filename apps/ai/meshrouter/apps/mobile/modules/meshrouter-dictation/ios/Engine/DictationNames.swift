@@ -45,6 +45,8 @@ public nonisolated enum DictationNames {
     public static let phoneModelFolder = "parakeet-ultra-95eaa59a"
     /// Written into that folder last, once every file is there and checked.
     public static let phoneModelMark = "complete"
+    /// Before a model's name: until when Groq's limit on it lasts.
+    static let cooldownKey = "dictation.cooldown."
 
     /// Darwin notification the store posts after a change, so the open app sees what the keyboard did.
     public static var changedNotification: String { appID + ".dictation.changed" }

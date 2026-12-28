@@ -38,10 +38,11 @@ To check on a phone:
 
 ## Copied work
 
-For `third-party-licenses.config.json` and the licence notices. All MIT.
+The app lists each of these from `third-party-licenses.config.json`. All MIT.
 
 | Project                                                                         | Copyright                    | What came from it                                                     |
 | ------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| [FreeFlow](https://github.com/zachlatta/freeflow)                               | (c) 2026 Zach Latta          | The clean-up prompt, stock phrases and limit memory (shared engine)   |
 | [FreePhoneWisprFlow](https://github.com/anikethmalipeddi/FreePhoneWisprFlow)    | (c) 2026 Aniketh Malipeddi   | The web recorder and its page                                         |
 | [parakeet-keyboard](https://github.com/tgrozier25/parakeet-keyboard)            | (c) 2026 Timothy Grozier     | Recording through a web view                                          |
 | [ios-keyboard-dictation](https://github.com/stephancill/ios-keyboard-dictation) | (c) 2026 Stephan Cilliers    | Turning off an abandoned microphone                                   |

@@ -64,8 +64,12 @@ export type DictationProblem =
   | "keyUnreadable"
   | "badKey"
   | "offline"
+  /** There is internet, but the connection to Groq broke twice. */
+  | "lost"
   | "slow"
   | "limit"
+  /** Groq answered 403 for every speech model. */
+  | "blocked"
   | "heardNothing"
   | "tooShort"
   | "tooLong"
@@ -97,6 +101,8 @@ export type DictationOutcome =
 export interface SavedDictation {
   readonly id: string;
   readonly text: string;
+  /** The words before clean-up. Left out when they are the same as the text. */
+  readonly heard?: string | undefined;
   /** Milliseconds since 1970. */
   readonly at: number;
 }

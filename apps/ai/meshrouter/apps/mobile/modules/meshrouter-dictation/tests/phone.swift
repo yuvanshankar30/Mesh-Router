@@ -98,6 +98,40 @@ func phoneSpeech() async {
         check(result?.plainBecause == .cleanupFailed && Groq.sent.isEmpty, "a locked key still gives the words")
     }
 
+    // After the words are there, all is as with Groq: saved commands, the answer check, the second model, limits, history.
+    do {
+        let (store, engine, model) = makePhone()
+        var settings = store.settings
+        settings.words = ["my sign off = Best regards, Sam"]
+        settings.keepsHistory = true
+        store.settings = settings
+        model.set { $0.words = "My sign off." }
+        Groq.answers { _ in .reply(500, "") }
+        let command = record(store)
+        let typed = try? await engine.write(command)
+        check(typed?.text == "Best regards, Sam" && typed?.plainBecause == nil, "a saved command: \(String(describing: typed))")
+        check(Groq.sent.isEmpty, "and nothing sent for it")
+
+        model.set { $0.words = "can we move the meeting to noon" }
+        let (first, second) = (DictationCleanup.models[0], DictationCleanup.models[1])
+        Groq.answers { $0.model == first ? .reply(429, "", ["retry-after": "60"]) : chat("Can we move the meeting to noon?") }
+        let limited = record(store)
+        check((try? await engine.write(limited))?.text == "Can we move the meeting to noon?", "the second model")
+        check(Groq.sent.map(\.model) == [first, second] && store.isCoolingDown(first), "asked after the first: \(Groq.sent.map(\.model))")
+        check(store.history.first?.heard == "can we move the meeting to noon", "original words in the history")
+        check(Groq.sent.allSatisfy { !$0.text.contains("English") }, "a guessed language is not told")
+        Groq.answers { _ in chat("Can we move the meeting to noon?") }
+        let next = record(store)
+        _ = try? await engine.write(next)
+        check(Groq.sent.map(\.model) == [second], "the limit is remembered")
+
+        Groq.answers { _ in chat("Sure, here is a poem about the sea and the sky.") }
+        let answered = record(store)
+        let result = try? await engine.write(answered)
+        check(result?.text == "can we move the meeting to noon" && result?.plainBecause == .cleanupFailed, "an answer is no clean-up: \(String(describing: result))")
+        check(Groq.sent.allSatisfy(\.isChat), "no speech request")
+    }
+
     // Never Groq in its place.
     func refuses(_ expected: DictationProblem, _ made: (DictationStore, DictationEngine, FakeModel)) async {
         Groq.answers { $0.isChat ? chat("x") : speech("x") }

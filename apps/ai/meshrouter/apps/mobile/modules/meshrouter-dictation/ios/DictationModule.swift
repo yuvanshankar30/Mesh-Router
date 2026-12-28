@@ -74,7 +74,9 @@ public final class DictationModule: Module, @unchecked Sendable {
 
     AsyncFunction("getHistory") { () -> [[String: Any]] in
       DictationStore.shared.history.map {
-        ["id": $0.id.uuidString, "text": $0.text, "at": Self.milliseconds($0.at)]
+        var line: [String: Any] = ["id": $0.id.uuidString, "text": $0.text, "at": Self.milliseconds($0.at)]
+        line["heard"] = $0.heard
+        return line
       }
     }
     AsyncFunction("deleteHistory") { (id: String) in

@@ -27,6 +27,8 @@ extension KeyboardMessage {
     static let longest: [(KeyboardMessage, [String])] = [
         (.problem(.limit(seconds: 5_400)), ["Discard", "Send anyway"]),
         (.problem(.keyUnreadable), ["Discard", "Retry"]),
+        (.problem(.lost), ["Discard", "Retry"]),
+        (.problem(.blocked), ["Discard", "Retry"]),
         (.microphone(.noSound), ["Insert last", "Try again"]),
         (.microphone(.lockdownMode), ["Insert last"]),
         (.needsFullAccess, []),
@@ -62,10 +64,13 @@ extension KeyboardMessage {
         case .badKey: "Groq refused your key. Replace it in MeshRouter > Dictation."
         case .keyUnreadable: "Your Groq key can’t be read yet. Unlock your iPhone, then try again."
         case .offline: "No internet. Your recording is kept."
+        case .lost: "The connection broke. Try another network. Your recording is kept."
         case .slow: "Groq took too long. Your recording is kept."
         case .limit(let seconds?):
             "Groq’s limit is reached. Try again in \(DictationProblem.wait(seconds)). Your recording is kept."
         case .limit(nil): "Groq’s limit is reached. Try again later. Your recording is kept."
+        // Shorter than the app's words, to stay within two lines.
+        case .blocked: "Groq blocked this. Turn off your VPN or check your key. Your recording is kept."
         case .heardNothing: "Didn’t hear anything."
         // Never shown: a slip says nothing.
         case .tooShort: ""

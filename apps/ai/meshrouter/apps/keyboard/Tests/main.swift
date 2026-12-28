@@ -116,6 +116,7 @@ final class FakeField: KeyboardField {
     var stale: String?
     var before: String? { stale ?? text }
     var after: String? { tail }
+    var takesLines = true
     func insert(_ new: String) { text += new }
     func deleteBackward() { if !text.isEmpty { text.removeLast() } }
 }
@@ -280,6 +281,42 @@ do {
     check(rig.state.canUndo && !rig.state.canUsePlainWords, "still undoable")
     rig.model.handle(.undo)
     check(rig.field.text == "Note: " && !rig.state.canUndo, "undo removes only what was inserted")
+}
+
+// Lines, and a field where Return may send.
+do {
+    let list = "Buy:\n- Milk\n- Eggs"
+    for (takesLines, text) in [(true, "Note: Buy:\n- Milk\n- Eggs"), (false, "Note: Buy: Milk, Eggs")] {
+        let rig = Rig()
+        rig.field.text = "Note: "
+        rig.field.takesLines = takesLines
+        rig.writer.text = list
+        await rig.dictate()
+        check(rig.field.text == text, "lines \(takesLines): \(rig.field.text)")
+        rig.model.handle(.undo)
+        check(rig.field.text == "Note: ", "undo removes exactly that: \(rig.field.text)")
+        rig.store.save(list)
+        rig.model.disappear(rig.field)
+        rig.model.appear()
+        rig.model.handle(.insertLast)
+        check(rig.field.text == text, "Insert last too: \(rig.field.text)")
+    }
+}
+
+// A saved command keeps its capital, its last period and its dash.
+do {
+    for saved in ["The Example Street 5.", "- 5"] {
+        let rig = Rig()
+        var settings = rig.store.settings
+        settings.words = ["my line = " + saved]
+        rig.store.settings = settings
+        rig.field.text = "I live in"
+        rig.field.tail = " now"
+        rig.field.takesLines = false
+        rig.writer.text = saved
+        await rig.dictate()
+        check(rig.field.text == "I live in " + saved, "typed exactly: \(rig.field.text)")
+    }
 }
 
 // Undo goes as soon as anything else happens.
@@ -571,7 +608,7 @@ do {
 }
 
 // A failure the person was told of is not sent again by opening the keyboard.
-for problem in [DictationProblem.limit(seconds: 600), .heardNothing, .badKey] {
+for problem in [DictationProblem.limit(seconds: 600), .heardNothing, .badKey, .lost, .blocked] {
     let rig = Rig()
     rig.writer.problem = problem
     await rig.dictate()

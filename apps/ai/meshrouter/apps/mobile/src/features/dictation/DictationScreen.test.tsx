@@ -18,6 +18,7 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     dictation: null as unknown as MeshRouterDictation,
     session: null as unknown as VoiceInputSession,
+    copy: vi.fn(async (_text: string) => true),
     selectTab: vi.fn(),
     alert: vi.fn(),
     confirm: vi.fn(),
@@ -55,7 +56,7 @@ vi.mock("expo-keep-awake", () => ({
   activateKeepAwakeAsync: async () => {},
   deactivateKeepAwake: async () => {},
 }));
-vi.mock("expo-clipboard", () => ({ setStringAsync: async () => {} }));
+vi.mock("expo-clipboard", () => ({ setStringAsync: mocks.copy }));
 vi.mock("../../lib/appState", () => ({ subscribeAppActive: () => () => {} }));
 vi.mock("../../lib/rootNavigation", () => ({
   rootNavigationRef: {
@@ -160,7 +161,22 @@ vi.mock("../../components/ui/ListInputRow", () => ({
 vi.mock("../../components/ui/ListRowLayout", () => ({
   ListRowLayout: ({ label }: { label: string }) => <div>{label}</div>,
 }));
-vi.mock("../../components/ui/Menu", () => ({ Menu: Children }));
+vi.mock("../../components/ui/Menu", () => ({
+  Menu: (props: {
+    actions: ReadonlyArray<{ id: string; title: string }>;
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children?: ReactNode;
+  }) => (
+    <div>
+      {props.children}
+      {props.actions.map(({ id, title }) => (
+        <button key={id} onClick={() => props.onPressAction({ nativeEvent: { event: id } })}>
+          {title}
+        </button>
+      ))}
+    </div>
+  ),
+}));
 vi.mock("../../components/ui/RowPressable", () => ({ RowPressable: Children }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: Children }));
@@ -386,6 +402,28 @@ describe("Dictation tab", () => {
     await draw();
     await press("Save history");
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies the original words only of a text that has others", async () => {
+    mocks.dictation = createFakeMeshRouterDictation(
+      {
+        getHistory: async () => [
+          { id: "1", text: "Send it.", heard: "send it", at: 2 },
+          { id: "2", text: "Same.", at: 1 },
+        ],
+      },
+      {
+        key: "saved",
+        settings: { tone: "formal", ownInstructions: "", words: [], keepsHistory: true },
+      },
+    );
+    await draw();
+    const titles = [...element.querySelectorAll("button")].map((entry) => entry.textContent);
+    expect(titles.filter((title) => title === "Copy")).toHaveLength(2);
+    expect(titles.filter((title) => title === "Copy original words")).toHaveLength(1);
+    await press("Copy original words");
+    await press("Copy");
+    expect(mocks.copy.mock.calls).toEqual([["send it"], ["Send it."]]);
   });
 
   it("says what Remove key does to the Watch's copy before it asks", async () => {

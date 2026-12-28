@@ -1,3 +1,5 @@
+import * as NodeFS from "node:fs";
+
 import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -79,10 +81,18 @@ it("says how long to wait at Groq's limit", async () => {
   });
 });
 
-it("names a missing connection in the Watch's words", async () => {
-  const run = await start(async () => ({ ok: false, problem: "offline" }));
-  // `DictationProblem.watchMessage` in apps/watch/Sources/Dictation.swift.
-  await expect(run.transcribe()).rejects.toMatchObject({ message: "No internet. Try again." });
+it.each([
+  ["offline", "No internet. Try again."],
+  ["lost", "The connection broke. Try another network."],
+  ["blocked", "Groq blocked this. Turn off your VPN or check your key’s permissions."],
+] as const)("says %s in the Watch's words", async (problem, message) => {
+  const watch = NodeFS.readFileSync(
+    new URL("../../../../watch/Sources/Dictation.swift", import.meta.url),
+    "utf8",
+  );
+  expect(watch).toContain(`"${message}"`);
+  const run = await start(async () => ({ ok: false, problem }));
+  await expect(run.transcribe()).rejects.toMatchObject({ message });
 });
 
 it("cancels the engine's job and keeps no outcome", async () => {

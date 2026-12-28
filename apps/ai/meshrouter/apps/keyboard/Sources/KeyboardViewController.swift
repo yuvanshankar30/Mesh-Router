@@ -172,6 +172,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
     var id: UUID? { documentID(of: textDocumentProxy) }
     var before: String? { textDocumentProxy.documentContextBeforeInput }
     var after: String? { textDocumentProxy.documentContextAfterInput }
+    var takesLines: Bool { (textDocumentProxy.returnKeyType ?? .default) == .default }
     func insert(_ text: String) { textDocumentProxy.insertText(text) }
     func deleteBackward() { textDocumentProxy.deleteBackward() }
 }

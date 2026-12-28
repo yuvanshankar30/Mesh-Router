@@ -91,11 +91,13 @@ public nonisolated final class DictationStore: Sendable {
     /// Saves without asking Groq. A person's new key goes through `DictationEngine.saveKey`.
     public func saveKey(_ key: String) throws {
         try vault.save(key)
+        clearCooldowns()
         changed()
     }
     /// Also deletes the kept recording.
     public func removeKey() throws {
         try vault.remove()
+        clearCooldowns()
         discardKept()
         changed()
     }
@@ -117,6 +119,25 @@ public nonisolated final class DictationStore: Sendable {
             preferences.set(try? JSONEncoder().encode(new), forKey: DictationNames.settingsKey)
             if turnedOff { clearHistory() }
             changed()
+        }
+    }
+
+    // MARK: Limits
+
+    /// Whether Groq's limit on this model still lasts. Kept here because the keyboard's process ends often.
+    /// Only the model's name and a time are saved.
+    func isCoolingDown(_ model: String, now: Date = Date()) -> Bool {
+        guard let until = preferences.object(forKey: DictationNames.cooldownKey + model) as? Date else { return false }
+        // Further off than any limit: the clock was changed.
+        return until > now && until.timeIntervalSince(now) <= DictationCooldown.longest
+    }
+    func coolDown(_ model: String, seconds: TimeInterval, now: Date = Date()) {
+        preferences.set(now.addingTimeInterval(seconds), forKey: DictationNames.cooldownKey + model)
+    }
+    /// Another key has limits of its own.
+    private func clearCooldowns() {
+        for model in DictationEngine.speechModels + DictationCleanup.models {
+            preferences.removeObject(forKey: DictationNames.cooldownKey + model)
         }
     }
 
@@ -162,35 +183,37 @@ public nonisolated final class DictationStore: Sendable {
     }
 
     /// Makes a finished text the last one, and adds it to the history when that is on.
-    public func save(_ text: String) {
-        locked { _ = keep(text) }
+    public func save(_ text: String, heard: String? = nil) {
+        locked { _ = keep(text, heard: heard) }
         changed()
     }
 
     /// Saves a text the app has put in its own field. It takes the place of the app's text before it, but the
     /// keyboard's text that still waits stays, in front.
-    public func saveFromApp(_ text: String) {
-        locked { _ = keep(text, after: last.map { $0.waited ?? $0.text } ?? "") }
+    public func saveFromApp(_ text: String, heard: String? = nil) {
+        locked { _ = keep(text, heard: heard, after: last.map { $0.waited ?? $0.text } ?? "") }
         changed()
     }
 
     /// Saves the text of the kept recording that began at `startedAt`, then deletes that recording. When the
     /// other process finished or discarded it meanwhile, nothing is saved. A newer recording stays.
-    func finishKept(_ text: String, startedAt: Date?) {
+    func finishKept(_ text: String, heard: String?, startedAt: Date?) {
         locked {
             let now = kept?.startedAt
             if startedAt != nil, now == nil { return }
-            if keep(text), now == startedAt { deleteKept() }
+            if keep(text, heard: heard), now == startedAt { deleteKept() }
         }
         changed()
     }
 
     /// False when the text could not be written, so the recording must stay. Call inside `locked`.
-    private func keep(_ text: String, after waited: String? = nil) -> Bool {
+    private func keep(_ text: String, heard: String?, after waited: String? = nil) -> Bool {
         var saved = SavedText(text: text, at: Date())
         if settings.keepsHistory {
             let before = read([SavedText].self, DictationNames.historyFile) ?? []
-            write(Array(([saved] + before).prefix(Self.longestHistory)), DictationNames.historyFile)
+            var line = saved
+            line.heard = heard == text ? nil : heard
+            write(Array(([line] + before).prefix(Self.longestHistory)), DictationNames.historyFile)
         }
         if let waited {
             saved.waited = waited

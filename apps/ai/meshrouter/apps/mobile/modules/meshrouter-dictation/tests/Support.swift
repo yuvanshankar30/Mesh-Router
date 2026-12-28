@@ -152,6 +152,20 @@ nonisolated func groq(_ heard: String, _ cleaned: String, language: String = "En
     Groq.answers { $0.isChat ? chat(cleaned) : speech(heard, language: language) }
 }
 
+extension DictationCleanup {
+    /// The answer to use, or null.
+    nonisolated static func accept(
+        _ answer: String, heard: String, tone: Tone, language: String? = nil, words: [String] = []
+    ) -> String? {
+        var settings = DictationSettings()
+        settings.tone = tone
+        settings.words = words
+        let verdict = judge(answer, heard: heard, settings: settings, language: language, named: language)
+        if case .good(let text) = verdict { return text }
+        return nil
+    }
+}
+
 // MARK: Store
 
 nonisolated final class MemoryVault: KeyVault, Sendable {

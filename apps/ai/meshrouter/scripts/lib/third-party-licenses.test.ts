@@ -138,4 +138,23 @@ describe("third-party license generation", () => {
       }),
     ).rejects.toThrow("does not include a license or notice file");
   });
+
+  it("names every project whose code the dictation keyboard uses", async () => {
+    const manifest = await generateThirdPartyLicenseManifest({
+      configFile: NodePath.resolve(import.meta.dirname, "../../third-party-licenses.config.json"),
+      packageManifests: [],
+      bundleName: "mobile",
+    });
+    const readme = await NodeFSP.readFile(
+      NodePath.resolve(import.meta.dirname, "../../apps/keyboard/README.md"),
+      "utf8",
+    );
+    const projects = [...readme.matchAll(/^\| \[[^\]]+\]\(([^)]+)\) *\| \(c\) (.+?) *\|/gmu)];
+    expect(projects).toHaveLength(6);
+    for (const [, url, holder] of projects) {
+      const entry = manifest.entries.find(({ sourceUrl }) => sourceUrl === url);
+      expect(entry?.noticeText).toContain(`Copyright (c) ${holder}`);
+      expect(entry?.noticeText).toContain("Permission is hereby granted, free of charge");
+    }
+  });
 });

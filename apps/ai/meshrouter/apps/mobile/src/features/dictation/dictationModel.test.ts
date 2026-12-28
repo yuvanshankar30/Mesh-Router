@@ -1,3 +1,6 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createFakeMeshRouterDictation } from "../../native/meshrouterDictation.fake";
@@ -29,6 +32,21 @@ describe("dictationModel", () => {
     expect(TONE_OPTIONS[0]?.value).toBe("formal");
     expect(DEFAULT_DICTATION_SETTINGS.tone).toBe("formal");
     expect(DEFAULT_DICTATION_SETTINGS.keepsHistory).toBe(false);
+  });
+
+  it("offers the 29 languages the engine can name, each once", () => {
+    const codes = DICTATION_LANGUAGES.map(({ code }) => code);
+    const engine = NodeFS.readFileSync(
+      NodePath.resolve(
+        import.meta.dirname,
+        "../../../modules/meshrouter-dictation/ios/Engine/DictationLanguage.swift",
+      ),
+      "utf8",
+    );
+    const named = [...engine.matchAll(/"([a-z]{2})": "[A-Z]/gu)].map((match) => match[1]);
+    expect(codes).toHaveLength(29);
+    expect(new Set(DICTATION_LANGUAGES.map(({ label }) => label)).size).toBe(29);
+    expect(codes.toSorted()).toEqual(named.toSorted());
   });
 
   it("ticks the checklist and keeps unreadable distinct from missing key", () => {
@@ -179,7 +197,19 @@ describe("dictationModel", () => {
     expect(dictationLanguages(true).map(({ code }) => code)).toEqual(
       expect.arrayContaining(["en", "es", "fr", "de", "pt", "it", "nl", "sv", "pl", "ru"]),
     );
-    expect(dictationLanguages(true)).toHaveLength(10);
+    const engine = NodeFS.readFileSync(
+      NodePath.resolve(
+        import.meta.dirname,
+        "../../../modules/meshrouter-dictation/ios/Engine/PhoneSpeech.swift",
+      ),
+      "utf8",
+    );
+    const list = /languages: Set<String> = \[([^\]]+)\]/u.exec(engine)?.[1] ?? "";
+    const known = new Set([...list.matchAll(/"([a-z]{2})"/gu)].map((match) => match[1]));
+    expect(known.size).toBe(25);
+    expect(dictationLanguages(true)).toEqual(
+      DICTATION_LANGUAGES.filter(({ code }) => known.has(code)),
+    );
     expect(dictationLanguages(false)).toBe(DICTATION_LANGUAGES);
 
     const saveSettings = vi.fn(async () => {});
