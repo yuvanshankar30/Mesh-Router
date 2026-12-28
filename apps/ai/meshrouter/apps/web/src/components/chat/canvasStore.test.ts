@@ -1,5 +1,6 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
+import { selectThreadPanelOpen } from "../../rightPanelStore";
 import {
   createChatCanvasStore,
   resolveCardLaneAnchor,
@@ -25,6 +26,19 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
 });
 
 describe("chat canvas model", () => {
+  it("opens a new chat with the details panel beside it, at full height, in a 1440 px window", () => {
+    const open = selectThreadPanelOpen({}, threadRef, "inline");
+    expect(open).toBe(true);
+    // The window less the 256 px chat list and the 52 px header.
+    const model = resolveChatCanvasModel({
+      measurements: measurements(1184, 848),
+      threadRef,
+      preview: null,
+      detailsCardInlineOpen: open,
+    });
+    expect(model.detailsCardPlacement).toMatchObject({ x: 876, y: 0, width: 308, height: 848 });
+  });
+
   it("shows the details card inline only where the canvas fits it beside the chat", () => {
     const resolve = (width: number, narrowestWidth = width) =>
       resolveChatCanvasModel({

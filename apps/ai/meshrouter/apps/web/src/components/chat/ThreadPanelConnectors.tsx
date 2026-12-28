@@ -27,7 +27,7 @@ export function ThreadPanelConnectors({
   providerInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
+  readonly threadId: ThreadId | undefined;
   readonly projectId: ProjectId;
   readonly providerInstanceId: ProviderInstanceId | null;
 }) {
@@ -36,7 +36,10 @@ export function ThreadPanelConnectors({
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const providers = useEnvironmentProvidersIgnoringCheckedAt().get(environmentId) ?? [];
   const tools = useEnvironmentQuery(
-    serverEnvironment.toolsList({ environmentId, input: { threadId } }),
+    serverEnvironment.toolsList({
+      environmentId,
+      input: threadId === undefined ? { projectId } : { threadId },
+    }),
     m,
   ).data;
   const shared = useEnvironmentQuery(

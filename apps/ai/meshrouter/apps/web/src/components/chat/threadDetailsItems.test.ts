@@ -67,6 +67,7 @@ describe("thread details items", () => {
       "folders",
       "workspace",
       "branch",
+      "instructions",
       "model",
       "permissions",
       "openIn",

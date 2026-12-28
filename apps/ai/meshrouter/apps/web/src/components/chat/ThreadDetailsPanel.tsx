@@ -24,6 +24,7 @@ import { ThreadPanelBackgroundTasks } from "./ThreadPanelBackgroundTasks";
 import { ThreadPanelConnectors } from "./ThreadPanelConnectors";
 import {
   ThreadPanelFolders,
+  ThreadPanelInstructions,
   ThreadPanelModelRow,
   type ThreadPanelModel,
 } from "./ThreadPanelEnvironmentRows";
@@ -287,16 +288,20 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             { name: project?.title ?? pathName(props.gitCwd), path: props.gitCwd },
             ...otherFolders.filter((folder) => folder.path !== props.gitCwd),
           ]}
-          onOpen={
-            props.draftId
-              ? undefined
-              : () => useRightPanelStore.getState().open(activeThreadRef, "files")
-          }
+          onOpen={() => useRightPanelStore.getState().open(activeThreadRef, "files")}
         />
       ) : null,
     branch: show.branch ? (
       <BranchToolbar layout="panel" panelSection="branch" {...branchToolbarProps} />
     ) : null,
+    instructions:
+      visible.instructions && props.gitCwd !== null ? (
+        <ThreadPanelInstructions
+          environmentId={props.environmentId}
+          cwd={props.gitCwd}
+          onOpen={(path) => useRightPanelStore.getState().openFile(activeThreadRef, path)}
+        />
+      ) : null,
     model:
       visible.model && props.model ? (
         <ThreadPanelModelRow model={props.model} onOpenPicker={props.onOpenModelPicker} />
@@ -310,16 +315,16 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           displayMode="panel"
         />
       ) : null,
-    connectors:
-      !props.draftId && visible.connectors ? (
-        <ThreadPanelConnectors
-          key={chatKey}
-          environmentId={props.environmentId}
-          threadId={props.threadId}
-          projectId={props.projectId}
-          providerInstanceId={props.usage.providerInstanceId}
-        />
-      ) : null,
+    connectors: visible.connectors ? (
+      <ThreadPanelConnectors
+        key={chatKey}
+        environmentId={props.environmentId}
+        // The server does not know an unsent chat yet, so it lists what a new one would get.
+        threadId={props.draftId ? undefined : props.threadId}
+        projectId={props.projectId}
+        providerInstanceId={props.usage.providerInstanceId}
+      />
+    ) : null,
     outputs:
       !props.draftId && visible.outputs ? (
         <ThreadPanelOutputs key={chatKey} threadRef={activeThreadRef} onOpen={props.onOpenOutput} />
