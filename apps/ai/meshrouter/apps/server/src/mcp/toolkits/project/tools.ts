@@ -247,7 +247,7 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
       }),
     ),
     jobTokenBudget: Schema.optional(JobTokenBudget).annotate({
-      description: "Optional token limit for a new job's lead thread.",
+      description: "Token limit for the new job.",
     }),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
