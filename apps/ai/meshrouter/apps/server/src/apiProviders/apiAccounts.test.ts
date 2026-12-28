@@ -19,6 +19,7 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
@@ -342,6 +343,55 @@ describe("launching an API account", () => {
       assert.notInclude(json([environment, config]), KEY);
       assert.strictEqual(config.setupMode, "existing");
     }),
+  );
+
+  it.effect("gives Pi a private folder of its own, with no key in any file", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prepare = yield* makePrepare([]);
+      const windows = (yield* HostProcess.Platform) === "win32";
+      const run = Effect.fn(function* (instance: ProviderInstanceConfig) {
+        const prepared = yield* prepare({
+          instanceId: ID,
+          entry: instance,
+          environment: instance.environment as ResolvedProviderInstanceEnvironment,
+          config: instance.config,
+        });
+        const environment = Object.fromEntries(
+          prepared.environment.map((variable) => [variable.name, variable.value]),
+        );
+        const folder = environment.PI_CODING_AGENT_DIR!;
+        const files = yield* Effect.forEach(["models.json", "settings.json"], (name) =>
+          Effect.gen(function* () {
+            const file = path.join(folder, name);
+            const { mode } = yield* fileSystem.stat(file);
+            if (!windows) assert.strictEqual(mode & 0o777, 0o600, name);
+            const text = yield* fileSystem.readFileString(file);
+            assert.notInclude(text, KEY, name);
+            assert.notInclude(text, TOKEN, name);
+            return text;
+          }),
+        );
+        return { environment, config: prepared.config, models: files[0]!, settings: files[1]! };
+      });
+
+      const first = yield* run(account({}, "pi"));
+      assert.strictEqual(first.environment.MESHROUTER_BRIDGE_TOKEN, TOKEN);
+      assert.strictEqual(first.environment.PI_OFFLINE, "1");
+      assert.strictEqual(first.environment.OPENAI_API_KEY, "");
+      assert.notInclude(json([first.environment, first.config]), KEY);
+      assert.include(first.models, "z-ai/glm-5.4");
+      assert.include(first.settings, '"defaultProjectTrust":"never"');
+
+      const edited = account(
+        { config: { customModels: [{ slug: "other", name: "Other" }] } },
+        "pi",
+      );
+      const second = yield* run(edited);
+      assert.include(second.models, '"other"');
+      assert.notInclude(second.models, "z-ai/glm-5.4");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("names the account in its messages and bridge routes", () =>
