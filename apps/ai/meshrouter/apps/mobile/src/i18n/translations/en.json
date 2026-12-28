@@ -1105,6 +1105,7 @@
   "05c448e34ad034e3": "Could not delete pending task",
   "70989c70aca57392": "Unsent",
   "52bae2226f9ab016": "Delete",
+  "90473620c7581424": ["· ", ["tokens"], " tokens in context"],
   "f2c2d92538d121a6": "Failed",
   "a71dbfe78544267d": [
     "Delete ",
@@ -1237,6 +1238,9 @@
       }
     ]
   ],
+  "eaa6ba65160459ac": [["count"], " reported tokens"],
+  "94b808c0b14848a8": "Stop whole job",
+  "f1466ebe5b270983": "The lead's computer is not connected.",
   "90a9287acbfc9f3c": "Stop all",
   "7925d13dd1086b70": "Pinned",
   "1afc6188772d29dd": "Could not snooze thread",
@@ -5759,6 +5763,7 @@
   "37cf0f199f9afac1": "Stop watching",
   "492fdf6ddd46a1dc": "This chat's reply and its commands stop.",
   "d3905cc5c1c5d8a8": "Every running agent in this job stops, and so do this chat's reply and its commands.",
+  "970ac29d814e0e68": "Stop the whole job?",
   "7d81dfc4935197f7": "Watch for changes",
   "4b45e056cfaefaf6": "Dismiss from thread",
   "3891abbe6d922b98": "Unlink from thread",
@@ -6084,8 +6089,13 @@
   "efb476970bebe324": "Interrupted",
   "9e54267112d61252": "Other",
   "4c363d865e9f082e": "Choose a project",
+  "a7ccdfe841f91b5d": "The job changed. Try again.",
+  "96f401cf9f2c163b": "Could not stop the job",
   "21321d5c2a1cb491": "Could not stop everything",
   "4038b3c98742416f": "Could not stop every agent",
+  "28c7ae29469953d5": "This computer runs an older version, so some helpers may still run. Stop them one by one.",
+  "4f9a8420f75d5d34": "Some agents could not be reached to stop.",
+  "45bb49ee6a364def": "The lead and its helpers will be asked to stop.",
   "5c87ab7bc5685d1a": "Every running agent in this job stops. This chat's own reply keeps going.",
   "8e7c311a711326cd": "Stop all agents?",
   "9df59ba7337377cc": [
@@ -22746,6 +22756,8 @@
   ],
   "ad759f5617a56aad": "Its thread is not available yet",
   "2a61b633ec5035a5": "No agents yet",
+  "6f22ce4148c0a759": "Open now",
+  "24098416847949b6": "Tokens unknown",
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
@@ -25284,6 +25296,7 @@
       }
     ]
   ],
+  "22bd58185b10a01c": ["Lead · ", ["title"]],
   "bbf04c5214fca9bb": "Delivery",
   "cb6e80b32c4159b4": "Queue",
   "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
