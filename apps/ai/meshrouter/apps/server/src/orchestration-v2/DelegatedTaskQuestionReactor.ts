@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { reportLabel } from "@t3tools/provider-core/server/notification";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 
@@ -140,9 +139,8 @@ const make = Effect.gen(function* () {
   ) {
     let cutRunId: RunId | undefined;
     while (true) {
-      const messageId = delegatedTaskQuestionMessageId(
-        delegatedTaskQuestionKey(parentThreadId, requestId, cutRunId),
-      );
+      const key = delegatedTaskQuestionKey(parentThreadId, requestId, cutRunId);
+      const messageId = delegatedTaskQuestionMessageId(key);
       const {
         messages: [message],
       } = yield* projections.getThreadRecords(parentThreadId, ["messages"], {
@@ -158,13 +156,17 @@ const make = Effect.gen(function* () {
       if (run?.status !== "cancelled") return null;
       if (runs.some((candidate) => candidate.restartContinuationOfRunId === run.id)) {
         if (run.userMessageId === messageId) return null;
-        const itemId = IdAllocator.derive.userTurnItem({ messageId });
-        const { turnItems } = yield* projections.getThreadRecords(parentThreadId, ["turnItems"], {
-          turnItemTypes: ["notification"],
-          turnItemRunIds: [run.id],
-        });
-        // The continuation knows a steered wake only when the provider read it before the restart.
-        if (turnItems.some((item) => item.id === itemId && item.status === "completed"))
+        // The continuation knows a steered wake only if the provider took it before the restart.
+        // Its transcript row reads "completed" from the start, so ask the steer itself.
+        const effects = yield* outbox.listByCommandId(
+          CommandId.make(`server:delegated-task-question:${key}`),
+        );
+        if (
+          effects.some(
+            (effect) =>
+              effect.request.type === "provider-turn.steer" && effect.status === "succeeded",
+          )
+        )
           return null;
       }
       cutRunId = run.id;
@@ -207,10 +209,18 @@ const make = Effect.gen(function* () {
             if (lost === null) continue;
             yield* wakeParent(asked.task, request, {
               working: child.runs.length > 0,
-              ...lost,
+              ...(lost.cutRunId === undefined ? {} : { cutRunId: lost.cutRunId }),
             });
           }
-        }),
+        }).pipe(
+          // The runner forks this, so a failure here never reaches the caller.
+          Effect.catchCause((cause) =>
+            Effect.logWarning("recovering a delegated task question failed", {
+              threadId: childThreadId,
+              cause,
+            }),
+          ),
+        ),
       );
     },
     (effect, childThreadId) =>

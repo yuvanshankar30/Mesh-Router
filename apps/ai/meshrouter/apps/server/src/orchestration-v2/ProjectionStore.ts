@@ -736,6 +736,11 @@ export interface ProjectionRecordFilter {
   readonly subagentRunIds?: ReadonlyArray<RunId>;
   readonly subagentStatuses?: ReadonlyArray<OrchestrationV2Subagent["status"]>;
   readonly subagentChildThreadIds?: ReadonlyArray<ThreadId>;
+  /** The tasks whose helper is this thread on that linked computer. */
+  readonly subagentRemoteChild?: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+  };
   readonly subagentRemoteResult?: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
@@ -6626,6 +6631,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               }
               ${filter?.subagentRunIds === undefined ? sql`` : sql`AND run_id IN (SELECT value FROM json_each(${encodeIdList(filter.subagentRunIds)}))`}
               ${
+                filter?.subagentRemoteChild === undefined
+                  ? sql``
+                  : sql`
+                AND json_valid(payload_json)
+                AND json_extract(payload_json, '$.remoteChild.environmentId') = ${filter.subagentRemoteChild.environmentId}
+                AND json_extract(payload_json, '$.remoteChild.threadId') = ${filter.subagentRemoteChild.threadId}
+              `
+              }
+              ${
                 filter?.omitSettledSubagents === true
                   ? sql`AND subagent.rowid IN (${unsettledSubagentRowids(threadId)})`
                   : filter?.omitSettledSubagents !== undefined
@@ -10513,7 +10527,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ON child.thread_id = task.child_thread_id
         WHERE task.origin = 'app_owned'
           AND task.status IN ('pending', 'running', 'waiting')
-          AND child.deleted_at IS NULL`.pipe(
+          AND child.deleted_at IS NULL
+        UNION
+        -- A turn a restart cut keeps its place until its continuation has run.
+        SELECT thread_id, NULL AS remote_task_id
+        FROM orchestration_v2_effect_outbox
+        WHERE status IN ('pending', 'running') AND effect_type = 'provider-runtime.continue'`.pipe(
         Effect.map((rows) =>
           rows.map((row) => ({
             threadId: ThreadId.make(row.thread_id),

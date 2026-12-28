@@ -46,6 +46,11 @@ export const StartedByAgent = Context.Reference<ThreadId | undefined>(
   },
 );
 
+/** Set while the caller already holds the place of the helper it is starting elsewhere. */
+export const HelperPlaceHeld = Context.Reference<boolean>("t3/HelperPlaces/HelperPlaceHeld", {
+  defaultValue: () => false,
+});
+
 /** What places a thread in a job, read from its stored row or from the event that creates it. */
 export interface HelperLink {
   /** The thread here whose agent started this one, if one did. */
@@ -109,6 +114,8 @@ export interface HelperPlaces {
     id: string,
     threadId: ThreadId,
   ) => Effect.Effect<Effect.Effect<void>, OrchestratorHelperLimitError | ProjectionStoreV2Error>;
+  /** How many held places were given back unused. No event tells that a job has room again. */
+  readonly freed: () => number;
   /**
    * Commits a planned command, refusing first when it starts a helper past a limit. The check and
    * the commit share one lock, so two starts never both take the last place.
@@ -148,6 +155,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
 }): Effect.fn.Return<HelperPlaces> {
   const { projectionStore, serverSettings } = options;
   const lock = yield* Semaphore.make(1);
+  let freed = 0;
   // Helpers being started in a linked environment, whose tasks are recorded here only afterwards.
   const reserved = new Map<string, { readonly job: string; readonly calls: number }>();
 
@@ -261,6 +269,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   return {
     jobOf,
     assertRoom,
+    freed: () => freed,
     hold: Effect.fn("HelperPlaces.hold")(function* (id, threadId) {
       yield* lock.withPermit(
         Effect.gen(function* () {
@@ -274,8 +283,10 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
       return Effect.sync(() => {
         const held = reserved.get(id);
         if (held === undefined) return;
-        if (held.calls === 1) reserved.delete(id);
-        else reserved.set(id, { ...held, calls: held.calls - 1 });
+        if (held.calls === 1) {
+          reserved.delete(id);
+          freed += 1;
+        } else reserved.set(id, { ...held, calls: held.calls - 1 });
       });
     }),
     admit: Effect.fnUntraced(function* (command, events, commit) {

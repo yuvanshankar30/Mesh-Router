@@ -61,7 +61,10 @@ export interface StoryOptions extends Pick<
 > {
   readonly name?: string;
   readonly defaultModel?: ModelSelection;
-  readonly settings?: { readonly backgroundCompactionEnabled?: boolean };
+  readonly settings?: {
+    readonly backgroundCompactionEnabled?: boolean;
+    readonly maxRunningHelpers?: number;
+  };
 }
 
 export interface StoryRunner<Key extends string> {
@@ -135,9 +138,7 @@ const run = Effect.fn("Story.run")(function* (
   const recorded: Array<OrchestrationV2StoredEvent> = [];
   let recordedSignal = Deferred.makeUnsafe<void>();
   /** Everything the server keeps in memory ends with its scope; only the database outlives it. */
-  const startServer = Effect.fn("Story.startServer")(function* (
-    layerDatabase: DatabaseLayer,
-  ) {
+  const startServer = Effect.fn("Story.startServer")(function* (layerDatabase: DatabaseLayer) {
     const scope = yield* Scope.fork(yield* Effect.scope);
     const activated = yield* Deferred.make<void>();
     const runtime = yield* buildServer(layerDatabase).pipe(
@@ -220,16 +221,18 @@ const run = Effect.fn("Story.run")(function* (
     const handoff = quiescence.tracker.enqueue();
     return FiberSet.run(
       workers,
-      quiescence.tracker.busy(Effect.sync(handoff).pipe(Effect.andThen(server.worker.runOnce()))).pipe(
-        Effect.provideService(Quiescence.Quiescence, quiescence.tracker),
-        Effect.asVoid,
-        Effect.catchCause((cause) =>
-          Effect.sync(() => {
-            if (!Cause.hasInterruptsOnly(cause)) workerFailure ??= String(Cause.squash(cause));
-          }),
+      quiescence.tracker
+        .busy(Effect.sync(handoff).pipe(Effect.andThen(server.worker.runOnce())))
+        .pipe(
+          Effect.provideService(Quiescence.Quiescence, quiescence.tracker),
+          Effect.asVoid,
+          Effect.catchCause((cause) =>
+            Effect.sync(() => {
+              if (!Cause.hasInterruptsOnly(cause)) workerFailure ??= String(Cause.squash(cause));
+            }),
+          ),
+          Effect.ensuring(Effect.sync(handoff)),
         ),
-        Effect.ensuring(Effect.sync(handoff)),
-      ),
     );
   });
 
@@ -387,13 +390,13 @@ const run = Effect.fn("Story.run")(function* (
       case "Shell": {
         const threadId = resolve(step.threadId);
         touched.add(threadId);
-        const shell = yield* orchestrator
+        const shell = yield* server.orchestrator
           .getThreadShell(threadId)
           .pipe(Effect.mapError((cause) => new StepFailed({ message: cause.message })));
         if (shell === null) {
           return yield* new StepFailed({ message: `no shell for ${threadId}`, label: threadId });
         }
-        const index = yield* orchestrator
+        const index = yield* server.orchestrator
           .listActiveShellIndex()
           .pipe(Effect.mapError((cause) => new StepFailed({ message: cause.message })));
         const entry = index.find((candidate) => candidate.id === threadId);

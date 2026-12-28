@@ -10,6 +10,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
+import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
@@ -19,6 +20,8 @@ const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
   event.type === "run.created" ||
   event.type === "run.updated" ||
   event.type === "runtime-request.updated" ||
+  // A helper on a linked machine that finishes frees a place in its job.
+  event.type === "subagent.updated" ||
   event.type.startsWith("provider-session.") ||
   (event.type === "turn-item.updated" && event.payload.type === "error");
 
@@ -34,10 +37,14 @@ const makeSweep = Effect.gen(function* () {
     ),
   );
   yield* forkParked(Stream.runForEach(settings.streamChanges, () => due.invalidate));
+  let seenFreed = 0;
   return Effect.fn("UsageLimitRecoveryWorker.sweep", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
-    if (yield* due.isIdle(nowMs)) return;
+    // A helper waiting for a place is woken by one given back, which no event shows.
+    const freed = threads.helperPlaces.freed();
+    if (freed === seenFreed && (yield* due.isIdle(nowMs))) return;
+    seenFreed = freed;
     const readVersion = yield* due.version;
     const preferences = yield* settings.getSettings;
     const candidates = yield* projections.getLimitRecoveryCandidates({
@@ -54,7 +61,6 @@ const makeSweep = Effect.gen(function* () {
         preferences.snoozeLimitedThreads,
       );
       if (command === null) continue;
-      acted = true;
       yield* Effect.gen(function* () {
         if (command.type === "thread.metadata.update" && command.limitRecovery != null) {
           yield* orchestrator.autoArmLimitRecovery({
@@ -65,13 +71,20 @@ const makeSweep = Effect.gen(function* () {
         } else {
           yield* threads.dispatch(command);
         }
+        acted = true;
       }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("orchestration-v2.limit-recovery.dispatch-failed", {
+        // A helper in a full job waits for a place: the event that frees one sweeps again.
+        Effect.catchIf(
+          (error) => helperLimitFailure(error) !== undefined,
+          () => Effect.void,
+        ),
+        Effect.catchCause((cause) => {
+          acted = true;
+          return Effect.logWarning("orchestration-v2.limit-recovery.dispatch-failed", {
             threadId: thread.id,
             cause,
-          }),
-        ),
+          });
+        }),
       );
     }
     // A sweep that acted, or failed to, re-checks on the next tick.

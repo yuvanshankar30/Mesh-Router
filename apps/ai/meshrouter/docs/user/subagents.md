@@ -18,13 +18,22 @@ For how to split a job well, with a good and a bad example brief, see the [orche
 When an agent delegates a task on the same machine, the account is chosen in this order:
 
 1. The account you name. It is never replaced, even when it is full.
-2. The chat's own account, unless it is full.
-3. Another account of the same provider that reports usage left and has the same model.
-4. If there is none, nothing starts and the agent asks you.
+2. The chat's own account, unless it is full. If you ask for another provider, your first account there.
+3. If that one is full, nothing starts and the agent asks you. When another account of the same provider has usage left, the chat also shows **Use** and its name on web, desktop, and mobile. Tap it to send your choice to the agent. Older apps show a short message without the buttons; tell the agent which account to use.
 
-An account that does not report its usage counts as unknown, not as free, so a task never moves to one by itself. To keep an account out of a project, turn it off for that project.
+To let tasks move by themselves, turn on **Switch accounts for helpers** in the phone's thread settings, or run **Let helpers switch to another account when one is full** from the command palette on web and desktop. A task then moves only to an account of the same provider that reports usage left and has the same model, and never to one billed per use.
+
+An account that does not report its usage counts as unknown, not as free, so a task never moves to one by itself. To keep an account out of a project, turn it off for that project. This covers tasks delegated on the same machine, not new threads an agent launches or tasks on a linked machine. On a linked machine the agent also never picks an account that costs extra, such as an API account or one past its plan with paid use; it asks you which account to use.
 
 The reason is kept with the task: hover over it on web and desktop, or open **Agents** on mobile.
+
+## How many helpers a job can have
+
+A job is one chat and everything its agents start below it. By default helpers can nest 3 levels deep and 8 can run at once in a job. A start past either limit is refused, and the agent is told which one. What you start yourself is never refused.
+
+To change the limits, set `maxHelperDepth` (1 to 10) or `maxRunningHelpers` (1 to 100) in the server's `settings.json`.
+
+These limits count only the helpers that MeshRouter starts. A provider's own subagents, such as Claude's, are not counted. Workflow steps are not counted either. A thread an agent launches directly on a linked computer needs a free place to start, but is not counted once it is running.
 
 ## Follow and manage subagents
 

@@ -29,6 +29,32 @@ describe("Spec: Server Restart Continuation & Recovery", () => {
     },
   );
 
+  it.effect("starts no more helpers than allowed in a job that was full at a restart", () => {
+    const parent = Thread.ref("restart-full-parent");
+    const helper = Thread.ref("restart-full-helper");
+    const full = Story.make({
+      name: "restart-full-job",
+      continueThreadsAfterServerUpdate: true,
+      settings: { maxRunningHelpers: 1 },
+    });
+    return full(
+      Story.runningTurn(parent, "coordinate tasks"),
+      Story.when(Thread.delegate(parent, "first helper", { as: helper })),
+      Story.turnStarts(helper, /first helper/),
+
+      Story.restart(),
+      Story.call(Provider.startTurn, { threadId: parent }),
+      Story.succeed(Provider.startTurn),
+      Story.call(Provider.startTurn, { threadId: helper }),
+      Story.succeed(Provider.startTurn),
+
+      // The continued helper still holds the job's only place.
+      Story.when(Thread.delegate(parent, "one too many")),
+      Story.rejected("OrchestratorHelperLimitError"),
+      Story.projection(parent, (p) => assert.equal(p.subagents.length, 1)),
+    );
+  });
+
   // regression: #63041 the scheduled retry was refused because the dropped turn had ended
   it.effect(
     "starts a continuation again after its provider turn failed with a dropped prompt",
@@ -457,9 +483,7 @@ describe("Spec: Helper Recovery After A Server Restart", () => {
             helperStarting,
             leadWaits,
             Story.restart(restart),
-            continues
-              ? [Story.turnStarts(helper, /check the parser/), helperFinishes].flat()
-              : [],
+            continues ? [Story.turnStarts(helper, /check the parser/), helperFinishes].flat() : [],
             leadTurn(continues ? /PARSER_CHECKED/ : /Delegated task .*cancelled/s),
             settled(continues ? "completed" : "cancelled"),
           ),
@@ -490,11 +514,7 @@ describe("Spec: Helper Recovery After A Server Restart", () => {
         );
 
         for (const [point, before, after] of [
-          [
-            "its lead had read",
-            [leadIdle, helperAsks, leadTurn(/blocked on a question/)],
-            [],
-          ],
+          ["its lead had read", [leadIdle, helperAsks, leadTurn(/blocked on a question/)], []],
           [
             "whose wake was starting",
             [
@@ -539,7 +559,9 @@ describe("Spec: Helper Recovery After A Server Restart", () => {
               Story.runs(helper, ["cancelled"]),
               // The question outlives a second restart, and its lead is not told of it again.
               Story.restart(restart),
-              Story.when(Thread.respond(helper, "question", { answers: { answer: "the new one" } })),
+              Story.when(
+                Thread.respond(helper, "question", { answers: { answer: "the new one" } }),
+              ),
               Story.turnStarts(helper, /the new one/),
               helperFinishes,
               leadTurn(/PARSER_CHECKED/),

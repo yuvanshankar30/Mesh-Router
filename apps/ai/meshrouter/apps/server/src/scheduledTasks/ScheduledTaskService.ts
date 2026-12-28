@@ -66,6 +66,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { StartedByAgent } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -453,6 +454,9 @@ function errorMessage(error: unknown): string {
 
 function dispatchErrorMessage(cause: Cause.Cause<unknown>): string {
   const failure = Cause.squash(cause);
+  // A helper limit says what to do about it, however deep the launch wrapped it.
+  const limit = helperLimitFailure(failure);
+  if (limit !== undefined) return limit.message;
   // Direct orchestration refusals are user-facing; nested defects can contain private data.
   if (isOrchestratorDispatchError(failure) && typeof failure.cause === "string") {
     return userFacingDispatchErrorMessage(failure.cause) ?? errorMessage(failure);

@@ -42,6 +42,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -1078,4 +1079,81 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
       expect(yield* Ref.get(b.bearers)).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a job with every helper place taken starts none on a linked environment", () =>
+  Effect.gen(function* () {
+    const lead = ThreadId.make("thread:lead");
+    const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
+    const here = yield* Layer.build(
+      PeerForwarding.layer.pipe(
+        Layer.provideMerge(layerOrchestrationCore("peer-forwarding-places")),
+        Layer.provide(Layer.succeedContext(linking)),
+        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        Layer.fresh,
+      ),
+    );
+    const forwarding = Context.get(here, PeerForwarding.PeerForwarding);
+    const eventSink = Context.get(here, EventSink.EventSinkV2);
+    // The lead and as many helpers as one job may run, all working.
+    const threads = [lead, ...Array.from({ length: 8 }, (_, i) => ThreadId.make(`thread:h${i}`))];
+    yield* eventSink.write({
+      events: threads.flatMap((id, index): ReadonlyArray<OrchestrationV2DomainEvent> => {
+        const thread = idleThreadProjection(
+          liveThreadShell(id, { runtimeMode: "full-access" }),
+        ).thread;
+        const runId = RunId.make(`run:places:${index}`);
+        return [
+          {
+            id: EventId.make(`seed:places:thread:${index}`),
+            type: "thread.created",
+            threadId: id,
+            occurredAt: DateTime.makeUnsafe(0),
+            payload:
+              id === lead
+                ? thread
+                : {
+                    ...thread,
+                    lineage: {
+                      ...thread.lineage,
+                      parentThreadId: lead,
+                      relationshipToParent: "subagent",
+                    },
+                  },
+          },
+          {
+            id: EventId.make(`seed:places:run:${index}`),
+            type: "run.created",
+            threadId: id,
+            runId,
+            occurredAt: DateTime.makeUnsafe(0),
+            payload: { ...makeRun(id, "running"), id: runId },
+          },
+        ];
+      }),
+    });
+
+    const refused = yield* forwarding
+      .call(
+        {
+          environmentId: laptop.environmentId,
+          requestNamespace: "provider-session:lead",
+          thread: {
+            threadId: lead,
+            providerSessionId: "provider-session:lead",
+            providerInstanceId: ProviderInstanceId.make("codex"),
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 1,
+        },
+        ProjectToolkit.tools.t3_thread_launch,
+        box.environmentId,
+        { projectId: boxProject, title: "Ninth", message: "Run." },
+      )
+      .pipe(Effect.flip);
+
+    // Refused here, before the link is even looked up.
+    expect(refused.message).toContain("Running helper limit reached");
+  }).pipe(Effect.scoped),
 );

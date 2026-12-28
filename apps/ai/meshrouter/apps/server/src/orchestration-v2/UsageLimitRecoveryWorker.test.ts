@@ -210,9 +210,11 @@ describe("limitRecoveryCommand arming", () => {
     { cancel: "after its limit", cancelStatus: "failed", resumed: false },
     { cancel: "as its limit lands", cancelStatus: "cancel_requested", resumed: false },
     { cancel: "never", cancelStatus: null, resumed: true },
+    { cancel: "never", cancelStatus: null, resumed: true, full: true },
+    { cancel: "never", cancelStatus: null, resumed: true, full: "for a linked computer" },
   ] as const)(
-    "a delegated child whose task is cancelled $cancel resumes at the reset: $resumed",
-    ({ cancel, cancelStatus, resumed }) =>
+    "a delegated child whose task is cancelled $cancel resumes at the reset: $resumed (full job: $full)",
+    ({ cancel, cancelStatus, resumed, ...options }) =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("claudeAgent");
         const instanceId = ProviderInstanceId.make("claudeAgent");
@@ -234,7 +236,10 @@ describe("limitRecoveryCommand arming", () => {
           prefix: "t3-task-cancel-usage-limit-",
           name: "task-cancel-usage-limit",
           adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
-          settings: { autoResumeLimitedThreads: true },
+          settings: {
+            autoResumeLimitedThreads: true,
+            ...("full" in options ? { maxRunningHelpers: 1 } : {}),
+          },
           environmentDescriptor: descriptorOf(
             EnvironmentId.make("environment:task-cancel-limit"),
             "Task Cancel Limit",
@@ -405,7 +410,38 @@ describe("limitRecoveryCommand arming", () => {
           yield* worker.drain();
           yield* sweep;
           if (cancel === "after its limit") cancelled = yield* cancelTask;
-          if (cancel === "never") {
+          if ("full" in options) {
+            // Another helper takes the job's only place, so the resume waits for it.
+            const linked = options.full !== true;
+            // A helper starting on a linked computer holds a place no event here will free.
+            const release = linked
+              ? yield* orchestrator.helperPlaces.hold("starting-elsewhere", parentThreadId)
+              : Effect.void;
+            if (!linked) {
+              yield* orchestrator.dispatch({
+                ...delegation,
+                commandId: CommandId.make("takes-the-place"),
+              });
+            }
+            yield* TestClock.adjust("1 minute");
+            // Not drained: its turn has not started, and it holds the place already.
+            const sweepOnly = Effect.suspend(() => sweeps.get("usage-limit-recovery")!);
+            yield* sweepOnly;
+            yield* sweepOnly;
+            const waiting = yield* orchestrator.getThreadProjection(childThreadId);
+            assert.lengthOf(waiting.runs, 1);
+            if (linked) {
+              // That start failed.
+              yield* release;
+            } else {
+              const { subagents } = yield* orchestrator.getThreadProjection(parentThreadId);
+              yield* service.cancelTask(scope, {
+                taskId: subagents.find((item) => item.id !== task.id)!.id,
+                clientRequestId: "free-the-place",
+              });
+              yield* worker.drain();
+            }
+          } else if (cancel === "never") {
             const sibling = { ...delegation, commandId: CommandId.make("waiting-sibling") };
             yield* orchestrator.dispatch(sibling);
             const siblings = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents;
