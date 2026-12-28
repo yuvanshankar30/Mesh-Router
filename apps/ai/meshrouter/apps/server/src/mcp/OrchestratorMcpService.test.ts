@@ -3232,20 +3232,92 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           );
           const target = { providerInstanceId: alternate, model };
           const delegated = yield* service.delegateTask(caller, { task: "Review", target });
+          assert.equal(
+            delegated.accountReason,
+            "OpenCode 2 was named for this task. It has usage left.",
+          );
+          // The caller's own account is full, so an unnamed task moves to the one with room.
+          const moved = yield* service.delegateTask(caller, { task: "Fix" });
+          assert.equal(moved.providerInstanceId, alternate);
+          assert.equal(moved.model, model);
+          assert.equal(
+            moved.accountReason,
+            "This chat's account, OpenCode 1, is full until 2026-09-13T02:00:00.000Z. OpenCode 2 has usage left.",
+          );
+          // A named account is kept even when it is full.
+          const kept = yield* service.delegateTask(caller, {
+            task: "Test",
+            target: { providerInstanceId: primary, model },
+          });
+          assert.equal(kept.providerInstanceId, primary);
           const created = yield* service.createThreads(caller, {
             threads: [{ prompt: "Inspect", target }],
           });
           yield* worker.drain();
           assert.deepEqual(
             accounts.map(({ turns }) => turns.length),
-            [1, 2, 0],
+            [2, 3, 0],
           );
           assert.sameMembers(
             accounts[1]!.turns.map(({ turn }) => turn.threadId),
-            [delegated.childThreadId, created.threads[0]!.threadId],
+            [delegated.childThreadId, moved.childThreadId, created.threads[0]!.threadId],
           );
         }).pipe(Effect.provide(layerTest));
       }),
+  );
+
+  it.effect("starts nothing when no account has room or Ultracode is asked of another provider", () =>
+    Effect.gen(function* () {
+      const codex = ProviderDriverKind.make("codex");
+      const full = {
+        checkedAt: "2026-09-13T00:00:00.000Z",
+        windows: [{ id: "weekly", kind: "weekly" as const, label: "Weekly", usedPercent: 100 }],
+      };
+      const account = (id: string, usageLimits?: ServerProvider["usageLimits"]) => ({
+        ...providerSnapshot({
+          instanceId: ProviderInstanceId.make(id),
+          driver: codex,
+          model: "gpt-5.4",
+        }),
+        usageLimits,
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const ask = yield* service.delegateTask(scope, { task: "Review" }).pipe(Effect.flip);
+        assert.equal(ask.code, "provider_unavailable");
+        assert.include(ask.message, "Nothing was started");
+        assert.include(ask.message, "codex-unknown) has unknown usage");
+        const ultracode = yield* service
+          .delegateTask(scope, {
+            task: "Review",
+            target: {
+              providerInstanceId: codexInstanceId,
+              options: [{ id: "effort", value: "ultracode" }],
+            },
+          })
+          .pipe(Effect.flip);
+        assert.equal(ultracode.code, "invalid_request");
+        assert.include(ultracode.message, "Ultracode runs only on Claude accounts");
+      }).pipe(
+        Effect.provide(
+          layerOrchestratorMcp({
+            providers: [account(codexInstanceId, full), account("codex-unknown")],
+            adapterInstanceIds: [codexInstanceId, ProviderInstanceId.make("codex-unknown")],
+            wrapThreads: (real) =>
+              ThreadManagementService.ThreadManagementService.of({
+                ...real,
+                hasReceipt: () => Effect.succeed(false),
+                getThreadRecords: () =>
+                  Effect.succeed(
+                    parentProjection([], { instanceId: codexInstanceId, model: "gpt-5.4" }),
+                  ),
+                isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+                dispatch: () => Effect.die("nothing may be dispatched"),
+              }),
+          }),
+        ),
+      );
+    }),
   );
 
   it.effect("driver-only delegation skips an instance the project turned off", () =>

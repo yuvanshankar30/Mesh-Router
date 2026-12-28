@@ -177,6 +177,12 @@ import {
   threadLinkFor,
 } from "./McpInvocationContext.ts";
 import * as SpawnGroup from "./spawnGroup.ts";
+import {
+  chooseTaskAccount,
+  offeredOptionDescriptors,
+  offersUltracode,
+  picksUltracode,
+} from "./taskAccountChoice.ts";
 import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 import {
@@ -237,6 +243,7 @@ function promptTitle(prompt: string): string {
 interface ResolvedTarget {
   readonly modelSelection: ModelSelection;
   readonly supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
+  readonly accountReason?: string;
 }
 
 type TerminalTaskStatus = Extract<
@@ -705,6 +712,14 @@ export const validateModelOptions = (
   const descriptors = descriptorModel?.capabilities?.optionDescriptors;
   const normalized = withLegacyUltracodeEffort(descriptors, options);
   if (normalized === undefined) return Effect.undefined;
+  if (!offersUltracode(provider) && normalized.some(picksUltracode)) {
+    return Effect.fail(
+      failure(
+        "invalid_request",
+        `Ultracode runs only on Claude accounts, not on provider ${provider.instanceId}.`,
+      ),
+    );
+  }
   const invalid = invalidOptionSelections(normalized, descriptors);
   return invalid.length > 0
     ? Effect.fail(
@@ -2253,6 +2268,8 @@ const make = Effect.gen(function* () {
     readonly skipProjectEnablementFilter?: boolean;
     /** A retry replays its accepted command; refusing it here would lose that replay. */
     readonly skipAgentModeRefusal?: boolean;
+    /** Weigh usage across the provider's accounts and record why one was chosen. */
+    readonly chooseAccount?: boolean;
   }): Effect.fn.Return<ResolvedTarget, OrchestratorMcpFailure> {
     const requestedInstanceId = input.target?.providerInstanceId;
     const requestedDriver = input.target?.driverKind;
@@ -2307,6 +2324,60 @@ const make = Effect.gen(function* () {
     }
     instanceId ??= input.parent.thread.modelSelection.instanceId;
 
+    let inheritedSelection = input.parent.thread.modelSelection;
+    let accountReason: string | undefined;
+    const startProvider = input.providers.find((candidate) => candidate.instanceId === instanceId);
+    if (input.chooseAccount === true && startProvider !== undefined) {
+      const usable = yield* Effect.filter(
+        input.providers.filter(
+          (candidate) =>
+            candidate.driver === startProvider.driver &&
+            providerConstraints(
+              candidate,
+              orchestrationCapableInstanceIds.has(candidate.instanceId),
+            ).length === 0,
+        ),
+        (candidate) =>
+          threadManagement.isProviderInstanceEnabledForProject({
+            projectId: input.parent.thread.projectId,
+            instanceId: candidate.instanceId,
+          }),
+      );
+      // An account that cannot run the task is refused below with its reason, never replaced here.
+      if (usable.includes(startProvider)) {
+        const own = inheritedSelection.instanceId;
+        const model =
+          input.target?.model ??
+          (usable.some((candidate) => candidate.instanceId === own)
+            ? inheritedSelection.model
+            : undefined);
+        const offering = usable.filter(
+          (candidate) =>
+            candidate.instanceId === requestedInstanceId ||
+            candidate.instanceId === own ||
+            model === undefined ||
+            candidate.models.length === 0 ||
+            advertisedModel(candidate, model) !== undefined ||
+            antigravitySuffixedModel(candidate, model) !== undefined,
+        );
+        const choice = chooseTaskAccount({
+          named: requestedInstanceId,
+          own,
+          // With no account offering the model, the check below names the ones that exist.
+          accounts: offering.length > 0 ? offering : [startProvider],
+          model,
+          now: yield* Clock.currentTimeMillis,
+        });
+        if ("ask" in choice) return yield* failure("provider_unavailable", choice.ask);
+        accountReason = choice.reason;
+        if (instanceId === own) {
+          // Another account of this provider takes over the chat's model and options.
+          inheritedSelection = { ...inheritedSelection, instanceId: choice.instanceId };
+        }
+        instanceId = choice.instanceId;
+      }
+    }
+
     const provider = input.providers.find((candidate) => candidate.instanceId === instanceId);
     if (provider === undefined) {
       return yield* failure(
@@ -2331,7 +2402,6 @@ const make = Effect.gen(function* () {
       );
     }
 
-    const inheritedSelection = input.parent.thread.modelSelection;
     const requestedModel = input.target?.model;
     const antigravityTarget =
       requestedModel === undefined ? undefined : antigravitySuffixedModel(provider, requestedModel);
@@ -2415,6 +2485,7 @@ const make = Effect.gen(function* () {
     return {
       modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
       supportedRuntimeModes: provider.supportedRuntimeModes,
+      ...(accountReason === undefined ? {} : { accountReason }),
     };
   });
 
@@ -2662,6 +2733,7 @@ const make = Effect.gen(function* () {
       providerInstanceId: modelSelection.instanceId,
       model: modelSelection.model,
       executedModel: runExecutedModel(childControls, executionRun),
+      ...(task.accountReason === undefined ? {} : { accountReason: task.accountReason }),
       options: modelSelection.options ?? [],
       summary: derivedResult,
       ...(verification === undefined ? {} : { verification }),
@@ -3618,7 +3690,10 @@ const make = Effect.gen(function* () {
             displayName: provider.displayName ?? null,
             usage: capabilityUsage(provider.usageLimits),
             models: listed.map((model) => {
-              const options = model.capabilities?.optionDescriptors ?? [];
+              const options = offeredOptionDescriptors(
+                provider,
+                model.capabilities?.optionDescriptors ?? [],
+              );
               return {
                 id: model.slug,
                 ...(model.name.toLowerCase() === model.slug.toLowerCase()
@@ -3707,6 +3782,7 @@ const make = Effect.gen(function* () {
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
+        chooseAccount: !isRetryOfAcceptedDelegation,
       });
       const runtimeMode = yield* resolveRuntimeMode(
         parent.thread.runtimeMode,
@@ -3820,6 +3896,9 @@ const make = Effect.gen(function* () {
               task: taskPrompt(input),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
+              ...(target.accountReason === undefined
+                ? {}
+                : { accountReason: target.accountReason }),
               runtimeMode,
               interactionMode,
               ...(input.sessionType === undefined ? {} : { sessionType: input.sessionType }),

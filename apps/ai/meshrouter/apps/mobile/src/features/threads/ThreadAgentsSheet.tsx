@@ -836,17 +836,26 @@ function AgentRowBody(props: {
         </>
       }
       footer={
-        presentation.detail ? (
-          <Text
-            textRole="label"
-            numberOfLines={lineLimit(3, fontScale)}
-            className={cn(
-              "text-foreground-muted",
-              presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
-            )}
-          >
-            {presentation.detail}
-          </Text>
+        presentation.detail || row.subagent?.accountReason ? (
+          <>
+            {row.subagent?.accountReason ? (
+              <Text textRole="label" className="text-foreground-muted">
+                {row.subagent.accountReason}
+              </Text>
+            ) : null}
+            {presentation.detail ? (
+              <Text
+                textRole="label"
+                numberOfLines={lineLimit(3, fontScale)}
+                className={cn(
+                  "text-foreground-muted",
+                  presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
+                )}
+              >
+                {presentation.detail}
+              </Text>
+            ) : null}
+          </>
         ) : null
       }
       onPress={target === null ? undefined : () => tree.onOpen(target, displaySubagent.title)}

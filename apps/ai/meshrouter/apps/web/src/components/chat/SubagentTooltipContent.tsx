@@ -54,6 +54,7 @@ export function SubagentTooltipContent(props: {
   status: OrchestrationV2TurnItemStatus;
   result?: string | null | undefined;
   progress?: string | null | undefined;
+  accountReason?: string | undefined;
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
@@ -221,6 +222,11 @@ export function SubagentTooltipContent(props: {
               )}`
             : gt`${{ tokens: formatContextWindowTokens(props.tokens, locale) }} tokens`}
         </div>
+      ) : null}
+      {props.accountReason ? (
+        <p dir="auto" className="text-pretty wrap-anywhere">
+          {props.accountReason}
+        </p>
       ) : null}
       {metadata.map(({ label, value }, index) => {
         const Icon =

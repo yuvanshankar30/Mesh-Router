@@ -597,6 +597,7 @@ function SubagentTimelineLink(props: {
       status={liveStatus}
       result={agent?.result ?? props.result}
       progress={agent?.progress ?? props.progress}
+      accountReason={agent?.accountReason}
     />
   );
   if (props.background) {
@@ -763,6 +764,7 @@ function SubagentTimelineTooltip(
     tokens: number | undefined;
     toolCalls: number | undefined;
     modelSelection: OrchestrationV2Subagent["modelSelection"];
+    accountReason: string | undefined;
     elapsed: ReactNode;
   },
 ) {
@@ -805,6 +807,7 @@ function SubagentTimelineTooltip(
       status={props.status}
       result={props.result}
       progress={props.progress}
+      accountReason={props.accountReason}
       parentThread={parent}
       childThread={child}
       parentProject={parentProject ?? undefined}

@@ -43,7 +43,7 @@ No. MeshRouter stays within the TOS of Claude Code, Codex, Google Antigravity, G
 
 ## Can I add a bunch of accounts for one provider?
 
-MeshRouter intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), MeshRouter can display pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)).
+MeshRouter intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans: a chat stays on the account you gave it. The one exception is a new delegated task, which can start on another of your accounts when the chat's own is full ([Which account a task uses](./subagents.md#which-account-a-task-uses)). Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), MeshRouter can display pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)).
 
 ## Can I use an API key or OpenRouter instead of a subscription?
 
