@@ -1,6 +1,8 @@
 import Foundation
 import LocalSpeech
-import MeshRouterDictation
+// Expo's generated ExpoModulesProvider.swift imports it as internal, and Swift then wants the level said here too.
+// Public, because the conformance below is.
+public import MeshRouterDictation
 import UIKit
 
 // The dictation module is a pod, and a pod can't use a Swift package. So this file is compiled into the app
