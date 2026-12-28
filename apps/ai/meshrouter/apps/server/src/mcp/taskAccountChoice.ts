@@ -1,9 +1,17 @@
-import type { OrchestrationV2AccountOffer } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2AccountOffer,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { billsPerUse } from "@t3tools/shared/apiProviders";
+import {
+  latestExecutedRun,
+  latestRootProviderFailure,
+} from "@t3tools/shared/orchestrationV2ThreadError";
 import { exhaustedUsageWindow, planUsageWindows } from "@t3tools/shared/usageLimits";
+import * as DateTime from "effect/DateTime";
 
 export type TaskAccountChoice =
   /** `reason` is stored with the task and shown to the person. */
@@ -52,6 +60,40 @@ function accountUsage(account: ServerProvider, model: string | undefined, now: n
  */
 export const costsExtra = (account: ServerProvider, model: string | undefined, now: number) =>
   billsPerUse(account) || accountUsage(account, model, now).state === "extra";
+
+/** How long a limit counts when nothing says it is over, as in `getLimitRecoveryCandidates`. */
+const OPEN_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The accounts a chat must not be handed back to: its last work there ended at a limit that may
+ * still hold. A paid account stays out even after its reset, because it reports no usage: two of
+ * them with short limits would otherwise pass the chat back and forth, and bill for it each time.
+ */
+export function accountsLimitedInChat(input: {
+  readonly runs: ReadonlyArray<OrchestrationV2Run>;
+  readonly turnItems: Parameters<typeof latestRootProviderFailure>[1];
+  readonly accounts: ReadonlyArray<ServerProvider>;
+  readonly now: number;
+}): ReadonlySet<ProviderInstanceId> {
+  const limited = new Set<ProviderInstanceId>();
+  for (const instanceId of new Set(input.runs.map((run) => run.providerInstanceId))) {
+    const run = latestExecutedRun(
+      input.runs.filter((run) => run.providerInstanceId === instanceId),
+    );
+    const failure = latestRootProviderFailure(run, input.turnItems);
+    if (run === null || failure?.class !== "usage_limit") continue;
+    const resetMs = failure.resetAt == null ? Number.NaN : Date.parse(failure.resetAt);
+    const account = input.accounts.find((candidate) => candidate.instanceId === instanceId);
+    const open =
+      Number.isNaN(resetMs) ||
+      (account !== undefined && costsExtra(account, run.modelSelection.model, input.now));
+    const endedMs = DateTime.toEpochMillis(run.completedAt ?? run.requestedAt);
+    if (resetMs > input.now || (open && endedMs > input.now - OPEN_LIMIT_MS)) {
+      limited.add(instanceId);
+    }
+  }
+  return limited;
+}
 
 export function chooseHandoverAccount(input: {
   readonly source: ProviderInstanceId;

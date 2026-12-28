@@ -283,6 +283,11 @@ describe("limitRecoveryCommand arming", () => {
     { cancel: "never", cancelStatus: null, resumed: false, handover: "launched: stopped" },
     { cancel: "never", cancelStatus: null, resumed: false, handover: "launched: stopped, waits" },
     { cancel: "never", cancelStatus: null, resumed: false, handover: "launched: job full" },
+    // Paid accounts report no usage, so nothing but the chat itself says that they ran out.
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "paid accounts" },
+    // Nothing had room when the helper reached its limit, and it is not to resume by itself.
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "no room: job stopped" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "no room: lead stopped" },
   ] as const)(
     "usage recovery (cancel: $cancel, full job: $full, handover: $handover)",
     ({ cancel, cancelStatus, resumed, ...options }) =>
@@ -293,6 +298,8 @@ describe("limitRecoveryCommand arming", () => {
         const handover = "handover" in options ? options.handover : undefined;
         const ends = handover?.startsWith("ends: ") === true;
         const launched = handover?.startsWith("launched: ") === true;
+        const noRoom = handover?.startsWith("no room: ") === true;
+        const paid = handover === "paid accounts";
         const cwd = yield* checkpointWorkspace("task-cancel-usage-limit");
         let limitInFlight: Effect.Effect<void> = Effect.void;
         const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
@@ -305,7 +312,7 @@ describe("limitRecoveryCommand arming", () => {
           turns,
           onInterrupt: ({ providerThread, providerTurnId }) =>
             Effect.suspend(() => {
-              if (!ends && !launched) return limitInFlight;
+              if (!ends && !launched && !noRoom) return limitInFlight;
               // As a provider does: the stopped turn ends.
               const { turn, events } = turns.findLast(
                 (entry) => entry.turn.providerThread.id === providerThread.id,
@@ -336,15 +343,19 @@ describe("limitRecoveryCommand arming", () => {
               );
         const fullAccount = ProviderInstanceId.make("full-account");
         const spareAccount = ProviderInstanceId.make("spare-account");
-        const spare = McpToolkitSupport.makeScriptedProviderAdapter({
-          instanceId: spareAccount,
-          driver,
-          model: modelSelection.model,
-          cwd,
-          capabilities: ClaudeProviderCapabilities,
-          turns,
-        });
-        let spareUsed = handover === "all-full" ? 100 : 10;
+        const thirdAccount = ProviderInstanceId.make("third-account");
+        const others = (paid ? [spareAccount, fullAccount, thirdAccount] : [spareAccount]).map(
+          (id) =>
+            McpToolkitSupport.makeScriptedProviderAdapter({
+              instanceId: id,
+              driver,
+              model: modelSelection.model,
+              cwd,
+              capabilities: ClaudeProviderCapabilities,
+              turns,
+            }),
+        );
+        let spareUsed = handover === "all-full" || noRoom ? 100 : 10;
         const registry = Layer.effect(
           ProviderRegistry.ProviderRegistry,
           Effect.gen(function* () {
@@ -359,7 +370,7 @@ describe("limitRecoveryCommand arming", () => {
               enabled: true,
               installed: true,
               status: "ready",
-              auth: { status: "authenticated" },
+              auth: { status: "authenticated", ...(paid ? { type: "apiKey" } : {}) },
               checkedAt,
               version: null,
               models: [
@@ -384,18 +395,29 @@ describe("limitRecoveryCommand arming", () => {
               ],
               skills: [],
               slashCommands: [],
-              usageLimits: {
-                checkedAt,
-                windows: [
-                  { id: "five_hour", kind: "session", label: "Session", usedPercent, resetsAt },
-                ],
-              },
+              ...(paid
+                ? {}
+                : {
+                    usageLimits: {
+                      checkedAt,
+                      windows: [
+                        {
+                          id: "five_hour",
+                          kind: "session",
+                          label: "Session",
+                          usedPercent,
+                          resetsAt,
+                        },
+                      ],
+                    },
+                  }),
             });
             return {
               ...empty,
               getProviders: Effect.sync(() => [
                 account(fullAccount, 100),
                 account(spareAccount, spareUsed),
+                ...(paid ? [account(thirdAccount, 10)] : []),
               ]),
             };
           }),
@@ -407,7 +429,7 @@ describe("limitRecoveryCommand arming", () => {
         const base = McpToolkitSupport.makeMcpTestBaseLayer({
           prefix: "t3-task-cancel-usage-limit-",
           name: "task-cancel-usage-limit",
-          adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([adapter, spare]),
+          adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([adapter, ...others]),
           providerRegistry: registry,
           ...(wakes === undefined ? {} : { continuationRequests: wakes }),
           ...(databaseLayer === undefined ? {} : { databaseLayer }),
@@ -421,12 +443,15 @@ describe("limitRecoveryCommand arming", () => {
               ? {}
               : {
                   usageLimitRecoveryMode: "handover" as const,
+                  ...(paid
+                    ? { usageLimitHandoverPaidAccounts: [fullAccount, spareAccount, thirdAccount] }
+                    : {}),
                   usageLimitHandoverAccounts:
                     handover === "empty"
                       ? []
                       : handover === "lead-not-allowed"
                         ? [fullAccount]
-                        : [fullAccount, spareAccount],
+                        : [fullAccount, spareAccount, ...(paid ? [thirdAccount] : [])],
                 }),
             ...("full" in options ? { maxRunningHelpers: 1 } : {}),
           }).pipe(Layer.orDie),
@@ -495,7 +520,7 @@ describe("limitRecoveryCommand arming", () => {
           entry: McpToolkitSupport.ScriptedStartedTurn,
           providerTurn: OrchestrationV2ProviderTurn,
           now: DateTime.Utc,
-          resetAt = DateTime.add(now, { minutes: 1 }),
+          resetAt: DateTime.Utc | null = DateTime.add(now, { minutes: 1 }),
         ) =>
           Effect.forEach(
             [
@@ -517,7 +542,7 @@ describe("limitRecoveryCommand arming", () => {
                   message: "Claude usage limit reached.",
                   code: null,
                   retryable: null,
-                  resetAt: DateTime.formatIso(resetAt),
+                  resetAt: resetAt === null ? null : DateTime.formatIso(resetAt),
                 },
                 threadDisposition: "reusable",
               },
@@ -837,6 +862,75 @@ describe("limitRecoveryCommand arming", () => {
               yield* Fiber.join(nextRunning);
               yield* answerHandover(limitedThreadId);
             }
+            return;
+          }
+          if (paid) {
+            const read = Effect.suspend(() => orchestrator.getThreadProjection(childThreadId));
+            const accounts = Effect.map(read, ({ runs }) =>
+              runs.map((run) => run.providerInstanceId),
+            );
+            const tried = [fullAccount, spareAccount, thirdAccount];
+            for (const [index, account] of tried.entries()) {
+              assert.deepEqual(yield* helperTask, ["running"]);
+              const running = yield* turnRunning();
+              yield* sweep;
+              yield* Fiber.join(running);
+              const run = (yield* read).runs.at(-1)!;
+              assert.equal(run.providerInstanceId, account);
+              const failed = yield* watch(
+                (event) =>
+                  event.type === "run.updated" &&
+                  event.payload.id === run.id &&
+                  event.payload.status === "failed",
+              );
+              const failedAt = yield* DateTime.now;
+              yield* limitTurn(
+                turns.find(({ turn }) => turn.runId === run.id)!,
+                (yield* read).providerTurns.find(
+                  (turn) => turn.runAttemptId === run.activeAttemptId,
+                )!,
+                failedAt,
+                // An API key's limit names no reset. A gateway's can pass while the next one works.
+                index === 0 ? DateTime.add(failedAt, { seconds: 7 }) : null,
+              );
+              yield* Fiber.join(failed);
+              yield* worker.drain();
+              yield* TestClock.adjust("5 seconds");
+            }
+            // Each account had its turn, so the lead hears of it and nothing more is billed.
+            assert.deepEqual(yield* helperTask, ["failed"]);
+            for (let sweeps = 0; sweeps < 3; sweeps += 1) {
+              yield* TestClock.adjust("5 seconds");
+              yield* settings.updateSettings({ promptSuggestionsEnabled: sweeps % 2 === 0 });
+              yield* sweep;
+            }
+            assert.deepEqual(yield* accounts, [instanceId, ...tried]);
+            return;
+          }
+          if (noRoom) {
+            const childChat = Effect.suspend(() => orchestrator.getThreadProjection(childThreadId));
+            assert.deepEqual(yield* helperTask, ["failed"]);
+            yield* orchestrator.dispatch({
+              type: "thread.metadata.update",
+              commandId: CommandId.make("resume-off"),
+              threadId: childThreadId,
+              limitRecovery: {
+                runId: child.turn.runId,
+                resetAt: DateTime.formatIso(DateTime.add(now, { minutes: 1 })),
+                autoResume: false,
+                snooze: false,
+              },
+            });
+            assert.equal((yield* childChat).thread.limitRecovery?.autoResume, false);
+            yield* stop(parentThreadId, handover === "no room: job stopped");
+            assert.isTrue(
+              (yield* childChat).turnItems.some((item) => item.type === "run_interrupt_request"),
+            );
+            spareUsed = 10;
+            yield* settings.updateSettings({ promptSuggestionsEnabled: true });
+            yield* TestClock.adjust("5 seconds");
+            yield* sweep;
+            assert.lengthOf((yield* childChat).runs, 1);
             return;
           }
           if (ends) {

@@ -57,7 +57,11 @@ import {
   delegatedTaskReportRuns,
 } from "@t3tools/provider-core/server/subagentProjection";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { latestUnheldRun, runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+import {
+  latestExecutedRun,
+  latestUnheldRun,
+  runRanAfter,
+} from "@t3tools/shared/orchestrationV2ThreadError";
 import { threadTranscriptHeader } from "@t3tools/shared/threadTranscript";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as Clock from "effect/Clock";
@@ -2651,6 +2655,16 @@ const make = Effect.gen(function* () {
               ? { runs: [] }
               : yield* orchestrator.getThreadRecords(threadId, ["runs"], { runIds: itemRunIds });
           shouldStop = childNeedsStop({ ...child, runs: [...itemRuns, ...child.runs] });
+          const latestRun = latestExecutedRun(child.runs);
+          if (!shouldStop && child.thread.deletedAt === null && latestRun?.status === "failed") {
+            // Its automatic resume is off, which a stop does and so does the person. Only a stop
+            // also keeps the run from being handed to another account.
+            const { turnItems } = yield* orchestrator.getThreadRecords(threadId, ["turnItems"], {
+              turnItemTypes: ["run_interrupt_request"],
+              turnItemRunIds: [latestRun.id],
+            });
+            shouldStop = !turnItems.some((item) => item.status !== "cancelled");
+          }
           hasAppOwnedChildren = child.subagents.some(
             (childTask) => childTask.origin === "app_owned",
           );

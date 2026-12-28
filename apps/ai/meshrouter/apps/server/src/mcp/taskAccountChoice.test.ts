@@ -1,8 +1,14 @@
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  accountsLimitedInChat,
   chooseHandoverAccount,
   chooseLinkedAccount,
   chooseTaskAccount,
@@ -130,6 +136,72 @@ describe("chooseHandoverAccount", () => {
       optionsKeptOn(withModel(account("spare")), model, [{ id: "effort", value: "ultra" }]),
     ).toEqual([]);
     expect(optionsKeptOn(account("no-models"), model, options)).toEqual([]);
+  });
+});
+
+describe("accountsLimitedInChat", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const limited = (
+    provider: ServerProvider,
+    runs: ReadonlyArray<{ readonly agoMs: number; readonly resetInMs?: number | null }>,
+  ) => {
+    const at = (ms: number) => DateTime.makeUnsafe(ms);
+    const records = runs.map(({ agoMs, resetInMs }, index) => ({
+      run: {
+        id: `run:${index}`,
+        rootNodeId: `node:${index}`,
+        ordinal: index + 1,
+        providerInstanceId: provider.instanceId,
+        modelSelection: { instanceId: provider.instanceId, model },
+        status: resetInMs === undefined ? "completed" : "failed",
+        startedAt: at(now - agoMs),
+        requestedAt: at(now - agoMs),
+        completedAt: at(now - agoMs),
+      } as OrchestrationV2Run,
+      items:
+        resetInMs === undefined
+          ? []
+          : [
+              {
+                type: "error",
+                id: `item:${index}`,
+                status: "failed",
+                runId: `run:${index}`,
+                nodeId: `node:${index}`,
+                ordinal: 1,
+                updatedAt: at(now - agoMs),
+                failure: {
+                  class: "usage_limit",
+                  message: "Limit",
+                  code: null,
+                  retryable: null,
+                  resetAt: resetInMs === null ? null : DateTime.formatIso(at(now + resetInMs)),
+                },
+              } as OrchestrationV2TurnItem,
+            ],
+    }));
+    return accountsLimitedInChat({
+      runs: records.map(({ run }) => run),
+      turnItems: records.flatMap(({ items }) => items),
+      accounts: [provider],
+      now,
+    }).has(provider.instanceId);
+  };
+  const plan = account("plan", used(10));
+  const paid = billedPerUse("paid");
+
+  it("lets a plan account take the chat back once its reset has passed", () => {
+    expect(limited(plan, [{ agoMs: 1000, resetInMs: 1000 }])).toBe(true);
+    expect(limited(plan, [{ agoMs: 1000, resetInMs: -1 }])).toBe(false);
+    expect(limited(plan, [{ agoMs: 1000, resetInMs: null }])).toBe(true);
+    expect(limited(plan, [{ agoMs: 8 * DAY_MS, resetInMs: null }])).toBe(false);
+  });
+
+  it("keeps a paid account out after its reset, until it worked again or a week passed", () => {
+    expect(limited(paid, [{ agoMs: 5000, resetInMs: -1 }])).toBe(true);
+    expect(limited(paid, [{ agoMs: 5000, resetInMs: null }])).toBe(true);
+    expect(limited(paid, [{ agoMs: 5000, resetInMs: null }, { agoMs: 1000 }])).toBe(false);
+    expect(limited(paid, [{ agoMs: 8 * DAY_MS, resetInMs: -1 }])).toBe(false);
   });
 });
 

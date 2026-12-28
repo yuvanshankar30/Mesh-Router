@@ -31,6 +31,7 @@ const scopes = vi.hoisted(() => ({
   hasRemote: false,
   projects: [] as EnvironmentProject[],
   remoteProviders: [] as ServerProvider[],
+  remoteSettings: {} as Record<string, unknown>,
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
@@ -51,6 +52,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.hasRemote = false;
   scopes.projects = [];
   scopes.remoteProviders = [];
+  scopes.remoteSettings = {};
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
@@ -148,7 +150,7 @@ vi.mock("../state/environments", async (original) => ({
               entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
               serverConfig: {
                 environment: { platform: { os: "linux" }, capabilities: {} },
-                settings: { addProjectBaseDirectory: "/remote/" },
+                settings: { addProjectBaseDirectory: "/remote/", ...scopes.remoteSettings },
                 providers: scopes.remoteProviders,
               },
             },
@@ -378,6 +380,49 @@ it("says that a pay-per-use account costs extra before it is allowed for handove
         patch: {
           usageLimitHandoverAccounts: ["paid"],
           usageLimitHandoverPaidAccounts: ["paid"],
+        },
+      },
+    }),
+  );
+});
+
+it("forgets that an account may cost extra once it is turned off, also when it is on a plan now", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteSettings = {
+    usageLimitHandoverAccounts: ["once-paid"],
+    usageLimitHandoverPaidAccounts: ["once-paid", "other"],
+  };
+  scopes.remoteProviders = [
+    {
+      instanceId: ProviderInstanceId.make("once-paid"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-13T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("runs out");
+  await page.getByRole("option", { name: "When an account runs out...", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Stop handing over to once-paid (Build machine)" })
+    .click();
+
+  await vi.waitFor(() =>
+    expect(scopes.updateSettings).toHaveBeenCalledWith({
+      environmentId: "remote",
+      input: {
+        patch: {
+          usageLimitHandoverAccounts: [],
+          usageLimitHandoverPaidAccounts: ["other"],
         },
       },
     }),

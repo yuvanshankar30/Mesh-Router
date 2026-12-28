@@ -169,6 +169,6 @@ foreach ($d in 'worktrees', 'projects', 'scratch', 'workflows') {
 
 **Restoring so that you can `undo` a version that changed the database?** Stop here. Do not run `install`, `status`
 or `renew`: each opens the database with the newer program and upgrades it again. Run `meshrouter.ps1 undo` straight
-away, check that the old version answers, then run `renew`.
+away, check that the old version answers, then run `renew` and sign in to your accounts.
 
-Otherwise, run `meshrouter.ps1 install` and `meshrouter.ps1 renew`.
+Otherwise, run `meshrouter.ps1 install` and `meshrouter.ps1 renew`, and sign in to your accounts.

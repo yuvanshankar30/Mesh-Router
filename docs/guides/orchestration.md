@@ -147,13 +147,17 @@ setting. To allow handover, a person opens the command palette, chooses **When a
 }
 ```
 
-Use provider instance IDs. MeshRouter checks them in order and skips accounts that are full,
-unavailable, or missing usage reports. An empty list or the `wait` mode disables handover. When no
+Use provider instance IDs. MeshRouter checks them in order and skips accounts that are full or
+unavailable, and plan accounts without a usage report. An empty list or the `wait` mode disables handover. When no
 listed account can run the work, the normal wait and resume settings apply.
 
 An account that costs extra per use, such as an API key, is used only when its ID is also in
 `usageLimitHandoverPaidAccounts`. The palette marks it **(costs extra)** and fills in both lists.
 Accounts on a plan come first.
+
+A chat does not go back to an account that ran out in it while that limit may still hold. That is until
+the reset, or for a week when no reset time is known. An account that costs extra stays out for the whole
+week, even after its reset, unless it has worked in that chat again since.
 
 The handover waits for the limited turn and its active helper work to finish. The chat keeps its
 work folder, and a lead keeps the helper's task open until the new account answers. The chat notes

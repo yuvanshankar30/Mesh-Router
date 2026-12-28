@@ -112,7 +112,11 @@ import {
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
-import { chooseHandoverAccount, optionsKeptOn } from "../mcp/taskAccountChoice.ts";
+import {
+  accountsLimitedInChat,
+  chooseHandoverAccount,
+  optionsKeptOn,
+} from "../mcp/taskAccountChoice.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   normalizeThreadPullRequestKey,
@@ -18300,14 +18304,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (!limited.some(({ id, latestRunId }) => id === thread.id && latestRunId === run.id))
       return false;
     if (yield* projectionStore.hasRunInterruptRequest(thread.id, run.id)) return false;
+    const accounts = yield* providerAccounts.value.getProviders;
+    const nowMs = DateTime.toEpochMillis(now);
+    const limitedInChat = accountsLimitedInChat({
+      ...(yield* projectionStore.getThreadRecords(thread.id, ["runs", "turnItems"], {
+        turnItemTypes: ["error"],
+      })),
+      accounts,
+      now: nowMs,
+    });
     const target = chooseHandoverAccount({
       source: run.providerInstanceId,
       model: run.modelSelection.model,
       allowed: preferences.usageLimitHandoverAccounts,
       allowedPaid: preferences.usageLimitHandoverPaidAccounts,
-      accounts: yield* providerAccounts.value.getProviders,
-      limited: new Set(limited.map(({ providerInstanceId }) => providerInstanceId)),
-      now: DateTime.toEpochMillis(now),
+      accounts,
+      limited: new Set([
+        ...limited.map(({ providerInstanceId }) => providerInstanceId),
+        ...limitedInChat,
+      ]),
+      now: nowMs,
     });
     if (
       target === undefined ||
@@ -21907,9 +21923,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         )
           return false;
         const now = yield* DateTime.now;
+        const accounts = Option.isSome(providerAccounts)
+          ? yield* providerAccounts.value.getProviders
+          : [];
         if (
           instanceDisabledForProject(preferences, thread.projectId, modelSelection.instanceId) ||
           usageLimitHoldsQueue(projection, modelSelection.instanceId, now) ||
+          accountsLimitedInChat({
+            runs,
+            turnItems,
+            accounts,
+            now: DateTime.toEpochMillis(now),
+          }).has(modelSelection.instanceId) ||
           (yield* jobBudgetSpent(threadId).pipe(
             Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })),
           ))
@@ -21917,8 +21942,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return false;
         if (thread.snoozedUntil != null && DateTime.isLessThan(now, thread.snoozedUntil))
           return false;
-        if (run.modelSelection.options !== undefined && Option.isSome(providerAccounts)) {
-          const account = (yield* providerAccounts.value.getProviders).find(
+        if (run.modelSelection.options !== undefined) {
+          const account = accounts.find(
             ({ instanceId }) => instanceId === modelSelection.instanceId,
           );
           const options =

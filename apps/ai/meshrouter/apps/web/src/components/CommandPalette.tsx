@@ -2047,6 +2047,9 @@ function OpenCommandPaletteDialog(props: {
             listed.includes(account.instanceId) &&
             (!paid || paidListed.includes(account.instanceId));
           const without = (ids: typeof listed) => ids.filter((id) => id !== account.instanceId);
+          // A plan account leaves the paid list, so that it asks again if it ever costs extra.
+          const paidNext =
+            paid && !on ? [...without(paidListed), account.instanceId] : without(paidListed);
           const name = account.displayName ?? account.instanceId;
           const shown = handoverMachines.length > 1 ? `${name} (${label})` : name;
           return {
@@ -2067,13 +2070,9 @@ function OpenCommandPaletteDialog(props: {
                     usageLimitHandoverAccounts: on
                       ? without(listed)
                       : [...without(listed), account.instanceId],
-                    ...(paid
-                      ? {
-                          usageLimitHandoverPaidAccounts: on
-                            ? without(paidListed)
-                            : [...without(paidListed), account.instanceId],
-                        }
-                      : {}),
+                    ...(paidManaged || paidNext.length === paidListed.length
+                      ? {}
+                      : { usageLimitHandoverPaidAccounts: paidNext }),
                   },
                 },
               });

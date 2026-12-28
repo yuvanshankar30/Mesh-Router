@@ -14,7 +14,7 @@ import * as ThreadManagement from "./ThreadManagementService.ts";
 import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
-import { chooseHandoverAccount } from "../mcp/taskAccountChoice.ts";
+import { accountsLimitedInChat, chooseHandoverAccount } from "../mcp/taskAccountChoice.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 // Events that can make a thread a candidate or change its command; streaming items cannot.
@@ -76,13 +76,21 @@ const makeSweep = Effect.gen(function* () {
         const resetMs = Date.parse(thread.usageLimitResetAt ?? "");
         if (resetMs > nowMs) nextReset = Math.min(nextReset, resetMs);
         if (thread.latestRunId === null) continue;
+        // One unreadable chat must not keep the others from moving on.
+        const records = yield* projections
+          .getThreadRecords(thread.id, ["runs", "turnItems"], { turnItemTypes: ["error"] })
+          .pipe(Effect.option);
+        if (Option.isNone(records)) continue;
         const target = chooseHandoverAccount({
           source: thread.providerInstanceId,
           model: thread.latestRunModel,
           allowed: preferences.usageLimitHandoverAccounts,
           allowedPaid: preferences.usageLimitHandoverPaidAccounts,
           accounts,
-          limited: limitedAccounts,
+          limited: new Set([
+            ...limitedAccounts,
+            ...accountsLimitedInChat({ ...records.value, accounts, now: nowMs }),
+          ]),
           now: nowMs,
         });
         if (target === undefined) continue;
