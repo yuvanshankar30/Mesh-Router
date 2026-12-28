@@ -1335,40 +1335,40 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       });
     }
   };
+  const confirmAndStopJob = async () => {
+    const confirmed = await requestConfirmDialog(
+      gt`Stop the whole job? The lead and its helpers will be asked to stop.`,
+      { variant: "destructive" },
+    );
+    if (confirmed !== true) return;
+    const freshLead = appAtomRegistry.get(environmentThreadShells.jobLeadRefAtom(threadRef));
+    if (
+      freshLead.environmentId !== leadRef.environmentId ||
+      freshLead.threadId !== leadRef.threadId
+    ) {
+      toastManager.add({ type: "error", title: gt`The job changed. Try again.` });
+      return;
+    }
+    const result = await interruptTurn({ environmentId, input: { threadId, wholeJob: true } });
+    if (result._tag === "Failure") {
+      toastManager.add({ type: "error", title: gt`Could not stop the job` });
+    } else if (!serverStopsWholeJob) {
+      toastManager.add({
+        type: "error",
+        title: gt`This computer runs an older version, so some helpers may still run. Stop them one by one.`,
+      });
+    } else {
+      const freshTree = appAtomRegistry.get(environmentThreadShells.jobTreeAtom(leadRef));
+      const { unstoppable } = planJobStop(freshTree, [], { includeRoot: true });
+      if (unstoppable > 0)
+        toastManager.add({ type: "error", title: gt`Some agents could not be reached to stop.` });
+    }
+  };
   const stopWholeJob = async () => {
     if (stoppingId !== null || !canStopJob) return;
     setStoppingId(JOB_STOP_ID);
-    try {
-      const confirmed = await requestConfirmDialog(
-        gt`Stop the whole job? The lead and its helpers will be asked to stop.`,
-        { variant: "destructive" },
-      );
-      if (confirmed !== true) return;
-      const freshLead = appAtomRegistry.get(environmentThreadShells.jobLeadRefAtom(threadRef));
-      if (
-        freshLead.environmentId !== leadRef.environmentId ||
-        freshLead.threadId !== leadRef.threadId
-      ) {
-        toastManager.add({ type: "error", title: gt`The job changed. Try again.` });
-        return;
-      }
-      const result = await interruptTurn({ environmentId, input: { threadId, wholeJob: true } });
-      if (result._tag === "Failure") {
-        toastManager.add({ type: "error", title: gt`Could not stop the job` });
-      } else if (!serverStopsWholeJob) {
-        toastManager.add({
-          type: "error",
-          title: gt`This computer runs an older version, so some helpers may still run. Stop them one by one.`,
-        });
-      } else {
-        const freshTree = appAtomRegistry.get(environmentThreadShells.jobTreeAtom(leadRef));
-        const { unstoppable } = planJobStop(freshTree, [], { includeRoot: true });
-        if (unstoppable > 0)
-          toastManager.add({ type: "error", title: gt`Some agents could not be reached to stop.` });
-      }
-    } finally {
-      setStoppingId(null);
-    }
+    // React Compiler can't compile `try`/`finally`.
+    await confirmAndStopJob().finally(() => setStoppingId(null));
   };
 
   if (jobRows.length === 0) {
