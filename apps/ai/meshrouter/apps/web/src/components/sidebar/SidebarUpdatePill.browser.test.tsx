@@ -252,6 +252,52 @@ describe("account menu", () => {
   });
 });
 
+describe("account menu in the Mac app", () => {
+  const openMenu = async () => {
+    await page.viewport(1280, 800);
+    setup(null, { isElectron: false });
+    const screen = await render(
+      <ToastProvider>
+        <SidebarProvider>
+          <Sidebar>
+            <SidebarChromeFooter isElectron={false} />
+          </Sidebar>
+        </SidebarProvider>
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Account" }));
+    return screen;
+  };
+  const macApp = () => {
+    const postMessage = vi.fn();
+    const stub = stubGlobal("webkit", {
+      messageHandlers: { meshrouterConnectDevice: { postMessage } },
+    });
+    return { postMessage, [Symbol.dispose]: () => stub[Symbol.dispose]() };
+  };
+
+  it("asks the app to connect a device from this Mac's own page", async () => {
+    using app = macApp();
+    await using _screen = await openMenu();
+    await userEvent.click(page.getByRole("menuitem", { name: "Connect a device" }));
+    expect(app.postMessage).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it("leaves it to the Devices window on the website", async () => {
+    using _app = macApp();
+    const meta = document.createElement("meta");
+    meta.name = "meshrouter-gate";
+    meta.content = "1";
+    document.head.append(meta);
+    using _gate = { [Symbol.dispose]: () => meta.remove() };
+    await using _screen = await openMenu();
+    await expect.element(page.getByRole("menuitem", { name: "Devices" })).toBeVisible();
+    await expect
+      .element(page.getByRole("menuitem", { name: "Connect a device" }))
+      .not.toBeInTheDocument();
+  });
+});
+
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
     ["one update button", "up-to-date", 3],

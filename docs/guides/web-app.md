@@ -182,7 +182,9 @@ Build the Mac and iPhone apps from a Mac with Xcode. They take your site address
    [Mac app's README](../../apps/ai/meshrouter/apps/mac/README.md#build) and
    [`apple-release.md`](apple-release.md). The Mac app opens this Mac's own server with no
    website; use **View > Show All Computers** to reach your website.
-3. Connect each device from your website in a browser:
+3. Connect each device from your website in a browser. In the Mac app, **MeshRouter > Connect a
+   Device…** opens that page for you (if the browser asks you to sign in, sign in and then follow the
+   steps below):
    1. Open the account menu and choose **Devices**.
    2. Choose **Connect a device**. Sign in with Google again if asked.
       You should see a QR code and a copyable code starting with `MR-`. It works once for 5 minutes.

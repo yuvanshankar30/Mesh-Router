@@ -23,6 +23,7 @@ import { requestConfirmDialog } from "../../confirmDialog";
 import { isGateApp } from "../../env";
 import { useAccountName } from "../../gate/accountName";
 import { DevicesDialog } from "../../gate/DevicesDialog";
+import { macConnectDevice } from "../../gate/devices";
 import { signOut, signOutEverywhere } from "../../gate/session";
 import { NOTIFICATION_MODE_LABELS } from "../../threadNotifications";
 import { useTheme } from "../../hooks/useTheme";
@@ -275,6 +276,8 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
   };
   const name = useAccountName() ?? gt`Account`;
   const [devicesOpen, setDevicesOpen] = useState(false);
+  // On the website this is in the Devices window. This Mac's own page asks the Mac app.
+  const macConnect = isGateApp() ? undefined : macConnectDevice();
   const endSession = (end: () => Promise<void>) =>
     void end().catch(() =>
       toastManager.add({
@@ -343,6 +346,11 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
             <T>Wrapped 2026</T>
           </MenuItem>
           {/* A local app has no sign-in and so nothing to list or end. */}
+          {macConnect ? (
+            <MenuItem onClick={macConnect}>
+              <T>Connect a device</T>
+            </MenuItem>
+          ) : null}
           {isGateApp() ? (
             <>
               <MenuItem onClick={() => setDevicesOpen(true)}>

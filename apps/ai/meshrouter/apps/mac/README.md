@@ -49,6 +49,11 @@ The first that fits, on launch and whenever the website signs the app out:
 **View > Show All Computers**, **Show This Mac Only** and **Open Website in Browser** switch by hand.
 A build without a website address opens only this Mac's server.
 
+**MeshRouter > Connect a Device…** opens your website's connect page in the browser, where you make
+the one-time code for an iPhone or another Mac. The app cannot make one: the website lets only a
+browser you signed in to do that. A build without a website address says so and links to the
+[setup guide](../../../../../docs/guides/web-app.md).
+
 To get into this Mac's server the app runs the server's own `auth pairing create`. To see and end
 such a session, use the server's `auth session list` and `auth session revoke`.
 
