@@ -8,9 +8,11 @@ Welcome to MeshRouter. This guide explains how MeshRouter works, what you need b
 
 ## How MeshRouter works
 
-MeshRouter is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`meshrouter.example.com` or local), and **mobile** (iOS and Android).
+MeshRouter is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one interface in a **web browser**, a **Mac app**, and on **iPhone and Apple Watch**.
 
-![Desktop, web, and phone clients connect to the MeshRouter server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+To install it, use the [MeshRouter guides](../../../../../docs/README.md). `meshrouter.example.com` in these pages stands for [your own website](../../../../../docs/guides/web-app.md). Many pages come from T3 Code, so some name things that MeshRouter doesn't offer, such as Android or a Windows and Linux desktop app.
+
+![The Mac app, a web browser, and the iPhone and Watch connect to the MeshRouter server on your computer, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 
 ### Core concepts
 
@@ -22,8 +24,8 @@ MeshRouter is an open-source control plane for coding agents. It gives the codin
 
 ## Prerequisites and expectations
 
-- **Bring your own subscription or API keys**: MeshRouter does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from MeshRouter).
-- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through MeshRouter servers.
+- **Bring your own subscription or API keys**: MeshRouter does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex, Claude and Google Antigravity can be installed and signed in from MeshRouter).
+- **Code stays on your machine**: Your agents send code and prompts from your host machine to your chosen provider. There are no MeshRouter servers. If you use your own website, what you type and see there passes through your own Cloudflare account.
 - **Your host must stay awake**: Your phone and `meshrouter.example.com` are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
 - **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
 - **No local-model focus**: MeshRouter is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
@@ -34,7 +36,7 @@ MeshRouter is an open-source control plane for coding agents. It gives the codin
 1. **Install MeshRouter** on the machine where your agents will run ([Install MeshRouter](./install.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Run `t3 up` on the host ([Remote access](./remote-access.md)).
+4. **Optional: connect your phone or another computer**: [Set up your own website](../../../../../docs/guides/web-app.md).
 
 ---
 
@@ -42,7 +44,7 @@ MeshRouter is an open-source control plane for coding agents. It gives the codin
 
 ### Getting started
 
-- [Install MeshRouter](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
+- [Install MeshRouter](./install.md) — Commands for a source install, and provider setup.
 - [Back up and restore your chats](./backup-and-restore.md) — `t3 backup` and `t3 restore`, and what is left out.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.

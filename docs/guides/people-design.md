@@ -1,7 +1,7 @@
 # Design: more than one person on a hosted copy
 
 **Status: a proposal for [issue #9](https://github.com/yuvanshankar30/Mesh-Router/issues/9). Nothing here is built.**
-Yuvan first answers [issue #36](https://github.com/yuvanshankar30/Mesh-Router/issues/36), then this page is approved,
+The owner first answers [issue #36](https://github.com/yuvanshankar30/Mesh-Router/issues/36), then this page is approved,
 then it is built. It is written for the answers recommended below. [What each answer changes](#what-each-answer-to-36-changes)
 covers the others.
 
@@ -10,9 +10,9 @@ someone ends their access. "The host" is whoever runs the copy and owns its Clou
 
 ## Needed from you
 
-- **Yuvan:** the four answers in #36. This page recommends: invited people, each with their own computers and their own
+- **The owner:** the four answers in #36. This page recommends: invited people, each with their own computers and their own
   AI accounts, and the host pays for hosting and voice.
-- **Yuvan or Raymond:** approve this page, and say yes or no to three choices:
+- **The owner:** approve this page, and say yes or no to three choices:
   1. [No invite links](#people-and-computers): the host adds each person by hand.
   2. [The saved chat list moves](#what-is-stored) from Firestore into the gate.
   3. People are told before they join that the host could use their computer.
@@ -29,7 +29,7 @@ each with its own server, port, tunnel and token.
 
 ## People and computers
 
-The settings file from issue #10 (`apps/ai/settings.json`, never committed; not merged yet) stays the only list.
+The settings file from issue #10 (`apps/ai/settings.json`, never committed) stays the only list.
 `people` replaces `allowedEmails`, and every computer names its owner:
 
 ```json
@@ -168,7 +168,7 @@ out. The table below the list names that rule.
 | | **Invited people (recommended)** | This page as written |
 | | Anyone | Not covered. Needs sign-up, computers added without a deploy, abuse limits, account deletion, a privacy policy, and strangers trusting the host with their computers. Needs a new design |
 | Computers | **Each brings their own (recommended)** | This page as written |
-| | Share Yuvan's, an account per person | Same gate, but **removing someone in the gate no longer ends their access**: see [Sharing a machine](#sharing-a-machine). The installers must also first allow two servers on one machine: they use one fixed port, and on Windows one fixed folder |
+| | Share the owner's, an account per person | Same gate, but **removing someone in the gate no longer ends their access**: see [Sharing a machine](#sharing-a-machine). The installers must also first allow two servers on one machine: they use one fixed port, and on Windows one fixed folder |
 | | Share one server | `owner` becomes a list. Everyone on it sees all its chats, files and AI accounts, so **#9's "Done when" can't be met between them**. Removing someone also means ending every session, link and scheduled task they made on it, and changing any key they could read |
 | AI accounts | **Each uses only their own (recommended)** | Nothing in the gate: accounts live on the owner's computer |
 | | Share | Whoever uses the server uses every account on it, with no limit per person. Check each provider's terms first (#36) |
@@ -177,9 +177,9 @@ out. The table below the list names that rule.
 
 ### Sharing a machine
 
-This is only for the answer "Share Yuvan's, an account per person". The machine stays with Yuvan when someone leaves,
+This is only for the answer "Share the owner's, an account per person". The machine stays with the owner when someone leaves,
 and their server there starts again by itself. T3 Connect, paired devices, linked computers, guest links and
-scheduled tasks set up on it would keep working. So after the steps under "Removing", Yuvan also does this on the machine:
+scheduled tasks set up on it would keep working. So after the steps under "Removing", the owner also does this on the machine:
 
 1. Stops that person's server and tunnel, and removes them so that they don't start again.
 2. Closes their account on the machine, so that no password, key or running program of theirs still works.
@@ -187,8 +187,8 @@ scheduled tasks set up on it would keep working. So after the steps under "Remov
    stop with it, but they are saved in its data. If that data is kept, they must be ended before the server is ever
    started again.
 
-**Their chats and files:** Yuvan controls the machine, so he decides, not the person who leaves. Proposal, agreed before
-they join: they get a copy and sign out of their AI accounts first, then Yuvan deletes the account and its files.
+**Their chats and files:** The owner controls the machine, so he decides, not the person who leaves. Proposal, agreed before
+they join: they get a copy and sign out of their AI accounts first, then the owner deletes the account and its files.
 
 Three more things come with this answer. Each person needs a standard account that can't read anyone else's files, because
 the gate can't check that. **Another user of the machine can also take a port while its owner's server is stopped.** The
@@ -200,7 +200,7 @@ these ways in still work.
 ## Order of work, once approved
 
 1. People, owners and the check in the gate, with tests 1 to 8 except the saved list.
-2. The saved chat list moves behind the gate, with its tests. Yuvan deletes the old Firestore list.
+2. The saved chat list moves behind the gate, with its tests. The owner deletes the old Firestore list.
 3. The web, phone, Mac and watch apps: switching person, and "sign out everywhere" says it means you, not both accounts. Test 9.
 4. Steps for adding and removing someone in the gate's README. Test 10.
 

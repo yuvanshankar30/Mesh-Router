@@ -1,5 +1,11 @@
 # Orchestration guidelines
 
+**For people:** you can ask one agent to split a big job between several others. Set a chat to **Works as:
+Orchestrate**, say what you want, and it hands out the parts and checks the results. It is told to ask
+you before anything risky, but in **Full access**, the default for new chats, nothing stops it. Choose a stricter
+[permission mode](../../apps/ai/meshrouter/docs/user/permission-modes.md) if you want to be asked. The rest of
+this page is the rule book that agents follow.
+
 One agent (the **lead**) can split a job between other agents (**helpers**) with the `delegate_task` tool.
 These are the rules for doing that in [MeshRouter](../../apps/ai/README.md). They are for agents, and for people who write prompts for them.
 A **worktree** is a separate folder with its own branch of the same project, so edits there don't touch anyone else's files.
@@ -22,15 +28,15 @@ Each rule below has one of these labels:
 | 1   | One lead              | Only advice. Enforced: `task_status` and `task_cancel` work only from the chat that started the task                                                                                                                                |
 | 2   | Split by files        | Local helpers declare read or write access. Overlapping writers get separate worktrees                                                                                                                                              |
 | 3   | Full brief            | Enforced: a helper doesn't get the lead's chat. Only advice: what the brief says                                                                                                                                                    |
-| 4   | Small teams           | Enforced: at most 3 levels and 8 running helpers per job. Only advice: four or fewer                                                                                                                                                |
-| 5   | Right account         | Enforced: the server doesn't swap the account a task names. Only advice: choosing it and saying when it is full                                                                                                                     |
+| 4   | Small teams           | Enforced: at most 3 levels and 8 running helpers per job, and a token budget if a person set one. Only advice: four or fewer                                                                                                        |
+| 5   | Right account         | Enforced: a task that names an account starts there or not at all. A person can let a full one hand over. Only advice: choosing it and saying when it is full                                                                        |
 | 6   | Proof, not "done"     | Only advice. "Completed" means the helper's turn ended. With `checks`, `verification` also says whether they passed                                                                                                                 |
 | 7   | One retry             | Only advice. The server doesn't retry failed work, but it can continue a helper that hit a usage limit                                                                                                                              |
 | 8   | A person approves     | Not true yet for merging, deploying, deleting, spending and messaging. Enforced: a helper can't start with more permission than its lead, and `t3_pending_request` refuses anything the server has recorded as a permission request |
 | 9   | No secrets in prompts | Only advice. Prompts are not scanned                                                                                                                                                                                                |
 | 10  | Stop cleanly          | Enforced for helpers started with `delegate_task`, when the lead is stopped with **Stop**                                                                                                                                           |
 
-This was checked by reading the code on 26 December 2026. If you change that behaviour, change this page in the same pull request.
+This was checked by reading the code on 27 December 2026. If you change that behaviour, change this page in the same pull request.
 
 ## The rules
 
@@ -128,7 +134,8 @@ Call `orchestrator_capabilities` first, match the account by its display name, a
 #### When a running chat hits its limit
 
 MeshRouter waits for the reset by default and uses the environment's existing automatic resume
-setting. To allow handover, set these fields in that environment's `userdata/settings.json`:
+setting. To allow handover, a person opens the command palette, chooses **When an account runs out**, then
+**Hand over**, and allows accounts there. The same settings in that computer's `userdata/settings.json`:
 
 ```json
 {
@@ -192,6 +199,7 @@ Stopping the lead stops its helpers. Finished work is kept.
 - Work that isn't committed is easy to lose later, so ask helpers to commit as they go.
 - Helpers keep running when the lead only finishes its turn, when a person's message interrupts that turn, or when an agent uses `t3_thread_interrupt` on the lead without `stop: true` (`keepDelegatedTasks` in [`Orchestrator.ts`][orchestrator]).
 - Stop doesn't reach chats opened with `create_threads` or `t3_thread_launch`. Those are separate chats, not helpers.
+- **Stop whole job**, in the list of agents, stops everything that belongs to the lead's job, those chats too, and no new helper can start meanwhile. It names a linked computer it could not reach.
 - A helper on a linked computer stops when that computer can be reached.
 - To stop one helper, use `task_cancel`.
 
@@ -244,7 +252,7 @@ What is wrong with it:
 3. Call `orchestrator_capabilities` and pick the account the person named.
 4. Send full briefs and declare each helper’s `workspaceAccess`.
 5. End your turn when you have nothing else to do. A finished helper wakes you, so don't keep checking.
-6. Read each change, run the tests ([`checks.sh`](../../checks.sh)), then bring the work together one branch at a time.
+6. Read each change, run the tests ([`checks.sh`](../../checks.sh); GitHub runs them too, on every pull request), then bring the work together one branch at a time.
 7. Tell the person what was done, what was tested, what failed and what needs their yes.
 
 [service]: ../../apps/ai/meshrouter/apps/server/src/mcp/OrchestratorMcpService.ts

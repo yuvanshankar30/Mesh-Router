@@ -9,8 +9,8 @@ Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Ki
 ## Why use MeshRouter instead of Claude Code or the Codex app?
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
-- **Remote-first**: Run `t3 up` on any box and drive it from anywhere.
-- **Native mobile app**: Approve steps, review PRs, and steer threads from iOS and Android.
+- **Use it from anywhere**: Your agents run on your computer. You steer them from a browser, a Mac, an iPhone or an Apple Watch.
+- **Native iPhone app**: Approve steps, review PRs, and steer threads from your phone.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use MeshRouter with my Claude Code subscription?
@@ -19,7 +19,7 @@ Yes.
 
 ## How much does MeshRouter cost?
 
-Nothing. You pay your own model/agent providers. You can also self-host or use LAN/Tailscale.
+Nothing. You pay your own model/agent providers. If you set up [your own website](../../../../../docs/guides/web-app.md), its domain and hosting are yours to pay too.
 
 ## Can I fork or redistribute MeshRouter?
 
@@ -31,15 +31,15 @@ Since v0.1.7, Claude in MeshRouter drains your 5-hour limit at the same rate as 
 
 ## How do I use MeshRouter remotely?
 
-Your agents run wherever the MeshRouter server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via LAN, Tailscale, or [meshrouter.example.com](https://meshrouter.example.com). See [Remote access](./remote-access.md).
+Your agents run wherever the MeshRouter server runs. To reach it from anywhere, [set up your own website](../../../../../docs/guides/web-app.md) with your own Google sign-in. There is no website run by MeshRouter. On your own network, you can also pair a browser directly: see [Remote access](./remote-access.md).
 
 ## How do I use MeshRouter on my phone?
 
-Build the iPhone app from source and connect it to your computer with a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+[Set up your own website](../../../../../docs/guides/web-app.md), then [build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Scan code** or **Paste code** and use a code from **Devices** on your website. The phone never asks for Google. It is a remote control: your computer runs the agents and must stay on. There is no Android app.
 
 ## Will I get banned for using my subscription?
 
-No. MeshRouter stays within the TOS of Claude Code, Codex, Google Antigravity, Grok Build, and official ACP bindings.
+We can't promise anything for your provider. MeshRouter runs the provider's own agent with your own sign-in, and each provider decides what its plans allow. Check its terms if you are unsure.
 
 ## Can I add a bunch of accounts for one provider?
 
@@ -55,9 +55,9 @@ No. MeshRouter focuses on frontier coding agents.
 
 ## Does my code go to MeshRouter's servers?
 
-No. Code and prompts go directly from your machine to your chosen provider.
+No. There are no MeshRouter servers. Your agents send code and prompts from your computer to the provider you chose. If you set up your own website, what you type and see there passes through your own Cloudflare account.
 
-By default, MeshRouter sends usage events with hashed IDs, provider and model names, token counts and timings. A custom model name is replaced by a label. Connection diagnostics are also on. Choose **Off**, **Minimal** or **Full** in **Settings → General → Privacy & telemetry** in the web or desktop app, or set `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` on the host. The mobile app's own crash reports and connection traces have separate switches in **Settings → About MeshRouter → Diagnostics**. See [Product usage data](./telemetry.md).
+MeshRouter sends no usage data unless you set up a service of your own to receive it. See [Product usage data](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 
@@ -65,11 +65,11 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup**, or run **Del
 
 ## Is there voice input?
 
-Yes—on-device speech on iOS, Android, and macOS 26+ desktop, or via a paired environment on web/desktop/mobile. See [Voice input](./voice-input.md).
+Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a dictation keyboard for other apps. See [Voice input](./voice-input.md).
 
 ## Does it work on Windows, Mac, and Linux?
 
-Yes, all three (desktop app and CLI). Note: there is no standalone `t3` binary for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).
+The server and the web app are built from source on all three. The desktop app is for Mac only (macOS 15 or later on Apple silicon). Windows users can also run agents inside WSL. See the [setup guide](../../../../../docs/guides/meshrouter-setup.md).
 
 ## Why is my provider not showing up?
 

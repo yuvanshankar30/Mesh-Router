@@ -3,60 +3,10 @@
 This is the list for every release of MeshRouter: check, back up, deploy, test, watch, and undo if needed.
 A release covers **the site** (the sign-in gate and the web app) and **the server on each computer**.
 
-**Version 1.0 is not ready.** On 26 December 2026 the blocking items below were still open (except PR 49,
-which added checks on `main`), and undo had not been practised.
+No version has been released yet, and undo has not been practised. The open work is in the
+[issues](https://github.com/yuvanshankar30/Mesh-Router/issues).
 
 The owner approves each release and is the one who deploys. Agents prepare the pull request and stop there.
-
-## What blocks version 1.0
-
-This split is a proposal. The owner can move any line.
-
-| Issue | Why it blocks |
-|---|---|
-| [#36 Decide who can use it](https://github.com/yuvanshankar30/Mesh-Router/issues/36) | It decides if [#9] blocks too |
-| [#8 Checks on every pull request](https://github.com/yuvanshankar30/Mesh-Router/issues/8) | Checks run on GitHub for every pull request and every push to `main`; `./checks.sh` runs the same locally, plus the Apple parts, which need a Mac |
-| [#37 Protect the main branch](https://github.com/yuvanshankar30/Mesh-Router/issues/37) | Without it, a failing check doesn't stop a merge |
-| [#10 Hosting details in settings](https://github.com/yuvanshankar30/Mesh-Router/issues/10) | This repo has placeholders, so the live site can't be built from it |
-| [#43 One copy of the code](https://github.com/yuvanshankar30/Mesh-Router/issues/43) | The live site is built from another repo, so a version here would not be what is live |
-| [#12 Test copy of the site](https://github.com/yuvanshankar30/Mesh-Router/issues/12) | Undo has to be practised somewhere that isn't live |
-| [#13 One-step install and update](https://github.com/yuvanshankar30/Mesh-Router/issues/13) | The Mac installer deletes the old server, so a computer can't go back |
-| [#31 Back up and restore chats](https://github.com/yuvanshankar30/Mesh-Router/issues/31) | Some updates can only be undone from a backup |
-| [#14 Keep AI sign-ins working](https://github.com/yuvanshankar30/Mesh-Router/issues/14) | Copied Claude sign-ins stop after about 8 hours |
-| [#15 Security review](https://github.com/yuvanshankar30/Mesh-Router/issues/15) | Serious problems must be fixed before a release |
-| [#26 Risky actions wait for a person](https://github.com/yuvanshankar30/Mesh-Router/issues/26) | A message from an agent must never work as permission |
-| [#29 No contact with T3 Code's services](https://github.com/yuvanshankar30/Mesh-Router/issues/29) | An update must never replace MeshRouter with T3 Code |
-| [#11 Replace the T3 Code branding](https://github.com/yuvanshankar30/Mesh-Router/issues/11) | Its trademark policy doesn't allow a fork to use it |
-| [#16 Get told when something breaks](https://github.com/yuvanshankar30/Mesh-Router/issues/16) | Otherwise nobody knows that it needs an undo |
-
-[#9 More than one person](https://github.com/yuvanshankar30/Mesh-Router/issues/9) blocks only if the answer to
-[#36] is more people than the emails on today's fixed list. All of them reach the same computers.
-
-To see which blocking issues are open now:
-
-```bash
-for n in 36 8 37 10 43 12 13 31 14 15 26 29 11 16; do gh issue view $n --repo yuvanshankar30/Mesh-Router --json number,state,title --jq '"\(.state) #\(.number) \(.title)"'; done
-```
-
-### What doesn't block it
-
-| Issues | Why not |
-|---|---|
-| [#4], [#5], [#7], [#39], [#40], [#41] (iPhone and Watch) | Built from source for Apple devices, separate from the site release |
-| [#17], [#18], [#19], [#20], [#21], [#22], [#23], [#24], [#25], [#27], [#28] (jobs with several agents) | Improvements. The release notes must not promise them before they are merged |
-| [#30] (project rules), [#32] (speed), [#34] (T3 Code updates) | Useful, but 1.0 can go out without them |
-| [#33] (guide on Windows and Linux) | The release notes say it isn't tested |
-
-### Not planned
-
-Version 1.0 does not wait for these. The owner plans no App Store release, no paid Apple account and no
-Android app (Apple devices only).
-
-| Issues | Why not planned |
-|---|---|
-| [#6] (App Store listing) | Nothing goes on the App Store |
-| [#3] (TestFlight), [#38] (APNs phone alerts), [#44] (signed Mac release) | Need a paid Apple Developer account |
-| [#45] (Android app) | Apple devices only |
 
 ## Version numbers
 
@@ -94,8 +44,8 @@ change" and "Going back".
 
 An agent can do this part.
 
-- [ ] Every blocking issue is closed.
-- [ ] The checks pass on GitHub for the exact commit that will be released ([#8]); `./checks.sh all` runs the same on your computer, plus the Apple parts, which need a Mac.
+- [ ] Every issue that must be fixed before this release is closed.
+- [ ] The checks pass on GitHub for the exact commit that will be released ([#8]); `./checks.sh all` runs the same on your computer, with the Apple parts if you have a Mac.
 - [ ] A pull request called "Release 1.0.0" sets the number and finishes the release notes.
 - [ ] You know if the chat database changes. It does if this prints anything. `OLD` is the version that is live,
   and `NEW` is the release commit:
@@ -104,10 +54,9 @@ An agent can do this part.
   git diff --stat OLD NEW -- apps/ai/meshrouter/apps/server/src/persistence/Migrations.ts apps/ai/meshrouter/apps/server/src/persistence/Migrations
   ```
 
-  For 1.0 the live version is in the private repo, so this can't compare them. The owner compares the full
-  list of migration numbers and file names in that `Migrations` folder in both repos, not just the highest
-  number (`186` here today). If the same number has a different name, startup refuses the database
-  (`apps/ai/meshrouter/apps/server/src/persistence/Migrations.ts` checks both). Test starting the release
+  If the live version was built from another copy of the code, compare the full list of migration numbers and
+  file names in that `Migrations` folder, not just the highest number. If the same number has a different
+  name, startup refuses the database (`Migrations.ts` checks both). Test starting the release
   build against a restored copy of the live database before switching.
 - [ ] `migrations` in `apps/ai/gate/wrangler.jsonc` is the same as in the live version. (That file is made from
   your private `apps/ai/settings.json`; the list is in `apps/ai/gate/scripts/settings.mjs`.) If it isn't, the site
@@ -131,13 +80,11 @@ An agent can do this part.
   [Back up and restore chats](../../apps/ai/meshrouter/docs/user/backup-and-restore.md) ([#31]). Don't copy the data folder while the server runs: the copy can be broken.
 - [ ] Keep backups private. They hold real chats. Never put one in this repo.
 
-For 1.0, "what is live" is the copy built from the private repo. Write down its commit too.
-
 ## 3. Deploy
 
 The owner does this part. Choose a time when no agent is working: updating a server stops them.
 
-1. Update the server on each computer ([#13]).
+1. Update the server on each computer with the [`update` command](../../apps/ai/ops/README.md#install-and-update). It backs up the chats first.
 2. Check that each one is online.
 3. Deploy the site from the same commit. The steps are in the [gate's README](../../apps/ai/gate/README.md#deploy).
 
@@ -240,17 +187,18 @@ code. They have not been tried.
 
 ### A computer
 
-Use the undo command from [#13]. It isn't merged yet, so today a computer can't go back in one step.
+Run the [`undo` command](../../apps/ai/ops/README.md#install-and-update) on that computer.
 
 **If the release changed the chat database, that is not enough.** An older server won't start on a database
-that a newer one has changed. Stop the server, restore the backup from step 2 ([#31]), then undo. Messages
-written after the backup are lost, so save anything important first. When most things work, a fix with a new
+that a newer one has changed: `undo` then puts the newer version back and says so. To go back anyway,
+[put the backup from step 2 back](../../apps/ai/meshrouter/docs/user/backup-and-restore.md#on-a-computer-set-up-with-meshroutersh-or-meshrouterps1),
+then undo. Messages written after the backup are lost, so save anything important first. When most things work, a fix with a new
 number is often better than an undo.
 
 ## Practise undo
 
-**Not practised yet.** It needs the test site ([#12]), the undo command ([#13]), the backup command ([#31]), and
-the owner's yes to deploy to the test site. Use only the test site, a test computer and made-up chats. Check the
+**Not practised yet.** It needs a [test site](../../apps/ai/gate/README.md#separate-test-site-and-rollback) ([#12]) and
+the owner's yes to deploy to it. Use only the test site, a test computer and made-up chats. Check the
 Worker's name before each command: it must be the test one.
 
 **The site**
@@ -264,7 +212,7 @@ Worker's name before each command: it must be the test one.
 
 3. On a practice branch, change the heading in `apps/ai/gate/src/signin/index.html` to "Undo practice". Deploy
    that to the test site. A private window must show the new heading.
-4. Start a timer and go back. If [#12] has its own command for this, use that one:
+4. Start a timer and go back. (`pnpm rollback:test COMMIT` is the other way: it builds an older commit again.)
 
    ```bash
    pnpm exec wrangler rollback VERSION_ID --name TEST_WORKER --message "Undo practice" --durable-objects-code-update-mode immediate
@@ -298,36 +246,7 @@ Never merge the practice branch. Then fill this in, and fix any step above that 
 | Computer | | | | | |
 | Computer, database changed | | | | | |
 
-[#3]: https://github.com/yuvanshankar30/Mesh-Router/issues/3
-[#4]: https://github.com/yuvanshankar30/Mesh-Router/issues/4
-[#5]: https://github.com/yuvanshankar30/Mesh-Router/issues/5
-[#6]: https://github.com/yuvanshankar30/Mesh-Router/issues/6
-[#7]: https://github.com/yuvanshankar30/Mesh-Router/issues/7
 [#8]: https://github.com/yuvanshankar30/Mesh-Router/issues/8
-[#9]: https://github.com/yuvanshankar30/Mesh-Router/issues/9
 [#12]: https://github.com/yuvanshankar30/Mesh-Router/issues/12
-[#13]: https://github.com/yuvanshankar30/Mesh-Router/issues/13
 [#16]: https://github.com/yuvanshankar30/Mesh-Router/issues/16
-[#17]: https://github.com/yuvanshankar30/Mesh-Router/issues/17
-[#18]: https://github.com/yuvanshankar30/Mesh-Router/issues/18
-[#19]: https://github.com/yuvanshankar30/Mesh-Router/issues/19
-[#20]: https://github.com/yuvanshankar30/Mesh-Router/issues/20
-[#21]: https://github.com/yuvanshankar30/Mesh-Router/issues/21
-[#22]: https://github.com/yuvanshankar30/Mesh-Router/issues/22
-[#23]: https://github.com/yuvanshankar30/Mesh-Router/issues/23
-[#24]: https://github.com/yuvanshankar30/Mesh-Router/issues/24
-[#25]: https://github.com/yuvanshankar30/Mesh-Router/issues/25
-[#27]: https://github.com/yuvanshankar30/Mesh-Router/issues/27
-[#28]: https://github.com/yuvanshankar30/Mesh-Router/issues/28
-[#30]: https://github.com/yuvanshankar30/Mesh-Router/issues/30
 [#31]: https://github.com/yuvanshankar30/Mesh-Router/issues/31
-[#32]: https://github.com/yuvanshankar30/Mesh-Router/issues/32
-[#33]: https://github.com/yuvanshankar30/Mesh-Router/issues/33
-[#34]: https://github.com/yuvanshankar30/Mesh-Router/issues/34
-[#36]: https://github.com/yuvanshankar30/Mesh-Router/issues/36
-[#38]: https://github.com/yuvanshankar30/Mesh-Router/issues/38
-[#39]: https://github.com/yuvanshankar30/Mesh-Router/issues/39
-[#40]: https://github.com/yuvanshankar30/Mesh-Router/issues/40
-[#41]: https://github.com/yuvanshankar30/Mesh-Router/issues/41
-[#44]: https://github.com/yuvanshankar30/Mesh-Router/issues/44
-[#45]: https://github.com/yuvanshankar30/Mesh-Router/issues/45

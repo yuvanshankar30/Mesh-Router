@@ -7,7 +7,7 @@ team. Keep the credit and the MIT licence.
 MeshRouter prompts coding agents from a browser, Mac, iPhone or Apple Watch. The agents run on
 your own computers. It is for Apple devices and the browser: there is no Android app and no App
 Store release. All emails, hosts, Firebase values and Cloudflare ids in this repo are examples.
-Read apps/ai/README.md for the short version.
+Read README.md for the short version.
 
 ## Parts
 
@@ -16,7 +16,7 @@ Read apps/ai/README.md for the short version.
 | apps/ai/meshrouter/ | The app: server, web, Mac, iPhone and Watch (apps/, packages/). Rules in its AGENTS.md. |
 | apps/ai/gate/ | Cloudflare Worker: Google sign-in and proxy to each computer. Own lockfile. See its README. |
 | apps/ai/ops/ | Scripts for Mac and Windows services, tunnels and Apple builds. See its README. |
-| docs/ | Setup guide, testing lists, decisions, store drafts, multi-agent rules. |
+| docs/ | Guides (index in docs/README.md), testing lists, design notes, multi-agent rules. |
 | skills/ | Shared skills under open licences. Do not add personal ones. |
 | checks.sh | Runs the checks on this computer. |
 
@@ -31,8 +31,8 @@ pnpm build
 pnpm start
 ```
 
-`pnpm dev` runs with live reload. Full steps, including your own gate:
-docs/guides/meshrouter-setup.md.
+`pnpm dev` runs with live reload. Full steps: docs/guides/meshrouter-setup.md. Your own gate:
+docs/guides/web-app.md.
 
 ## Checks
 

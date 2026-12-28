@@ -28,8 +28,12 @@ These steps are only for a PC that has no MeshRouter yet. Over an installed one 
 without backing up the chats, so use [`meshrouter.ps1 install`](../README.md#install-and-update) there,
 which makes the backup first and stops if it fails.
 
-Do this once, in an administrator PowerShell. You need Git and a clone of this repo. The commands use
-`C:\src\Mesh-Router` for the clone.
+Do this once, in an administrator PowerShell. You need [Git](https://git-scm.com/downloads) and a copy
+of this repo. The commands expect it in `C:\src\Mesh-Router`:
+
+```powershell
+git clone https://github.com/yuvanshankar30/Mesh-Router.git C:\src\Mesh-Router
+```
 
 1. Get Node and cloudflared. Download the Node 26.15.1 Windows x64 zip from
    [nodejs.org](https://nodejs.org/dist/v26.15.1/) and put its contents in `C:\meshrouter\node`, so that
@@ -50,8 +54,15 @@ Do this once, in an administrator PowerShell. You need Git and a clone of this r
 
    `robocopy` ends with a code from 1 to 7 when it worked. Plain `pnpm build` works for both local
    use and the website.
-3. To use the gate, save the tunnel token in `C:\meshrouter\secrets\tunnel-token`. See
-   [`docs/guides/web-app.md`](../../../../docs/guides/web-app.md) for the full website setup.
+3. To use the gate, copy the tunnel token
+   ([how to get it](../../../../docs/guides/web-app.md#4-connect-each-computer)) and save it from the clipboard:
+
+   ```powershell
+   New-Item -ItemType Directory -Force C:\meshrouter\secrets
+   Get-Clipboard | Set-Content C:\meshrouter\secrets\tunnel-token
+   ```
+
+   The next step makes the file private.
 4. Register the tasks, then check that both run and port 47820 is listed:
 
    ```powershell

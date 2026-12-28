@@ -1,24 +1,31 @@
-# Set up your own web app
+# Set up your own website
 
-You don't need this to use MeshRouter on one computer. The iPhone and Watch apps do need it.
+A website lets you reach your computers from any browser, and the iPhone and Watch apps need it. You don't
+need it to use MeshRouter on one computer, or for the Mac app with that Mac's own server.
 
-The website sits behind Google sign-in. Only you (and any email you add) can sign in on the website.
-You then connect your iPhone or Mac app with a one-time code from **Devices**. The Mac app also opens
-this Mac's own server with no website; you only need the website on a Mac to reach all your computers.
+How it fits together:
+
+- **The gate** is a small program on Cloudflare (a Worker). It shows the sign-in page, serves the web app
+  and passes requests on to your computers.
+- **Google sign-in** protects the website. Only you, and any email you add, can get in. The Mac, iPhone and
+  Watch apps never ask for Google: you connect them with a one-time code from the website.
+- **A tunnel** links each computer to Cloudflare from the inside, so you don't open a port to the internet.
 
 This guide uses only example values like `meshrouter.example.com` and `you@example.com`. Replace them
 with your own, and keep your real values out of public commits.
 
 ## 1. What you need
 
-- A Cloudflare account with your own domain (for example `example.com`).
-- A Firebase project for Google sign-in.
-- MeshRouter's server set up on each computer you want to reach. This guide calls them `pc` and `mac`;
-  you choose the names.
-- On your computer: Node 26.15.1 and pnpm 12.26.0.
-- On each computer you connect to the website: `cloudflared` 2025.7.0 or newer.
+- A Cloudflare account with your own domain (for example `example.com`). You should see the domain in
+  the Cloudflare dashboard.
+- A Firebase project for Google sign-in. Step 2 makes it. Firebase is Google's service for app sign-in.
+- One or more computers to run your agents, Mac or Windows. This guide calls them `mac` and `pc`; you
+  choose the names.
+- On the computer you set this up from: this repo, Node 26.15.1 and pnpm 12.26.0
+  ([how to get them](meshrouter-setup.md#run-it)).
 
-You should have your domain visible in Cloudflare before you continue.
+With only a Windows PC: run `check-gate.sh` in step 5 in Git Bash, which comes with Git (not tested).
+Voice typing has its own note in step 6, and section 7 needs a Mac.
 
 ## 2. Set up your own Google sign-in
 
@@ -53,57 +60,70 @@ You should have your domain visible in Cloudflare before you continue.
      step 4, and remove a computer you don't have.
    - `appBundleId`: your own reverse-DNS app id, for the iPhone and Mac apps.
 
-The commands below stop and say what is wrong while a value is missing.
+The commands below stop and say what is wrong while a value is missing. You get each `vpcServiceId` in step 4.
 
 ## 4. Connect each computer
 
-Each computer connects to Cloudflare over a private tunnel. No public port is opened.
+Do this once for each computer. The names and ports are:
 
-1. Create a Cloudflare Tunnel and a private Workers VPC service for each computer you want to reach:
-   - Mac runner: port `47821`. Follow [`apps/ai/ops/README.md`](../../apps/ai/ops/README.md#mac-mac).
-   - Windows PC: port `47820`. Follow
-     [`apps/ai/ops/windows/README.md`](../../apps/ai/ops/windows/README.md).
-   You should see each tunnel running and each VPC service listed by `wrangler vpc service list`.
-2. Copy each VPC service id into `apps/ai/settings.json`, as that computer's `vpcServiceId`. Then check the
+| Computer | Tunnel name in this guide | Port | Name in `settings.json` |
+|---|---|---|---|
+| Mac | `meshrouter-mac` | `47821` | `mac` |
+| Windows PC | `meshrouter-pc` | `47820` | `pc` |
+
+Cloudflare calls the private link from a Worker to a computer a
+[Workers VPC service](https://developers.cloudflare.com/workers-vpc/get-started/). It is in beta, so its
+pages and commands can change.
+
+1. **Sign in to Cloudflare from the terminal.** From the root of the repo:
+
+   ```bash
+   cd apps/ai/gate
+   pnpm install --frozen-lockfile
+   pnpm exec wrangler login
+   ```
+
+   Your browser opens. Allow the access. `wrangler` is Cloudflare's own command-line tool.
+2. **Make the tunnel.** In the [Cloudflare dashboard](https://dash.cloudflare.com), open **Networking >
+   Tunnels**, choose **Create a tunnel** and give it the name from the table. Cloudflare then shows an
+   install command. Don't run it: MeshRouter's scripts start the tunnel for you.
+3. **Copy the tunnel token.** Open the tunnel and find **Tunnel token** on its **Overview** tab. This token
+   is a password for the tunnel. The next step asks for it.
+4. **Set up the server and the tunnel on that computer.** Run the [install command](../../apps/ai/ops/README.md#install-and-update)
+   for Mac or Windows there. Paste the token when it asks.
+   You should then see the tunnel as **Healthy** in the dashboard. If it doesn't, check that your
+   network allows outgoing UDP on port 7844.
+5. **Find the tunnel's id.** Back in `apps/ai/gate`:
+
+   ```bash
+   pnpm exec wrangler tunnel list
+   ```
+
+6. **Make the private link.** Put the id in place of `TUNNEL_ID`. For the Mac:
+
+   ```bash
+   pnpm exec wrangler vpc service create meshrouter-mac --type http --tunnel-id TUNNEL_ID --ipv4 127.0.0.1 --http-port 47821
+   ```
+
+   For the Windows PC:
+
+   ```bash
+   pnpm exec wrangler vpc service create meshrouter-pc --type http --tunnel-id TUNNEL_ID --ipv4 127.0.0.1 --http-port 47820
+   ```
+
+   You should see `Created VPC service:` and an id. `pnpm exec wrangler vpc service list` shows it again.
+7. **Copy that service id** into `apps/ai/settings.json`, as that computer's `vpcServiceId`. Then check the
    file from `apps/ai/gate`:
 
    ```bash
-   pnpm install --frozen-lockfile
    pnpm settings
    ```
 
    You should see `Wrangler config is ready.` with the names of the secrets the next step needs.
-3. On each computer, create a session token for the gate.
-   - With `t3` on your `PATH`:
 
-     ```bash
-     t3 auth session issue --label gate --ttl 90d --token-only
-     ```
+## 5. Build, deploy and sign in
 
-   - With a built MeshRouter server (for example on the Mac runner):
-
-     ```bash
-     "$HOME/Library/Application Support/MeshRouter/runner/MeshRouter" \
-       "$HOME/Library/Application Support/MeshRouter/runner/app/dist/bin.mjs" \
-       auth session issue \
-       --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3" \
-       --label gate --ttl 90d --token-only
-     ```
-
-   You should see one long token printed. Copy it without sharing or committing it.
-4. From `apps/ai/gate`, save each token as a Worker secret. Paste the token only when prompted:
-
-   ```bash
-   pnpm exec wrangler secret put T3_TOKEN_PC
-   ```
-
-   ```bash
-   pnpm exec wrangler secret put T3_TOKEN_MAC
-   ```
-
-   You should see Cloudflare confirm each secret was saved.
-
-## 5. Build, test, deploy and sign in
+Each block starts from the root of the repo.
 
 1. Install the packages of the app:
 
@@ -112,26 +132,45 @@ Each computer connects to Cloudflare over a private tunnel. No public port is op
    pnpm install --frozen-lockfile
    ```
 
-2. Build, test and deploy from `apps/ai/gate`:
+2. Build, test and deploy:
 
    ```bash
+   cd apps/ai/gate
    pnpm release
    ```
 
    It checks your settings, builds the web app and the sign-in page, runs the gate's tests and then
    deploys. It stops before the deploy when any of them fails. Write down the version id Cloudflare
-   prints. You need it if you ever want to roll back:
-   see [the gate README](../../apps/ai/gate/README.md#separate-test-site-and-rollback).
-3. Open your site in a browser (for example `https://meshrouter.example.com`).
-   Click **Sign in with Google** and sign in with an email from `allowedEmails`.
-   You should see MeshRouter open and show your connected computers as online.
-4. Check that the site is ready for the new Mac and iPhone apps:
+   prints. You need it if you ever want to [go back](production.md#6-undo).
+3. On each computer, make a token that lets the gate in and save it as a secret of the gate. One command
+   does both. The computer needs your `apps/ai/settings.json` and a Cloudflare sign-in first: in
+   `apps/ai/gate`, run `pnpm install --frozen-lockfile`, `pnpm settings` and `pnpm exec wrangler login`.
+   Then on the Mac:
+
+   ```bash
+   apps/ai/ops/mac/meshrouter.sh renew
+   ```
+
+   On the Windows PC, in an administrator PowerShell:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File apps\ai\ops\windows\meshrouter.ps1 renew
+   ```
+
+   The token works for 90 days. Then run `renew` again: see [the two tokens](../../apps/ai/ops/README.md#the-two-tokens).
+4. Open your site in a browser (for example `https://meshrouter.example.com`). Choose **Sign in with
+   Google** and use an email from `allowedEmails`. You should see MeshRouter, with your computers online.
+5. Check that the site is ready for the Mac and iPhone apps:
 
    ```bash
    apps/ai/ops/check-gate.sh https://meshrouter.example.com
    ```
 
    You should see `OK: https://meshrouter.example.com is ready for code sign-in.`
+
+To update the site later, update the server on [each computer](../../apps/ai/ops/README.md#install-and-update)
+first. Then get the new source and do 1 and 2 again. Your values stay in `apps/ai/settings.json`. If your site is
+older than that file, read [Upgrade an existing Worker](../../apps/ai/gate/README.md#upgrade-an-existing-worker) first.
 
 ## 6. Optional: voice typing and saved chat list
 
@@ -147,6 +186,9 @@ Each computer connects to Cloudflare over a private tunnel. No public port is op
 3. Paste the key when asked. Nothing shows while you paste.
    The script checks the key with Groq, saves it to this Mac's Keychain (`meshrouter.groq`), and
    saves it as the Worker secret `GROQ_API_KEY`. You should see `saved` and `Done.`
+
+The script needs a Mac. On Windows, run `pnpm exec wrangler secret put GROQ_API_KEY` in `apps/ai/gate`
+and paste the key when asked.
 
 Without `GROQ_API_KEY`, voice typing shows as unavailable.
 
@@ -170,19 +212,20 @@ You should see the rules published in Firebase. Keep real email lists out of pub
 
 ## 7. Build and connect your apps
 
-Build the Mac and iPhone apps from a Mac with Xcode. They take your site address and app id from
-`apps/ai/settings.json` (do not use `example.com` or `com.example.*`).
+You need a Mac with Xcode. The builds take your site address and app id from `apps/ai/settings.json` (not
+`example.com` or `com.example.*`).
 
-1. **iPhone (with Apple Watch inside):** run `apps/ai/ops/install-iphone.sh`.
-   A free Apple ID install stops opening after 7 days; run the script again to renew it. The script
-   checks your website first and builds nothing if it is too old for the app.
-2. **Mac app:** run `apps/ai/ops/check-gate.sh` with your site address, then
-   `apps/ai/meshrouter/apps/mac/release.sh --dry-run`. It needs no Apple account and puts your site's
-   address in `apps/ai/meshrouter/apps/mac/build/release/MeshRouter.app`, for this Mac only
-   (without that file, `build.sh` alone makes an app without a website address). See the
-   [Mac app's README](../../apps/ai/meshrouter/apps/mac/README.md#build) and
-   [`apple-release.md`](apple-release.md). The Mac app opens this Mac's own server with no
-   website; use **View > Show All Computers** to reach your website.
+1. **iPhone and Apple Watch:** follow [Put MeshRouter on your iPhone and Apple Watch](install-iphone.md).
+2. **Mac app:** run this from the root of the repo:
+
+   ```bash
+   apps/ai/meshrouter/apps/mac/release.sh --dry-run
+   ```
+
+   It needs no Apple account. The app is then in
+   `apps/ai/meshrouter/apps/mac/build/release/MeshRouter.app`, for this Mac only. It opens this Mac's own
+   server; use **View > Show All Computers** to reach your website. More in the
+   [Mac app's README](../../apps/ai/meshrouter/apps/mac/README.md#install).
 3. Connect each device from your website in a browser. In the Mac app, **MeshRouter > Connect a
    Device…** opens that page for you (if the browser asks you to sign in, sign in and then follow the
    steps below):
@@ -198,20 +241,8 @@ Build the Mac and iPhone apps from a Mac with Xcode. They take your site address
 A connected device stays signed in for up to 30 days, or 14 days without use. A browser stays signed
 in for up to 24 hours, or 8 hours without use. The Apple Watch follows its iPhone.
 
-### See or end a local server session
-
-On this Mac's own server (without the website), you can list and revoke sessions with the server CLI:
-
-```bash
-"$HOME/Library/Application Support/MeshRouter/runner/MeshRouter" \
-  "$HOME/Library/Application Support/MeshRouter/runner/app/dist/bin.mjs" \
-  auth session list \
-  --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"
-```
-
-To end one session, replace `list` with `revoke <session-id>`. For a server started with
-`pnpm start`, run `node apps/server/dist/bin.mjs auth session list --base-dir ~/.t3` (or
-`~/.meshrouter` if you set `T3CODE_HOME=~/.meshrouter`).
+To see or end sessions on a computer's own server, see [the Mac steps](../../apps/ai/ops/README.md#mac-mac) or
+[the setup guide](meshrouter-setup.md#run-it).
 
 ## 8. Lost or stolen device
 
@@ -239,11 +270,9 @@ Removing the device is not enough: a connected device can use a terminal on your
    Step 2 changes only the website's key. Nothing here can delete the dictations saved on the stolen
    iPhone.
 4. Replace both computer tokens (`pc` and `mac`):
-   - On each computer, run `auth session list` to find the old `gate` session id, then run
-     `auth session revoke <session-id>`.
-   - Issue a new token with `auth session issue --label gate --ttl 90d --token-only`.
-   - From `apps/ai/gate`, save both with `pnpm exec wrangler secret put T3_TOKEN_PC` and
-     `pnpm exec wrangler secret put T3_TOKEN_MAC`.
+   - On each computer, run `renew` as in [step 5](#5-build-deploy-and-sign-in), part 3. Open that computer on
+     your site while `renew` waits: the old token ends once the site uses the new one.
+   - Run `status` in place of `renew` to see that the old one is gone.
 5. Look over both computers for unexpected files, running programs, or changed settings.
 6. If a **browser** was stolen, also revoke that Google account's refresh tokens in Firebase
    Authentication, so it cannot keep reading the saved chat list in Firestore.

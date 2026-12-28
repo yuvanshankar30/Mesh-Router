@@ -1,7 +1,10 @@
-# MeshRouter gate
+# The gate
 
-A Cloudflare Worker that signs the owner in and then serves the MeshRouter web app
-and proxies to the T3 servers on the owner's computers. It replaces the old `apps/ai/web` page.
+A Cloudflare Worker, `meshrouter-gate`, that signs the owner in and then serves the MeshRouter web app
+and proxies to the MeshRouter servers on the owner's computers. You only need it for your own website.
+
+**To set one up, follow [Set up your own website](../../../docs/guides/web-app.md).** This page explains how
+the gate works and how to run it locally. `meshrouter.example.com` stands for your own site.
 
 ## How it works
 
@@ -44,9 +47,8 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
 - Older app sign-in (kept until old builds are replaced): the phone app signs in through
   `GET /signin/app?challenge=...`, opened in iOS's own sign-in sheet. After Google,
   `POST /gate/app/code` returns a one-time code (60 s, stored hashed, spent by the first try), and
-  the app trades it with its PKCE secret at `POST /gate/app/session` for a normal session. Known
-  limit: another app on the phone could copy the `meshrouter://` address and ask for its own sign-in.
-  You would still have to accept it, so only continue when you tapped the button.
+  the app trades it with its PKCE secret at `POST /gate/app/session` for a normal session. Only
+  continue a sign-in that you started yourself.
 - The Apple Watch app has no sign-in page. It makes its own PKCE secret and sends the public half to
   the iPhone app, which asks `POST /gate/app/watch` for a one-time code with its own session (a
   watch may not vouch for another watch). The watch trades that code and its secret at
@@ -58,7 +60,7 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
   another chat. Both say when a linked computer did not answer. The count waits at most 3 s for one,
   then leaves it out for a minute. Real watches allow no WebSocket, so the gate opens a short one to
   the computer itself.
-- `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser, Mac and Android,
+- `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser and the Mac app,
   and for the iPhone app and Watch when no owner Groq key is saved. The iPhone app, its keyboard and
   the Watch use the owner's own key straight to Groq when they have one, and do not call this route.
   It takes one recording (at most 16 MB, 30 a minute) and sends it to Groq
@@ -110,12 +112,10 @@ Only HTTP routes are filtered. What a signed-in user can do over the app's own R
 One Worker secret per computer, its T3 bearer token. There are no defaults: without the secret
 (or the binding) that computer is offline. The Watch leaves it out unless neither is set up.
 
-1. On each computer, issue a session token for the gate with the T3 server's CLI:
-   `t3 auth session issue --label gate --ttl <lifetime> --token-only` (the default scopes are the
-   standard client ones; narrow them with `--scopes`). When it expires, issue and put a new one.
-   `apps/ai/ops` does steps 1 and 2 with one command: see `renew` in its README.
-2. From `apps/ai/gate`, run `pnpm settings` to generate the ignored configuration and list the required secret names. Paste each token when asked (never on the command line), for example:
-   `pnpm exec wrangler secret put T3_TOKEN_PC` and `pnpm exec wrangler secret put T3_TOKEN_MAC`.
+The [website guide](../../../docs/guides/web-app.md#5-build-deploy-and-sign-in) shows how to make and save
+them, such as `T3_TOKEN_PC` and `T3_TOKEN_MAC`. `pnpm settings` lists the names your settings need, and
+`apps/ai/ops` makes and saves one with one command: see [`renew`](../ops/README.md#the-two-tokens). The
+tokens have the standard client scopes; narrow them with `--scopes`.
 
 The Firebase values in the settings are the public web config. Keep bearer tokens and voice keys in Worker secrets.
 
@@ -200,14 +200,10 @@ old allowlist before restoring. Use a forward fix if you cannot safely restore t
 
 ## End all sessions
 
-Signed in: open **Devices** in the account menu to **Remove** one device or choose **Sign out
-everywhere** (or `POST /gate/signout-all` in the browser console on `meshrouter.example.com`:
-`await fetch("/gate/signout-all", { method: "POST" })`). It ends every session, clears pending
-connect codes and closes their sockets. It does not end the Google sign-in stored in another
-device's browser, which can still read the saved session list in Firestore. For a lost or stolen
-device, see [step 8 of the web app guide](../../../docs/guides/web-app.md#8-lost-or-stolen-device).
-If nobody can sign in, remove the computers' tokens (`wrangler secret delete T3_TOKEN_PC`, same for
-`MAC`) and revoke them on the computers.
+In the account menu, open **Devices** and choose **Sign out everywhere**. It ends every session, clears
+pending connect codes and closes their sockets. It does not end the Google sign-in stored in another
+device's browser, which can still read the saved session list in Firestore. For a lost or stolen device, or
+if nobody can sign in, see [step 8 of the website guide](../../../docs/guides/web-app.md#8-lost-or-stolen-device).
 
 ## Local run
 
@@ -215,8 +211,9 @@ Local only: `src/dev.ts` accepts unsigned Auth emulator tokens and plain `http` 
 has its own lockfile, so install it here as well as the app. Needs Node 26.15.1 and pnpm 12.26.0.
 
 1. Build the app, in `apps/ai/meshrouter`: `pnpm install --frozen-lockfile`, then `pnpm build`.
-2. Start a MeshRouter server there and issue a token for the gate (see [Secrets](#secrets)). With a
-   built app the CLI is `node apps/server/dist/bin.mjs`. Give both the same `--base-dir`.
+2. Start a MeshRouter server there with its own folder and port, and leave it running:
+   `node apps/server/dist/bin.mjs serve --base-dir ~/.meshrouter-gate --port 3000`. In another terminal, make
+   its token: `node apps/server/dist/bin.mjs auth session issue --base-dir ~/.meshrouter-gate --label gate --ttl 1d --token-only`.
 3. In `apps/ai/gate`:
 
 ```sh

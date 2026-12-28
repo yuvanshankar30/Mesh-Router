@@ -1,7 +1,7 @@
-# T3 Code Mobile
+# MeshRouter for iPhone
 
 > [!NOTE]
-> To install the released app from the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app). This guide covers building it from source.
+> To put the app on your own iPhone and Watch, follow [the install guide](../../../../../docs/guides/install-iphone.md). There is no App Store version and no Android app. This page is for developers and comes mostly from T3 Code, so it still names T3 Code's builds, Android and services that MeshRouter doesn't use.
 
 ## Quickstart
 
@@ -18,7 +18,7 @@ Run commands from `apps/mobile`.
 
 T3 Connect is optional and disabled in a fresh clone. Public configuration belongs in the
 repository-root `.env` or `.env.local`, not an `apps/mobile/.env` file. See
-[`../../.env.example`](../../.env.example).
+[`../../.env.example`](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.env.example).
 
 ## Dictation (iPhone and Watch)
 

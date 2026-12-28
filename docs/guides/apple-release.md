@@ -6,10 +6,7 @@ install from a Mac with Xcode using a free Apple ID (Apple devices only; no Andr
 - **Mac app:** run `apps/ai/meshrouter/apps/mac/build.sh` (ad-hoc signed for that Mac; it opens only this
   Mac's own server). To reach your site too, set `MESHROUTER_GATE_URL` and run `release.sh --dry-run`. See
   [apps/ai/meshrouter/apps/mac/README.md](../../apps/ai/meshrouter/apps/mac/README.md#build).
-- **iPhone app, with the Apple Watch app inside:** run `apps/ai/ops/install-iphone.sh` from a Mac with
-  Xcode. A free Apple ID install stops working after 7 days; run the script again to renew it. Widgets,
-  sharing and push do not work with a free Apple ID
-  ([memberships](https://developer.apple.com/support/compare-memberships/)).
+- **iPhone app, with the Apple Watch app inside:** follow [the install guide](install-iphone.md).
 
 Your site (the gate) has its own costs, which are not covered here.
 

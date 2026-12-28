@@ -1,11 +1,11 @@
-# iPhone test (28 minutes)
+# iPhone test (26 minutes)
 
 Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
 
 Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
 ([gate](../../apps/ai/gate/src/core.ts)).
 
-## Before you start (not part of the 20 minutes)
+## Before you start (not part of the 26 minutes)
 
 - [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
       `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)

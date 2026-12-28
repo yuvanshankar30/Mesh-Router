@@ -1,7 +1,8 @@
-# apps/ai/ops: MeshRouter on the computers
+# Run MeshRouter in the background
 
-Scripts that make each computer's T3 server reachable by the gate (`../gate`). Nothing here
-deploys or creates tunnels. Never pass a token on a command line or commit it.
+Scripts that keep a MeshRouter server running on a computer and make it reachable by [the gate](../gate/README.md).
+Nothing here deploys or creates tunnels: the [website guide](../../../docs/guides/web-app.md#4-connect-each-computer) does.
+Without a website you need only the server, not the tunnel. Never pass a token on a command line or commit it.
 
 ## Install and update
 
@@ -57,8 +58,8 @@ site can't reach the computer until you run `renew`; its chats are safe. In the 
 warns, and a message opens on the computer's own screen every day at 10:00.
 
 `renew` makes a new one and saves it as a secret of the gate's Worker without showing it. Run it after the
-first install too. It needs two things on that computer: your Worker's own values in
-`apps/ai/gate/wrangler.jsonc` (it stops on the example ones), and a Cloudflare sign-in (run
+first install too. It needs two things on that computer: your site's settings
+(copy your `apps/ai/settings.json` there and run `pnpm settings` in `apps/ai/gate`), and a Cloudflare sign-in (run
 `npx wrangler login` in `apps/ai/gate` once). The computer's name at the gate is `mac` or `pc`; for
 another, use `renew NAME` (Windows: `renew -Computer NAME`).
 
@@ -80,16 +81,29 @@ not touched. A second LaunchAgent runs `cloudflared` only while that server answ
 The first time an agent needs a folder such as Desktop, macOS asks whether **MeshRouter** may open
 it. Answer it at the Mac: until then other programs can wait for Desktop files too.
 
-`meshrouter.sh` runs the scripts below. You can also run them yourself:
+`meshrouter.sh` runs the scripts below. You can also run them yourself.
+
+**1. The server.** Needs Node. After `pnpm install` and `pnpm build`, in `apps/ai/meshrouter`, with a new, empty
+folder of your choice instead of `/path/to/new-folder`:
 
 ```sh
-# From apps/ai/meshrouter, after building apps/server:
-pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts DIR
-apps/ai/ops/mac/install-runner.sh DIR
+pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts /path/to/new-folder
+../ops/mac/install-runner.sh /path/to/new-folder
 ```
 
+You should see `Runner answers on port 47821`.
+
+**2. The tunnel**, only for a website. Needs `cloudflared` 2025.7.0 or newer (`brew install cloudflared`). Copy
+the tunnel token, then save it from the clipboard in a file that only you can read:
+
 ```sh
-# The tunnel. Its token is in ~/Library/Application Support/MeshRouter/tunnel-token
+mkdir -p "$HOME/Library/Application Support/MeshRouter"
+(umask 077; pbpaste > "$HOME/Library/Application Support/MeshRouter/tunnel-token")
+```
+
+Then, from the root of the repo:
+
+```sh
 apps/ai/ops/mac/install.sh            # --port, --token-file, --cloudflared, --node
 apps/ai/ops/mac/status.sh
 apps/ai/ops/mac/uninstall.sh          # --remove-token also deletes the token file
@@ -139,9 +153,8 @@ What is installed there, the scripts and the Claude sign-in: [`windows/README.md
 
 `-RemoveData` keeps `C:\meshrouter\t3\worktrees`, where T3 Code puts the worktrees it creates.
 
-The gate's bearer token for each computer is issued with T3's CLI (`renew` does it) and stored only
-as a Worker secret: see [`../gate/README.md`](../gate/README.md#secrets) and
-[`docs/guides/web-app.md`](../../../docs/guides/web-app.md). Removing a task or a tunnel does not
+The gate's bearer token for each computer is made on that computer (`renew` does it) and stored only as a
+Worker secret: see [the website guide](../../../docs/guides/web-app.md#5-build-deploy-and-sign-in). Removing a task or a tunnel does not
 revoke that token.
 
 ## Update

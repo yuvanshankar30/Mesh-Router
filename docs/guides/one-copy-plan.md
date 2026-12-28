@@ -1,10 +1,10 @@
 # Plan: build the live site from this repo
 
-Today the live site is built from a separate private repo. This repo is a copy of it with example settings. This
-plan makes this repo the only copy of the code ([issue 43](https://github.com/yuvanshankar30/Mesh-Router/issues/43)).
+This plan is for a live site that is still built from an older copy of this code, with real settings in it. This
+page calls that **the old copy**. The plan makes this repo the only copy of the code ([issue 43](https://github.com/yuvanshankar30/Mesh-Router/issues/43)).
 
 **This is a plan. No step has been done or practised yet.** It was written on 26 December 2026 from the code on
-GitHub and unfinished work for the issues below. The author could not see the private repo, the live site or either
+GitHub and unfinished work for the issues below. The author could not see the old copy, the live site or either
 computer. Where it says "live", check it first.
 
 The owner does every step that touches a live account, computer or key. A teammate prepares the code and the test site.
@@ -21,7 +21,7 @@ This repo is public, so this page doesn't write out the live names. Fill in thes
 
 | Needed | Why |
 |---|---|
-| The private repo's own pull request for saved session records | Those records need it. The owner checks that it is merged before comparing |
+| The old copy's own pull request for saved session records | Those records need it. The owner checks that it is merged before comparing |
 | [#8](https://github.com/yuvanshankar30/Mesh-Router/issues/8) checks (done here) | PR 49 merged checks on `main`, including `apps/ai/gate/pnpm-lock.yaml`. Checks run on GitHub for every pull request and every push to `main`; `./checks.sh` runs the same on your computer, plus the Apple parts, which need a Mac |
 | [#10](https://github.com/yuvanshankar30/Mesh-Router/issues/10) hosting settings | Real settings stay outside the repo |
 | [#12](https://github.com/yuvanshankar30/Mesh-Router/issues/12) test site | The place to practise |
@@ -45,7 +45,7 @@ care:
 | The PC's folder is now `C:\meshrouter` | An install in a new folder starts with no chats | Check the folder that the installer prints (step 6) |
 | The site address built into the servers is an example | Signing in to a tool that an agent uses can send you to the example address | Build each server with the live settings file (step 6) |
 | The app ids are examples | A second app appears beside the old one | Set the id that today's app has (step 7) |
-| The scripts that send accounts and skills or sign in are gone | Retiring the private copy would lose them | Keep them somewhere private (decision 4) |
+| The scripts that send accounts and skills or sign in are gone | Retiring the old copy would lose them | Keep them somewhere private (decision 4) |
 
 The drafts for #10 and #13 were written before that and change many of the same files. They must be redone on top of it
 first, so names in their commands can still change.
@@ -53,7 +53,7 @@ first, so names in their commands can still change.
 ## Four decisions for the owner
 
 1. **Where do the database rules live?** See step 3. Suggested: with whatever else uses that Firebase project.
-2. **Which version goes first?** Suggested: the smallest one, with only the private changes and the items above.
+2. **Which version goes first?** Suggested: the smallest one, with only the old copy's changes and the items above.
    If something breaks, there is less to search.
 3. **How long do we keep the old copy ready?** Suggested: two weeks after step 7, with every app rebuilt.
 4. **Where do the private pieces live afterwards?** Those are the settings file, the personal scripts and maybe the
@@ -61,17 +61,17 @@ first, so names in their commands can still change.
 
 ## 1. Compare the two copies (owner)
 
-First stop new work in the private copy. Then list what differs. `a5af8b3` is the commit that put the app in this
+First stop new work in the old copy. Then list what differs. `a5af8b3` is the commit that put the app in this
 repo, so later work here doesn't get in the way. Nothing here changes either repo.
 
 That commit is older than pull request 46, so it can still hold live names. Where both copies have the same one, the
-list below doesn't show it. Take the values for step 2 from the private copy and the live site, not from this list.
+list below doesn't show it. Take the values for step 2 from the old copy and the live site, not from this list.
 
 `meshrouter/SNAPSHOT.md` says that the app part came from a local T3 Code fork and included edits that were not
-committed. If the live app is still built from that fork, and not from a folder in the private repo, compare it too.
+committed. If the live app is still built from that fork, and not from the old copy, compare it too.
 
 ```bash
-OLD=/path/to/private-repo/the-folder-with-gate-meshrouter-and-ops
+OLD=/path/to/old-copy/the-folder-with-gate-meshrouter-and-ops
 NEW=/path/to/Mesh-Router
 ```
 
@@ -84,7 +84,7 @@ git -C "$NEW" archive a5af8b3:apps/ai | tar -x -C "$WORK/copy"
 cd "$WORK" && git diff --no-index --no-renames --name-status copy old
 ```
 
-`M` is different, `A` is only in the private copy, `D` is only in this repo. See one file with
+`M` is different, `A` is only in the old copy, `D` is only in this repo. See one file with
 `git diff --no-index copy/FILE old/FILE`. **Don't paste the output into an issue, pull request or public chat:** it
 can hold real settings. Delete `$WORK` afterwards.
 
@@ -100,7 +100,7 @@ Put each difference in one group:
 
 Also compare these, which the file list can't show:
 
-- [ ] **Is the private repo what is really live?** Compare the commit's date with the live version's:
+- [ ] **Is the old copy what is really live?** Compare the commit's date with the live version's:
       `wrangler deployments list --name WORKER`.
 - [ ] **The Worker.** Its name, address, compatibility date and flags, and its Durable Object `migrations` list.
       This repo has `2026-12-01`, `no_websocket_standard_binary_type` and one migration, `v1`.
@@ -108,17 +108,16 @@ Also compare these, which the file list can't show:
       and one `T3_TOKEN_...` for each computer, ending in its id.
 - [ ] **Each computer's server.** Which commit was it built from? Does the folder it was built in have edits of its own?
 - [ ] **The chat database's version.** Compare the file names in
-      `meshrouter/apps/server/src/persistence/Migrations`. This repo must have every one the private copy has, with
+      `meshrouter/apps/server/src/persistence/Migrations`. This repo must have every one the old copy has, with
       the same number and name. If not, the new server can refuse to start. The highest here is `186`.
 - [ ] **The names of the computers' background services,** and the folder that holds each one's chats.
 - [ ] **The installed apps.** The phone, Watch and Mac app ids, and the commit each was built from.
-- [ ] **Anything that deploys by itself** from the private repo: GitHub Actions, Cloudflare Builds, scheduled jobs.
-- [ ] **What else is in the private repo.** Other sites there are not part of this plan and must keep working.
+- [ ] **Anything that deploys by itself** from the old copy: GitHub Actions, Cloudflare Builds, scheduled jobs.
 
 To move changes over, start from the same old commit so that Git can merge them with newer work here:
 
 ```bash
-cd "$NEW" && git fetch origin && git switch -c private-changes a5af8b3
+cd "$NEW" && git fetch origin && git switch -c old-changes a5af8b3
 ```
 
 Copy only the wanted files from `$WORK/old` into `apps/ai`. Never copy `gate/src/config.ts` or `gate/wrangler.jsonc`
@@ -165,7 +164,7 @@ These values must be **the same as the live ones**, or you make a new, empty sit
 
 Keys are not in this file. They stay in the Worker, and a new version of the same Worker keeps them.
 
-Compare the `wrangler.jsonc` it writes with the private one. Only `build` and `vars` should be different, apart from
+Compare the `wrangler.jsonc` it writes with the old one. Only `build` and `vars` should be different, apart from
 comments and order. We tried the draft with made-up values against the example file in this repo: only those two and
 the made-up name, address and VPC ids were different.
 
@@ -178,7 +177,7 @@ repo.** Publishing rules replaces all rules of that database. A comment in this 
 other sites use the same Firebase values. If so, publishing only MeshRouter's part could break or open up the others.
 
 1. Copy the live rules from the Firebase console into a file outside the repos. This is your way back.
-2. Compare them with the rules file in the private repo. If they differ, find out why before going on.
+2. Compare them with the rules file in the old copy. If they differ, find out why before going on.
 3. Check that they allow exactly what the app here writes
    (`apps/ai/meshrouter/apps/web/src/gate/savedSessions/logic.ts`):
    - Collection `ai_mesh_sessions`, document name `<computer>_<chat id>`, where the computer is one of the live ids.
@@ -231,7 +230,7 @@ The apps on the test site **(draft)**, with `MESHROUTER_SETTINGS` naming the tes
 Choose a quiet time. Open tabs lose their connection for a moment. The computers aren't touched, so agents there
 keep running.
 
-1. Turn off everything in the private repo that deploys MeshRouter by itself. Otherwise a merge there puts the old
+1. Turn off everything in the old copy that deploys MeshRouter by itself. Otherwise a merge there puts the old
    site back.
 2. Get a clean copy of the chosen commit, and start each block below in its top folder.
 3. Write down the live version id:
@@ -249,7 +248,7 @@ keep running.
    cd ../../../gate && pnpm run assets
    ```
 
-5. Make `wrangler.jsonc` and compare it with the private one again. `migrations` must be the same as the live one. If
+5. Make `wrangler.jsonc` and compare it with the old one again. `migrations` must be the same as the live one. If
    it has a new entry, stop: you could not go back past it. **(draft)**
 
    ```bash
@@ -277,7 +276,7 @@ code, settings and keys. Sign-ins should stay. If a computer already has the new
 check on the test site that the old site works with it.
 
 Don't renew a key during steps 5 to 7. If one runs out and you must, a rollback would bring the old key back, and
-wrangler warns about that. Then answer no, and deploy the site from the private copy the way you do today. That keeps
+wrangler warns about that. Then answer no, and deploy the site from the old copy the way you do today. That keeps
 the new key.
 
 ## 6. Switch the computers, one at a time (owner)
@@ -353,7 +352,7 @@ you are sure of this one.
 - If this repo's server upgraded the chat database, the old server can't start. `undo` then puts the new one back
   and says so. Go back with the backup, as below.
 - If you stopped old Mac services in step 4, `undo` starts the old server under the new name. That is fine for a while.
-  To go back fully, run this repo's `uninstall`, which keeps the chats, and install from the private copy the way
+  To go back fully, run this repo's `uninstall`, which keeps the chats, and install from the old copy the way
   you do today.
 
 ### Going back with the backup
@@ -407,7 +406,7 @@ you are sure of this one.
    to the newer one, so they must be replaced or removed too.
 3. Run `undo` again straight away. **Don't run `status` or `renew`, or turn the server or token reminder back
    on, before that.** Each one opens the database with the new version, which upgrades the restored copy again.
-4. Run `status`. It must show the old version, or `unknown version` for one from the private copy. After the
+4. Run `status`. It must show the old version, or `unknown version` for one from the old copy. After the
    old server passes its checks, turn the token reminder back on (and `MeshRouter Server` if `status` says it
    is disabled):
    - Mac: `launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/TOKEN_NAME.plist"`
@@ -420,27 +419,27 @@ after a few good days. Keep the same app ids, so that the new app replaces the o
 
 | App | How **(draft)** | Going back |
 |---|---|---|
-| iPhone and Watch | `apps/ai/ops/install-iphone.sh` (local build for Apple devices; no App Store or paid Apple account is planned). The Watch app is inside the iPhone app. Check the address it prints | Build and install it from the private copy, the way you do today |
+| iPhone and Watch | `apps/ai/ops/install-iphone.sh` (local build for Apple devices; no App Store or paid Apple account is planned). The Watch app is inside the iPhone app. Check the address it prints | Build and install it from the old copy, the way you do today |
 | Mac | `./build.sh` in `apps/ai/meshrouter/apps/mac` (local build; no paid Apple account or Developer ID signing is planned), then replace the app. Zip the old one first | Quit it and put the zipped one back |
 
 Build them with the live settings file named, as in step 2. Compare its `appBundleId` with today's app first.
 
 You may have to sign in again, and the Mac may ask for the microphone again. With a free Apple ID the iPhone app
-stops after 7 days, so an old build is no backup: keep the private copy able to build until step 8.
+stops after 7 days, so an old build is no backup: keep the old copy able to build until step 8.
 
 ## 8. Retire the old copy (owner)
 
 After the waiting time, with every check still good:
 
 1. Move the private pieces to their new home (decision 4), and run one of the personal scripts from there.
-2. Mark the private repo's last MeshRouter commit with a tag, so that it can still be built.
-3. Replace its MeshRouter folder with a note that points here. Leave its other sites, and the database rules if they
+2. Mark the old copy's last MeshRouter commit with a tag, so that it can still be built.
+3. Replace its MeshRouter folder with a note that points here. Leave everything else there, and the database rules if they
    live there, alone.
 4. Remove access keys that only the old deploy used.
 5. Update what `apps/ai/README.md` and `apps/ai/gate/README.md` say about the hosted copy and who deploys it.
 
-`apps/ai/gate/README.md` also names a script on the owner's Mac that restores the page from before MeshRouter. Check if it
-needs the private folder before you remove anything.
+If you saved a script that restores the page from before MeshRouter, check that it doesn't need the old copy
+before you remove anything.
 
 **Going back:** use the tag. After this step, the normal way back is an earlier version of this repo.
 

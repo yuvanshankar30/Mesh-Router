@@ -301,6 +301,8 @@ This feature was built and checked with tests and a fake network. At the time of
 
 ## Mac app and website
 
+On [your own website](../../../../../docs/guides/web-app.md#voice-typing), also when you open it in the Mac app, voice typing sends the recording through your site to Groq with the site's own key. Without that key, voice typing is unavailable there. **Choose where audio goes** below is for a server you open directly, such as `pnpm start` on this computer.
+
 Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
 
 ### Send a recording

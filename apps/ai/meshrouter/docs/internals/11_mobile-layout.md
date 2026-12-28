@@ -62,7 +62,7 @@ Platform splits live in layers 1, 2 and 4, as `.ios` and `.android` files.
 
 `apps/mobile-nitro` draws its own tab bars, so the system safe area alone cannot place anything at
 the bottom. Native code decides what covers a screen, and feature code asks
-[`ui/bottomInsets.ts`](../../apps/mobile-nitro/src/ui/bottomInsets.ts) (`useSafeArea` has no
+[`ui/bottomInsets.ts`](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/apps/mobile-nitro/src/ui/bottomInsets.ts) (`useSafeArea` has no
 bottom edge):
 
 - **The screen's bottom safe area includes the app's chrome over it.** On iOS, the floating tab
