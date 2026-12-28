@@ -19,6 +19,7 @@ import type {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
+  OrchestrationV2HelperJob,
   OrchestrationV2WorkflowOrigin,
   OrchestrationV2LinkOrigin,
   OrchestrationV2LinkedSender,
@@ -123,6 +124,7 @@ export interface ThreadLaunchInput {
   readonly threadId?: ThreadId;
   readonly reuseExistingThread?: boolean;
   readonly projectCheckStartedAt?: string;
+  readonly jobTokenBudget?: number;
   readonly projectId: ProjectId;
   readonly title: string;
   readonly reviewPullRequest?: ResolvedTarget;
@@ -154,6 +156,8 @@ export interface ThreadLaunchInput {
   readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
   /** The thread whose agent asked for this launch. */
   readonly launchedFrom?: OrchestrationV2ThreadReference;
+  /** The caller's place in its job, when a linked environment's agent asked. */
+  readonly helperJob?: OrchestrationV2HelperJob;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
 }
@@ -325,6 +329,7 @@ export class ThreadLaunchService extends Context.Service<
     readonly childWorktreeRepositories: (input: {
       readonly projectId: ProjectId;
       readonly parentWorktreePath: string | null;
+      readonly requireRepository?: boolean;
     }) => Effect.Effect<ReadonlyArray<{ readonly path: string }> | undefined, TaskFolderError>;
     /**
      * A person's worktree request runs in the folder when the project is a plain folder with no
@@ -1761,6 +1766,10 @@ const make = Effect.gen(function* () {
               ...(input.linkOrigin === undefined ? {} : { linkOrigin: input.linkOrigin }),
               ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
+              ...(input.helperJob === undefined ? {} : { helperJob: input.helperJob }),
+              ...(input.jobTokenBudget === undefined
+                ? {}
+                : { jobTokenBudget: input.jobTokenBudget }),
               ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
@@ -2124,6 +2133,19 @@ const make = Effect.gen(function* () {
       }
       // delegate_task cannot name repositories, so the agent cannot choose them for its child.
       const plan = yield* taskFolders.plan({ projectId: input.projectId, uncapped: true });
+      if (
+        input.requireRepository &&
+        ((plan === null && (yield* isNonGitProject(input.projectId))) ||
+          (plan !== null &&
+            !plan.projectIsRepository &&
+            !plan.laysOutFolder &&
+            plan.repositories.length === 0))
+      ) {
+        return yield* new TaskFolderError({
+          operation: "plan",
+          detail: "This folder has no Git repository available for a separate worktree.",
+        });
+      }
       yield* TaskFolders.requireSomeRepository(plan);
       // Past the cap, the launch's own default selection would take none of them. A layout
       // command picks its own checkouts from an empty selection, so it keeps that.

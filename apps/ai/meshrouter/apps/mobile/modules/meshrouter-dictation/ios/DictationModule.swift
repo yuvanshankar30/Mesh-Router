@@ -10,12 +10,17 @@ public final class DictationModule: Module, @unchecked Sendable {
 
   public func definition() -> ModuleDefinition {
     Name("MeshRouterDictation")
-    Events("onStage", "onChange")
+    Events("onStage", "onChange", "onPhoneModel")
 
     // The keyboard is another process, so its changes arrive as a Darwin notification.
-    OnCreate {
+    OnCreate { [weak self] in
+      guard let self else { return }
       DictationStore.shared.dropOldThings()
       self.observeChanges()
+      PhoneModelStore.find()
+      PhoneModelStore.shared?.onChange = { [weak self] state in
+        self?.sendEvent("onPhoneModel", state)
+      }
     }
     OnDestroy {
       if let token = self.changeToken { notify_cancel(token) }
@@ -33,8 +38,18 @@ public final class DictationModule: Module, @unchecked Sendable {
       }
       state["keyboardSeenAt"] = store.keyboardSeenAt.map(Self.milliseconds)
       state["worksUntil"] = SigningExpiry.earliest.map(Self.milliseconds)
+      if let model = PhoneModelStore.shared {
+        var phone = model.state
+        phone["totalBytes"] = model.totalBytes
+        phone["supported"] = model.isSupported
+        phone["keyboardFits"] = store.keyboardRoom.map { $0 >= PhoneSpeech.neededRoom }
+        state["phone"] = phone
+      }
       return state
     }
+    Function("downloadPhoneModel") { PhoneModelStore.shared?.start() }
+    Function("stopPhoneModel") { PhoneModelStore.shared?.stop() }
+    AsyncFunction("deletePhoneModel") { try PhoneModelStore.shared?.delete() }
     AsyncFunction("saveKey") { (key: String) async throws -> String in
       try await DictationEngine.shared.saveKey(key).rawValue
     }
@@ -59,7 +74,9 @@ public final class DictationModule: Module, @unchecked Sendable {
 
     AsyncFunction("getHistory") { () -> [[String: Any]] in
       DictationStore.shared.history.map {
-        ["id": $0.id.uuidString, "text": $0.text, "at": Self.milliseconds($0.at)]
+        var line: [String: Any] = ["id": $0.id.uuidString, "text": $0.text, "at": Self.milliseconds($0.at)]
+        line["heard"] = $0.heard
+        return line
       }
     }
     AsyncFunction("deleteHistory") { (id: String) in

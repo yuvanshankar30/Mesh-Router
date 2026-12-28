@@ -229,8 +229,8 @@ export const voiceInputAtom = Atom.make((get) => {
       const status = recorder.getStatus();
       if (!status?.isRecording) return null;
       const { rawAudio } = session.getSnapshot();
-      const key = isGateApp ? registry.get(dictationStateAtom)?.key : undefined;
-      if (reachedDictationLimit(status.durationMillis, rawAudio, key))
+      const own = isGateApp ? registry.get(dictationStateAtom) : null;
+      if (reachedDictationLimit(status.durationMillis, rawAudio, own?.key, own?.settings.speech))
         void session.controller.stop();
       return { durationMillis: status.durationMillis, metering: status.metering };
     },

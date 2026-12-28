@@ -28,6 +28,11 @@ node="$HOME/.nvm/versions/node/v26.15.1/bin"
 export PATH="$node:$PATH"
 export APP_VARIANT=production T3CODE_IOS_PERSONAL_TEAM=0 CI=1
 app_id=${MESHROUTER_APP_ID:-} gate=${MESHROUTER_GATE_URL:-} team=${MESHROUTER_TEAM:-}
+if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f "$mobile/../../../settings.json" ]; then
+  gate=$(node "$mobile/../../../gate/scripts/settings.mjs" get origin)
+  app_id=$(node "$mobile/../../../gate/scripts/settings.mjs" get appBundleId)
+fi
+export MESHROUTER_GATE_URL=$gate MESHROUTER_APP_ID=$app_id
 mkdir -p "$work"
 
 stop() { echo "$1" >&2; exit 1; }

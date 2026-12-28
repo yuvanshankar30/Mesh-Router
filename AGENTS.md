@@ -7,7 +7,7 @@ team. Keep the credit and the MIT licence.
 MeshRouter prompts coding agents from a browser, Mac, iPhone or Apple Watch. The agents run on
 your own computers. It is for Apple devices and the browser: there is no Android app and no App
 Store release. All emails, hosts, Firebase values and Cloudflare ids in this repo are examples.
-Read apps/ai/README.md for the short version.
+Read README.md for the short version.
 
 ## Parts
 
@@ -16,7 +16,7 @@ Read apps/ai/README.md for the short version.
 | apps/ai/meshrouter/ | The app: server, web, Mac, iPhone and Watch (apps/, packages/). Rules in its AGENTS.md. |
 | apps/ai/gate/ | Cloudflare Worker: Google sign-in and proxy to each computer. Own lockfile. See its README. |
 | apps/ai/ops/ | Scripts for Mac and Windows services, tunnels and Apple builds. See its README. |
-| docs/ | Setup guide, testing lists, decisions, store drafts, multi-agent rules. |
+| docs/ | Guides (index in docs/README.md), testing lists, design notes, multi-agent rules. |
 | skills/ | Shared skills under open licences. Do not add personal ones. |
 | checks.sh | Runs the checks on this computer. |
 
@@ -31,21 +31,22 @@ pnpm build
 pnpm start
 ```
 
-`pnpm dev` runs with live reload. Full steps, including your own gate:
-docs/guides/meshrouter-setup.md.
+`pnpm dev` runs with live reload. Full steps: docs/guides/meshrouter-setup.md. Your own gate:
+docs/guides/web-app.md.
 
 ## Checks
 
 Checks run on GitHub for every pull request and every push to main
-(`.github/workflows/checks.yml`). A red check is a real failure to fix. `./checks.sh` runs the
-same parts on your computer before you push, plus the Apple parts, which only run on a Mac with
-Xcode. Run it from the repo root:
+(`.github/workflows/checks.yml`). The Apple parts run there too, on GitHub's Macs, when a change
+touches them (`.github/workflows/apple.yml`). A red check is a real failure to fix. `./checks.sh`
+runs the same parts on your computer before you push; the Apple parts need a Mac with Xcode. Run
+it from the repo root:
 
 ```sh
 ./checks.sh              # list the parts
 ./checks.sh types web    # only the parts your change touches
 ./checks.sh gate         # the gate package
-./checks.sh apple        # watch, mac, iphone. Only here, on a Mac with Xcode
+./checks.sh apple        # dictation, watch, mac, iphone. Needs a Mac with Xcode
 ./checks.sh all          # everything except scripts
 ```
 

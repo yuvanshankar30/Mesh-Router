@@ -28,6 +28,7 @@ declare global {
     webkit?: {
       readonly messageHandlers?: {
         readonly meshrouterRestart?: { readonly postMessage: (message: null) => void };
+        readonly meshrouterConnectDevice?: { readonly postMessage: (message: null) => void };
       };
     };
   }

@@ -16,5 +16,22 @@
   },
   "durable_objects": { "bindings": [{ "name": "GATE", "class_name": "Gate" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gate"] }],
+  // Made up, for the emulators. To try others, put GATE_SETTINGS as one line of JSON in .dev.vars.
+  "vars": {
+    "GATE_SETTINGS": {
+      "origin": "https://local.example.net",
+      "workerName": "meshrouter-gate-dev",
+      "allowedEmails": ["owner@kite.example", "owner.two@example.net"],
+      "firebase": {
+        "projectId": "demo-meshrouter",
+        "apiKey": "demo-api-key",
+        "authDomain": "demo-meshrouter.firebaseapp.com"
+      },
+      "computers": [
+        { "id": "pc", "label": "PC", "vpcServiceId": "local-pc" },
+        { "id": "mac", "label": "MacBook", "vpcServiceId": "local-mac" }
+      ]
+    }
+  },
   "dev": { "ip": "127.0.0.1", "port": 8790 }
 }

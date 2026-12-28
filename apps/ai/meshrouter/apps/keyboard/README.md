@@ -13,12 +13,20 @@ A keyboard with a Dictate button and a few basic keys, no letters.
 | `Sources/KeyboardView.swift`                 | The screen: sizes, words and motion as decided in `voice-look.md` |
 | `Sources/KeyButton.swift`, `LevelView.swift` | Its colours and buttons, and the level line                       |
 | `Sources/KeyboardViewController.swift`       | The wiring                                                        |
+| `Sources/LocalSpeechBridge.swift`            | Gives the Engine the speech model of `apps/local-speech`          |
 
 `./test.sh` checks the model and the recorder's page on a Mac, with a fake microphone, and the screen's
 frames with Mac Catalyst. It needs Node and Xcode.
 The web-page method is not documented by Apple. Nothing here has run on a phone yet.
 
+Speech on the iPhone (`PhoneSpeech` in the Engine) loads its model only when it is chosen, downloaded, and iOS
+gives the keyboard 131 MB or more. If iOS ends the keyboard twice during the same work, it does not try a third
+time by itself. The tests use a fake model.
+
 To check on a phone:
+
+- Speech on the iPhone: the memory limit, the first load, and 5 seconds, 60 seconds, 5 minutes and 20 dictations in
+  a row. Debug builds log the memory in use and the limit under `engine`, never the words.
 
 - AirPods: sound within 6 seconds, and a second try works after a first one that failed.
 - A field that takes focus by itself and has a bar above the keyboard: go to Apple's keyboard and back, then
@@ -30,10 +38,11 @@ To check on a phone:
 
 ## Copied work
 
-For `third-party-licenses.config.json` and the licence notices. All MIT.
+The app lists each of these from `third-party-licenses.config.json`. All MIT.
 
 | Project                                                                         | Copyright                    | What came from it                                                     |
 | ------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| [FreeFlow](https://github.com/zachlatta/freeflow)                               | (c) 2026 Zach Latta          | The clean-up prompt, stock phrases and limit memory (shared engine)   |
 | [FreePhoneWisprFlow](https://github.com/anikethmalipeddi/FreePhoneWisprFlow)    | (c) 2026 Aniketh Malipeddi   | The web recorder and its page                                         |
 | [parakeet-keyboard](https://github.com/tgrozier25/parakeet-keyboard)            | (c) 2026 Timothy Grozier     | Recording through a web view                                          |
 | [ios-keyboard-dictation](https://github.com/stephancill/ios-keyboard-dictation) | (c) 2026 Stephan Cilliers    | Turning off an abandoned microphone                                   |

@@ -1,5 +1,6 @@
 import type { AuthClientPresentationMetadata } from "@t3tools/contracts/auth";
 import { MESHROUTER_REPOSITORY_URL } from "@t3tools/contracts/meshrouterLinks";
+import { HOSTED_APP_HOST } from "@t3tools/shared/connectAuth";
 import {
   ServerPrepareTriageError,
   type ServerPrepareTriageInput,
@@ -40,13 +41,13 @@ export class TriageService extends Context.Service<
   }
 >()("t3/triage/TriageService") {}
 
-const describeClient = (client: AuthClientPresentationMetadata) =>
+export const describeClient = (client: AuthClientPresentationMetadata) =>
   [
     client.label ?? "an unknown client",
     client.appVersion === undefined ? undefined : `version ${client.appVersion}`,
     client.os === undefined ? undefined : `on ${client.os}`,
     client.browser === undefined ? undefined : `in ${client.browser}`,
-    client.webDeployment === "hosted" ? "(meshrouter.example.com)" : undefined,
+    client.webDeployment === "hosted" ? `(${HOSTED_APP_HOST})` : undefined,
   ]
     .filter((part) => part !== undefined)
     .join(" ");

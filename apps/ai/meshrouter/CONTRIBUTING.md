@@ -52,7 +52,7 @@ Report bugs in issues. Put feature requests in
 ## Rules for a PR
 
 These rules apply to every PR from outside the team, drafts included. The team is the logins in
-[.github/TRIAGE_EXEMPTIONS.td](.github/TRIAGE_EXEMPTIONS.td). A PR that follows the rules can still be
+[.github/TRIAGE_EXEMPTIONS.td](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.github/TRIAGE_EXEMPTIONS.td). A PR that follows the rules can still be
 closed. We do not owe a review or a merge.
 
 <a id="prior-approval"></a>
@@ -68,7 +68,7 @@ A maintainer can ask you to open a PR that is not a bug fix. Link the request.
 
 <a id="vouched-features"></a>
 
-Vouched contributors in [.github/VOUCHED.td](.github/VOUCHED.td) can also open a small, focused
+Vouched contributors in [.github/VOUCHED.td](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.github/VOUCHED.td) can also open a small, focused
 feature PR without a request. Everything else on the list above is still closed: UI overhauls, new
 providers, architecture overhauls, source control, auth, and platforms.
 
@@ -116,7 +116,7 @@ again.
 A PR that conflicts with its base branch gets a `needs-rebase` label. If it still conflicts after 7
 days with no activity, it is closed.
 
-Vouched contributors in [.github/VOUCHED.td](.github/VOUCHED.td) are exempt from this rule and from
+Vouched contributors in [.github/VOUCHED.td](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.github/VOUCHED.td) are exempt from this rule and from
 the open PR limit. The [feature PR limit](#vouched-features) still applies to them.
 
 ## Bans
@@ -125,7 +125,7 @@ the open PR limit. The [feature PR limit](#vouched-features) still applies to th
 - If you make our lives harder as reviewers and maintainers, you will be banned. Examples are repeated
   pings, a fight over a closure, and a second account to get around a limit.
 
-A banned account is denounced in [.github/VOUCHED.td](.github/VOUCHED.td). Any issue or PR it opens
+A banned account is denounced in [.github/VOUCHED.td](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.github/VOUCHED.td). Any issue or PR it opens
 is closed when it is opened.
 
 <a id="closure-and-reconsideration"></a>

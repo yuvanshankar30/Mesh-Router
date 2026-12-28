@@ -17,6 +17,20 @@ export type DeviceList =
   | { readonly state: "websiteOnly" }
   | { readonly state: "unreachable" };
 
+/**
+ * In the Mac app, asks it to take the person to the website, or to say that one is needed.
+ * Undefined anywhere else.
+ */
+export function macConnectDevice(): (() => void) | undefined {
+  const app =
+    typeof window === "undefined"
+      ? undefined
+      : window.webkit?.messageHandlers?.meshrouterConnectDevice;
+  if (!app) return undefined;
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- WebKit's own handler, not a window
+  return () => app.postMessage(null);
+}
+
 export async function readDevices(): Promise<DeviceList> {
   try {
     const response = await globalThis.fetch("/gate/devices", {

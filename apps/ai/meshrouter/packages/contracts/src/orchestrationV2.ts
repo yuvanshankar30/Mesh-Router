@@ -157,6 +157,22 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+/** A job limit on reported model tokens, separate from a provider's own goal. */
+export const JobTokenBudget = PositiveInt.check(
+  Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+);
+
+/**
+ * A place in a job: the job's first chat, and how many levels of helpers below it. Without
+ * `environmentId`, that chat is in this environment.
+ */
+export const OrchestrationV2HelperJob = Schema.Struct({
+  environmentId: Schema.optional(EnvironmentId),
+  threadId: ThreadId,
+  depth: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 })),
+});
+export type OrchestrationV2HelperJob = typeof OrchestrationV2HelperJob.Type;
+
 /**
  * The thread in a linked environment whose agent sent this message here, and its title
  * then, for a client that cannot reach that environment. `senderThreadId` names only a
@@ -621,6 +637,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
+  jobTokenBudget: Schema.optional(JobTokenBudget),
+  workspaceAccess: Schema.optional(Schema.Literals(["read", "write"])),
   worktreePath: Schema.NullOr(NonBlankString),
   linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   pullRequests: Schema.optional(Schema.Array(ThreadPullRequestLink)),
@@ -631,8 +649,10 @@ export const OrchestrationV2AppThread = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
-  /** The thread whose agent launched this one as a thread of its own. Not on shells. */
+  /** The thread whose agent launched this one as a thread of its own. */
   launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
+  /** The caller's place in its job, for a thread a linked environment's agent started. */
+  helperJob: Schema.optional(OrchestrationV2HelperJob),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   /** Local branches from a previous move. The original child threads stay on the source. */
@@ -714,6 +734,42 @@ export const OrchestrationV2AppThread = Schema.Struct({
   deletedAt: Schema.NullOr(Schema.DateTimeUtc),
 });
 export type OrchestrationV2AppThread = typeof OrchestrationV2AppThread.Type;
+
+/** What places a thread in a job, read from its stored row or from the event that creates it. */
+export interface HelperLink {
+  /** The thread here whose agent started this one, if one did. */
+  readonly startedBy: ThreadId | null;
+  /** For a thread a linked environment's agent started: that job, at the depth of its caller. */
+  readonly elsewhere: OrchestrationV2HelperJob | null;
+}
+
+/**
+ * A subagent belongs to its parent's job and a launched thread to its launcher's. So does a fork an
+ * agent made; a person's fork, or a person's own thread, is the first chat of a new job.
+ */
+export const helperLink = (
+  thread: Pick<
+    OrchestrationV2AppThread,
+    "lineage" | "createdBy" | "launchedFrom" | "delegatedFrom" | "helperJob"
+  >,
+): HelperLink => {
+  const { lineage, launchedFrom, delegatedFrom, helperJob } = thread;
+  if (
+    lineage.relationshipToParent === "subagent" ||
+    (lineage.relationshipToParent === "fork" && thread.createdBy === "agent")
+  )
+    return { startedBy: lineage.parentThreadId, elsewhere: null };
+  if (helperJob != null) return { startedBy: null, elsewhere: helperJob };
+  // An older linked environment names only the calling thread, so its job is taken to start there.
+  const caller = delegatedFrom ?? launchedFrom;
+  if (caller == null) return { startedBy: null, elsewhere: null };
+  return caller.environmentId === undefined
+    ? { startedBy: caller.threadId, elsewhere: null }
+    : {
+        startedBy: null,
+        elsewhere: { environmentId: caller.environmentId, threadId: caller.threadId, depth: 0 },
+      };
+};
 
 /** A visit changes read state only, so its event leaves the rest of the thread out. */
 export const OrchestrationV2ThreadVisit = Schema.Struct({
@@ -1176,6 +1232,9 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
   label: Schema.String,
+  /** Return completed work as a new branch on the parent computer. */
+  returnWorktree: Schema.optional(Schema.Literal(true)),
+  preflightSkipped: Schema.optional(Schema.Literal(true)),
   /** The title it launched with there; absent on tasks recorded before it was kept. */
   title: Schema.optional(Schema.String),
   /** The run there that carries the task; absent on tasks recorded before it was kept. */
@@ -1212,12 +1271,17 @@ export const OrchestrationV2Subagent = Schema.Struct({
   /** The remote run that answered this task, even if other sends joined that run. */
   remoteResultRunId: Schema.optional(RunId),
   nativeTaskRef: Schema.NullOr(OrchestrationV2ProviderRef),
+  workspaceNotice: Schema.optional(Schema.String),
   prompt: Schema.String,
+  /** Commands the parent asked to see pass; absent when it asked for none. */
+  checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   title: Schema.NullOr(Schema.String),
   /** The provider's name for this kind of agent, such as Claude Code's "Explore". */
   agentType: Schema.optional(TrimmedNonEmptyString),
   model: Schema.NullOr(Schema.String),
   modelSelection: Schema.optional(ModelSelection),
+  /** Why a delegated task runs on this account, as the server words it for the person. */
+  accountReason: Schema.optional(Schema.String),
   executedModel: Schema.optional(Schema.String),
   completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
   completionDelivery: Schema.optional(OrchestrationV2DelegatedCompletionTaskDelivery),
@@ -2111,6 +2175,26 @@ const OrchestrationV2McpSignIn = Schema.Struct({
   requested: Schema.optionalKey(Schema.Literal(true)),
 });
 
+const OrchestrationV2OfferedAccount = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  name: Schema.String,
+});
+
+/**
+ * A delegated task that was not started because its account is full and switching by itself is
+ * off. `others` have usage left and are not billed per use, so the person can pick one.
+ */
+export const OrchestrationV2AccountOffer = Schema.Struct({
+  full: OrchestrationV2OfferedAccount,
+  others: Schema.Array(OrchestrationV2OfferedAccount),
+  /** The refused task's own request, which the person's choice names. */
+  requestId: TrimmedNonEmptyString,
+  task: TrimmedNonEmptyString,
+  /** The task started since, so there is nothing left to pick. */
+  started: Schema.optional(Schema.Boolean),
+});
+export type OrchestrationV2AccountOffer = typeof OrchestrationV2AccountOffer.Type;
+
 /** A same-harness model or effort change that took effect with this message. */
 export const OrchestrationV2ModelSwitch = Schema.Struct({
   from: ModelSelection,
@@ -2380,6 +2464,10 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       ...base,
       type: Schema.Literal("command_execution"),
       input: Schema.String,
+      /** The folder it ran in, when the provider or the chat says. */
+      cwd: Schema.optional(Schema.String),
+      /** `cwd` is the chat's work folder, not one the provider reported for this command. */
+      cwdAssumed: Schema.optional(Schema.Boolean),
       /** The provider returned a preview. Null when the saved path is unavailable. */
       savedOutputPath: Schema.optional(Schema.NullOr(Schema.String)),
       description: Schema.optional(Schema.String),
@@ -2446,7 +2534,10 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       type: Schema.Literal("system_notice"),
       message: Schema.String,
       level: Schema.optional(OrchestrationV2SystemNoticeLevel),
+      jobTokenWarningDelivered: Schema.optional(Schema.Boolean),
       mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+      /** Clients that know this show their own text and buttons; others show `message`. */
+      accountOffer: Schema.optional(OrchestrationV2AccountOffer),
     }),
     Schema.Struct({
       ...base,
@@ -2856,6 +2947,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+  launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
+  helperJob: Schema.optional(OrchestrationV2HelperJob),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   latestRunId: Schema.NullOr(RunId),
@@ -2971,6 +3064,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   historyOrigin: OrchestrationV2ThreadShell.fields.historyOrigin,
   linkOrigin: OrchestrationV2ThreadShell.fields.linkOrigin,
   delegatedFrom: OrchestrationV2ThreadShell.fields.delegatedFrom,
+  launchedFrom: OrchestrationV2ThreadShell.fields.launchedFrom,
+  helperJob: OrchestrationV2ThreadShell.fields.helperJob,
   workflowRun: OrchestrationV2ThreadShell.fields.workflowRun,
   handoff: OrchestrationV2ThreadShell.fields.handoff,
   latestRunId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.latestRunId),
@@ -3696,10 +3791,12 @@ export const OrchestrationV2Command = Schema.Union([
      * do under their caller's dispatch limit. Otherwise Stop also stops every task under the thread.
      */
     stopDelegatedTasks: Schema.optional(Schema.Boolean),
+    wholeJob: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.create"),
     ...OrchestrationV2CreationFields,
+    jobTokenBudget: Schema.optional(JobTokenBudget),
     commandId: CommandId,
     threadId: ThreadId,
     projectId: ProjectId,
@@ -3726,6 +3823,8 @@ export const OrchestrationV2Command = Schema.Union([
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread another thread's agent launched. */
     launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
+    /** Only the server sets this, for a thread a linked environment's agent started. */
+    helperJob: Schema.optional(OrchestrationV2HelperJob),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
     importedNativeThread: Schema.optional(
@@ -3890,6 +3989,7 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.metadata.update"),
     commandId: CommandId,
     threadId: ThreadId,
+    jobTokenBudget: Schema.optional(Schema.NullOr(JobTokenBudget)),
     title: Schema.optional(TrimmedNonEmptyString),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
@@ -4226,11 +4326,15 @@ export const OrchestrationV2Command = Schema.Union([
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
+    checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
     title: Schema.optional(TrimmedNonEmptyString),
     modelSelection: ModelSelection,
+    accountReason: Schema.optional(Schema.String),
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     sessionType: Schema.optional(SessionTypeId),
+    workspaceAccess: OrchestrationV2AppThread.fields.workspaceAccess,
+    workspaceNotice: OrchestrationV2Subagent.fields.workspaceNotice,
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
@@ -4415,6 +4519,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
+    checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
     title: Schema.optional(TrimmedNonEmptyString),
     driver: ProviderDriverKind,
     modelSelection: ModelSelection,
@@ -4422,6 +4527,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
     /** Its run there is queued: the task is pending until `delegated_task.remote.start`. */
     queued: Schema.optional(Schema.Boolean),
+    /** Recorded after a restart, when the parent run that asked for it may have ended. */
+    recovered: Schema.optional(Schema.Boolean),
   }),
   /** The queued run there of a pending remote task started: the task runs. */
   Schema.Struct({
@@ -4561,6 +4668,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
    * Records or updates a link an agent asked the user to make. Internal so no
    * client can mark a request linked without the link being made.
    */
+  /** Shows in the lead's timeline that an accepted "stop whole job" gave up. */
+  Schema.Struct({
+    type: Schema.Literal("thread.job-stop.fail"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    /** Linked computers that could not be told to stop, by name. */
+    unreached: Schema.optional(Schema.Array(Schema.String)),
+  }),
   Schema.Struct({
     type: Schema.Literal("link_request.record"),
     commandId: CommandId,
@@ -4688,6 +4803,7 @@ export const OrchestrationV2ArchivedShellSnapshot = withCompactShellWire(
 export type OrchestrationV2ArchivedShellSnapshot = typeof OrchestrationV2ArchivedShellSnapshot.Type;
 
 export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
+  jobTokenBudget: Schema.optional(JobTokenBudget),
   commandId: CommandId,
   creationSource: Schema.optional(OrchestrationV2CreationSource),
   threadId: Schema.optional(ThreadId),
@@ -4813,6 +4929,10 @@ export type OrchestrationV2GetThreadFamilyInput = typeof OrchestrationV2GetThrea
 export const OrchestrationV2ThreadFamily = withCompactShellWire(
   Schema.Struct({
     snapshotSequence: NonNegativeInt,
+    job: Schema.optional(OrchestrationV2HelperJob),
+    jobMembers: Schema.optional(
+      Schema.Array(Schema.Struct({ threadId: ThreadId, depth: NonNegativeInt })),
+    ),
     threads: Schema.Array(OrchestrationV2ThreadShell),
     compactShell: CompactShellMarker,
     idTable: IdTableMarker,

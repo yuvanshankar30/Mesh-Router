@@ -3,10 +3,11 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { worstHostPressureLevel } from "@t3tools/contracts/resourceTelemetry";
 import { T, useGT } from "gt-react";
-import { FolderIcon } from "lucide-react";
+import { FolderIcon, StickyNoteIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 import { environmentHostPressureAtom, environmentPresentations } from "~/state/presentation";
+import { useProjectFileQuery } from "../files/projectFilesQueryState";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -76,7 +77,7 @@ export function ThreadPanelFolders({
 }: {
   readonly folders: ReadonlyArray<ThreadPanelFolder>;
   /** Opens the first folder, the only one the Files panel can show. */
-  readonly onOpen: (() => void) | undefined;
+  readonly onOpen: () => void;
 }) {
   const gt = useGT();
   if (folders.length === 0) return null;
@@ -92,7 +93,7 @@ export function ThreadPanelFolders({
             </span>
           </>
         );
-        return index === 0 && onOpen ? (
+        return index === 0 ? (
           <ThreadDetailsControl
             key={folder.path}
             aria-label={gt`Browse files in ${{ folder: folder.name }}`}
@@ -109,6 +110,35 @@ export function ThreadPanelFolders({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** The folder's own instruction files. Which one an agent reads is up to its harness, so both show. */
+export function ThreadPanelInstructions({
+  environmentId,
+  cwd,
+  onOpen,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+  readonly onOpen: (path: string) => void;
+}) {
+  const claude = useProjectFileQuery(environmentId, cwd, "CLAUDE.md");
+  const agents = useProjectFileQuery(environmentId, cwd, "AGENTS.md");
+  const files = [claude, agents].flatMap(({ data }) => (data ? [data.relativePath] : []));
+  if (files.length === 0) return null;
+  return (
+    <div className="flex flex-col">
+      {files.map((file) => (
+        <ThreadDetailsControl key={file} onClick={() => onOpen(file)}>
+          <StickyNoteIcon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+          <span className={cn("min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+            <T>Instructions</T>
+          </span>
+          <span className="ms-auto shrink-0 ps-2 text-xs text-muted-foreground">{file}</span>
+        </ThreadDetailsControl>
+      ))}
     </div>
   );
 }

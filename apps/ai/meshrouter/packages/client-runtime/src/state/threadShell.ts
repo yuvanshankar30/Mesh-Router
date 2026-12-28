@@ -15,6 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import { buildJobTree, resolveJobLeadRef, jobParentRef, type JobTree } from "./jobTree.ts";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
 import { getShellArrayReplacementIndex } from "./shellReducer.ts";
 
@@ -443,6 +444,10 @@ const QUIET_RUNNING_IGNORED_KEYS: ReadonlySet<string> = new Set([
   "visibleItemCount",
   "latestVisibleMessage",
 ]);
+const QUIET_SUBAGENT_RUNNING_IGNORED_KEYS: ReadonlySet<string> = new Set([
+  ...QUIET_RUNNING_IGNORED_KEYS,
+  "activityTokensUsed",
+]);
 
 export function sameQuietThread(
   before: OrchestrationV2ThreadShell,
@@ -456,6 +461,22 @@ export function sameQuietThread(
     before.itemCount > 0 === after.itemCount > 0 &&
     before.visibleItemCount > 0 === after.visibleItemCount > 0 &&
     sameDataIgnoring(before, after, QUIET_RUNNING_IGNORED_KEYS)
+  );
+}
+
+/** Like `sameQuietThread`, but ignores live `activityTokensUsed` ticks so rows update individually. */
+export function sameQuietThreadIgnoringTokens(
+  before: OrchestrationV2ThreadShell,
+  after: OrchestrationV2ThreadShell,
+  running: boolean,
+): boolean {
+  if (!running) {
+    return sameDataIgnoring(before, after, QUIET_IDLE_IGNORED_KEYS);
+  }
+  return (
+    before.itemCount > 0 === after.itemCount > 0 &&
+    before.visibleItemCount > 0 === after.visibleItemCount > 0 &&
+    sameDataIgnoring(before, after, QUIET_SUBAGENT_RUNNING_IGNORED_KEYS)
   );
 }
 
@@ -1305,13 +1326,15 @@ export function createEnvironmentThreadShellAtoms(input: {
         for (const thread of get(environmentThreadsAtom(environmentId))) {
           if (thread.archivedAt !== null) continue;
           const { lineage } = thread;
-          const parent = underParent.has(threadKey({ environmentId, threadId: thread.id }))
-            ? thread.delegatedFrom
-            : lineage.relationshipToParent === "subagent" &&
-                lineage.parentThreadId !== null &&
-                (withProviderOwn || !isProviderNativeSubagentThread(thread))
-              ? { environmentId, threadId: lineage.parentThreadId }
-              : undefined;
+          const parent = withProviderOwn
+            ? jobParentRef(environmentId, thread)
+            : underParent.has(threadKey({ environmentId, threadId: thread.id }))
+              ? thread.delegatedFrom
+              : lineage.relationshipToParent === "subagent" &&
+                  lineage.parentThreadId !== null &&
+                  (withProviderOwn || !isProviderNativeSubagentThread(thread))
+                ? { environmentId, threadId: lineage.parentThreadId }
+                : undefined;
           if (parent === undefined) continue;
           const key = scopedThreadKey(parent);
           const shell = scopedThread(
@@ -1333,6 +1356,39 @@ export function createEnvironmentThreadShellAtoms(input: {
   const delegatedChildrenAtom = childrenByParentAtom(false, "environment-delegated-children");
   // A job's tree counts every agent, so it keeps the provider's own too.
   const jobChildrenAtom = childrenByParentAtom(true, "environment-job-children");
+  const quietJobChildrenAtom = (() => {
+    let previous: ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>> = new Map();
+    return Atom.make((get) => {
+      const next = get(jobChildrenAtom);
+      const quiet = new Map<string, ReadonlyArray<EnvironmentThreadShell>>();
+      for (const [key, children] of next) {
+        const oldRows = previous.get(key) ?? [];
+        const byId = new Map(oldRows.map((row) => [shellKey(row), row]));
+        const rows = children.map((row) => {
+          const old = byId.get(shellKey(row));
+          return old !== undefined &&
+            old.connectionPhase === row.connectionPhase &&
+            old.hasPendingApprovals === row.hasPendingApprovals &&
+            old.hasPendingUserInput === row.hasPendingUserInput &&
+            sameQuietThreadIgnoringTokens(
+              old.source,
+              row.source,
+              threadRuntimeIsActive(shellRuntime(row.source)),
+            )
+            ? old
+            : row;
+        });
+        quiet.set(key, arrayElementsEqual(oldRows, rows) ? oldRows : rows);
+      }
+      if (
+        quiet.size === previous.size &&
+        [...quiet].every(([key, rows]) => previous.get(key) === rows)
+      )
+        return previous;
+      previous = quiet;
+      return quiet;
+    });
+  })();
 
   // Lists that arrange threads read navigationThreadShellsAtom; search paths read
   // liveNavigationThreadShellsAtom so open recency stays current while searching.
@@ -1390,7 +1446,8 @@ export function createEnvironmentThreadShellAtoms(input: {
     const quietThreads = quietRows(
       environmentThreadsAtom(environmentId),
       (thread) => thread.id,
-      (before, after) => sameQuietThread(before, after, threadRuntimeIsActive(shellRuntime(after))),
+      (before, after) =>
+        sameQuietThreadIgnoringTokens(before, after, threadRuntimeIsActive(shellRuntime(after))),
     );
     const grouped = Atom.make((get) => {
       const next = new Map<ThreadId, OrchestrationV2ThreadShell[]>();
@@ -1439,6 +1496,82 @@ export function createEnvironmentThreadShellAtoms(input: {
     );
   });
 
+  const jobLeadRefAtomFamily = Atom.family((key: string) => {
+    const ref = parseThreadKey(key);
+    return Atom.make((get) => {
+      const family = get(input.threadFamilyAtom(ref.environmentId, ref.threadId));
+      const serverJob = AsyncResult.isSuccess(family) ? family.value.job : undefined;
+      return resolveJobLeadRef(
+        ref,
+        (target) => get(environmentThreadIndexAtom(target.environmentId)).get(target.threadId),
+        serverJob,
+      );
+    }).pipe(
+      Atom.withEquality<ScopedThreadRef>((a, b) => scopedThreadKey(a) === scopedThreadKey(b)),
+      Atom.withLabel(`environment-job-lead:${key}`),
+    );
+  });
+  const jobLeadThreadIdAtomFamily = Atom.family((key: string) =>
+    Atom.map(jobLeadRefAtomFamily(key), (lead) => lead.threadId),
+  );
+  const jobTreeAtomFamily = Atom.family((key: string) => {
+    const ref = parseThreadKey(key);
+    return Atom.make((get) => {
+      const family = get(input.threadFamilyAtom(ref.environmentId, ref.threadId));
+      const result = AsyncResult.isSuccess(family) ? family.value : undefined;
+      const membership =
+        result?.jobMembers === undefined
+          ? undefined
+          : {
+              depths: new Map(result.jobMembers.map((member) => [member.threadId, member.depth])),
+              family: new Set(result.threads.map((thread) => thread.id)),
+            };
+      return buildJobTree(
+        ref,
+        get(quietJobChildrenAtom),
+        get(environmentThreadIndexAtom(ref.environmentId)),
+        membership,
+      );
+    }).pipe(
+      Atom.withEquality<JobTree>(
+        (a, b) =>
+          a.nodes.length === b.nodes.length &&
+          a.nodes.every(
+            (node, index) =>
+              node.thread === b.nodes[index]?.thread &&
+              node.depth === b.nodes[index]?.depth &&
+              node.ours === b.nodes[index]?.ours,
+          ),
+      ),
+    );
+  });
+
+  // Like quietThreadShellAtom, but also suppresses live activityTokensUsed ticks so a panel header
+  // and context do not re-render every row on each token update.
+  const quietJobShellAtomFamily = Atom.family((key: string) => {
+    let previous: EnvironmentThreadShell | null = null;
+    return Atom.make((get) => {
+      const next = get(quietThreadShellAtomFamily(key));
+      if (
+        previous !== null &&
+        next !== null &&
+        previous.environmentId === next.environmentId &&
+        previous.connectionPhase === next.connectionPhase &&
+        previous.hasPendingApprovals === next.hasPendingApprovals &&
+        previous.hasPendingUserInput === next.hasPendingUserInput &&
+        sameQuietThreadIgnoringTokens(
+          previous.source,
+          next.source,
+          threadRuntimeIsActive(shellRuntime(next.source)),
+        )
+      ) {
+        return previous;
+      }
+      previous = next;
+      return next;
+    }).pipe(Atom.withLabel(`environment-quiet-job-shell:${key}`));
+  });
+
   return {
     environmentThreadsAtom,
     environmentThreadIndexAtom,
@@ -1461,10 +1594,15 @@ export function createEnvironmentThreadShellAtoms(input: {
       threadShellsForProjectRefsAtomFamily(projectRefCollectionKey(refs)),
     threadShellAtom: (ref: ScopedThreadRef) => threadShellAtomFamily(threadKey(ref)),
     quietThreadShellAtom: (ref: ScopedThreadRef) => quietThreadShellAtomFamily(threadKey(ref)),
+    quietJobShellAtom: (ref: ScopedThreadRef) => quietJobShellAtomFamily(threadKey(ref)),
     threadWorkspaceAtom: (ref: ScopedThreadRef) => threadWorkspaceAtomFamily(threadKey(ref)),
     childThreadInputsAtom: (ref: ScopedThreadRef) => childThreadInputsAtomFamily(threadKey(ref)),
     descendantSubagentsAtom: (ref: ScopedThreadRef) =>
       descendantSubagentsAtomFamily(threadKey(ref)),
+    /** The thread that leads the job `ref` works in, `ref`'s own when it leads one. */
+    jobLeadRefAtom: (ref: ScopedThreadRef) => jobLeadRefAtomFamily(threadKey(ref)),
+    jobLeadThreadIdAtom: (ref: ScopedThreadRef) => jobLeadThreadIdAtomFamily(threadKey(ref)),
+    jobTreeAtom: (ref: ScopedThreadRef) => jobTreeAtomFamily(threadKey(ref)),
     sideChatsAtom: (ref: ScopedThreadRef) => sideChatsAtomFamily(threadKey(ref)),
   };
 }

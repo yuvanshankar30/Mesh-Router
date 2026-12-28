@@ -20,6 +20,7 @@ import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
 import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
+import type { backupCommand, restoreCommand } from "./cli/backup.ts";
 import type { browserCommand } from "./cli/browser.ts";
 import type { claudeHistoryCommand } from "./cli/claudeHistory.ts";
 import type { mcpCommand } from "./cli/connect.ts";
@@ -129,6 +130,8 @@ type LoadedCliSubcommand =
   | typeof appCommand
   | typeof pairCommand
   | typeof authCommand
+  | typeof backupCommand
+  | typeof restoreCommand
   | typeof environmentCommand
   | typeof mcpCommand
   | typeof browserCommand
@@ -211,6 +214,17 @@ function makeSubcommandEntries(
       name: "auth",
       description: "Manage the local auth control plane for headless deployments.",
       load: () => import("./cli/auth.ts").then((m) => m.authCommand),
+    },
+    {
+      name: "backup",
+      description:
+        "Back up this computer's chats, while the server runs or not. Sign-ins and keys are left out.",
+      load: () => import("./cli/backup.ts").then((m) => m.backupCommand),
+    },
+    {
+      name: "restore",
+      description: "Check a backup and restore it into a new or empty folder.",
+      load: () => import("./cli/backup.ts").then((m) => m.restoreCommand),
     },
     {
       name: "environment",

@@ -1,3 +1,6 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createFakeMeshRouterDictation } from "../../native/meshrouterDictation.fake";
@@ -8,9 +11,11 @@ import {
 } from "../../native/meshrouterDictation.types";
 import {
   CLEAN_TONE_STARTER,
+  DICTATION_LANGUAGES,
   TONE_OPTIONS,
   clampOwnInstructions,
   dictationChecklist,
+  dictationLanguages,
   formatDictationDuration,
   formatWordsText,
   parseWordsText,
@@ -27,6 +32,21 @@ describe("dictationModel", () => {
     expect(TONE_OPTIONS[0]?.value).toBe("formal");
     expect(DEFAULT_DICTATION_SETTINGS.tone).toBe("formal");
     expect(DEFAULT_DICTATION_SETTINGS.keepsHistory).toBe(false);
+  });
+
+  it("offers the 29 languages the engine can name, each once", () => {
+    const codes = DICTATION_LANGUAGES.map(({ code }) => code);
+    const engine = NodeFS.readFileSync(
+      NodePath.resolve(
+        import.meta.dirname,
+        "../../../modules/meshrouter-dictation/ios/Engine/DictationLanguage.swift",
+      ),
+      "utf8",
+    );
+    const named = [...engine.matchAll(/"([a-z]{2})": "[A-Z]/gu)].map((match) => match[1]);
+    expect(codes).toHaveLength(29);
+    expect(new Set(DICTATION_LANGUAGES.map(({ label }) => label)).size).toBe(29);
+    expect(codes.toSorted()).toEqual(named.toSorted());
   });
 
   it("ticks the checklist and keeps unreadable distinct from missing key", () => {
@@ -157,5 +177,47 @@ describe("dictationModel", () => {
     expect(signingExpiry(now - 1_000, now)).toMatchObject({ expiresSoon: true, expired: true });
     expect(formatDictationDuration(840)).toBe("840 ms");
     expect(formatDictationDuration(1_420)).toBe("1.4 s");
+  });
+
+  it("needs no key with speech on the iPhone", () => {
+    const state = { key: "none", keyboardSeenAt: 1 } as const;
+    const groq = dictationChecklist({
+      state: { ...state, settings: DEFAULT_DICTATION_SETTINGS },
+      microphoneGranted: true,
+    });
+    expect(groq).toMatchObject({ ready: false, completedCount: 2, totalCount: 3 });
+    const phone = dictationChecklist({
+      state: { ...state, settings: { ...DEFAULT_DICTATION_SETTINGS, speech: "phone" } },
+      microphoneGranted: true,
+    });
+    expect(phone).toMatchObject({ ready: true, completedCount: 2, totalCount: 2 });
+  });
+
+  it("offers only the languages the iPhone's model knows, and keeps the choice when saving", async () => {
+    expect(dictationLanguages(true).map(({ code }) => code)).toEqual(
+      expect.arrayContaining(["en", "es", "fr", "de", "pt", "it", "nl", "sv", "pl", "ru"]),
+    );
+    const engine = NodeFS.readFileSync(
+      NodePath.resolve(
+        import.meta.dirname,
+        "../../../modules/meshrouter-dictation/ios/Engine/PhoneSpeech.swift",
+      ),
+      "utf8",
+    );
+    const list = /languages: Set<String> = \[([^\]]+)\]/u.exec(engine)?.[1] ?? "";
+    const known = new Set([...list.matchAll(/"([a-z]{2})"/gu)].map((match) => match[1]));
+    expect(known.size).toBe(25);
+    expect(dictationLanguages(true)).toEqual(
+      DICTATION_LANGUAGES.filter(({ code }) => known.has(code)),
+    );
+    expect(dictationLanguages(false)).toBe(DICTATION_LANGUAGES);
+
+    const saveSettings = vi.fn(async () => {});
+    const client = createFakeMeshRouterDictation({ saveSettings });
+    const phone = { ...DEFAULT_DICTATION_SETTINGS, speech: "phone" } as const;
+    await saveDictationSettings(client, phone, { tone: "clean" });
+    expect(saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ speech: "phone", tone: "clean" }),
+    );
   });
 });

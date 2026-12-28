@@ -47,6 +47,14 @@ for local in [LocalState.tooOld, .none] {
 check(launch(site: nil, local: .none) == .notRunning(tooOld: false), "nothing running")
 check(launch(site: nil, local: .tooOld) == .notRunning(tooOld: true), "too old")
 
+// Connect a device: the website's own page, or without a website the guide
+check(ConnectDevice(site: gate) == .website(url("\(gate.string)/signin/connect")), "the site's connect page")
+if case .guide(let guide) = ConnectDevice(site: nil) {
+    check(guide.scheme == "https" && guide.path().hasSuffix("/docs/guides/web-app.md"), "the guide: \(guide)")
+} else {
+    check(false, "no website, no connect page")
+}
+
 // The connect code
 let code = String(repeating: "aB3_-", count: 8) + "xyz"
 check(connectCode("MR-\(code)") == code, "code")
@@ -302,6 +310,12 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     ready = await controller.canRestart()
     let kept = await controller.save()
     check(restarts == 1 && ready && !kept, "page asks, and is asked: \(restarts) \(ready) \(kept)")
+
+    var connects = 0
+    controller.onConnectDevice = { connects += 1 }
+    _ = await run("window.webkit.messageHandlers.meshrouterConnectDevice.postMessage(null); return 'ok'")
+    await wait { connects == 1 }
+    check(connects == 1 && restarts == 1, "page asks to connect a device: \(connects) \(restarts)")
 
     // The web app's thread pop-out: it must be told there is no second window.
     let popout = await run("return window.open('about:blank', 'p', 'popup') === null ? 'none' : 'window'")

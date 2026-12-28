@@ -145,6 +145,7 @@ import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
+import { CanChangeJobTokenBudget } from "./orchestration-v2/JobTokenUsage.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
@@ -3092,11 +3093,28 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
           { location: "active", familyOf: input.threadId },
           "Failed to load the thread family",
         ).pipe(
-          Effect.map((family) => ({
-            ...family,
-            ...(input.compactShell === true ? { compactShell: true as const } : {}),
-            ...(input.compactIds === true ? { idTable: true as const } : {}),
-          })),
+          Effect.flatMap((family) =>
+            threadManagement.helperPlaces
+              .familyJob(
+                input.threadId,
+                family.threads.map((thread) => thread.id),
+              )
+              .pipe(
+                Effect.map((membership) => ({
+                  ...family,
+                  ...membership,
+                  ...(input.compactShell === true ? { compactShell: true as const } : {}),
+                  ...(input.compactIds === true ? { idTable: true as const } : {}),
+                })),
+                Effect.mapError(
+                  (cause) =>
+                    new OrchestrationV2GetShellSnapshotError({
+                      message: "Failed to load the thread's job",
+                      cause,
+                    }),
+                ),
+              ),
+          ),
         ),
       [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) => {
         const pruneOffWindowMessages = input.acceptPrunedOffWindowMessages === true;
@@ -3302,6 +3320,10 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                     Effect.provide(intakeContext),
                     Effect.provideService(
                       CanRememberProjectApproval,
+                      currentSession.scopes.includes(AuthSettingsWriteScope),
+                    ),
+                    Effect.provideService(
+                      CanChangeJobTokenBudget,
                       currentSession.scopes.includes(AuthSettingsWriteScope),
                     ),
                   ),
@@ -3873,6 +3895,9 @@ const layerWsRpc = (
                         ...(input.reuseExistingThread === undefined
                           ? {}
                           : { reuseExistingThread: input.reuseExistingThread }),
+                        ...(input.jobTokenBudget === undefined
+                          ? {}
+                          : { jobTokenBudget: input.jobTokenBudget }),
                         projectId: input.projectId,
                         title: input.title,
                         ...(input.generateTitle === undefined

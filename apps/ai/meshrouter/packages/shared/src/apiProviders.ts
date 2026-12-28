@@ -503,3 +503,19 @@ export const ownAccountsFirst = <T>(
   ...accounts.filter((account) => !isApiAccount(account)),
   ...accounts.filter(isApiAccount),
 ];
+
+/** Sign-ins whose every request is billed: API keys and cloud deployments. */
+const PER_USE_AUTH_TYPES: ReadonlySet<string> = new Set([
+  "apiKey",
+  "amazonBedrock",
+  "bedrock",
+  "gcp",
+  "cloudProvider",
+  "gemini-api-key",
+  "agent-platform",
+]);
+
+export const billsPerUse = (account: {
+  readonly apiProvider?: unknown;
+  readonly auth?: { readonly type?: string | undefined } | undefined;
+}) => account.apiProvider !== undefined || PER_USE_AUTH_TYPES.has(account.auth?.type ?? "");

@@ -80,6 +80,16 @@ it("reopens after a normal close", async () => {
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
 });
 
+it("covers the chat's full height as a square panel when it opens over a narrow chat", async () => {
+  using fixture = setup();
+  await using _screen = await render(<Card threadRef={threadB} inline={false} fixture={fixture} />);
+  await act(() => useRightPanelStore.getState().setThreadPanelOpen(threadB, "popover", true));
+  await expect.element(page.getByText("Details for thread-b")).toBeVisible();
+  const panel = document.querySelector<HTMLElement>("[data-thread-details-card]")!;
+  expect(panel.style.height).toBe(`${container.height}px`);
+  expect(getComputedStyle(panel).borderRadius).toBe("0px");
+});
+
 it("fills the chat's height at its right edge, and scrolls inside", async () => {
   using fixture = setup();
   await using screen = await render(
@@ -94,4 +104,5 @@ it("fills the chat's height at its right edge, and scrolls inside", async () => 
     right: canvas.right,
     height: container.height,
   });
+  expect(getComputedStyle(panel).borderRadius).toBe("0px");
 });

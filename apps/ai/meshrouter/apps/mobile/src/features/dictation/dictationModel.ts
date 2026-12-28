@@ -76,10 +76,52 @@ export const DICTATION_LANGUAGES: readonly DictationLanguageOption[] = [
   { code: "ar", label: "العربية" },
   { code: "hi", label: "हिन्दी" },
   { code: "tr", label: "Türkçe" },
+  { code: "uk", label: "Українська" },
+  { code: "no", label: "Norsk" },
+  { code: "da", label: "Dansk" },
+  { code: "fi", label: "Suomi" },
+  { code: "cs", label: "Čeština" },
+  { code: "el", label: "Ελληνικά" },
+  { code: "he", label: "עברית" },
+  { code: "vi", label: "Tiếng Việt" },
+  { code: "th", label: "ไทย" },
+  { code: "id", label: "Bahasa Indonesia" },
+  { code: "ro", label: "Română" },
+  { code: "hu", label: "Magyar" },
+  { code: "ca", label: "Català" },
 ];
 /* oxlint-enable t3code/no-untranslated-copy */
 
+/** What the model on the iPhone doesn't know, of the languages above. The engine has its whole list. */
+const NOT_ON_PHONE = new Set([
+  "ja",
+  "ko",
+  "zh",
+  "ar",
+  "hi",
+  "tr",
+  "no",
+  "he",
+  "vi",
+  "th",
+  "id",
+  "ca",
+]);
+
+export const isLanguageOnPhone = (code: string | undefined) => !NOT_ON_PHONE.has(code ?? "");
+
+export function dictationLanguages(onPhone: boolean): readonly DictationLanguageOption[] {
+  return onPhone
+    ? DICTATION_LANGUAGES.filter(({ code }) => isLanguageOnPhone(code))
+    : DICTATION_LANGUAGES;
+}
+
+/** Megabytes as the iPhone's own Settings count them. */
+export const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
+
 export interface DictationChecklist {
+  /** False with speech on the iPhone: it works without a key. */
+  readonly needsKey: boolean;
   readonly keyDone: boolean;
   readonly keyUnreadable: boolean;
   readonly microphoneDone: boolean;
@@ -93,19 +135,22 @@ export function dictationChecklist(input: {
   readonly state: DictationState;
   readonly microphoneGranted: boolean;
 }): DictationChecklist {
+  const needsKey = input.state.settings.speech !== "phone";
   const keyDone = input.state.key === "saved";
   const keyUnreadable = input.state.key === "unreadable";
   const microphoneDone = input.microphoneGranted;
   const keyboardDone = input.state.keyboardSeenAt !== undefined;
-  const completedCount = (keyDone ? 1 : 0) + (microphoneDone ? 1 : 0) + (keyboardDone ? 1 : 0);
+  const completedCount =
+    (needsKey && keyDone ? 1 : 0) + (microphoneDone ? 1 : 0) + (keyboardDone ? 1 : 0);
   return {
+    needsKey,
     keyDone,
     keyUnreadable,
     microphoneDone,
     keyboardDone,
-    ready: keyDone && microphoneDone && keyboardDone,
+    ready: (keyDone || !needsKey) && microphoneDone && keyboardDone,
     completedCount,
-    totalCount: 3,
+    totalCount: needsKey ? 3 : 2,
   };
 }
 
@@ -214,15 +259,18 @@ export async function saveDictationSettings(
 ): Promise<DictationSettings> {
   const merged = { ...current, ...patch };
   const ownInstructions = clampOwnInstructions(merged.ownInstructions);
+  const speech = merged.speech === undefined ? {} : { speech: merged.speech };
   const next: DictationSettings =
     merged.language === undefined || merged.language === ""
       ? {
+          ...speech,
           tone: merged.tone,
           ownInstructions,
           words: merged.words,
           keepsHistory: merged.keepsHistory,
         }
       : {
+          ...speech,
           tone: merged.tone,
           ownInstructions,
           language: merged.language,

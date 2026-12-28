@@ -193,6 +193,22 @@ for width in [320.0, 375, 393, 440, 667, 956] {
     }
 }
 
+// Without a tone to choose, nothing else moves and the status has more room.
+for width in [320.0, 393, 667] {
+    let screen = Screen(width)
+    let places = ["Space", "Dictate"].map(screen.face)
+    screen.tap("Tone")
+    var state = KeyboardState()
+    state.hasTone = false
+    screen.show(state)
+    check(screen.button("Tone") == nil && !screen.keyboard.isPanelOpen, "no tone at \(width)")
+    check(["Space", "Dictate"].map(screen.face) == places, "nothing moves at \(width)")
+    state.phase = .writing(slow: false)
+    state.isPreparing = true
+    screen.show(state)
+    check(screen.label("Getting ready…") != nil, "getting ready at \(width)")
+}
+
 // Large text really is larger, so the checks above mean something.
 do {
     let sizes = [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge].map { size in

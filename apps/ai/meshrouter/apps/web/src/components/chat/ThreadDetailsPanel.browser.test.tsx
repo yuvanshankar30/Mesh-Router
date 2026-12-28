@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
 
 // The read of t3.json is a cache: a re-read is the only way to see what is on disk now.
 const t3File = vi.hoisted(() => ({
+  /** Other files the folder has, by name. */
+  others: [] as string[],
   disk: "",
   cached: "",
   listeners: new Set<() => void>(),
@@ -64,7 +66,9 @@ vi.mock(import("~/components/files/projectFilesQueryState"), async (importOrigin
       const data =
         relativePath === "t3.json" && contents !== ""
           ? { relativePath, contents, byteLength: contents.length, truncated: false }
-          : null;
+          : relativePath !== null && t3File.others.includes(relativePath)
+            ? { relativePath, contents: "#", byteLength: 1, truncated: false }
+            : null;
       return {
         data,
         error: null,
@@ -126,13 +130,31 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
       new Set(state.configLoaded ? [EnvironmentId.make("environment")] : []),
   };
 });
+const toolsListInputs = vi.hoisted((): unknown[] => []);
 vi.mock(import("~/state/server"), async (importOriginal) => {
   const actual = await importOriginal();
+  const { DEFAULT_SERVER_SETTINGS } = await import("@t3tools/contracts/settings");
+  const settingsAtom = Atom.make(DEFAULT_SERVER_SETTINGS);
+  const toolsAtom = Atom.make(
+    AsyncResult.success({
+      mcpServers: [
+        { name: "docs", summary: "", definedBy: "settings", settingsEnabled: true, enabled: true },
+      ],
+      skills: [],
+    }),
+  );
+  const gatewayAtom = Atom.make(AsyncResult.success({ enabled: true, servers: [] }));
   return {
     ...actual,
     serverEnvironment: {
       ...actual.serverEnvironment,
       configValueAtom: (() => state.configAtom) as never,
+      settingsValueAtom: (() => settingsAtom) as never,
+      toolsList: ((target: { input: unknown }) => {
+        toolsListInputs.push(target.input);
+        return toolsAtom;
+      }) as never,
+      mcpGatewayServers: (() => gatewayAtom) as never,
     },
   };
 });
@@ -544,6 +566,42 @@ it("keeps the message and left-out files of a commit that fails after you left t
   await expect.element(message).not.toBeInTheDocument();
   await openCommitDialog();
   await expect.element(message).toHaveValue("");
+});
+
+it("shows a new chat its environment, instructions, connectors and changes, in that order", async () => {
+  const draftId = DraftId.make("new-chat");
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    hasServerThread: false,
+    repo: {
+      currentBranch: "feature",
+      refs: [{ name: "feature", current: true, isDefault: false, worktreePath: "/work/repo" }],
+    },
+    workingTree: { insertions: 3, deletions: 1 },
+    draftId,
+  });
+  t3File.others = ["AGENTS.md"];
+  toolsListInputs.length = 0;
+  await using _screen = await render(
+    <Panel fixture={fixture} draftId={draftId} draftEnvMode="local" isGitRepo />,
+  );
+
+  await expect.element(page.getByRole("button", { name: "Connectors" })).toBeInTheDocument();
+  const headings = page.getByRole("heading", { level: 3 }).elements();
+  expect(headings.map((heading) => heading.textContent)).toEqual([
+    "Environment",
+    "Connectors",
+    "Changes",
+  ]);
+  // The server has no such chat yet, so it is asked what a new one in the project gets.
+  expect(toolsListInputs).toContainEqual({ projectId: "project" });
+  expect(toolsListInputs).not.toContainEqual({ threadId: "thread" });
+  await page.getByRole("button", { name: "Instructions AGENTS.md" }).click();
+  expect(useRightPanelStore.getState().byThreadKey["environment:thread"]?.surfaces).toMatchObject([
+    { kind: "file", relativePath: "AGENTS.md" },
+  ]);
+  t3File.others = [];
 });
 
 it("drops the Stop all question when the view moves to another chat", async () => {

@@ -1,8 +1,8 @@
 # Removes the MeshRouter background tasks. Never deletes your work: C:\meshrouter\projects, C:\meshrouter\worktrees, or
-# projects, scratch, workflows and worktrees in C:\meshrouter\t3.
-param([switch]$RemoveFiles, [switch]$RemoveData)
-$root = 'C:\meshrouter'
-foreach ($task in 'MeshRouter Server', 'MeshRouter Tunnel') {
+# projects, scratch, workflows and worktrees in C:\meshrouter\t3. -RemoveProgram is what meshrouter.ps1 uses: it
+# keeps the chats, the accounts (Claude and Codex keep their side of each chat there) and the tokens.
+param([switch]$RemoveProgram, [switch]$RemoveFiles, [switch]$RemoveData, [string]$Root = 'C:\meshrouter')
+foreach ($task in 'MeshRouter Server', 'MeshRouter Tunnel', 'MeshRouter Token') {
   if (Get-ScheduledTask $task -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask $task
     Unregister-ScheduledTask $task -Confirm:$false
@@ -19,6 +19,7 @@ function Remove-Folder([string]$Path) {
   if ($Path -match '[&|<>^%()!,;=]') { Write-Warning "Not removed, unusual name: $Path"; return }
   & "$env:SystemRoot\System32\cmd.exe" /d /c rd /s /q "$Path"
 }
+if ($RemoveProgram) { foreach ($dir in 'app', 'node', 'bin', 'dl', 'logs') { Remove-Folder "$root\$dir" } }
 if ($RemoveFiles) { foreach ($dir in 'app', 'claude', 'node', 'bin', 'dl', 'logs', 'secrets', 'accounts', 'tools') { Remove-Folder "$root\$dir" } }
 if ($RemoveData) {
   # T3 keeps new projects, threads without a project, workflows and worktrees here, so they stay.

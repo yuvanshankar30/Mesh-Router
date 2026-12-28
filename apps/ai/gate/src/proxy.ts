@@ -1,4 +1,5 @@
-import { COMPUTERS, type ComputerId, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
+import { tokenName, type Computer } from "./settings.ts";
 import { COMPUTER_CSP, json, secure } from "./http.ts";
 
 /**
@@ -23,13 +24,13 @@ export const BLOCKED_PATHS = [
 ];
 
 export type Target =
-  | { ok: true; id: ComputerId; path: string }
+  | { ok: true; id: string; path: string }
   | { ok: false; status: number; error: string };
 
 /** Splits /env/<id>/rest and refuses anything that could mean another path to the computer. */
-export function target(pathname: string, search: string): Target {
+export function target(pathname: string, search: string, computers: readonly Computer[]): Target {
   const match = /^\/env\/([^/]*)(\/.*)?$/.exec(pathname);
-  const id = COMPUTERS.find((known) => known === match?.[1]);
+  const id = computers.find((known) => known.id === match?.[1])?.id;
   if (!id) return { ok: false, status: 404, error: "unknown_computer" };
   const rest = match?.[2] ?? "/";
   const bad = { ok: false, status: 400, error: "bad_path" } as const;
@@ -67,8 +68,10 @@ export function requestHeaders(incoming: Headers, token: string): Headers {
   return headers;
 }
 
-export function computer<E extends Env>(config: GateConfig<E>, env: E, id: ComputerId) {
-  const token = id === "pc" ? env.T3_TOKEN_PC : env.T3_TOKEN_MAC;
+export function computer<E extends Env>(config: GateConfig<E>, env: E, id: string) {
+  const entry = settingsOf(env)?.computers.find((computer) => computer.id === id);
+  if (!entry) return null;
+  const token = env[tokenName(entry)];
   const send = config.computer(env, id);
   return token && send ? { token, send } : null;
 }
@@ -93,7 +96,7 @@ export async function proxy<E extends Env>(
   config: GateConfig<E>,
   env: E,
   request: Request,
-  { id, path }: { id: ComputerId; path: string },
+  { id, path }: { id: string; path: string },
 ): Promise<Response> {
   const upstream = computer(config, env, id);
   if (!upstream) return offline();
@@ -146,7 +149,7 @@ export async function proxy<E extends Env>(
 }
 
 /** A redirect within the same computer keeps the /env/<id> prefix; any other is refused. */
-export function rewriteLocation(location: string, id: ComputerId, path: string): string | null {
+export function rewriteLocation(location: string, id: string, path: string): string | null {
   const base = new URL(`http://computer.invalid${path}`);
   let next: URL;
   try {

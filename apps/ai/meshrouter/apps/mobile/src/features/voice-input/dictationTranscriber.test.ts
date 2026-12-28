@@ -1,8 +1,14 @@
+import * as NodeFS from "node:fs";
+
 import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
 import { expect, it, vi } from "vite-plus/test";
 
 import { createFakeMeshRouterDictation } from "../../native/meshrouterDictation.fake";
-import type { DictationOutcome } from "../../native/meshrouterDictation.types";
+import {
+  DEFAULT_DICTATION_SETTINGS,
+  type DictationOutcome,
+  type PhoneModel,
+} from "../../native/meshrouterDictation.types";
 import { createDictationTranscriber, reachedDictationLimit } from "./dictationTranscriber";
 
 const uri = "file:///voice.m4a";
@@ -75,10 +81,18 @@ it("says how long to wait at Groq's limit", async () => {
   });
 });
 
-it("names a missing connection in the Watch's words", async () => {
-  const run = await start(async () => ({ ok: false, problem: "offline" }));
-  // `DictationProblem.watchMessage` in apps/watch/Sources/Dictation.swift.
-  await expect(run.transcribe()).rejects.toMatchObject({ message: "No internet. Try again." });
+it.each([
+  ["offline", "No internet. Try again."],
+  ["lost", "The connection broke. Try another network."],
+  ["blocked", "Groq blocked this. Turn off your VPN or check your key’s permissions."],
+] as const)("says %s in the Watch's words", async (problem, message) => {
+  const watch = NodeFS.readFileSync(
+    new URL("../../../../watch/Sources/Dictation.swift", import.meta.url),
+    "utf8",
+  );
+  expect(watch).toContain(`"${message}"`);
+  const run = await start(async () => ({ ok: false, problem }));
+  await expect(run.transcribe()).rejects.toMatchObject({ message });
 });
 
 it("cancels the engine's job and keeps no outcome", async () => {
@@ -129,4 +143,59 @@ it.each([
   });
   await transcriber.check!({ signal: new AbortController().signal });
   expect(warm).toHaveBeenCalledTimes(warmed);
+});
+
+const onPhone = { ...DEFAULT_DICTATION_SETTINGS, speech: "phone" } as const;
+const phoneModel: PhoneModel = { state: "ready", bytes: 0, totalBytes: 632, supported: true };
+
+it.each(["none", "unreadable", "saved"] as const)(
+  "never lets a phone recording near the gate, with key %s",
+  async (key) => {
+    const withoutKey = { check: vi.fn(async () => {}), prepare: vi.fn() };
+    const write = vi.fn(async (): Promise<DictationOutcome> => ({
+      ok: true,
+      text: "hello",
+      heard: "hello",
+      totalMs: 1,
+    }));
+    const transcriber = createDictationTranscriber({
+      dictation: createFakeMeshRouterDictation(
+        { write },
+        { key, settings: onPhone, phone: phoneModel },
+      ),
+      withoutKey,
+      onOutcome: () => {},
+      newJobId: () => "job",
+    });
+    const options = { signal: new AbortController().signal };
+    await transcriber.check!(options);
+    const prepared = await transcriber.prepare(options);
+    await expect(prepared.transcribe(uri, options)).resolves.toBe("hello");
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(withoutKey.check).not.toHaveBeenCalled();
+    expect(withoutKey.prepare).not.toHaveBeenCalled();
+  },
+);
+
+it("says the model is missing instead of using Groq or the gate", async () => {
+  const withoutKey = { check: vi.fn(async () => {}), prepare: vi.fn() };
+  const transcriber = createDictationTranscriber({
+    dictation: createFakeMeshRouterDictation(
+      {},
+      { key: "saved", settings: onPhone, phone: { ...phoneModel, state: "missing" } },
+    ),
+    withoutKey,
+    onOutcome: () => {},
+    newJobId: () => "job",
+  });
+  const options = { signal: new AbortController().signal };
+  await expect(transcriber.check!(options)).rejects.toThrow();
+  await expect(transcriber.prepare(options)).rejects.toThrow();
+  expect(withoutKey.prepare).not.toHaveBeenCalled();
+});
+
+it("stops a phone recording at the engine's limit too, without a key", () => {
+  expect(reachedDictationLimit(299_000, false, "none", "phone")).toBe(true);
+  expect(reachedDictationLimit(298_999, false, "none", "phone")).toBe(false);
+  expect(reachedDictationLimit(299_000, false, "none", "groq")).toBe(false);
 });

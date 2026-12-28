@@ -1,4 +1,5 @@
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { AccountOfferCard } from "./AccountOfferCard";
 import { Button } from "../../components/ui/Button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import {
@@ -1252,6 +1253,15 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       : NO_STREAMING_TEXT,
   );
   const failureItem = row.projectedItem.item;
+  if (failureItem.type === "system_notice" && failureItem.accountOffer !== undefined) {
+    return (
+      <AccountOfferCard
+        environmentId={props.environmentId}
+        threadId={failureItem.threadId}
+        offer={failureItem.accountOffer}
+      />
+    );
+  }
   if (failureItem.type === "error" && failureItem.status === "failed") {
     const warning = failureItem.failure.class === "usage_limit";
     const timestamp = new Date(row.createdAt);

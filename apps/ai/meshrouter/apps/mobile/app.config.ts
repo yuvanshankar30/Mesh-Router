@@ -1,5 +1,6 @@
 import type { ExpoConfig } from "expo/config";
 
+import { loadHostingSettings } from "../../scripts/lib/hosting-settings.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 import {
   dictationIds,
@@ -13,6 +14,19 @@ const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
 // Expo's TypeScript setup otherwise installs `typescript` on every start; we typecheck with tsrs.
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
+
+// A hosted copy's settings file, when there is one, names the site and the app id.
+const hosting = loadHostingSettings();
+if (hosting) {
+  if (repoEnv.MESHROUTER_GATE_URL && repoEnv.MESHROUTER_GATE_URL !== hosting.origin) {
+    throw new Error("MESHROUTER_GATE_URL differs from the selected hosting settings.");
+  }
+  repoEnv.MESHROUTER_GATE_URL = hosting.origin;
+  if (hosting.appBundleId) {
+    repoEnv.MESHROUTER_APP_ID = hosting.appBundleId;
+    repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID = hosting.appBundleId;
+  }
+}
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
@@ -316,8 +330,10 @@ const config: ExpoConfig = {
     // Mods run in reverse order, so this is first to strip what expo-notifications and others add.
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
     "./plugins/withExtensionPrivacyManifests.cjs",
-    "./plugins/withWatchApp.cjs",
-    // After the privacy manifests, so that the keyboard exists when they are added.
+    // MESHROUTER_NO_WATCH: for a free Apple ID that can't sign the watch app. See ops/install-iphone.sh.
+    ...(repoEnv.MESHROUTER_NO_WATCH === "1" ? [] : ["./plugins/withWatchApp.cjs"]),
+    ["./plugins/withLocalSpeech.cjs", { keyboard: KEYBOARD_TARGET }],
+    // After the privacy manifests and the speech model, so that the keyboard exists when they are added.
     [
       "./plugins/withDictationKeyboard.cjs",
       {

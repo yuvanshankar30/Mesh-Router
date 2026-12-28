@@ -1,4 +1,9 @@
-import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import {
+  MessageId,
+  type RunId,
+  type RuntimeRequestId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import {
   latestProviderTurnForAttempt,
   withMessageSenderNote,
@@ -101,6 +106,25 @@ export function isBufferedProviderNotification(
     message.notification !== undefined &&
     message.delegatedCompletion === undefined
   );
+}
+
+/** `cutRunId` names the wake's run that a restart cut, so the wake sent in its place is a new message. */
+export const delegatedTaskQuestionKey = (
+  threadId: ThreadId,
+  requestId: RuntimeRequestId,
+  cutRunId?: RunId,
+) => `${threadId}:${requestId}${cutRunId === undefined ? "" : `:after:${cutRunId}`}`;
+
+export const delegatedTaskQuestionMessageId = (key: string) =>
+  MessageId.make(`message:delegated-task-question:${key}`);
+
+export function isDelegatedTaskQuestionWake(
+  messageId: MessageId,
+  threadId: ThreadId,
+  requestId: RuntimeRequestId,
+): boolean {
+  const first = delegatedTaskQuestionMessageId(delegatedTaskQuestionKey(threadId, requestId));
+  return messageId === first || messageId.startsWith(`${first}:after:`);
 }
 
 /** Acceptance and receipts cannot commit atomically; reuse message ids for at-least-once delivery. */

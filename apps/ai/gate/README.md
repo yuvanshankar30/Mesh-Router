@@ -1,7 +1,10 @@
-# apps/ai/gate (meshrouter.example.com, MeshRouter)
+# The gate
 
 A Cloudflare Worker, `meshrouter-gate`, that signs the owner in and then serves the MeshRouter web app
-and proxies to the T3 servers on the owner's computers. It replaces the old `apps/ai/web` page.
+and proxies to the MeshRouter servers on the owner's computers. You only need it for your own website.
+
+**To set one up, follow [Set up your own website](../../../docs/guides/web-app.md).** This page explains how
+the gate works and how to run it locally. `meshrouter.example.com` stands for your own site.
 
 ## How it works
 
@@ -10,9 +13,9 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
   drawing Google's page), `/signin/{signin.js,signin.css,inter.woff2}` are readable, and everything
   else is `401 {"error":"signed_out"}`. A cookie for a removed device (or after **Sign out
   everywhere**) gets `401 {"error":"signed_out","removed":true}`; an expired cookie does not.
-- Sign-in: Firebase Google sign-in (project `example`, set in `src/index.ts`). `POST /gate/signin`
+- Sign-in: Firebase Google sign-in (the project in the hosting settings). `POST /gate/signin`
   verifies the ID token (RS256, Google's keys, issuer, audience, verified email, `google.com`,
-  signed in within 5 minutes) and the addresses in `src/config.ts`. Every refusal is the same `403`.
+  signed in within 5 minutes) and the allowed emails in the hosting settings. Every refusal is the same `403`.
 - Sessions: `__Host-mr_session`. Only its SHA-256 is stored, in the one Durable Object (`Gate`). A
   browser session lasts **24 h at most and 8 h idle**. A connected device session (and its Apple
   Watch) lasts **30 days at most and 14 days idle**. Only `POST /gate/active` counts as use: the page
@@ -44,9 +47,8 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
 - Older app sign-in (kept until old builds are replaced): the phone app signs in through
   `GET /signin/app?challenge=...`, opened in iOS's own sign-in sheet. After Google,
   `POST /gate/app/code` returns a one-time code (60 s, stored hashed, spent by the first try), and
-  the app trades it with its PKCE secret at `POST /gate/app/session` for a normal session. Known
-  limit: another app on the phone could copy the `meshrouter://` address and ask for its own sign-in.
-  You would still have to accept it, so only continue when you tapped the button.
+  the app trades it with its PKCE secret at `POST /gate/app/session` for a normal session. Only
+  continue a sign-in that you started yourself.
 - The Apple Watch app has no sign-in page. It makes its own PKCE secret and sends the public half to
   the iPhone app, which asks `POST /gate/app/watch` for a one-time code with its own session (a
   watch may not vouch for another watch). The watch trades that code and its secret at
@@ -58,18 +60,18 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
   another chat. Both say when a linked computer did not answer. The count waits at most 3 s for one,
   then leaves it out for a minute. Real watches allow no WebSocket, so the gate opens a short one to
   the computer itself.
-- `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser, Mac and Android,
+- `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser and the Mac app,
   and for the iPhone app and Watch when no owner Groq key is saved. The iPhone app, its keyboard and
   the Watch use the owner's own key straight to Groq when they have one, and do not call this route.
   It takes one recording (at most 16 MB, 30 a minute) and sends it to Groq
-  (`whisper-large-v3-turbo`) with `GROQ_API_KEY`. The gate keeps neither the recording nor the text.
+  (`whisper-large-v3-turbo`) with the voice secret (`GROQ_API_KEY` by default). The gate keeps neither the recording nor the text.
   `GET /gate/voice` says `{ available }`; the browser, Mac and phone apps ask it before the microphone
   opens when they would use this route, so a missing key is known before speaking.
-- `/env/<id>/...` (`pc`, `mac`) goes to that computer with the prefix removed, the browser's
+- `/env/<id>/...` (a computer in the settings, such as `pc` or `mac`) goes to that computer with the prefix removed, the browser's
   cookies, `Origin` and credentials dropped and the computer's own bearer token added.
 - WebSockets are relayed by the Durable Object, so sign-out and expiry close them (code 4401).
   At most 32 at once.
-- Writes and upgrades need `Origin: https://meshrouter.example.com` exactly.
+- Writes and upgrades need the configured origin exactly.
 - Every reply from a computer (except PDF) gets `Content-Security-Policy: sandbox` without
   `allow-same-origin`, on top of the computer's own.
   A PDF is sent on as exactly `application/pdf`, because browsers believe the last type in a list. A
@@ -107,16 +109,15 @@ Only HTTP routes are filtered. What a signed-in user can do over the app's own R
 
 ## Secrets
 
-Two Worker secrets, one T3 bearer token per computer. There are no defaults: without the secret
+One Worker secret per computer, its T3 bearer token. There are no defaults: without the secret
 (or the binding) that computer is offline. The Watch leaves it out unless neither is set up.
 
-1. On each computer, issue a session token for the gate with the T3 server's CLI:
-   `t3 auth session issue --label gate --ttl <lifetime> --token-only` (the default scopes are the
-   standard client ones; narrow them with `--scopes`). When it expires, issue and put a new one.
-2. From `apps/ai/gate`, paste each when asked (never on the command line):
-   `pnpm exec wrangler secret put T3_TOKEN_PC` and `pnpm exec wrangler secret put T3_TOKEN_MAC`.
+The [website guide](../../../docs/guides/web-app.md#5-build-deploy-and-sign-in) shows how to make and save
+them, such as `T3_TOKEN_PC` and `T3_TOKEN_MAC`. `pnpm settings` lists the names your settings need, and
+`apps/ai/ops` makes and saves one with one command: see [`renew`](../ops/README.md#the-two-tokens). The
+tokens have the standard client scopes; narrow them with `--scopes`.
 
-The Firebase values in `wrangler.jsonc` are the public web config, not secrets.
+The Firebase values in the settings are the public web config. Keep bearer tokens and voice keys in Worker secrets.
 
 `GROQ_API_KEY` is the gate's own key for `/gate/transcribe`; without it that route answers `503`. It
 stays on the gate and is never sent to a phone or Watch. The iPhone app, its keyboard and the Watch
@@ -125,47 +126,86 @@ not use the gate's key. Run `python3 apps/ai/ops/set-voice-key.py`: it asks for 
 showing it, checks it with Groq, and saves it as this Worker secret and in this Mac's Keychain
 (`meshrouter.groq`).
 
+## Hosting settings
+
+Copy `apps/ai/settings.example.json` to the ignored `apps/ai/settings.json`. Fill in the
+HTTPS origin, Worker name, allowed emails, public Firebase project/web app configuration, each
+computer's ID, display label and VPC service ID, and the Apple app bundle ID if building apps.
+Use your existing computer IDs, Worker name and origin when migrating an existing site. The default
+secret name stays `T3_TOKEN_<ID>` (uppercase, dashes become underscores); override it with
+`tokenSecret` if necessary. The optional `voiceSecret` defaults to `GROQ_API_KEY`.
+Existing Worker secrets and sessions can stay in place. An email removed from the list loses access.
+The gate shows a setup page with HTTP 503 when the `GATE_SETTINGS` binding is missing or invalid.
+
+### Upgrade an existing Worker
+
+Update the server on each computer first, then the site: see [Put a new version live](../../../docs/guides/production.md).
+
+1. Record the active Cloudflare version ID and save the existing configuration outside the checkout
+   for reference. Keep its Worker name, domain, computer IDs, bindings and secrets.
+2. Fill in the fixed `apps/ai/settings.json` and run `pnpm settings check`. The next release
+   replaces any old local `wrangler.jsonc`. Use `pnpm release` to deploy the new binding with the code.
+3. Verify sign-in with an allowed account and verify that a removed account is refused.
+
+From `apps/ai/gate`, `pnpm settings check` validates the file. `pnpm settings` generates
+`wrangler.jsonc`; regenerate it whenever settings change. Apple and app builds can select another
+settings file with an absolute `MESHROUTER_SETTINGS` path. The release commands require that
+variable to be unset and use the fixed live or test file.
+The local emulator's made-up configuration is in `wrangler.dev.jsonc`.
+
 ## Deploy
 
-Only the orchestrator deploys. For the full step-by-step setup, see
-[`docs/guides/web-app.md`](../../../docs/guides/web-app.md).
+Only the owner approves deployment. Install both packages with `pnpm install --frozen-lockfile`.
+In Cloudflare, create a distinct private VPC service for each computer's chosen server port.
+Use its service ID in the settings. Enable Google sign-in in the configured Firebase project,
+authorize the site's domain and the auth domain's `/__/auth/handler` redirect URI.
+From `apps/ai/gate`, run `pnpm release`. This generates the configuration, builds the web
+app and sign-in assets, typechecks, tests, then deploys. The new code works at once, in the
+`Gate` Durable Object too (`--durable-objects-code-update-mode immediate`). Provision the computer and optional
+voice secrets on that Worker. A new computer without a token is offline.
+The Firestore rules for the saved chat list live outside this repo. Update them to permit the
+configured computer IDs and only the intended verified emails.
 
-1. Set your own values in `src/config.ts` (`ALLOWED_EMAILS`), `src/index.ts` (`PROJECT_ID`,
-   `ORIGIN`) and `wrangler.jsonc` (`routes`, `vars`, `vpc_services`).
-2. Each computer needs a Workers VPC service for its T3 port (`wrangler vpc service list`), with its
-   id in `vpc_services` in `wrangler.jsonc` (bindings `COMPUTER_PC`, `COMPUTER_MAC`).
-3. Check that `meshrouter.example.com` is an authorised domain in Firebase Authentication, that
-   `https://example.com/__/auth/handler` is an authorised redirect URI, and that the web API key
-   has no HTTP referrer restriction that needs more than a same-origin `Referer`.
-4. Build the app: `pnpm install --frozen-lockfile`, then `pnpm build`, in `apps/ai/meshrouter`.
-   Plain `pnpm build` works for both local use and the website.
-5. In `apps/ai/gate`: `pnpm install --frozen-lockfile`, then `pnpm assets` (adds
-   `<meta name="meshrouter-gate" content="1">` to served HTML pages, drops `*.map`, fails if a page
-   has no `<head>` or a file is over 25 MiB).
-6. In `apps/ai/gate`: `pnpm test`, then `pnpm exec wrangler deploy`.
-7. Set the two secrets (above).
-8. Verify with `apps/ai/ops/check-gate.sh https://meshrouter.example.com`.
+For the full step-by-step setup, see [`docs/guides/web-app.md`](../../../docs/guides/web-app.md).
+Check the deployed site with `apps/ai/ops/check-gate.sh <your site>`.
 
-## Roll back
+## Separate test site and rollback
 
-To an earlier MeshRouter version: `pnpm exec wrangler rollback <version id> --name meshrouter-gate`.
+Copy `apps/ai/settings.test.example.json` to the ignored `apps/ai/settings.test.json`.
+Use a separate HTTPS domain, Worker, Firebase project and web app, list of allowed emails,
+Apple bundle ID, secret names and VPC service for a test computer. The test computer must use
+its own data, token and tunnel, with no peer links or credentials granting access to live computers.
+Release and rollback look up the actual Cloudflare tunnel IDs for both sets of VPC services and
+stop if the tunnels overlap or the lookup fails. The owner must also verify that the test tunnel and
+computer have no routes or credentials granting access to live computers.
 
-`wrangler rollback` cannot go back to the page from before MeshRouter: Cloudflare refuses to cross
-the change that created the `Gate` Durable Object. That page is saved on the owner's Mac with a
-script that deploys it again (the `Gate` sessions and the secrets stay, unused):
+From `apps/ai/gate`:
 
-`"$HOME/Library/Application Support/MeshRouter-rollback/restore-old-page.sh"`
+- `pnpm settings check test` checks the test settings against the live settings.
+- `pnpm settings generate test` generates the ignored `wrangler.test.jsonc`. Provision the test
+  secrets using `pnpm exec wrangler secret put T3_TOKEN_TEST_PC -c wrangler.test.jsonc` and the
+  configured voice secret if needed. Use separate credentials.
+- `pnpm release:test` builds, tests and deploys the test site. Record the source commit of each
+  successful release.
+- `pnpm rollback:test <previous-test-commit>` rebuilds the chosen revision in a temporary
+  directory with today's test Worker configuration and allowlist. It preserves the deployed
+  Durable Object migration state. Fix forward if the old code cannot read today's settings or use
+  today's Durable Objects. The first test deployment must be approved by the owner.
+
+The test commands refuse shared domain/auth domain, Worker name, Firebase project/key/app ID,
+secret names, VPC service IDs and Apple bundle IDs. They require a complete live settings file.
+
+For an emergency live rollback, including the first release with checked settings, run
+`pnpm exec wrangler rollback <id> -c wrangler.jsonc --durable-objects-code-update-mode immediate` after confirming the Worker name and version ID.
+Cloudflare can restore an older allowlist, including emails you have since removed. Check the
+old allowlist before restoring. Use a forward fix if you cannot safely restore the version.
 
 ## End all sessions
 
-Signed in: open **Devices** in the account menu to **Remove** one device or choose **Sign out
-everywhere** (or `POST /gate/signout-all` in the browser console on `meshrouter.example.com`:
-`await fetch("/gate/signout-all", { method: "POST" })`). It ends every session, clears pending
-connect codes and closes their sockets. It does not end the Google sign-in stored in another
-device's browser, which can still read the saved session list in Firestore. For a lost or stolen
-device, see [step 8 of the web app guide](../../../docs/guides/web-app.md#8-lost-or-stolen-device).
-If nobody can sign in, remove the computers' tokens (`wrangler secret delete T3_TOKEN_PC`, same for
-`MAC`) and revoke them on the computers.
+In the account menu, open **Devices** and choose **Sign out everywhere**. It ends every session, clears
+pending connect codes and closes their sockets. It does not end the Google sign-in stored in another
+device's browser, which can still read the saved session list in Firestore. For a lost or stolen device, or
+if nobody can sign in, see [step 8 of the website guide](../../../docs/guides/web-app.md#8-lost-or-stolen-device).
 
 ## Local run
 
@@ -173,8 +213,9 @@ Local only: `src/dev.ts` accepts unsigned Auth emulator tokens and plain `http` 
 has its own lockfile, so install it here as well as the app. Needs Node 26.15.1 and pnpm 12.26.0.
 
 1. Build the app, in `apps/ai/meshrouter`: `pnpm install --frozen-lockfile`, then `pnpm build`.
-2. Start a MeshRouter server there and issue a token for the gate (see [Secrets](#secrets)). With a
-   built app the CLI is `node apps/server/dist/bin.mjs`. Give both the same `--base-dir`.
+2. Start a MeshRouter server there with its own folder and port, and leave it running:
+   `node apps/server/dist/bin.mjs serve --base-dir ~/.meshrouter-gate --port 3000`. In another terminal, make
+   its token: `node apps/server/dist/bin.mjs auth session issue --base-dir ~/.meshrouter-gate --label gate --ttl 1d --token-only`.
 3. In `apps/ai/gate`:
 
 ```sh
@@ -185,7 +226,59 @@ pnpm emulators                   # Google sign-in stand-in; leave it running
 ```
 
 4. In a second terminal, in `apps/ai/gate`: `pnpm dev`, then open `http://127.0.0.1:8790`. In the
-   sign-in window choose **Add new account** and use an email from `src/config.ts`.
+   sign-in window choose **Add new account** and use an email from the local `GATE_SETTINGS.allowedEmails` in `wrangler.dev.jsonc`.
 
 Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`. Nothing runs at
 `DEV_FIRESTORE_EMULATOR_URL`, so the list of saved sign-ins does not work locally.
+
+## Offline alerts
+
+Add the optional `monitoring` object in the checked settings file:
+
+```json
+"monitoring": {
+  "format": "ntfy",
+  "webhookSecret": "MONITOR_WEBHOOK"
+}
+```
+
+Choose `ntfy`, `slack` or `discord`. For ntfy.sh choose a long, unguessable topic and
+subscribe to it in the ntfy app. For Slack or Discord create an incoming webhook in your
+chosen channel. Keep the complete HTTPS address secret. From `apps/ai/gate`, generate
+the configuration and provision its secret without placing the address on a command line:
+
+```sh
+pnpm settings
+pnpm exec wrangler secret put MONITOR_WEBHOOK
+```
+
+For the test Worker use `MONITOR_WEBHOOK_TEST` (or its configured secret name) and
+`-c wrangler.test.jsonc` after generating the test config. Release the configured Worker
+after owner approval. Use a separate receiver or topic for test. To turn monitoring off, remove the
+`monitoring` settings and release again. This clears the cron schedule. A missing or invalid secret
+makes an already configured schedule skip all monitoring work.
+
+Every five minutes the gate checks the same authenticated computer endpoint as the
+computer list. After two consecutive misses it sends one “can't be reached” alert.
+This covers a stopped tunnel, unreachable computer or refused token. After the first
+successful check it sends one recovery. Messages contain the configured Worker name, display label,
+state and time (UTC). Use non-private display labels. The receiver's address, computer responses and chat data never appear in messages or application logs.
+Pending alerts and their retry deadlines survive restarts. The cron checks computers independently
+of session alarms. Each tick records its claims before probing and drops delayed ticks from earlier
+intervals. The gate saves the observations before contacting the receiver. Failed deliveries back
+off, and persistent flapping while the receiver is unavailable keeps the oldest pending transition
+and the latest state. A receiver that accepts a request but loses its acknowledgment can see a retry.
+
+The gate cannot report its own outage. Schedule the [independent site check](../ops/README.md#site-monitor)
+on a computer separate from the gate.
+
+Budget per configured copy: 288 cron invocations and Durable Object calls/day. Each tick makes at
+most 20 probes and four delivery attempts. Lists longer than 20 rotate between ticks. These checks
+use the existing Worker and Durable Object, with no additional paid services. The independent
+monitor adds up to 288 site probes/day. Its fallback connectivity checks run only on a failed site
+probe.
+
+To verify before going live, provision the test copy, run the site check on a separate
+computer, stop the test tunnel or test server for two polls, then restart it. Expect
+one unreachable and one recovery. Repeat by taking the test site itself offline and
+bringing it back. Keep the live service running.

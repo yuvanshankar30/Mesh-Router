@@ -103,6 +103,22 @@ func showedSite(lastShown: String?, ranBefore: Bool) -> Bool {
     lastShown.map { $0 == "site" } ?? ranBefore
 }
 
+/// Where "Connect a Device" goes. Only a browser signed in on the website may let a device in, so the
+/// app sends the person there. Without a website there is only the guide that sets one up.
+enum ConnectDevice: Equatable {
+    case website(URL), guide(URL)
+
+    init(site: Origin?) {
+        self = if let site { .website(site.url("/signin/connect")) } else {
+            .guide(URL(string: "https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/web-app.md")!)
+        }
+    }
+
+    static let noSite = "Connecting a device needs a website"
+    static let noSiteAdvice =
+        "The guide shows how to set up your own, then build this app with its address."
+}
+
 enum ConnectText {
     static let spent = "That code was used or is too old. Get a new one."
     static let notACode = "That isn't a MeshRouter code."

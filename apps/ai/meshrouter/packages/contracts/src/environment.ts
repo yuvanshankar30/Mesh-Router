@@ -169,6 +169,10 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadPullRequestLinking: Schema.optionalKey(Schema.Boolean),
   serverResolvedCommandContext: Schema.optionalKey(Schema.Boolean),
   threadStop: Schema.optionalKey(Schema.Boolean),
+  /** `thread.stop` honors `wholeJob`; older servers drop it and stop only part of the job. */
+  wholeJobStop: Schema.optionalKey(Schema.Boolean),
+  /** Keeps a job's `jobTokenBudget`; older servers accept it and drop it. */
+  jobTokenBudget: Schema.optionalKey(Schema.Boolean),
   subagentStopAllForRun: Schema.optionalKey(Schema.Boolean),
   /** Absent on older servers and on Windows hosts, which cannot stop a discovered server. */
   localServerStop: Schema.optionalKey(Schema.Boolean),

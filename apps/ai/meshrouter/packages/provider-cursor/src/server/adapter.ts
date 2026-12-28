@@ -10,7 +10,11 @@ import type {
 } from "@cursor/sdk";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivity";
+import {
+  commandFolder,
+  formatReadToolLabel,
+  formatSearchToolLabel,
+} from "@t3tools/shared/toolActivity";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -1138,6 +1142,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         const sessionScope = yield* Effect.scope;
         const createdAt = yield* DateTime.now;
+        const workFolder = input.runtimePolicy.cwd;
         const session = providerSession({
           providerSessionId: input.providerSessionId,
           providerInstanceId: adapterOptions.instanceId,
@@ -1768,6 +1773,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                 ...base,
                 type: "command_execution",
                 input: toolCall.args.command,
+                ...commandFolder(toolCall.args, workFolder),
                 ...(outputText.length === 0 ? {} : { output: outputText }),
                 ...(toolCall.result?.status === "success"
                   ? { exitCode: toolCall.result.value.exitCode }

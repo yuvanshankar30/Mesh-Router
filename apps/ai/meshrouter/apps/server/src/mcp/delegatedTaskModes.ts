@@ -147,12 +147,24 @@ export const providerOptionDescriptors = (
 ): ReadonlyArray<ProviderOptionDescriptor> =>
   provider?.models.flatMap((model) => model.capabilities?.optionDescriptors ?? []) ?? [];
 
-/** The task as its child receives it, with the role the caller asked for. */
+// `taskVerification` matches a check only to a command run on its own with the same text.
+const CHECKS_PROMPT =
+  "Checks for this task. After your last edit, run each command below exactly as written, on its own, in the foreground, and from the folder you started in. If one fails because of your work, fix it and run it again. If you may not or cannot run one, say so instead of working around it.";
+
+/** The task as its child receives it, with the role and the checks the caller asked for. */
 export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {
   // Providers run a native slash command only when the prompt starts with one.
-  return input.role === undefined ||
+  const roleTask =
+    input.role === undefined ||
     input.role === "general" ||
     SLASH_COMMAND_PATTERN.test(input.task.trimStart())
-    ? input.task
-    : `Act as the ${input.role} sub-agent for this task.\n\n${input.task}`;
+      ? input.task
+      : `Act as the ${input.role} sub-agent for this task.\n\n${input.task}`;
+  const task =
+    input.workspaceAccess === "read"
+      ? `${roleTask}\n\nThis task is read-only. Do not change workspace files or Git state, including when running checks.`
+      : roleTask;
+  return input.checks === undefined || input.checks.length === 0
+    ? task
+    : `${task}\n\n${CHECKS_PROMPT}\n${input.checks.map((check) => `    ${check}`).join("\n")}`;
 }

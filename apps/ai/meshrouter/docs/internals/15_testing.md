@@ -58,7 +58,7 @@ Keep `apps/server/` tests grouped by kind and named in `PascalCase` so duplicate
 
 ## Scenarios
 
-Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser or pooled iOS simulator) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
+Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](https://github.com/pingdotgg/t3code/tree/cc5d6e613c2d91f64993571bc1a32c112c942278/scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser or pooled iOS simulator) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
 
 ```sh
 vp run scenarios                                                  # run all

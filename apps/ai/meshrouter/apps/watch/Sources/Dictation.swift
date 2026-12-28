@@ -52,6 +52,8 @@ extension PlainReason {
         case .cleanupSlow: "Plain words used: clean-up was slow."
         case .cleanupLimit: "Plain words used: Groq’s limit is reached."
         case .cleanupFailed: "Plain words used: clean-up didn’t work."
+        // Only with speech on the iPhone, which the Watch never uses.
+        case .cleanupOffline: "Plain words used: no internet."
         }
     }
 }
@@ -64,12 +66,16 @@ extension DictationProblem {
         case .keyUnreadable: "Your Groq key can’t be read right now. Try again."
         case .badKey: "Groq refused your key. Replace it in MeshRouter on your iPhone."
         case .offline: "No internet. Try again."
+        case .lost: "The connection broke. Try another network."
+        case .blocked: "Groq blocked this. Turn off your VPN or check your key’s permissions."
         case .slow: "Groq took too long. Try again."
         case .limit(let seconds?): "Groq’s limit is reached. Try again in \(DictationProblem.wait(seconds))."
         case .limit(nil): "Groq’s limit is reached. Try again later."
         case .heardNothing, .tooShort: "Didn’t hear anything."
         case .tooLong: "This recording is too long. The limit is 5 minutes."
-        case .failed: "That didn’t work. Try again."
+        // The last four only with speech on the iPhone, which the Watch never uses.
+        case .failed, .modelMissing, .keyboardTooSmall, .modelStopped, .languageNotOnPhone:
+            "That didn’t work. Try again."
         }
     }
 }
@@ -90,10 +96,13 @@ nonisolated enum PromptButton: Equatable {
 @Observable
 final class Dictation {
     static let shared = Dictation()
-    /// The one sound of the voice prompt. One name, so there is never more than one.
+    /// What the prompt records into. One name, so there is never more than one.
     static let recordingFile = FileManager.default.temporaryDirectory.appending(path: "prompt.m4a")
 
     @ObservationIgnored let recording: URL
+    /// A finished recording waits here until there is text, so it survives the app ending. iOS may empty the
+    /// temporary folder.
+    @ObservationIgnored private let finished: URL
     /// How long a dictation without a key waits for the iPhone to give one.
     @ObservationIgnored var phoneWait = Duration.seconds(2)
     @ObservationIgnored private var keyRefused = false
@@ -107,6 +116,11 @@ final class Dictation {
     private(set) var key: KeyState
     /// The last dictation failed and its sound is still here for Try again.
     private(set) var canRetry = false
+    /// The sound is being written down, or was when the prompt closed: nobody decided about it yet.
+    @ObservationIgnored private var isWriting = false
+    /// The app ended or the prompt was left before the text arrived, and a finished recording is still here. The
+    /// next prompt offers it.
+    private(set) var hasLeftOver = false
 
     init(
         store: DictationStore = .shared, engine: any DictationWriting = DictationEngine.shared, gate: Gate = .shared,
@@ -119,12 +133,14 @@ final class Dictation {
         settings = store.settings
         key = store.keyState
         self.recording = recording
+        finished = store.folder.appending(path: "prompt.m4a")
         self.signedOut = signedOut
-        // Left over from an app that ended before its text arrived.
-        discard()
+        // Cut off before Done: such a file may not even open.
+        try? FileManager.default.removeItem(at: recording)
+        store.useLast()
         store.dropOldThings(now: .now)
         // The app may have ended halfway through a sign-out.
-        if signedOut { signOut() }
+        if signedOut { signOut() } else { hasLeftOver = isFresh(now: .now) }
     }
 
     /// Removes the key, the tone and other settings, the last text and the sound.
@@ -214,12 +230,18 @@ final class Dictation {
     /// Writes the sound down, and deletes it only once there is text. After a failure it stays for Try again.
     func transcribe(_ recording: URL) async throws -> Heard {
         canRetry = false
+        hasLeftOver = false
+        isWriting = true
+        // Closing the prompt cancels this, before or after it says so. The sound then stays for the next one.
+        defer { if !Task.isCancelled { isWriting = false } }
         // The phone may have a key by now, or a new one for the key Groq refused.
         if !usesEngine || keyRefused { await askPhone() }
         try Task.checkCancellation()
         keyRefused = false
         do {
             let heard = try await write(recording)
+            // Nobody is left to see the text.
+            try Task.checkCancellation()
             if !heard.text.isEmpty { try? FileManager.default.removeItem(at: recording) }
             return heard
         } catch {
@@ -229,11 +251,46 @@ final class Dictation {
         }
     }
 
-    /// Lets the sound go: on Speak again and on leaving the screen.
+    /// Lets the sound go: on Speak again, Discard, Send and sign-out.
     func discard() {
         canRetry = false
+        hasLeftOver = false
+        isWriting = false
         store.useLast()
         try? FileManager.default.removeItem(at: recording)
+        try? FileManager.default.removeItem(at: finished)
+    }
+
+    /// The prompt was left. A finished recording that nobody decided about, that was still being written down, or
+    /// that Try again may still write down, is offered next time.
+    func promptClosed() {
+        if canRetry || isWriting { hasLeftOver = isFresh(now: .now) }
+        if !hasLeftOver { discard() }
+    }
+
+    /// Done was tapped: from here on the sound is kept until there is text, in a folder that is in no backup.
+    func keepRecording() {
+        guard FileManager.default.fileExists(atPath: recording.path) else { return }
+        try? store.makeFolder()
+        try? FileManager.default.removeItem(at: finished)
+        // Where it can't be moved it is written down from where it is.
+        try? FileManager.default.moveItem(at: recording, to: finished)
+    }
+
+    /// The sound to write down.
+    var sound: URL { FileManager.default.fileExists(atPath: finished.path) ? finished : recording }
+
+    /// Whether to ask about a left-over recording before listening. After an hour it goes.
+    func offersLeftOver(now: Date = .now) -> Bool {
+        if hasLeftOver, !isFresh(now: now) { discard() }
+        return hasLeftOver
+    }
+
+    private func isFresh(now: Date) -> Bool {
+        let file = URL(filePath: finished.path)
+        guard let at = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        else { return false }
+        return now.timeIntervalSince(at) <= DictationStore.longestKept
     }
 
     /// An answer that comes after `phoneWait` is still kept.

@@ -15,8 +15,8 @@ nonisolated struct DictationHeard: Decodable {
     var language: String?
     var segments: [Segment]?
 
-    var isEnglish: Bool { ["english", "en"].contains(language?.lowercased() ?? "") }
-    var isGerman: Bool { ["german", "de"].contains(language?.lowercased() ?? "") }
+    /// The two-letter code of what Whisper heard, for the languages we know.
+    var languageCode: String? { DictationLanguage.code(language) }
 
     private var all: String { (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -25,12 +25,17 @@ nonisolated struct DictationHeard: Decodable {
     /// `prompt` is the word list sent along, which Whisper may repeat back on noise.
     func spoken(insisted: Bool, prompt: String? = nil) -> String {
         guard let segments, !segments.isEmpty else { return all }
-        let kept = segments
-            .filter { !(($0.no_speech_prob ?? 0) > 0.6 && ($0.avg_logprob ?? 0) < -0.6) }
+        func doubtful(_ segment: Segment) -> Bool {
+            (segment.no_speech_prob ?? 0) > 0.6 && (segment.avg_logprob ?? 0) < -0.6
+        }
+        func madeUp(_ text: String) -> Bool { Self.isStock(text) || Self.isRun(text, of: prompt) }
+        // Beside good segments a doubtful one may be real, quiet speech: it goes only when it is also a known echo.
+        let kept = (segments.allSatisfy(doubtful) ? [] : segments)
+            .filter { !(doubtful($0) && madeUp($0.text ?? "")) }
             .map { $0.text ?? "" }.joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let noSpeech = segments.allSatisfy { ($0.no_speech_prob ?? 0) >= 0.1 }
-        let result = noSpeech && (Self.isStock(kept) || Self.isRun(kept, of: prompt)) ? "" : kept
+        let result = noSpeech && madeUp(kept) ? "" : kept
         return result.isEmpty && insisted ? all : result
     }
 

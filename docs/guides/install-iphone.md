@@ -5,30 +5,50 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
 
 ## Before you start, once
 
-1. **Use a Mac with Xcode.** Get it from the App Store, open it once and accept its licence. When it
-   asks, also get the iOS and watchOS parts (Xcode > Settings > Components).
-2. **Sign in to Xcode.** Xcode > Settings > Apple Accounts > **+** > Apple Account. You see your
+1. **Use a Mac with Xcode 26 or later.** Get it from the App Store, open it once and accept its
+   licence. When it asks, also get the iOS and watchOS parts (Xcode > Settings > Components). You need
+   about 20 GB of free disk space, an iPhone with iOS 18 or later and, for the Watch app, watchOS 10 or
+   later.
+2. **Get the code and tools.** Install [Homebrew](https://brew.sh) and
+   [nvm](https://github.com/nvm-sh/nvm), a tool that installs Node. You need nvm even if you already
+   have Node: the install command only looks for nvm's copy. Then open a new Terminal window and run
+   these (skip `git clone` if you have the code already):
+
+   ```sh
+   git clone https://github.com/yuvanshankar30/Mesh-Router.git
+   cd Mesh-Router/apps/ai/meshrouter
+   nvm install 26.15.1
+   npm install -g pnpm@12.26.0
+   pnpm install
+   brew install cocoapods
+   cd ../../..
+   ```
+
+3. **Sign in to Xcode.** Xcode > Settings > Apple Accounts > **+** > Apple Account. You see your
    name with "Personal Team". Type your Apple password only in that Xcode window. The command below
    never asks for it.
-3. **Connect the iPhone** to the Mac with a cable. Unlock it, tap **Trust** and type its passcode.
-4. **Turn on Developer Mode on the iPhone.** Settings > Privacy & Security > Developer Mode > on >
+4. **Connect the iPhone** to the Mac with a cable. Unlock it, tap **Trust** and type its passcode.
+5. **Turn on Developer Mode on the iPhone.** Settings > Privacy & Security > Developer Mode > on >
    Restart. After the restart, unlock it and tap **Enable**. No such line in Settings? On the Mac, open
    Xcode > Open Developer Tool > Device Hub, click your iPhone, then **Pair**, and look again.
-5. **Do the same on the Watch.** Wear it, unlock it and keep it near the iPhone. In Device Hub, click
+6. **Do the same on the Watch.** Wear it, unlock it and keep it near the iPhone. In Device Hub, click
    **+** > **Pair Nearby Device**, choose Apple Watch and follow the steps. Tap **Trust** on the Watch
    if it asks. Then on the Watch: Settings > Privacy & Security > Developer Mode > on > Restart, and
    **Turn On** after the restart.
-
-Your site must run a version that can connect apps with a code. The command checks that.
+7. **Have [your own website](web-app.md).** The iPhone and Watch reach your computers through it. The command
+   below checks that it is new enough. You don't sign in to Google on the iPhone.
 
 ## Install
 
-1. Open Terminal and go to this repo's folder.
+1. Open Terminal and go to the `Mesh-Router` folder.
 2. Run this one command, with your own app id and site:
 
    ```sh
    MESHROUTER_APP_ID=com.yourname.meshrouter MESHROUTER_GATE_URL=https://meshrouter.example.com apps/ai/ops/install-iphone.sh
    ```
+
+   If this copy has your website's `apps/ai/settings.json`, both values come from there: run only
+   `apps/ai/ops/install-iphone.sh`.
 
    If you had the app before, use the **same app id and the same Apple ID**. Your chats and sign-in
    then stay.
@@ -44,12 +64,16 @@ Your site must run a version that can connect apps with a code. The command chec
 ## Set it up
 
 1. **Sign in.** Open MeshRouter on the iPhone and tap **Scan code**. On your computer, open your site,
-   then the account menu > **Devices** > **Connect a device**. Scan the code you see there.
-2. **Groq key.** In MeshRouter open **Dictation**, paste your Groq key and allow the microphone.
+   then the account menu > **Devices** > **Connect a device**. Scan the code you see there. Check that
+   both screens show the same 4-digit number, then click **Connect** on the website.
+2. **Groq key.** Groq is a service that turns your speech into text. Make a key at
+   <https://console.groq.com/keys> (the free plan is fine). In MeshRouter open **Dictation**, paste it
+   and allow the microphone.
 3. **Keyboard.** Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, then **Allow Full
    Access**. iOS warns that such a keyboard can see what you type. It needs this for the internet and
    your key.
-4. **Try it.** In any app, hold the globe key and choose **MeshRouter**.
+4. **Try it.** In any app, hold the globe key and choose **MeshRouter**. Dictating in this keyboard
+   needs iOS 26 or later. More in [Voice input](../../apps/ai/meshrouter/docs/user/voice-input.md).
 
 ## After 7 days
 
@@ -60,7 +84,8 @@ apps/ai/ops/install-iphone.sh
 ```
 
 It remembers your app id and site. Nothing is lost: chats, sign-in, key and settings stay. You can do
-it earlier too, and the 7 days start again. **Don't delete the app from the iPhone**: that does delete
+it earlier too, and the 7 days start again. Leave out `MESHROUTER_KEEP_PROJECT=1` here: renewing with a
+kept project has not been tried. **Don't delete the app from the iPhone**: that does delete
 its data.
 
 ## What a free Apple ID can't do
@@ -79,6 +104,8 @@ column "Apple Developer". Read on 27 December 2026.
 
 - Run the same command again after each fix. To only see the list, add `check` at the end.
 - "belongs to another Apple ID or team": sign in to Xcode with the Apple ID you used before.
+- To build and sign now and connect the iPhone later, add `build` at the end. Soon after, run the command
+  with `MESHROUTER_KEEP_PROJECT=1` in front and without `build`.
 - To try the build without an iPhone or Apple ID, add `rehearse` at the end.
 - The full text of the last run is in `~/Library/Caches/MeshRouter-iphone/build.log`. You can delete
   that folder to free disk space; the next build is then slower.

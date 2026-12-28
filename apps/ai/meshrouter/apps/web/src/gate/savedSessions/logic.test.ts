@@ -127,9 +127,10 @@ describe("secret filter", () => {
 });
 
 describe("merge", () => {
-  it("maps only the two computers and safe ids", () => {
+  it("maps only computers behind the gate and safe ids", () => {
     expect(computerFromUrl("https://meshrouter.example.com/env/pc/")).toBe("pc");
-    expect(computerFromUrl("https://meshrouter.example.com/env/other/")).toBeNull();
+    expect(computerFromUrl("https://meshrouter.example.com/env/lab-2/")).toBe("lab-2");
+    expect(computerFromUrl("https://meshrouter.example.com/env/Not%20one/")).toBeNull();
     expect(computerFromUrl("https://meshrouter.example.com/")).toBeNull();
     expect(documentId("mac", "thread:import:ab12")).toBe("mac_thread:import:ab12");
     expect(documentId("mac", "a/b")).toBeNull();

@@ -29,6 +29,32 @@ describe("Spec: Server Restart Continuation & Recovery", () => {
     },
   );
 
+  it.effect("starts no more helpers than allowed in a job that was full at a restart", () => {
+    const parent = Thread.ref("restart-full-parent");
+    const helper = Thread.ref("restart-full-helper");
+    const full = Story.make({
+      name: "restart-full-job",
+      continueThreadsAfterServerUpdate: true,
+      settings: { maxRunningHelpers: 1 },
+    });
+    return full(
+      Story.runningTurn(parent, "coordinate tasks"),
+      Story.when(Thread.delegate(parent, "first helper", { as: helper })),
+      Story.turnStarts(helper, /first helper/),
+
+      Story.restart(),
+      Story.call(Provider.startTurn, { threadId: parent }),
+      Story.succeed(Provider.startTurn),
+      Story.call(Provider.startTurn, { threadId: helper }),
+      Story.succeed(Provider.startTurn),
+
+      // The continued helper still holds the job's only place.
+      Story.when(Thread.delegate(parent, "one too many")),
+      Story.rejected("OrchestratorHelperLimitError"),
+      Story.projection(parent, (p) => assert.equal(p.subagents.length, 1)),
+    );
+  });
+
   // regression: #63041 the scheduled retry was refused because the dropped turn had ended
   it.effect(
     "starts a continuation again after its provider turn failed with a dropped prompt",
@@ -389,4 +415,210 @@ describe("Regressions: Restart Continuation", () => {
       );
     },
   );
+});
+
+describe("Spec: Helper Recovery After A Server Restart", () => {
+  const lead = Thread.ref("restart-lead");
+  const helper = Thread.ref("restart-helper");
+
+  const helperStarting = [
+    Story.runningTurn(lead, "split the work"),
+    Story.when(Thread.delegate(lead, "check the parser", { as: helper })),
+    Story.call(Provider.startTurn, { threadId: helper, text: /check the parser/ }),
+  ].flat();
+  const helperAccepted = [
+    Story.succeed(Provider.startTurn),
+    Story.emit(Provider.turnRunning(helper)),
+  ];
+  const leadWaits = Story.emit(Provider.turnCompleted(lead));
+  /** The lead has a turn of its own, so the helper's news arrives while it is busy. */
+  const leadBusy = [...helperStarting, ...helperAccepted];
+  const leadIdle = [...leadBusy, leadWaits];
+  /** The lead's delegate_task call is still waiting for the helper. */
+  const leadBlocked = [
+    Story.runningTurn(lead, "split the work"),
+    Story.when(
+      Thread.delegate(lead, "check the parser", { as: helper, completionWake: "settled_only" }),
+    ),
+    Story.turnStarts(helper, /check the parser/),
+  ].flat();
+  const helperFinishes = [
+    Story.emit(Provider.assistantMessage(helper, "PARSER_CHECKED")),
+    Story.emit(Provider.turnCompleted(helper)),
+  ];
+  const helperAsks = Story.emit(
+    Provider.userInputRequest(helper, { id: "question", question: "Which parser?" }),
+  );
+  const leadTurn = (text: RegExp) =>
+    [Story.turnStarts(lead, text), Story.emit(Provider.turnCompleted(lead))].flat();
+  const told = (status: "completed" | "cancelled") =>
+    Story.projection(lead, (projection) => {
+      assert.deepEqual(
+        projection.subagents.map((task) => [task.status, task.completionDelivery?.state]),
+        [[status, "delivered"]],
+      );
+    });
+  const steersLead = (delegatedCompletion: boolean) =>
+    Story.call(Provider.steerTurn, { threadId: lead, delegatedCompletion });
+
+  for (const continues of [true, false]) {
+    const story = Story.make({
+      name: `helper-restart-${continues ? "continues" : "ends"}`,
+      continueThreadsAfterServerUpdate: continues,
+    });
+    const leadContinues = continues ? leadTurn(/Continue where you left off/) : [];
+
+    describe(continues ? "when cut turns continue" : "when cut turns stay cancelled", () => {
+      for (const restart of ["crash", "clean"] as const) {
+        // Every story restarts once more, and an unexpected turn at any point fails it.
+        const settled = (status: "completed" | "cancelled") => [
+          told(status),
+          Story.advance("1 minute"),
+          Story.restart(restart),
+          told(status),
+        ];
+
+        it.effect(`settles a helper that was starting (${restart})`, () =>
+          story(
+            helperStarting,
+            leadWaits,
+            Story.restart(restart),
+            continues ? [Story.turnStarts(helper, /check the parser/), helperFinishes].flat() : [],
+            leadTurn(continues ? /PARSER_CHECKED/ : /Delegated task .*cancelled/s),
+            settled(continues ? "completed" : "cancelled"),
+          ),
+        );
+
+        it.effect(`settles a helper that was running (${restart})`, () =>
+          story(
+            leadIdle,
+            Story.restart(restart),
+            continues
+              ? [Story.turnStarts(helper, /Continue where you left off/), helperFinishes].flat()
+              : [],
+            leadTurn(continues ? /PARSER_CHECKED/ : /Delegated task .*cancelled/s),
+            settled(continues ? "completed" : "cancelled"),
+            Story.runs(helper, continues ? ["cancelled", "completed"] : ["cancelled"]),
+          ),
+        );
+
+        it.effect(`cancels a helper that was waiting for an approval (${restart})`, () =>
+          story(
+            leadIdle,
+            Story.emit(Provider.approvalRequest(helper, { id: "approval" })),
+            Story.restart(restart),
+            leadTurn(/Delegated task .*cancelled/s),
+            settled("cancelled"),
+            Story.runs(helper, ["cancelled"]),
+          ),
+        );
+
+        for (const [point, before, after] of [
+          ["its lead had read", [leadIdle, helperAsks, leadTurn(/blocked on a question/)], []],
+          [
+            "whose wake was starting",
+            [
+              leadIdle,
+              helperAsks,
+              Story.call(Provider.startTurn, { threadId: lead, text: /blocked on a question/ }),
+            ],
+            leadTurn(/blocked on a question/),
+          ],
+          [
+            "whose wake was running",
+            [leadIdle, helperAsks, Story.turnStarts(lead, /blocked on a question/)],
+            continues ? leadContinues : leadTurn(/blocked on a question/),
+          ],
+          [
+            "whose wake was being steered",
+            [leadBusy, helperAsks, steersLead(false)],
+            [leadContinues, leadTurn(/blocked on a question/)],
+          ],
+          [
+            "whose wake was queued",
+            [
+              leadBusy,
+              helperAsks,
+              steersLead(false),
+              Story.fail(Provider.steerTurn, Provider.steerDeclined()),
+              Story.runs(lead, ["running", "queued"]),
+            ],
+            [leadContinues, leadTurn(/blocked on a question/)],
+          ],
+          [
+            "its lead was blocked on",
+            [leadBlocked, helperAsks],
+            [leadContinues, leadTurn(/blocked on a question/)],
+          ],
+        ] as const) {
+          it.effect(`keeps a question ${point} (${restart})`, () =>
+            story(
+              before.flat(2),
+              Story.restart(restart),
+              after.flat(),
+              Story.runs(helper, ["cancelled"]),
+              // The question outlives a second restart, and its lead is not told of it again.
+              Story.restart(restart),
+              Story.when(
+                Thread.respond(helper, "question", { answers: { answer: "the new one" } }),
+              ),
+              Story.turnStarts(helper, /the new one/),
+              helperFinishes,
+              leadTurn(/PARSER_CHECKED/),
+              settled("completed"),
+              Story.runs(helper, ["cancelled", "completed"]),
+            ),
+          );
+        }
+
+        for (const [point, before, after] of [
+          [
+            "its lead's wake was starting",
+            [
+              leadIdle,
+              helperFinishes,
+              Story.call(Provider.startTurn, { threadId: lead, text: /PARSER_CHECKED/ }),
+            ],
+            leadTurn(/PARSER_CHECKED/),
+          ],
+          [
+            "its lead's wake was running",
+            [leadIdle, helperFinishes, Story.turnStarts(lead, /PARSER_CHECKED/)],
+            continues ? leadContinues : leadTurn(/PARSER_CHECKED/),
+          ],
+          [
+            "its lead's wake was being steered",
+            [leadBusy, helperFinishes, steersLead(true)],
+            [leadContinues, leadTurn(/PARSER_CHECKED/)],
+          ],
+          [
+            "its lead's wake was queued",
+            [
+              leadBusy,
+              helperFinishes,
+              steersLead(true),
+              Story.fail(Provider.steerTurn, Provider.steerDeclined()),
+              Story.runs(lead, ["running", "queued"]),
+            ],
+            [leadContinues, leadTurn(/PARSER_CHECKED/)],
+          ],
+          [
+            "its lead was blocked on it",
+            [leadBlocked, helperFinishes],
+            [leadContinues, leadTurn(/PARSER_CHECKED/)],
+          ],
+        ] as const) {
+          it.effect(`delivers a result that finished as ${point} (${restart})`, () =>
+            story(
+              before.flat(2),
+              Story.restart(restart),
+              after.flat(),
+              settled("completed"),
+              Story.runs(helper, ["completed"]),
+            ),
+          );
+        }
+      }
+    });
+  }
 });

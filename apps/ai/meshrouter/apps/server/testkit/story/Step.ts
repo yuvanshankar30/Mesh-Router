@@ -77,7 +77,8 @@ export type Step =
       readonly _tag: "Reconcile";
       readonly trigger: "startup" | "shutdown";
       readonly abortInFlightCalls: boolean;
-    };
+    }
+  | { readonly _tag: "Restart"; readonly shutdown: "crash" | "clean" };
 
 /** Story steps may be grouped; the runner flattens groups so reports point at the inner step. */
 export type Steps = Step | ReadonlyArray<Step>;
@@ -188,6 +189,16 @@ export const reconcile = (
   _tag: "Reconcile",
   trigger,
   abortInFlightCalls: options.abortInFlightCalls === true,
+});
+
+/**
+ * Ends the server and starts a new one on a copy of its database. In-flight provider calls never
+ * return, and nothing the old server only held in memory reaches the new one. A `crash` copies the
+ * database as it was at that moment; a `clean` stop first runs the server's shutdown work.
+ */
+export const restart = (shutdown: "crash" | "clean" = "crash"): Step => ({
+  _tag: "Restart",
+  shutdown,
 });
 
 /** The provider receives a turn on `threadId`, accepts it, and reports it running. */

@@ -15,6 +15,8 @@ final class WebController: NSObject {
     var onLoadFailed: () -> Void = {}
     /// The person pressed "Restart now" in the page.
     var onRestart: () -> Void = {}
+    /// The person chose "Connect a device" on this Mac's own page.
+    var onConnectDevice: () -> Void = {}
     /// The site answered with its sign-in page.
     var onSignedOut: () -> Void = {}
     /// This Mac's page has to be opened again, which starts with checking who is listening.
@@ -51,6 +53,7 @@ final class WebController: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         configuration.userContentController.add(self, name: Self.restartMessage)
+        configuration.userContentController.add(self, name: Self.connectDeviceMessage)
         webView.allowsMagnification = false
         #if DEBUG
         webView.isInspectable = true
@@ -80,6 +83,8 @@ final class WebController: NSObject {
     // MARK: Restarting (apps/web/src/lib/siteUpdate.ts is the page's side)
 
     private static let restartMessage = "meshrouterRestart"
+    /// apps/web/src/gate/devices.ts is the page's side.
+    private static let connectDeviceMessage = "meshrouterConnectDevice"
 
     /// Asks the page to save, and whether a restart would lose or interrupt anything. A page from
     /// before this question cannot tell, so the answer is no.
@@ -240,7 +245,11 @@ extension WebController: WKScriptMessageHandler {
         let frame = message.frameInfo.securityOrigin
         guard message.webView === webView, message.frameInfo.isMainFrame,
               Origin(scheme: frame.protocol, host: frame.host, port: frame.port) == gate else { return }
-        onRestart()
+        switch message.name {
+        case Self.restartMessage: onRestart()
+        case Self.connectDeviceMessage: onConnectDevice()
+        default: break
+        }
     }
 }
 

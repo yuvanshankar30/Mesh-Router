@@ -178,12 +178,16 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly baseDir?: string;
   readonly environmentDescriptor?: ExecutionEnvironmentDescriptor;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
+  /** Used instead of `settings`, for a test that changes settings while the server runs. */
+  readonly settingsLayer?: Layer.Layer<ServerSettings.ServerSettingsService>;
   readonly managedPolicy?: Parameters<typeof ManagedPolicy.layerTest>[0];
   readonly runEffectWorker?: boolean;
   readonly recoverOnStartup?: boolean;
   readonly databaseLayer?: ProviderReplayHarness.ProviderReplayLayerOptions["databaseLayer"];
   readonly adapterRegistry?: Layer.Layer<ProviderAdapterRegistry.ProviderAdapterRegistryV2>;
   readonly providerRegistry?: Layer.Layer<ProviderRegistry.ProviderRegistry>;
+  /** A real queue, for a test that delivers wakes. By default none are delivered. */
+  readonly continuationRequests?: Layer.Layer<never>;
 }) => {
   const descriptor = options?.environmentDescriptor ?? defaultEnvironmentDescriptor;
   const layerConfig = ServerConfig.layerTest(options?.baseDir ?? process.cwd(), {
@@ -196,7 +200,7 @@ export const makeMcpTestBaseLayer = (options?: {
     EventStore.layer,
     ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
   ).pipe(Layer.provideMerge(layerDatabase));
-  const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+  const layerReplayOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: options?.name ?? "mcp-test" },
     layerAdapters,
     {
@@ -206,20 +210,27 @@ export const makeMcpTestBaseLayer = (options?: {
         : { runEffectWorker: options?.runEffectWorker ?? false }),
       ...(options?.managedPolicy !== undefined ? { managedPolicy: options.managedPolicy } : {}),
       ...(options?.settings !== undefined ? { settings: options.settings } : {}),
-      continuationRequests: Layer.succeed(
-        ProviderContinuationRequests.ProviderContinuationRequests,
-        { offer: () => Effect.void, take: Effect.never },
-      ),
+      ...(options?.settingsLayer !== undefined ? { settingsLayer: options.settingsLayer } : {}),
+      continuationRequests:
+        options?.continuationRequests ??
+        Layer.succeed(ProviderContinuationRequests.ProviderContinuationRequests, {
+          offer: () => Effect.void,
+          take: Effect.never,
+        }),
     },
   );
+  const layerOrchestrator =
+    options?.providerRegistry === undefined
+      ? layerReplayOrchestrator
+      : layerReplayOrchestrator.pipe(Layer.provide(options.providerRegistry));
   const layerSecrets = ServerSecretStore.layer.pipe(
     Layer.provideMerge(layerConfig),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
   const layerManagedPolicy = ManagedPolicy.layerTest(options?.managedPolicy);
-  const layerSettings = ServerSettings.layerTest(options?.settings).pipe(
-    Layer.provide(layerManagedPolicy),
-  );
+  const layerSettings =
+    options?.settingsLayer ??
+    ServerSettings.layerTest(options?.settings).pipe(Layer.provide(layerManagedPolicy));
   const layerThreads = ThreadManagementService.layer.pipe(
     Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
     Layer.provideMerge(Layer.mergeAll(layerOrchestrator, layerSettings, layerManagedPolicy)),

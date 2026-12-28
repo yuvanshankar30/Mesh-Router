@@ -25,13 +25,14 @@ elif name == "xcodebuild":
     elif value("-scheme") == "MeshRouterWatch":
         if scene["watch_build"]: fail(scene["watch_build"])
     elif scene["build"]: fail(scene["build"])
+    elif scene["no_account"] and "-allowProvisioningUpdates" in args: fail("error: No Accounts: Add a new account")
     else:
         env = os.environ
         app_id, group = env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"]
         app = pathlib.Path(value("-derivedDataPath")) / "Build/Products/Release-iphoneos/MeshRouter.app"
         common = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "NSMicrophoneUsageDescription": "x"}
         def part(path, info, rights, devices):
-            path.mkdir(parents=True)
+            path.mkdir(parents=True, exist_ok=True)
             (path / "Info.plist").write_bytes(plistlib.dumps({**common, **info}))
             (path / "rights").write_bytes(plistlib.dumps(rights))
             import datetime
@@ -44,7 +45,7 @@ elif name == "xcodebuild":
         part(app / "PlugIns/MeshRouterKeyboard.appex", {"CFBundleIdentifier": app_id + ".keyboard", "NSExtension": {
             "NSExtensionPointIdentifier": "com.apple.keyboard-service",
             "NSExtensionAttributes": {"RequestsOpenAccess": scene["full_access"]}}}, shared, known)
-        part(app / "Watch/MeshRouterWatch.app", {"CFBundleIdentifier": app_id + ".watchkitapp", "MinimumOSVersion": "10.0",
+        if env.get("MESHROUTER_NO_WATCH") != "1": part(app / "Watch/MeshRouterWatch.app", {"CFBundleIdentifier": app_id + ".watchkitapp", "MinimumOSVersion": "10.0",
             "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "WKCompanionAppBundleIdentifier": app_id}, {}, known)
         (app / "main.jsbundle").write_bytes(b"x" * 1_000_001)
 elif name == "xcrun":
@@ -54,7 +55,9 @@ elif name == "xcrun":
         pathlib.Path(value("--json-output")).write_text(json.dumps({"result": {"passcodeRequired": scene["locked"]}}))
     elif "install" in args and value("--device") == "PHONE-UDID" and scene["install"]: fail(scene["install"])
     elif "launch" in args and scene["launch"]: fail(scene["launch"])
+elif name == "defaults" and scene["blind"]: fail("Domain not found.")
 elif name == "defaults": sys.stdout.buffer.write(plistlib.dumps(scene["xcode_settings"]))
+elif name == "security" and "find-certificate" in args: print(scene["certificates"])
 elif name == "security": sys.stdout.buffer.write(pathlib.Path(args[-1]).read_bytes())
 elif name == "codesign": sys.stdout.buffer.write((pathlib.Path(args[-1]) / "rights").read_bytes())
 elif name == "df": print("Filesystem x\ndisk 900 1 %s 1%%" % scene["free"])
@@ -99,7 +102,8 @@ class Install(unittest.TestCase):
                       "devices": [device("iPhone", "SIMULATED", fidelity="simulated"), device("iPhone", PHONE),
                                   device("appleWatch", WATCH)],
                       "xcode_settings": teams(TEAM), "watch_build": "", "build": "", "install": "", "launch": "",
-                      "rights": {}, "full_access": True}
+                      "rights": {}, "full_access": True, "blind": False,
+                      "certificates": "", "no_account": False}
 
     def run_it(self, *args, env=None, **scene):
         (self.home / "scene.json").write_text(json.dumps({**self.scene, **scene}))
@@ -128,6 +132,43 @@ class Install(unittest.TestCase):
         # Seven days later: the same, without the settings.
         code, out = self.run_it(env={})
         self.assertEqual(code, 0, out)
+
+    def test_builds_without_a_phone_and_installs_later(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE}
+        code, out = self.run_it("build", devices=[], site=[401, "{}"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("generic/platform=iOS", self.calls)
+        self.assertNotIn("devicectl", self.calls)
+        code, out = self.run_it(env={**settings, "MESHROUTER_KEEP_PROJECT": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertIn("Installed on the iPhone.", out)
+        self.assertNotIn("expo prebuild", self.calls)
+        self.assertNotIn(f"-destination id={PHONE}", self.calls)
+        # Another iPhone has to be named to Apple first.
+        code, out = self.run_it(env={**settings, "MESHROUTER_KEEP_PROJECT": "1"}, devices=[device("iPhone", "NEW")])
+        self.assertIn("-destination id=NEW", self.calls)
+
+    def test_old_profiles_go_also_when_the_project_is_kept(self):
+        import datetime
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+        folder = self.home / "Library/Developer/Xcode/UserData/Provisioning Profiles"
+        def profile(name, app, days, team=TEAM):
+            (folder / f"{name}.mobileprovision").write_bytes(plistlib.dumps({
+                "Entitlements": {"application-identifier": f"{team}.{app}"}, "TeamIdentifier": [team],
+                "ExpirationDate": now + datetime.timedelta(days=days)}))
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE}
+        for args, env in ([], settings), (["build"], settings), ([], {**settings, "MESHROUTER_KEEP_PROJECT": "1"}):
+            with self.subTest(args=args, kept="MESHROUTER_KEEP_PROJECT" in env):
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.mkdir(parents=True)
+                profile("old", APP, 2)
+                profile("old-keyboard", APP + ".keyboard", 2)
+                profile("last-day", APP, 6.5)
+                profile("other-app", "com.yourname.other", 2)
+                profile("other-team", APP, 2, "TEAM000002")
+                code, out = self.run_it(*args, env=env)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(sorted(path.stem for path in folder.iterdir()), ["last-day", "other-app", "other-team"])
 
     def test_check_builds_nothing(self):
         code, out = self.run_it("check")
@@ -176,6 +217,60 @@ class Install(unittest.TestCase):
         self.assertIn("No Watch found", out)
         self.assertIn("open the Watch app on the iPhone", out)
 
+    def test_once_without_the_watch_app_or_a_ready_site(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE}
+        out = self.stops("MESHROUTER_NO_WATCH=1", build="error: No profiles for 'x.watchkitapp' were found")
+        self.assertNotIn("Installed", out)
+        code, out = self.run_it(env={**settings, "MESHROUTER_NO_WATCH": "1", "MESHROUTER_SITE_LATER": "1"}, site=[401, "{}"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("no Watch app", out)
+        self.assertIn("It opens until Monday", out)
+        self.assertNotIn("NO_WATCH", self.saved.read_text())
+        self.stops("Update your website first", site=[401, "{}"])
+
+    def test_keeps_the_project_only_with_the_watch_app(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE, "MESHROUTER_KEEP_PROJECT": "1"}
+        code, out = self.run_it(env=settings)
+        self.assertEqual(code, 0, out)
+        self.assertIn("Using the project as it is", out)
+        self.assertNotIn("expo prebuild", self.calls)
+        code, out = self.run_it(env={**settings, "MESHROUTER_NO_WATCH": "1"})
+        self.assertEqual(code, 0, out)
+        self.assertIn("MESHROUTER_KEEP_PROJECT is ignored", out)
+        self.assertIn("expo prebuild", self.calls)
+
+    def certificate(self, unit, days="30"):
+        done = subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", os.devnull, "-days", days,
+                               "-subj", f"/CN=Apple Development: x/OU={unit}/O=x"], capture_output=True, text=True, check=True)
+        return done.stdout
+
+    def test_settings_that_can_not_be_read(self):
+        settings = {"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": SITE}
+        one, two = self.certificate(TEAM), self.certificate("TEAM000002")
+        self.assertIn("settings service of macOS does not answer", self.stops("Manage", "check", blind=True))
+        out = self.stops("Several teams", "check", blind=True, certificates=one + two)
+        self.assertIn("MESHROUTER_TEAM=TEAM000002", out)
+        # Two certificates of one team are one team. The team is not printed.
+        code, out = self.run_it("check", blind=True, certificates=one + one)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(TEAM, out)
+        # Readable settings without a team yet.
+        for settings_now in ({}, {"DVTDeveloperAccountManagerAppleIDLists": {"x": ["one"]}}):
+            code, out = self.run_it("check", xcode_settings=settings_now, certificates=one)
+            self.assertEqual(code, 0, out)
+        # The certificate is enough, also when only Xcode itself reaches the account.
+        code, out = self.run_it(blind=True, certificates=one, no_account=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"DEVELOPMENT_TEAM={TEAM}", self.calls)
+        self.assertIn("Trying with what Xcode already made", out)
+        # Now remembered, so no certificate is needed; a given team comes first.
+        code, out = self.run_it(env={}, blind=True)
+        self.assertEqual(code, 0, out)
+        code, out = self.run_it(env={**settings, "MESHROUTER_TEAM": "TEAM000009"}, blind=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("DEVELOPMENT_TEAM=TEAM000009", self.calls)
+        self.stops("Personal Team", blind=True, certificates=one, build="error: No Accounts: Add a new account")
+
     def test_a_watch_apple_does_not_know(self):
         code, out = self.run_it(watch_build="error: Unable to find a destination")
         self.assertEqual(code, 0, out)
@@ -187,6 +282,8 @@ class Install(unittest.TestCase):
             ('error: No Account for Team "X".', "Xcode has to sign in again"),
             ('error: "x" cannot be registered to your development team because it is not available.', "another Apple ID"),
             ("error: Your maximum App ID limit has been reached", "This app needs 3"),
+            ('error: Provisioning profile "x" doesn\'t match the entitlements file\'s value for the '
+             "com.apple.security.application-groups entitlement.", "Xcode itself has to make"),
             ("error: something new", "something new"),
         ]:
             with self.subTest(says):

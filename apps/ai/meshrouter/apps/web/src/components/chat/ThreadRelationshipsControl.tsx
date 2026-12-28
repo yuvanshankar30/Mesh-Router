@@ -657,6 +657,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
           providerInstanceId: subagent.providerInstanceId,
           origin: subagent.origin,
           modelSelection: subagent.modelSelection,
+          accountReason: subagent.accountReason,
         },
       ],
     ),
@@ -1043,6 +1044,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         status={parked ? "waiting" : agent.status}
         result={agent.result}
         progress={agent.progress}
+        accountReason={agent.accountReason}
         parentThread={currentThread ?? undefined}
         childThread={childThread ?? undefined}
         parentProject={currentProject}

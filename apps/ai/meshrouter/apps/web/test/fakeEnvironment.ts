@@ -76,6 +76,8 @@ const descriptor = {
     worktreeLaunchWithoutBaseRef: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
     threadStop: true,
+    wholeJobStop: true,
+    jobTokenBudget: true,
     sessionTypes: true,
   },
 };
@@ -118,11 +120,12 @@ const makeServerConfig = (
   supportsIssues = false,
   settings: Record<string, unknown> = {},
   scratchWorkspaceRoot?: string,
+  capabilities: Record<string, unknown> = {},
 ): ServerConfig => ({
   ...decodeServerConfig({
     environment: {
       ...descriptor,
-      capabilities: { ...descriptor.capabilities, issues: supportsIssues },
+      capabilities: { ...descriptor.capabilities, issues: supportsIssues, ...capabilities },
     },
     auth,
     cwd: "/workspace/render",
@@ -262,6 +265,9 @@ export interface FakeThread {
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly runtimeRequests?: OrchestrationV2ThreadProjection["runtimeRequests"];
+  readonly subagents?: OrchestrationV2ThreadProjection["subagents"];
+  /** Replaces fields of the thread's shell row, such as its lineage or run state. */
+  readonly shell?: Partial<OrchestrationV2ThreadShell>;
 }
 
 /** A thread of `turns` user prompts, each answered in markdown with a list and inline code. */
@@ -338,6 +344,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     lastVisitedAt: AT,
     deletedAt: null,
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
+    ...thread.shell,
   };
 }
 
@@ -381,7 +388,7 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
     runs: [...thread.runs],
     attempts: [],
     nodes: [],
-    subagents: [],
+    subagents: [...(thread.subagents ?? [])],
     providerSessions: [],
     providerThreads: [...(thread.providerThreads ?? [])],
     providerTurns: [],
@@ -530,7 +537,7 @@ const handlers: Record<string, RpcHandler> = {
     );
   },
   [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input: { readonly threadId: ThreadId }) => {
-    const rootOf = (thread: FakeThread) => parentOf(thread) ?? thread.id;
+    const rootOf = (thread: FakeThread) => shellOf(thread).lineage.rootThreadId;
     const requested = threads.find((candidate) => candidate.id === input.threadId);
     return Effect.succeed({
       snapshotSequence: sequence,
@@ -625,6 +632,8 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** Replaces capabilities the server reports, as an older one would. */
+    readonly capabilities?: Record<string, unknown>;
     /** Groups the project with its copy on another machine. */
     readonly repositoryIdentity?: OrchestrationProjectShell["repositoryIdentity"];
   },
@@ -636,6 +645,7 @@ export function installFakeEnvironment(
       fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
       options?.settings,
       options?.scratchWorkspaceRoot,
+      options?.capabilities,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
   };
@@ -695,6 +705,14 @@ export function pushThreadEvent(event: OrchestrationV2DomainEvent): void {
 
 /** The server names what a thread works as, whichever client chose it. */
 export function pushSessionType(threadId: ThreadId, sessionType: string | null): void {
+  pushThreadShell(threadId, { sessionType });
+}
+
+/** One thread's shell row changes, as the server streams it: nothing else is sent again. */
+export function pushThreadShell(
+  threadId: ThreadId,
+  patch: Partial<OrchestrationV2ThreadShell>,
+): void {
   if (shellSubscriber === null) throw new Error("No subscription to the shell");
   const thread = shellOf(threads.find(({ id }) => id === threadId)!);
   sequence += 1;
@@ -703,7 +721,7 @@ export function pushSessionType(threadId: ThreadId, sessionType: string | null):
       kind: "thread.updated",
       sequence,
       location: "active",
-      thread: { ...thread, sessionType },
+      thread: { ...thread, ...patch },
     }),
   );
 }

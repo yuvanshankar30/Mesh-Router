@@ -73,6 +73,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
+  ArrowLeftRightIcon,
   FoldersIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
@@ -188,6 +189,7 @@ import {
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@t3tools/client-runtime/state/projects";
+import { billsPerUse } from "@t3tools/shared/apiProviders";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import {
   getCommandPaletteReturnFocus,
@@ -509,6 +511,24 @@ function OpenCommandPaletteDialog(props: {
   );
   const threadGroupsOn = threadGroupMachines.every(
     ({ serverConfig }) => serverConfig?.settings.threadGroupsEnabled === true,
+  );
+  const accountSwitchMachines = environments.filter(
+    ({ environmentId, connection, serverConfig }) =>
+      connection.phase === "connected" &&
+      serverConfig !== null &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "switchTaskAccounts") &&
+      settingsWritable.has(environmentId),
+  );
+  const accountSwitchOn = accountSwitchMachines.every(
+    ({ serverConfig }) => serverConfig?.settings.switchTaskAccounts === true,
+  );
+  const handoverMachines = environments.filter(
+    ({ environmentId, connection, serverConfig }) =>
+      connection.phase === "connected" &&
+      serverConfig !== null &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "usageLimitRecoveryMode") &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "usageLimitHandoverAccounts") &&
+      settingsWritable.has(environmentId),
   );
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
@@ -1769,7 +1789,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:open-thread-subagents",
-      searchTerms: ["subagents", "agents", "lineage", "delegated", "children", "panel"],
+      searchTerms: ["subagents", "agents", "job", "lineage", "delegated", "children", "panel"],
       title: gt`Show subagents`,
       disabled: !hasSubagents,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
@@ -1958,6 +1978,127 @@ function OpenCommandPaletteDialog(props: {
           ),
         );
       },
+    });
+  }
+
+  if (accountSwitchMachines.length > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-task-account-switching",
+      title: accountSwitchOn
+        ? gt`Stop helpers from switching accounts`
+        : gt`Let helpers switch to another account when one is full`,
+      searchTerms: ["account", "usage limit", "delegate", "subagent", gt`Switch accounts`],
+      icon: <ArrowLeftRightIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await Promise.all(
+          accountSwitchMachines.map(({ environmentId }) =>
+            updateServerSettings({
+              environmentId,
+              input: { patch: { switchTaskAccounts: !accountSwitchOn } },
+            }),
+          ),
+        );
+      },
+    });
+  }
+
+  if (handoverMachines.length > 0) {
+    const tick = (on: boolean) =>
+      on ? <CheckIcon className={ITEM_ICON_CLASS} /> : <span className={ITEM_ICON_CLASS} />;
+    const modeItem = (mode: "wait" | "handover", title: string) => ({
+      kind: "action" as const,
+      value: `action:account-runs-out:${mode}`,
+      searchTerms: ["account", "usage limit", "wait", "hand over"],
+      title,
+      icon: tick(
+        handoverMachines.every(
+          ({ serverConfig }) => serverConfig?.settings.usageLimitRecoveryMode === mode,
+        ),
+      ),
+      run: async () => {
+        await Promise.all(
+          handoverMachines.map(({ environmentId }) =>
+            updateServerSettings({
+              environmentId,
+              input: { patch: { usageLimitRecoveryMode: mode } },
+            }),
+          ),
+        );
+      },
+    });
+    const accountItems = handoverMachines.flatMap(({ environmentId, label, serverConfig }) => {
+      const listed = serverConfig?.settings.usageLimitHandoverAccounts ?? [];
+      const paidListed = serverConfig?.settings.usageLimitHandoverPaidAccounts ?? [];
+      const paidManaged = isManagedSettingPath(
+        serverConfig?.managedPolicy,
+        "usageLimitHandoverPaidAccounts",
+      );
+      return (providersByEnvironment.get(environmentId) ?? [])
+        .filter(
+          (account) =>
+            (account.enabled || listed.includes(account.instanceId)) &&
+            !(paidManaged && billsPerUse(account)),
+        )
+        .map((account) => {
+          // An account that costs extra counts as allowed only once that was said here.
+          const paid = billsPerUse(account);
+          const on =
+            listed.includes(account.instanceId) &&
+            (!paid || paidListed.includes(account.instanceId));
+          const without = (ids: typeof listed) => ids.filter((id) => id !== account.instanceId);
+          // A plan account leaves the paid list, so that it asks again if it ever costs extra.
+          const paidNext =
+            paid && !on ? [...without(paidListed), account.instanceId] : without(paidListed);
+          const name = account.displayName ?? account.instanceId;
+          const shown = handoverMachines.length > 1 ? `${name} (${label})` : name;
+          return {
+            kind: "action" as const,
+            value: `action:handover-account:${environmentId}:${account.instanceId}`,
+            searchTerms: ["account", "hand over", name],
+            title: on
+              ? gt`Stop handing over to ${shown}`
+              : paid
+                ? gt`Allow handover to ${shown} (costs extra)`
+                : gt`Allow handover to ${shown}`,
+            icon: tick(on),
+            run: async () => {
+              await updateServerSettings({
+                environmentId,
+                input: {
+                  patch: {
+                    usageLimitHandoverAccounts: on
+                      ? without(listed)
+                      : [...without(listed), account.instanceId],
+                    ...(paidManaged || paidNext.length === paidListed.length
+                      ? {}
+                      : { usageLimitHandoverPaidAccounts: paidNext }),
+                  },
+                },
+              });
+            },
+          };
+        });
+    });
+    actionItems.push({
+      kind: "submenu",
+      value: "action:account-runs-out",
+      searchTerms: ["account", "usage limit", "wait", "hand over", gt`When an account runs out`],
+      title: gt`When an account runs out...`,
+      icon: <ArrowLeftRightIcon className={ITEM_ICON_CLASS} />,
+      addonIcon: <ArrowLeftRightIcon className={ADDON_ICON_CLASS} />,
+      groups: [
+        {
+          value: "account-runs-out-mode",
+          label: gt`When an account runs out`,
+          items: [modeItem("wait", gt`Wait`), modeItem("handover", gt`Hand over`)],
+        },
+        {
+          value: "account-runs-out-accounts",
+          label: gt`Allowed accounts (none: nothing is handed over)`,
+          items: accountItems,
+        },
+      ],
     });
   }
 

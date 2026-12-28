@@ -7,7 +7,7 @@ struct PromptView: View {
     var send: (String, UUID) async throws -> Void
 
     private enum Step: Equatable {
-        case starting, listening, hearing, checking, sending
+        case leftOver, starting, listening, hearing, checking, sending
     }
 
     @Environment(Model.self) private var model
@@ -28,6 +28,7 @@ struct PromptView: View {
         // A stack, not a Group: a Group would report every change of step as leaving the screen.
         ZStack {
             switch step {
+            case .leftOver: leftOver
             case .starting, .listening:
                 // Scrolls only when large text no longer fits the screen.
                 ViewThatFits(in: .vertical) {
@@ -48,7 +49,7 @@ struct PromptView: View {
         .onAppear {
             model.promptOpened()
             if work == nil {
-                listen()
+                if dictation.offersLeftOver() { step = .leftOver } else { listen() }
             }
         }
         .onDisappear {
@@ -90,6 +91,18 @@ struct PromptView: View {
             .disabled(step != .listening)
             .accessibilityLabel("Done")
             .accessibilityHint("Stops listening and writes it down")
+        }
+    }
+
+    /// Last time the app ended or the prompt was closed before the text came.
+    private var leftOver: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Text("Your last recording wasn’t written down.").font(.footnote).multilineTextAlignment(.center)
+                Button { write(adding: false) } label: { Label("Write it down", systemImage: "text.quote") }
+                    .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
+                Button(role: .destructive) { listen() } label: { Label("Discard", systemImage: "trash") }
+            }
         }
     }
 
@@ -194,6 +207,7 @@ struct PromptView: View {
 
     private func hear() {
         guard recorder.finish() != nil else { return }
+        dictation.keepRecording()
         cut = recorder.ended?.notice
         WKInterfaceDevice.current().play(.stop)
         write(adding: false)
@@ -212,7 +226,7 @@ struct PromptView: View {
         work = Task {
             defer { slow.cancel() }
             do {
-                let heard = try await dictation.transcribe(dictation.recording)
+                let heard = try await dictation.transcribe(dictation.sound)
                 if heard.text.isEmpty { return show("Didn’t hear anything.") }
                 text = adding ? Dictation.adding(heard.text, to: text) : heard.text
                 id = UUID()
@@ -238,6 +252,8 @@ struct PromptView: View {
         work = Task {
             do {
                 try await send(text.trimmingCharacters(in: .whitespacesAndNewlines), id)
+                // Sent without the sound that Try again kept, so it isn't offered next time.
+                dictation.discard()
                 WKInterfaceDevice.current().play(.success)
             } catch {
                 WKInterfaceDevice.current().play(.failure)

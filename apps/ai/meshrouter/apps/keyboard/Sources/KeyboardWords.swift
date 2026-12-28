@@ -27,10 +27,16 @@ extension KeyboardMessage {
     static let longest: [(KeyboardMessage, [String])] = [
         (.problem(.limit(seconds: 5_400)), ["Discard", "Send anyway"]),
         (.problem(.keyUnreadable), ["Discard", "Retry"]),
+        (.problem(.lost), ["Discard", "Retry"]),
+        (.problem(.blocked), ["Discard", "Retry"]),
         (.microphone(.noSound), ["Insert last", "Try again"]),
         (.microphone(.lockdownMode), ["Insert last"]),
         (.needsFullAccess, []),
         (.plainWords(.cleanupLimit), ["Try tone again"]),
+        (.problem(.modelMissing), ["Discard", "Retry"]),
+        (.problem(.keyboardTooSmall), ["Discard", "Retry"]),
+        (.problem(.modelStopped), ["Discard", "Try again"]),
+        (.problem(.languageNotOnPhone), ["Discard", "Retry"]),
     ]
 
     var text: String {
@@ -41,6 +47,7 @@ extension KeyboardMessage {
         case .plainWords(.cleanupSlow): "Plain words used: clean-up was slow."
         case .plainWords(.cleanupLimit): "Plain words used: Groq’s limit is reached."
         case .plainWords(.cleanupFailed): "Plain words used: clean-up didn’t work."
+        case .plainWords(.cleanupOffline): "Plain words used: no internet."
         case .cutOff(let seconds): "You were cut off at \(Self.clock(seconds))."
         case .microphone(.oldSystem): "This needs iOS 26. Dictate in the MeshRouter app, then tap Insert last."
         case .microphone(.noSound): "The mic didn’t start. Dictate in the MeshRouter app, then tap Insert last."
@@ -57,15 +64,24 @@ extension KeyboardMessage {
         case .badKey: "Groq refused your key. Replace it in MeshRouter > Dictation."
         case .keyUnreadable: "Your Groq key can’t be read yet. Unlock your iPhone, then try again."
         case .offline: "No internet. Your recording is kept."
+        case .lost: "The connection broke. Try another network. Your recording is kept."
         case .slow: "Groq took too long. Your recording is kept."
         case .limit(let seconds?):
             "Groq’s limit is reached. Try again in \(DictationProblem.wait(seconds)). Your recording is kept."
         case .limit(nil): "Groq’s limit is reached. Try again later. Your recording is kept."
+        // Shorter than the app's words, to stay within two lines.
+        case .blocked: "Groq blocked this. Turn off your VPN or check your key. Your recording is kept."
         case .heardNothing: "Didn’t hear anything."
         // Never shown: a slip says nothing.
         case .tooShort: ""
         case .tooLong: "This recording is too long. The limit is 5 minutes."
         case .failed: "That didn’t work. Your recording is kept."
+        case .modelMissing: "Download the model in MeshRouter > Dictation, or choose Groq there."
+        case .keyboardTooSmall:
+            "Too little memory here. Dictate in the MeshRouter app, then tap Insert last."
+        case .modelStopped: "The model stopped twice. Try again, or choose Groq in MeshRouter > Dictation."
+        case .languageNotOnPhone:
+            "The model doesn’t know this language. Choose another or Groq in MeshRouter."
         }
     }
 
@@ -83,6 +99,7 @@ extension KeyboardState {
         case .listening:
             "Listening " + KeyboardMessage.clock(seconds)
                 + (seconds < 270 ? "" : " of " + KeyboardMessage.clock(DictationEngine.longestRecording))
+        case .writing where isPreparing: "Getting ready…"
         case .writing(slow: false): "Writing…"
         case .writing(slow: true): "Taking longer than usual"
         }
@@ -104,13 +121,17 @@ extension KeyboardModel {
             return [discard, KeyboardButton(title: "Write it", action: .retry(evenIfQuiet: false))]
         case .problem(.heardNothing) where hasRecording:
             return [discard, KeyboardButton(title: "Send anyway", action: .retry(evenIfQuiet: true))]
+        case .problem(.modelStopped):
+            let ready = KeyboardButton(title: "Try again", action: .tryModelAgain)
+            return (hasRecording ? [discard] : last) + [ready]
         // Try again would record over the kept one.
         case .problem where hasRecording, .microphone where hasRecording:
             return [discard, KeyboardButton(title: "Retry", action: .retry(evenIfQuiet: false))]
         case .microphone(.noSound): return last + [again]
-        case .microphone(.oldSystem), .microphone(.lockdownMode): return last
+        case .microphone(.oldSystem), .microphone(.lockdownMode), .problem(.keyboardTooSmall): return last
         // Only the settings help here, and the next opening looks again.
-        case nil, .needsFullAccess, .problem(.noKey): return []
+        case nil, .needsFullAccess, .problem(.noKey), .problem(.modelMissing),
+             .problem(.languageNotOnPhone): return []
         // Without a button the card would be a dead end.
         default: return [again]
         }

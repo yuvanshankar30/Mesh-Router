@@ -15,6 +15,7 @@ import { DraftId } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
+import { serverEnvironment } from "../state/server";
 import { sourceControlEnvironment } from "../state/sourceControl";
 
 const createdProject = {
@@ -30,6 +31,7 @@ const scopes = vi.hoisted(() => ({
   hasRemote: false,
   projects: [] as EnvironmentProject[],
   remoteProviders: [] as ServerProvider[],
+  remoteSettings: {} as Record<string, unknown>,
   browse: vi.fn().mockResolvedValue({ _tag: "Success", value: { entries: [] } }),
   moveWorkspace: vi.fn().mockResolvedValue({ _tag: "Success" }),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
@@ -42,6 +44,7 @@ const scopes = vi.hoisted(() => ({
       }) => Promise<{ _tag: "Success"; value: Partial<EnvironmentProject> }>
     >(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
+  updateSettings: vi.fn().mockResolvedValue({ _tag: "Success" }),
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = false) => {
   scopes.denied = deniedScope;
@@ -49,10 +52,12 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.hasRemote = false;
   scopes.projects = [];
   scopes.remoteProviders = [];
+  scopes.remoteSettings = {};
   scopes.browse.mockClear();
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
+  scopes.updateSettings.mockClear();
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { id: ProjectId.make("project-cloned") },
@@ -111,7 +116,9 @@ vi.mock("../state/use-atom-command", () => ({
         ? scopes.addProject
         : command === projectEnvironment.moveThreadWorkspace
           ? scopes.moveWorkspace
-          : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+          : command === serverEnvironment.updateSettings
+            ? scopes.updateSettings
+            : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -143,7 +150,7 @@ vi.mock("../state/environments", async (original) => ({
               entry: { target: { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } },
               serverConfig: {
                 environment: { platform: { os: "linux" }, capabilities: {} },
-                settings: { addProjectBaseDirectory: "/remote/" },
+                settings: { addProjectBaseDirectory: "/remote/", ...scopes.remoteSettings },
                 providers: scopes.remoteProviders,
               },
             },
@@ -184,6 +191,12 @@ vi.mock("../state/session", async (original) => ({
   ...(await original<typeof import("../state/session")>()),
   useEnvironmentScope: (_environmentId: unknown, scope: string) => scope !== scopes.denied,
   readEnvironmentScope: () => true,
+  // The real hook reads an atom, and the stand-in for atoms above hands back no Set.
+  useEnvironmentsWithScope: (
+    environments: ReadonlyArray<{ readonly environmentId: string }>,
+    scope: string,
+  ) =>
+    new Set(scope === scopes.denied ? [] : environments.map(({ environmentId }) => environmentId)),
 }));
 vi.mock("../state/filesystem", async (original) => ({
   ...(await original<typeof import("../state/filesystem")>()),
@@ -299,6 +312,120 @@ it.each([
   );
   expect(scopes.openDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({ environmentId, projectId: opened?.input.projectId }),
+  );
+});
+
+it("allows an account for handover on the machine that has it", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteProviders = [
+    {
+      instanceId: ProviderInstanceId.make("spare"),
+      driver: ProviderDriverKind.make("codex"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-13T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("runs out");
+  await page.getByRole("option", { name: "When an account runs out...", exact: true }).click();
+  await page.getByRole("option", { name: "Allow handover to spare (Build machine)" }).click();
+
+  await vi.waitFor(() =>
+    expect(scopes.updateSettings).toHaveBeenCalledWith({
+      environmentId: "remote",
+      input: { patch: { usageLimitHandoverAccounts: ["spare"] } },
+    }),
+  );
+});
+
+it("says that a pay-per-use account costs extra before it is allowed for handover", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteProviders = [
+    {
+      instanceId: ProviderInstanceId.make("paid"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated", type: "apiKey" },
+      checkedAt: "2026-12-13T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("runs out");
+  await page.getByRole("option", { name: "When an account runs out...", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Allow handover to paid (Build machine) (costs extra)" })
+    .click();
+
+  await vi.waitFor(() =>
+    expect(scopes.updateSettings).toHaveBeenCalledWith({
+      environmentId: "remote",
+      input: {
+        patch: {
+          usageLimitHandoverAccounts: ["paid"],
+          usageLimitHandoverPaidAccounts: ["paid"],
+        },
+      },
+    }),
+  );
+});
+
+it("forgets that an account may cost extra once it is turned off, also when it is on a plan now", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteSettings = {
+    usageLimitHandoverAccounts: ["once-paid"],
+    usageLimitHandoverPaidAccounts: ["once-paid", "other"],
+  };
+  scopes.remoteProviders = [
+    {
+      instanceId: ProviderInstanceId.make("once-paid"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-13T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("runs out");
+  await page.getByRole("option", { name: "When an account runs out...", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Stop handing over to once-paid (Build machine)" })
+    .click();
+
+  await vi.waitFor(() =>
+    expect(scopes.updateSettings).toHaveBeenCalledWith({
+      environmentId: "remote",
+      input: {
+        patch: {
+          usageLimitHandoverAccounts: [],
+          usageLimitHandoverPaidAccounts: ["other"],
+        },
+      },
+    }),
   );
 });
 

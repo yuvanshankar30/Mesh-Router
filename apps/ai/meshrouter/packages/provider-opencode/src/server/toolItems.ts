@@ -5,6 +5,7 @@ import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import {
   commandDescription,
+  commandFolder,
   formatReadToolLabel,
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivity";
@@ -350,6 +351,7 @@ export function openCodeToolTurnItem(
     readonly output: string | undefined;
     readonly completedMetadata: unknown;
     readonly files?: ReadonlyArray<{ readonly uri: string; readonly mime: string }> | undefined;
+    readonly workFolder?: string | null | undefined;
   },
 ): OrchestrationV2TurnItem {
   const { input, output } = tool;
@@ -361,6 +363,7 @@ export function openCodeToolTurnItem(
         type: "command_execution",
         input: recordString(input, "command", "cmd") ?? stableJson(input),
         ...commandDescription(input),
+        ...commandFolder(input, tool.workFolder),
         ...(output === undefined ? {} : { output }),
         ...(exitCode === undefined ? {} : { exitCode }),
       };

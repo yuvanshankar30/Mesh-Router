@@ -2,8 +2,9 @@
  * The Apple Watch app's calls. watchOS allows apps plain HTTPS but no WebSocket, and T3 takes
  * messages only over one, so these answer in a few small lists and send in one request.
  */
-import { COMPUTERS, type ComputerId, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { type Env, type GateConfig, LIMITS } from "./config.ts";
 import { isRunning, jobAgents, type JobThread } from "./job.ts";
+import type { Computer } from "./settings.ts";
 import { computer, requestHeaders, startsWithin } from "./proxy.ts";
 
 export type WatchInput = Record<string, unknown>;
@@ -24,7 +25,7 @@ const LIST_TIMEOUT_MS = 5_000;
 const LINKED_TIMEOUT_MS = 3_000;
 /** How long the count then leaves a linked computer out, so that not every look waits for it. */
 const SILENCE_MS = 60_000;
-const silentUntil = new Map<ComputerId, number>();
+const silentUntil = new Map<string, number>();
 const PROBLEM_CHARS = 300;
 
 class Refused extends Error {
@@ -204,22 +205,25 @@ function shownMessage(message: Detail["projection"]["messages"][number]) {
   };
 }
 
-async function home<E extends Env>(config: GateConfig<E>, env: E): Promise<WatchReply> {
+async function home<E extends Env>(
+  config: GateConfig<E>,
+  env: E,
+  computers: readonly Computer[],
+): Promise<WatchReply> {
   // One that was never set up is left out, not called off. With none, the watch says none is on.
-  const setUp = COMPUTERS.filter((id) => computer(config, env, id));
+  const setUp = computers.filter(({ id }) => computer(config, env, id));
   const list = await Promise.all(
-    (setUp.length ? setUp : COMPUTERS).map(async (id) => {
+    (setUp.length ? setUp : computers).map(async ({ id, label }) => {
       const upstream = computer(config, env, id);
-      const off = { id, online: false, projects: [], threads: [] };
+      const off = { id, label, online: false, projects: [], threads: [] };
       if (!upstream) return off;
       try {
-        const shell = (await read(
-          upstream,
-          "/api/orchestration/shell",
-          { startMs: LIMITS.watchListMs },
-        )) as Shell;
+        const shell = (await read(upstream, "/api/orchestration/shell", {
+          startMs: LIMITS.watchListMs,
+        })) as Shell;
         return {
           id,
+          label,
           online: true,
           projects: shell.projects
             .filter((project) => !project.archivedAt)
@@ -259,13 +263,14 @@ async function home<E extends Env>(config: GateConfig<E>, env: E): Promise<Watch
 async function runningAgents<E extends Env>(
   config: GateConfig<E>,
   env: E,
-  root: { computer: ComputerId; thread: string },
+  computers: readonly Computer[],
+  root: { computer: string; thread: string },
   skipSilent = false,
 ) {
-  const lists = new Map<ComputerId, Thread[]>();
+  const lists = new Map<string, Thread[]>();
   let unreached = 0;
   await Promise.all(
-    COMPUTERS.map(async (id) => {
+    computers.map(async ({ id }) => {
       const upstream = computer(config, env, id);
       if (!upstream) return;
       const own = id === root.computer;
@@ -299,20 +304,27 @@ async function runningAgents<E extends Env>(
 async function thread<E extends Env>(
   config: GateConfig<E>,
   env: E,
-  computerId: ComputerId,
+  computers: readonly Computer[],
+  computerId: string,
   upstream: Upstream,
   id: string,
 ): Promise<WatchReply> {
   const path = `/api/orchestration/threads/${encodeURIComponent(id)}/bounded`;
   const [detail, job] = await Promise.all([
     read(upstream, path),
-    runningAgents(config, env, { computer: computerId, thread: id }, true),
+    runningAgents(config, env, computers, { computer: computerId, thread: id }, true),
   ]);
   const { projection } = detail as Detail;
   const run = projection.runs.findLast((one) => ACTIVE.has(one.status));
   const last = projection.runs.at(-1);
   const waiting = projection.runtimeRequests.some((one) => one.status === "pending");
-  const state = waiting ? "waiting" : run ? "working" : last?.status === "failed" ? "failed" : "done";
+  const state = waiting
+    ? "waiting"
+    : run
+      ? "working"
+      : last?.status === "failed"
+        ? "failed"
+        : "done";
   const problem =
     state === "failed"
       ? projection.turnItems?.findLast((one) => one.type === "error" && one.runId === last?.id)
@@ -527,14 +539,15 @@ async function stop(upstream: Upstream, input: WatchInput): Promise<WatchReply> 
 async function stopAgents<E extends Env>(
   config: GateConfig<E>,
   env: E,
-  computerId: ComputerId,
+  computers: readonly Computer[],
+  computerId: string,
   input: WatchInput,
 ): Promise<WatchReply> {
   const root = { computer: computerId, thread: field(input, "thread", ID) };
-  const job = await runningAgents(config, env, root);
+  const job = await runningAgents(config, env, computers, root);
   if (!job) throw new Refused(503, "computer_offline");
   const targets = job.agents.filter((agent) => agent.stoppable);
-  const threadStop = new Map<ComputerId, boolean>();
+  const threadStop = new Map<string, boolean>();
   let failed = targets.length > STOPS;
   for (const { computer: at, thread } of targets.slice(0, STOPS)) {
     const upstream = computer(config, env, at)!;
@@ -564,18 +577,19 @@ async function stopAgents<E extends Env>(
 export async function watchCall<E extends Env>(
   config: GateConfig<E>,
   env: E,
+  computers: readonly Computer[],
   action: string,
   input: WatchInput,
 ): Promise<WatchReply> {
   try {
-    if (action === "GET home") return await home(config, env);
-    const id = COMPUTERS.find((known): known is ComputerId => known === input.computer);
+    if (action === "GET home") return await home(config, env, computers);
+    const id = computers.find((known) => known.id === input.computer)?.id;
     if (!id) throw new Refused(404, "unknown_computer");
     const upstream = computer(config, env, id);
     if (!upstream) throw new Refused(503, "computer_offline");
     if (action === "GET thread")
-      return await thread(config, env, id, upstream, field(input, "thread", ID));
-    if (action === "POST stop-agents") return await stopAgents(config, env, id, input);
+      return await thread(config, env, computers, id, upstream, field(input, "thread", ID));
+    if (action === "POST stop-agents") return await stopAgents(config, env, computers, id, input);
     if (action === "GET accounts") return await accounts(upstream);
     if (action === "POST send") return await send(upstream, input);
     if (action === "POST stop") return await stop(upstream, input);

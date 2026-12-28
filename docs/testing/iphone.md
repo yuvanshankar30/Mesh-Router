@@ -1,14 +1,16 @@
-# iPhone test (20 minutes)
+# iPhone test (26 minutes)
 
 Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
 
 Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
 ([gate](../../apps/ai/gate/src/core.ts)).
 
-## Before you start (not part of the 20 minutes)
+## Before you start (not part of the 26 minutes)
 
-- [ ] Your gate is running and your address is in the build (`MESHROUTER_GATE_URL`, read by
-      [app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)). Without it the app says
+- [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
+      `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)
+      stops when both are set and differ). For a test build, set `MESHROUTER_SETTINGS` to the full path of
+      `apps/ai/settings.test.json`. Without it the app says
       **This copy has no web app address.** The gate is the new one: `apps/ai/ops/check-gate.sh <site-url>` says `OK`.
 - [ ] With a free Apple account, also set `T3CODE_IOS_PERSONAL_TEAM=1` and
       `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The
@@ -16,6 +18,7 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 - [ ] Both computers are on. Each has a project and a signed-in AI account.
 - [ ] One chat already exists with a long history (50 or more messages).
 - [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
+- [ ] You have your own Groq key from console.groq.com, not added to the app yet. The keyboard needs iOS 26.
 
 ## Connect with a code (3 min)
 
@@ -44,6 +47,24 @@ asked for the camera (delete the app first, or reset it in Settings > General > 
 - [ ] Start dictation, then press and hold the stop button. **Expect:** cancelled. The message box is unchanged.
 - [ ] Start dictation, press Home, come back after 10 seconds. **Expect:** the app is usable and the microphone is not still recording. Write down what happened to the words.
 - [ ] Send a task that takes a minute, then tap **Stop agent** (leave the message box empty). **Expect:** the run stops.
+
+## Groq key, keyboard and Full Access (8 min)
+
+Do the voice checks above first: they are for voice typing through your gate, without your own key.
+
+- [ ] Open **Dictation**. **Expect:** **Setup** lists **Groq key**, **Microphone** and **Keyboard**, and says that until there is a key **Dictate** in the keyboard stays off.
+- [ ] Type a wrong key and tap **Save key**. **Expect:** it is refused.
+- [ ] Paste your key and tap **Save key**. **Expect:** **Groq key** is ticked.
+- [ ] Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, but leave **Allow Full Access** off. In Notes, hold the globe key and pick **MeshRouter**.
+      **Expect:** **To dictate, turn on Full Access: Settings > General > Keyboard > Keyboards > MeshRouter.** Follow that path. Write down if it is wrong.
+- [ ] Turn on **Allow Full Access**. **Expect:** iOS warns that the keyboard can see what you type. Allow it.
+- [ ] In Notes with the MeshRouter keyboard, tap **Dictate**, say a sentence, tap **Done**. **Expect:** **Listening**, then **Writing…**, then your words at the cursor. The orange dot goes out.
+- [ ] Tap **Undo**. **Expect:** the text just inserted goes away.
+- [ ] Tap **Dictate**, then **Cancel**. **Expect:** nothing is inserted.
+- [ ] Turn on Airplane Mode and dictate. **Expect:** **No internet. Your recording is kept.** Turn it off and tap **Retry**. **Expect:** your words.
+- [ ] Try the keys: space, comma, full stop, question mark, delete, return and the globe. **Expect:** each does its job.
+- [ ] In the app, dictate into a message box. **Expect:** your words, now written down with your own key.
+- [ ] In **Dictation**, tap **Remove key**, then **Remove**. In Notes, **expect:** **Add your Groq key in MeshRouter > Dictation.** Add the key again.
 
 ## Long chats (2 min)
 

@@ -1,10 +1,11 @@
 #!/bin/bash
-# Runs MeshRouter's checks on this computer. GitHub runs the same ones for every pull request, except the Apple parts.
+# Runs MeshRouter's checks on this computer. GitHub runs the same ones for every pull request (.github/workflows).
 #
 #   ./checks.sh all            every part below, except scripts
 #   ./checks.sh web gate       only these parts
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
+#   ./checks.sh install        the Mac install script, with stand-in tools. Needs a Mac
 #   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
 #   ./checks.sh scripts        T3 Code's scripts. Known to fail: they import folders this repo leaves out
 #
@@ -20,7 +21,7 @@ app=$root/apps/ai/meshrouter
 types='types-server types-web types-phone types-shared'
 translations='translations-phone translations-web'
 apple='dictation watch mac iphone'
-all="$types $translations gate shared phone web server $apple"
+all="$types $translations gate install shared phone web server $apple"
 
 part_app-packages() { pnpm install --frozen-lockfile; }
 
@@ -63,6 +64,8 @@ part_gate() {
   pnpm typecheck
   pnpm test
 }
+# Uses its own temporary HOME, so nothing on this computer is installed or stopped.
+part_install() { "$root/apps/ai/ops/test/install.test.sh"; }
 part_scripts() {
   local failed=0
   pnpm run check --no-fmt scripts || failed=1
@@ -131,6 +134,11 @@ missing_for() {
       ;;
   esac
   case $1 in
+    install)
+      [ "$(uname)" = Darwin ] || echo 'needs a Mac'
+      command -v node >/dev/null || echo 'needs Node'
+      return
+      ;;
     dictation | watch | mac) return ;;
     iphone) command -v pod >/dev/null || { echo 'needs CocoaPods'; return; } ;;
   esac
@@ -261,7 +269,7 @@ for part in "${parts[@]}"; do
     continue
   fi
   waiting+=("$part")
-  case $part in gate | dictation | watch | mac) ;; *) packages=needed ;; esac
+  case $part in gate | install | dictation | watch | mac) ;; *) packages=needed ;; esac
 done
 
 echo "Logs: $logs"
@@ -273,7 +281,7 @@ if [ -n "$packages" ]; then
     kept=()
     for part in "${waiting[@]}"; do
       case $part in
-        gate | dictation | watch | mac) kept+=("$part") ;;
+        gate | install | dictation | watch | mac) kept+=("$part") ;;
         *) fail "$part" 'did not run: the packages were not installed' ;;
       esac
     done

@@ -72,6 +72,7 @@ const codexModel = "gpt-5.4";
 const parentPrompt = "Keep this parent turn active while orchestration tools are tested.";
 const delegatedPrompt = "Inspect the delegated API boundary and return the result.";
 const delegatedResult = "Delegated API boundary inspected.";
+const readOnlyNote = String.raw`\n\nThis task is read-only. Do not change workspace files or Git state, including when running checks.`;
 const cancellationPrompt = "Remain active until the parent cancels this delegated task.";
 const queuedFollowupPrompt = "Complete the queued follow-up and return the final result.";
 const queuedFollowupResult = "Queued delegated follow-up completed.";
@@ -103,6 +104,11 @@ const readDelegatedTaskStatusTranscript = Effect.fn("readDelegatedTaskStatusTran
     const transcript = yield* decodeProviderReplayNdjson(
       text
         .replaceAll(queuedFollowupResult, followupResult)
+        // This test's helper is read-only, and is told so after its task.
+        .replaceAll(
+          `${delegatedPrompt}","type":"text"`,
+          `${delegatedPrompt}${readOnlyNote}","type":"text"`,
+        )
         .replace(
           /"name":"Replay fixture: delegated_task_status"/g,
           () => `"name":${JSON.stringify(threadNames.shift())}`,
@@ -317,6 +323,9 @@ describe("orchestrator MCP toolkit", () => {
             model: codexModel,
           },
           mode: "async",
+          // It only replies, so it shares the folder instead of asking for its own checkout.
+          workspaceAccess: "read",
+          title: delegatedPrompt,
           clientRequestId: "delegate-codex-replay-1",
         });
         const delegatedStart = yield* decodeDelegateTaskResult(

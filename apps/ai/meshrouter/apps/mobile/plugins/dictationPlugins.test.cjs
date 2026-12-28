@@ -34,6 +34,7 @@ Module._load = function (request, ...rest) {
 const withoutPersonalTeam = require("./withoutIosPersonalTeamCapabilities.cjs");
 const withPrivacyManifests = require("./withExtensionPrivacyManifests.cjs");
 const withWatchApp = require("./withWatchApp.cjs");
+const withLocalSpeech = require("./withLocalSpeech.cjs");
 const withKeyboard = require("./withDictationKeyboard.cjs");
 const { ENGINE_DIR, swiftFilesIn, findTarget, addSwiftFiles } = require("./lib/swiftFiles.cjs");
 
@@ -117,6 +118,7 @@ function prebuild(project, entitlements, root, { paid = false } = {}) {
   if (!paid) config = withoutPersonalTeam(config);
   config = withPrivacyManifests(config);
   config = withWatchApp(config);
+  config = withLocalSpeech(config, { keyboard: "MeshRouterKeyboard" });
   config = withKeyboard(config, {
     target: "MeshRouterKeyboard",
     principalClass: "KeyboardViewController",
@@ -160,6 +162,40 @@ test("the keyboard and the Watch both compile every Engine file", (t) => {
     const mine = swiftFilesIn(path.join(__dirname, own)).map((file) => path.basename(file));
     assert.deepEqual(sources(project, name).sort(), [...mine, ...engine].sort(), name);
   }
+});
+
+test("the app and the keyboard link the speech package, and the Watch does not", (t) => {
+  const root = temporary(t);
+  const first = parse(root, APP_PROJECT);
+  prebuild(first, {}, root);
+  // As Xcode and CocoaPods will read it.
+  const project = parse(root, first.writeSync());
+  const { objects } = project.hash.project;
+
+  const references = Object.values(objects.XCLocalSwiftPackageReference).filter(({ isa }) => isa);
+  assert.deepEqual(
+    references.map(({ relativePath }) => relativePath),
+    ['"../../local-speech"'],
+  );
+  assert.equal(project.getFirstProject().firstProject.packageReferences.length, 1);
+  assert.ok(fs.existsSync(path.join(__dirname, "../../local-speech/Package.swift")));
+
+  const linked = (name) => {
+    const native = name === "MeshRouter" ? objects.PBXNativeTarget.D1 : target(project, name);
+    const phase = native.buildPhases.find(({ comment }) => comment === "Frameworks")?.value;
+    return (native.packageProductDependencies ?? []).map(({ value }) => {
+      const files = objects.PBXFrameworksBuildPhase[phase].files;
+      assert.ok(
+        files.some((file) => objects.PBXBuildFile[file.value].productRef === value),
+        `${name} links it`,
+      );
+      return objects.XCSwiftPackageProductDependency[value].productName;
+    });
+  };
+  assert.deepEqual(linked("MeshRouter"), ["LocalSpeech"]);
+  assert.deepEqual(linked("MeshRouterKeyboard"), ["LocalSpeech"]);
+  assert.deepEqual(linked("MeshRouterWatch"), []);
+  assert.ok(!sources(project, "MeshRouterKeyboard").includes("LocalSpeechStart.swift"));
 });
 
 test("the keyboard is an embedded extension with the app's version", (t) => {

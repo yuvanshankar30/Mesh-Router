@@ -691,8 +691,14 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       >();
       const emit = (event: ProviderAdapter.ProviderAdapterEvent) =>
         Queue.offer(events, event).pipe(Effect.asVoid);
-      const projection = makeCopilotProjection({ idAllocator, emit });
       const threads = new Map<string, ThreadState>();
+      const projection = makeCopilotProjection({
+        idAllocator,
+        emit,
+        workFolder: (threadId) =>
+          Array.from(threads.values()).find((thread) => thread.appThreadId === threadId)?.policy
+            .cwd,
+      });
       const pendingRequests = new Map<string, PendingRequest>();
       const inputs = yield* Queue.unbounded<RuntimeInput>();
       // Held while an input is handled or a turn changes, so their events never interleave.

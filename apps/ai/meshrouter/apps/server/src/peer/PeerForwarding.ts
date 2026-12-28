@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema";
 import type * as Tool from "effect/ai/Tool";
 
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
+import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import { assertNotLinked } from "../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import {
@@ -31,6 +32,7 @@ import {
   unavailable,
   validateThreadWaitTimeoutMs,
 } from "../mcp/threadAccess.ts";
+import { HelperPlaceHeld } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
@@ -120,6 +122,7 @@ const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
   const crypto = yield* Digest.Digest;
   const threads = yield* ThreadManagement.ThreadManagementService;
+  let launches = 0;
 
   /**
    * The caller's own limits and thread, which travel with every forwarded call: the peer sees only the
@@ -202,15 +205,43 @@ const make = Effect.gen(function* () {
             threadId: caller.id,
             title: caller.title,
           };
-    return yield* peers.call({
+    // A thread launched there is this thread's helper, so it joins this thread's job.
+    const job =
+      caller === undefined || toolName !== "t3_thread_launch"
+        ? undefined
+        : yield* threads.helperPlaces.jobOf(caller.id).pipe(
+            Effect.map((job) => ({
+              ...job,
+              environmentId: job.environmentId ?? scope.environmentId,
+            })),
+            Effect.mapError(unavailable),
+          );
+    const send = peers.call({
       environmentId,
       tool: toolName,
       questionCursor,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
+      ...(job === undefined ? {} : { job }),
       success: success as Schema.Decoder<A>,
     });
+    // A job that lives here counts a helper it starts elsewhere, so the place is taken first. It
+    // is given back when the call ends: nothing here records a launched thread.
+    if (
+      caller === undefined ||
+      job?.environmentId !== scope.environmentId ||
+      (yield* HelperPlaceHeld)
+    ) {
+      return yield* send;
+    }
+    return yield* Effect.acquireUseRelease(
+      threads.helperPlaces
+        .hold(`launch:${++launches}`, caller.id)
+        .pipe(Effect.mapError((error) => helperLimitFailure(error) ?? unavailable())),
+      () => send,
+      (release) => release,
+    );
   });
 
   const readThread: PeerForwarding["Service"]["readThread"] = (scope, environmentId, input) =>

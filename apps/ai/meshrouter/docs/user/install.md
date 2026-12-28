@@ -24,7 +24,7 @@ Where these docs show a `t3` command, use `node apps/server/dist/bin.mjs` instea
 
 ## Mobile app
 
-The iPhone app is built from source too. See "The other parts" in the [setup guide](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md).
+The iPhone app, with the Watch app inside, is built from source too. It connects through [your own website](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/web-app.md). Follow [Put MeshRouter on your iPhone and Apple Watch](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/install-iphone.md).
 
 ## Providers
 

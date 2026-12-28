@@ -1,8 +1,19 @@
 import { DurableObject } from "cloudflare:workers";
 import { deviceName } from "./claims.ts";
-import { ALLOWED_EMAILS, COMPUTERS, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
+import { computerStatus } from "./health.ts";
 import { json } from "./http.ts";
+import {
+  flushMonitor,
+  monitorBatch,
+  monitorDue,
+  observeMonitor,
+  sendAlert,
+  webhookAddress,
+  type MonitorState,
+} from "./monitor.ts";
 import { computer, offline, requestHeaders, startsWithin } from "./proxy.ts";
+import type { Settings } from "./settings.ts";
 import { type WatchInput, type WatchReply, watchCall } from "./watch.ts";
 
 /** `device` was connected with a code, `watch` was vouched for by a phone, `website` is the rest. */
@@ -87,9 +98,14 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     readonly sockets = new Map<WebSocket, Live>();
     readonly busy = new Map<string, { start: number; n: number }>();
     connecting = 0;
+    private monitorRunning = false;
+    readonly settings: Settings;
 
     constructor(ctx: DurableObjectState, env: E) {
       super(ctx, env);
+      const settings = settingsOf(env);
+      if (!settings) throw new Error("The settings are missing or wrong");
+      this.settings = settings;
       ctx.storage.sql.exec(
         `CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL);
          CREATE TABLE IF NOT EXISTS children (hash TEXT PRIMARY KEY, parent TEXT NOT NULL);
@@ -100,6 +116,70 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
          CREATE TABLE IF NOT EXISTS connects (parent TEXT PRIMARY KEY, hash TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, challenge TEXT, name TEXT, number TEXT, approved INTEGER NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);`,
       );
+    }
+
+    /** Cron calls this RPC directly. It is not a browser route. */
+    async monitorComputers(scheduledTime: number): Promise<void> {
+      const monitoring = this.settings.monitoring;
+      if (!monitoring || this.monitorRunning) return;
+      const address = webhookAddress(monitoring.format, this.env[monitoring.webhookSecret]);
+      if (!address) return;
+      this.monitorRunning = true;
+      try {
+        // At most 20 probes and 20 notifications in one invocation, even in a large copy.
+        // Rotate through larger lists without any limit on the number of configured computers.
+        const storage = this.ctx.storage;
+        const computers = this.settings.computers;
+        const tickKey = "monitor:tick";
+        const previous = await storage.get<{ slot: number; cursor: number }>(tickKey);
+        const legacyCursor = previous ? 0 : ((await storage.get<number>("monitor:cursor")) ?? 0);
+        const tick = monitorBatch(
+          previous ?? { slot: -1, cursor: legacyCursor },
+          scheduledTime,
+          computers.length,
+        );
+        if (!tick) return;
+        await storage.put(tickKey, tick.next);
+        const probes = [];
+        for (let start = 0; start < tick.indices.length; start += 4) {
+          probes.push(
+            ...(await Promise.all(
+              tick.indices.slice(start, start + 4).map(async (index) => {
+                const entry = computers[index]!;
+                const status = await computerStatus(config, this.env, entry);
+                const key = `monitor:computer:${entry.id}:${entry.vpcServiceId}`;
+                const save = (state: MonitorState) => storage.put(key, state);
+                const previousState = await storage.get<MonitorState>(key);
+                const state = observeMonitor(
+                  previousState,
+                  status.online && !("problem" in status),
+                  scheduledTime,
+                );
+                if (state !== previousState) await save(state);
+                return { state, save, label: `${this.settings.workerName}: ${entry.label}` };
+              }),
+            )),
+          );
+        }
+        // Complete the checks and save all transitions before contacting the receiver.
+        const due = probes
+          .filter(({ state }) => monitorDue(state, scheduledTime))
+          .sort(
+            (a, b) =>
+              (a.state.pending?.[0]?.since ?? a.state.since) -
+              (b.state.pending?.[0]?.since ?? b.state.since),
+          )
+          .slice(0, 4);
+        await Promise.all(
+          due.map(({ state, save, label }) =>
+            flushMonitor(state, scheduledTime, label, save, (message) =>
+              sendAlert(monitoring.format, address, message),
+            ),
+          ),
+        );
+      } finally {
+        this.monitorRunning = false;
+      }
     }
 
     /** Counts one hit in a one-minute window; false once the window is full. */
@@ -213,7 +293,9 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .toArray()[0];
       if (!row || row.challenge !== challenge) return null;
       if (Date.now() - row.created >= LIMITS.appCodeMs) return null;
-      return ALLOWED_EMAILS.includes(row.email) ? { email: row.email, parent: row.parent } : null;
+      return this.settings.allowedEmails.includes(row.email)
+        ? { email: row.email, parent: row.parent }
+        : null;
     }
 
     /** A code that connects one device. It replaces the older one this browser session made. */
@@ -240,7 +322,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         )
         .toArray()[0];
       if (!row || Date.now() - row.created >= LIMITS.connectCodeMs) return null;
-      return this.find(row.parent) && ALLOWED_EMAILS.includes(row.email) ? row : null;
+      return this.find(row.parent) && this.settings.allowedEmails.includes(row.email) ? row : null;
     }
 
     codeState(parent: string): CodeState {
@@ -355,7 +437,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         return { status: 503, body: { error: "too_many_sockets" } };
       this.connecting++;
       try {
-        return await watchCall(config, this.env, action, input);
+        return await watchCall(config, this.env, this.settings.computers, action, input);
       } finally {
         this.connecting--;
       }
@@ -367,7 +449,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", hash)
         .toArray()[0];
       if (!session) return null;
-      if (this.times(hash).endsAt > Date.now() && ALLOWED_EMAILS.includes(session.email)) {
+      if (this.times(hash).endsAt > Date.now() && this.settings.allowedEmails.includes(session.email)) {
         const parent = this.parentOf(hash);
         if (parent === null || this.find(parent)) return session;
       }
@@ -508,7 +590,9 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     /** WebSocket relay. Only the Worker can call this; it has checked Origin and the path. */
     override async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
-      const id = COMPUTERS.find((known) => url.pathname.startsWith(`/${known}/`));
+      const id = this.settings.computers.find((known) =>
+        url.pathname.startsWith(`/${known.id}/`),
+      )?.id;
       const hash = request.headers.get("x-gate-session");
       if (!id || !hash || !this.find(hash)) return json(401, { error: "signed_out" });
       if (this.sockets.size + this.connecting >= LIMITS.sockets)

@@ -3047,6 +3047,7 @@ describe("AcpAdapter", () => {
           [bashUpdates[1].input, bashUpdates[1].output, bashUpdates[1].exitCode],
           ["true", undefined, 0],
         );
+        assert.deepEqual([bashUpdates[1].cwd, bashUpdates[1].cwdAssumed], [process.cwd(), true]);
       }
 
       yield* emit(

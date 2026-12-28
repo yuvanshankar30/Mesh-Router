@@ -38,9 +38,20 @@ def check(key):
     return sorted(set(re.findall(r'"(whisper[^"]*)"', body))), None
 
 
+def settings(*command):
+    """Runs the gate's settings command. Its own message says what is wrong with them."""
+    done = subprocess.run(["node", "scripts/settings.mjs", *command], cwd=GATE, text=True, stdout=subprocess.PIPE)
+    if done.returncode != 0:
+        sys.exit("Stopped. No key was asked for or saved.")
+    return done.stdout.strip()
+
+
 def main():
     if not sys.stdin.isatty():
         sys.exit("Run this in a Terminal window, so the key can be typed.")
+    settings()  # wrangler reads the Worker's name from the file this makes.
+    site = settings("get", "origin")
+    voice_secret = settings("get", "voiceSecret")
     print("\nMeshRouter voice mode: Groq API key")
     print("Make one at https://console.groq.com/keys, then paste it here.")
     print("Nothing shows while you paste. Press Return when done.\n")
@@ -69,16 +80,16 @@ def main():
     )
     print("  saved" if saved.returncode == 0 else "  NOT saved (the live site can still use it)")
 
-    print("Saving it to meshrouter.example.com...")
+    print(f"Saving it to {site}...")
     put = subprocess.run(
-        [str(GATE / "node_modules/.bin/wrangler"), "secret", "put", "GROQ_API_KEY"],
+        [str(GATE / "node_modules/.bin/wrangler"), "secret", "put", voice_secret],
         input=key,
         text=True,
         capture_output=True,
         cwd=GATE,
     )
     if put.returncode != 0:
-        sys.exit("  NOT saved there. Tell Claude: wrangler secret put failed.")
+        sys.exit("  NOT saved there. Run `npx wrangler login` in apps/ai/gate, then run this again.")
     print("  saved\n\nDone. You can close this tab.")
 
 
@@ -86,4 +97,4 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        sys.exit("\nStopped. Check with Claude before relying on voice mode.")
+        sys.exit("\nStopped. Run this again before relying on voice mode.")

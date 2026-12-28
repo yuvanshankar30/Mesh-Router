@@ -78,7 +78,8 @@ pnpm dev    # live reload
 ```
 
 Checks run on GitHub for every pull request and every push to main
-(`.github/workflows/checks.yml`). A red check is a real failure to fix. Before you push, run the
+(`.github/workflows/checks.yml`, and `apple.yml` for the Apple apps). A red check is a real
+failure to fix. Before you push, run the
 parts of `checks.sh` your change touches, from the repo root:
 
 ```sh
@@ -87,8 +88,8 @@ parts of `checks.sh` your change touches, from the repo root:
 ./checks.sh gate
 ```
 
-`./checks.sh` runs the same parts on your computer, plus the Apple parts (`watch`, `mac`,
-`iphone`), which only run on a Mac with Xcode. Do not run `./checks.sh all` unless asked. Name
+`./checks.sh` runs the same parts on your computer; the Apple parts (`dictation`, `watch`, `mac`,
+`iphone`) need a Mac with Xcode. Do not run `./checks.sh all` unless asked. Name
 in the pull request which parts you ran and their result.
 
 - `vp run check:changed` does not work here: it needs T3 Code files this repo leaves out.

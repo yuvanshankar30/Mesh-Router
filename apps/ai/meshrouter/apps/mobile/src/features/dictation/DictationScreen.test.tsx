@@ -18,6 +18,7 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     dictation: null as unknown as MeshRouterDictation,
     session: null as unknown as VoiceInputSession,
+    copy: vi.fn(async (_text: string) => true),
     selectTab: vi.fn(),
     alert: vi.fn(),
     confirm: vi.fn(),
@@ -51,7 +52,11 @@ vi.mock("expo-audio", () => ({
   getRecordingPermissionsAsync: mocks.readPermission,
   requestRecordingPermissionsAsync: mocks.readPermission,
 }));
-vi.mock("expo-clipboard", () => ({ setStringAsync: async () => {} }));
+vi.mock("expo-keep-awake", () => ({
+  activateKeepAwakeAsync: async () => {},
+  deactivateKeepAwake: async () => {},
+}));
+vi.mock("expo-clipboard", () => ({ setStringAsync: mocks.copy }));
 vi.mock("../../lib/appState", () => ({ subscribeAppActive: () => () => {} }));
 vi.mock("../../lib/rootNavigation", () => ({
   rootNavigationRef: {
@@ -156,13 +161,31 @@ vi.mock("../../components/ui/ListInputRow", () => ({
 vi.mock("../../components/ui/ListRowLayout", () => ({
   ListRowLayout: ({ label }: { label: string }) => <div>{label}</div>,
 }));
-vi.mock("../../components/ui/Menu", () => ({ Menu: Children }));
+vi.mock("../../components/ui/Menu", () => ({
+  Menu: (props: {
+    actions: ReadonlyArray<{ id: string; title: string }>;
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children?: ReactNode;
+  }) => (
+    <div>
+      {props.children}
+      {props.actions.map(({ id, title }) => (
+        <button key={id} onClick={() => props.onPressAction({ nativeEvent: { event: id } })}>
+          {title}
+        </button>
+      ))}
+    </div>
+  ),
+}));
 vi.mock("../../components/ui/RowPressable", () => ({ RowPressable: Children }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: Children }));
 vi.mock("../settings/components/SettingsSection", () => ({
-  SettingsSection: (props: { title?: string; children?: ReactNode }) => (
-    <section aria-label={props.title}>{props.children}</section>
+  SettingsSection: (props: { title?: string; footer?: ReactNode; children?: ReactNode }) => (
+    <section aria-label={props.title}>
+      {props.children}
+      <footer>{props.footer}</footer>
+    </section>
   ),
 }));
 vi.mock("../settings/components/SettingsSelectRow", () => ({ SettingsSelectRow: () => null }));
@@ -381,6 +404,28 @@ describe("Dictation tab", () => {
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it("copies the original words only of a text that has others", async () => {
+    mocks.dictation = createFakeMeshRouterDictation(
+      {
+        getHistory: async () => [
+          { id: "1", text: "Send it.", heard: "send it", at: 2 },
+          { id: "2", text: "Same.", at: 1 },
+        ],
+      },
+      {
+        key: "saved",
+        settings: { tone: "formal", ownInstructions: "", words: [], keepsHistory: true },
+      },
+    );
+    await draw();
+    const titles = [...element.querySelectorAll("button")].map((entry) => entry.textContent);
+    expect(titles.filter((title) => title === "Copy")).toHaveLength(2);
+    expect(titles.filter((title) => title === "Copy original words")).toHaveLength(1);
+    await press("Copy original words");
+    await press("Copy");
+    expect(mocks.copy.mock.calls).toEqual([["send it"], ["Send it."]]);
+  });
+
   it("says what Remove key does to the Watch's copy before it asks", async () => {
     await draw();
     await press("Remove key");
@@ -400,5 +445,127 @@ describe("Dictation tab", () => {
     await draw();
     await press("Start from Clean");
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  const phone = { state: "missing", bytes: 0, totalBytes: 632_160_123, supported: true } as const;
+  const settings = { tone: "formal", ownInstructions: "", words: [], keepsHistory: false } as const;
+  const text = () => element.textContent ?? "";
+
+  it("hides speech on the iPhone where the app has no model", async () => {
+    await draw();
+    expect(button("On this iPhone")).toBeUndefined();
+  });
+
+  it("offers the download first, and Groq stays chosen", async () => {
+    const saveSettings = vi.fn(async () => {});
+    const downloadPhoneModel = vi.fn();
+    mocks.dictation = createFakeMeshRouterDictation(
+      { saveSettings, downloadPhoneModel },
+      { key: "saved", phone },
+    );
+    await draw();
+    expect(button("Download (632 MB)")).toBeUndefined();
+    await press("On this iPhone");
+    expect(saveSettings).not.toHaveBeenCalled();
+    await press("Download (632 MB)");
+    expect(downloadPhoneModel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows how far a download is, and goes on from there", async () => {
+    const stopPhoneModel = vi.fn();
+    mocks.dictation = createFakeMeshRouterDictation(
+      { stopPhoneModel },
+      { key: "saved", phone: { ...phone, state: "downloading", bytes: 210_400_000 } },
+    );
+    await draw();
+    expect(text()).toContain("Downloading… 210 of 632 MB");
+    await press("Stop");
+    expect(stopPhoneModel).toHaveBeenCalledTimes(1);
+
+    await act(async () => root.unmount());
+    appAtomRegistry.reset();
+    root = createRoot(element);
+    mocks.dictation = createFakeMeshRouterDictation(
+      {},
+      { key: "saved", phone: { ...phone, bytes: 210_400_000 } },
+    );
+    await draw();
+    expect(text()).toContain("Download stopped at 210 of 632 MB.");
+    expect(button("Continue")).toBeDefined();
+  });
+
+  it("switches at once when the model is there, and asks before deleting it", async () => {
+    const saveSettings = vi.fn(async () => {});
+    const deletePhoneModel = vi.fn(async () => {});
+    mocks.dictation = createFakeMeshRouterDictation(
+      { saveSettings, deletePhoneModel },
+      { key: "none", settings, phone: { ...phone, state: "ready" } },
+    );
+    await draw();
+    await press("On this iPhone");
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ speech: "phone" }));
+    await press("Delete model");
+    expect(deletePhoneModel).not.toHaveBeenCalled();
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    await act(async () => mocks.confirm.mock.calls[0]![0].onConfirm());
+    expect(deletePhoneModel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { key: "saved", tone: true },
+    // It may be readable again at the next dictation, and then the words go to Groq.
+    { key: "unreadable", tone: true },
+    { key: "none", tone: false },
+  ] as const)("says what leaves the iPhone with the key $key", async ({ key, tone }) => {
+    mocks.dictation = createFakeMeshRouterDictation(
+      {},
+      { key, settings: { ...settings, speech: "phone" }, phone: { ...phone, state: "ready" } },
+    );
+    await draw();
+    const footer = element.querySelector('section[aria-label="Speech to text"] footer')!;
+    expect(footer.textContent!.includes("For a tone, the words go to Groq.")).toBe(tone);
+    expect(footer.textContent!.includes("Nothing leaves this iPhone.")).toBe(!tone);
+    expect(footer.textContent!.includes("Your Watch always uses Groq.")).toBe(tone);
+  });
+
+  it.each([
+    { key: "saved", keyboardFits: undefined, says: "keyboard once to see if it has enough memory" },
+    { key: "none", keyboardFits: undefined, says: "keyboard once to see if it has enough memory" },
+    { key: "saved", keyboardFits: false, says: "gives keyboards too little memory" },
+    { key: "none", keyboardFits: true, says: "The model is ready." },
+  ] as const)(
+    "says the model is ready while Groq is chosen: key $key, fits $keyboardFits",
+    async ({ key, keyboardFits, says }) => {
+      const ready = "The model is ready. To use it, choose On this iPhone above.";
+      const model = { ...phone, state: "ready", keyboardFits } as const;
+      mocks.dictation = createFakeMeshRouterDictation({}, { key, settings, phone: model });
+      await draw();
+      const footer = () =>
+        element.querySelector('section[aria-label="Speech to text"] footer')!.textContent;
+      expect(footer()).toContain(ready);
+      expect(footer()).toContain(says);
+      expect(footer()).toContain("Check numbers and names");
+      await act(async () => void mocks.dictation.saveSettings({ ...settings, speech: "phone" }));
+      await settle();
+      expect(footer()).not.toContain(ready);
+      expect(footer()).toContain("Check numbers and names");
+    },
+  );
+
+  it("says when the model doesn't know the chosen language", async () => {
+    const notKnown = "doesn’t know this language";
+    mocks.dictation = createFakeMeshRouterDictation(
+      {},
+      {
+        key: "saved",
+        settings: { ...settings, language: "ja" },
+        phone: { ...phone, state: "ready" },
+      },
+    );
+    await draw();
+    expect(text()).toContain(notKnown);
+    await act(async () => void mocks.dictation.saveSettings({ ...settings, language: "de" }));
+    await settle();
+    expect(text()).not.toContain(notKnown);
   });
 });

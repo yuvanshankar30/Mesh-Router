@@ -77,7 +77,7 @@ MeshRouter is open source and is not made or endorsed by any AI provider.
 Fix or answer these before you submit. Source: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
 
 1. **Reviewers cannot connect (2.1).** The app opens only with a one-time code from your website, which lasts
-   5 minutes, and only the addresses in [config.ts](../../apps/ai/gate/src/config.ts) can make one. Apple
+   5 minutes, and only the addresses in the [hosting settings](../../apps/ai/gate/README.md#hosting-settings) can make one. Apple
    needs a website account that can make codes and a computer that is on, or a demo mode approved in advance.
 2. **Sign-in is on your website, not in the app (4.8).** The app has no Google or other third-party sign-in: it
    connects with a code. The website does use Google. Whether Apple still asks for a privacy-focused

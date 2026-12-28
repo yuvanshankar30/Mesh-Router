@@ -703,6 +703,8 @@ check(Tone.allCases.map(\.shortName) == ["Formal", "Clean", "Casual", "Short", "
 check(DictationProblem.limit(seconds: 125).watchMessage == "Groq’s limit is reached. Try again in 3 min.", "a wait before trying again")
 check(DictationProblem.badKey.watchMessage == "Groq refused your key. Replace it in MeshRouter on your iPhone.", "a refused key")
 check(DictationProblem.offline.watchMessage == "No internet. Try again." && DictationProblem.slow.watchMessage == "Groq took too long. Try again.", "offline and slow")
+check(DictationProblem.lost.watchMessage == "The connection broke. Try another network.", "a broken connection")
+check(DictationProblem.blocked.watchMessage == "Groq blocked this. Turn off your VPN or check your key’s permissions.", "blocked by Groq")
 check(DictationProblem.failed.watchMessage == "That didn’t work. Try again.", "a failed try")
 check(DictationProblem.heardNothing.watchMessage == "Didn’t hear anything." && DictationProblem.tooShort.watchMessage == "Didn’t hear anything.", "nothing heard")
 
@@ -862,6 +864,88 @@ await dictation.signedIn()
 check(vault.read() == .key("gsk_watch_test") && PhoneLink.shared.dictationAsks == askedSignedOut + 1, "after signing in the iPhone is asked once")
 let restarted = Dictation(store: dictStore, engine: engine, gate: gate, recording: recording, signedOut: true)
 check(vault.read() == .none && !restarted.usesEngine, "a sign-out cut short is finished at the next start")
+
+// A finished recording survives the app ending, and the next prompt offers it
+await dictation.signedIn()
+dictation.receive(keyed)
+dictation.discard()
+let finished = folder.appending(path: "prompt.m4a")
+func isThere() -> Bool { FileManager.default.fileExists(atPath: finished.path) }
+func started(signedOut: Bool = false) -> Dictation {
+    Dictation(store: dictStore, engine: engine, gate: gate, recording: recording, signedOut: signedOut)
+}
+record()
+check(dictation.sound == recording, "before Done the sound is the recorder's")
+dictation.keepRecording()
+check(isThere() && !kept() && dictation.sound == finished, "Done moves it out of the temporary folder")
+check(!dictation.offersLeftOver(), "in the same app it is not left over")
+engine.problem = .offline
+_ = await thrown { try await dictation.transcribe(dictation.sound) }
+check(isThere() && dictation.canRetry, "a failure keeps it")
+engine.problem = nil
+record()
+var next = started()
+check(next.hasLeftOver && next.offersLeftOver() && isThere(), "a new start finds it")
+check(!kept(), "but not one cut off before Done")
+next.promptClosed()
+check(next.offersLeftOver() && isThere(), "closing without deciding offers it again")
+engine.problem = .offline
+_ = await thrown { try await next.transcribe(next.sound) }
+next.promptClosed()
+check(next.offersLeftOver() && isThere(), "so does closing after a failure that may pass")
+engine.problem = .heardNothing
+_ = await thrown { try await next.transcribe(next.sound) }
+next.promptClosed()
+check(!next.offersLeftOver() && !isThere(), "but not after one that would only repeat")
+engine.problem = nil
+// Closed while it is still being written: the prompt cancels the work and says so before or after that ends.
+for (name, endsFirst) in [("before", false), ("after", true)] {
+    PhoneLink.shared.dictationDelay = .milliseconds(200)
+    engine.problem = .badKey
+    record()
+    dictation.keepRecording()
+    next = started()
+    let closing = next
+    // Groq refused the key, so the next try asks the iPhone first, and that takes a while.
+    _ = await thrown { try await closing.transcribe(closing.sound) }
+    engine.problem = nil
+    let work = Task { try await closing.transcribe(closing.sound) }
+    try await Task.sleep(for: .milliseconds(50))
+    work.cancel()
+    if endsFirst { _ = await work.result }
+    closing.promptClosed()
+    _ = await work.result
+    check(closing.offersLeftOver() && isThere(), "closing while writing keeps it, \(name) the work ended")
+    closing.discard()
+    check(!closing.offersLeftOver() && !isThere(), "Discard still deletes it")
+}
+PhoneLink.shared.dictationDelay = .zero
+record()
+dictation.keepRecording()
+next = started()
+_ = try await next.transcribe(next.sound)
+check(!isThere() && !next.offersLeftOver(), "text deletes it")
+check(engine.sounds.last == Data("sound".utf8), "the same sound was written down")
+for (name, leave) in [
+    ("Discard", { $0.discard() }), ("signing out", { $0.signOut() }),
+    ("an hour", { check(!$0.offersLeftOver(now: .now.addingTimeInterval(3_700)), "too old to offer") }),
+] as [(String, (Dictation) -> Void)] {
+    await dictation.signedIn()
+    record()
+    dictation.keepRecording()
+    next = started()
+    check(next.hasLeftOver, "there before \(name)")
+    leave(next)
+    check(!isThere() && !next.hasLeftOver, "\(name) deletes it")
+}
+record()
+dictation.keepRecording()
+try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3_700)], ofItemAtPath: finished.path)
+check(!started().hasLeftOver && !isThere(), "an old one goes at the start")
+record()
+dictation.keepRecording()
+check(!started(signedOut: true).hasLeftOver && !isThere(), "signed out: it goes too")
+dictation.receive(keyed)
 
 // A session that ends while the prompt is open holds the sign-in screen until the prompt closes
 let held = Model(gate: gate, store: Memory(), dictation: dictation)

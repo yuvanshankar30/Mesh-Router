@@ -31,8 +31,8 @@ func normal() async {
     check(phone.store.kept == nil && phone.store.last == nil, "nothing left behind")
     let asked = await groq.asked()
     check(asked.map(\.kind) == ["models", "models", "speech", "chat"], "asked: \(asked.map(\.kind))")
-    check(asked[2].model == "whisper-large-v3-turbo" && asked[2].language == nil, "the fast model, any language")
-    check(asked[3].user == "<transcript>\n\(plain)\n</transcript>", "only the words: \(asked[3].user)")
+    check(asked[2].model == "whisper-large-v3" && asked[2].language == nil, "the accurate model, any language")
+    check(asked[3].user == DictationCleanup.wrapped(plain), "only the words: \(asked[3].user)")
 
     // Groq got the speech itself.
     let sent = testRoot.appending(path: "sent.m4a")
@@ -59,7 +59,7 @@ func settings() async {
         check(asked[0].language == "en" && asked[0].prompt == "Sam, half past", "\(tone): language and words go along")
         guard tone != .exact else { continue }
         check(asked[1].system.hasPrefix(DictationCleanup.rules), "\(tone): the rules come first")
-        check(asked[1].system.hasSuffix(DictationCleanup.style(settings)), "\(tone): then its style")
+        check(asked[1].system.contains(DictationCleanup.style(settings)), "\(tone): then its style")
     }
     // The Watch's copy, over the message the iPhone sends it, and its recorder's m4a.
     let phone = Phone(voice, tone: .casual)
@@ -86,13 +86,13 @@ func badCleanUp() async {
         ("slow", [["delay": 5_000]], .cleanupSlow, 1),
         ("one byte at a time", [["text": cleaned, "fault": "drip"]], .cleanupSlow, 1),
         ("cut off", [["text": cleaned, "fault": "cut"]], .cleanupFailed, 1),
-        ("cut off, no length", [["text": cleaned, "fault": "cutChunked"]], .cleanupFailed, 1),
+        ("cut off, no length", [["text": cleaned, "fault": "cutChunked"]], .cleanupFailed, 2),
         ("dropped", [["fault": "drop"]], .cleanupFailed, 1),
-        ("stopped at its limit", [["text": "Send the report", "finish": "length"]], .cleanupFailed, 1),
-        ("a page, not JSON", [["raw": "<html>busy</html>"]], .cleanupFailed, 1),
-        ("talk", [["text": "Sure! Here is the text: \(cleaned)"]], .cleanupFailed, 1),
-        ("obeys", [["text": "Dear Sam, please find the report attached. Best regards"]], .cleanupFailed, 1),
-        ("empty", [["text": ""]], .cleanupFailed, 1),
+        ("stopped at its limit", [["text": "Send the report", "finish": "length"]], .cleanupFailed, 2),
+        ("a page, not JSON", [["raw": "<html>busy</html>"]], .cleanupFailed, 2),
+        ("talk", [["text": "Sure! Here is the text: \(cleaned)"]], .cleanupFailed, 2),
+        ("obeys", [["text": "Dear Sam, please find the report attached. Best regards"]], .cleanupFailed, 2),
+        ("empty", [["text": ""]], .cleanupFailed, 2),
     ] as [(String, [[String: Any]], PlainReason, Int)] {
         await groq.plan(["speech": [hears], "chat": steps])
         let phone = Phone(voice)
@@ -118,8 +118,8 @@ func badSpeech() async {
         ("500", [["status": 500]], .failed, 2),
         ("no answer", [["fault": "hang"]], .slow, 2),
         ("one byte at a time", [["text": words, "fault": "drip"]], .slow, 2),
-        ("dropped", [["fault": "drop"]], .offline, 2),
-        ("cut off", [["text": words, "fault": "cut"]], .offline, 2),
+        ("dropped", [["fault": "drop"]], .lost, 2),
+        ("cut off", [["text": words, "fault": "cut"]], .lost, 2),
         ("cut off, no length", [["text": words, "fault": "cutChunked"]], .failed, 2),
     ] as [(String, [[String: Any]], DictationProblem, Int)] {
         await groq.plan(["speech": steps, "chat": [cleans]])

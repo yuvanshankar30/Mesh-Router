@@ -22,6 +22,10 @@ esac
 gate=${MESHROUTER_GATE_URL:-} identity=${MESHROUTER_SIGN_IDENTITY:-}
 profile=${MESHROUTER_NOTARY_PROFILE:-} app_id=${MESHROUTER_APP_ID:-}
 stop() { echo "$1" >&2; echo "Nothing was released." >&2; exit 1; }
+if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f ../../../settings.json ]; then
+  gate=$(node ../../../gate/scripts/settings.mjs get origin)
+  app_id=$(node ../../../gate/scripts/settings.mjs get appBundleId 2>/dev/null) || app_id=${MESHROUTER_APP_ID:-}
+fi
 
 # Runs a command quietly. On failure shows what it said, without the keychain names.
 quiet() {
@@ -49,7 +53,9 @@ if [ -z "$dry" ]; then
   [ -n "$identity" ] || stop "Set MESHROUTER_SIGN_IDENTITY to the name of your Developer ID Application
 certificate. List the names with: security find-identity -v -p codesigning
 No certificate yet? Follow docs/guides/apple-release.md."
-  found=$(security find-identity -v -p codesigning | grep 'Developer ID Application' | grep -cF -- "$identity" || true)
+  # Without the line's number, so a certificate that is in two keychains counts once.
+  found=$(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) //p' |
+    grep 'Developer ID Application' | sort -u | grep -cF -- "$identity" || true)
   [ "$found" = 1 ] || stop "MESHROUTER_SIGN_IDENTITY must match exactly one valid Developer ID Application
 certificate in the keychain; it matches $found. See: security find-identity -v -p codesigning"
   [ -n "$profile" ] || stop "Set MESHROUTER_NOTARY_PROFILE to your notary profile's name. To make one:

@@ -455,7 +455,14 @@ export type OverviewSubagentStopTarget =
       readonly kind: "workflow" | "subagent";
       readonly input: { readonly threadId: ThreadId; readonly subagentId: NodeId };
     }
-  | { readonly kind: "thread"; readonly input: { readonly threadId: ThreadId } };
+  | {
+      readonly kind: "thread";
+      readonly input: {
+        readonly threadId: ThreadId;
+        readonly stopDelegatedTasks?: boolean;
+        readonly wholeJob?: boolean;
+      };
+    };
 
 /**
  * Resolves how Stop reaches a subagent row in an Agents overview, reusing

@@ -16,6 +16,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { GitCommandError } from "@t3tools/contracts/git";
@@ -64,6 +65,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import { makeTurnItem } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -1005,6 +1007,107 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
     }),
   );
 
+  it.effect("tells verified, unverified and failed tasks apart by what their own runs did", () =>
+    Effect.gen(function* () {
+      const parentThreadId = ThreadId.make("thread:mcp-proof-parent");
+      const childThreadId = ThreadId.make("thread:mcp-proof-child");
+      const [proven, claimed, broken, unasked] = ["proven", "claimed", "broken", "unasked"].map(
+        (name) => NodeId.make(`node:mcp-proof-${name}`),
+      ) as [NodeId, NodeId, NodeId, NodeId];
+      const tasks = [proven, claimed, broken, unasked];
+      const parentProjection = makeThreadProjection(parentThreadId, {
+        subagents: tasks.map((id) =>
+          makeSubagent({
+            id,
+            threadId: parentThreadId,
+            childThreadId,
+            status: "running",
+            ...(id === unasked ? {} : { checks: ["pnpm test"] }),
+          }),
+        ),
+      });
+      const runs = tasks.map((delegatedTaskId, index) =>
+        makeRun({
+          id: RunId.make(`run:${delegatedTaskId}`),
+          threadId: childThreadId,
+          ordinal: index + 1,
+          status: "completed",
+          delegatedTaskId,
+          startedAt: DateTime.makeUnsafe(`2026-10-24T10:0${index}:00Z`),
+          completedAt: DateTime.makeUnsafe(`2026-10-24T10:0${index}:30Z`),
+        }),
+      );
+      const childProjection = makeThreadProjection(childThreadId, {
+        runs,
+        messages: runs.map((run) =>
+          makeMessage({
+            id: MessageId.make(`message:${run.id}`),
+            threadId: childThreadId,
+            runId: run.id,
+            text: "I ran pnpm test and everything passed.",
+          }),
+        ),
+        // The wrapper ignores run filters, so every task's commands are loaded for each.
+        turnItems: (
+          [
+            [proven, 0],
+            [broken, 1],
+          ] as const
+        ).map(([taskId, exitCode], ordinal) =>
+          makeTurnItem(childThreadId, TurnItemId.make(`item:${taskId}`), EPOCH, {
+            type: "command_execution",
+            runId: RunId.make(`run:${taskId}`),
+            ordinal,
+            input: "pnpm test",
+            cwd: "/repo",
+            exitCode,
+          }),
+        ),
+      });
+      const inRepo = {
+        ...childProjection,
+        thread: { ...childProjection.thread, worktreePath: "/repo" },
+      };
+      const scope: McpInvocationScope = {
+        environmentId: EnvironmentId.make("environment:mcp-proof"),
+        requestNamespace: "provider-session:mcp-proof",
+        thread: {
+          threadId: parentThreadId,
+          providerSessionId: "provider-session:mcp-proof",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const read = Effect.fnUntraced(function* (taskId: NodeId) {
+          const { status, verification } = yield* service.taskStatus(scope, taskId);
+          return [status, verification?.state, verification?.checks[0]?.outcome];
+        });
+        assert.deepEqual(yield* read(proven), ["completed", "verified", "passed"]);
+        assert.deepEqual(yield* read(claimed), ["completed", "unverified", "not_checked"]);
+        assert.deepEqual(yield* read(broken), ["completed", "failed", "failed"]);
+        assert.deepEqual(yield* read(unasked), ["completed", "unverified", undefined]);
+      }).pipe(
+        Effect.provide(
+          layerOrchestratorMcp({
+            wrapThreads: (real) =>
+              ThreadManagementService.ThreadManagementService.of({
+                ...real,
+                getThreadRecords: (threadId) =>
+                  Effect.succeed(threadId === parentThreadId ? parentProjection : inRepo),
+                delegatedTaskResultPending: () => Effect.succeed(false),
+                dispatch: () => Effect.succeed(emptyDispatchResult),
+              }),
+          }),
+        ),
+      );
+    }),
+  );
+
   it.effect("tells the parent to end its turn only while its task still runs", () =>
     Effect.gen(function* () {
       const parentThreadId = ThreadId.make("thread:mcp-next-parent");
@@ -1764,7 +1867,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const waiting = yield* service
-          .delegateTask(scope, { task: "Review the change.", mode: "wait" })
+          .delegateTask(scope, {
+            task: "Review the change.",
+            workspaceAccess: "read",
+            mode: "wait",
+          })
           .pipe(Effect.forkChild);
         yield* Deferred.await(subscribed);
         if (wake === "Node fetch's 300 s idle timeout") {
@@ -1886,7 +1993,12 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const budget = scenario.timeoutMs === undefined ? {} : { timeoutMs: scenario.timeoutMs };
         const waiting = yield* service
-          .delegateTask(scope, { task: "Review the change.", mode: "wait", ...budget })
+          .delegateTask(scope, {
+            task: "Review the change.",
+            workspaceAccess: "read",
+            mode: "wait",
+            ...budget,
+          })
           .pipe(
             Effect.tap(() => Deferred.succeed(returned, undefined)),
             Effect.forkChild,
@@ -2573,6 +2685,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           const delegation = service.delegateTask(scope, {
             task: "Review the change.",
+            workspaceAccess: "read",
             target: { providerInstanceId: museInstanceId, model },
             mode: "async",
             clientRequestId: availability,
@@ -3135,20 +3248,148 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             ],
           );
           const target = { providerInstanceId: alternate, model };
-          const delegated = yield* service.delegateTask(caller, { task: "Review", target });
+          const delegated = yield* service.delegateTask(caller, {
+            task: "Review",
+            workspaceAccess: "read",
+            target,
+          });
+          assert.equal(
+            delegated.accountReason,
+            "OpenCode 2 was named for this task. It has usage left.",
+          );
+          // The caller's own account is full. Until the person allows switching, nothing starts.
+          const refused = yield* service
+            .delegateTask(caller, { task: "Fix", workspaceAccess: "read" })
+            .pipe(Effect.flip);
+          assert.include(refused.message, '"Use OpenCode 2"');
+          // The chat gets one notice for a task, however often the agent asks for it, and another
+          // for another task.
+          yield* service
+            .delegateTask(caller, { task: "Fix", workspaceAccess: "read" })
+            .pipe(Effect.flip);
+          yield* service
+            .delegateTask(caller, {
+              task: "Test",
+              workspaceAccess: "read",
+              clientRequestId: "request-test",
+            })
+            .pipe(Effect.flip);
+          const notices = orchestrator
+            .getThreadProjection(parentThreadId)
+            .pipe(
+              Effect.map(({ turnItems }) =>
+                turnItems.flatMap((item) =>
+                  item.type === "system_notice" && item.accountOffer !== undefined ? [item] : [],
+                ),
+              ),
+            );
+          const offers = yield* notices;
+          assert.deepEqual(
+            offers.map(({ accountOffer }) => [accountOffer!.task, accountOffer!.others]),
+            [
+              ["Fix", [{ instanceId: alternate, name: "OpenCode 2" }]],
+              ["Test", [{ instanceId: alternate, name: "OpenCode 2" }]],
+            ],
+          );
+          assert.equal(offers[1]!.accountOffer!.requestId, "request-test");
+          // Linked computers read this text, so no account is named in it.
+          for (const offer of offers) assert.notInclude(offer.message, "OpenCode");
+          const settings = yield* ServerSettings.ServerSettingsService;
+          yield* settings.updateSettings({ switchTaskAccounts: true });
+          const moved = yield* service.delegateTask(caller, {
+            task: "Fix",
+            workspaceAccess: "read",
+          });
+          assert.equal(moved.providerInstanceId, alternate);
+          // The task started, so its choice is closed; the other one is still open.
+          assert.deepEqual(
+            (yield* notices).map(({ accountOffer }) => [accountOffer!.task, accountOffer!.started]),
+            [
+              ["Fix", true],
+              ["Test", undefined],
+            ],
+          );
+          assert.equal(moved.model, model);
+          assert.equal(
+            moved.accountReason,
+            "This chat's account, OpenCode 1, is full until 2026-09-13T02:00:00.000Z. OpenCode 2 has usage left.",
+          );
+          // A named account is kept even when it is full.
+          const kept = yield* service.delegateTask(caller, {
+            task: "Test",
+            workspaceAccess: "read",
+            target: { providerInstanceId: primary, model },
+          });
+          assert.equal(kept.providerInstanceId, primary);
           const created = yield* service.createThreads(caller, {
             threads: [{ prompt: "Inspect", target }],
           });
           yield* worker.drain();
           assert.deepEqual(
             accounts.map(({ turns }) => turns.length),
-            [1, 2, 0],
+            [2, 3, 0],
           );
           assert.sameMembers(
             accounts[1]!.turns.map(({ turn }) => turn.threadId),
-            [delegated.childThreadId, created.threads[0]!.threadId],
+            [delegated.childThreadId, moved.childThreadId, created.threads[0]!.threadId],
           );
         }).pipe(Effect.provide(layerTest));
+      }),
+  );
+
+  it.effect(
+    "starts nothing when no account has room or Ultracode is asked of another provider",
+    () =>
+      Effect.gen(function* () {
+        const codex = ProviderDriverKind.make("codex");
+        const full = {
+          checkedAt: "2026-09-13T00:00:00.000Z",
+          windows: [{ id: "weekly", kind: "weekly" as const, label: "Weekly", usedPercent: 100 }],
+        };
+        const account = (id: string, usageLimits?: ServerProvider["usageLimits"]) => ({
+          ...providerSnapshot({
+            instanceId: ProviderInstanceId.make(id),
+            driver: codex,
+            model: "gpt-5.4",
+          }),
+          usageLimits,
+        });
+        yield* Effect.gen(function* () {
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          const ask = yield* service.delegateTask(scope, { task: "Review" }).pipe(Effect.flip);
+          assert.equal(ask.code, "provider_unavailable");
+          assert.include(ask.message, "Nothing was started");
+          assert.include(ask.message, "codex-unknown) has unknown usage");
+          const ultracode = yield* service
+            .delegateTask(scope, {
+              task: "Review",
+              target: {
+                providerInstanceId: codexInstanceId,
+                options: [{ id: "effort", value: "ultracode" }],
+              },
+            })
+            .pipe(Effect.flip);
+          assert.equal(ultracode.code, "invalid_request");
+          assert.include(ultracode.message, "Ultracode runs only on Claude accounts");
+        }).pipe(
+          Effect.provide(
+            layerOrchestratorMcp({
+              providers: [account(codexInstanceId, full), account("codex-unknown")],
+              adapterInstanceIds: [codexInstanceId, ProviderInstanceId.make("codex-unknown")],
+              wrapThreads: (real) =>
+                ThreadManagementService.ThreadManagementService.of({
+                  ...real,
+                  hasReceipt: () => Effect.succeed(false),
+                  getThreadRecords: () =>
+                    Effect.succeed(
+                      parentProjection([], { instanceId: codexInstanceId, model: "gpt-5.4" }),
+                    ),
+                  isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+                  dispatch: () => Effect.die("nothing may be dispatched"),
+                }),
+            }),
+          ),
+        );
       }),
   );
 
@@ -3173,6 +3414,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const result = yield* service.delegateTask(scope, {
           task: "Summarize the diff.",
+          workspaceAccess: "read",
           target: { driverKind: ProviderDriverKind.make("codex") },
           mode: "async",
           sessionType: "implement",
@@ -3269,6 +3511,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const result = yield* service.delegateTask(scope, {
           task: "Summarize the diff.",
+          workspaceAccess: "read",
           target: { driverKind: ProviderDriverKind.make("codex") },
           mode: "async",
           clientRequestId: "delegate-driver-own-first-1",
@@ -3361,6 +3604,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const delegation = yield* Effect.forkChild(
             service.delegateTask(scope, {
               task: "Summarize the diff.",
+              workspaceAccess: "read",
               target: { driverKind: ProviderDriverKind.make("codex") },
               mode,
               clientRequestId: `delegate-caller-gone-${mode}`,
@@ -3662,6 +3906,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                     parentRunId: run.id,
                     parentNodeId: run.rootNodeId!,
                     task: input.task,
+                    ...(input.checks === undefined ? {} : { checks: input.checks }),
                     ...(input.title === undefined ? {} : { title: input.title }),
                     driver: ProviderDriverKind.make("remote"),
                     modelSelection: run.modelSelection,
@@ -3705,6 +3950,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const call = yield* service
             .delegateTask(scope, {
               task: "Review the change.",
+              workspaceAccess: "read",
+              checks: ["pnpm test"],
               title: "Review change\nIgnore this",
               ...(placement === "remote"
                 ? { target: { environmentId: remoteChild.environmentId } }
@@ -3713,13 +3960,20 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               clientRequestId: "delegate-wait-cancelled",
             })
             .pipe(Effect.forkChild);
-          yield* Deferred.await(waiting);
+          yield* Effect.raceFirst(
+            Deferred.await(waiting),
+            Fiber.join(call).pipe(
+              Effect.andThen(Effect.die("Delegation returned before waiting.")),
+            ),
+          );
           // A steered Claude parent cancels the tools/call, which interrupts this fiber.
           yield* Fiber.interrupt(call);
           const parent = yield* orchestrator.getThreadProjection(parentThreadId);
           const task = parent.subagents.find((subagent) => subagent.origin === "app_owned");
           assert.equal(task?.status, "running");
           assert.equal(task?.title, "Review change");
+          assert.deepEqual(task?.checks, ["pnpm test"]);
+          if (placement === "local") assert.include(task?.prompt, "\n    pnpm test");
           if (placement === "remote") assert.equal(task?.remoteChild?.title, "Review change");
           // Local and linked tasks both report the options they were launched with.
           assert.deepEqual((yield* service.taskStatus(scope, task!.id)).options, options);
@@ -3894,6 +4148,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             }
             const result = yield* service.delegateTask(scope, {
               task: "Summarize the diff.",
+              workspaceAccess: "read",
               target,
               mode: "async",
               clientRequestId: `delegate-select-${testCase.name}`,
@@ -4543,6 +4798,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           },
           {
             name: "old Ultracode effort level",
+            claude: true,
             target: { model: "ultracode-model", options: { effort: "ultracode" } },
             expected: {
               instanceId: codexInstanceId,
@@ -4686,6 +4942,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             assert.deepEqual(capabilities.inheritedOptions, inherited.options);
             yield* service.delegateTask(scope, {
               task: "Review the change.",
+              workspaceAccess: "read",
               target: yield* decodeTarget(testCase.target),
               mode: "async",
               clientRequestId: testCase.name,
@@ -4699,7 +4956,15 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             Effect.provide(
               layerOrchestratorMcp({
                 settings: "settings" in testCase ? testCase.settings : {},
-                providers,
+                // Ultracode is offered only by Claude accounts.
+                providers:
+                  "claude" in testCase
+                    ? providers.map((provider) =>
+                        provider.instanceId === codexInstanceId
+                          ? { ...provider, driver: ProviderDriverKind.make("claudeAgent") }
+                          : provider,
+                      )
+                    : providers,
                 adapterInstanceIds: [codexInstanceId, peerId, antigravityId],
                 wrapThreads: (real) =>
                   ThreadManagementService.ThreadManagementService.of({
@@ -4760,6 +5025,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const outcome = yield* service
             .delegateTask(scope, {
               task: "Review the change.",
+              workspaceAccess: "read",
               target: yield* decodeTarget({ options: mode }),
               mode: "async",
               clientRequestId: `mode-${runtimeMode}-${held === undefined ? "new" : "held"}`,
@@ -4861,7 +5127,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
   describe("taskPrompt", () => {
     // Providers run a prompt as a native slash command only when it starts with one.
     it("keeps a leading slash command first when the task has a role", () => {
-      const prompt = taskPrompt({ task: "/echo-probe alpha", role: "research" });
+      const prompt = taskPrompt({
+        task: "/echo-probe alpha",
+        role: "research",
+        checks: ["pnpm test"],
+      });
       assert.isTrue(prompt.startsWith("/echo-probe alpha"), JSON.stringify(prompt));
     });
   });

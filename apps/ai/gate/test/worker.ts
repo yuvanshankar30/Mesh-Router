@@ -20,6 +20,9 @@ export class Gate extends Production {
   renameConnects(email: string) {
     this.ctx.storage.sql.exec("UPDATE connects SET email = ?", email);
   }
+  async dropAlarm() {
+    await this.ctx.storage.deleteAlarm();
+  }
   async rearm() {
     await this.arm();
   }
@@ -38,11 +41,13 @@ export default {
     if (!url.pathname.startsWith("/__test/")) return handler.fetch(request, env);
     const stub = env.GATE.get(env.GATE.idFromName("gate")) as unknown as Gate;
     const value = url.searchParams.get("value") ?? "";
+    if (url.pathname === "/__test/monitor") await stub.monitorComputers(Number(value));
     if (url.pathname === "/__test/reset") await stub.reset();
     if (url.pathname === "/__test/age") await stub.age(Number(value));
     if (url.pathname === "/__test/age-codes") await stub.ageCodes(Number(value));
     if (url.pathname === "/__test/age-connects") await stub.ageConnects(Number(value));
     if (url.pathname === "/__test/rename-connects") await stub.renameConnects(value);
+    if (url.pathname === "/__test/drop-alarm") await stub.dropAlarm();
     if (url.pathname === "/__test/rearm") await stub.rearm();
     if (url.pathname === "/__test/rename") await stub.rename(value);
     return new Response("ok");

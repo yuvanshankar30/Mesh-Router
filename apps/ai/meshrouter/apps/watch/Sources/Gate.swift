@@ -55,6 +55,8 @@ struct Computer: Codable, Equatable, Identifiable {
         var title: String
     }
     var id: String
+    /// What the gate's settings call the computer. An older gate sends none.
+    var label: String? = nil
     var online: Bool
     /// "token" when the computer answers but refuses the gate's key, "slow" when it did not answer in time.
     var problem: String?
@@ -64,7 +66,7 @@ struct Computer: Codable, Equatable, Identifiable {
     var isSlow: Bool { problem == "slow" }
     /// Whether a new chat can be tried there. A slow computer often answers the next time.
     var canStart: Bool { online || (isSlow && !projects.isEmpty) }
-    var name: String { id == "pc" ? "PC" : id == "mac" ? "MacBook" : id }
+    var name: String { label ?? (id == "pc" ? "PC" : id == "mac" ? "MacBook" : id) }
 }
 
 enum ChatState: String, Codable {

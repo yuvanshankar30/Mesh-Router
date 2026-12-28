@@ -11,6 +11,13 @@ case "$mode" in
   *) echo "usage: ./build.sh [debug]" >&2; exit 2 ;;
 esac
 
+setting() { node ../../../gate/scripts/settings.mjs get "$1"; }
+gate= bundle=
+if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f ../../../settings.json ]; then
+  gate=$(setting origin)
+  bundle=$(setting appBundleId 2>/dev/null) || bundle=
+fi
+
 app=build/MeshRouter.app
 rm -rf "$app" build/AppIcon.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/AppIcon.iconset
@@ -50,6 +57,8 @@ cat > "$plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+if [ -n "$bundle" ]; then plutil -replace CFBundleIdentifier -string "$bundle.mac" "$plist"; fi
+if [ -n "$gate" ]; then plutil -replace MeshRouterGateURL -string "$gate" "$plist"; fi
 # A running copy sees by the build number that this one is new (Sources/Updater.swift).
 plutil -replace CFBundleVersion -string "$(date -u +%Y%m%d.%H%M%S)" "$plist"
 plutil -insert MeshRouterCommit -string "$(git rev-parse --short HEAD 2>/dev/null || echo 'no commit')" "$plist"

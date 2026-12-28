@@ -186,7 +186,7 @@ final class Model {
     /// The voice prompt was left: its sound goes, and a sign-out that waited for it happens.
     func promptClosed() {
         promptOpen = false
-        dictation?.discard()
+        dictation?.promptClosed()
         if signOutHeld { forget() }
     }
 

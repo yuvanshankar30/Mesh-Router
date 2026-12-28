@@ -1,8 +1,4 @@
-export const COMPUTERS = ["pc", "mac"] as const;
-export type ComputerId = (typeof COMPUTERS)[number];
-
-/** The only accounts that may sign in. Exact match after lowercasing. */
-export const ALLOWED_EMAILS: readonly string[] = ["owner@kite.example", "owner.two@example.net"];
+import { type Checked, checkSettings, type Settings } from "./settings.ts";
 
 export const LIMITS = {
   sessionMs: 24 * 60 * 60 * 1000,
@@ -52,14 +48,36 @@ export const LIMITS = {
 export interface Env {
   ASSETS: Fetcher;
   GATE: DurableObjectNamespace;
-  FIREBASE_API_KEY?: string;
-  FIREBASE_AUTH_DOMAIN?: string;
-  FIREBASE_APP_ID?: string;
-  COMPUTER_PC?: Fetcher;
-  COMPUTER_MAC?: Fetcher;
-  T3_TOKEN_PC?: string;
-  T3_TOKEN_MAC?: string;
-  GROQ_API_KEY?: string;
+  /** apps/ai/settings.json. Unchecked: read it with `settingsOf`. */
+  GATE_SETTINGS?: unknown;
+  [voice: `GROQ_API_KEY${string}`]: string | undefined;
+  [webhook: `MONITOR_WEBHOOK${string}`]: string | undefined;
+  /** One pair per computer, named by `bindingName`. Without either the computer is offline. */
+  [service: `COMPUTER_${string}`]: Fetcher | undefined;
+  [token: `T3_TOKEN_${string}`]: string | undefined;
+}
+
+let last: { raw: unknown; checked: Checked } | undefined;
+
+/** The settings, or null when any is missing or wrong. Nobody may be let in without them. */
+export function settingsOf(env: Env): Settings | null {
+  const raw = env.GATE_SETTINGS;
+  if (!last || last.raw !== raw) {
+    last = { raw, checked: checkSettings(parsed(raw)) };
+    if ("problems" in last.checked)
+      console.error("gate_settings", last.checked.problems.join("; "));
+  }
+  return "settings" in last.checked ? last.checked.settings : null;
+}
+
+/** wrangler sends an object. A `.dev.vars` file can only hold text. */
+function parsed(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 export type ComputerFetch = (path: string, init: RequestInit) => Promise<Response>;
@@ -67,14 +85,13 @@ export type ComputerFetch = (path: string, init: RequestInit) => Promise<Respons
 /** What differs between production (index.ts) and local use. */
 export interface GateConfig<E extends Env = Env> {
   /** The one origin this request may belong to, or null for a host that is not ours. */
-  origin(url: URL): string | null;
+  origin(url: URL, settings: Settings): string | null;
   /** Whether a plain http request may be sent to the same address over https. */
   upgradeHttp?: boolean;
   cookie: { name: string; secure: boolean };
-  projectId: string;
   /** The verified, allowed email of an ID token, or null for every refusal. */
-  verify(idToken: string): Promise<string | null>;
-  computer(env: E, id: ComputerId): ComputerFetch | null;
+  verify(idToken: string, settings: Settings): Promise<string | null>;
+  computer(env: E, id: string): ComputerFetch | null;
   /** More sign-in page settings and connect-src sources. */
   extra?(env: E): { page: Record<string, string>; connect: string };
 }
