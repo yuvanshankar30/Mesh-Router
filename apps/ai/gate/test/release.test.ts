@@ -81,7 +81,7 @@ exec "${process.execPath}" "${path.join(bin, "stand-in.mjs")}" "$@"
     if (args[2] === "vpc") {
       const prefix = args.includes("live-service") || process.env.SHARED_TUNNEL ? "a" : "b";
       if (!process.env.MISSING_TUNNEL) console.log("   Tunnel ID: " + prefix.repeat(8) + "-0000-0000-0000-000000000000");
-    } else if (args[2] === "deploy") {
+    } else if (args[2] === "deploy" && args.join(" ").endsWith("--durable-objects-code-update-mode immediate")) {
       const text = readFileSync(args[4], "utf8").replace(/^\\/\\/[^\\n]*\\n/, "");
       writeFileSync(process.env.RECORD, text);
     } else process.exit(1);

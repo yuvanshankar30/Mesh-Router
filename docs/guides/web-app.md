@@ -120,7 +120,8 @@ Each computer connects to Cloudflare over a private tunnel. No public port is op
 
    It checks your settings, builds the web app and the sign-in page, runs the gate's tests and then
    deploys. It stops before the deploy when any of them fails. Write down the version id Cloudflare
-   prints. You need it if you ever want to roll back.
+   prints. You need it if you ever want to roll back:
+   see [the gate README](../../apps/ai/gate/README.md#separate-test-site-and-rollback).
 3. Open your site in a browser (for example `https://meshrouter.example.com`).
    Click **Sign in with Google** and sign in with an email from `allowedEmails`.
    You should see MeshRouter open and show your connected computers as online.

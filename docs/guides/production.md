@@ -208,8 +208,11 @@ bad, undo only the site.
 From `apps/ai/gate`, with the version id from [step 2](#2-back-up):
 
 ```bash
-pnpm exec wrangler rollback VERSION_ID --name WORKER --message "Undo 1.0.0"
+pnpm exec wrangler rollback VERSION_ID --name WORKER --message "Undo 1.0.0" --durable-objects-code-update-mode immediate
 ```
+
+Use that last option for every deploy and every undo. Without it, Cloudflare keeps the `Gate` Durable Object on
+the code it was running for up to 5 minutes, so the site is half old and half new.
 
 Run it in a terminal, because it asks before it changes anything. Then do [step 4](#4-test) again.
 
@@ -264,7 +267,7 @@ Worker's name before each command: it must be the test one.
 4. Start a timer and go back. If [#12] has its own command for this, use that one:
 
    ```bash
-   pnpm exec wrangler rollback VERSION_ID --name TEST_WORKER --message "Undo practice"
+   pnpm exec wrangler rollback VERSION_ID --name TEST_WORKER --message "Undo practice" --durable-objects-code-update-mode immediate
    ```
 
 5. Reload the private window until the old heading is back, and stop the timer.

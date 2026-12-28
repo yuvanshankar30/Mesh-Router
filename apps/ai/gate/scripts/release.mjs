@@ -147,7 +147,9 @@ function deploy(dir, environment, settingsFile, settings, rollback = false) {
       true,
     );
   }
-  pnpm(["exec", "wrangler", "deploy", "-c", configFile], dir, env);
+  // Without the option the Gate Durable Object can run its old code for up to 5 more minutes.
+  const atOnce = ["--durable-objects-code-update-mode", "immediate"];
+  pnpm(["exec", "wrangler", "deploy", "-c", configFile, ...atOnce], dir, env);
 }
 
 try {

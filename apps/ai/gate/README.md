@@ -158,7 +158,8 @@ In Cloudflare, create a distinct private VPC service for each computer's chosen 
 Use its service ID in the settings. Enable Google sign-in in the configured Firebase project,
 authorize the site's domain and the auth domain's `/__/auth/handler` redirect URI.
 From `apps/ai/gate`, run `pnpm release`. This generates the configuration, builds the web
-app and sign-in assets, typechecks, tests, then deploys. Provision the computer and optional
+app and sign-in assets, typechecks, tests, then deploys. The new code works at once, in the
+`Gate` Durable Object too (`--durable-objects-code-update-mode immediate`). Provision the computer and optional
 voice secrets on that Worker. A new computer without a token is offline.
 The Firestore rules for the saved chat list live outside this repo. Update them to permit the
 configured computer IDs and only the intended verified emails.
@@ -193,7 +194,7 @@ The test commands refuse shared domain/auth domain, Worker name, Firebase projec
 secret names, VPC service IDs and Apple bundle IDs. They require a complete live settings file.
 
 For an emergency live rollback, including the first release with checked settings, run
-`pnpm exec wrangler rollback <id> -c wrangler.jsonc` after confirming the Worker name and version ID.
+`pnpm exec wrangler rollback <id> -c wrangler.jsonc --durable-objects-code-update-mode immediate` after confirming the Worker name and version ID.
 Cloudflare can restore an older allowlist, including emails you have since removed. Check the
 old allowlist before restoring. Use a forward fix if you cannot safely restore the version.
 
