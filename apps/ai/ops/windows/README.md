@@ -24,6 +24,10 @@ The tasks start with the PC, run hidden as the existing user with limited rights
 
 ## Install
 
+These steps are only for a PC that has no MeshRouter yet. Over an installed one they replace the app
+without backing up the chats, so use [`meshrouter.ps1 install`](../README.md#install-and-update) there,
+which makes the backup first and stops if it fails.
+
 Do this once, in an administrator PowerShell. You need Git and a clone of this repo. The commands use
 `C:\src\Mesh-Router` for the clone.
 
@@ -35,7 +39,8 @@ Do this once, in an administrator PowerShell. You need Git and a clone of this r
 2. Copy the source and build it:
 
    ```powershell
-   robocopy C:\src\Mesh-Router\apps\ai\meshrouter C:\meshrouter\app\src /MIR /XD node_modules dist
+   if (Test-Path C:\meshrouter\t3) { throw 'MeshRouter is installed here. Use meshrouter.ps1 install.' }
+   robocopy "C:\src\Mesh-Router\apps\ai\meshrouter" "C:\meshrouter\app\src" /MIR /XD node_modules dist
    $env:PATH = "C:\meshrouter\node;$env:PATH"
    node C:\meshrouter\node\node_modules\npm\bin\npm-cli.js install -g pnpm@12.26.0
    cd C:\meshrouter\app\src
@@ -57,6 +62,7 @@ Do this once, in an administrator PowerShell. You need Git and a clone of this r
 
 ## Update
 
+<<<<<<< 4af0ab59
 MeshRouter has no published releases, so it never updates itself. Running agents stop during an update.
 
 1. In an administrator PowerShell, get the new source: `git pull` in the clone.
@@ -73,6 +79,11 @@ MeshRouter has no published releases, so it never updates itself. Running agents
 4. Repeat step 4 of Install. `install-service.ps1` enables the task again and starts it.
 
 If the gate serves the app, deploy it from the same source too: see [`../../gate/README.md`](../../gate/README.md#deploy).
+=======
+Use `meshrouter.ps1 update`: see [`../README.md`](../README.md#install-and-update). Running agents stop
+during an update. If the gate serves the app, deploy it from the same source too: see
+[`../../gate/README.md`](../../gate/README.md#deploy).
+>>>>>>> w/p-56
 
 ## AI accounts and skills
 

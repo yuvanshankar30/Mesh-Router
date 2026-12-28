@@ -43,6 +43,7 @@ MeshRouter is an open-source control plane for coding agents. It gives the codin
 ### Getting started
 
 - [Install MeshRouter](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
+- [Back up and restore your chats](./backup-and-restore.md) — `t3 backup` and `t3 restore`, and what is left out.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 - [Threads from older MeshRouter versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.

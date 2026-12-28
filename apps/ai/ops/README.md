@@ -24,13 +24,21 @@ Keep that folder: the other commands are the same line with another word in plac
 | Word | What it does |
 |---|---|
 | `install` | Builds, installs and starts MeshRouter. Safe to run again |
-| `update` | Gets the newest version and installs it |
+| `update` | Gets the newest version of `main` and installs it. The copy must be on `main`, with no changes of its own |
 | `undo` | Goes back to the version before. Run it again to go forward |
 | `status` | Shows the version, the server, the tunnel and how long the gate token works |
 | `renew` | Gives the gate a new token for this computer |
 | `uninstall` | Removes the program. Installing again picks up the same chats |
 
 - None of these deletes a chat or a project.
+- Before the version changes, the chats are [backed up](../meshrouter/docs/user/backup-and-restore.md),
+  into `backups` in the server's data folder. If that fails, nothing is changed.
+- If a new version does not start, the one before is put back. If a command stops halfway, run it
+  again: it first finishes going back, and says so. If the version before can't start either, it
+  prints how to restore the backup from before the change.
+- A MeshRouter service that these scripts did not set up is left alone: the command stops and names it.
+  To stop it and use this install instead, add `--replace` (Windows: `-Replace`).
+  On a Mac this includes a service set up by an earlier copy of these scripts, which has no marker.
 - `install`, `update` and `undo` restart the server, so agents that are working then stop.
 - An older version can't open chats that a newer one has upgraded. Then `undo` puts the newer version
   back and says so.
@@ -49,8 +57,18 @@ site can't reach the computer until you run `renew`; its chats are safe. In the 
 warns, and a message opens on the computer's own screen every day at 10:00.
 
 `renew` makes a new one and saves it as a secret of the gate's Worker without showing it. Run it after the
-first install too. It needs two things on that computer: your Worker's own name in
-`apps/ai/gate/wrangler.jsonc`, and a Cloudflare sign-in (run `npx wrangler login` in `apps/ai/gate` once).
+first install too. It needs two things on that computer: your Worker's own values in
+`apps/ai/gate/wrangler.jsonc` (it stops on the example ones), and a Cloudflare sign-in (run
+`npx wrangler login` in `apps/ai/gate` once). The computer's name at the gate is `mac` or `pc`; for
+another, use `renew NAME` (Windows: `renew -Computer NAME`).
+
+The old token is ended only after the gate has connected with the new one, so open the computer on the
+site while `renew` waits. If you do it later, the next `status` or daily check ends the old one. Only
+older tokens made for the same computer name and gate are ended. If `renew` can't tell whether the gate
+took the new token, it ends none.
+Known limit: two Cloudflare accounts with a Worker of the same name are not told apart.
+
+`./checks.sh install` tests the Mac script with stand-in tools.
 
 ## Mac (`mac/`)
 
@@ -121,20 +139,23 @@ What is installed there, the scripts and the Claude sign-in: [`windows/README.md
 
 `-RemoveData` keeps `C:\meshrouter\t3\worktrees`, where T3 Code puts the worktrees it creates.
 
-The gate's bearer token for each computer is issued with T3's CLI (`renew` does it) and stored only as a
-Worker secret: see [`../gate/README.md`](../gate/README.md#secrets) and
+<<<<<<< 4af0ab59
+The gate's bearer token for each computer is issued with T3's CLI and stored only as a Worker
+secret: see [`../gate/README.md`](../gate/README.md#secrets) and
 [`docs/guides/web-app.md`](../../../docs/guides/web-app.md). Removing a task or a tunnel does not
+=======
+The gate's bearer token for each computer is issued with T3's CLI (`renew` does it) and stored only as a
+Worker secret: see [`../gate/README.md`](../gate/README.md#secrets). Removing a task or a tunnel does not
+>>>>>>> w/p-56
 revoke that token.
 
 ## Update
 
 MeshRouter has no published releases, so a server never updates itself and `t3 update` refuses.
-Rebuild it from this repo on each computer. Running agents stop during an update.
 
-- Mac: `git pull`, then in `apps/ai/meshrouter` run `pnpm install --frozen-lockfile` and `pnpm build`,
-  then the two commands under [Mac](#mac-mac) again with a new, empty `DIR`.
-- Windows PC: [`windows/README.md`](windows/README.md#update).
-- Any other computer: `git pull`, the same install and build, then start the server again.
+- Mac and Windows PC: the `update` command under [Install and update](#install-and-update).
+- Any other computer: `git pull`, then in `apps/ai/meshrouter` run `pnpm install --frozen-lockfile`
+  and `pnpm build`, and start the server again.
 
 If the gate serves the app, deploy it from the same source: see [`../gate/README.md`](../gate/README.md#deploy).
 

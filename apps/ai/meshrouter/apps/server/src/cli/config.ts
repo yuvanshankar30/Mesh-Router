@@ -516,7 +516,12 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
 export const resolveCliAuthConfig = (
   flags: CliAuthLocationFlags,
   cliLogLevel: Option.Option<LogLevel.LogLevel>,
-  options?: { readonly quietLogs?: boolean; readonly prepareDirectories?: boolean },
+  options?: {
+    readonly quietLogs?: boolean;
+    readonly prepareDirectories?: boolean;
+    /** For commands that never listen, so must not probe for a free port. */
+    readonly skipPortProbe?: boolean;
+  },
 ) => {
   const resolved = resolveServerConfig(
     {
@@ -535,7 +540,9 @@ export const resolveCliAuthConfig = (
       lan: Option.none(),
     },
     cliLogLevel,
-    options,
+    options?.skipPortProbe === true
+      ? { ...options, selectAutomaticPort: (preferred: number) => Effect.succeed(preferred) }
+      : options,
   );
   // Logs go to stdout, where --json and --token-only print, and resolving can
   // log, for example when it sweeps abandoned attachment uploads.

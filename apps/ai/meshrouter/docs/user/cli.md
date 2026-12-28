@@ -47,6 +47,8 @@ MeshRouter runs from source and installs no `t3` command. Where this page shows 
 
 | Command            | Description                                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `t3 backup`        | Back up this computer's chats (`--out`, `--keep`). See [Back up and restore](./backup-and-restore.md).     |
+| `t3 restore`       | Check a backup and restore it into a new or empty folder (`<backup> --into <folder>`).                     |
 | `t3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
 | `t3 browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
 | `t3 browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |

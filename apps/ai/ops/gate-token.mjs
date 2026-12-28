@@ -2,8 +2,10 @@
 // computer as offline. mac/meshrouter.sh and windows/meshrouter.ps1 run this. Prints no token.
 //   node gate-token.mjs check  SERVER T3HOME        says how long the token still works
 //   node gate-token.mjs remind SERVER T3HOME        opens a message in its last week (runs daily)
-//   node gate-token.mjs renew  SERVER T3HOME mac    gives the gate a new token (or: pc)
-// SERVER is the installed dist/bin.mjs.
+//   node gate-token.mjs renew  SERVER T3HOME ID     gives the gate a new token
+// SERVER is the installed dist/bin.mjs. ID is the computer's name at the gate, such as mac or pc.
+// An older token is ended only after the gate has connected with a newer one. renew waits for
+// that, and check and remind finish the job if it happens later.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,11 +14,13 @@ const LABEL = "gate";
 const LIFETIME_DAYS = 90;
 const WARN_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
-const SECRETS = { mac: "T3_TOKEN_MAC", pc: "T3_TOKEN_PC" };
+// Becomes part of a secret's name, so nothing but lower-case letters, digits and dashes.
+const COMPUTER_ID = /^[a-z][a-z0-9-]{0,30}$/;
+const WAIT_SECONDS = Number(process.env.MESHROUTER_GATE_WAIT_SECONDS ?? 120);
 
 const [action, server, home, computer] = process.argv.slice(2);
 if (!["check", "remind", "renew"].includes(action) || !home) {
-  console.error("usage: gate-token.mjs check|remind|renew SERVER T3HOME [mac|pc]");
+  console.error("usage: gate-token.mjs check|remind|renew SERVER T3HOME [ID]");
   process.exit(2);
 }
 // A token that has run out is no longer listed, so its end is kept here (a date, not a secret).
@@ -31,11 +35,33 @@ function session(...args) {
   });
 }
 
+const gateSessions = () =>
+  JSON.parse(session("list", "--json")).filter(
+    ({ client }) => client.label === LABEL || client.label?.startsWith(`${LABEL}:`),
+  );
+
+/**
+ * Ends the tokens issued before the newest one the gate has connected with, among tokens for the
+ * same computer name and gate, which the label holds. A plain "gate" label says neither.
+ */
+function endOlderTokens() {
+  const sessions = gateSessions().filter(({ client }) => client.label !== LABEL);
+  for (const label of new Set(sessions.map(({ client }) => client.label))) {
+    const same = sessions.filter(({ client }) => client.label === label);
+    const used = same
+      .filter(({ lastConnectedAt }) => lastConnectedAt)
+      .map(({ issuedAt }) => Date.parse(issuedAt));
+    if (used.length === 0) continue;
+    const newest = Math.max(...used);
+    for (const { sessionId, issuedAt } of same) {
+      if (Date.parse(issuedAt) < newest) session("revoke", sessionId);
+    }
+  }
+}
+
 /** When the newest gate token ends, in ms, or null if none is known here. */
 function tokenEnd() {
-  const ends = JSON.parse(session("list", "--json"))
-    .filter(({ client }) => client.label === LABEL)
-    .map(({ expiresAt }) => Date.parse(expiresAt));
+  const ends = gateSessions().map(({ expiresAt }) => Date.parse(expiresAt));
   if (ends.length > 0) {
     const end = Math.max(...ends);
     writeFileSync(endFile, `${new Date(end).toISOString()}\n`);
@@ -80,12 +106,39 @@ function wrangler(gate, args, input) {
   return spawnSync(program, [...first, ...args], { cwd: gate, encoding: "utf8", input });
 }
 
-function renew() {
-  const secret = SECRETS[computer];
-  if (!secret) throw new Error(`Unknown computer: ${computer}`);
+const gateConfig = (gate) =>
+  readFileSync(path.join(gate, "wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+
+/** The public repo ships placeholders, and a token saved with those would reach no gate. */
+const hasExampleValues = (gate) => /YOUR_|\bexample\.com\b/.test(gateConfig(gate));
+
+/** The Worker's name, which is the first "name" in its settings. */
+const gateName = (gate) => /"name"\s*:\s*"([^"]+)"/.exec(gateConfig(gate))?.[1] ?? "unnamed";
+
+/** True once the gate has connected with this session, which shows it holds the new token. */
+async function gateUses(sessionId) {
+  const end = Date.now() + WAIT_SECONDS * 1000;
+  for (;;) {
+    if (gateSessions().some((item) => item.sessionId === sessionId && item.lastConnectedAt)) {
+      return true;
+    }
+    if (Date.now() >= end) return false;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+}
+
+async function renew() {
+  if (!COMPUTER_ID.test(computer ?? "")) {
+    throw new Error("Give the computer's name at the gate: lower-case letters, digits and dashes.");
+  }
+  const secret = `T3_TOKEN_${computer.toUpperCase().replaceAll("-", "_")}`;
   const gate = path.join(import.meta.dirname, "..", "gate");
-  // Ctrl-C stops wrangler; this script goes on, so that it can take the unused token back.
-  process.on("SIGINT", () => {});
+  if (hasExampleValues(gate)) {
+    throw new Error(
+      "apps/ai/gate/wrangler.jsonc still holds example values (YOUR_..., example.com), so nothing " +
+        "was changed. Put your own Worker's values in it, then run renew again.",
+    );
+  }
   // Asked for a Worker that does not exist, "secret put" makes an empty one and reports success.
   const found = wrangler(gate, ["secret", "list"]);
   if (found.status !== 0) {
@@ -96,8 +149,9 @@ function renew() {
     );
     process.exit(1);
   }
+  const label = `${LABEL}:${computer}@${gateName(gate)}`;
   const issued = JSON.parse(
-    session("issue", "--label", LABEL, "--ttl", `${LIFETIME_DAYS}d`, "--json"),
+    session("issue", "--label", label, "--ttl", `${LIFETIME_DAYS}d`, "--json"),
   );
   console.log(`Saving the new token as the gate's secret ${secret}...`);
   // Through stdin, so the token is never in a process list.
@@ -105,27 +159,40 @@ function renew() {
   if (saved.status !== 0) {
     const reason = `${saved.stdout ?? ""}${saved.stderr ?? ""}${saved.error?.message ?? ""}`;
     console.error(reason.replaceAll(issued.token, "[hidden]").trim());
-    session("revoke", issued.sessionId);
+    // The answer can be lost after the secret was saved, so ending this token could cut the gate off.
     console.error(
-      "\nThe gate did not take the new token, so it was cancelled. The old one is unchanged.\n" +
-        "If Cloudflare asks you to sign in, run `npx wrangler login` and then renew again.",
+      "\nCould not tell whether the gate took the new token, so no token was ended.\n" +
+        "If Cloudflare asks you to sign in, run `npx wrangler login`. Then run renew again.",
     );
     process.exit(1);
   }
   writeFileSync(endFile, `${issued.expiresAt}\n`);
-  console.log(`Done. The new token works until ${day(issued.expiresAt)}. The old one ends by itself.`);
+  console.log(`Saved. The new token works until ${day(issued.expiresAt)}.`);
+  console.log("Open this computer on the site now, so the gate connects with the new token...");
+  if (await gateUses(issued.sessionId)) {
+    endOlderTokens();
+    console.log("Done. The gate uses the new token, and the older ones were ended.");
+  } else {
+    console.log(
+      "The gate has not connected yet, so the older token was kept. The next status, or the daily\n" +
+        "check, ends it once the gate has used the new one.",
+    );
+  }
 }
 
 try {
-  if (action === "check") {
-    console.log(`gate token: ${describe(tokenEnd())}`);
-  } else if (action === "remind") {
-    const end = tokenEnd();
-    if (end !== null && end - Date.now() < WARN_DAYS * DAY) {
-      showMessage(`This computer's token for the MeshRouter site: ${describe(end)}.`);
-    }
+  if (action === "renew") {
+    await renew();
   } else {
-    renew();
+    endOlderTokens();
+    if (action === "check") {
+      console.log(`gate token: ${describe(tokenEnd())}`);
+    } else {
+      const end = tokenEnd();
+      if (end !== null && end - Date.now() < WARN_DAYS * DAY) {
+        showMessage(`This computer's token for the MeshRouter site: ${describe(end)}.`);
+      }
+    }
   }
 } catch (error) {
   // Only the message: the error object also holds the output of the command that failed.
