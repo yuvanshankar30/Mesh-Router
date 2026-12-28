@@ -2015,19 +2015,34 @@ function uniqueSessions(
   return Array.from(new Map(sessions.map((session) => [session.id, session])).values());
 }
 
+/**
+ * Whether a native thread can carry on under this account. An API account can move to another
+ * program (Claude Code, Codex or Pi), and then the old program's conversation is another provider's.
+ */
+function continuesOn(
+  providerThread: Pick<OrchestrationV2ProviderThread, "providerInstanceId" | "driver">,
+  providerInstanceId: ModelSelection["instanceId"],
+  driver: OrchestrationV2ProviderThread["driver"],
+): boolean {
+  return (
+    providerThread.providerInstanceId === providerInstanceId && providerThread.driver === driver
+  );
+}
+
 function rootProviderThreadsForProvider(
   projection: Pick<
     OrchestrationV2ThreadProjection,
     "providerThreads" | "thread" | "runs" | "turnItems"
   >,
   providerInstanceId: ModelSelection["instanceId"],
+  driver: OrchestrationV2ProviderThread["driver"],
   retiredByCompaction: ReadonlySet<ProviderThreadId>,
 ): ReadonlyArray<OrchestrationV2ProviderThread> {
   const boundary = contextBoundaryOrdinal(projection);
   return projection.providerThreads
     .filter(
       (providerThread) =>
-        providerThread.providerInstanceId === providerInstanceId &&
+        continuesOn(providerThread, providerInstanceId, driver) &&
         providerThread.appThreadId === projection.thread.id &&
         providerThread.ownerNodeId === null &&
         !providerThreadPredatesBoundary(providerThread, boundary) &&
@@ -2238,6 +2253,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             cause,
           }),
       ),
+    );
+
+  /** The program an instance runs now; undefined when the instance is gone. */
+  const instanceDriver = (instanceId: ProviderInstanceId) =>
+    providerAdapters.get(instanceId).pipe(
+      Effect.map((adapter) => adapter.driver),
+      Effect.orElseSucceed(() => undefined),
     );
 
   const providerSessionIdFor = (input: {
@@ -3452,7 +3474,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const followsLatestContext =
         !freshContext &&
         (followsCurrent ||
-          storedProviderThread.providerInstanceId !== queuedRun.providerInstanceId ||
+          !continuesOn(storedProviderThread, queuedRun.providerInstanceId, targetAdapter.driver) ||
           providerThreadPredatesBoundary(storedProviderThread, contextBoundary) ||
           retiredByCompaction.has(storedProviderThread.id) ||
           // A scheduled run took the row this message was bound to, and the conversation is elsewhere.
@@ -3462,17 +3484,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             startedByScheduledFreshRun(projection, storedProviderThread) &&
             !startedByScheduledFreshRun(projection, activeProviderThread)));
       const targetProviderThread = followsLatestContext
-        ? activeProviderThread?.providerInstanceId === queuedRun.providerInstanceId &&
+        ? activeProviderThread !== undefined &&
+          continuesOn(activeProviderThread, queuedRun.providerInstanceId, targetAdapter.driver) &&
           !providerThreadPredatesBoundary(activeProviderThread, contextBoundary)
           ? activeProviderThread
           : rootProviderThreadsForProvider(
               projection,
               queuedRun.providerInstanceId,
+              targetAdapter.driver,
               retiredByCompaction,
             )[0]
         : freshContext &&
             // The reserved row belongs to the instance the run queued on, which may have changed.
-            (storedProviderThread.providerInstanceId !== queuedRun.providerInstanceId ||
+            (!continuesOn(
+              storedProviderThread,
+              queuedRun.providerInstanceId,
+              targetAdapter.driver,
+            ) ||
               storedProviderThread.firstRunOrdinal !== null ||
               storedProviderThread.nativeThreadRef !== null)
           ? undefined
@@ -3538,7 +3566,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
       const activeProviderDiffers =
         activeProviderThread !== undefined &&
-        activeProviderThread.providerInstanceId !== queuedRun.providerInstanceId;
+        !continuesOn(activeProviderThread, queuedRun.providerInstanceId, targetAdapter.driver);
       // The picker may already have moved ahead of the native conversation.
       const switchFromActiveProvider = followsCurrent && activeProviderDiffers;
       // Another provider is handed what ran since it last saw the thread, so a provider switch
@@ -8506,6 +8534,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const existingTargetProviderThread = rootProviderThreadsForProvider(
         input.projection,
         input.modelSelection.instanceId,
+        targetAdapter.driver,
         yield* readProviderThreadsRetiredByCompaction(input.projection),
       ).find((candidate) => candidate.id !== providerThread.id);
       const targetProviderSessionId =
@@ -9034,6 +9063,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.modelSelection === undefined ? queueTailModelSelection(projection) : destination;
     // A provider switch or a steer changing models can create a new native thread.
     // Its handoff reaches back to the last delivery on that thread.
+    const destinationDriver = yield* instanceDriver(destination.instanceId);
     if (
       command.idleCompaction === undefined &&
       (projection.contextTransfers.some(
@@ -9051,7 +9081,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           (provider) =>
             provider !== undefined &&
             (provider.providerInstanceId !== destination.instanceId ||
-              provider.providerInstanceId !== queuedDestination.instanceId),
+              provider.providerInstanceId !== queuedDestination.instanceId ||
+              (destinationDriver !== undefined && provider.driver !== destinationDriver)),
         ) ||
         (command.notification === undefined &&
           command.delegatedCompletion === undefined &&
@@ -10087,18 +10118,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const now = yield* DateTime.now;
       const ordinal = nextRunOrdinal(projection);
       const runId = idAllocator.derive.run({ threadId: command.threadId, ordinal });
+      const queuedAdapter = yield* providerAdapters
+        .get(modelSelection.instanceId)
+        .pipe(mapDispatchError(command));
       const targetProviderThread = freshContext
         ? undefined
-        : modelSelection.instanceId === queueProviderThread.providerInstanceId
+        : continuesOn(queueProviderThread, modelSelection.instanceId, queuedAdapter.driver)
           ? queueProviderThread
           : rootProviderThreadsForProvider(
               projection,
               modelSelection.instanceId,
+              queuedAdapter.driver,
               yield* readProviderThreadsRetiredByCompaction(projection),
             )[0];
-      const queuedAdapter = yield* providerAdapters
-        .get(modelSelection.instanceId)
-        .pipe(mapDispatchError(command));
       const selectedProviderSession =
         targetProviderThread?.providerSessionId === null ||
         targetProviderThread?.providerSessionId === undefined
@@ -10552,9 +10584,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection.thread.historyOrigin === "v1_import" && contextBoundary === 0
         ? yield* readHandoffItems(command.threadId, [null])
         : [];
+    const selectedDriver = yield* instanceDriver(modelSelection.instanceId);
     const isProviderSwitch =
       activeProviderThread !== undefined &&
-      activeProviderThread.providerInstanceId !== modelSelection.instanceId;
+      (activeProviderThread.providerInstanceId !== modelSelection.instanceId ||
+        (selectedDriver !== undefined && activeProviderThread.driver !== selectedDriver));
     // Account overlays share native history. Selection commands may already
     // have updated the app thread, so classify against the native thread's owner.
     const providerSwitchPlan = isProviderSwitch
@@ -11072,6 +11106,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? rootProviderThreadsForProvider(
             projection,
             modelSelection.instanceId,
+            adapter.driver,
             yield* readProviderThreadsRetiredByCompaction(projection),
           )[0]
         : activeProviderThread;
@@ -11131,7 +11166,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       sourceProjection?.providerSessions.find(
         (session) =>
           session.id === sourceProviderThread?.providerSessionId &&
-          session.providerInstanceId === modelSelection.instanceId,
+          session.providerInstanceId === modelSelection.instanceId &&
+          session.driver === adapter.driver,
       )?.capabilities ?? capabilities;
     // Without truncation, rolling back a later run swaps in an empty native session.
     const sourceSessionLostForkHistory =
@@ -11147,7 +11183,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               providerInstanceId: modelSelection.instanceId,
               capabilities: forkCapabilities,
               sameProvider:
-                pendingForkTransfer.sourceProviderInstanceId === modelSelection.instanceId,
+                pendingForkTransfer.sourceProviderInstanceId === modelSelection.instanceId &&
+                (sourceProviderThread === undefined ||
+                  sourceProviderThread.driver === adapter.driver),
               hasStrongNativeSource:
                 sourceProviderThread?.nativeThreadRef?.strength === "strong" &&
                 !sourceSessionLostForkHistory,
