@@ -96,7 +96,11 @@ export const makePiTextGeneration = Effect.fn("makePiTextGeneration")(function* 
         const inventory = yield* connection
           .request({ type: "get_available_models" })
           .pipe(Effect.orElseSucceed(() => undefined));
-        const parsed = resolvePiModelSlug(modelSelection.model, piRecordField(inventory, "models"));
+        const parsed = resolvePiModelSlug(
+          modelSelection.model,
+          piRecordField(inventory, "models"),
+          environment,
+        );
         if (parsed === null) {
           return yield* new TextGenerationError({
             operation,

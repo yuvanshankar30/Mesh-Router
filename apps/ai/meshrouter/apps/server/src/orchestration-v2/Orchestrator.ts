@@ -9222,6 +9222,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.idleCompaction === "beforeCacheExpires" &&
       (idleCompactionWindow(projection, DateTime.toEpochMillis(yield* DateTime.now)) === null ||
         conversationProviderThread(projection)?.id !== projection.thread.activeProviderThreadId ||
+        // The account may have moved to another program, which holds none of this conversation.
+        conversationProviderThread(projection)?.driver !==
+          ((yield* instanceDriver(projection.thread.providerInstanceId)) ??
+            conversationProviderThread(projection)?.driver) ||
         projection.runs.some(
           (run) =>
             run.status === "queued" ||

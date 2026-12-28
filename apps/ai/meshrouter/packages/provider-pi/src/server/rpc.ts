@@ -94,7 +94,13 @@ export function findReportedPiModel(
 export function resolvePiModelSlug(
   slug: string,
   reportedModels: unknown,
+  environment?: NodeJS.ProcessEnv,
 ): { provider: string; modelId: string } | null {
+  // An API account pays one provider. A slug it no longer lists must not reach one of Pi's own,
+  // which a key this computer happens to hold would pay for.
+  if (environment?.MESHROUTER_API_ACCOUNT === "1") {
+    return { provider: PI_API_ACCOUNT_PROVIDER, modelId: slug };
+  }
   const reported = findReportedPiModel(slug, reportedModels);
   if (reported !== undefined) return reported;
   const separator = slug.indexOf("/");

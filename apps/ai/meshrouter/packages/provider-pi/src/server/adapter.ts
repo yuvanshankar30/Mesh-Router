@@ -69,6 +69,7 @@ import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { isCommandMissingCause } from "@t3tools/provider-core/server/snapshotProbe";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
   ProviderAdapterDriverCreateError,
@@ -591,6 +592,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             new ProviderAdapter.ProviderAdapterOpenSessionError({
               driver: PI_PROVIDER,
               providerSessionId: input.providerSessionId,
+              ...("cause" in cause && isCommandMissingCause(cause.cause)
+                ? { detail: "Pi isn't installed on this computer." }
+                : {}),
               cause,
             }),
         ),
@@ -605,6 +609,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         driver: PI_PROVIDER,
         providerInstanceId: options.instanceId,
         status: "ready",
+        // Pi is still loading until it first answers, which is what clients show while they wait.
+        startupPhase: "starting",
         cwd,
         model: input.modelSelection.model,
         capabilities: PiProviderCapabilities,
@@ -4089,7 +4095,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             () =>
               Effect.sync(() => {
                 registrationInProgress = false;
-              }),
+              }).pipe(Effect.andThen(reportStartupPhase(undefined))),
           ),
       );
 
@@ -4141,7 +4147,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           if (findReportedPiModel(modelSelection.model, discoveredModels) === undefined) {
             yield* discoverModels();
           }
-          const parsed = resolvePiModelSlug(modelSelection.model, discoveredModels);
+          const parsed = resolvePiModelSlug(
+            modelSelection.model,
+            discoveredModels,
+            options.environment,
+          );
           if (parsed === null) {
             return yield* protocolError(
               `Pi model '${modelSelection.model}' must use provider/model format`,

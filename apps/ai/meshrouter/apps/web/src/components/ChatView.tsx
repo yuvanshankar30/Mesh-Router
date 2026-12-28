@@ -1902,6 +1902,7 @@ export default function ChatView(props: ChatViewProps) {
             instanceId: dispatchedProviderEntry.instanceId,
             driver: dispatchedProviderEntry.driverKind,
             displayName: dispatchedProviderEntry.snapshot.displayName,
+            apiProviderId: dispatchedProviderEntry.apiProviderId,
             phase: dispatchedProviderStartup.phase,
           })
         : null;

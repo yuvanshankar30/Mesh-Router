@@ -7,6 +7,7 @@ import {
   MessageId,
   ProjectId,
   ProviderSessionId,
+  ProviderTurnId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -226,5 +227,69 @@ it.effect("starts a message queued before the change in the new program", () =>
       projection.contextTransfers.map((transfer) => transfer.type),
       ["provider_handoff"],
     );
+  }).pipe(Effect.provide(layerTest())),
+);
+
+/** A finished Claude Code turn whose prompt cache is still warm, which is when idle chats compact. */
+const warmOnClaude = Effect.gen(function* () {
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  yield* startOnClaude;
+  yield* finish("first");
+  const { run, providerThread } = yield* runFor("first");
+  const now = yield* DateTime.now;
+  yield* projections.apply({
+    id: EventId.make("claude:turn"),
+    type: "provider-turn.updated",
+    threadId,
+    occurredAt: now,
+    payload: {
+      id: ProviderTurnId.make("provider-turn:claude"),
+      providerThreadId: providerThread.id,
+      nodeId: run.rootNodeId!,
+      runAttemptId: null,
+      nativeTurnRef: null,
+      ordinal: 1,
+      status: "completed",
+      startedAt: now,
+      completedAt: now,
+      tokenUsage: {
+        usedTokens: 250_000,
+        promptCacheExpiresAt: DateTime.formatIso(DateTime.add(now, { minutes: 60 })),
+        updatedAt: DateTime.formatIso(now),
+      },
+    },
+  });
+});
+
+const compactIdle = Effect.gen(function* () {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  yield* orchestrator.dispatch({
+    type: "message.dispatch",
+    commandId: CommandId.make("compact"),
+    threadId,
+    messageId: MessageId.make("message:compact"),
+    text: "/compact",
+    attachments: [],
+    idleCompaction: "beforeCacheExpires",
+    modelSelection,
+    dispatchMode: { type: "start_immediately" },
+    createdBy: "system",
+    creationSource: "server",
+  });
+  return (yield* read).runs.length;
+});
+
+it.effect("compacts an idle chat only while its account still runs Claude Code", () =>
+  Effect.gen(function* () {
+    yield* warmOnClaude;
+    program = pi;
+    assert.strictEqual(yield* compactIdle, 1);
+  }).pipe(Effect.provide(layerTest())),
+);
+
+it.effect("compacts an idle chat whose account did not change", () =>
+  Effect.gen(function* () {
+    yield* warmOnClaude;
+    assert.strictEqual(yield* compactIdle, 2);
   }).pipe(Effect.provide(layerTest())),
 );

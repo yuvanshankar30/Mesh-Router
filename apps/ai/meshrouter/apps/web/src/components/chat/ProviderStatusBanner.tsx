@@ -354,20 +354,22 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
           <AlertTitle>{title}</AlertTitle>
           <AlertDescription>
             <div className="flex flex-col gap-2">
-              <SharedTooltipTrigger
-                render={<div className="line-clamp-3" />}
-                label={message}
-                className="whitespace-pre-wrap"
-              >
-                {message}
-              </SharedTooltipTrigger>
+              {/* The hint says Pi is missing itself, with the command that puts it there. */}
               {status.driver === "pi" && isApiProgramMissing(status) ? (
                 <PiInstallHint
                   environmentId={environmentId}
                   environmentLabel={computer}
                   instanceId={status.instanceId}
                 />
-              ) : null}
+              ) : (
+                <SharedTooltipTrigger
+                  render={<div className="line-clamp-3" />}
+                  label={message}
+                  className="whitespace-pre-wrap"
+                >
+                  {message}
+                </SharedTooltipTrigger>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-3">
                 {onOpenProviderSetup && hasProviderSetup(status) ? (
                   <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>
