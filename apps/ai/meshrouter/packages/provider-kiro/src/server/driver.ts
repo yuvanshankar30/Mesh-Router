@@ -1,3 +1,6 @@
+import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import { kiroSignsIn, makeKiroSignIn } from "./auth.ts";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { KiroSettings } from "../settings.ts";
@@ -62,6 +65,7 @@ const unsupportedTextGeneration: ProviderTextGeneration = (() => {
 })();
 
 export type KiroDriverEnv =
+  | SecureRandom.SecureRandom
   | KiroAdapterDriverEnv
   | ChildProcessSpawner.ChildProcessSpawner
   | ProviderHost.ProviderHost;
@@ -91,13 +95,19 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
       driverKind: DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const stampInstance = withInstanceIdentity({
       instanceId,
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const canAuthenticate = kiroSignsIn(processEnv) && (yield* hasSignInTerminal);
+    const stampIdentity: typeof stampInstance = (draft) =>
+      withSignInSetup(stampInstance(draft), {
+        canAuthenticate,
+        canLogout: true,
+      });
     const effectiveConfig = {
       ...config,
       enabled,
@@ -148,7 +158,19 @@ export const KiroDriver: ProviderDriver<KiroSettings, KiroDriverEnv> = {
         }),
     });
 
+    const auth = canAuthenticate
+      ? yield* makeKiroSignIn({
+          instanceId,
+          binaryPath: effectiveConfig.binaryPath,
+          environment: processEnv,
+          cwd: yield* HostProcess.HomeDirectory,
+          enabled,
+          onChanged: snapshot.refresh.pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
+        })
+      : undefined;
+
     return {
+      ...(auth === undefined ? {} : { auth }),
       instanceId,
       driverKind: DRIVER_KIND,
       continuationIdentity,

@@ -32,6 +32,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderMaintenance from "@t3tools/provider-core/server/maintenanceResolver";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
+import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as OpenCode2Client from "./v2/OpenCode2ClientService.ts";
 import { OpenCodeDriver, openCodeUpdateFor } from "./driver.ts";
 import {
@@ -464,7 +465,9 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         yield* TestClock.adjust("5 minutes");
         assert.strictEqual((yield* instance.snapshot.getSnapshot).status, "ready");
         const [ready] = Array.from(yield* Fiber.join(recovered));
-        assert.strictEqual(ready?.auth.status, "authenticated");
+        // Only OpenCode's own free model, which is no sign-in.
+        assert.strictEqual(ready?.auth.status, "unknown");
+        assert.strictEqual(ready?.message, "Free models only. Not signed in.");
         assert.deepStrictEqual(
           ready?.models.map((model) => model.slug),
           ["opencode/big-pickle"],
@@ -475,6 +478,26 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         assert.strictEqual(modelReads, readsAfterRecovery);
         assert.strictEqual(discoveryLogs.length, 1);
       }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("signs in here, except with a server of its own", () =>
+    Effect.gen(function* () {
+      const make = (serverUrl: string) =>
+        create({ serverUrl }, noHttp, false).pipe(
+          Effect.provideService(PtyAdapter.PtyAdapter, {
+            spawn: () => Effect.die("no sign-in was started"),
+          }),
+        );
+      const local = yield* make("");
+      assert.strictEqual(local.auth?.credentialBinding?.owner, "provider");
+      const snapshot = yield* local.snapshot.getSnapshot;
+      assert.strictEqual(snapshot.setup?.canAuthenticate, true);
+      assert.strictEqual(snapshot.auth.canLogout, false);
+
+      const external = yield* make("http://127.0.0.1:4096");
+      assert.strictEqual(external.auth, undefined);
+      assert.strictEqual((yield* external.snapshot.getSnapshot).setup?.canAuthenticate, false);
+    }).pipe(Effect.scoped),
   );
 
   it.effect("lists a project's own opencode.jsonc models in that project's snapshot", () =>

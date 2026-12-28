@@ -796,6 +796,17 @@ export const makeOpenCode2CatalogWatch = Effect.fn(
 const openCode2ReadyMessage = (version: string, count: number) =>
   `OpenCode ${version} lists ${count} model${count === 1 ? "" : "s"}.`;
 
+// Without any sign-in OpenCode still lists its own free models. That is not "unauthenticated",
+// which would hide them.
+const FREE_ONLY_MESSAGE = "Free models only. Not signed in.";
+const FREE_PRICE = { input: 0, output: 0 };
+
+const listsFreeModelsOnly = (catalog: ReadonlyArray<OpenCode2Model>) =>
+  catalog.length > 0 &&
+  catalog.every(
+    (model) => model.providerID === "opencode" && model.price === openCodePrice(FREE_PRICE),
+  );
+
 /** A catalog read after the check reports the same health the check would have. */
 export const withOpenCode2Catalog = (
   snapshot: ServerProvider,
@@ -807,8 +818,13 @@ export const withOpenCode2Catalog = (
     : {
         ...snapshot,
         status: "ready",
-        auth: { ...snapshot.auth, status: "authenticated" },
-        message: openCode2ReadyMessage(snapshot.version, catalog.length),
+        auth: {
+          ...snapshot.auth,
+          status: listsFreeModelsOnly(catalog) ? "unknown" : "authenticated",
+        },
+        message: listsFreeModelsOnly(catalog)
+          ? FREE_ONLY_MESSAGE
+          : openCode2ReadyMessage(snapshot.version, catalog.length),
         models: openCode2ProviderModels(settings, catalog),
       };
 
@@ -1000,7 +1016,9 @@ const checkOpenCode2 = Effect.fn("checkOpenCode2")(function* (
     slashCommands: [COMPACT_SLASH_COMMAND],
     probe:
       result.value.length > 0
-        ? probe("ready", openCode2ReadyMessage(version, result.value.length))
+        ? listsFreeModelsOnly(result.value)
+          ? { ...probe("ready", FREE_ONLY_MESSAGE), auth: { status: "unknown" as const } }
+          : probe("ready", openCode2ReadyMessage(version, result.value.length))
         : probe("warning", "OpenCode 2 is running, but it did not list any models yet."),
   });
 });
@@ -1175,7 +1193,17 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
     catalogModels ??
     providerModelsFromSettings([], customModels, DEFAULT_OPENCODE_MODEL_CAPABILITIES);
   const skills = openCodeSkillsToServerProviderSkills(inventoryExit.value.skills);
-  const connectedCount = inventoryExit.value.providerList.connected.length;
+  const { connected, all } = inventoryExit.value.providerList;
+  // OpenCode counts its own free models as connected with the key "public", which is no sign-in.
+  const connectedCount = connected.filter(
+    (id) =>
+      !(
+        id === "opencode" &&
+        (all.find((provider) => provider.id === id) as { options?: { apiKey?: unknown } })?.options
+          ?.apiKey === "public"
+      ),
+  ).length;
+  const freeOnly = connectedCount === 0 && connected.length > 0 && catalogModels !== undefined;
   const catalogReady = connectedCount > 0 && catalogModels !== undefined;
   if (connectedCount > 0 && catalogModels === undefined) {
     yield* logDiscoveryFailure({ phase: "inventory", isExternalServer, version });
@@ -1191,13 +1219,14 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
       probe: {
         installed: true,
         version,
-        status: catalogReady ? "ready" : "warning",
+        status: catalogReady || freeOnly ? "ready" : "warning",
         auth: {
           status: catalogReady ? "authenticated" : "unknown",
           type: "opencode",
         },
-        message:
-          connectedCount > 0 && !catalogReady
+        message: freeOnly
+          ? FREE_ONLY_MESSAGE
+          : connectedCount > 0 && !catalogReady
             ? "OpenCode upstream providers are connected, but it did not list any models yet."
             : connectedCount > 0
               ? `${connectedCount} upstream provider${connectedCount === 1 ? "" : "s"} connected through ${isExternalServer ? "the configured OpenCode server" : "OpenCode"}.`

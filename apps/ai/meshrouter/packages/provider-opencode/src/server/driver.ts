@@ -1,3 +1,5 @@
+import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import { makeOpenCodeSignIn } from "./auth.ts";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
@@ -77,6 +79,11 @@ import {
   type ProviderInstance,
 } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
+import {
+  inheritedProviderCredentialNames,
+  openCodeAccountFolder,
+  withoutVariables,
+} from "@t3tools/provider-core/server/accountFolder";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
 import {
@@ -293,18 +300,32 @@ export const OpenCodeDriver: ProviderDriver<
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const digest = yield* Digest.Digest;
     const host = yield* ProviderHost.ProviderHost;
-    const processEnv = yield* mergeProviderInstanceEnvironment(environment);
+    const processEnv = yield* mergeProviderInstanceEnvironment(
+      environment,
+      withoutVariables(
+        yield* HostProcess.Environment,
+        inheritedProviderCredentialNames(
+          "opencode",
+          openCodeAccountFolder(environment),
+          environment,
+        ),
+      ),
+    );
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const stampInstance = withInstanceIdentity({
       instanceId,
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    // A configured server holds its own sign-ins, on whatever machine it runs.
+    const canAuthenticate = config.serverUrl.trim() === "" && (yield* hasSignInTerminal);
+    const stampIdentity: typeof stampInstance = (draft) =>
+      withSignInSetup(stampInstance(draft), { canAuthenticate });
     const effectiveConfig = {
       ...config,
       enabled,
@@ -886,7 +907,37 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     );
 
+    const auth = canAuthenticate
+      ? yield* makeOpenCodeSignIn({
+          instanceId,
+          binaryPath: effectiveConfig.binaryPath,
+          environment: processEnv,
+          home: yield* HostProcess.HomeDirectory,
+          cwd: host.paths.cwd,
+          enabled,
+          generation: runtimeProbe.get.pipe(
+            Effect.map((probed) => probed.generation),
+            Effect.orElseSucceed(() => "v1" as const),
+          ),
+          run: (args) =>
+            openCodeRuntime
+              .runOpenCodeCommand({
+                binaryPath: effectiveConfig.binaryPath,
+                args,
+                environment: processEnv,
+              })
+              .pipe(Effect.ignore),
+          // A running server has read the old sign-ins.
+          onChanged: serverOwner.closeIdle.pipe(
+            Effect.andThen(openCode2Server.closeIdle),
+            Effect.andThen(snapshot.refresh),
+            Effect.ignoreCause({ log: true }),
+          ),
+        })
+      : undefined;
+
     return {
+      ...(auth === undefined ? {} : { auth }),
       instanceId,
       driverKind: DRIVER_KIND,
       continuationIdentity,
