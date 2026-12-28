@@ -20,11 +20,11 @@ Each rule below has one of these labels:
 | #   | Rule                  | Today                                                                                                                                                                                                                               |
 | --- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | One lead              | Only advice. Enforced: `task_status` and `task_cancel` work only from the chat that started the task                                                                                                                                |
-| 2   | Split by files        | Local helpers declare read or write access. Overlapping writers get separate worktrees                                                                                                                                                   |
+| 2   | Split by files        | Local helpers declare read or write access. Overlapping writers get separate worktrees                                                                                                                                              |
 | 3   | Full brief            | Enforced: a helper doesn't get the lead's chat. Only advice: what the brief says                                                                                                                                                    |
-| 4   | Small teams           | Only advice. There is no limit on helpers or on nesting                                                                                                                                                                             |
+| 4   | Small teams           | Enforced: at most 3 levels and 8 running helpers per job. Only advice: four or fewer                                                                                                                                                |
 | 5   | Right account         | Enforced: the server doesn't swap the account a task names. Only advice: choosing it and saying when it is full                                                                                                                     |
-| 6   | Proof, not "done"     | Only advice. "Completed" means the helper's turn ended, not that the work is right                                                                                                                                                  |
+| 6   | Proof, not "done"     | Only advice. "Completed" means the helper's turn ended. With `checks`, `verification` also says whether they passed                                                                                                                 |
 | 7   | One retry             | Only advice. The server doesn't retry failed work, but it can continue a helper that hit a usage limit                                                                                                                              |
 | 8   | A person approves     | Not true yet for merging, deploying, deleting, spending and messaging. Enforced: a helper can't start with more permission than its lead, and `t3_pending_request` refuses anything the server has recorded as a permission request |
 | 9   | No secrets in prompts | Only advice. Prompts are not scanned                                                                                                                                                                                                |
@@ -59,7 +59,9 @@ needed changes first or tell the helper to work from the last commit. If the fol
 repository available, start a read-only helper or start the writing task in a separate Git checkout.
 
 On a linked computer, request `isolation: "worktree"` explicitly. The peer prepares the worktree
-from that project's default branch ([`RemoteDelegation.ts`][remote]).
+from that project's default branch and returns the work as a branch, so the project there must have
+the lead's repository. If the lead lacks the commit the helper started from, the task still ends
+with the helper's answer and says how to fetch the work ([`RemoteDelegation.ts`][remote]).
 
 ### Bring a helper's edits back
 
@@ -87,19 +89,19 @@ A helper starts with only its prompt, so give it the goal, the files, the rules,
 
 Start with four helpers or fewer. Do a small job yourself.
 
-- **Only advice:** `delegateTask` in [`OrchestratorMcpService.ts`][service] counts neither running helpers nor depth. The depth in [`McpHttpServer.ts`][http] is only for usage reports.
+- **Enforced:** a job has at most 3 levels of helpers and 8 running at once. More are refused ([`HelperPlaces.ts`][places]). A person can change `maxHelperDepth` and `maxRunningHelpers` in the server's `settings.json`.
 - [`DelegateLaunches.ts`][launches] spaces out helper starts, mostly after an account is overloaded or hits a limit. That is pacing, not a cap: soon after a helper has started, it no longer holds a place.
-- The standard instructions tell helpers not to start their own ([`orchestrationInstructions.ts`][instructions]). Nothing refuses it if they do.
+- The standard instructions tell helpers not to start their own ([`orchestrationInstructions.ts`][instructions]). Within those limits, nothing refuses it if they do.
 
 ### 5. Right account
 
 Use the account the person named. If it runs out, say so. Never switch accounts silently.
 Call `orchestrator_capabilities` first, match the account by its display name, and pass its `providerInstanceId`. Unknown usage is unknown, not free.
 
-- **Enforced:** a task that names an account runs there or the call fails. With no target, it uses the lead's account (`resolveTarget` in [`OrchestratorMcpService.ts`][service]).
+- **Enforced:** a task that names an account runs there or the call fails. With no target, it uses the lead's account. If that one is full, nothing starts and the person chooses, unless they let helpers switch accounts (`resolveTarget` in [`OrchestratorMcpService.ts`][service]).
 - On a linked computer, passing only `environmentId` reuses the lead's account ID there, and that ID may be a different sign-in ([`RemoteDelegation.ts`][remote]). Call `orchestrator_capabilities` with that `environmentId`, then name the account.
 - If you pass only a provider type (`driverKind`), the server picks: the lead's account if it matches, or else the first working one. Don't do that when the person named an account.
-- **Only advice:** the server doesn't refuse a full account. Once it knows an account has hit its limit, a new helper there waits for the reset ([`DelegateLaunches.ts`][launches]). Tell the person instead of leaving them waiting.
+- **Only advice:** the server doesn't refuse a full account that the task names. Once it knows an account has hit its limit, a new helper there waits for the reset ([`DelegateLaunches.ts`][launches]). Tell the person instead of leaving them waiting.
 - **Only advice:** an agent can move a chat to another account with `t3_thread_configure` ([thread `handlers.ts`][thread]). Ask the person first.
 
 ### 6. Proof, not "done"
@@ -107,6 +109,7 @@ Call `orchestrator_capabilities` first, match the account by its display name, a
 The lead reads the change and runs the tests before accepting it.
 
 - **Only advice:** a task's status comes from how the helper's turn ended (`delegatedTaskTerminalStatus` in [`Orchestrator.ts`][orchestrator]). A helper that ran no tests still shows as `completed`.
+- Pass `checks`, commands that must exit 0, and `task_status` reports `verification`: verified, unverified or failed, from what the server recorded. Tasks on a linked computer are always unverified ([subagents](../../apps/ai/meshrouter/docs/user/subagents.md)).
 - Ask for the commands it ran, their real output, and what it did not check. Then run the important ones yourself.
 
 ### 7. One retry
@@ -198,7 +201,7 @@ What is wrong with it:
 3. Call `orchestrator_capabilities` and pick the account the person named.
 4. Send full briefs and declare each helper’s `workspaceAccess`.
 5. End your turn when you have nothing else to do. A finished helper wakes you, so don't keep checking.
-6. Read each change, run the tests ([`checks.sh`](../../checks.sh), nothing runs on GitHub), then bring the work together one branch at a time.
+6. Read each change, run the tests ([`checks.sh`](../../checks.sh)), then bring the work together one branch at a time.
 7. Tell the person what was done, what was tested, what failed and what needs their yes.
 
 [service]: ../../apps/ai/meshrouter/apps/server/src/mcp/OrchestratorMcpService.ts
@@ -206,7 +209,7 @@ What is wrong with it:
 [messages]: ../../apps/ai/meshrouter/packages/contracts/src/orchestrationV2.ts
 [remote]: ../../apps/ai/meshrouter/apps/server/src/peer/RemoteDelegation.ts
 [orchestrator]: ../../apps/ai/meshrouter/apps/server/src/orchestration-v2/Orchestrator.ts
-[http]: ../../apps/ai/meshrouter/apps/server/src/mcp/McpHttpServer.ts
+[places]: ../../apps/ai/meshrouter/apps/server/src/orchestration-v2/HelperPlaces.ts
 [launches]: ../../apps/ai/meshrouter/apps/server/src/orchestration-v2/DelegateLaunches.ts
 [instructions]: ../../apps/ai/meshrouter/packages/provider-core/src/server/orchestrationInstructions.ts
 [thread]: ../../apps/ai/meshrouter/apps/server/src/mcp/toolkits/thread/handlers.ts
