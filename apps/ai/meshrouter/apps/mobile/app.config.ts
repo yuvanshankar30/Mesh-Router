@@ -330,7 +330,8 @@ const config: ExpoConfig = {
     // Mods run in reverse order, so this is first to strip what expo-notifications and others add.
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
     "./plugins/withExtensionPrivacyManifests.cjs",
-    "./plugins/withWatchApp.cjs",
+    // MESHROUTER_NO_WATCH: for a free Apple ID that can't sign the watch app. See ops/install-iphone.sh.
+    ...(repoEnv.MESHROUTER_NO_WATCH === "1" ? [] : ["./plugins/withWatchApp.cjs"]),
     ["./plugins/withLocalSpeech.cjs", { keyboard: KEYBOARD_TARGET }],
     // After the privacy manifests and the speech model, so that the keyboard exists when they are added.
     [

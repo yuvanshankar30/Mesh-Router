@@ -10,6 +10,10 @@
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter. Keep the same one for good:
 #                        another id is another app, without your chats and sign-in.
 #   MESHROUTER_TEAM      only if Xcode has several teams
+# For one run only, never remembered:
+#   MESHROUTER_SITE_LATER=1  install although the site can't connect the app yet
+#   MESHROUTER_KEEP_PROJECT=1  build the project as it was made last, which is quicker
+#   MESHROUTER_NO_WATCH=1    leave the Watch app out, if Apple refuses to sign it
 #
 # It never asks for a password. Xcode has the Apple ID. With a free one the app opens for 7 days;
 # run this again to renew it.
@@ -25,6 +29,8 @@ esac
 ops="$(cd "$(dirname "$0")" && pwd)"
 mobile="$(cd "$ops/../meshrouter/apps/mobile" && pwd)"
 work="$HOME/Library/Caches/MeshRouter-iphone"
+# Shared by a rehearsal and an install, so the second one is quicker.
+built="$work/rehearsal/build"
 saved="$HOME/Library/Application Support/MeshRouter/iphone-install.txt"
 log="$work/build.log"
 node="$HOME/.nvm/versions/node/v26.15.1/bin"
@@ -90,7 +96,7 @@ check_mac() {
   else no "Packages: run pnpm install in $(cd "$mobile/../.." && pwd)"; fi
   if command -v pod >/dev/null; then ok "CocoaPods"; else no "CocoaPods: run brew install cocoapods"; fi
   # A build that is already there is reused, so less is needed.
-  [ ! -d "$work/build/Build/Products" ] || need=8
+  [ ! -d "$built/Build/Products" ] || need=8
   free=$(df -g "$work" | awk 'NR==2 {print $4}')
   if [ "$free" -ge "$need" ] 2>/dev/null; then ok "$free GB free"
   else no "Disk space: $free GB free, $need GB needed. Empty the Bin or delete large files"; fi
@@ -119,10 +125,47 @@ else: print("waiting" if any(lists.values()) else "none")
 ' "${MESHROUTER_TEAM:-}" "$(remembered team || true)"
 }
 
+# The team ids of the Apple Development certificates in the keychain: the unit (OU) of each. A
+# certificate is public; no key or password is read.
+certificate_teams() {
+  security find-certificate -a -c "Apple Development" -p 2>/dev/null | python3 -I -c '
+import re, subprocess, sys
+seen = []
+for one in re.findall("-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", sys.stdin.read(), re.S):
+    read = subprocess.run(["openssl", "x509", "-noout", "-subject", "-nameopt", "multiline", "-checkend", "0"],
+                          input=one + "\n", capture_output=True, text=True)
+    unit = re.search(r"organizationalUnitName\s*=\s*([A-Z0-9]{10})\s*$", read.stdout, re.M)
+    if read.returncode == 0 and unit and unit[1] not in seen: seen.append(unit[1])
+print("\n".join(seen))'
+}
+
+# For when Xcode's settings can't be read: mostly macOS's settings service is stuck. Xcodebuild then says
+# itself whether the account works.
+team_without_settings() {
+  local teams
+  defaults read -g AppleLocale >/dev/null 2>&1 ||
+    note "The settings service of macOS does not answer. Restarting the Mac repairs it"
+  team=${MESHROUTER_TEAM:-$(remembered team || true)}
+  if [ -n "$team" ]; then ok "Team given; not checked"; return; fi
+  teams=$(certificate_teams) || teams=
+  if [ -z "$teams" ]; then
+    no "Signing certificate. Make one: Xcode > Settings > Apple Accounts > your Apple ID > Manage
+           Certificates > + > Apple Development > Done"
+  elif [ "$(grep -c . <<<"$teams")" -gt 1 ]; then
+    no "Several teams. Put the one you want in front of the command and keep to it:"
+    sed 's/^/           MESHROUTER_TEAM=/' <<<"$teams"
+  else team=$teams; ok "Team found from your signing certificate"; fi
+}
+
 check_account() {
   echo "Your Apple ID"
   local found
+  if ! defaults read com.apple.dt.Xcode >/dev/null 2>&1; then team_without_settings; return; fi
   found=$(find_team) || found=none
+  # Xcode can take long to save its teams. A certificate names the team too.
+  case "$found" in
+    waiting | none) if [ -n "$(certificate_teams)" ]; then team_without_settings; return; fi ;;
+  esac
   case "$found" in
     ok\ *) team=${found#ok }; ok "Xcode is signed in" ;;
     waiting) no "Xcode has your Apple ID but no team yet: open Xcode > Settings > Apple Accounts, click
@@ -141,6 +184,8 @@ check_site() {
   local said
   if [[ ! $gate =~ ^https:// ]]; then note "Not checked: no address"; return; fi
   if said=$("$ops/check-gate.sh" "$gate" 2>&1); then ok "Ready to connect the app with a code"
+  elif [ "${MESHROUTER_SITE_LATER:-}" = 1 ]; then
+    note "Your site can't connect the app yet. Update it, then sign in in the app"
   else no "$said"; fi
 }
 
@@ -228,6 +273,7 @@ check_devices() {
     *) note "Could not see if the iPhone is unlocked. Unlock it" ;;
   esac
 
+  [ "${MESHROUTER_NO_WATCH:-}" != 1 ] || return 0
   # The iPhone app does not need the Watch, so nothing here stops the install.
   echo "Your Apple Watch"
   devices=$(grep '^appleWatch .* paired here ' <<<"$devices" || true)
@@ -264,8 +310,20 @@ run_check() {
 explain() {
   local out="$1"
   has() { grep -qiE "$1" "$out"; }
-  if has 'No Account for Team|Unable to log in with account|session has expired|No Accounts'; then
+  if has "match the entitlements file's value for the com.apple.security.application-groups" ||
+    { has 'No Accounts|No profiles for' && ! defaults read com.apple.dt.Xcode >/dev/null 2>&1; }; then
+    # Seen with Xcode 27.3: xcodebuild makes the profiles without the app group, Xcode adds it.
+    echo "Xcode itself has to make the signing files, once:"
+    echo "  1. open $mobile/ios/MeshRouter.xcworkspace and choose your iPhone at the top."
+    echo "  2. Click MeshRouter at the top left, then Signing & Capabilities. For each of the targets"
+    echo "     MeshRouter, MeshRouterKeyboard and MeshRouterWatch: Team > your name (Personal Team)."
+    echo "  3. Wait until no red text is left. Then run the same command again, with"
+    echo "     MESHROUTER_KEEP_PROJECT=1 in front."
+  elif has 'No Account for Team|Unable to log in with account|session has expired|No Accounts'; then
     echo "Xcode has to sign in again: Xcode > Settings > Apple Accounts, click your Apple ID, sign in."
+  elif has "watchkitapp.*(profile|provision|device)|profile.*watchkitapp"; then
+    echo "Apple did not sign the Watch app. To install only the iPhone app and keyboard for now, put"
+    echo "MESHROUTER_NO_WATCH=1 in front of the same command."
   elif has 'cannot be registered to your development team|MismatchedApplicationIdentifier|does not match the installed'; then
     echo "The app id $app_id belongs to another Apple ID or team. Use the Apple ID you used before."
     echo "Don't delete the app from the iPhone: that also deletes its chats and sign-in."
@@ -301,7 +359,7 @@ explain() {
 build_failed() { explain "$1" >&2; stop "The build failed, so nothing was installed. Everything is in $log"; }
 
 prepare() {
-  echo "Preparing the project (about 2 minutes)..."
+  echo "Preparing the project..."
   export MESHROUTER_GATE_URL=$gate T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=$app_id
   # This leaves out what a free Apple ID can't sign: push, Sign in with Apple, and with them the
   # widgets and the share sheet. The normal build keeps them.
@@ -309,6 +367,11 @@ prepare() {
   # Xcode shortens /private/tmp to /tmp, and the bundler then finds no files.
   export PROJECT_ROOT=$mobile
   cd "$mobile"
+  if [ "${MESHROUTER_KEEP_PROJECT:-}" = 1 ]; then
+    echo "Using the project as it is."
+    : >"$log"
+    return
+  fi
   node_modules/.bin/expo prebuild --platform ios --no-install --clean >"$log" 2>&1 \
     || stop "That failed. Everything is in $log"
   pod install --project-directory=ios >>"$log" 2>&1 \
@@ -330,21 +393,24 @@ def info(path):
     with open(path + "/Info.plist", "rb") as file: return plistlib.load(file)
 
 keyboard, watch = app + "/PlugIns/MeshRouterKeyboard.appex", app + "/Watch/MeshRouterWatch.app"
-for path, name in ((keyboard, "keyboard"), (watch, "Watch app")):
+no_watch = os.environ.get("MESHROUTER_NO_WATCH") == "1"
+for path, name in ((keyboard, "keyboard"),) if no_watch else ((keyboard, "keyboard"), (watch, "Watch app")):
     if not os.path.isdir(path): sys.exit("The %s is missing from the build." % name)
 extensions = sorted(os.listdir(app + "/PlugIns"))
 need(extensions == ["MeshRouterKeyboard.appex"], "Unexpected extensions, each uses up an app id: %s" % extensions)
-main, keys, wrist = info(app), info(keyboard), info(watch)
+main, keys = info(app), info(keyboard)
+wrist = None if no_watch else info(watch)
 
 for got, end in ((main, ""), (keys, ".keyboard"), (wrist, ".watchkitapp")):
+    if not got: continue
     need(got["CFBundleIdentifier"] == app_id + end, "Wrong id: " + got["CFBundleIdentifier"])
     for key in ("CFBundleShortVersionString", "CFBundleVersion"):
         need(got[key] == main[key], "%s has another %s" % (got["CFBundleIdentifier"], key))
     need(got.get("NSMicrophoneUsageDescription"), got["CFBundleIdentifier"] + " has no microphone text")
-for got in (main, wrist): need(got.get("MeshRouterGateURL") == gate, "The app would use another site")
+for got in filter(None, (main, wrist)): need(got.get("MeshRouterGateURL") == gate, "The app would use another site")
 need(main.get("NSCameraUsageDescription"), "The app has no camera text")
 need("audio" in main.get("UIBackgroundModes", []), "The app can't record in the background")
-need(wrist.get("WKCompanionAppBundleIdentifier") == app_id, "The Watch app belongs to another iPhone app")
+need(no_watch or wrist.get("WKCompanionAppBundleIdentifier") == app_id, "The Watch app belongs to another iPhone app")
 extension = keys["NSExtension"]
 need(extension["NSExtensionPointIdentifier"] == "com.apple.keyboard-service", "The keyboard is no keyboard")
 need(extension["NSExtensionAttributes"].get("RequestsOpenAccess") is True, "The keyboard can't ask for Full Access")
@@ -363,6 +429,7 @@ def rights(path, source):
 for path, source, shares in ((app, mobile + "/ios/MeshRouter/MeshRouter.entitlements", True),
                              (keyboard, mobile + "/../keyboard/MeshRouterKeyboard.entitlements", True),
                              (watch, None, False)):
+    if no_watch and path == watch: continue
     got, name = rights(path, source), os.path.basename(path)
     extra = sorted(set(got) - free)
     need(not extra, "%s asks for what a free Apple ID can't sign: %s" % (name, ", ".join(extra)))
@@ -371,16 +438,19 @@ for path, source, shares in ((app, mobile + "/ios/MeshRouter/MeshRouter.entitlem
         need(any(one.endswith("." + group) for one in got.get("keychain-access-groups", [])),
              name + " can't share the Groq key")
 if bad: sys.exit("\n".join(bad))
-print("Checked: app, keyboard and Watch app, version %s (%s), iOS %s and watchOS %s or later." % (
-    main["CFBundleShortVersionString"], main["CFBundleVersion"], main["MinimumOSVersion"], wrist["MinimumOSVersion"]))
+print("Checked: app, keyboard and %s, version %s (%s), iOS %s or later." % (
+    "no Watch app" if no_watch else "Watch app, watchOS %s or later" % wrist["MinimumOSVersion"],
+    main["CFBundleShortVersionString"], main["CFBundleVersion"], main["MinimumOSVersion"]))
 PY
 }
 
-# A new profile lasts the full 7 days; Xcode would otherwise reuse one that is about to end.
+# A new profile lasts the full 7 days; Xcode would otherwise reuse one that is about to end. One made
+# in the last day stays: Xcode may have made it for a shell that can't reach the Apple ID.
 # Only those of this team and app, its keyboard and its watch app.
 remove_old_profiles() {
   python3 -I - "$app_id" "$team" <<'PY'
-import glob, os, plistlib, subprocess, sys
+import datetime, glob, os, plistlib, subprocess, sys
+fresh = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(days=6)
 app, team = sys.argv[1], sys.argv[2]
 ids = {app, app + ".keyboard", app + ".watchkitapp"}
 for folder in ("Library/Developer/Xcode/UserData/Provisioning Profiles",
@@ -390,6 +460,7 @@ for folder in ("Library/Developer/Xcode/UserData/Provisioning Profiles",
         if read.returncode: continue
         info = plistlib.loads(read.stdout)
         name = info.get("Entitlements", {}).get("application-identifier", "")
+        if info["ExpirationDate"] > fresh: continue
         # The team id, a dot, then the bundle id.
         if name.partition(".")[2] in ids and team in info.get("TeamIdentifier", []): os.remove(path)
 PY
@@ -398,10 +469,11 @@ PY
 # Prints when the app stops opening. Exits with 3 if the Watch is not in the Watch app's profile.
 read_profiles() {
   python3 -I - "$1" "$watch" <<'PY'
-import datetime, plistlib, subprocess, sys
+import datetime, os, plistlib, subprocess, sys
 app, watch = sys.argv[1:]
 ends, watches = [], None
 for part in ("", "PlugIns/MeshRouterKeyboard.appex/", "Watch/MeshRouterWatch.app/"):
+    if part and not os.path.isdir(f"{app}/{part}"): continue
     path = f"{app}/{part}embedded.mobileprovision"
     read = subprocess.run(["security", "cms", "-D", "-i", path], capture_output=True)
     try:
@@ -428,13 +500,13 @@ again() {
 
 build() { # settings for xcodebuild
   caffeinate -i xcodebuild -workspace ios/MeshRouter.xcworkspace -configuration Release \
-    -derivedDataPath "$work/build" DEBUG_INFORMATION_FORMAT=dwarf "$@" build >>"$log" 2>&1
+    -derivedDataPath "$built" DEBUG_INFORMATION_FORMAT=dwarf "$@" build >>"$log" 2>&1
 }
 
 # In one piece, so that bash has read all of it before a build of 20 minutes.
 main() {
 run_check
-app="$work/build/Build/Products/Release-iphoneos/MeshRouter.app"
+app="$built/Build/Products/Release-iphoneos/MeshRouter.app"
 case "$command" in
   check)
     echo
@@ -443,7 +515,7 @@ case "$command" in
     ;;
   rehearse)
     work="$work/rehearsal"
-    log="$work/build.log" app="$work/build/Build/Products/Release-iphoneos/MeshRouter.app"
+    log="$work/build.log"
     mkdir -p "$work"
     prepare
     rm -rf "$app"
@@ -471,6 +543,13 @@ echo "Building. The first time takes 10 to 20 minutes. macOS may ask to use a si
 echo "password of this Mac and click Always Allow."
 marks=$(wc -c <"$log")
 build -scheme MeshRouter -destination "id=$phone" -destination-timeout 60 "${signing[@]}" || {
+  # Without the Apple ID, what Xcode itself signed with before can still be enough.
+  tail -c "+$((marks + 1))" "$log" | grep -q "error: No Account" &&
+    echo "The Apple ID can't be reached from here. Trying with what Xcode already made..." &&
+    marks=$(wc -c <"$log") &&
+    build -scheme MeshRouter -destination "id=$phone" -destination-timeout 60 \
+      DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic
+} || {
   # Only this build's lines: a Watch problem above must not be taken for this one.
   tail -c "+$((marks + 1))" "$log" >"$work/build-end.log"
   build_failed "$work/build-end.log"
@@ -496,7 +575,7 @@ if [ -n "$watch" ] && [ "$known" = yes ] &&
 elif [ "$known" = no ]; then
   echo "The Watch app can't open yet: Apple has not been told about your Watch. Keep the Watch unlocked"
   echo "near the iPhone and run the same command again."
-else
+elif [ -d "$app/Watch" ]; then
   echo "Watch: open the Watch app on the iPhone, scroll down to MeshRouter and tap Install."
 fi
 
