@@ -16,7 +16,9 @@ If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_
 
 ## Use multiple accounts
 
-Configure multiple CLI logins with an **account folder** so work and personal accounts can continue the same threads:
+Choose **Codex** again in **Settings → Providers → Add provider**, then sign in there. MeshRouter gives the new account an **account folder** of its own, so both accounts share settings, skills and history and can continue the same threads. Removing an account leaves its folder on disk.
+
+To set up the folder yourself:
 
 ```bash
 mkdir -p ~/.codex_personal

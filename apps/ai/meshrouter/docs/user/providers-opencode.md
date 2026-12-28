@@ -1,6 +1,12 @@
 # OpenCode
 
-Run OpenCode **1.14.19+** or **OpenCode 2.0.18+** in MeshRouter. Install and authenticate OpenCode on the server machine, then enable it in **Settings → Providers** (see [provider setup](./install.md#providers)).
+Run OpenCode **1.14.19+** or **OpenCode 2.0.18+** in MeshRouter. Install OpenCode on the server machine, then enable it in **Settings → Providers** (see [provider setup](./install.md#providers)).
+
+## Sign in and add accounts
+
+Open OpenCode in **Settings → Providers** and choose **Sign in**, then pick OpenCode Zen, GitHub Copilot, OpenAI, an Anthropic API key or another provider. The sign-in runs in a terminal inside MeshRouter. **Add a sign-in** adds one more, and **Remove a sign-in** removes one. Without a sign-in, only the free models work.
+
+To add another OpenCode account, choose **OpenCode** again in **Add provider**. It gets its own sign-ins and chat history and shares your OpenCode settings. Removing it leaves its folder on disk. There is no sign-in here when **Server URL** is set.
 
 ## OpenCode 1.x vs. 2.x
 

@@ -58,6 +58,13 @@ import { SettingsSection } from "./components/SettingsSection";
 import type { ProviderSignInKeyRow } from "./ProviderFields";
 import { type SettingsTarget } from "./settings-environment-filter";
 
+const UP = "\u001b[A";
+const TERMINAL_KEYS = [
+  { data: UP, icon: "chevron.up" },
+  { data: "\u001b[B", icon: "chevron.down" },
+  { data: "\r", icon: "arrow.right" },
+] as const;
+
 export function ProviderAccount({
   environment,
   provider,
@@ -215,7 +222,13 @@ export function ProviderAccount({
         ? gt`Signed out.`
         : install !== null && install.kind !== "offer" && !signedIn
           ? install.status
-          : providerAccountStatus(provider, state, { discovering: isDiscovering }, m);
+          : // OpenCode says itself what works without a sign-in.
+            provider.driver === "opencode" &&
+              provider.auth.status === "unknown" &&
+              !signedIn &&
+              provider.message
+            ? provider.message
+            : providerAccountStatus(provider, state, { discovering: isDiscovering }, m);
   // A provider with several sign-in methods picks one from a menu on the same control.
   const methodActions: MenuAction[] = methods.map((method) => ({
     id: `method:${method.id}`,
@@ -317,7 +330,8 @@ export function ProviderAccount({
       ? [
           {
             id: "change",
-            title: gt`Switch account`,
+            // OpenCode keeps a sign-in per service, so another one adds to them.
+            title: provider.driver === "opencode" ? gt`Add a sign-in` : gt`Switch account`,
             image: "person.crop.circle",
             attributes: { disabled: signInDisabled },
             ...(methodActions.length > 1
@@ -579,6 +593,18 @@ export function ProviderAccount({
                 void send({ type: "terminal", data: `${values.input ?? ""}\r` }).then(clearDraft)
               }
             />,
+            // A phone keyboard has no arrow keys, which terminal menus need.
+            ...TERMINAL_KEYS.map(({ data, icon }) => (
+              <SettingsActionRow
+                key={data}
+                icon={icon}
+                label={
+                  data === "\r" ? gt`Press Enter` : data === UP ? gt`Press Up` : gt`Press Down`
+                }
+                disabled={disabled}
+                onPress={() => void send({ type: "terminal", data })}
+              />
+            )),
           ]
         : null}
       {interaction?.type === "credentials"

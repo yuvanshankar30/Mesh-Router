@@ -14,6 +14,7 @@ Run the [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-
 - **Another device**: MeshRouter shows a code. Open the link, enter the code, and approve Copilot.
 - **GitHub Enterprise Cloud**: If your company signs in on its own `ghe.com` address, pick **GitHub Enterprise Cloud** as the sign-in method and enter the address.
 - **No system keychain**: Copilot keeps your login in the server's keychain. On a server without one, such as many headless Linux machines, MeshRouter asks before Copilot saves it unencrypted in `config.json` in Copilot's folder: `~/.copilot`, or your `COPILOT_HOME`. Copilot cannot remove a login saved this way, so delete it from that file to sign out.
+- **One sign-in per computer**: A second GitHub Copilot provider uses the same login. Give it its own token to use another account.
 - **Switch account** switches Copilot to the account you sign in with next.
 - **Sign out** also signs out Copilot in the terminal and other GitHub Copilot providers that use the same login, and stops their running threads. If Copilot has another saved account, or `gh` is signed in, Copilot uses that login next.
 - **GitHub CLI login**: **Sign out** is unavailable while Copilot uses the `gh` login. Use **Switch account** to give Copilot its own login. Running `gh auth logout` also stops Copilot using it, but signs you out of `gh` everywhere on that computer.

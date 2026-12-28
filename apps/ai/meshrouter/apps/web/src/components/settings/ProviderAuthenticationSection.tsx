@@ -176,6 +176,16 @@ export function ProviderAuthenticationSection({
           },
           m,
         );
+  // OpenCode keeps a sign-in per service, and says itself what works without one.
+  const addsSignIns = provider.driver === "opencode";
+  const note =
+    active || signedIn
+      ? null
+      : auth?.phase === "cancelled"
+        ? gt`Sign-in cancelled.`
+        : addsSignIns && provider.auth.status === "unknown"
+          ? (provider.message ?? null)
+          : null;
   const signInEnd = providerSignInEndMessage(provider.auth.signInEnd, m, locale);
   const problem = error ?? query.error ?? (auth?.phase === "failed" ? auth.message : null);
   const disabled = readOnly || pending !== null || query.error !== null || isDiscovering;
@@ -300,8 +310,9 @@ export function ProviderAuthenticationSection({
         )
       }
       status={
-        problem || signInEnd ? (
+        problem || signInEnd || note ? (
           <div className="space-y-1">
+            {note ? <p role="status">{note}</p> : null}
             {signInEnd ? <p>{signInEnd}</p> : null}
             {problem ? (
               <p role="alert" className="text-destructive [overflow-wrap:anywhere]">
@@ -374,7 +385,9 @@ export function ProviderAuthenticationSection({
                   provider.setup?.canAuthenticate !== false && canStart
                     ? usesCredentials
                       ? gt`Reconnect`
-                      : gt`Switch account`
+                      : addsSignIns
+                        ? gt`Add a sign-in`
+                        : gt`Switch account`
                     : null
                 }
                 methods={methods}

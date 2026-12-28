@@ -9,6 +9,7 @@ import {
   chooseAcpAgent,
   chooseNewProvider,
   updateNewProviderArguments,
+  newProviderAccountNote,
   newProviderCloseQuestion,
   newProviderLateFailure,
   newProviderVariable,
@@ -719,12 +720,26 @@ function ProviderDetails(props: {
     );
   }
   const agentUrl = view.agent?.website || view.agent?.repository || null;
+  // Says how a second account of a kind that is set up already gets on with the first.
+  const accountNote =
+    !fixed &&
+    !chatGpt &&
+    view.picked.some(({ providers }) => providers.some(({ driver }) => driver === draft.driver))
+      ? newProviderAccountNote(
+          draft.driver,
+          view.picked.every(
+            ({ config }) => config?.environment.capabilities.providerAccountFolders === true,
+          ),
+          m,
+        )
+      : null;
   const notes = [
     fixed ? undefined : view.programNote === null ? undefined : m(view.programNote),
     draft.driver === "claudeAgent" && !fixed
       ? gt`To use an account that is already signed in, enter its config folder below.`
       : undefined,
     chatGpt ? gt`MeshRouter downloads and manages Codex for you.` : undefined,
+    accountNote ?? undefined,
     !view.downloads || fixed
       ? undefined
       : view.picked.length === 1
