@@ -3295,7 +3295,49 @@ const make = Effect.gen(function* () {
     return task;
   });
 
-  return OrchestratorMcpService.of({
+  // The job's lead runs in a linked environment; its helpers here belong to it by that name.
+  const stopLinkedJob = (
+    scope: Parameters<OrchestratorMcpService["Service"]["interruptThread"]>[0],
+    input: OrchestratorMcpThreadInterruptInput,
+    job: NonNullable<OrchestratorMcpThreadInterruptInput["job"]>,
+  ) => {
+    const failed = failure("orchestration_error", "Unable to stop every thread of this job here.");
+    const stopMembers = Effect.gen(function* () {
+      // Only the computer the lead runs on may stop its job this way.
+      if (
+        scope.client?.linked !== true ||
+        scope.client.senderThread?.environmentId !== job.environmentId
+      )
+        return yield* failed;
+      const members = yield* threadManagement.helperPlaces
+        .localWorkingMembers(job.threadId, job.environmentId)
+        .pipe(Effect.mapError(() => failed));
+      const key = yield* requestKey(input.clientRequestId);
+      // Every member is tried, whichever of them refuses.
+      const stops = yield* Effect.forEach(members, (threadId) =>
+        Effect.exit(
+          service.interruptThread(scope, {
+            threadId,
+            stop: true,
+            clientRequestId: `${key}:${threadId}`,
+          }),
+        ),
+      );
+      if (stops.some(Exit.isFailure)) return yield* failed;
+      return {
+        threadId: input.threadId,
+        runId: null,
+        status: members.length === 0 ? "no_active_run" : "interrupt_requested",
+      } satisfies OrchestratorMcpThreadInterruptResult;
+    });
+    return Effect.acquireUseRelease(
+      threadManagement.helperPlaces.beginJobStop(job.threadId, job.environmentId),
+      () => stopMembers,
+      (release) => release,
+    );
+  };
+
+  const service: OrchestratorMcpService["Service"] = OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
       const projectId = yield* resolveProjectTarget(scope, parent, input.projectId);
@@ -5199,6 +5241,7 @@ const make = Effect.gen(function* () {
       } satisfies OrchestratorMcpThreadWaitResult;
     }),
     interruptThread: Effect.fn("OrchestratorMcpService.interruptThread")(function* (scope, input) {
+      if (input.job !== undefined) return yield* stopLinkedJob(scope, input, input.job);
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
@@ -5347,6 +5390,7 @@ const make = Effect.gen(function* () {
         );
     }),
   });
+  return service;
 });
 
 export const layer: Layer.Layer<

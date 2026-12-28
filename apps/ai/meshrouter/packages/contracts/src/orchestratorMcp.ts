@@ -853,6 +853,11 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
    * watches and stop every task it delegated. `runId` is then not used.
    */
   stop: Schema.optional(Schema.Boolean),
+  /**
+   * Sent by a linked environment's "Stop whole job": stop every thread here that
+   * works for that job. `threadId` is then the job's lead, which runs there.
+   */
+  job: Schema.optional(Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId })),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;

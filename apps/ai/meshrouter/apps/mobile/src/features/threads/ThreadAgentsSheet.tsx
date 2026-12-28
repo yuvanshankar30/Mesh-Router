@@ -2,14 +2,18 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { LegendList } from "@legendapp/list/react-native";
 import {
-  buildJobTree,
+  jobLeadOverviewRow,
+  mergeJobOverviewRows,
+  rowTokenReport,
+  type ScopedJobOverviewRow,
+  decodeJobAgentTokenState,
+  encodeJobAgentTokenState,
   jobTotals,
-  rowTokens,
   planJobStop,
-  rowThreadId,
-  type JobNode,
   type JobTotals,
+  type JobTree,
 } from "@t3tools/client-runtime/state/job-tree";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { scopeThreadShell, type EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   deriveThreadSubagentsOverview,
@@ -54,7 +58,10 @@ import { cn } from "../../lib/cn";
 import { lineLimit } from "../../lib/lineLimit";
 import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useEnvironmentServerConfig, useProjects, useQuietThreadShell } from "../../state/entities";
+import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { useEnvironmentConnection } from "../../state/presentation";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { useEnvironmentQuery } from "../../state/query";
 import {
   environmentThreadDetails,
   environmentThreadShells,
@@ -243,10 +250,9 @@ const EMPTY_DESCENDANT_SUBAGENTS_ATOM = Atom.make<ReadonlyArray<OrchestrationV2T
 const EMPTY_THREAD_SHELL_ATOM = Atom.make<EnvironmentThreadShell | null>(null).pipe(
   Atom.withLabel("mobile-thread-running-subagents:empty"),
 );
-const EMPTY_JOB_THREADS_ATOM = Atom.make<ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>>(
-  new Map(),
-).pipe(Atom.withLabel("mobile-thread-job-threads:empty"));
 const NO_FAMILY_READ_ATOM = Atom.make(AsyncResult.initial());
+const EMPTY_JOB_LEAD_ATOM = Atom.make<AgentsTarget | null>(null);
+const EMPTY_JOB_ATOM = Atom.make<JobTree | null>(null);
 const NO_FAMILY_MOUNT_ATOM = Atom.make(null).pipe(
   Atom.withLabel("mobile-thread-family-mount:empty"),
 );
@@ -308,7 +314,21 @@ export function useThreadHasSubagents(target: AgentsTarget | null): boolean {
       : environmentThreadShells.quietThreadShellAtom(target),
     (shell) => (shell?.runningSubagentCount ?? 0) > 0,
   );
+  const lead = useAtomValue(
+    target === null ? EMPTY_JOB_LEAD_ATOM : environmentThreadShells.jobLeadRefAtom(target),
+  );
+  // Forks and launched helpers are members with no subagent record.
+  const hasMembers = useAtomValue(
+    target === null ? EMPTY_JOB_ATOM : environmentThreadShells.jobTreeAtom(target),
+    (job) => (job?.nodes.length ?? 0) > 0,
+  );
   if (target === null) return false;
+  if (hasMembers) return true;
+  if (
+    lead !== null &&
+    (lead.threadId !== target.threadId || lead.environmentId !== target.environmentId)
+  )
+    return true;
   if (hasRunningSubagent) return true;
   return hasAnyThreadSubagents({
     currentThreadId: target.threadId,
@@ -321,15 +341,13 @@ export function useThreadHasSubagents(target: AgentsTarget | null): boolean {
 type ThreadJobData = {
   descendantShells: ReadonlyArray<OrchestrationV2ThreadShell>;
   overview: ReturnType<typeof deriveThreadSubagentsOverview>;
-  job: ReturnType<typeof buildJobTree>;
+  job: JobTree;
   jobRows: ReadonlyArray<ReturnType<typeof deriveThreadSubagentsOverview>["rows"][number]>;
   totals: JobTotals;
 };
 function useThreadJobData(target: AgentsTarget): ThreadJobData;
 function useThreadJobData(target: AgentsTarget | null): ThreadJobData | null;
 function useThreadJobData(target: AgentsTarget | null): ThreadJobData | null {
-  const environmentId = target?.environmentId ?? null;
-  const threadId = target?.threadId ?? null;
   const familyReadState = threadFamilyRead(
     useAtomValue(
       target === null
@@ -362,16 +380,8 @@ function useThreadJobData(target: AgentsTarget | null): ThreadJobData | null {
           }),
     [target, subagentsSource, descendantShells, childShellsComplete, messages],
   );
-  const jobChildren = useAtomValue(environmentThreadShells.jobChildrenAtom);
-  const jobThreads = useAtomValue(
-    environmentId === null
-      ? EMPTY_JOB_THREADS_ATOM
-      : environmentThreadShells.environmentThreadIndexAtom(environmentId),
-  );
-  const job = useMemo(
-    () =>
-      target === null || threadId === null ? null : buildJobTree(target, jobChildren, jobThreads),
-    [target, threadId, jobChildren, jobThreads],
+  const job = useAtomValue(
+    target === null ? EMPTY_JOB_ATOM : environmentThreadShells.jobTreeAtom(target),
   );
   const jobRows = useMemo(
     () =>
@@ -390,23 +400,63 @@ function useThreadJobData(target: AgentsTarget | null): ThreadJobData | null {
   return { descendantShells, overview, job, jobRows, totals };
 }
 
+/** The chat whose job is shown: its lead's, or its own when the lead's computer can't be reached. */
+function useJobTarget(
+  requested: AgentsTarget,
+  wholeJob: boolean,
+): { readonly target: AgentsTarget; readonly leadUnreachable: boolean };
+function useJobTarget(
+  requested: AgentsTarget | null,
+  wholeJob: boolean,
+): { readonly target: AgentsTarget | null; readonly leadUnreachable: boolean };
+function useJobTarget(requested: AgentsTarget | null, wholeJob: boolean) {
+  const lead = useAtomValue(
+    requested === null ? EMPTY_JOB_LEAD_ATOM : environmentThreadShells.jobLeadRefAtom(requested),
+  );
+  const leadPhase = useEnvironmentConnection(lead?.environmentId ?? null).connection?.phase;
+  // A lead on a computer this phone cannot reach leaves only the open agent's own helpers.
+  const leadUnreachable =
+    wholeJob &&
+    lead !== null &&
+    lead.environmentId !== requested?.environmentId &&
+    leadPhase !== "connected";
+  return {
+    target: wholeJob && !leadUnreachable && lead !== null ? lead : requested,
+    leadUnreachable,
+  };
+}
+
 /** The chat's whole job counts, as the agents sheet shows them, for the chat's agents pill. */
 export function useThreadJobTotals(target: AgentsTarget | null): JobTotals | null {
-  return useThreadJobData(target)?.totals ?? null;
+  const { target: shown } = useJobTarget(target, true);
+  useMountThreadFamily(shown, "badge");
+  return useThreadJobData(shown)?.totals ?? null;
 }
 
 /** The chat's whole job: its agents, their helpers, the totals and "Stop all". */
 export function useThreadJob(
-  target: AgentsTarget,
-  /** "Stop all" also ends the chat's own reply, the only way to stop its commands. */
-  options?: { readonly stopsChat: boolean },
+  requested: AgentsTarget,
+  /** The background-work view retains its chat-specific stop behavior. */
+  options?: { readonly stopsChat?: boolean; readonly wholeJob?: boolean },
 ) {
+  useMountThreadFamily(requested, "sheet");
+  const { target, leadUnreachable } = useJobTarget(requested, options?.wholeJob === true);
   useMountThreadFamily(target, "sheet");
   const { descendantShells, overview, job, jobRows, totals } = useThreadJobData(target);
+  const leadShell = useAtomValue(environmentThreadShells.quietJobShellAtom(target));
+  const wholeJob = options?.wholeJob === true;
+  const canStopWhole =
+    !leadUnreachable &&
+    leadShell !== null &&
+    (jobLeadOverviewRow(leadShell).active || totals.running > 0);
+  const stopPlan = planJobStop(job, jobRows, { includeRoot: wholeJob });
   const jobStop = useJobStop({
     environmentId: target.environmentId,
-    ...planJobStop(job, jobRows),
+    ...stopPlan,
+    targets: wholeJob && !canStopWhole ? [] : stopPlan.targets,
     chat: options?.stopsChat ? target.threadId : undefined,
+    wholeJob,
+    requestRef: requested,
   });
   return {
     descendantShells,
@@ -415,11 +465,14 @@ export function useThreadJob(
     jobRows,
     totals,
     jobStop,
+    target,
+    leadShell,
+    leadUnreachable,
   };
 }
 
 export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
-  const target = props.route.params;
+  const requested = props.route.params;
   const isInspector = props.presentation === "inspector";
   const navigation = useNavigation();
   const openInspector = useOpenThreadInspector();
@@ -429,8 +482,9 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const gt = useGT();
   const { confirmDeleteThread } = useThreadListActions();
 
-  const { descendantShells, overview, job, jobRows, totals, jobStop } = useThreadJob(target);
-  const parentShell = useQuietThreadShell(target)?.source ?? null;
+  const { descendantShells, overview, job, totals, jobStop, target, leadShell, leadUnreachable } =
+    useThreadJob(requested, { wholeJob: true });
+  const parentShell = leadShell?.source ?? null;
   const serverConfig = useEnvironmentServerConfig(target.environmentId);
   const allProjects = useProjects();
 
@@ -454,23 +508,17 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
     ),
   ];
   const reach = useLinkedThreadReach(target.environmentId, reachSubagents);
-  // The list above is read from this computer, so helpers that run on a linked one follow it.
-  const listedThreadIds = new Set([
-    ...jobRows.map(rowThreadId),
-    ...jobRows.flatMap((row) =>
-      (row.workflowGroup === null
-        ? []
-        : [
-            ...row.workflowGroup.phases.flatMap((phase) => phase.members),
-            ...row.workflowGroup.unphasedMembers,
-          ]
-      ).map((member) => member.childThreadId as ThreadId | null),
-    ),
-  ]);
-  const linkedNodes = job.nodes.filter(
-    (node) =>
-      node.thread.environmentId !== target.environmentId && !listedThreadIds.has(node.thread.id),
+  const mergedRows = mergeJobOverviewRows(
+    job,
+    overview.rows,
+    [...overview.workflowMemberDescendants.values()].flat(),
   );
+  const scopedRows: ReadonlyArray<ScopedJobOverviewRow> = [
+    ...(leadShell === null ? [] : [{ ...jobLeadOverviewRow(leadShell), lead: !leadUnreachable }]),
+    ...mergedRows.map((row) => ({ ...row, depth: row.depth + (leadShell === null ? 0 : 1) })),
+  ];
+  const rowScopes = new Map(scopedRows.map((row) => [row.key, row]));
+  const labels = useSavedEnvironmentLabels();
   const hasLiveAgent = totals.running > 0;
 
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
@@ -479,7 +527,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
       if (closeInspectorSheet !== null) {
         closeInspectorSheet(() =>
           openLinkedRead(child, child.linked!, title, {
-            source: target,
+            source: requested,
             replace: false,
             fromAgents: true,
           }),
@@ -487,7 +535,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
         return;
       }
       openLinkedRead(child, child.linked, title, {
-        source: target,
+        source: requested,
         replace: !isInspector,
         fromAgents: true,
       });
@@ -495,7 +543,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
     }
     if (
       closeInspectorSheet === null &&
-      openInspector(target, {
+      openInspector(requested, {
         type: "thread",
         environmentId: child.environmentId,
         threadId: child.threadId,
@@ -530,6 +578,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
 
   const tree: AgentTreeContext = {
     environmentId: target.environmentId,
+    currentRef: requested,
     reach,
     tickSeconds: hasLiveAgent,
     providerLookup,
@@ -540,23 +589,27 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
     onDelete: (child) => confirmDeleteThread(scopeThreadShell(target.environmentId, child)),
   };
 
-  const listItems: AgentsListItem[] = flattenOverviewToListItems(overview.rows, false);
+  const listItems: AgentsListItem[] = flattenOverviewToListItems(scopedRows, false);
 
   const content = (
     <LegendList
       renderScrollComponent={NativeScrollView}
       nestedScrollEnabled
       data={listItems}
-      ListHeaderComponent={totals.total > 0 ? <JobSummary totals={totals} stop={jobStop} /> : null}
-      ListEmptyComponent={
-        linkedNodes.length > 0 ? null : (
-          <Text className="pt-6 text-center text-sm text-foreground-muted">
-            <T>No agents yet</T>
-          </Text>
-        )
+      ListHeaderComponent={
+        <>
+          {leadUnreachable ? (
+            <Text textRole="label" className="pb-2 text-foreground-muted">
+              <T>The lead's computer is not connected.</T>
+            </Text>
+          ) : null}
+          {scopedRows.length > 0 ? <JobSummary totals={totals} stop={jobStop} /> : null}
+        </>
       }
-      ListFooterComponent={
-        linkedNodes.length > 0 ? <LinkedAgents nodes={linkedNodes} tree={tree} /> : null
+      ListEmptyComponent={
+        <Text className="pt-6 text-center text-sm text-foreground-muted">
+          <T>No agents yet</T>
+        </Text>
       }
       extraData={{ tree, selectedPhaseByWorkflow }}
       keyExtractor={(item) => item.key}
@@ -611,7 +664,22 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
               branch={item.branch}
               stem={item.stem}
               trunkLines={item.trunkLines}
-              tree={tree}
+              tree={
+                rowScopes.get(item.key)?.environmentId !== undefined &&
+                rowScopes.get(item.key)?.environmentId !== tree.environmentId
+                  ? {
+                      ...tree,
+                      environmentId: rowScopes.get(item.key)!.environmentId,
+                      linkedComputer: {
+                        label: labels.get(rowScopes.get(item.key)!.environmentId) ?? null,
+                      },
+                      onDelete: (child) =>
+                        confirmDeleteThread(
+                          scopeThreadShell(rowScopes.get(item.key)!.environmentId, child),
+                        ),
+                    }
+                  : tree
+              }
             />
           </View>
         );
@@ -643,6 +711,7 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
 
 type AgentTreeContext = {
   readonly environmentId: EnvironmentId;
+  readonly currentRef: AgentsTarget;
   readonly reach: ReturnType<typeof useLinkedThreadReach>;
   readonly tickSeconds: boolean;
   readonly providerLookup: SubagentProviderLookup;
@@ -782,6 +851,11 @@ function AgentRowBody(props: {
         ? { environmentId: tree.environmentId, threadId: row.childThreadId }
         : null;
   const presentation = resolveSubagentRowPresentation(displaySubagent, target !== null, messages);
+  const current =
+    target !== null &&
+    target.environmentId === tree.currentRef.environmentId &&
+    target.threadId === tree.currentRef.threadId;
+  const lead = "lead" in row && row.lead === true;
   const runsOn = tree.linkedComputer?.label ?? presentation.runsOn;
 
   return (
@@ -792,7 +866,7 @@ function AgentRowBody(props: {
       trunkLines={props.trunkLines}
       wrapMeta
       leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
-      title={presentation.title}
+      title={lead ? gt`Lead · ${{ title: presentation.title }}` : presentation.title}
       meta={
         <>
           <Text
@@ -801,8 +875,13 @@ function AgentRowBody(props: {
           >
             {presentation.statusLabel}
           </Text>
+          {current ? (
+            <Text textRole="label" className="shrink-0 text-foreground-muted">
+              <T>Open now</T>
+            </Text>
+          ) : null}
           <AgentElapsed row={row} tickSeconds={tree.tickSeconds} />
-          <AgentTokens tokensUsed={rowTokens(row)} />
+          <ThreadRowTokens environmentId={tree.environmentId} row={row} />
           {runsOn !== null ? (
             <>
               <MetaSeparator />
@@ -858,7 +937,9 @@ function AgentRowBody(props: {
           </>
         ) : null
       }
-      onPress={target === null ? undefined : () => tree.onOpen(target, displaySubagent.title)}
+      onPress={
+        target === null || current ? undefined : () => tree.onOpen(target, displaySubagent.title)
+      }
       accessibilityHint={
         target === null
           ? gt`Provider-managed agent. Its work appears in the transcript.`
@@ -879,14 +960,71 @@ function AgentRowBody(props: {
   );
 }
 
-function AgentTokens(props: { readonly tokensUsed: number | null | undefined }) {
+function ThreadRowTokens(props: {
+  readonly environmentId: EnvironmentId;
+  readonly row: ThreadSubagentOverviewRow;
+}) {
+  const { row } = props;
+  const report = rowTokenReport(row);
+  if (report.kind === "total") return <AgentTokens tokensUsed={report.tokens} kind="total" />;
+  const threadId = row.childThreadId ?? row.subagent?.remoteChild?.threadId;
+  if (threadId === undefined || threadId === null)
+    return <AgentTokens tokensUsed={null} kind="context" />;
+  return (
+    <ThreadContextTokens
+      environmentId={row.subagent?.remoteChild?.environmentId ?? props.environmentId}
+      threadId={threadId}
+      fallbackThread={row.childShell}
+    />
+  );
+}
+
+function ThreadContextTokens(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly fallbackThread: OrchestrationV2ThreadShell | null;
+}) {
+  const ref = scopeThreadRef(props.environmentId, props.threadId);
+  const tokenState = useAtomValue(
+    environmentThreadShells.quietThreadShellAtom(ref),
+    encodeJobAgentTokenState,
+  );
+  const source = decodeJobAgentTokenState(tokenState, props.fallbackThread);
+  const read = useEnvironmentQuery(
+    source.kind === "read"
+      ? orchestrationEnvironment.threadContextTokens({
+          environmentId: props.environmentId,
+          input: source.input,
+        })
+      : null,
+  );
+  const tokens =
+    source.kind === "known"
+      ? source.tokens
+      : read.isSuccess || read.error !== null
+        ? read.data
+        : null;
+  return <AgentTokens tokensUsed={tokens} kind="context" />;
+}
+
+function AgentTokens(props: {
+  readonly tokensUsed: number | null | undefined;
+  readonly kind: "context" | "total";
+}) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  if (!props.tokensUsed) return null;
+  if (props.tokensUsed == null)
+    return (
+      <Text textRole="label" className="shrink-0 text-foreground-muted">
+        <T>Tokens unknown</T>
+      </Text>
+    );
   const tokens = formatTokens(props.tokensUsed, locale);
   return (
     <Text textRole="label" className="shrink-0 tabular-nums text-foreground-muted">
-      {gt`· ${{ tokens }} tokens`}
+      {props.kind === "context"
+        ? gt`· ${{ tokens }} tokens in context`
+        : gt`· ${{ tokens }} tokens`}
     </Text>
   );
 }
@@ -897,6 +1035,7 @@ function JobSummary(props: {
 }) {
   const gt = useGT();
   const { running, total: count } = props.totals;
+  const locale = useFormattingLocale();
   return (
     <View className="flex-row flex-wrap items-center justify-between gap-2 pb-3">
       <View className="flex-row flex-wrap gap-1">
@@ -909,79 +1048,22 @@ function JobSummary(props: {
             },
           )}`}
         </Text>
-        <AgentTokens tokensUsed={props.totals.tokens} />
+        {props.totals.tokens !== null ? (
+          <Text
+            textRole="label"
+            className="text-foreground-muted"
+          >{gt`${{ count: formatTokens(props.totals.tokens, locale) }} reported tokens`}</Text>
+        ) : null}
       </View>
       {props.stop === null ? null : (
         <Button
-          label={gt`Stop all`}
+          label={gt`Stop whole job`}
           tone="danger"
           size="compact"
           loading={props.stop.stopping}
           onPress={props.stop.onPress}
         />
       )}
-    </View>
-  );
-}
-
-/** A linked computer's agent, read from its thread shell, as a row of the list. */
-function linkedAgentRow(node: JobNode): ThreadSubagentOverviewRow {
-  const shell = node.thread.source;
-  const active = node.state === "running" || node.state === "waiting";
-  const status = node.state === "done" ? "completed" : node.state;
-  return {
-    key: `linked:${node.thread.environmentId}:${shell.id}`,
-    depth: node.depth - 1,
-    parentThreadId: shell.lineage.parentThreadId ?? shell.delegatedFrom?.threadId ?? shell.id,
-    childThreadId: shell.id,
-    subagent: null,
-    rawSubagent: null,
-    childShell: shell,
-    workflowGroup: null,
-    stopTarget:
-      active && node.ours && shell.creationSource !== "provider"
-        ? { kind: "thread", input: { threadId: shell.id } }
-        : null,
-    status,
-    active,
-    subtreeActive: active,
-    childCount: 0,
-    startedAt: (active ? shell.activityRunStartedAt : null) ?? shell.latestRunStartedAt ?? null,
-    completedAt: active ? null : (shell.latestRunCompletedAt ?? null),
-    updatedAt: shell.updatedAt,
-    sortTimeMs: 0,
-  };
-}
-
-function LinkedAgents(props: {
-  readonly nodes: ReadonlyArray<JobNode>;
-  readonly tree: AgentTreeContext;
-}) {
-  const { confirmDeleteThread } = useThreadListActions();
-  const labels = useSavedEnvironmentLabels();
-  return (
-    <View
-      className="overflow-hidden border-continuous bg-grouped-card"
-      style={{ marginTop: 16, borderRadius: CARD_RADIUS }}
-    >
-      {props.nodes.map((node) => {
-        const { environmentId } = node.thread;
-        return (
-          <AgentRow
-            key={`${environmentId}:${node.thread.id}`}
-            row={linkedAgentRow(node)}
-            level={node.depth - 1}
-            branch={null}
-            stem={null}
-            tree={{
-              ...props.tree,
-              environmentId,
-              linkedComputer: { label: labels.get(environmentId) ?? null },
-              onDelete: (child) => confirmDeleteThread(scopeThreadShell(environmentId, child)),
-            }}
-          />
-        );
-      })}
     </View>
   );
 }

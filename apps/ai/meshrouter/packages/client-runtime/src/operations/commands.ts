@@ -254,6 +254,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
 
 export interface InterruptThreadTurnInput extends ThreadCommandInput {
   readonly runId?: RunId;
+  readonly stopDelegatedTasks?: boolean;
+  readonly wholeJob?: boolean;
   readonly subagentId?: NodeId;
   readonly stopAllForRun?: { readonly runId: RunId; readonly siblings: ReadonlyArray<NodeId> };
   readonly turnId?: string;
@@ -1131,6 +1133,10 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
         type: "thread.stop",
         commandId: yield* allocateCommandId(input),
         threadId,
+        ...(input.stopDelegatedTasks === undefined
+          ? {}
+          : { stopDelegatedTasks: input.stopDelegatedTasks }),
+        ...(input.wholeJob === undefined ? {} : { wholeJob: input.wholeJob }),
       });
     }
   }

@@ -3873,6 +3873,7 @@ it.effect(
         compactIds: true,
       })) as Record<string, unknown>;
 
+      assert.deepEqual(plainWire.job, { threadId: rootId, depth: 0 });
       assert.isUndefined(plainWire.compactShell);
       assert.isUndefined(plainWire.ids);
       assert.strictEqual(compactWire.compactShell, true);
@@ -3895,7 +3896,7 @@ it.effect(
 
       const plainDecoded = yield* decodeWireThreadFamily(plainWire);
       const compactDecoded = yield* decodeWireThreadFamily(compactWire);
-      assert.deepEqual(compactDecoded, plainDecoded);
+      assert.deepEqual(compactDecoded, { ...plainDecoded, job: { threadId: rootId, depth: 1 } });
       assert.deepEqual(
         compactDecoded.threads.map((thread) => thread.id).toSorted(),
         [activeChildId, rootId].toSorted(),

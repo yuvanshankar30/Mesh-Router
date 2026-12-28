@@ -772,8 +772,31 @@ export const layerExecutor: Layer.Layer<
                 threadId: effect.threadId,
                 commandId: effect.commandId,
                 reason: effect.request.reason,
+                wholeJob: effect.request.wholeJob,
               })
               .pipe(
+                // The person's Stop was already accepted, so a last failure must show.
+                // A timeout arrives as an interrupt, which onError also sees.
+                Effect.onError((cause) =>
+                  effect.request.type !== "delegated-tasks.stop" ||
+                  effect.request.wholeJob !== true ||
+                  willRetry
+                    ? Effect.void
+                    : threads
+                        .dispatch({
+                          type: "thread.job-stop.fail",
+                          commandId: CommandId.make(`${effect.commandId}:failed`),
+                          threadId: effect.threadId,
+                          ...Option.match(Cause.findErrorOption(cause), {
+                            onNone: () => ({}),
+                            onSome: (error) =>
+                              error._tag === "LinkedJobStopError"
+                                ? { unreached: error.unreached }
+                                : {},
+                          }),
+                        })
+                        .pipe(Effect.ignore({ log: true })),
+                ),
                 Effect.mapError(
                   (cause) =>
                     new OrchestrationEffectExecutionError({

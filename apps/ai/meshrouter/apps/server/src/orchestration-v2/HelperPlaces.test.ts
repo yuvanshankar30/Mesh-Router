@@ -28,6 +28,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import { makeTurnItem } from "../../testkit/PersistenceFixtures.ts";
@@ -117,6 +118,8 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         )
       : checkpointWorkspace("helper-places"));
   const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
+  /** The threads whose provider turn was told to stop. */
+  const interrupted = new Set<ThreadId>();
   const adapter = McpToolkitSupport.makeScriptedProviderAdapter({
     instanceId,
     driver,
@@ -124,6 +127,22 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     cwd,
     capabilities: CodexProviderCapabilities,
     turns,
+    // As a provider does: the stopped turn ends.
+    onInterrupt: ({ providerThread, providerTurnId }) => {
+      const stopped = turns.findLast(({ turn }) => turn.providerThread.id === providerThread.id);
+      assert.isDefined(stopped);
+      interrupted.add(stopped.turn.threadId);
+      return Queue.offer(stopped.events, {
+        type: "turn.terminal",
+        driver,
+        providerThreadId: providerThread.id,
+        providerTurnId,
+        runOrdinal: stopped.turn.runOrdinal,
+        threadDisposition: "reusable",
+        status: "interrupted",
+        failure: null,
+      });
+    },
   });
   const beforeStatus = limits.beforeStatus;
   const layerOrchestrator =
@@ -303,7 +322,12 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     });
 
     /** Reports a shell command in the thread's running turn, as the provider would. */
-    const ran = Effect.fn("ran")(function* (threadId: ThreadId, input: string, exitCode: number) {
+    const ran = Effect.fn("ran")(function* (
+      threadId: ThreadId,
+      input: string,
+      exitCode: number,
+      status?: "running",
+    ) {
       const started = turns.findLast(({ turn }) => turn.threadId === threadId);
       assert.isDefined(started);
       const itemId = TurnItemId.make(`command:${threadId}`);
@@ -321,6 +345,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
           input,
           cwd: checkout,
           exitCode,
+          ...(status === undefined ? {} : { status }),
         }),
       });
     });
@@ -374,6 +399,15 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       cwd,
       addProject,
       startChat,
+      interrupted,
+      /** The "Stop whole job" command a client sends. */
+      stopJob: (threadId: ThreadId) =>
+        orchestrator.dispatch({
+          type: "thread.stop",
+          commandId: CommandId.make(`stop-job:${threadId}`),
+          threadId,
+          wholeJob: true,
+        }),
       endTurn,
       ran,
       /** Lets a queued turn of the thread start. */
@@ -984,6 +1018,203 @@ describe("helper limits", () => {
       yield* server.delegate(lead, "local");
       assert.match(yield* server.refusal("delegate_task", server.task("one-more")), RUNNING);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("a linked lead's Stop whole job stops what it launched here, and nothing else", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const farEnvironmentId = EnvironmentId.make("environment:far");
+      const farLead = ThreadId.make("far-lead");
+      const fromFar = {
+        ...agentIn(lead),
+        requestNamespace: "client:link",
+        thread: undefined,
+        client: {
+          sessionId: "link",
+          label: "Far",
+          access: "full-access",
+          linked: true,
+          senderThread: { environmentId: farEnvironmentId, threadId: farLead, title: "Far" },
+          senderJob: { environmentId: farEnvironmentId, threadId: farLead, depth: 0 },
+        },
+      } satisfies McpInvocationContext.McpInvocationScope;
+      const launched = yield* server.ok(
+        "t3_thread_launch",
+        { projectId, title: "Far work", message: "Go", clientRequestId: "far" },
+        fromFar,
+      );
+      const threadId = ThreadId.make(launched.threadId);
+      const local = yield* server.delegate(lead, "local");
+      yield* server.started(threadId);
+      const working = (id: ThreadId) =>
+        server.orchestrator
+          .getThreadProjection(id)
+          .pipe(Effect.map(({ runs }) => runs.at(-1)!.status));
+
+      const stop = {
+        threadId: farLead,
+        job: { environmentId: farEnvironmentId, threadId: farLead },
+        clientRequestId: "stop-far-job",
+      };
+      // An agent here cannot use it.
+      yield* server.refusal("t3_thread_interrupt", stop);
+      yield* server.ok("t3_thread_interrupt", stop, fromFar);
+      yield* server.worker.drain();
+      assert.notStrictEqual(yield* working(threadId), "running");
+      assert.strictEqual(yield* working(local.threadId), "running");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("Stop whole job stops the lead and its helpers, and nothing of another job", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const helper = yield* server.delegate(lead, "helper");
+      const nested = yield* server.delegate(helper.threadId, "nested");
+      const otherLead = ThreadId.make("thread:other-lead");
+      yield* server.startChat(otherLead);
+      const other = yield* server.delegate(otherLead, "other-helper");
+      const reached = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      // Holds the stop just after it has begun, while the helpers still run.
+      const { helperPlaces } = server.orchestrator;
+      const begin = helperPlaces.beginJobStop;
+      Object.assign(helperPlaces, {
+        beginJobStop: (id: ThreadId) =>
+          begin(id).pipe(
+            Effect.tap(() => Deferred.succeed(reached, undefined)),
+            Effect.tap(() => Deferred.await(release)),
+          ),
+      });
+
+      yield* server.stopJob(lead);
+      const stopping = yield* Effect.forkChild(server.worker.drain());
+      yield* Deferred.await(reached);
+      const threads = yield* server.threadCount;
+      assert.match(
+        yield* server.refusal(
+          "delegate_task",
+          server.task("during-stop"),
+          agentIn(helper.threadId),
+        ),
+        /job is stopping/,
+      );
+      assert.strictEqual(yield* server.threadCount, threads);
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(stopping);
+
+      assert.deepEqual(
+        [...server.interrupted].sort(),
+        [lead, helper.threadId, nested.threadId].sort(),
+      );
+      for (const threadId of [otherLead, other.threadId]) {
+        const { runs } = yield* server.orchestrator.getThreadProjection(threadId);
+        assert.strictEqual(runs.at(-1)!.status, "running");
+      }
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("Stop whole job finds a finished reply whose command still runs", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({});
+      const { threadId } = yield* server.delegate(lead, "background");
+      yield* server.ran(threadId, "pnpm dev", 0, "running");
+      yield* server.endTurn(threadId);
+      const { runs, turnItems } = yield* server.orchestrator.getThreadProjection(threadId);
+      assert.strictEqual(runs.at(-1)!.status, "completed");
+      assert.isTrue(turnItems.some((item) => item.status === "running"));
+
+      assert.deepEqual(yield* server.orchestrator.helperPlaces.localWorkingMembers(lead), [
+        threadId,
+      ]);
+      yield* server.stopJob(lead);
+      yield* server.worker.drain();
+      const stopped = yield* server.orchestrator.getThreadProjection(threadId);
+      assert.isFalse(stopped.turnItems.some((item) => item.status === "running"));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("takes helpers again after a whole-job stop is interrupted as it begins", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({});
+      const reached = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const { helperPlaces } = server.orchestrator;
+      const begin = helperPlaces.beginJobStop;
+      Object.assign(helperPlaces, {
+        beginJobStop: (id: ThreadId) =>
+          begin(id).pipe(
+            Effect.tap(() => Deferred.succeed(reached, undefined)),
+            Effect.tap(() => Deferred.await(release)),
+          ),
+      });
+      yield* server.stopJob(lead);
+      const stopping = yield* Effect.forkChild(server.worker.drain());
+      yield* Deferred.await(reached);
+      const interrupting = yield* Effect.forkChild(Fiber.interrupt(stopping));
+      yield* Effect.yieldNow;
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(interrupting);
+
+      Object.assign(helperPlaces, { beginJobStop: begin });
+      yield* helperPlaces.assertRoom(lead, 1);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("says in the lead's chat that an accepted Stop whole job gave up", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({});
+      yield* server.delegate(lead, "helper");
+      Object.assign(server.orchestrator.helperPlaces, {
+        localWorkingMembers: () => Effect.die("stop failed"),
+      });
+      const failures = server.orchestrator
+        .getThreadProjection(lead)
+        .pipe(
+          Effect.map(({ turnItems }) =>
+            turnItems.flatMap((item) => (item.type === "error" ? [item.title] : [])),
+          ),
+        );
+
+      yield* server.stopJob(lead);
+      yield* server.worker.drain();
+      // The first failure is retried, and says nothing yet.
+      assert.deepEqual(yield* failures, []);
+      for (let attempt = 1; attempt < 5; attempt++) {
+        yield* TestClock.adjust("1 minute");
+        yield* server.worker.drain();
+      }
+      assert.deepEqual(yield* failures, ["Could not stop the whole job"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "whole-job stop finds only its own active helpers and refuses new helpers while stopping",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* makeServer({ maxRunningHelpers: 8 });
+        const otherLead = ThreadId.make("other-job");
+        yield* server.startChat(otherLead);
+        const helper = yield* server.delegate(lead, "our-helper");
+        const other = yield* server.delegate(otherLead, "other-helper");
+        const { helperPlaces } = server.orchestrator;
+        assert.deepEqual(yield* helperPlaces.localWorkingMembers(lead), [helper.threadId]);
+        yield* Effect.acquireUseRelease(
+          helperPlaces.beginJobStop(lead),
+          () =>
+            Effect.gen(function* () {
+              assert.match(
+                yield* server.refusal("delegate_task", server.task("during-stop")),
+                /job is stopping/,
+              );
+              assert.deepEqual(yield* helperPlaces.localWorkingMembers(otherLead), [
+                other.threadId,
+              ]);
+              yield* server.delegate(otherLead, "independent");
+            }),
+          (release) => release,
+        );
+        yield* server.delegate(lead, "after-stop");
+      }).pipe(Effect.scoped),
   );
 
   it.effect("holds a place for a helper that starts in a linked environment", () =>

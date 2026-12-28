@@ -3092,11 +3092,28 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
           { location: "active", familyOf: input.threadId },
           "Failed to load the thread family",
         ).pipe(
-          Effect.map((family) => ({
-            ...family,
-            ...(input.compactShell === true ? { compactShell: true as const } : {}),
-            ...(input.compactIds === true ? { idTable: true as const } : {}),
-          })),
+          Effect.flatMap((family) =>
+            threadManagement.helperPlaces
+              .familyJob(
+                input.threadId,
+                family.threads.map((thread) => thread.id),
+              )
+              .pipe(
+                Effect.map((membership) => ({
+                  ...family,
+                  ...membership,
+                  ...(input.compactShell === true ? { compactShell: true as const } : {}),
+                  ...(input.compactIds === true ? { idTable: true as const } : {}),
+                })),
+                Effect.mapError(
+                  (cause) =>
+                    new OrchestrationV2GetShellSnapshotError({
+                      message: "Failed to load the thread's job",
+                      cause,
+                    }),
+                ),
+              ),
+          ),
         ),
       [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (input) => {
         const pruneOffWindowMessages = input.acceptPrunedOffWindowMessages === true;

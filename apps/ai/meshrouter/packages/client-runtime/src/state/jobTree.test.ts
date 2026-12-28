@@ -1,19 +1,38 @@
-import { EnvironmentId, NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentId,
+  NodeId,
+  ProviderThreadId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../environment/scoped.ts";
 import {
+  buildJobLeadRow,
   buildJobTree,
+  decodeJobAgentTokenState,
+  encodeJobAgentTokenState,
   failedAgentThreads,
+  jobAgentTokenSource,
   jobNodeElapsedMs,
   jobOutcomeCounts,
   jobTotals,
+  lastReportedContextTokens,
   planJobStop,
+  resolveJobAgentFacts,
+  resolveJobLeadThreadId,
+  resolveJobLeadRef,
+  mergeJobOverviewRows,
+  rowTokenReport,
+  jobLeadOverviewRow,
 } from "./jobTree.ts";
 import { type EnvironmentThreadShell, presentThreadShell } from "./models.ts";
 import { v2Now, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
@@ -92,10 +111,56 @@ const rowsOf = (subagents: ReadonlyArray<OrchestrationV2Subagent>) =>
   }).rows;
 
 describe("job tree", () => {
+  it("merges linked descendants into the same ordered tree without duplicate scoped rows", () => {
+    const remoteEnvironment = EnvironmentId.make("remote");
+    const local = running("same");
+    const remote = presentThreadShell(remoteEnvironment, {
+      ...local.source,
+      delegatedFrom: { ...root, title: "Lead" },
+    });
+    const nested = presentThreadShell(remoteEnvironment, {
+      ...running("nested").source,
+      lineage: {
+        parentThreadId: remote.id,
+        rootThreadId: remote.id,
+        relationshipToParent: "subagent",
+      },
+    });
+    const tree = buildJobTree(
+      root,
+      new Map([
+        [scopedThreadKey(root), [local, remote]],
+        [scopedThreadKey({ environmentId: remoteEnvironment, threadId: remote.id }), [nested]],
+      ]),
+    );
+    const rows = mergeJobOverviewRows(tree, []);
+    expect(rows.map((row) => [row.environmentId, row.childThreadId, row.depth])).toEqual([
+      [environmentId, local.id, 0],
+      [remoteEnvironment, remote.id, 0],
+      [remoteEnvironment, nested.id, 1],
+    ]);
+    expect(jobLeadOverviewRow(running("chat")).stopTarget?.input).toEqual({
+      threadId: root.threadId,
+      stopDelegatedTasks: false,
+    });
+    expect(planJobStop(tree, [], { includeRoot: true }).targets).toEqual([
+      { kind: "thread", environmentId, input: { threadId: root.threadId, wholeJob: true } },
+    ]);
+  });
+
+  it("uses reported cumulative tokens for a provider's own agent, with or without a thread", () => {
+    for (const childThreadId of [null, ThreadId.make("native-thread")]) {
+      const row = rowsOf([
+        record("native", { origin: "provider_native", totalTokens: 42_000, childThreadId }),
+      ])[0]!;
+      expect(rowTokenReport(row)).toEqual({ kind: "total", tokens: 42_000 });
+    }
+  });
+
   it("reads a flat job", () => {
     const tree = buildJobTree(root, family({ chat: [running("a"), agent("b")] }));
     expect(shape(tree)).toEqual(["a:1:running", "b:1:done"]);
-    expect(jobTotals(tree)).toEqual({ running: 1, total: 2, tokens: 100 });
+    expect(jobTotals(tree)).toEqual({ running: 1, total: 2, tokens: null });
     expect(tree.nodes[0]!.model).toBe(v2ThreadShell.modelSelection.model);
     const started = Date.parse(tree.nodes[0]!.startedAt!);
     expect(jobNodeElapsedMs(tree.nodes[0]!, started + 5_000)).toBe(5_000);
@@ -107,8 +172,18 @@ describe("job tree", () => {
       family({ chat: [running("a")], a: [running("b")], b: [running("c"), agent("d")] }),
     );
     expect(shape(tree)).toEqual(["a:1:running", "b:2:running", "c:3:running", "d:3:done"]);
-    expect(jobTotals(tree)).toEqual({ running: 3, total: 4, tokens: 300 });
+    expect(jobTotals(tree)).toEqual({ running: 3, total: 4, tokens: null });
     expect(stopped(tree)).toEqual(["a", "b", "c"]);
+  });
+
+  it("counts a row the tree has no shell for, once", () => {
+    const tree = buildJobTree(root, family({ chat: [running("a")] }));
+    const row = (id: string) =>
+      ({ childThreadId: ThreadId.make(id), active: true }) as ThreadSubagentOverviewRow;
+    expect(jobTotals(tree, [row("a"), row("unseen"), row("unseen")])).toMatchObject({
+      running: 2,
+      total: 2,
+    });
   });
 
   it("cuts a loop", () => {
@@ -191,8 +266,8 @@ describe("job tree", () => {
       }),
       record("task-threadless", { totalTokens: 2 }),
     ]);
-    // The thread's own count wins, so no agent is added twice.
-    expect(jobTotals(tree, rows)).toEqual({ running: 2, total: 3, tokens: 142 });
+    // Only reported cumulative totalTokens are summed; context activityTokensUsed is never mixed in.
+    expect(jobTotals(tree, rows)).toEqual({ running: 2, total: 3, tokens: 49 });
     expect([...failedAgentThreads(rows)]).toEqual(["native"]);
   });
 
@@ -246,7 +321,7 @@ describe("job tree", () => {
       targets: [{ kind: "subagent", input, environmentId }],
       unstoppable: 2,
     });
-    expect(jobTotals(tree, [row, threadless])).toEqual({ running: 3, total: 3, tokens: 200 });
+    expect(jobTotals(tree, [row, threadless])).toEqual({ running: 3, total: 3, tokens: null });
   });
 
   it("counts a provider's own agent as stopped with the thread it runs under", () => {
@@ -498,5 +573,173 @@ describe("job tree", () => {
     const tree = buildJobTree(root, family(entries));
     expect(tree.nodes.at(-1)!.depth).toBe(50);
     expect(jobTotals(tree).running).toBe(50);
+  });
+
+  it("includes the lead first and covers direct native helpers when stopping the whole job", () => {
+    const native = running("direct", {
+      creationSource: "provider",
+      lineage: {
+        parentThreadId: root.threadId,
+        relationshipToParent: "subagent",
+        rootThreadId: root.threadId,
+      },
+    });
+    const tree = buildJobTree(root, family({ chat: [running("app"), native] }));
+    const plan = planJobStop(tree, [], { includeRoot: true });
+    expect(plan.targets.map((target) => target.input.threadId)).toEqual(["chat"]);
+    expect(plan.unstoppable).toBe(0);
+    const leadRow = buildJobLeadRow(running("chat").source);
+    expect(leadRow).toMatchObject({ kind: "lead", depth: 0, active: true, status: "running" });
+  });
+});
+
+describe("resolveJobLeadThreadId", () => {
+  const leadId = ThreadId.make("lead");
+  const helperId = ThreadId.make("helper");
+  const nestedId = ThreadId.make("nested");
+  const shell = (
+    id: ThreadId,
+    parentThreadId: ThreadId | null,
+    over: Partial<OrchestrationV2ThreadShell["lineage"]> = {},
+  ) =>
+    agent(id, {
+      lineage: {
+        rootThreadId: leadId,
+        parentThreadId,
+        relationshipToParent: parentThreadId === null ? null : "subagent",
+        ...over,
+      },
+    }).source;
+  const index = (...threads: ReadonlyArray<OrchestrationV2ThreadShell>) =>
+    new Map(threads.map((thread) => [thread.id, thread]));
+
+  it("reads the server's lead even through a missing or cross-computer parent", () => {
+    const remote = EnvironmentId.make("other");
+    const ref = { environmentId, threadId: nestedId };
+    expect(
+      resolveJobLeadRef(ref, () => undefined, {
+        threadId: leadId,
+        environmentId: remote,
+        depth: 2,
+      }),
+    ).toEqual({ environmentId: remote, threadId: leadId });
+    const parent = { environmentId: remote, threadId: helperId };
+    expect(
+      resolveJobLeadRef(ref, (target) =>
+        target.environmentId === environmentId
+          ? {
+              ...shell(nestedId, null),
+              delegatedFrom: { ...parent, title: "Parent" },
+            }
+          : shell(helperId, leadId),
+      ),
+    ).toEqual({ environmentId: remote, threadId: leadId });
+  });
+
+  it("finds the lead from any agent of the job", () => {
+    const job = index(shell(leadId, null), shell(helperId, leadId), shell(nestedId, helperId));
+    for (const id of [leadId, helperId, nestedId]) {
+      expect(resolveJobLeadThreadId(id, job)).toBe(leadId);
+    }
+  });
+
+  it("stops at side chats, forks, and missing ancestors", () => {
+    const side = shell(helperId, leadId, { sideChat: true });
+    const fork = shell(helperId, leadId, { relationshipToParent: "fork" });
+    for (const parent of [side, fork]) {
+      expect(
+        resolveJobLeadThreadId(
+          nestedId,
+          index(shell(leadId, null), parent, shell(nestedId, helperId)),
+        ),
+      ).toBe(helperId);
+    }
+    expect(resolveJobLeadThreadId(nestedId, index(shell(nestedId, helperId)))).toBe(helperId);
+  });
+
+  it("chooses the same lead on every entry into a cycle", () => {
+    const cycle = index(shell(leadId, helperId), shell(helperId, leadId), shell(nestedId, leadId));
+    for (const id of [leadId, helperId, nestedId]) {
+      expect(resolveJobLeadThreadId(id, cycle)).toBe(helperId);
+    }
+  });
+});
+
+describe("resolveJobAgentFacts", () => {
+  const work = ProviderInstanceId.make("codex_work");
+  const providers = [
+    {
+      instanceId: work,
+      driver: ProviderDriverKind.make("codex"),
+      displayName: "Work account",
+      models: [],
+    },
+  ] as unknown as ReadonlyArray<ServerProvider>;
+  const facts = (...input: Parameters<typeof resolveJobAgentFacts>) => {
+    const { accountLabel, modelLabel } = resolveJobAgentFacts(...input);
+    return { accountLabel, modelLabel };
+  };
+
+  it("names the account and the model that ran", () => {
+    expect(
+      facts(
+        {
+          subagent: record("task", { providerInstanceId: work, model: "gpt-5.4" }),
+          thread: null,
+        },
+        providers,
+      ),
+    ).toEqual({
+      accountLabel: "Work account",
+      modelLabel: "GPT-5.4",
+    });
+  });
+
+  it("leaves an unknown account, and a model a provider's own agent did not report, unknown", () => {
+    const native = agent("native", { creationSource: "provider" }).source;
+    expect(facts({ subagent: null, thread: native }, providers)).toEqual({
+      accountLabel: null,
+      modelLabel: null,
+    });
+  });
+});
+
+describe("agent context tokens", () => {
+  it("reads an ended agent's last report and encodes selector keys without losing null", () => {
+    const live = running("live", { activityTokensUsed: 43_000 });
+    expect(jobAgentTokenSource(live.source)).toEqual({ kind: "known", tokens: 43_000 });
+    expect(encodeJobAgentTokenState(live)).toBe("k:43000");
+    expect(decodeJobAgentTokenState("k:43000", null)).toEqual({ kind: "known", tokens: 43_000 });
+    expect(encodeJobAgentTokenState(running("empty", { activityTokensUsed: null }))).toBe("k:");
+    expect(decodeJobAgentTokenState("k:", null)).toEqual({ kind: "known", tokens: null });
+
+    const ended = agent("ended", { updatedAt: v2Now });
+    expect(jobAgentTokenSource(ended.source)).toEqual({
+      kind: "read",
+      input: { threadId: ThreadId.make("ended"), revision: DateTime.formatIso(v2Now) },
+    });
+    const encoded = encodeJobAgentTokenState(ended);
+    expect(decodeJobAgentTokenState(encoded, null)).toEqual({
+      kind: "read",
+      input: { threadId: ThreadId.make("ended"), revision: DateTime.formatIso(v2Now) },
+    });
+
+    const active = ProviderThreadId.make("provider-active");
+    const turn = (providerThreadId: ProviderThreadId, usedTokens: number, updatedAt: string) =>
+      ({ providerThreadId, tokenUsage: { usedTokens, updatedAt } }) as never;
+    const turns = [
+      turn(active, 10, "2026-06-20T00:00:00.000Z"),
+      turn(active, 20, "2026-06-20T00:01:00.000Z"),
+      turn(ProviderThreadId.make("provider-left"), 99, "2026-06-20T00:02:00.000Z"),
+    ];
+    expect(
+      lastReportedContextTokens({
+        thread: { activeProviderThreadId: active },
+        providerTurns: turns,
+      }),
+    ).toBe(20);
+    expect(
+      lastReportedContextTokens({ thread: { activeProviderThreadId: active }, providerTurns: [] }),
+    ).toBeNull();
   });
 });

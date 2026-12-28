@@ -973,6 +973,11 @@ export interface ProjectionStoreV2Shape {
   readonly hasPendingDelegatedCompletion: (
     childThreadId: ThreadId,
   ) => Effect.Effect<boolean, ProjectionStoreV2Error>;
+  /** Threads whose commands or provider background work may outlast their reply. */
+  readonly listBackgroundWorkThreads: () => Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionStoreV2Error
+  >;
   readonly getNextTurnItemOrdinal: (
     threadId: ThreadId,
   ) => Effect.Effect<number, ProjectionStoreV2Error>;
@@ -2733,6 +2738,12 @@ export function threadShellFromProjection(
     ...(projection.thread.delegatedFrom === undefined
       ? {}
       : { delegatedFrom: projection.thread.delegatedFrom }),
+    ...(projection.thread.launchedFrom === undefined
+      ? {}
+      : { launchedFrom: projection.thread.launchedFrom }),
+    ...(projection.thread.helperJob === undefined
+      ? {}
+      : { helperJob: projection.thread.helperJob }),
     ...(projection.thread.workflowRun === undefined
       ? {}
       : { workflowRun: projection.thread.workflowRun }),
@@ -3059,6 +3070,12 @@ function shellFromState(input: {
     ...(input.state.thread.delegatedFrom === undefined
       ? {}
       : { delegatedFrom: input.state.thread.delegatedFrom }),
+    ...(input.state.thread.launchedFrom === undefined
+      ? {}
+      : { launchedFrom: input.state.thread.launchedFrom }),
+    ...(input.state.thread.helperJob === undefined
+      ? {}
+      : { helperJob: input.state.thread.helperJob }),
     ...(input.state.thread.workflowRun === undefined
       ? {}
       : { workflowRun: input.state.thread.workflowRun }),
@@ -10543,6 +10560,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         ),
         Effect.mapError(controlReadError(ThreadId.make("thread:helpers"))),
       );
+    const listBackgroundWorkThreads: ProjectionStoreV2Shape["listBackgroundWorkThreads"] = () =>
+      sql<{ readonly thread_id: string }>`
+        SELECT thread_id FROM orchestration_v2_projection_turn_items
+          INDEXED BY orchestration_v2_projection_turn_items_recovery_idx
+        WHERE type IN ('command_execution', 'dynamic_tool', 'subagent')
+          AND status IN ('pending', 'running', 'waiting')
+        UNION
+        SELECT thread_id FROM orchestration_v2_projection_provider_threads
+        WHERE thread_id IS NOT NULL
+          AND CASE WHEN json_valid(payload_json)
+            THEN json_array_length(payload_json, '$.pendingBackgroundTasks') > 0
+            ELSE 0 END`.pipe(
+        Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+        Effect.mapError(controlReadError(ThreadId.make("thread:helpers"))),
+      );
     const hasPendingDelegatedCompletion: ProjectionStoreV2Shape["hasPendingDelegatedCompletion"] =
       Effect.fn("ProjectionStore.hasPendingDelegatedCompletion")((childThreadId) =>
         sql`SELECT 1 FROM orchestration_v2_projection_subagents AS task
@@ -15429,6 +15461,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       listLiveNestedThreads: readOnReader(listLiveNestedThreads),
       getHelperLinks: readOnReader(getHelperLinks),
       listHelperHolders: readOnReader(listHelperHolders),
+      listBackgroundWorkThreads: readOnReader(listBackgroundWorkThreads),
       hasPendingDelegatedCompletion: readOnReader(hasPendingDelegatedCompletion),
       getNextTurnItemOrdinal: readOnReader(getNextTurnItemOrdinal),
       getTurnItem: readOnReader(getTurnItem),

@@ -734,6 +734,22 @@ export function useDescendantSubagentShells(
   );
 }
 
+const NO_JOB_LEAD_ATOM = Atom.make<ScopedThreadRef | null>(null);
+
+/** The lead of the job `ref` works in: its topmost ancestor through subagent launches, or itself. */
+export function useJobLeadRef(ref: ScopedThreadRef | null): ScopedThreadRef | null {
+  return useAtomValue<ScopedThreadRef | null>(
+    ref === null ? NO_JOB_LEAD_ATOM : environmentThreadShells.jobLeadRefAtom(ref),
+  );
+}
+
+/** Like `useQuietThreadShell`, but ignores live `activityTokensUsed` ticks. */
+export function useQuietJobShell(ref: ScopedThreadRef | null): EnvironmentThreadShell | null {
+  return useAtomValue(
+    ref === null ? EMPTY_THREAD_SHELL_ATOM : environmentThreadShells.quietJobShellAtom(ref),
+  );
+}
+
 const NO_SUBAGENTS_ATOM = Atom.make(false);
 const NO_FAMILY_MOUNT_ATOM = Atom.make(null);
 
@@ -775,17 +791,21 @@ export function useSubagentChildShellsComplete(ref: ScopedThreadRef | null): boo
 
 const threadHasSubagentsAtomFamily = Atom.family((key: string) => {
   const ref = parseThreadKey(key);
-  return Atom.make((get) =>
-    hasAnyThreadSubagents({
-      currentThreadId: ref.threadId,
-      projection: get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
-      shells: get(environmentThreadShells.descendantSubagentsAtom(ref)),
-      childShellsComplete: get(threadSubagentFamilySettledAtomFamily(key)),
-    }),
+  return Atom.make(
+    (get) =>
+      threadKey(get(environmentThreadShells.jobLeadRefAtom(ref))) !== key ||
+      // Forks and launched helpers are members with no subagent record.
+      get(environmentThreadShells.jobTreeAtom(ref)).nodes.length > 0 ||
+      hasAnyThreadSubagents({
+        currentThreadId: ref.threadId,
+        projection: get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
+        shells: get(environmentThreadShells.descendantSubagentsAtom(ref)),
+        childShellsComplete: get(threadSubagentFamilySettledAtomFamily(key)),
+      }),
   ).pipe(Atom.withLabel(`web-thread-has-subagents:${key}`));
 });
 
-/** Whether the thread's projection or child shells show a subagent; holds while that answer does. */
+/** Whether the thread is part of a job: a subagent itself, or one its projection or child shells show. */
 export function useThreadHasSubagents(ref: ScopedThreadRef | null): boolean {
   useSubagentChildShellsComplete(ref);
   return useAtomValue(

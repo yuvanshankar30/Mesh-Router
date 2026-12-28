@@ -425,6 +425,21 @@ export class ThreadManagementWorktreeRestoreError extends Schema.TaggedError<Thr
   }
 }
 
+export class LinkedJobStopError extends Schema.TaggedError<LinkedJobStopError>()(
+  "LinkedJobStopError",
+  { unreached: Schema.Array(Schema.String) },
+) {
+  override get message(): string {
+    return `Could not stop this job's agents on ${this.unreached.join(", ")}.`;
+  }
+}
+
+/** Stops a lead's job on linked computers and names those it could not. */
+export type LinkedJobStop = (input: {
+  readonly lead: ThreadId;
+  readonly commandId: CommandId;
+}) => Effect.Effect<ReadonlyArray<string>>;
+
 export class ThreadManagementProviderInstanceDisabledError extends Schema.TaggedError<ThreadManagementProviderInstanceDisabledError>()(
   "ThreadManagementProviderInstanceDisabledError",
   {
@@ -664,7 +679,10 @@ export interface ThreadManagementServiceShape {
     { readonly matched: ReadonlyArray<string>; readonly unmatched: ReadonlyArray<string> },
     ThreadManagementBackgroundWaitError
   >;
+  /** The peer layer sits above this service, so it registers its own part of a job stop. */
+  readonly registerLinkedJobStop: (stop: LinkedJobStop) => Effect.Effect<void>;
   readonly stopDelegatedTasks: (input: {
+    readonly wholeJob?: boolean | undefined;
     readonly remoteDispatch?: Orchestrator.OrchestratorV2["Service"]["dispatch"];
     readonly threadId: ThreadId;
     readonly commandId: CommandId;
@@ -672,7 +690,9 @@ export interface ThreadManagementServiceShape {
     readonly stoppedBy?: OrchestrationV2ThreadReference | undefined;
   }) => Effect.Effect<
     void,
-    Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
+    | Orchestrator.OrchestratorV2Error
+    | ThreadManagementProviderInstanceDisabledError
+    | LinkedJobStopError
   >;
   readonly getThreadEventSequence: Orchestrator.OrchestratorV2["Service"]["getThreadEventSequence"];
   readonly recoverDelegatedTask: Orchestrator.OrchestratorV2["Service"]["recoverDelegatedTask"];
@@ -2519,9 +2539,17 @@ const make = Effect.gen(function* () {
     );
   };
 
-  const stopDelegatedTasks: ThreadManagementServiceShape["stopDelegatedTasks"] = Effect.fn(
-    "ThreadManagementService.stopDelegatedTasks",
-  )(function* (input) {
+  type StopTaskInput = Parameters<ThreadManagementServiceShape["stopDelegatedTasks"]>[0];
+  const stopTaskTree = Effect.fn("ThreadManagementService.stopTaskTree")(function* (
+    input: StopTaskInput,
+    visited: Set<ThreadId>,
+    jobLead?: ThreadId,
+  ): Effect.fn.Return<
+    void,
+    Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
+  > {
+    if (visited.has(input.threadId)) return;
+    visited.add(input.threadId);
     const { subagents } = yield* orchestrator.getThreadRecords(input.threadId, ["subagents"]);
     const failures: Array<
       Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
@@ -2585,6 +2613,17 @@ const make = Effect.gen(function* () {
         continue;
       }
       const threadId = task.childThreadId;
+      if (visited.has(threadId)) continue;
+      if (jobLead !== undefined) {
+        const job = yield* orchestrator.helperPlaces
+          .jobOf(threadId)
+          .pipe(
+            Effect.mapError(
+              (cause) => new Orchestrator.OrchestratorProjectionError({ threadId, cause }),
+            ),
+          );
+        if (job.environmentId !== undefined || job.threadId !== jobLead) continue;
+      }
       // Follow-up tasks reuse a child thread; walk its subtree only once.
       if (stoppedChildThreadIds.has(threadId)) continue;
       stoppedChildThreadIds.add(threadId);
@@ -2627,12 +2666,18 @@ const make = Effect.gen(function* () {
           });
         }
         if (hasAppOwnedChildren) {
-          yield* stopDelegatedTasks({
-            threadId,
-            commandId: input.commandId,
-            reason: input.reason,
-            stoppedBy: input.stoppedBy,
-          });
+          yield* stopTaskTree(
+            {
+              threadId,
+              commandId: input.commandId,
+              reason: input.reason,
+              stoppedBy: input.stoppedBy,
+            },
+            visited,
+            jobLead,
+          );
+        } else {
+          visited.add(threadId);
         }
       }).pipe(
         Effect.catch((error) =>
@@ -2647,8 +2692,63 @@ const make = Effect.gen(function* () {
     if (failures[0] !== undefined) return yield* failures[0];
   });
 
+  let linkedJobStop: LinkedJobStop | undefined;
+  const stopDelegatedTasks: ThreadManagementServiceShape["stopDelegatedTasks"] = Effect.fn(
+    "ThreadManagementService.stopDelegatedTasks",
+  )(function* (input) {
+    const visited = new Set<ThreadId>();
+    if (input.wholeJob !== true) return yield* stopTaskTree(input, visited);
+    // Acquired and released as one: an interrupt in between would refuse helpers until a restart.
+    const stopJob = Effect.gen(function* () {
+      const failures: Array<
+        Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
+      > = [];
+      yield* stopTaskTree(input, visited, input.threadId).pipe(
+        Effect.catch((error) => Effect.sync(() => failures.push(error))),
+      );
+      // Agent-launched threads and agent forks do not have a delegated-task record. The same
+      // server membership used for helper limits finds them, even behind a deleted ancestor.
+      const members = yield* orchestrator.helperPlaces
+        .localWorkingMembers(input.threadId)
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new Orchestrator.OrchestratorProjectionError({ threadId: input.threadId, cause }),
+          ),
+        );
+      for (const threadId of members) {
+        if (visited.has(threadId)) continue;
+        yield* Effect.gen(function* () {
+          yield* dispatch({
+            type: "thread.stop",
+            commandId: CommandId.make(`${input.commandId}:stop:${threadId}`),
+            threadId,
+            stopDelegatedTasks: false,
+          });
+          yield* stopTaskTree({ ...input, threadId }, visited, input.threadId);
+        }).pipe(Effect.catch((error) => Effect.sync(() => failures.push(error))));
+      }
+      const unreached =
+        linkedJobStop === undefined
+          ? []
+          : yield* linkedJobStop({ lead: input.threadId, commandId: input.commandId });
+      if (unreached.length > 0) return yield* new LinkedJobStopError({ unreached });
+      if (failures[0] !== undefined) return yield* failures[0];
+    });
+    return yield* Effect.acquireUseRelease(
+      orchestrator.helperPlaces.beginJobStop(input.threadId),
+      () => stopJob,
+      (release) => release,
+    );
+  });
+
   return ThreadManagementService.of({
     helperPlaces: orchestrator.helperPlaces,
+    registerLinkedJobStop: Effect.fn("ThreadManagementService.registerLinkedJobStop")((stop) =>
+      Effect.sync(() => {
+        linkedJobStop = stop;
+      }),
+    ),
     ensureLegacyTranscript,
     searchThreadStream: (input) =>
       Stream.unwrap(

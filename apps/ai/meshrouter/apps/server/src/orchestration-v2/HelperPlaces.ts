@@ -1,10 +1,11 @@
-import type { NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  OrchestrationV2AppThread,
   OrchestrationV2DomainEvent,
   OrchestrationV2HelperJob,
   OrchestrationV2ServerCommand,
 } from "@t3tools/contracts/orchestrationV2";
+import { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
+export { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -18,7 +19,7 @@ import type { ProjectionStoreV2Error, ProjectionStoreV2Shape } from "./Projectio
 export class OrchestratorHelperLimitError extends Schema.TaggedError<OrchestratorHelperLimitError>()(
   "OrchestratorHelperLimitError",
   {
-    limit: Schema.Literals(["depth", "running"]),
+    limit: Schema.Literals(["depth", "running", "stopping"]),
     /** The setting's value. */
     max: Schema.Number,
     /** The refused helper's depth, or how many helpers the job has running. */
@@ -32,6 +33,7 @@ export class OrchestratorHelperLimitError extends Schema.TaggedError<Orchestrato
       this.requested > 1
         ? `None of the ${this.requested} helpers was started.`
         : "The helper was not started.";
+    if (this.limit === "stopping") return `This job is stopping. ${refused}`;
     return this.limit === "depth"
       ? `Helper depth limit reached (maxHelperDepth is ${this.max}). ${refused} It would be ${this.current} levels below this job's first chat. Trying again will not help: do the work in this chat, or report back what is left. A person can change maxHelperDepth in this server's settings.json.`
       : `Running helper limit reached (maxRunningHelpers is ${this.max}). ${refused} This job already has ${this.current} running. Wait for one to finish, or cancel one you no longer need, then try again${this.requested > 1 ? " or ask for fewer" : ""}. You can also do the work in this chat. A person can change maxRunningHelpers in this server's settings.json.`;
@@ -51,48 +53,12 @@ export const HelperPlaceHeld = Context.Reference<boolean>("t3/HelperPlaces/Helpe
   defaultValue: () => false,
 });
 
-/** What places a thread in a job, read from its stored row or from the event that creates it. */
-export interface HelperLink {
-  /** The thread here whose agent started this one, if one did. */
-  readonly startedBy: ThreadId | null;
-  /** For a thread a linked environment's agent started: that job, at the depth of its caller. */
-  readonly elsewhere: OrchestrationV2HelperJob | null;
-}
-
 /** Work that holds a place: a helper thread, or a task whose helper runs in a linked environment. */
 export interface HelperHolder {
   readonly threadId: ThreadId;
   /** Set for a remote task, whose `threadId` is the parent's. */
   readonly remoteTaskId?: NodeId;
 }
-
-/**
- * A subagent belongs to its parent's job and a launched thread to its launcher's. So does a fork an
- * agent made; a person's fork, or a person's own thread, is the first chat of a new job.
- */
-export const helperLink = (
-  thread: Pick<
-    OrchestrationV2AppThread,
-    "lineage" | "createdBy" | "launchedFrom" | "delegatedFrom" | "helperJob"
-  >,
-): HelperLink => {
-  const { lineage, launchedFrom, delegatedFrom, helperJob } = thread;
-  if (
-    lineage.relationshipToParent === "subagent" ||
-    (lineage.relationshipToParent === "fork" && thread.createdBy === "agent")
-  )
-    return { startedBy: lineage.parentThreadId, elsewhere: null };
-  if (helperJob != null) return { startedBy: null, elsewhere: helperJob };
-  // An older linked environment names only the calling thread, so its job is taken to start there.
-  const caller = delegatedFrom ?? launchedFrom;
-  if (caller == null) return { startedBy: null, elsewhere: null };
-  return caller.environmentId === undefined
-    ? { startedBy: caller.threadId, elsewhere: null }
-    : {
-        startedBy: null,
-        elsewhere: { environmentId: caller.environmentId, threadId: caller.threadId, depth: 0 },
-      };
-};
 
 const jobKey = (job: OrchestrationV2HelperJob) => `${job.environmentId ?? ""}/${job.threadId}`;
 
@@ -101,6 +67,25 @@ export interface HelperPlaces {
   readonly jobOf: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2HelperJob, ProjectionStoreV2Error>;
+  readonly familyJob: (
+    threadId: ThreadId,
+    family: ReadonlyArray<ThreadId>,
+  ) => Effect.Effect<
+    {
+      readonly job: OrchestrationV2HelperJob;
+      readonly jobMembers: ReadonlyArray<{ readonly threadId: ThreadId; readonly depth: number }>;
+    },
+    ProjectionStoreV2Error
+  >;
+  /** Threads here with work left for this lead, which runs here unless `environmentId` says. */
+  readonly localWorkingMembers: (
+    lead: ThreadId,
+    environmentId?: EnvironmentId,
+  ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
+  readonly beginJobStop: (
+    lead: ThreadId,
+    environmentId?: EnvironmentId,
+  ) => Effect.Effect<Effect.Effect<void>>;
   /** Fails when `count` more helpers of `threadId` would pass a limit. Holds nothing. */
   readonly assertRoom: (
     threadId: ThreadId,
@@ -150,7 +135,10 @@ const plannedStarts = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => {
 };
 
 export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (options: {
-  readonly projectionStore: Pick<ProjectionStoreV2Shape, "getHelperLinks" | "listHelperHolders">;
+  readonly projectionStore: Pick<
+    ProjectionStoreV2Shape,
+    "getHelperLinks" | "listHelperHolders" | "listBackgroundWorkThreads"
+  >;
   readonly serverSettings: ServerSettings.ServerSettingsService["Service"];
 }): Effect.fn.Return<HelperPlaces> {
   const { projectionStore, serverSettings } = options;
@@ -158,6 +146,18 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   let freed = 0;
   // Helpers being started in a linked environment, whose tasks are recorded here only afterwards.
   const reserved = new Map<string, { readonly job: string; readonly calls: number }>();
+  const stoppingJobs = new Map<string, number>();
+  const checkStopping = (key: string, count: number) =>
+    stoppingJobs.has(key)
+      ? Effect.fail(
+          new OrchestratorHelperLimitError({
+            limit: "stopping",
+            max: 0,
+            current: 0,
+            requested: count,
+          }),
+        )
+      : Effect.void;
 
   const jobsOf = Effect.fnUntraced(function* (
     threadIds: Iterable<ThreadId>,
@@ -188,6 +188,12 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
         if (link?.startedBy == null) break;
         current = link.startedBy;
         depth += 1;
+      }
+      if (links.get(current)?.startedBy != null && seen.has(current)) {
+        const path = [...seen];
+        const cycle = path.slice(path.indexOf(current));
+        const lead = [...cycle].sort()[0]!;
+        return { threadId: lead, depth: path.indexOf(lead) };
       }
       return { threadId: current, depth };
     };
@@ -236,6 +242,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
     function* (threadId, count) {
       const { maxHelperDepth, maxRunningHelpers } = yield* limits;
       const job = yield* jobOf(threadId);
+      yield* checkStopping(jobKey(job), count);
       yield* checkDepth(job.depth + 1, maxHelperDepth, count);
       const held = (yield* holdersByJob()).get(jobKey(job))?.size ?? 0;
       yield* checkRunning(held, count, maxRunningHelpers);
@@ -249,7 +256,9 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
     const { maxHelperDepth, maxRunningHelpers } = yield* limits;
     const jobOfThread = yield* jobsOf(working, created);
     for (const threadId of created.keys()) {
-      yield* checkDepth(jobOfThread(threadId).depth, maxHelperDepth, 1);
+      const job = jobOfThread(threadId);
+      yield* checkStopping(jobKey(job), 1);
+      yield* checkDepth(job.depth, maxHelperDepth, 1);
     }
     const helpers = [...working].filter((threadId) => jobOfThread(threadId).depth > 0);
     if (helpers.length === 0) return;
@@ -257,6 +266,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
     const starting = new Map<string, number>();
     for (const threadId of helpers) {
       const key = jobKey(jobOfThread(threadId));
+      yield* checkStopping(key, 1);
       const held = byJob.get(key);
       // A helper that already holds a place keeps it for its next turn.
       if (held?.has(threadId) === true) continue;
@@ -268,6 +278,58 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
 
   return {
     jobOf,
+    familyJob: Effect.fn("HelperPlaces.familyJob")(function* (threadId, family) {
+      const lookup = yield* jobsOf([threadId, ...family]);
+      const job = lookup(threadId);
+      return {
+        job,
+        jobMembers: family.flatMap((id) => {
+          const member = lookup(id);
+          return jobKey(member) === jobKey(job) ? [{ threadId: id, depth: member.depth }] : [];
+        }),
+      };
+    }),
+    localWorkingMembers: Effect.fn("HelperPlaces.localWorkingMembers")(
+      function* (lead, environmentId) {
+        const holders = yield* projectionStore.listHelperHolders();
+        const ids = [
+          ...new Set([
+            ...holders.map((holder) => holder.threadId),
+            // Stop must reach these too; they hold no helper place.
+            ...(yield* projectionStore.listBackgroundWorkThreads()),
+          ]),
+        ];
+        const jobOfThread = yield* jobsOf(ids);
+        return ids
+          .filter((id) => {
+            const job = jobOfThread(id);
+            return (
+              job.environmentId === environmentId &&
+              job.threadId === lead &&
+              !(environmentId === undefined && id === lead)
+            );
+          })
+          .sort((a, b) => jobOfThread(a).depth - jobOfThread(b).depth);
+      },
+    ),
+    beginJobStop: (lead, environmentId) =>
+      lock.withPermit(
+        Effect.sync(() => {
+          const key = jobKey({
+            threadId: lead,
+            depth: 0,
+            ...(environmentId === undefined ? {} : { environmentId }),
+          });
+          stoppingJobs.set(key, (stoppingJobs.get(key) ?? 0) + 1);
+          return lock.withPermit(
+            Effect.sync(() => {
+              const remaining = (stoppingJobs.get(key) ?? 1) - 1;
+              if (remaining === 0) stoppingJobs.delete(key);
+              else stoppingJobs.set(key, remaining);
+            }),
+          );
+        }),
+      ),
     assertRoom,
     freed: () => freed,
     hold: Effect.fn("HelperPlaces.hold")(function* (id, threadId) {

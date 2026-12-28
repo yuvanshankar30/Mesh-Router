@@ -907,6 +907,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.background-work.settle":
     case "thread.interrupt.unresponsive":
     case "thread.stop":
+    case "thread.job-stop.fail":
     case "thread.handoff.update":
     case "thread.link-origin.adopt":
     case "provider.switch":
@@ -997,6 +998,7 @@ function delegatedTasksStopEffect(command: {
   readonly commandId: CommandId;
   readonly threadId: ThreadId;
   readonly reason?: string | undefined;
+  readonly wholeJob?: boolean | undefined;
 }): PendingOrchestrationEffectV2 {
   return {
     id: `effect:${command.commandId}:delegated-tasks.stop`,
@@ -1005,6 +1007,7 @@ function delegatedTasksStopEffect(command: {
     request: {
       type: "delegated-tasks.stop",
       ...(command.reason === undefined ? {} : { reason: command.reason }),
+      ...(command.wholeJob === undefined ? {} : { wholeJob: command.wholeJob }),
     },
   };
 }
@@ -14528,6 +14531,52 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
+  const dispatchJobStopFail = Effect.fn("Orchestrator.dispatchJobStopFail")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "thread.job-stop.fail" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const { thread, runs } = yield* loadProjectionForCommand(command, ["runs"]);
+    if (thread.deletedAt !== null) return;
+    const run = runs.findLast((entry) => entry.status !== "queued");
+    const now = yield* DateTime.now;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: command.threadId,
+      ...(run === undefined ? {} : { runId: run.id }),
+      providerInstanceId: thread.providerInstanceId,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make(`turn-item:${command.commandId}`),
+        threadId: command.threadId,
+        runId: run?.id ?? null,
+        nodeId: run?.rootNodeId ?? null,
+        providerThreadId: run?.providerThreadId ?? null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: yield* nextTurnItemOrdinal({ thread }),
+        status: "failed",
+        title: "Could not stop the whole job",
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "error",
+        failure: {
+          class: "unknown",
+          message:
+            command.unreached === undefined
+              ? "Stop whole job did not finish. Some agents may still be running."
+              : `Could not stop this job's agents on ${command.unreached.join(", ")}. They may still be running there.`,
+          code: null,
+          retryable: null,
+        },
+      },
+    });
+  });
+
   const dispatchThreadUserInputDismiss = Effect.fn("Orchestrator.dispatchThreadUserInputDismiss")(
     function* (
       command: Extract<OrchestrationV2Command, { readonly type: "thread.user-input.dismiss" }>,
@@ -17605,14 +17654,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     const projection = { ...records, turnItems };
     if (projection.thread.deletedAt !== null) return undefined;
+    if (command.wholeJob === true) {
+      const job = yield* helperPlaces.jobOf(command.threadId).pipe(mapDispatchError(command));
+      if (job.environmentId !== undefined || job.threadId !== command.threadId) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Stop whole job must target its lead.",
+        });
+      }
+    }
     // Queued after the interrupt, since a thread's effects run in order.
     const stopDelegatedTasks =
       command.stopDelegatedTasks === false ||
-      !projection.subagents.some(
-        (task) =>
-          task.origin === "app_owned" &&
-          (task.childThreadId !== null || task.remoteChild !== undefined),
-      )
+      (command.wholeJob !== true &&
+        !projection.subagents.some(
+          (task) =>
+            task.origin === "app_owned" &&
+            (task.childThreadId !== null || task.remoteChild !== undefined),
+        ))
         ? Effect.void
         : Ref.update(effects, (existing) => [...existing, delegatedTasksStopEffect(command)]);
     const latestRun = projection.runs.findLast((run) => run.status !== "queued");
@@ -20027,6 +20087,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "link_request.record":
         yield* dispatchLinkRequestRecord(command, events, effects);
+        break;
+      case "thread.job-stop.fail":
+        yield* dispatchJobStopFail(command, events);
         break;
       default:
         return yield* dispatchUnsupported(command);

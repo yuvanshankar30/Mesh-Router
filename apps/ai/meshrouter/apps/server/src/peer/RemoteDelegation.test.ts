@@ -166,6 +166,9 @@ interface BoxThread {
   readonly afterLaunch: Ref.Ref<Effect.Effect<void>>;
   /** Once set, the box's thread calls go to this real orchestration. */
   readonly real: Ref.Ref<ThreadManagement.ThreadManagementService["Service"] | null>;
+  /** Each "Stop whole job" that reached the box, as its lead and the lead's computer. */
+  readonly jobStops: Ref.Ref<ReadonlyArray<ReadonlyArray<string | undefined>>>;
+  readonly refusesJobStop: Ref.Ref<boolean>;
 }
 
 const makeBoxThread = Effect.gen(function* () {
@@ -205,6 +208,8 @@ const makeBoxThread = Effect.gen(function* () {
     queuedStarted: yield* Deferred.make<"started" | "promoted">(),
     afterLaunch: yield* Ref.make<Effect.Effect<void>>(Effect.void),
     real: yield* Ref.make<ThreadManagement.ThreadManagementService["Service"] | null>(null),
+    jobStops: yield* Ref.make<ReadonlyArray<ReadonlyArray<string | undefined>>>([]),
+    refusesJobStop: yield* Ref.make(false),
   } satisfies BoxThread;
 });
 
@@ -688,6 +693,18 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
     Effect.map(ThreadManagement.ThreadManagementService, (base) =>
       ThreadManagement.ThreadManagementService.of({
         ...base,
+        helperPlaces: {
+          ...base.helperPlaces,
+          localWorkingMembers: (lead, environmentId) =>
+            Ref.update(thread.jobStops, (seen) => [...seen, [lead, environmentId]]).pipe(
+              Effect.andThen(Ref.get(thread.refusesJobStop)),
+              Effect.flatMap((refuses) =>
+                refuses
+                  ? Effect.die("refused")
+                  : base.helperPlaces.localWorkingMembers(lead, environmentId),
+              ),
+            ),
+        },
         getThreadShell: (threadId) =>
           there(mocked.getThreadShell(threadId), (real) => real.getThreadShell(threadId)),
         getProjectThreadRecords: (input, kinds, options) =>
@@ -2214,6 +2231,29 @@ it.effect("cancel ends the task here even when the link is gone", () =>
       expect(task?.status).toBe("cancelled");
       expect(task?.result).toContain("could not be stopped in Box");
       expect(yield* Ref.get(thread.interrupted)).toBe(0);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("Stop whole job reaches the linked computer, and names one that cannot be told", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { thread, a } = yield* setupDelegation();
+      const stopJob = (commandId: string) =>
+        a.threads.stopDelegatedTasks({
+          threadId: parentThreadId,
+          commandId: CommandId.make(commandId),
+          wholeJob: true,
+        });
+      // Nothing here records a helper launched there, yet the box is told.
+      yield* stopJob("command:stop-job");
+      expect(yield* Ref.get(thread.jobStops)).toEqual([[parentThreadId, laptop.environmentId]]);
+
+      yield* Ref.set(thread.refusesJobStop, true);
+      expect(yield* Effect.flip(stopJob("command:stop-job-again"))).toMatchObject({
+        _tag: "LinkedJobStopError",
+        unreached: ["Box"],
+      });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

@@ -729,6 +729,42 @@ export const OrchestrationV2AppThread = Schema.Struct({
 });
 export type OrchestrationV2AppThread = typeof OrchestrationV2AppThread.Type;
 
+/** What places a thread in a job, read from its stored row or from the event that creates it. */
+export interface HelperLink {
+  /** The thread here whose agent started this one, if one did. */
+  readonly startedBy: ThreadId | null;
+  /** For a thread a linked environment's agent started: that job, at the depth of its caller. */
+  readonly elsewhere: OrchestrationV2HelperJob | null;
+}
+
+/**
+ * A subagent belongs to its parent's job and a launched thread to its launcher's. So does a fork an
+ * agent made; a person's fork, or a person's own thread, is the first chat of a new job.
+ */
+export const helperLink = (
+  thread: Pick<
+    OrchestrationV2AppThread,
+    "lineage" | "createdBy" | "launchedFrom" | "delegatedFrom" | "helperJob"
+  >,
+): HelperLink => {
+  const { lineage, launchedFrom, delegatedFrom, helperJob } = thread;
+  if (
+    lineage.relationshipToParent === "subagent" ||
+    (lineage.relationshipToParent === "fork" && thread.createdBy === "agent")
+  )
+    return { startedBy: lineage.parentThreadId, elsewhere: null };
+  if (helperJob != null) return { startedBy: null, elsewhere: helperJob };
+  // An older linked environment names only the calling thread, so its job is taken to start there.
+  const caller = delegatedFrom ?? launchedFrom;
+  if (caller == null) return { startedBy: null, elsewhere: null };
+  return caller.environmentId === undefined
+    ? { startedBy: caller.threadId, elsewhere: null }
+    : {
+        startedBy: null,
+        elsewhere: { environmentId: caller.environmentId, threadId: caller.threadId, depth: 0 },
+      };
+};
+
 /** A visit changes read state only, so its event leaves the rest of the thread out. */
 export const OrchestrationV2ThreadVisit = Schema.Struct({
   lastVisitedAt: OrchestrationV2AppThread.fields.lastVisitedAt,
@@ -2904,6 +2940,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
+  launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
+  helperJob: Schema.optional(OrchestrationV2HelperJob),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
   latestRunId: Schema.NullOr(RunId),
@@ -3019,6 +3057,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   historyOrigin: OrchestrationV2ThreadShell.fields.historyOrigin,
   linkOrigin: OrchestrationV2ThreadShell.fields.linkOrigin,
   delegatedFrom: OrchestrationV2ThreadShell.fields.delegatedFrom,
+  launchedFrom: OrchestrationV2ThreadShell.fields.launchedFrom,
+  helperJob: OrchestrationV2ThreadShell.fields.helperJob,
   workflowRun: OrchestrationV2ThreadShell.fields.workflowRun,
   handoff: OrchestrationV2ThreadShell.fields.handoff,
   latestRunId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.latestRunId),
@@ -3744,6 +3784,7 @@ export const OrchestrationV2Command = Schema.Union([
      * do under their caller's dispatch limit. Otherwise Stop also stops every task under the thread.
      */
     stopDelegatedTasks: Schema.optional(Schema.Boolean),
+    wholeJob: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.create"),
@@ -4618,6 +4659,14 @@ const OrchestrationV2InternalCommand = Schema.Union([
    * Records or updates a link an agent asked the user to make. Internal so no
    * client can mark a request linked without the link being made.
    */
+  /** Shows in the lead's timeline that an accepted "stop whole job" gave up. */
+  Schema.Struct({
+    type: Schema.Literal("thread.job-stop.fail"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    /** Linked computers that could not be told to stop, by name. */
+    unreached: Schema.optional(Schema.Array(Schema.String)),
+  }),
   Schema.Struct({
     type: Schema.Literal("link_request.record"),
     commandId: CommandId,
@@ -4870,6 +4919,10 @@ export type OrchestrationV2GetThreadFamilyInput = typeof OrchestrationV2GetThrea
 export const OrchestrationV2ThreadFamily = withCompactShellWire(
   Schema.Struct({
     snapshotSequence: NonNegativeInt,
+    job: Schema.optional(OrchestrationV2HelperJob),
+    jobMembers: Schema.optional(
+      Schema.Array(Schema.Struct({ threadId: ThreadId, depth: NonNegativeInt })),
+    ),
     threads: Schema.Array(OrchestrationV2ThreadShell),
     compactShell: CompactShellMarker,
     idTable: IdTableMarker,

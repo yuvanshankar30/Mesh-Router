@@ -204,6 +204,9 @@ const isFinal = (error: OrchestratorMcpFailure) =>
 
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
 
+// Shorter than the effect's own limit, so a silent computer is named rather than timing it out.
+const LINKED_JOB_STOP_TIMEOUT = Duration.seconds(15);
+
 const make = Effect.gen(function* () {
   const followRetry = yield* FollowRetrySchedule;
   const forwarding = yield* PeerForwarding.PeerForwarding;
@@ -1868,6 +1871,58 @@ const make = Effect.gen(function* () {
         );
       }).pipe(Effect.ignoreCause({ log: true })),
     );
+
+  /**
+   * This computer's "Stop whole job", sent to every linked one: a helper launched there leaves
+   * no record here, so only the computer running it knows. A read-only link never ran one.
+   */
+  yield* threads.registerLinkedJobStop(({ lead, commandId }) =>
+    Effect.gen(function* () {
+      const listed = yield* links.list;
+      if (listed.length === 0) return [];
+      const { thread } = yield* threads.getThreadRecords(lead, []);
+      const scope: ThreadScope = {
+        environmentId: hereId,
+        requestNamespace: `job-stop:${lead}`,
+        thread: {
+          threadId: lead,
+          providerSessionId: `job-stop:${lead}`,
+          providerInstanceId: thread.providerInstanceId,
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 0,
+      };
+      const unreached = yield* Effect.forEach(
+        listed.filter((link) => link.access !== "read-only"),
+        (link) =>
+          forwarding
+            .interruptThread(scope, link.environmentId, {
+              threadId: lead,
+              job: { environmentId: hereId, threadId: lead },
+              clientRequestId: `${commandId}:${link.environmentId}`,
+            })
+            .pipe(
+              Effect.timeout(LINKED_JOB_STOP_TIMEOUT),
+              Effect.as([]),
+              Effect.catch((error) =>
+                Effect.logWarning("Unable to stop a job on a linked computer", {
+                  environmentId: link.environmentId,
+                  error,
+                }).pipe(Effect.as([link.label])),
+              ),
+            ),
+        { concurrency: "unbounded" },
+      );
+      return unreached.flat();
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("Unable to read the linked computers", error).pipe(
+          Effect.as(["linked computers"]),
+        ),
+      ),
+    ),
+  );
 
   return RemoteDelegation.of({ delegate, sending, followUp, cancel, runStatus, start });
 });
