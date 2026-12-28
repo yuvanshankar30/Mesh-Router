@@ -895,16 +895,73 @@ describe("limitRecoveryCommand arming", () => {
               );
               yield* Fiber.join(failed);
               yield* worker.drain();
-              yield* TestClock.adjust("5 seconds");
+              // Days apart, so the chat still waits on the last limit when the first is over a week
+              // old. The first limit resets in seconds, and a sweep has to act before that.
+              yield* TestClock.adjust(index === 0 ? "5 seconds" : "6 days");
             }
             // Each account had its turn, so the lead hears of it and nothing more is billed.
             assert.deepEqual(yield* helperTask, ["failed"]);
-            for (let sweeps = 0; sweeps < 3; sweeps += 1) {
-              yield* TestClock.adjust("5 seconds");
-              yield* settings.updateSettings({ promptSuggestionsEnabled: sweeps % 2 === 0 });
+            // 12, 14.5, 16 and 23 days after the first account ran out.
+            const waits = ["5 seconds", "60 hours", "36 hours", "7 days"] as const;
+            for (const [index, wait] of waits.entries()) {
+              yield* TestClock.adjust(wait);
+              yield* settings.updateSettings({ promptSuggestionsEnabled: index % 2 === 0 });
               yield* sweep;
+              assert.deepEqual(yield* accounts, [instanceId, ...tried]);
+              assert.deepEqual(yield* helperTask, ["failed"]);
             }
-            assert.deepEqual(yield* accounts, [instanceId, ...tried]);
+
+            // A person chooses the first account again and it works, so the chat may go back to it.
+            const chooses = Effect.fnUntraced(function* (account: ProviderInstanceId) {
+              const running = yield* turnRunning();
+              yield* orchestrator.dispatch({
+                type: "message.dispatch",
+                commandId: CommandId.make(`choose-${account}`),
+                threadId: childThreadId,
+                messageId: MessageId.make(`message:choose-${account}`),
+                text: "Carry on",
+                attachments: [],
+                modelSelection: { ...modelSelection, instanceId: account },
+                dispatchMode: { type: "start_immediately" },
+                createdBy: "user",
+                creationSource: "web",
+              });
+              yield* worker.drain();
+              yield* Fiber.join(running);
+              const run = (yield* read).runs.at(-1)!;
+              assert.equal(run.providerInstanceId, account);
+              const ended = yield* watch(
+                (event) =>
+                  event.type === "run.updated" &&
+                  event.payload.id === run.id &&
+                  (event.payload.status === "completed" || event.payload.status === "failed"),
+              );
+              return {
+                entry: turns.find(({ turn }) => turn.runId === run.id)!,
+                providerTurn: (yield* read).providerTurns.find(
+                  (turn) => turn.runAttemptId === run.activeAttemptId,
+                )!,
+                ended,
+              };
+            });
+            const worked = yield* chooses(fullAccount);
+            yield* finishTurn(worked.entry, worked.providerTurn, yield* DateTime.now);
+            yield* Fiber.join(worked.ended);
+            yield* worker.drain();
+            const out = yield* chooses(spareAccount);
+            yield* limitTurn(out.entry, out.providerTurn, yield* DateTime.now, null);
+            yield* Fiber.join(out.ended);
+            yield* worker.drain();
+            const back = yield* turnRunning();
+            yield* sweep;
+            yield* Fiber.join(back);
+            assert.deepEqual(yield* accounts, [
+              instanceId,
+              ...tried,
+              fullAccount,
+              spareAccount,
+              fullAccount,
+            ]);
             return;
           }
           if (noRoom) {

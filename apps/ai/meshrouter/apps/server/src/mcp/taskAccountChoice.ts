@@ -65,9 +65,9 @@ export const costsExtra = (account: ServerProvider, model: string | undefined, n
 const OPEN_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * The accounts a chat must not be handed back to: its last work there ended at a limit that may
- * still hold. A paid account stays out even after its reset, because it reports no usage: two of
- * them with short limits would otherwise pass the chat back and forth, and bill for it each time.
+ * Accounts a chat must not be handed back to after a limit there. A paid one stays out until it has
+ * worked in the chat again: it reports no usage. A plan one is out until its reset, or with none
+ * known for a week counted back from the limit that stopped the chat, so waiting starts no new round.
  */
 export function accountsLimitedInChat(input: {
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
@@ -76,6 +76,11 @@ export function accountsLimitedInChat(input: {
   readonly now: number;
 }): ReadonlySet<ProviderInstanceId> {
   const limited = new Set<ProviderInstanceId>();
+  const last = latestExecutedRun(input.runs);
+  const stoppedMs =
+    last !== null && latestRootProviderFailure(last, input.turnItems)?.class === "usage_limit"
+      ? DateTime.toEpochMillis(last.completedAt ?? last.requestedAt)
+      : input.now;
   for (const instanceId of new Set(input.runs.map((run) => run.providerInstanceId))) {
     const run = latestExecutedRun(
       input.runs.filter((run) => run.providerInstanceId === instanceId),
@@ -84,11 +89,13 @@ export function accountsLimitedInChat(input: {
     if (run === null || failure?.class !== "usage_limit") continue;
     const resetMs = failure.resetAt == null ? Number.NaN : Date.parse(failure.resetAt);
     const account = input.accounts.find((candidate) => candidate.instanceId === instanceId);
-    const open =
-      Number.isNaN(resetMs) ||
-      (account !== undefined && costsExtra(account, run.modelSelection.model, input.now));
+    const paid = account !== undefined && costsExtra(account, run.modelSelection.model, input.now);
     const endedMs = DateTime.toEpochMillis(run.completedAt ?? run.requestedAt);
-    if (resetMs > input.now || (open && endedMs > input.now - OPEN_LIMIT_MS)) {
+    if (
+      paid ||
+      resetMs > input.now ||
+      (Number.isNaN(resetMs) && endedMs > stoppedMs - OPEN_LIMIT_MS)
+    ) {
       limited.add(instanceId);
     }
   }

@@ -194,14 +194,18 @@ describe("accountsLimitedInChat", () => {
     expect(limited(plan, [{ agoMs: 1000, resetInMs: 1000 }])).toBe(true);
     expect(limited(plan, [{ agoMs: 1000, resetInMs: -1 }])).toBe(false);
     expect(limited(plan, [{ agoMs: 1000, resetInMs: null }])).toBe(true);
-    expect(limited(plan, [{ agoMs: 8 * DAY_MS, resetInMs: null }])).toBe(false);
+    // The week is counted back from the limit that stopped the chat, so waiting frees nothing.
+    expect(limited(plan, [{ agoMs: 8 * DAY_MS, resetInMs: null }])).toBe(true);
+    expect(limited(plan, [{ agoMs: 8 * DAY_MS, resetInMs: -1 }])).toBe(false);
   });
 
-  it("keeps a paid account out after its reset, until it worked again or a week passed", () => {
+  it("keeps a paid account out until it worked in the chat again, however long ago", () => {
     expect(limited(paid, [{ agoMs: 5000, resetInMs: -1 }])).toBe(true);
     expect(limited(paid, [{ agoMs: 5000, resetInMs: null }])).toBe(true);
     expect(limited(paid, [{ agoMs: 5000, resetInMs: null }, { agoMs: 1000 }])).toBe(false);
-    expect(limited(paid, [{ agoMs: 8 * DAY_MS, resetInMs: -1 }])).toBe(false);
+    expect(limited(paid, [{ agoMs: 30 * DAY_MS, resetInMs: -1 }])).toBe(true);
+    expect(limited(paid, [{ agoMs: 30 * DAY_MS, resetInMs: null }])).toBe(true);
+    expect(limited(paid, [{ agoMs: 30 * DAY_MS, resetInMs: -1 }, { agoMs: 1000 }])).toBe(false);
   });
 });
 
