@@ -15,6 +15,7 @@ import { DraftId } from "../composerDraftStore";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
+import { serverEnvironment } from "../state/server";
 import { sourceControlEnvironment } from "../state/sourceControl";
 
 const createdProject = {
@@ -42,6 +43,7 @@ const scopes = vi.hoisted(() => ({
       }) => Promise<{ _tag: "Success"; value: Partial<EnvironmentProject> }>
     >(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
+  updateSettings: vi.fn().mockResolvedValue({ _tag: "Success" }),
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = false) => {
   scopes.denied = deniedScope;
@@ -53,6 +55,7 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   scopes.moveWorkspace.mockClear();
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
+  scopes.updateSettings.mockClear();
   scopes.addProject.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { id: ProjectId.make("project-cloned") },
@@ -111,7 +114,9 @@ vi.mock("../state/use-atom-command", () => ({
         ? scopes.addProject
         : command === projectEnvironment.moveThreadWorkspace
           ? scopes.moveWorkspace
-          : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+          : command === serverEnvironment.updateSettings
+            ? scopes.updateSettings
+            : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -305,6 +310,38 @@ it.each([
   );
   expect(scopes.openDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({ environmentId, projectId: opened?.input.projectId }),
+  );
+});
+
+it("allows an account for handover on the machine that has it", async () => {
+  setup();
+  scopes.hasRemote = true;
+  scopes.remoteProviders = [
+    {
+      instanceId: ProviderInstanceId.make("spare"),
+      driver: ProviderDriverKind.make("codex"),
+      enabled: true,
+      installed: true,
+      version: "1.0.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-13T00:00:00.000Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    },
+  ];
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette());
+  await page.getByRole("combobox").fill("runs out");
+  await page.getByRole("option", { name: "When an account runs out...", exact: true }).click();
+  await page.getByRole("option", { name: "Allow handover to spare (Build machine)" }).click();
+
+  await vi.waitFor(() =>
+    expect(scopes.updateSettings).toHaveBeenCalledWith({
+      environmentId: "remote",
+      input: { patch: { usageLimitHandoverAccounts: ["spare"] } },
+    }),
   );
 });
 

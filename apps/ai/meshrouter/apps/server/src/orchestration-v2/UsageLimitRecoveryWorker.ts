@@ -1,6 +1,7 @@
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as DueHint from "../scheduling/DueHint.ts";
@@ -13,6 +14,8 @@ import * as ThreadManagement from "./ThreadManagementService.ts";
 import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { chooseHandoverAccount } from "../mcp/taskAccountChoice.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 // Events that can make a thread a candidate or change its command; streaming items cannot.
 const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
@@ -30,6 +33,7 @@ const makeSweep = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const due = DueHint.make();
   yield* forkParked(
     Stream.runForEach(orchestrator.streamReactorEvents("withTurnItems"), (event) =>
@@ -37,6 +41,9 @@ const makeSweep = Effect.gen(function* () {
     ),
   );
   yield* forkParked(Stream.runForEach(settings.streamChanges, () => due.invalidate));
+  if (Option.isSome(providers)) {
+    yield* forkParked(Stream.runForEach(providers.value.streamChanges, () => due.invalidate));
+  }
   let seenFreed = 0;
   return Effect.fn("UsageLimitRecoveryWorker.sweep", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
@@ -47,6 +54,40 @@ const makeSweep = Effect.gen(function* () {
     seenFreed = freed;
     const readVersion = yield* due.version;
     const preferences = yield* settings.getSettings;
+    if (
+      preferences.usageLimitRecoveryMode === "handover" &&
+      preferences.usageLimitHandoverAccounts.length > 0 &&
+      Option.isSome(providers)
+    ) {
+      const limited = yield* projections.getLimitRecoveryCandidates({
+        now,
+        autoResume: false,
+        snooze: false,
+        activeLimitsOnly: true,
+      });
+      const accounts = yield* providers.value.getProviders;
+      const limitedAccounts = new Set(limited.map(({ providerInstanceId }) => providerInstanceId));
+      for (const thread of limited) {
+        if (thread.latestRunId === null) continue;
+        const target = chooseHandoverAccount({
+          source: thread.providerInstanceId,
+          model: thread.latestRunModel,
+          allowed: preferences.usageLimitHandoverAccounts,
+          accounts,
+          limited: limitedAccounts,
+          now: nowMs,
+        });
+        if (target === undefined) continue;
+        const started = yield* orchestrator
+          .handoverLimitedRun({
+            threadId: thread.id,
+            runId: thread.latestRunId,
+            ...target,
+          })
+          .pipe(Effect.orElseSucceed(() => false));
+        if (started) return;
+      }
+    }
     const candidates = yield* projections.getLimitRecoveryCandidates({
       now,
       autoResume: preferences.autoResumeLimitedThreads,

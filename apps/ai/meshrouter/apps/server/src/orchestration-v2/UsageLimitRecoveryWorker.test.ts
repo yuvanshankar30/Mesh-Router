@@ -9,6 +9,7 @@ import {
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
@@ -17,10 +18,13 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
@@ -29,6 +33,7 @@ import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
@@ -212,8 +217,13 @@ describe("limitRecoveryCommand arming", () => {
     { cancel: "never", cancelStatus: null, resumed: true },
     { cancel: "never", cancelStatus: null, resumed: true, full: true },
     { cancel: "never", cancelStatus: null, resumed: true, full: "for a linked computer" },
+    { cancel: "never", cancelStatus: null, resumed: true, handover: "helper" },
+    { cancel: "never", cancelStatus: null, resumed: true, handover: "lead" },
+    { cancel: "never", cancelStatus: null, resumed: true, handover: "empty" },
+    { cancel: "never", cancelStatus: null, resumed: true, handover: "all-full" },
+    { cancel: "never", cancelStatus: null, resumed: true, handover: "restart" },
   ] as const)(
-    "a delegated child whose task is cancelled $cancel resumes at the reset: $resumed (full job: $full)",
+    "usage recovery (cancel: $cancel, full job: $full, handover: $handover)",
     ({ cancel, cancelStatus, resumed, ...options }) =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("claudeAgent");
@@ -231,13 +241,88 @@ describe("limitRecoveryCommand arming", () => {
           turns,
           onInterrupt: () => Effect.suspend(() => limitInFlight),
         });
+        const handover = "handover" in options ? options.handover : undefined;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const data =
+          handover === "restart"
+            ? yield* fs.makeTempDirectoryScoped({ prefix: "handover-db-" })
+            : undefined;
+        const databaseLayer =
+          data === undefined
+            ? undefined
+            : SqlitePersistence.layerFromPath(path.join(data, "state.sqlite")).pipe(
+                Layer.provide(NodeServices.layer),
+              );
+        const fullAccount = ProviderInstanceId.make("full-account");
+        const spareAccount = ProviderInstanceId.make("spare-account");
+        const spare = McpToolkitSupport.makeScriptedProviderAdapter({
+          instanceId: spareAccount,
+          driver,
+          model: modelSelection.model,
+          cwd,
+          capabilities: ClaudeProviderCapabilities,
+          turns,
+        });
+        const registry = Layer.effect(
+          ProviderRegistry.ProviderRegistry,
+          Effect.gen(function* () {
+            const empty = yield* ProviderRegistry.ProviderRegistry;
+            const now = yield* DateTime.now;
+            const checkedAt = DateTime.formatIso(now);
+            const resetsAt = DateTime.formatIso(DateTime.add(now, { hours: 1 }));
+            const account = (id: typeof instanceId, usedPercent: number): ServerProvider => ({
+              instanceId: id,
+              displayName: id,
+              driver,
+              enabled: true,
+              installed: true,
+              status: "ready",
+              auth: { status: "authenticated" },
+              checkedAt,
+              version: null,
+              models: [
+                {
+                  slug: modelSelection.model,
+                  name: modelSelection.model,
+                  isCustom: false,
+                  capabilities: null,
+                },
+              ],
+              skills: [],
+              slashCommands: [],
+              usageLimits: {
+                checkedAt,
+                windows: [
+                  { id: "five_hour", kind: "session", label: "Session", usedPercent, resetsAt },
+                ],
+              },
+            });
+            return {
+              ...empty,
+              getProviders: Effect.succeed([
+                account(fullAccount, 100),
+                account(spareAccount, handover === "all-full" ? 100 : 10),
+              ]),
+            };
+          }),
+        ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
         const sweeps = new Map<string, Effect.Effect<void>>();
         const base = McpToolkitSupport.makeMcpTestBaseLayer({
           prefix: "t3-task-cancel-usage-limit-",
           name: "task-cancel-usage-limit",
-          adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
+          adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([adapter, spare]),
+          providerRegistry: registry,
+          ...(databaseLayer === undefined ? {} : { databaseLayer }),
           settings: {
             autoResumeLimitedThreads: true,
+            ...(handover === undefined
+              ? {}
+              : {
+                  usageLimitRecoveryMode: "handover" as const,
+                  usageLimitHandoverAccounts:
+                    handover === "empty" ? [] : [fullAccount, spareAccount],
+                }),
             ...("full" in options ? { maxRunningHelpers: 1 } : {}),
           },
           environmentDescriptor: descriptorOf(
@@ -258,9 +343,68 @@ describe("limitRecoveryCommand arming", () => {
               }),
             ),
           ),
-        ).pipe(Layer.provideMerge(base));
+        ).pipe(Layer.provideMerge(Layer.merge(base, registry)));
 
-        yield* Effect.gen(function* () {
+        // What the lead records for its one helper.
+        const helperTask = Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const { subagents } = yield* orchestrator.getThreadProjection(
+            ThreadId.make("thread:task-cancel-limit-parent"),
+          );
+          return subagents.map((item) => item.status);
+        });
+        // The handed-over run answers, and the lead's task takes that answer.
+        const answerHandover = Effect.fnUntraced(function* (threadId: ThreadId) {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+          const eventSink = yield* EventSink.EventSinkV2;
+          const projection = yield* orchestrator.getThreadProjection(threadId);
+          const run = projection.runs[1]!;
+          const next = turns.find(({ turn }) => turn.runId === run.id)!;
+          const providerTurn = projection.providerTurns.find(
+            (turn) => turn.runAttemptId === run.activeAttemptId,
+          )!;
+          const answered = yield* orchestrator
+            .streamDomainEventsFrom(yield* eventSink.latestSequence())
+            .pipe(
+              Stream.filter(
+                (event) =>
+                  event.type === "run.updated" &&
+                  event.payload.id === run.id &&
+                  event.payload.status === "completed",
+              ),
+              Stream.take(1),
+              Stream.runDrain,
+              Effect.forkScoped,
+            );
+          const now = yield* DateTime.now;
+          yield* Effect.forEach(
+            [
+              {
+                type: "provider_turn.updated",
+                driver,
+                providerTurn: { ...providerTurn, status: "completed", completedAt: now },
+              },
+              {
+                type: "turn.terminal",
+                driver,
+                providerThreadId: providerTurn.providerThreadId,
+                providerTurnId: providerTurn.id,
+                runOrdinal: next.turn.runOrdinal,
+                status: "completed",
+                failure: null,
+                threadDisposition: "reusable",
+              },
+            ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
+            (event) => Queue.offer(next.events, event),
+            { discard: true },
+          );
+          yield* Fiber.join(answered);
+          yield* worker.drain();
+          assert.deepEqual(yield* helperTask, ["completed"]);
+        });
+
+        const restart = yield* Effect.gen(function* () {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           const orchestrator = yield* Orchestrator.OrchestratorV2;
           const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
@@ -328,7 +472,7 @@ describe("limitRecoveryCommand arming", () => {
             modelSelection,
             runtimeMode: "full-access",
             interactionMode: "default",
-            completionWake: "always",
+            completionWake: handover === "lead" ? "settled_only" : "always",
             createdBy: "agent",
             creationSource: "mcp",
           } as const;
@@ -337,8 +481,9 @@ describe("limitRecoveryCommand arming", () => {
           yield* Fiber.join(childRunning);
           const task = (yield* orchestrator.getThreadProjection(parentThreadId)).subagents[0]!;
           const childThreadId = task.childThreadId!;
-          const child = turns.find((entry) => entry.turn.threadId === childThreadId)!;
-          const childTurn = (yield* orchestrator.getThreadProjection(childThreadId))
+          const limitedThreadId = handover === "lead" ? parentThreadId : childThreadId;
+          const child = turns.find((entry) => entry.turn.threadId === limitedThreadId)!;
+          const childTurn = (yield* orchestrator.getThreadProjection(limitedThreadId))
             .providerTurns[0]!;
           const sweep = Effect.andThen(
             Effect.suspend(() => sweeps.get("usage-limit-recovery")!),
@@ -408,6 +553,98 @@ describe("limitRecoveryCommand arming", () => {
           }
           yield* Fiber.join(childFailed);
           yield* worker.drain();
+          if (handover === "lead" || handover === "helper" || handover === "restart") {
+            if (handover === "lead") {
+              yield* sweep;
+              assert.lengthOf((yield* orchestrator.getThreadProjection(parentThreadId)).runs, 1);
+              assert.include(
+                ["running", "waiting"],
+                (yield* orchestrator.getThreadProjection(childThreadId)).runs[0]?.status,
+              );
+              // Even asked directly, the lead stays put while its helper is still writing.
+              assert.isFalse(
+                yield* orchestrator.handoverLimitedRun({
+                  threadId: parentThreadId,
+                  runId: child.turn.runId,
+                  modelSelection: { ...modelSelection, instanceId: spareAccount },
+                  label: spareAccount,
+                }),
+              );
+              const helper = turns.find((entry) => entry.turn.threadId === childThreadId)!;
+              const helperTurn = (yield* orchestrator.getThreadProjection(childThreadId))
+                .providerTurns[0]!;
+              const helperDone = yield* watch(
+                (event) =>
+                  event.type === "run.updated" &&
+                  event.payload.id === helper.turn.runId &&
+                  event.payload.status === "completed",
+              );
+              yield* Effect.forEach(
+                [
+                  {
+                    type: "provider_turn.updated",
+                    driver,
+                    providerTurn: { ...helperTurn, status: "completed", completedAt: now },
+                  },
+                  {
+                    type: "turn.terminal",
+                    driver,
+                    providerThreadId: helperTurn.providerThreadId,
+                    providerTurnId: helperTurn.id,
+                    runOrdinal: helper.turn.runOrdinal,
+                    status: "completed",
+                    failure: null,
+                    threadDisposition: "reusable",
+                  },
+                ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>,
+                (event) => Queue.offer(helper.events, event),
+                { discard: true },
+              );
+              yield* Fiber.join(helperDone);
+              yield* worker.drain();
+            }
+            // A busy scheduler or a restarted worker can replay the same decision.
+            const runId = child.turn.runId;
+            const candidate = {
+              threadId: limitedThreadId,
+              runId,
+              modelSelection: { ...modelSelection, instanceId: spareAccount },
+              label: spareAccount,
+            };
+            // Not told "failed": the helper is about to carry on.
+            if (handover !== "lead") assert.notInclude(yield* helperTask, "failed");
+            const nextRunning = yield* turnRunning();
+            if (handover === "helper") yield* sweep;
+            const results = yield* Effect.all(
+              [
+                orchestrator.handoverLimitedRun(candidate),
+                orchestrator.handoverLimitedRun(candidate),
+              ],
+              { concurrency: "unbounded" },
+            );
+            assert.deepEqual(results.toSorted(), [false, handover !== "helper"]);
+            if (handover === "restart") return candidate;
+            yield* sweep;
+            const after = yield* orchestrator.getThreadProjection(limitedThreadId);
+            assert.equal(after.thread.providerInstanceId, spareAccount);
+            assert.equal(after.thread.worktreePath, cwd);
+            assert.lengthOf(after.runs, 2);
+            assert.equal(after.runs[1]?.manualContinuationOfRunId, runId);
+            assert.match(after.messages.at(-1)?.text ?? "", /Continuing on another account/);
+            assert.match(after.messages.at(-1)?.text ?? "", /Changed files/);
+            assert.match(
+              turns.find(({ turn }) => turn.runId === after.runs[1]?.id)?.turn.message.text ?? "",
+              /Changed files/,
+            );
+            if (handover === "lead") {
+              assert.match(after.messages.at(-1)?.text ?? "", /helper completed: /);
+            } else {
+              assert.notInclude(yield* helperTask, "failed");
+              yield* Fiber.join(nextRunning);
+              yield* answerHandover(limitedThreadId);
+            }
+            return;
+          }
           yield* sweep;
           if (cancel === "after its limit") cancelled = yield* cancelTask;
           if ("full" in options) {
@@ -479,7 +716,39 @@ describe("limitRecoveryCommand arming", () => {
             ),
             resumed ? ["Review the change", "Continue where you left off."] : ["Review the change"],
           );
-        }).pipe(Effect.provide(layerTest));
-      }),
+        }).pipe(Effect.provide(layerTest), Effect.scoped);
+        if (restart !== undefined) {
+          yield* Effect.gen(function* () {
+            const orchestrator = yield* Orchestrator.OrchestratorV2;
+            const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+            assert.isFalse(yield* orchestrator.handoverLimitedRun(restart));
+            assert.notInclude(yield* helperTask, "failed");
+            const eventSink = yield* EventSink.EventSinkV2;
+            const nextRunning = yield* orchestrator
+              .streamDomainEventsFrom(yield* eventSink.latestSequence())
+              .pipe(
+                Stream.filter(
+                  (event) =>
+                    event.type === "provider-turn.updated" && event.payload.status === "running",
+                ),
+                Stream.take(1),
+                Stream.runDrain,
+                Effect.forkScoped,
+              );
+            yield* worker.drain();
+            yield* Fiber.join(nextRunning);
+            const after = yield* orchestrator.getThreadProjection(restart.threadId);
+            assert.lengthOf(after.runs, 2);
+            assert.equal(after.runs[1]?.providerInstanceId, spareAccount);
+            assert.equal(
+              turns.filter(
+                ({ turn }) => turn.threadId === restart.threadId && turn.runId !== restart.runId,
+              ).length,
+              1,
+            );
+            yield* answerHandover(restart.threadId);
+          }).pipe(Effect.provide(layerTest), Effect.scoped);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

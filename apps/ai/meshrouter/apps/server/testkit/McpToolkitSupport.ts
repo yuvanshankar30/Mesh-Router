@@ -196,7 +196,7 @@ export const makeMcpTestBaseLayer = (options?: {
     EventStore.layer,
     ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
   ).pipe(Layer.provideMerge(layerDatabase));
-  const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+  const layerReplayOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: options?.name ?? "mcp-test" },
     layerAdapters,
     {
@@ -212,6 +212,10 @@ export const makeMcpTestBaseLayer = (options?: {
       ),
     },
   );
+  const layerOrchestrator =
+    options?.providerRegistry === undefined
+      ? layerReplayOrchestrator
+      : layerReplayOrchestrator.pipe(Layer.provide(options.providerRegistry));
   const layerSecrets = ServerSecretStore.layer.pipe(
     Layer.provideMerge(layerConfig),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

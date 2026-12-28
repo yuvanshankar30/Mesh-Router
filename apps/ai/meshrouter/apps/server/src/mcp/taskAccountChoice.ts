@@ -53,6 +53,34 @@ function accountUsage(account: ServerProvider, model: string | undefined, now: n
 export const costsExtra = (account: ServerProvider, model: string | undefined, now: number) =>
   billsPerUse(account) || accountUsage(account, model, now).state === "extra";
 
+export function chooseHandoverAccount(input: {
+  readonly source: ProviderInstanceId;
+  readonly model: string;
+  readonly allowed: ReadonlyArray<ProviderInstanceId>;
+  readonly accounts: ReadonlyArray<ServerProvider>;
+  readonly limited: ReadonlySet<ProviderInstanceId>;
+  readonly now: number;
+}) {
+  for (const instanceId of input.allowed) {
+    if (instanceId === input.source || input.limited.has(instanceId)) continue;
+    const account = input.accounts.find((candidate) => candidate.instanceId === instanceId);
+    if (
+      account === undefined ||
+      !account.enabled ||
+      !account.installed ||
+      account.availability === "unavailable" ||
+      account.status === "error" ||
+      account.status === "disabled" ||
+      account.auth.status === "unauthenticated"
+    )
+      continue;
+    const model =
+      account.models.find(({ slug }) => slug === input.model)?.slug ?? account.models[0]?.slug;
+    if (model === undefined || accountUsage(account, model, input.now).state !== "room") continue;
+    return { modelSelection: { instanceId, model }, label: account.displayName ?? instanceId };
+  }
+}
+
 /** The accounts of one driver on a linked computer, as its capabilities report them. */
 export interface LinkedAccount {
   readonly providerInstanceId: ProviderInstanceId;

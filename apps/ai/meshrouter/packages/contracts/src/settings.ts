@@ -1701,6 +1701,12 @@ export const ServerSettings = Schema.Struct({
    * reports usage left and is not billed per use. Off asks the person instead.
    */
   switchTaskAccounts: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  usageLimitRecoveryMode: Schema.Literals(["wait", "handover"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("wait" as const)),
+  ),
+  usageLimitHandoverAccounts: Schema.Array(ProviderInstanceId).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   /** Beta: durable workflows from the workflows folder of the T3 home. Off runs none of them. */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
@@ -2488,6 +2494,8 @@ export const ServerSettingsPatch = Schema.Struct({
   maxHelperDepth: Schema.optionalKey(HelperDepthLimit),
   maxRunningHelpers: Schema.optionalKey(RunningHelpersLimit),
   switchTaskAccounts: Schema.optionalKey(Schema.Boolean),
+  usageLimitRecoveryMode: Schema.optionalKey(Schema.Literals(["wait", "handover"])),
+  usageLimitHandoverAccounts: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),

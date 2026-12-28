@@ -1324,8 +1324,15 @@ export const layer: Layer.Layer<
         });
         if (!retired.committed) return;
       }
+      // An account handover must send its new brief, even if the source never received its prompt.
+      const handoverBrief =
+        message.creationSource === "server" &&
+        message.createdBy === "agent" &&
+        message.text.length > 0;
       const manualResume =
-        run.manualContinuationOfRunId !== undefined && attempt.reason !== "steering_restart";
+        run.manualContinuationOfRunId !== undefined &&
+        attempt.reason !== "steering_restart" &&
+        !handoverBrief;
       const resumeSource = manualResume
         ? unsentManualContinuationSource(run, projection)
         : undefined;

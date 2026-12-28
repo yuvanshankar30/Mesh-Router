@@ -134,6 +134,8 @@
     "maxHelperDepth": { "value": 3, "locked": true },
     "maxRunningHelpers": { "value": 8, "locked": true },
     "switchTaskAccounts": { "value": false, "locked": true },
+    "usageLimitRecoveryMode": { "value": "wait", "locked": true },
+    "usageLimitHandoverAccounts": { "value": [], "locked": true },
     "textGenerators": { "value": {}, "locked": true },
     "threadGroupsEnabled": { "value": false, "locked": true },
     "threadTitleInstructions": { "value": "", "locked": true },

@@ -291,7 +291,8 @@ it("shows the open helper's own helpers when the lead's computer is not connecte
 it("keeps 50 helpers fast on token ticks and readable at phone width in light and dark mode", async () => {
   using _job = installFakeEnvironment(fiftyHelperJob(), options);
 
-  await page.viewport(390, 844);
+  // The token budget button above the list takes a row; the list itself keeps its height.
+  await page.viewport(390, 890);
   await using app = await openApp(`/${ENVIRONMENT_ID}/${leadId}`);
   useRightPanelStore
     .getState()

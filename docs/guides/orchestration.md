@@ -123,6 +123,28 @@ Call `orchestrator_capabilities` first, match the account by its display name, a
 - **Only advice:** the server doesn't refuse a full account. Once it knows an account has hit its limit, a new helper there waits for the reset ([`DelegateLaunches.ts`][launches]). Tell the person instead of leaving them waiting.
 - **Only advice:** an agent can move a chat to another account with `t3_thread_configure` ([thread `handlers.ts`][thread]). Ask the person first.
 
+#### When a running chat hits its limit
+
+MeshRouter waits for the reset by default and uses the environment's existing automatic resume
+setting. To allow handover, set these fields in that environment's `userdata/settings.json`:
+
+```json
+{
+  "usageLimitRecoveryMode": "handover",
+  "usageLimitHandoverAccounts": ["example-spare-account"]
+}
+```
+
+Use provider instance IDs. MeshRouter checks them in order and skips accounts that are full,
+unavailable, or missing usage reports. An empty list or the `wait` mode disables handover. When no
+listed account can run the work, the normal wait and resume settings apply.
+
+The handover waits for the limited turn and its active helper work to finish. The chat keeps its
+work folder, and a lead keeps the helper's task open until the new account answers. The chat notes
+the move without naming accounts, since linked computers read it. A job that has used up its token
+budget is not handed over. The new session gets the task context and any recorded progress, plus the current
+changed files when Git can report them. Review the remaining work before repeating any changes.
+
 ### 6. Proof, not "done"
 
 The lead reads the change and runs the tests before accepting it.

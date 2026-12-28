@@ -521,6 +521,14 @@ function OpenCommandPaletteDialog(props: {
   const accountSwitchOn = accountSwitchMachines.every(
     ({ serverConfig }) => serverConfig?.settings.switchTaskAccounts === true,
   );
+  const handoverMachines = environments.filter(
+    ({ environmentId, connection, serverConfig }) =>
+      connection.phase === "connected" &&
+      serverConfig !== null &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "usageLimitRecoveryMode") &&
+      !isManagedSettingPath(serverConfig.managedPolicy, "usageLimitHandoverAccounts") &&
+      settingsWritable.has(environmentId),
+  );
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
@@ -1991,6 +1999,81 @@ function OpenCommandPaletteDialog(props: {
           ),
         );
       },
+    });
+  }
+
+  if (handoverMachines.length > 0) {
+    const tick = (on: boolean) =>
+      on ? <CheckIcon className={ITEM_ICON_CLASS} /> : <span className={ITEM_ICON_CLASS} />;
+    const modeItem = (mode: "wait" | "handover", title: string) => ({
+      kind: "action" as const,
+      value: `action:account-runs-out:${mode}`,
+      searchTerms: ["account", "usage limit", "wait", "hand over"],
+      title,
+      icon: tick(
+        handoverMachines.every(
+          ({ serverConfig }) => serverConfig?.settings.usageLimitRecoveryMode === mode,
+        ),
+      ),
+      run: async () => {
+        await Promise.all(
+          handoverMachines.map(({ environmentId }) =>
+            updateServerSettings({
+              environmentId,
+              input: { patch: { usageLimitRecoveryMode: mode } },
+            }),
+          ),
+        );
+      },
+    });
+    const accountItems = handoverMachines.flatMap(({ environmentId, label, serverConfig }) => {
+      const listed = serverConfig?.settings.usageLimitHandoverAccounts ?? [];
+      return (providersByEnvironment.get(environmentId) ?? [])
+        .filter((account) => account.enabled || listed.includes(account.instanceId))
+        .map((account) => {
+          const on = listed.includes(account.instanceId);
+          const name = account.displayName ?? account.instanceId;
+          const shown = handoverMachines.length > 1 ? `${name} (${label})` : name;
+          return {
+            kind: "action" as const,
+            value: `action:handover-account:${environmentId}:${account.instanceId}`,
+            searchTerms: ["account", "hand over", name],
+            title: on ? gt`Stop handing over to ${shown}` : gt`Allow handover to ${shown}`,
+            icon: tick(on),
+            run: async () => {
+              await updateServerSettings({
+                environmentId,
+                input: {
+                  patch: {
+                    usageLimitHandoverAccounts: on
+                      ? listed.filter((id) => id !== account.instanceId)
+                      : [...listed, account.instanceId],
+                  },
+                },
+              });
+            },
+          };
+        });
+    });
+    actionItems.push({
+      kind: "submenu",
+      value: "action:account-runs-out",
+      searchTerms: ["account", "usage limit", "wait", "hand over", gt`When an account runs out`],
+      title: gt`When an account runs out...`,
+      icon: <ArrowLeftRightIcon className={ITEM_ICON_CLASS} />,
+      addonIcon: <ArrowLeftRightIcon className={ADDON_ICON_CLASS} />,
+      groups: [
+        {
+          value: "account-runs-out-mode",
+          label: gt`When an account runs out`,
+          items: [modeItem("wait", gt`Wait`), modeItem("handover", gt`Hand over`)],
+        },
+        {
+          value: "account-runs-out-accounts",
+          label: gt`Allowed accounts (none: nothing is handed over)`,
+          items: accountItems,
+        },
+      ],
     });
   }
 

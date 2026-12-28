@@ -111,6 +111,9 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import { chooseHandoverAccount } from "../mcp/taskAccountChoice.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -599,6 +602,12 @@ export interface OrchestratorV2Shape {
     readonly threadId: ThreadId;
     readonly limitRecovery: OrchestrationV2LimitRecoveryUpdate;
   }) => Effect.Effect<void, OrchestratorV2Error>;
+  readonly handoverLimitedRun: (input: {
+    readonly threadId: ThreadId;
+    readonly runId: RunId;
+    readonly modelSelection: ModelSelection;
+    readonly label: string;
+  }) => Effect.Effect<boolean, OrchestratorV2Error>;
   /** Recheck explicit unsettle and new PR watches under the thread lock before settling or archiving. */
   readonly closeThreadIfUnchanged: (input: {
     readonly action: "settle" | "archive";
@@ -2120,6 +2129,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const backgroundCompactions = yield* BackgroundCompactions;
   const providerSwitchService = yield* ProviderSwitchServiceV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const git = yield* Effect.serviceOption(GitWorkflow.GitWorkflowService);
+  const providerAccounts = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   const runtimePolicy = yield* RuntimePolicyV2;
   const helperPlaces = yield* makeHelperPlaces({
     projectionStore,
@@ -9243,6 +9254,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // spawned the work, which delegatedTaskRuns traces through its delivery message.
     const taskSourceRunId =
       command.restartContinuationOfRunId ??
+      // The server continues a run by hand only to move it to another account.
+      (command.createdBy === "agent" && command.creationSource === "server"
+        ? command.manualContinuationOfRunId
+        : undefined) ??
       (command.delegatedCompletion === undefined ? command.steerFollowUpOfRunId : undefined);
     const taskSourceRun = projection.runs.find((run) =>
       taskSourceRunId === undefined
@@ -9733,20 +9748,65 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
       }
     }
+    const accountHandover =
+      command.manualContinuationOfRunId !== undefined &&
+      command.creationSource === "server" &&
+      command.createdBy === "agent" &&
+      continuedRun?.providerInstanceId !== modelSelection.instanceId;
     const notification =
       command.manualContinuationOfRunId === undefined
         ? command.notification
         : {
             source: { kind: "system" as const },
             outcome: "updated" as const,
-            summary: "Resumed thread",
+            summary: accountHandover
+              ? command.text.split("\n", 1)[0] || "Usage limit handover"
+              : "Resumed thread",
           };
     const dispatchText =
-      command.manualContinuationOfRunId !== undefined
+      command.manualContinuationOfRunId !== undefined && !accountHandover
         ? ""
         : delegatedCompletion === undefined
           ? command.text
           : delegatedCompletionWakeDetail(delegatedCompletion.taskIds, projection.subagents);
+    if (accountHandover && continuedRun !== undefined && notification !== undefined) {
+      const now = yield* DateTime.now;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId: command.threadId,
+        runId: continuedRun.id,
+        occurredAt: now,
+        payload: {
+          id: idAllocator.derive.runSignalTurnItem({
+            runId: continuedRun.id,
+            signal: "usage-limit-handover",
+          }),
+          threadId: command.threadId,
+          runId: continuedRun.id,
+          nodeId: continuedRun.rootNodeId,
+          providerThreadId: continuedRun.providerThreadId,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal:
+            projection.turnItems.reduce(
+              (latest, item) =>
+                item.runId === continuedRun.id ? Math.max(latest, item.ordinal) : latest,
+              0,
+            ) + 1,
+          type: "system_notice",
+          status: "completed",
+          title: "Usage limit handover",
+          message: notification.summary,
+          startedAt: now,
+          updatedAt: now,
+          completedAt: now,
+        },
+      });
+    }
     const sourcePlanProjection =
       command.sourcePlanRef === undefined
         ? null
@@ -18202,6 +18262,47 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return nodes.some((node) => node.runId === resultRun.id);
   });
 
+  const jobBudgetSpent = (threadId: ThreadId) =>
+    helperPlaces
+      .usage(threadId)
+      .pipe(Effect.map((usage) => usage !== undefined && usage.usedTokens >= usage.budgetTokens));
+
+  // A helper that is about to move to another account has not answered yet.
+  const awaitsHandover = Effect.fn("Orchestrator.awaitsHandover")(function* (
+    thread: OrchestrationV2AppThread,
+    run: OrchestrationV2Run,
+  ) {
+    if (run.status !== "failed" || Option.isNone(providerAccounts)) return false;
+    const preferences = yield* serverSettings.getSettings.pipe(Effect.orDie);
+    if (
+      preferences.usageLimitRecoveryMode !== "handover" ||
+      run.providerInstanceId !== thread.providerInstanceId ||
+      thread.archivedAt !== null ||
+      thread.deletedAt !== null
+    )
+      return false;
+    const { turnItems } = yield* projectionStore.getThreadRecords(thread.id, ["turnItems"], {
+      turnItemTypes: ["error"],
+      turnItemStatuses: ["failed"],
+      turnItemRunId: run.id,
+    });
+    if (latestRootProviderFailure(run, turnItems)?.class !== "usage_limit") return false;
+    const target = chooseHandoverAccount({
+      source: run.providerInstanceId,
+      model: run.modelSelection.model,
+      allowed: preferences.usageLimitHandoverAccounts,
+      accounts: yield* providerAccounts.value.getProviders,
+      limited: new Set(),
+      now: DateTime.toEpochMillis(yield* DateTime.now),
+    });
+    if (
+      target === undefined ||
+      instanceDisabledForProject(preferences, thread.projectId, target.modelSelection.instanceId)
+    )
+      return false;
+    return !(yield* jobBudgetSpent(thread.id));
+  });
+
   const childAwaitsFollowUp = (
     child: Pick<DelegatedChildControls, "thread" | "runs" | "turnItems"> & {
       readonly runtimeRequests?: ReadonlyArray<OrchestrationV2RuntimeRequest>;
@@ -18218,11 +18319,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return Effect.succeed(true);
     }
     const runIds = new Set(runs.map((run) => run.id));
-    return awaitsRecoveredQuestion(
-      child.thread.id,
-      resultRun,
-      taskCancelled,
-      child.runtimeRequests,
+    return Effect.zipWith(
+      awaitsRecoveredQuestion(child.thread.id, resultRun, taskCancelled, child.runtimeRequests),
+      taskCancelled ? Effect.succeed(false) : awaitsHandover(child.thread, resultRun),
+      (question, handover) => question || handover,
     ).pipe(
       Effect.flatMap((waiting) =>
         waiting
@@ -21737,6 +21837,135 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return effectOutbox.awaitSettled(`effect:restart-continuation:${run.id}`).pipe(Effect.ignore);
     }),
     dispatch: dispatchWithReceipt,
+    handoverLimitedRun: Effect.fn("OrchestratorV2.handoverLimitedRun")(function (input) {
+      const dispatch = Effect.gen(function* () {
+        const { threadId, runId, modelSelection } = input;
+        const preferences = yield* serverSettings.getSettings.pipe(Effect.orDie);
+        if (
+          preferences.usageLimitRecoveryMode !== "handover" ||
+          !preferences.usageLimitHandoverAccounts.includes(modelSelection.instanceId)
+        )
+          return false;
+        const projection = yield* projectionStore
+          .getThreadProjection(threadId)
+          .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+        const { thread, runs, turnItems } = projection;
+        const run = latestExecutedRun(runs);
+        const failure = latestRootProviderFailure(run, turnItems);
+        if (
+          run?.id !== runId ||
+          run.status !== "failed" ||
+          run.completedAt === null ||
+          failure?.class !== "usage_limit" ||
+          thread.providerInstanceId !== run.providerInstanceId ||
+          modelSelection.instanceId === run.providerInstanceId ||
+          thread.archivedAt !== null ||
+          thread.deletedAt !== null ||
+          thread.settledOverride === "settled" ||
+          thread.handoff?.state === "departed" ||
+          runs.some(isActiveRun) ||
+          projection.providerTurns.some((turn) => turn.status === "running") ||
+          projection.runtimeRequests.some((request) => request.status === "pending") ||
+          projection.subagents.some((task) => isOrchestrationV2WorkActive(task.status)) ||
+          runs.some((candidate) => candidate.manualContinuationOfRunId === runId)
+        )
+          return false;
+        const now = yield* DateTime.now;
+        if (
+          instanceDisabledForProject(preferences, thread.projectId, modelSelection.instanceId) ||
+          usageLimitHoldsQueue(projection, modelSelection.instanceId, now) ||
+          (yield* jobBudgetSpent(threadId).pipe(
+            Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })),
+          ))
+        )
+          return false;
+        if (thread.snoozedUntil != null && DateTime.isLessThan(now, thread.snoozedUntil))
+          return false;
+        const commandId = CommandId.make(`limit-handover:${threadId}:${runId}`);
+        const command = {
+          type: "message.dispatch",
+          commandId,
+          messageId: MessageId.make(commandId),
+          threadId,
+          modelSelection,
+          manualContinuationOfRunId: runId,
+          text: "",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "server",
+        } as const;
+        if (yield* stopReachedRun(command, threadId, runId)) return false;
+        for (const session of projection.providerSessions) {
+          if (
+            yield* sessionHasBackgroundWork(session, projection.providerThreads, {
+              includeDetachedCommands: true,
+            })
+          )
+            return false;
+        }
+        const cwd = yield* resolveCheckpointCwd(thread, modelSelection).pipe(
+          mapDispatchError(command),
+        );
+        const files =
+          Option.isNone(git) || cwd === null
+            ? undefined
+            : yield* git.value.localStatus({ cwd }).pipe(
+                Effect.map((status) =>
+                  status.workingTree.files.map(({ path }) => path).slice(0, 100),
+                ),
+                Effect.orElseSucceed(() => undefined),
+              );
+        // The server's own wakes and earlier handover notes are not what was asked for.
+        const request = projection.messages.findLast(
+          (message) =>
+            message.role === "user" &&
+            !(message.createdBy === "agent" && message.creationSource === "server") &&
+            message.text.trim() !== "",
+        );
+        const todos = turnItems
+          .filter((item) => item.type === "todo_list")
+          .toSorted(
+            (a, b) => DateTime.toEpochMillis(a.updatedAt) - DateTime.toEpochMillis(b.updatedAt),
+          )
+          .at(-1);
+        const steps = todos?.type === "todo_list" ? todos.steps : [];
+        const helpers = projection.subagents.map((helper) => ({
+          done: helper.status === "completed",
+          line: `helper ${helper.status}: ${(helper.title ?? helper.prompt).slice(0, 200)}`,
+        }));
+        const work = [
+          ...steps.map((step) => ({ done: step.status === "completed", line: step.text })),
+          ...helpers,
+        ].slice(-60);
+        const listed = (done: boolean) =>
+          work
+            .filter((entry) => entry.done === done)
+            .map((entry) => `- ${entry.line}`)
+            .join("\n");
+        const priorReport = projection.messages.findLast(
+          ({ role, text }) => role === "assistant" && text.trim() !== "",
+        );
+        // Linked computers read this chat, and an account's name is often an email address.
+        const summary = "Usage limit reached. Continuing on another account.";
+        const text = [
+          summary,
+          `Goal: ${request?.text.slice(0, 4000) || "Continue the last request in the supplied conversation."}`,
+          `Finished work: ${[priorReport?.text.slice(-4000), listed(true)].filter(Boolean).join("\n") || "No progress report was recorded. Review the earlier conversation and current checkout for completed work."}`,
+          `Open work: ${listed(false) || "Finish what remains of the original request."} Check earlier helper results before repeating their work.`,
+          `Changed files: ${files === undefined ? "Check the working folder for changes." : files.length === 0 ? "No uncommitted changes reported." : files.join(", ")}`,
+        ].join("\n\n");
+        const result = yield* dispatchWithReceiptEffect({
+          ...command,
+          text,
+        });
+        return !result.replayed;
+      });
+      return withSubagentParentLock(
+        input.threadId,
+        threadDispatch.withLock(input.threadId, dispatch),
+      );
+    }),
     autoArmLimitRecovery: Effect.fn("OrchestratorV2.autoArmLimitRecovery")(function (input) {
       return threadDispatch.withLock(
         input.threadId,
