@@ -463,11 +463,22 @@ const make = Effect.gen(function* () {
         providerInstanceId: target.providerInstanceId,
         inheritedInstanceId: inherited.instanceId,
       }).pipe(Effect.result);
+      // One key for the launch there and the record here, so a retry finds both.
+      // Both are scoped to the provider session, as every key a caller passes is:
+      // the forwarder scopes the launch's, and the record's names it.
+      const key = input.clientRequestId ?? (yield* random.uuidV4());
+      const commandId = CommandId.make(
+        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
+      );
+      const recordedBefore = yield* threads
+        .hasReceipt(commandId)
+        .pipe(Effect.mapError(() => placesUnavailable));
       const problems: Array<string> = [];
       let preflightSkipped = false;
       if (typeof project !== "string") {
         problems.push(`Project: ${project.message}`);
-      } else {
+      } else if (!recordedBefore) {
+        // A retry of a recorded task finds its helper even if the linked computer changed since.
         const checked = yield* forwarding
           .call(scope, ProjectToolkit.tools.t3_delegated_project_check, target.environmentId, {
             projectId: project,
@@ -489,7 +500,9 @@ const make = Effect.gen(function* () {
               : yield* repositoryIdentities
                   .resolve(local.workspaceRoot)
                   .pipe(Effect.orElseSucceed(() => null));
+          // Only a branch that comes back needs the same repository; other work may name any project there.
           if (
+            input.isolation === "worktree" &&
             checked.problems.length === 0 &&
             localIdentity !== null &&
             checked.repositoryKey !== localIdentity.canonicalKey
@@ -516,7 +529,7 @@ const make = Effect.gen(function* () {
           problems.push("The peer does not offer its thread management tools.");
       }
       if (Result.isFailure(account)) problems.push(`Account: ${account.failure.message}`);
-      else {
+      else if (!recordedBefore) {
         const provider = capabilities.providers.find(
           (candidate) => candidate.providerInstanceId === account.success,
         );
@@ -549,7 +562,7 @@ const make = Effect.gen(function* () {
             typeof project === "string" && Result.isFailure(account) && problems.length === 1
               ? account.failure.code
               : "invalid_request",
-          message: `Nothing was started on the linked computer. ${problems.join(" ")}`,
+          message: `${recordedBefore ? "This task was already started, but it could not be looked up again." : "Nothing was started on the linked computer."} ${problems.join(" ")}`,
         });
       }
       const projectId = project;
@@ -597,20 +610,10 @@ const make = Effect.gen(function* () {
         input.interactionMode === undefined || input.interactionMode === "inherit"
           ? undefined
           : yield* resolveInteractionMode(parent.thread.interactionMode, input.interactionMode);
-      // One key for the launch there and the record here, so a retry finds both.
-      // Both are scoped to the provider session, as every key a caller passes is:
-      // the forwarder scopes the launch's, and the record's names it.
-      const key = input.clientRequestId ?? (yield* random.uuidV4());
       const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
-      const commandId = CommandId.make(
-        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
-      );
       // The helper starts there before its task is recorded here, so its place is held first. A
       // retry of a recorded task starts none.
-      const recordedBefore = yield* threads
-        .hasReceipt(commandId)
-        .pipe(Effect.mapError(() => placesUnavailable));
       if (!recordedBefore) yield* holdPlace(commandId, scope.thread.threadId).pipe(Effect.asVoid);
       const intent: LaunchIntent = {
         commandId,
@@ -1364,10 +1367,9 @@ const make = Effect.gen(function* () {
       Effect.scoped,
       Effect.catch((error) => {
         if (error._tag === "HandoffMissingBaseError") {
-          const problem = `The lead repository is missing a base commit. Fetch the task’s base branch locally to resume the return. ${worktreeRecovery(remote)}`;
-          recoveryNotices.set(taskId, problem);
-          return Effect.fail(
-            new OrchestratorMcpFailure({ code: "orchestration_error", message: problem }),
+          // The peer fetched a newer base at launch. Trying again cannot help, so the task ends with its reply.
+          return Effect.succeed(
+            `Branch could not be returned: the lead repository is missing the commit the helper started from. ${worktreeRecovery(remote)}`,
           );
         }
         return Effect.succeed(
