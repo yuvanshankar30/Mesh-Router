@@ -127,8 +127,8 @@ An agent can do this part.
 
   - the commit the site was built from, and the commit each computer's server was built from.
   - from now on, the name of every site secret you replace, such as `T3_TOKEN_MAC`. Never write down the value.
-- [ ] Back up the chats on **each** computer, and check that the backup is there ([#31]). There is no backup
-  command yet. Don't copy the data folder while the server runs: the copy can be broken.
+- [ ] Back up the chats on **each** computer, and check that the backup is there: see
+  [Back up and restore chats](back-up-chats.md) ([#31]). Don't copy the data folder while the server runs: the copy can be broken.
 - [ ] Keep backups private. They hold real chats. Never put one in this repo.
 
 For 1.0, "what is live" is the copy built from the private repo. Write down its commit too.
