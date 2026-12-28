@@ -37,15 +37,16 @@ docs/guides/meshrouter-setup.md.
 ## Checks
 
 Checks run on GitHub for every pull request and every push to main
-(`.github/workflows/checks.yml`). A red check is a real failure to fix. `./checks.sh` runs the
-same parts on your computer before you push, plus the Apple parts, which only run on a Mac with
-Xcode. Run it from the repo root:
+(`.github/workflows/checks.yml`). The Apple parts run there too, on GitHub's Macs, when a change
+touches them (`.github/workflows/apple.yml`). A red check is a real failure to fix. `./checks.sh`
+runs the same parts on your computer before you push; the Apple parts need a Mac with Xcode. Run
+it from the repo root:
 
 ```sh
 ./checks.sh              # list the parts
 ./checks.sh types web    # only the parts your change touches
 ./checks.sh gate         # the gate package
-./checks.sh apple        # watch, mac, iphone. Only here, on a Mac with Xcode
+./checks.sh apple        # dictation, watch, mac, iphone. Needs a Mac with Xcode
 ./checks.sh all          # everything except scripts
 ```
 

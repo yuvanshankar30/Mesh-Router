@@ -35,9 +35,10 @@ docs/guides/meshrouter-setup.md has all the steps, including a gate of your own.
 ./checks.sh              # list all parts
 ```
 
-Checks run on GitHub for every pull request and every push to main. A red check is a real
-failure to fix. `./checks.sh` runs the same parts on your computer before you push, plus the
-Apple parts (`watch`, `mac`, `iphone`), which only run on a Mac with Xcode.
+Checks run on GitHub for every pull request and every push to main, the Apple apps too when a
+change touches them (`.github/workflows/apple.yml`). A red check is a real failure to fix.
+`./checks.sh` runs the same parts on your computer before you push; the Apple parts
+(`dictation`, `watch`, `mac`, `iphone`) need a Mac with Xcode.
 
 - `iphone` also needs CocoaPods.
 - `scripts` is T3 Code's and fails today; on GitHub it does not block.

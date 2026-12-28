@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs MeshRouter's checks on this computer. GitHub runs the same ones for every pull request, except the Apple parts.
+# Runs MeshRouter's checks on this computer. GitHub runs the same ones for every pull request (.github/workflows).
 #
 #   ./checks.sh all            every part below, except scripts
 #   ./checks.sh web gate       only these parts

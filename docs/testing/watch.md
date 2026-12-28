@@ -1,14 +1,15 @@
-# Apple Watch test (16 minutes)
+# Apple Watch test (21 minutes)
 
 Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only when you see the result.
 
-## Before you start (not part of the 16 minutes)
+## Before you start (not part of the 21 minutes)
 
 - [ ] **Set your gate address.** Set `origin` in `apps/ai/settings.json`, or `MESHROUTER_GATE_URL` without
       that file, before building the iPhone app. The watch app gets the same address. Do not write your
       address into the code.
 - [ ] Install the iPhone app. The watch app is [built into it](../../apps/ai/meshrouter/apps/mobile/plugins/withWatchApp.cjs).
 - [ ] Connect the iPhone with a code from your website. Both computers are on, with a project and a signed-in AI account.
+- [ ] You have your own Groq key from console.groq.com, not added on the iPhone yet. Voice typing is set up on the gate.
 
 ## Sign in (1 min)
 
@@ -35,6 +36,19 @@ Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only
       **Expect:** the count goes away, and the chat still shows **Working** and finishes its reply.
 - [ ] Tap the sliders button (**Model**), change the model, reply. **Expect:** **Used from your next reply.** and the iPhone shows the new model on that chat.
 - [ ] From a computer, make an agent ask for approval. **Expect:** **Needs you** and **Answer this one on your iPhone or computer.**
+
+## Watch dictation with your Groq key (5 min)
+
+The voice checks above are without your own key: the gate writes the words down.
+
+- [ ] On the iPhone, open **Dictation**, save your Groq key and pick the tone **Formal**. Open the Watch app near the iPhone, tap **New chat**, then **Speak**.
+      **Expect:** **Listening · Formal**.
+- [ ] Say a casual sentence, tap the red button. **Expect:** your words in a formal tone.
+- [ ] Switch the iPhone off and dictate on the watch over Wi-Fi. **Expect:** it still writes your words down. Switch the iPhone on.
+- [ ] Turn the watch's network off, dictate, stop. **Expect:** **No internet. Try again.** and **Try again**. Turn the network on and tap it.
+      **Expect:** your words, without speaking again.
+- [ ] Start dictation and lower your wrist for 20 seconds, speaking. Raise it and stop. **Expect:** all your words. Write down what is missing.
+- [ ] On the iPhone, remove the key. Open the Watch app near it, then **Speak**. **Expect:** **Listening** with no tone, and your words through the gate.
 
 ## Network and computers (2 min)
 
