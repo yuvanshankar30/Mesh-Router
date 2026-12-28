@@ -37,7 +37,7 @@ import {
   type ThreadSubagentOverviewRow,
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
@@ -96,6 +96,7 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { useOpenThreadFamily } from "~/hooks/useOpenThreadFamily";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -1125,6 +1126,65 @@ function ScopedJobAgentRow({
   );
 }
 
+function JobTokenBudgetControl({
+  threadRef,
+  budget,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly budget: number | undefined;
+}) {
+  const gt = useGT();
+  const updateMetadata = useAtomCommand(threadEnvironment.updateMetadata);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (draft === null)
+    return (
+      <Button size="xs" variant="outline" onClick={() => setDraft(budget?.toString() ?? "")}>
+        <T>Token budget</T>
+        <span>{budget?.toLocaleString() ?? gt`Unlimited`}</span>
+      </Button>
+    );
+  const value = draft.trim() === "" ? null : Number(draft);
+  const valid = value === null || (/^\d+$/.test(draft) && Number.isSafeInteger(value) && value > 0);
+  return (
+    <form
+      className="flex items-center gap-1.5"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!valid || saving) return;
+        setSaving(true);
+        const result = await updateMetadata({
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId, jobTokenBudget: value },
+        });
+        setSaving(false);
+        if (result._tag === "Success") setDraft(null);
+      }}
+    >
+      <Input
+        aria-label={gt`Token budget`}
+        inputMode="numeric"
+        placeholder={gt`Unlimited`}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        disabled={saving}
+      />
+      <Button size="xs" type="submit" disabled={saving || !valid}>
+        <T>Save</T>
+      </Button>
+      <Button
+        size="xs"
+        type="button"
+        variant="ghost"
+        disabled={saving}
+        onClick={() => setDraft(null)}
+      >
+        <T>Cancel</T>
+      </Button>
+    </form>
+  );
+}
+
 export function ThreadSubagentsPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const configs = useServerConfigs();
   if (configs.get(threadRef.environmentId) === undefined) return null;
@@ -1164,6 +1224,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
   const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
   );
@@ -1181,6 +1242,24 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
 
   const leadThread = projection?.thread ?? leadShell?.source ?? null;
   const job = useAtomValue(environmentThreadShells.jobTreeAtom(leadRef));
+  // The budget belongs to the job's lead, whichever of its agents is open.
+  const budgetLead = projection?.thread;
+  const jobBudgetControl =
+    canOperate &&
+    canWriteSettings &&
+    !leadUnreachable &&
+    budgetLead !== undefined &&
+    budgetLead.helperJob === undefined &&
+    budgetLead.launchedFrom === undefined &&
+    budgetLead.delegatedFrom === undefined &&
+    budgetLead.lineage.relationshipToParent !== "subagent" &&
+    !(budgetLead.lineage.relationshipToParent === "fork" && budgetLead.createdBy === "agent") ? (
+      <JobTokenBudgetControl
+        key={`${environmentId}:${threadId}`}
+        threadRef={leadRef}
+        budget={budgetLead.jobTokenBudget}
+      />
+    ) : null;
   const overview = deriveThreadSubagentsOverview({
     currentThreadId: leadRef.threadId,
     projection,
@@ -1330,6 +1409,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
             ) : null}
           </>
         )}
+        {jobBudgetControl}
       </div>
     );
   }
@@ -1386,6 +1466,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
               <T>The lead's computer is not connected.</T>
             </p>
           ) : null}
+          {jobBudgetControl === null ? null : <div className="p-1.5">{jobBudgetControl}</div>}
           <ScrollArea scrollFade className="min-h-0 flex-1">
             <div
               ref={(node) =>

@@ -140,10 +140,18 @@ import {
 import { outputRequestProblem } from "./runOutput.ts";
 import { BACKGROUND_WORK_REFUSALS, userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import {
+  helperLink,
   type HelperPlaces,
   makeHelperPlaces,
   OrchestratorHelperLimitError,
 } from "./HelperPlaces.ts";
+import {
+  CanChangeJobTokenBudget,
+  JOB_TOKEN_WARNING,
+  JOB_TOKEN_WARNING_TITLE,
+  jobBudgetWarningReached,
+  jobTokenWarningItemId,
+} from "./JobTokenUsage.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { ServerActivation, withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
@@ -2113,7 +2121,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const providerSwitchService = yield* ProviderSwitchServiceV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimePolicy = yield* RuntimePolicyV2;
-  const helperPlaces = yield* makeHelperPlaces({ projectionStore, serverSettings });
+  const helperPlaces = yield* makeHelperPlaces({
+    projectionStore,
+    serverSettings,
+    jobUsageState: eventSink.jobUsageState,
+  });
   // Dispatch records the checkpoint root. ProviderTurnStartService discovers the live folders after commit.
   const resolveCheckpointCwd = (thread: OrchestrationV2AppThread, modelSelection: ModelSelection) =>
     runtimePolicy
@@ -5214,6 +5226,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ? {}
           : { launchedFrom: command.launchedFrom }),
       ...(command.helperJob === undefined ? {} : { helperJob: command.helperJob }),
+      ...(command.jobTokenBudget === undefined ||
+      command.helperJob !== undefined ||
+      command.launchedFrom !== undefined ||
+      command.delegatedFrom !== undefined
+        ? {}
+        : { jobTokenBudget: command.jobTokenBudget }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       lineage: {
         parentThreadId: null,
@@ -5633,6 +5651,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         threadId: command.threadId,
       });
+    }
+    if (command.type === "thread.metadata.update" && command.jobTokenBudget !== undefined) {
+      const link = helperLink(thread);
+      if (!(yield* CanChangeJobTokenBudget) || link.startedBy !== null || link.elsewhere !== null) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Only an authorized person can change the budget on the lead thread.",
+        });
+      }
     }
     if (
       command.type === "thread.pull-request.watch" &&
@@ -6523,6 +6551,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(workspaceChanged ? { branch: null, branchPullRequest: null, updatedAt: now } : {}),
           };
         case "thread.metadata.update": {
+          const { jobTokenBudget, ...threadWithoutBudget } = thread;
+          const nextBudget =
+            command.jobTokenBudget === undefined ? jobTokenBudget : command.jobTokenBudget;
           const previousRecovery =
             thread.limitRecovery?.runId === command.limitRecovery?.runId &&
             thread.limitRecovery?.resetAt === command.limitRecovery?.resetAt
@@ -6541,7 +6572,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     requestId: command.commandId,
                   };
           return {
-            ...thread,
+            ...threadWithoutBudget,
+            ...(nextBudget == null ? {} : { jobTokenBudget: nextBudget }),
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
@@ -21089,6 +21121,99 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   // Projections already contain historical terminals; replaying them delays startup queue promotion with database size.
   const terminalEventsAfterSequence = yield* eventSink.latestSequence().pipe(Effect.orDie);
+  const warnJobBudget = Effect.fn("Orchestrator.warnJobBudget")(function* (threadId: ThreadId) {
+    const itemId = jobTokenWarningItemId(threadId);
+    if ((yield* projectionStore.getTurnItem({ threadId, itemId })) !== null) return;
+    const budget = yield* projectionStore.getJobTokenBudget(threadId);
+    if (budget === null) return;
+    const { usedTokens } = yield* projectionStore.getJobTokenUsage({ threadId });
+    if (!jobBudgetWarningReached(usedTokens, budget)) return;
+    const { thread, runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
+      latestRunLimit: 1,
+    });
+    if (thread.deletedAt !== null) return;
+    const run = runs[0];
+    const commandId = CommandId.make(`command:job-token-warning:${threadId}`);
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          id: yield* idAllocator.allocate.event({ threadId, commandId }),
+          type: "turn-item.updated",
+          threadId,
+          ...(run === undefined ? {} : { runId: run.id }),
+          providerInstanceId: thread.providerInstanceId,
+          occurredAt: now,
+          payload: {
+            id: itemId,
+            threadId,
+            runId: run?.id ?? null,
+            nodeId: run?.rootNodeId ?? null,
+            providerThreadId: run?.providerThreadId ?? null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: yield* nextTurnItemOrdinal({ thread }),
+            status: "completed",
+            type: "system_notice",
+            level: "warning",
+            title: JOB_TOKEN_WARNING_TITLE,
+            message: JOB_TOKEN_WARNING,
+            startedAt: now,
+            updatedAt: now,
+            completedAt: now,
+          },
+        },
+      ],
+    });
+  });
+
+  const checkJobWarning = (threadId: ThreadId) =>
+    warnJobBudget(threadId).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Unable to record the job token budget warning", { cause }),
+      ),
+    );
+  yield* Effect.gen(function* () {
+    const budgetedJobs = yield* projectionStore
+      .listBudgetedJobs()
+      .pipe(Effect.orElseSucceed(() => []));
+    yield* Effect.forEach(budgetedJobs, checkJobWarning, { discard: true });
+    yield* eventSink
+      .stream({ afterSequence: terminalEventsAfterSequence, reactor: "lifecycle" })
+      .pipe(
+        Stream.runForEach(({ event }) =>
+          Effect.gen(function* () {
+            if (
+              (event.type === "thread.created" || event.type === "thread.metadata-updated") &&
+              event.payload.jobTokenBudget !== undefined &&
+              eventSink.hasJobTokenBudget(event.threadId)
+            ) {
+              yield* checkJobWarning(event.threadId);
+            } else if (
+              event.type === "provider-turn.updated" &&
+              event.payload.turnTokenUsage !== undefined &&
+              eventSink.jobUsageState().hasBudgets
+            ) {
+              const job = yield* helperPlaces.jobOf(event.threadId);
+              if (job.environmentId === undefined && eventSink.hasJobTokenBudget(job.threadId))
+                yield* checkJobWarning(job.threadId);
+            }
+          }).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Unable to locate the job for a token budget warning", { cause }),
+            ),
+          ),
+        ),
+      );
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Unable to track job token budget warnings", { cause }),
+    ),
+    withoutParentSpan,
+    Effect.forkScoped,
+  );
+
   // Filter run updates before buffering so blocked queue promotion does not retain unrelated tool bodies.
   yield* eventSink
     .stream({ afterSequence: terminalEventsAfterSequence, eventType: "run.updated" })

@@ -5,12 +5,15 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  NodeId,
   ProjectId,
+  type RunId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import { GitCommandError } from "@t3tools/contracts/git";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS, ServerSettingsPatch } from "@t3tools/contracts/settings";
@@ -45,6 +48,11 @@ import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
+import {
+  CanChangeJobTokenBudget,
+  JOB_TOKEN_WARNING,
+  jobTokenWarningItemId,
+} from "./JobTokenUsage.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -100,6 +108,9 @@ const agentIn = (threadId: ThreadId): McpInvocationContext.McpInvocationScope =>
 /** One server with the real tools and orchestrator, whose provider turns the test ends. */
 const makeServer = Effect.fn("makeServer")(function* (limits: {
   readonly maxHelperDepth?: number;
+  readonly jobTokenBudget?: number;
+  readonly idleLead?: boolean;
+  readonly steerPrompts?: Array<string>;
   readonly maxRunningHelpers?: number;
   readonly plainFolder?: boolean;
   readonly beforeStatus?: (cwd: string) => Effect.Effect<void, GitCommandError>;
@@ -120,7 +131,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
   const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
   /** The threads whose provider turn was told to stop. */
   const interrupted = new Set<ThreadId>();
-  const adapter = McpToolkitSupport.makeScriptedProviderAdapter({
+  const scripted = McpToolkitSupport.makeScriptedProviderAdapter({
     instanceId,
     driver,
     model: modelSelection.model,
@@ -144,6 +155,23 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       });
     },
   });
+  const steerPrompts = limits.steerPrompts;
+  const adapter: typeof scripted =
+    steerPrompts === undefined
+      ? scripted
+      : {
+          ...scripted,
+          openSession: (input) =>
+            scripted.openSession(input).pipe(
+              Effect.map((session) => ({
+                ...session,
+                steerTurn: (input) =>
+                  Effect.sync(() => {
+                    steerPrompts.push(input.message.text);
+                  }),
+              })),
+            ),
+        };
   const beforeStatus = limits.beforeStatus;
   const layerOrchestrator =
     beforeStatus === undefined
@@ -236,7 +264,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       event.type === "provider-turn.updated" &&
       event.threadId === threadId &&
       event.payload.status === "running";
-    const say = (threadId: ThreadId, text: string) =>
+    const say = (threadId: ThreadId, text: string, targetRunId?: RunId) =>
       orchestrator.dispatch({
         type: "message.dispatch",
         commandId: CommandId.make(`say:${threadId}:${text}`),
@@ -244,7 +272,10 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         messageId: MessageId.make(`message:${threadId}:${text}`),
         text,
         attachments: [],
-        dispatchMode: { type: "start_immediately" },
+        dispatchMode:
+          targetRunId === undefined
+            ? { type: "start_immediately" }
+            : { type: "steer_active", targetRunId },
         createdBy: "user",
         creationSource: "web",
       });
@@ -257,6 +288,9 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         type: "thread.create",
         commandId: CommandId.make(`create:${threadId}`),
         threadId,
+        ...(threadId === lead && limits.jobTokenBudget !== undefined
+          ? { jobTokenBudget: limits.jobTokenBudget }
+          : {}),
         projectId: workspace.projectId ?? projectId,
         title: "Lead",
         modelSelection,
@@ -267,6 +301,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         createdBy: "user",
         creationSource: "web",
       });
+      if (threadId === lead && limits.idleLead === true) return;
       yield* until(
         providerRuns(threadId),
         say(threadId, "Lead the work").pipe(Effect.andThen(worker.drain())),
@@ -321,6 +356,27 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       yield* worker.drain();
     });
 
+    const reportUsage = Effect.fn("reportUsage")(function* (
+      threadId: ThreadId,
+      sample: string,
+      usage?: TurnTokenUsage,
+    ) {
+      const projection = yield* orchestrator.getThreadProjection(threadId);
+      const turn = projection.providerTurns.findLast(({ status }) => status === "running");
+      assert.isDefined(turn);
+      const { turnTokenUsage: _previous, ...rest } = turn;
+      yield* eventSink.write({
+        events: [
+          {
+            id: EventId.make(`usage:${threadId}:${sample}`),
+            type: "provider-turn.updated",
+            threadId,
+            occurredAt: yield* DateTime.now,
+            payload: { ...rest, ...(usage === undefined ? {} : { turnTokenUsage: usage }) },
+          },
+        ],
+      });
+    });
     /** Reports a shell command in the thread's running turn, as the provider would. */
     const ran = Effect.fn("ran")(function* (
       threadId: ThreadId,
@@ -409,6 +465,11 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
           wholeJob: true,
         }),
       endTurn,
+      reportUsage,
+      writeEvents: (events: ReadonlyArray<OrchestrationV2DomainEvent>) =>
+        eventSink.write({ events }),
+      lastPrompt: (threadId: ThreadId) =>
+        turns.findLast(({ turn }) => turn.threadId === threadId)?.turn.message.text,
       ran,
       /** Lets a queued turn of the thread start. */
       started: (threadId: ThreadId) => until(providerRuns(threadId), worker.drain()),
@@ -440,6 +501,271 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
 
 const RUNNING = /Running helper limit reached \(maxRunningHelpers is (\d+)\)/;
 const DEPTH = /Helper depth limit reached \(maxHelperDepth is (\d+)\)/;
+
+const modelUsage = (inputTokens: number, outputTokens: number): TurnTokenUsage => ({
+  usageScope: "main_agent",
+  usageStatus: "complete",
+  hasSubagents: false,
+  inputTokens,
+  outputTokens,
+});
+
+describe("job token budgets", () => {
+  it.effect("uses the native task's parent turn when the provider thread has no fork link", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ jobTokenBudget: 100 });
+      const child = yield* server.delegate(lead, "native-usage");
+      const parent = yield* server.orchestrator.getThreadProjection(lead);
+      const native = yield* server.orchestrator.getThreadProjection(child.threadId);
+      const run = parent.runs.find(({ status }) => status === "running");
+      assert.isDefined(run);
+      assert.isNotNull(run.rootNodeId);
+      const now = yield* DateTime.now;
+      yield* server.writeEvents([
+        {
+          id: EventId.make("event:native-usage:metadata"),
+          type: "thread.metadata-updated",
+          threadId: child.threadId,
+          occurredAt: now,
+          payload: { ...native.thread, creationSource: "provider" },
+        },
+        {
+          id: EventId.make("event:native-usage:task"),
+          type: "subagent.updated",
+          threadId: lead,
+          occurredAt: now,
+          payload: {
+            id: NodeId.make("node:native-usage"),
+            threadId: lead,
+            runId: run.id,
+            parentNodeId: run.rootNodeId,
+            origin: "provider_native",
+            createdBy: "agent",
+            driver,
+            providerInstanceId: instanceId,
+            providerThreadId: native.thread.activeProviderThreadId,
+            childThreadId: child.threadId,
+            nativeTaskRef: null,
+            prompt: "Count native usage",
+            title: null,
+            model: null,
+            status: "running",
+            result: null,
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+          },
+        },
+      ]);
+      yield* server.reportUsage(lead, "parent-with-native-usage", {
+        ...modelUsage(10, 5),
+        hasSubagents: true,
+        otherUsage: { inputTokens: 3, outputTokens: 1 },
+      });
+      yield* server.reportUsage(child.threadId, "covered-native-usage", modelUsage(9, 3));
+      assert.include((yield* server.ok("task_status", { taskId: child.taskId })).jobUsage, {
+        usedTokens: 19,
+        lowerBound: false,
+      });
+    }),
+  );
+
+  it.effect(
+    "counts the lead, nested helpers and native ledger, warns once, and refuses concurrent starts at the limit",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* makeServer({ jobTokenBudget: 100 });
+        const child = yield* server.delegate(lead, "child");
+        const nested = yield* server.delegate(child.threadId, "nested");
+        yield* server.reportUsage(lead, "native-ledger", {
+          ...modelUsage(20, 5),
+          hasSubagents: true,
+          otherUsage: { inputTokens: 4, outputTokens: 1 },
+        });
+        yield* server.reportUsage(child.threadId, "first", modelUsage(15, 5));
+        const partial = yield* server.ok("task_status", { taskId: child.taskId });
+        assert.include(partial.jobUsage, { usedTokens: 50, budgetTokens: 100, lowerBound: true });
+        assert.match(partial.jobUsage.message, /lower bound/);
+
+        yield* server.reportUsage(nested.threadId, "nested", modelUsage(25, 5));
+        const notice = yield* server.orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "turn-item.updated" &&
+              event.threadId === lead &&
+              event.payload.type === "system_notice" &&
+              event.payload.title === "Job token budget warning",
+          ),
+          Stream.take(1),
+          Stream.runHead,
+        );
+        assert.equal(notice._tag, "Some");
+        if (notice._tag === "Some" && notice.value.type === "turn-item.updated")
+          assert.isAbove(notice.value.payload.ordinal, 0);
+        const eighty = yield* server.ok(
+          "task_status",
+          { taskId: nested.taskId },
+          agentIn(child.threadId),
+        );
+        assert.include(eighty.jobUsage, { usedTokens: 80, budgetTokens: 100, lowerBound: false });
+
+        yield* server.reportUsage(child.threadId, "replacement", modelUsage(35, 5));
+        yield* server.reportUsage(child.threadId, "metadata-only");
+        const results = yield* Effect.all(
+          [
+            server.refusal("delegate_task", server.task("at-limit-left")),
+            server.refusal("delegate_task", server.task("at-limit-right"), agentIn(child.threadId)),
+          ],
+          { concurrency: 2 },
+        );
+        for (const refused of results)
+          assert.include(refused, "Job token budget reached (100 of 100 tokens reported).");
+        const status = yield* server.ok("task_status", { taskId: child.taskId });
+        assert.equal(status.jobUsage.usedTokens, 100);
+        assert.equal(status.status, "running");
+        const leadThread = yield* server.orchestrator.getThreadProjection(lead);
+        assert.lengthOf(
+          leadThread.turnItems.filter(
+            (item) => item.type === "system_notice" && item.title === "Job token budget warning",
+          ),
+          1,
+        );
+      }),
+  );
+
+  it.effect("keeps the budget and refusal after restarting with the same database", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* checkpointWorkspace("job-budget-restart");
+      const data = yield* fs.makeTempDirectoryScoped({ prefix: "budget-db-" });
+      const persisted = { cwd, database: path.join(data, "state.sqlite") };
+      const task = yield* Effect.gen(function* () {
+        const server = yield* makeServer({ persisted, jobTokenBudget: 10 });
+        const child = yield* server.delegate(lead, "existing");
+        yield* server.reportUsage(lead, "before-restart", modelUsage(6, 4));
+        return child.taskId;
+      }).pipe(Effect.scoped);
+      const server = yield* makeServer({ persisted: { ...persisted, reopen: true } });
+      const status = yield* server.ok("task_status", { taskId: task });
+      assert.include(status.jobUsage, { usedTokens: 10, budgetTokens: 10 });
+      const refused = yield* server.refusal("delegate_task", server.task("after-restart"));
+      assert.include(refused, "Job token budget reached (10 of 10 tokens reported).");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("omits token usage in an unlimited job without changing helper admission", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({});
+      yield* server.reportUsage(lead, "unlimited", modelUsage(900, 100));
+      const child = yield* server.delegate(lead, "unlimited-child");
+      const status = yield* server.ok("task_status", { taskId: child.taskId });
+      assert.isUndefined(status.jobUsage);
+      assert.equal(status.status, "running");
+    }),
+  );
+
+  it.effect("only an authorized person on the lead can raise or remove a reached budget", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ jobTokenBudget: 10, maxRunningHelpers: 4 });
+      const child = yield* server.delegate(lead, "existing");
+      yield* server.reportUsage(lead, "cap", modelUsage(9, 1));
+      const edit = (threadId: ThreadId, budget: number | null, key: string) =>
+        server.orchestrator.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make(key),
+          threadId,
+          jobTokenBudget: budget,
+        });
+      assert.include(yield* server.refusal("delegate_task", server.task("at-cap")), "10 of 10");
+      yield* edit(lead, 20, "agent-edit").pipe(Effect.flip);
+      yield* edit(child.threadId, 20, "child-edit").pipe(
+        Effect.provideService(CanChangeJobTokenBudget, true),
+        Effect.flip,
+      );
+      assert.include(
+        yield* server.refusal("delegate_task", server.task("still-at-cap")),
+        "10 of 10",
+      );
+      yield* edit(lead, 20, "raise").pipe(Effect.provideService(CanChangeJobTokenBudget, true));
+      const started = yield* server.delegate(lead, "after-raise");
+      assert.include((yield* server.ok("task_status", { taskId: started.taskId })).jobUsage, {
+        usedTokens: 10,
+        budgetTokens: 20,
+      });
+      yield* edit(lead, null, "remove").pipe(Effect.provideService(CanChangeJobTokenBudget, true));
+      yield* server.delegate(lead, "after-remove");
+      assert.isUndefined((yield* server.ok("task_status", { taskId: started.taskId })).jobUsage);
+    }),
+  );
+
+  it.effect("keeps a runless warning through restart and sends it on the next prompt only", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* checkpointWorkspace("job-warning-restart");
+      const data = yield* fs.makeTempDirectoryScoped({ prefix: "budget-warning-db-" });
+      const persisted = { cwd, database: path.join(data, "state.sqlite") };
+      yield* Effect.gen(function* () {
+        const server = yield* makeServer({ persisted, jobTokenBudget: 1, idleLead: true });
+        yield* server.orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "turn-item.updated" &&
+              event.payload.id === jobTokenWarningItemId(lead),
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+        const { runs, turnItems } = yield* server.orchestrator.getThreadProjection(lead);
+        assert.isEmpty(runs);
+        assert.equal(turnItems.find(({ id }) => id === jobTokenWarningItemId(lead))?.runId, null);
+      }).pipe(Effect.scoped);
+      yield* Effect.gen(function* () {
+        const server = yield* makeServer({ persisted: { ...persisted, reopen: true } });
+        yield* server.say(lead, "First prompt");
+        yield* server.started(lead);
+        assert.include(server.lastPrompt(lead), JOB_TOKEN_WARNING);
+        yield* server.endTurn(lead);
+      }).pipe(Effect.scoped);
+      const server = yield* makeServer({ persisted: { ...persisted, reopen: true } });
+      yield* server.say(lead, "Second prompt");
+      yield* server.started(lead);
+      assert.notInclude(server.lastPrompt(lead), JOB_TOKEN_WARNING);
+      const { turnItems } = yield* server.orchestrator.getThreadProjection(lead);
+      const warnings = turnItems.filter(({ id }) => id === jobTokenWarningItemId(lead));
+      assert.lengthOf(warnings, 1);
+      assert.include(warnings[0], { jobTokenWarningDelivered: true });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("sends a pending warning with the next steering message to the running lead", () =>
+    Effect.gen(function* () {
+      const steerPrompts: Array<string> = [];
+      const server = yield* makeServer({ jobTokenBudget: 10, steerPrompts });
+      yield* server.reportUsage(lead, "warn-during-run", modelUsage(5, 3));
+      yield* server.orchestrator.streamDomainEventsFrom(0).pipe(
+        Stream.filter(
+          (event) =>
+            event.type === "turn-item.updated" && event.payload.id === jobTokenWarningItemId(lead),
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+      );
+      const { runs } = yield* server.orchestrator.getThreadProjection(lead);
+      const running = runs.find(({ status }) => status === "running");
+      assert.isDefined(running);
+      yield* server.say(lead, "First steer", running.id);
+      yield* server.worker.drain();
+      yield* server.say(lead, "Second steer", running.id);
+      yield* server.worker.drain();
+      assert.deepEqual(steerPrompts, [
+        `${JOB_TOKEN_WARNING}\n\nUser message:\nFirst steer`,
+        "Second steer",
+      ]);
+    }),
+  );
+});
 
 describe("helper checkout isolation", () => {
   it.effect(

@@ -104,6 +104,8 @@ type EffectCancellation = Omit<
 >;
 
 export interface EventSinkV2Shape {
+  readonly jobUsageState: () => { readonly hasBudgets: boolean; readonly revision: number };
+  readonly hasJobTokenBudget: (threadId: ThreadId) => boolean;
   /** Items that are not provider snapshots, such as a consumer's own control items, never batch. */
   readonly consumeProviderEvents: <A extends { readonly type: string }, E, R, E2, R2>(
     source: Stream.Stream<A, E, R>,
@@ -351,6 +353,10 @@ const layerBase: Layer.Layer<
     const effectOutbox = yield* EffectOutbox.EffectOutboxV2;
     const eventStore = yield* EventStore.EventStoreV2;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+    const initialJobs = yield* projectionStore.listBudgetedJobs().pipe(Effect.option);
+    const budgetedJobs = new Set(Option.getOrUndefined(initialJobs));
+    let jobUsageRevision = 0;
+    const hasJobBudgets = () => Option.isNone(initialJobs) || budgetedJobs.size > 0;
     const projectStore = yield* ProjectStore.ProjectStoreV2;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const liveEvents = yield* PubSub.unbounded<OrchestrationV2StoredEvent>();
@@ -423,12 +429,28 @@ const layerBase: Layer.Layer<
       events: ReadonlyArray<OrchestrationV2StoredEvent>,
       outcomes: ReadonlyArray<RunOutcome>,
     ) =>
-      runOutcomes
-        .record(outcomes)
-        .pipe(
-          Effect.andThen(eventStore.publishCommitted(events)),
-          Effect.andThen(publishLiveEvents(events)),
-        );
+      runOutcomes.record(outcomes).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            for (const { event } of events) {
+              if (event.type === "thread.created" || event.type === "thread.metadata-updated") {
+                if (event.payload.jobTokenBudget === undefined) budgetedJobs.delete(event.threadId);
+                else budgetedJobs.add(event.threadId);
+              } else if (event.type === "thread.deleted") {
+                budgetedJobs.delete(event.threadId);
+              }
+              if (
+                event.type.startsWith("thread.") ||
+                (hasJobBudgets() &&
+                  (event.type === "provider-turn.updated" || event.type === "subagent.updated"))
+              )
+                jobUsageRevision += 1;
+            }
+          }),
+        ),
+        Effect.andThen(eventStore.publishCommitted(events)),
+        Effect.andThen(publishLiveEvents(events)),
+      );
 
     // Serialize commit and publish; reordered publication makes clients drop earlier sequences.
     const publishLane = yield* Semaphore.make(1);
@@ -1776,6 +1798,8 @@ const layerBase: Layer.Layer<
     );
 
     return EventSinkV2.of({
+      jobUsageState: () => ({ hasBudgets: hasJobBudgets(), revision: jobUsageRevision }),
+      hasJobTokenBudget: (threadId) => Option.isNone(initialJobs) || budgetedJobs.has(threadId),
       consumeProviderEvents: coordinator.consume,
       withProviderBatch,
       write: (input) =>

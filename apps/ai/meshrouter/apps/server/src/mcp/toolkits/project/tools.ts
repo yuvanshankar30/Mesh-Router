@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  JobTokenBudget,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2WorkflowOrigin,
   OrchestrationV2RunStatus,
@@ -245,6 +246,9 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
           "Wake you once when its first run ends, only to act on its result. Best effort.",
       }),
     ),
+    jobTokenBudget: Schema.optional(JobTokenBudget).annotate({
+      description: "Optional token limit for a new job's lead thread.",
+    }),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */

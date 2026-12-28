@@ -729,6 +729,7 @@ const launchesThread = McpToolAccess.startsThreads(
         createdBy: "agent",
         creationSource: "mcp",
         ...(linkOrigin === undefined ? {} : { linkOrigin }),
+        ...(input.jobTokenBudget === undefined ? {} : { jobTokenBudget: input.jobTokenBudget }),
         // Kept only alongside linkOrigin: thread.create drops it otherwise.
         ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
         ...(launchedFrom === undefined ? {} : { launchedFrom }),

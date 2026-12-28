@@ -87,6 +87,7 @@ import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import {
   AuthOrchestrationOperateScope,
+  AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
@@ -650,6 +651,7 @@ export default function ChatView(props: ChatViewProps) {
     selectShellWorktreePath,
   );
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const handleNewThread = useNewThreadHandler();
@@ -2504,7 +2506,10 @@ export default function ChatView(props: ChatViewProps) {
   const subagentsSurfaceAvailable =
     isServerThread &&
     activeThreadId !== null &&
-    (pendingSubagentTasks.length > 0 ||
+    ((canOperateThread &&
+      canWriteSettings &&
+      serverProjection?.thread.jobTokenBudget !== undefined) ||
+      pendingSubagentTasks.length > 0 ||
       (activeThreadShell?.runningSubagentCount ?? 0) > 0 ||
       partOfJob ||
       // A subagent's panel shows the whole job it belongs to.

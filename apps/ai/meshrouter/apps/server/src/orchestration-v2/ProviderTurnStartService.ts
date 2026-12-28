@@ -130,6 +130,7 @@ import {
   stoppedDelegatedTasksNote,
   stoppedPullRequestWatchesNote,
 } from "./RestartBackgroundNote.ts";
+import { jobTokenWarningDeliveryEvent, pendingJobTokenWarning } from "./JobTokenUsage.ts";
 
 export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStartError>()(
   "ProviderTurnStartError",
@@ -3264,12 +3265,17 @@ export const layer: Layer.Layer<
             (hasFullSummary || isForkHistoryOfRewoundRun(handoff)) && !deliveredToTarget(handoff),
         );
       };
+      const pendingJobWarning =
+        slashCommand || !eventSink.hasJobTokenBudget(threadId)
+          ? undefined
+          : yield* pendingJobTokenWarning(projectionStore, threadId);
       const carriesPendingContext =
         effectiveHandoffs.length > 0 ||
         retryHandoff.handoffs.length > 0 ||
         pendingAttachments(retryHandoff).length > 0 ||
         sideChatHandoffForThread(loadedProviderThread) !== undefined ||
         turnContext !== "" ||
+        pendingJobWarning !== undefined ||
         noteContinuation;
       // Pending context turns the resume into a prompted turn, which needs no native resume.
       if (
@@ -3516,7 +3522,24 @@ export const layer: Layer.Layer<
       });
       let inlineDeliveredHandoffs: ReadonlyArray<OrchestrationV2ContextHandoff> = [];
       let promptDroppedOnTerminal = false;
+      let jobWarningOffered = false;
       const inlineDeliveryLock = yield* Semaphore.make(1);
+      const recordJobWarningDelivery = Effect.fn(
+        "ProviderTurnStartService.recordJobWarningDelivery",
+      )(function* (delivered: boolean) {
+        if (pendingJobWarning === undefined || jobWarningOffered === delivered) return;
+        yield* eventSink.write({
+          events: [
+            jobTokenWarningDeliveryEvent(
+              pendingJobWarning,
+              delivered,
+              yield* idAllocator.allocate.event({ threadId }),
+              yield* DateTime.now,
+            ),
+          ],
+        });
+        jobWarningOffered = delivered;
+      });
       // A turn recovered in a fresh native session delivers to that session instead.
       let deliveryTarget = {
         providerThread: runningProviderThread,
@@ -3572,6 +3595,7 @@ export const layer: Layer.Layer<
             activeSideChatHandoff === undefined || deferSideChatContext
               ? ""
               : activeSideChatHandoff.summaryText;
+          const pendingWarning = compact ? undefined : pendingJobWarning;
           // Record inline handoffs before startTurn so an immediate dropped terminal can restore them.
           inlineDeliveredHandoffs = [
             ...delivery.inlineHandoffs.map((handoff) =>
@@ -3581,7 +3605,12 @@ export const layer: Layer.Layer<
             ),
             ...(pendingSideChatHandoff === undefined ? [] : [pendingSideChatHandoff]),
           ];
-          const context = [delivery.context, sideChatContext, turnContext]
+          const context = [
+            delivery.context,
+            sideChatContext,
+            turnContext,
+            pendingWarning?.message ?? "",
+          ]
             .filter((part) => part !== "")
             .join("\n\n");
           const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -3608,7 +3637,15 @@ export const layer: Layer.Layer<
             // An adapter can send the same prompt again, also after its delivery was recorded.
             if (offerRecorded) return Effect.void;
             return inlineDeliveryLock.withPermits(1)(
-              Effect.suspend(() => (promptDroppedOnTerminal ? Effect.void : delivery.offered)).pipe(
+              Effect.suspend(() =>
+                promptDroppedOnTerminal
+                  ? Effect.void
+                  : delivery.offered.pipe(
+                      Effect.andThen(
+                        pendingWarning === undefined ? Effect.void : recordJobWarningDelivery(true),
+                      ),
+                    ),
+              ).pipe(
                 Effect.tap(() =>
                   Effect.sync(() => {
                     offerRecorded = true;
@@ -3650,7 +3687,9 @@ export const layer: Layer.Layer<
                   ...(text === ownText
                     ? {}
                     : { inlineContextLength: text.length - ownText.length }),
-                  ...(delivery.inlineHandoffs.length === 0 ? {} : { onPromptOffer }),
+                  ...(delivery.inlineHandoffs.length === 0 && pendingWarning === undefined
+                    ? {}
+                    : { onPromptOffer }),
                 });
           yield* operation.pipe(
             // Clear pending handoff markers for refused prompts so the next turn retains the native session.
@@ -3659,6 +3698,7 @@ export const layer: Layer.Layer<
                 ? Effect.all(
                     [
                       delivery.unsent,
+                      recordJobWarningDelivery(false),
                       ...(redeliveredSideChatHandoff === undefined
                         ? []
                         : [persistHandoff(redeliveredSideChatHandoff)]),
@@ -3683,6 +3723,9 @@ export const layer: Layer.Layer<
               yield* Effect.forEach(
                 [
                   delivery.delivered,
+                  ...(offerRecorded || pendingWarning === undefined
+                    ? []
+                    : [recordJobWarningDelivery(true)]),
                   ...(deferSideChatContext && redeliveredSideChatHandoff !== undefined
                     ? [persistHandoff(redeliveredSideChatHandoff)]
                     : sideChatContext === "" ||
@@ -3917,8 +3960,16 @@ export const layer: Layer.Layer<
         loadWorktreeHandoffTool: runControls.loadWorktreeHandoffTool,
         loadDroppedInlineHandoffs: () =>
           inlineDeliveryLock.withPermits(1)(
-            Effect.sync(() => {
+            Effect.gen(function* () {
               promptDroppedOnTerminal = true;
+              yield* recordJobWarningDelivery(false).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("Unable to restore an undelivered job token budget warning", {
+                    cause,
+                    threadId,
+                  }),
+                ),
+              );
               return inlineDeliveredHandoffs;
             }),
           ),

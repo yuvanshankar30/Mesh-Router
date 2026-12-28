@@ -345,6 +345,14 @@ export const OrchestratorMcpTaskVerification = Schema.Struct({
 export type OrchestratorMcpTaskVerification = typeof OrchestratorMcpTaskVerification.Type;
 
 export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
+  jobUsage: Schema.optional(
+    Schema.Struct({
+      usedTokens: NonNegativeInt,
+      budgetTokens: Schema.NullOr(NonNegativeInt),
+      lowerBound: Schema.Boolean,
+      message: Schema.optional(Schema.String),
+    }),
+  ),
   taskId: NodeId,
   /** Null for a task that runs in a linked environment; see `remoteChild`. */
   childThreadId: Schema.NullOr(ThreadId),

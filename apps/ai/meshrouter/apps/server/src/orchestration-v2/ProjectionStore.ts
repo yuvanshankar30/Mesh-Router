@@ -139,6 +139,7 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { cjkSearchPairs, readableSearchText } from "./messageSearchIndex.ts";
+import { type JobUsageTurn, summarizeJobUsage } from "./JobTokenUsage.ts";
 import { type HelperHolder, type HelperLink, helperLink } from "./HelperPlaces.ts";
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "./pullRequestWatch.ts";
 import {
@@ -961,6 +962,14 @@ export interface ProjectionStoreV2Shape {
   readonly getHelperLinks: (
     threadIds: ReadonlyArray<ThreadId>,
   ) => Effect.Effect<ReadonlyMap<ThreadId, HelperLink>, ProjectionStoreV2Error>;
+  readonly getJobTokenBudget: (
+    threadId: ThreadId,
+  ) => Effect.Effect<number | null, ProjectionStoreV2Error>;
+  readonly listBudgetedJobs: () => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
+  readonly getJobTokenUsage: (job: {
+    readonly threadId: ThreadId;
+    readonly environmentId?: string | undefined;
+  }) => Effect.Effect<ReturnType<typeof summarizeJobUsage>, ProjectionStoreV2Error>;
   /**
    * Live threads with a turn under way or about to start, and the helpers of open delegated tasks,
    * which a restart or background work can leave between turns. Provider-native subagents are not
@@ -4152,7 +4161,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             }
             case "provider-turn.updated": {
               const existingRows =
-                event.payload.tokenUsage === undefined
+                event.payload.tokenUsage === undefined || event.payload.turnTokenUsage === undefined
                   ? yield* readProjectionRow(
                       writes,
                       sql<PayloadRow>`
@@ -4171,7 +4180,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       [yield* decodeProviderTurnPayload(existing.payload_json)],
                       event.payload,
                     );
-              const payloadJson = encoded ?? (yield* encodeProviderTurnPayload(providerTurn));
+              const payloadJson =
+                (providerTurn === event.payload ? encoded : undefined) ??
+                (yield* encodeProviderTurnPayload(providerTurn));
               const payload = parseEncodedPayload(payloadJson);
               writes.push(sql`
               INSERT INTO orchestration_v2_projection_provider_turns (
@@ -10515,6 +10526,115 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.map((threads) => new Map(threads.map((thread) => [thread.id, helperLink(thread)]))),
         Effect.mapError(controlReadError(ThreadId.make("thread:helpers"))),
       );
+    const getJobTokenBudget: ProjectionStoreV2Shape["getJobTokenBudget"] = (threadId) =>
+      sql<{ readonly budget: number | null }>`SELECT
+        json_extract(payload_json, '$.jobTokenBudget') AS budget
+        FROM orchestration_v2_projection_threads WHERE thread_id = ${threadId} AND deleted_at IS NULL`.pipe(
+        Effect.map((rows) => rows[0]?.budget ?? null),
+        Effect.mapError(controlReadError(threadId)),
+      );
+    const listBudgetedJobs: ProjectionStoreV2Shape["listBudgetedJobs"] = () =>
+      sql<{ readonly thread_id: string }>`SELECT thread_id
+        FROM orchestration_v2_projection_threads
+        WHERE deleted_at IS NULL AND json_extract(payload_json, '$.jobTokenBudget') IS NOT NULL`.pipe(
+        Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))),
+        Effect.mapError(controlReadError(ThreadId.make("thread:job-token-usage"))),
+      );
+    // Keep this job linkage in sync with helperLink. Read the latest projection of each
+    // provider turn once, including completed and deleted helpers that still have history.
+    const getJobTokenUsage: ProjectionStoreV2Shape["getJobTokenUsage"] = (job) =>
+      sql<JobUsageTurn>`
+        WITH RECURSIVE
+          source AS (
+            SELECT thread_id, payload_json,
+              json_extract(payload_json, '$.lineage.relationshipToParent') = 'subagent'
+                OR (json_extract(payload_json, '$.lineage.relationshipToParent') = 'fork'
+                  AND json_extract(payload_json, '$.createdBy') = 'agent') AS local_lineage,
+              COALESCE(json_extract(payload_json, '$.delegatedFrom'),
+                json_extract(payload_json, '$.launchedFrom')) AS caller
+            FROM orchestration_v2_projection_threads
+          ),
+          links AS MATERIALIZED (
+            SELECT thread_id,
+              CASE WHEN local_lineage THEN json_extract(payload_json, '$.lineage.parentThreadId')
+                WHEN json_type(payload_json, '$.helperJob') IS NULL
+                  AND json_extract(caller, '$.environmentId') IS NULL
+                THEN json_extract(caller, '$.threadId') END AS parent,
+              CASE WHEN NOT COALESCE(local_lineage, 0)
+                THEN COALESCE(json_extract(payload_json, '$.helperJob.threadId'),
+                  CASE WHEN json_extract(caller, '$.environmentId') IS NOT NULL
+                    THEN json_extract(caller, '$.threadId') END) END AS root,
+              CASE WHEN json_type(payload_json, '$.helperJob') IS NOT NULL
+                THEN json_extract(payload_json, '$.helperJob.environmentId')
+                ELSE json_extract(caller, '$.environmentId') END AS environment
+            FROM source
+          ),
+          members(thread_id) AS (
+            SELECT ${job.threadId} WHERE ${job.environmentId ?? null} IS NULL
+            UNION
+            SELECT thread_id FROM links WHERE root = ${job.threadId}
+              AND environment IS ${job.environmentId ?? null}
+            UNION
+            SELECT links.thread_id FROM links JOIN members ON links.parent = members.thread_id
+            UNION
+            SELECT COALESCE(task.child_thread_id, native.thread_id) FROM members
+            JOIN orchestration_v2_projection_subagents AS task ON task.thread_id = members.thread_id
+            LEFT JOIN orchestration_v2_projection_provider_threads AS native
+              ON native.provider_thread_id = task.provider_thread_id
+            WHERE task.origin = 'provider_native'
+              AND COALESCE(task.child_thread_id, native.thread_id) IS NOT NULL
+          )
+        SELECT turn.provider_turn_id AS id,
+          CASE WHEN nativeTask.subagent_id IS NOT NULL OR
+              (json_extract(owner.payload_json, '$.creationSource') = 'provider'
+              AND json_extract(owner.payload_json, '$.lineage.relationshipToParent') = 'subagent'
+              )
+            THEN json_extract(native.payload_json, '$.forkedFrom.providerTurnId') END AS nativeParentTurnId,
+          COALESCE(parentNode.provider_turn_id, (
+            SELECT parentTurn.provider_turn_id
+            FROM orchestration_v2_projection_provider_turns AS parentTurn
+            WHERE parentTurn.node_id IN (nativeTask.parent_node_id,
+              json_extract(parentRun.payload_json, '$.rootNodeId'))
+              AND parentTurn.started_at <= nativeTask.started_at
+            ORDER BY (parentTurn.node_id = nativeTask.parent_node_id) DESC,
+              parentTurn.started_at DESC, parentTurn.ordinal DESC
+            LIMIT 1
+          )) AS nativeTaskParentTurnId,
+          json_extract(turn.payload_json, '$.turnTokenUsage.usageStatus') AS usageStatus,
+          json_extract(turn.payload_json, '$.turnTokenUsage.localCommand') AS localCommand,
+          json_extract(turn.payload_json, '$.turnTokenUsage.hasSubagents') AS hasSubagents,
+          json_extract(turn.payload_json, '$.turnTokenUsage.inputTokens') AS inputTokens,
+          json_extract(turn.payload_json, '$.turnTokenUsage.outputTokens') AS outputTokens,
+          json_extract(turn.payload_json, '$.turnTokenUsage.otherUsage.inputTokens') AS otherInputTokens,
+          json_extract(turn.payload_json, '$.turnTokenUsage.otherUsage.outputTokens') AS otherOutputTokens,
+          0 AS remoteTask
+        FROM members
+        JOIN orchestration_v2_projection_provider_turns AS turn ON turn.thread_id = members.thread_id
+        LEFT JOIN orchestration_v2_projection_provider_threads AS native
+          ON native.provider_thread_id = turn.provider_thread_id
+        LEFT JOIN orchestration_v2_projection_threads AS owner ON owner.thread_id = turn.thread_id
+        LEFT JOIN orchestration_v2_projection_subagents AS nativeTask ON nativeTask.subagent_id = (
+          SELECT task.subagent_id FROM orchestration_v2_projection_subagents AS task
+          WHERE task.origin = 'provider_native' AND (
+            task.provider_thread_id = turn.provider_thread_id OR
+            (task.provider_thread_id IS NULL AND task.child_thread_id = turn.thread_id)
+          )
+          ORDER BY task.provider_thread_id IS NULL, task.started_at DESC, task.subagent_id
+          LIMIT 1
+        )
+        LEFT JOIN orchestration_v2_projection_nodes AS parentNode
+          ON parentNode.node_id = nativeTask.parent_node_id
+        LEFT JOIN orchestration_v2_projection_runs AS parentRun ON parentRun.run_id = nativeTask.run_id
+        WHERE turn.started_at IS NOT NULL OR turn.status = 'running'
+          OR json_type(turn.payload_json, '$.turnTokenUsage') IS NOT NULL
+        UNION ALL
+        SELECT task.subagent_id, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1
+        FROM members JOIN orchestration_v2_projection_subagents AS task ON task.thread_id = members.thread_id
+        WHERE task.origin = 'app_owned' AND json_type(task.payload_json, '$.remoteChild') IS NOT NULL
+      `.pipe(
+        Effect.map((rows) => summarizeJobUsage(rows, job.environmentId !== undefined)),
+        Effect.mapError(controlReadError(job.threadId)),
+      );
     // The recovery indexes hold only open work, so neither read scans finished history.
     const listHelperHolders: ProjectionStoreV2Shape["listHelperHolders"] = () =>
       sql<{ readonly thread_id: string; readonly remote_task_id: string | null }>`
@@ -15459,6 +15579,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       listIdleAppOwnedChildThreadIds: readOnReader(listIdleAppOwnedChildThreadIds),
       findAppOwnedTaskThreadId: readOnReader(findAppOwnedTaskThreadId),
       listLiveNestedThreads: readOnReader(listLiveNestedThreads),
+      getJobTokenBudget: readOnReader(getJobTokenBudget),
+      listBudgetedJobs: readOnReader(listBudgetedJobs),
+      getJobTokenUsage: readOnReader(getJobTokenUsage),
       getHelperLinks: readOnReader(getHelperLinks),
       listHelperHolders: readOnReader(listHelperHolders),
       listBackgroundWorkThreads: readOnReader(listBackgroundWorkThreads),

@@ -1,6 +1,7 @@
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { Quiescence } from "@t3tools/shared/Quiescence";
 import {
+  EventId,
   MessageId,
   ProviderSessionId,
   ProviderThreadId,
@@ -12,7 +13,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { withMessageSenderNote } from "@t3tools/contracts/orchestrationV2";
-import type * as DateTime from "effect/DateTime";
+import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -22,7 +23,9 @@ import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import { isSlashCommandMessage, withInlineContext } from "./ContextHandoffDelivery.ts";
 import * as EventSink from "./EventSink.ts";
+import { jobTokenWarningDeliveryEvent, pendingJobTokenWarning } from "./JobTokenUsage.ts";
 import { isLaunchCompletion, withMessageReferences } from "./NotificationMailbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -441,6 +444,17 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          const warning =
+            eventSink.hasJobTokenBudget(input.threadId) && !isSlashCommandMessage(message)
+              ? yield* pendingJobTokenWarning(projections, input.threadId)
+              : undefined;
+          const text = withMessageSenderNote(
+            message,
+            projectComposerContextForProvider({
+              text: message.text,
+              records: message.context?.records ?? [],
+            }),
+          );
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,
@@ -454,13 +468,7 @@ export const layer: Layer.Layer<
               ...(isLaunchCompletion(storedMessage) ? { requeuedIfUnread: true } : {}),
               message: {
                 messageId: message.id,
-                text: withMessageSenderNote(
-                  message,
-                  projectComposerContextForProvider({
-                    text: message.text,
-                    records: message.context?.records ?? [],
-                  }),
-                ),
+                text: withInlineContext(warning?.message ?? "", text),
                 attachments: message.attachments,
                 createdBy: message.createdBy,
                 creationSource: message.creationSource,
@@ -506,6 +514,27 @@ export const layer: Layer.Layer<
                 }),
               ),
             );
+          if (warning !== undefined) {
+            yield* eventSink
+              .writeIfTurnItemUnchanged({
+                expected: warning,
+                events: [
+                  jobTokenWarningDeliveryEvent(
+                    warning,
+                    true,
+                    EventId.make(`event:job-token-warning:steer:${input.messageId}`),
+                    yield* DateTime.now,
+                  ),
+                ],
+              })
+              .pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("Unable to record job token budget warning delivery", {
+                    cause,
+                  }),
+                ),
+              );
+          }
         },
         (effect, input) =>
           effect.pipe(

@@ -157,6 +157,11 @@ export const OrchestrationV2DelegatedFrom = Schema.Struct({
 });
 export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.Type;
 
+/** A job limit on reported model tokens, separate from a provider's own goal. */
+export const JobTokenBudget = PositiveInt.check(
+  Schema.isLessThanOrEqualTo(Number.MAX_SAFE_INTEGER),
+);
+
 /**
  * A place in a job: the job's first chat, and how many levels of helpers below it. Without
  * `environmentId`, that chat is in this environment.
@@ -632,6 +637,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
+  jobTokenBudget: Schema.optional(JobTokenBudget),
   workspaceAccess: Schema.optional(Schema.Literals(["read", "write"])),
   worktreePath: Schema.NullOr(NonBlankString),
   linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
@@ -2528,6 +2534,7 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       type: Schema.Literal("system_notice"),
       message: Schema.String,
       level: Schema.optional(OrchestrationV2SystemNoticeLevel),
+      jobTokenWarningDelivered: Schema.optional(Schema.Boolean),
       mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
       /** Clients that know this show their own text and buttons; others show `message`. */
       accountOffer: Schema.optional(OrchestrationV2AccountOffer),
@@ -3789,6 +3796,7 @@ export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread.create"),
     ...OrchestrationV2CreationFields,
+    jobTokenBudget: Schema.optional(JobTokenBudget),
     commandId: CommandId,
     threadId: ThreadId,
     projectId: ProjectId,
@@ -3981,6 +3989,7 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.metadata.update"),
     commandId: CommandId,
     threadId: ThreadId,
+    jobTokenBudget: Schema.optional(Schema.NullOr(JobTokenBudget)),
     title: Schema.optional(TrimmedNonEmptyString),
     regenerateTitle: Schema.optional(Schema.Boolean),
     branch: Schema.optional(Schema.NullOr(GitRefName)),
@@ -4794,6 +4803,7 @@ export const OrchestrationV2ArchivedShellSnapshot = withCompactShellWire(
 export type OrchestrationV2ArchivedShellSnapshot = typeof OrchestrationV2ArchivedShellSnapshot.Type;
 
 export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
+  jobTokenBudget: Schema.optional(JobTokenBudget),
   commandId: CommandId,
   creationSource: Schema.optional(OrchestrationV2CreationSource),
   threadId: Schema.optional(ThreadId),

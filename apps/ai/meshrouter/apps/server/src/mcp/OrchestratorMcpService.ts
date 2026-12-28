@@ -4257,7 +4257,15 @@ const make = Effect.gen(function* () {
     }),
     taskStatus: Effect.fn("OrchestratorMcpService.taskStatus")(function* (callerScope, taskId) {
       const scope = yield* requireThreadScope(callerScope, "task_status");
-      return yield* readTask(scope, taskId, false, true);
+      const status = yield* readTask(scope, taskId, false, true);
+      const jobUsage = yield* threadManagement.helperPlaces
+        .usage(scope.thread.threadId)
+        .pipe(
+          Effect.mapError(() =>
+            failure("orchestration_error", "Unable to read this job's token usage."),
+          ),
+        );
+      return jobUsage === undefined ? status : { ...status, jobUsage };
     }),
     cancelTask: Effect.fn("OrchestratorMcpService.cancelTask")(function* (callerScope, input) {
       const scope = yield* requireThreadScope(callerScope, "task_cancel");

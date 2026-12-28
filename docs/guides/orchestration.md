@@ -91,6 +91,27 @@ Start with four helpers or fewer. Do a small job yourself.
 - [`DelegateLaunches.ts`][launches] spaces out helper starts, mostly after an account is overloaded or hits a limit. That is pacing, not a cap: soon after a helper has started, it no longer holds a place.
 - The standard instructions tell helpers not to start their own ([`orchestrationInstructions.ts`][instructions]). Nothing refuses it if they do.
 
+#### Job token budgets
+
+To cap new helper starts, set `jobTokenBudget` to a positive whole number in the lead's thread
+launch request, such as `t3_thread_launch` from an external MCP client. Omitting it keeps helper
+starts subject to the usual limits. MeshRouter adds reported input and output tokens for the lead,
+its helpers, and their descendants. It counts provider-native agent usage once when reported.
+Use **Token budget** in the lead chat's subagents panel to change the limit. Clear the field and save
+to remove it.
+
+MeshRouter posts one warning in the lead's chat at 80% and includes it in the lead's next prompt.
+For budgets under five tokens, the warning comes one token before the cap. At 100% MeshRouter
+refuses new MeshRouter helpers for that job and lets running work finish. Counts and warning
+delivery survive server restarts.
+Providers can continue work already underway, including their own built-in helpers.
+
+For a locally budgeted job, `task_status` returns `jobUsage.usedTokens`, `jobUsage.budgetTokens`,
+and `jobUsage.lowerBound`. ACP agents, including Kiro, may omit per-turn token counts. MeshRouter also
+lacks totals from helpers on linked computers. If counts are missing, `task_status` explains that
+the reported total is a lower bound. With incomplete or delayed reporting, actual use can exceed
+the budget before helper starts are blocked.
+
 ### 5. Right account
 
 Use the account the person named. If it runs out, say so. Never switch accounts silently.

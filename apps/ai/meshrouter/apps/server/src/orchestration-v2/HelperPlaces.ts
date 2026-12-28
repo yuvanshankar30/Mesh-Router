@@ -14,12 +14,13 @@ import * as Semaphore from "effect/Semaphore";
 import type * as ServerSettings from "../serverSettings.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import type { ProjectionStoreV2Error, ProjectionStoreV2Shape } from "./ProjectionStore.ts";
+import type { EventSinkV2Shape } from "./EventSink.ts";
 
 /** An agent asked for one more helper than its job may have, or for one nested too deep. */
 export class OrchestratorHelperLimitError extends Schema.TaggedError<OrchestratorHelperLimitError>()(
   "OrchestratorHelperLimitError",
   {
-    limit: Schema.Literals(["depth", "running", "stopping"]),
+    limit: Schema.Literals(["depth", "running", "stopping", "tokens"]),
     /** The setting's value. */
     max: Schema.Number,
     /** The refused helper's depth, or how many helpers the job has running. */
@@ -34,6 +35,8 @@ export class OrchestratorHelperLimitError extends Schema.TaggedError<Orchestrato
         ? `None of the ${this.requested} helpers was started.`
         : "The helper was not started.";
     if (this.limit === "stopping") return `This job is stopping. ${refused}`;
+    if (this.limit === "tokens")
+      return `Job token budget reached (${this.current} of ${this.max} tokens reported). ${refused} Running work can finish.`;
     return this.limit === "depth"
       ? `Helper depth limit reached (maxHelperDepth is ${this.max}). ${refused} It would be ${this.current} levels below this job's first chat. Trying again will not help: do the work in this chat, or report back what is left. A person can change maxHelperDepth in this server's settings.json.`
       : `Running helper limit reached (maxRunningHelpers is ${this.max}). ${refused} This job already has ${this.current} running. Wait for one to finish, or cancel one you no longer need, then try again${this.requested > 1 ? " or ask for fewer" : ""}. You can also do the work in this chat. A person can change maxRunningHelpers in this server's settings.json.`;
@@ -86,6 +89,13 @@ export interface HelperPlaces {
     lead: ThreadId,
     environmentId?: EnvironmentId,
   ) => Effect.Effect<Effect.Effect<void>>;
+  readonly usage: (threadId: ThreadId) => Effect.Effect<
+    | (Effect.Success<ReturnType<ProjectionStoreV2Shape["getJobTokenUsage"]>> & {
+        readonly budgetTokens: number;
+      })
+    | undefined,
+    ProjectionStoreV2Error
+  >;
   /** Fails when `count` more helpers of `threadId` would pass a limit. Holds nothing. */
   readonly assertRoom: (
     threadId: ThreadId,
@@ -137,11 +147,16 @@ const plannedStarts = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => {
 export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (options: {
   readonly projectionStore: Pick<
     ProjectionStoreV2Shape,
-    "getHelperLinks" | "listHelperHolders" | "listBackgroundWorkThreads"
+    | "getHelperLinks"
+    | "listHelperHolders"
+    | "listBackgroundWorkThreads"
+    | "getJobTokenBudget"
+    | "getJobTokenUsage"
   >;
   readonly serverSettings: ServerSettings.ServerSettingsService["Service"];
+  readonly jobUsageState: EventSinkV2Shape["jobUsageState"];
 }): Effect.fn.Return<HelperPlaces> {
-  const { projectionStore, serverSettings } = options;
+  const { projectionStore, serverSettings, jobUsageState } = options;
   const lock = yield* Semaphore.make(1);
   let freed = 0;
   // Helpers being started in a linked environment, whose tasks are recorded here only afterwards.
@@ -238,12 +253,57 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   const jobOf: HelperPlaces["jobOf"] = (threadId) =>
     jobsOf([threadId]).pipe(Effect.map((jobOfThread) => jobOfThread(threadId)));
 
+  const budgetFor = (job: OrchestrationV2HelperJob) =>
+    job.environmentId === undefined
+      ? projectionStore.getJobTokenBudget(job.threadId)
+      : Effect.succeed(null);
+
+  const readUsage = Effect.fn("HelperPlaces.readUsage")(function* (threadId: ThreadId) {
+    const job = yield* jobOf(threadId);
+    const budgetTokens = yield* budgetFor(job);
+    if (budgetTokens === null) return undefined;
+    const report = yield* projectionStore.getJobTokenUsage(job);
+    return { ...report, budgetTokens };
+  });
+  const reports = new Map<ThreadId, Effect.Success<ReturnType<typeof readUsage>>>();
+  let reportRevision = -1;
+  const usage: HelperPlaces["usage"] = Effect.fn("HelperPlaces.usage")(function* (threadId) {
+    const { hasBudgets, revision } = jobUsageState();
+    if (!hasBudgets) return undefined;
+    if (reportRevision !== revision) {
+      reports.clear();
+      reportRevision = revision;
+    }
+    if (reports.has(threadId)) return reports.get(threadId);
+    const report = yield* readUsage(threadId);
+    if (reportRevision === revision) reports.set(threadId, report);
+    return report;
+  });
+
+  const checkBudget = Effect.fn("HelperPlaces.checkBudget")(function* (
+    job: OrchestrationV2HelperJob,
+    requested: number,
+  ) {
+    if (!jobUsageState().hasBudgets) return;
+    const budget = yield* budgetFor(job);
+    if (budget === null) return;
+    const { usedTokens } = yield* projectionStore.getJobTokenUsage(job);
+    if (usedTokens >= budget)
+      return yield* new OrchestratorHelperLimitError({
+        limit: "tokens",
+        max: budget,
+        current: usedTokens,
+        requested,
+      });
+  });
+
   const assertRoom: HelperPlaces["assertRoom"] = Effect.fn("HelperPlaces.assertRoom")(
     function* (threadId, count) {
       const { maxHelperDepth, maxRunningHelpers } = yield* limits;
       const job = yield* jobOf(threadId);
       yield* checkStopping(jobKey(job), count);
       yield* checkDepth(job.depth + 1, maxHelperDepth, count);
+      if (count > 0) yield* checkBudget(job, count);
       const held = (yield* holdersByJob()).get(jobKey(job))?.size ?? 0;
       yield* checkRunning(held, count, maxRunningHelpers);
     },
@@ -255,21 +315,31 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   ) {
     const { maxHelperDepth, maxRunningHelpers } = yield* limits;
     const jobOfThread = yield* jobsOf(working, created);
+    const checked = new Set<string>();
     for (const threadId of created.keys()) {
       const job = jobOfThread(threadId);
       yield* checkStopping(jobKey(job), 1);
       yield* checkDepth(job.depth, maxHelperDepth, 1);
+      if (job.depth > 0 && !checked.has(jobKey(job))) {
+        yield* checkBudget(job, created.size);
+        checked.add(jobKey(job));
+      }
     }
     const helpers = [...working].filter((threadId) => jobOfThread(threadId).depth > 0);
     if (helpers.length === 0) return;
     const byJob = yield* holdersByJob();
     const starting = new Map<string, number>();
     for (const threadId of helpers) {
-      const key = jobKey(jobOfThread(threadId));
+      const job = jobOfThread(threadId);
+      const key = jobKey(job);
       yield* checkStopping(key, 1);
       const held = byJob.get(key);
       // A helper that already holds a place keeps it for its next turn.
       if (held?.has(threadId) === true) continue;
+      if (!checked.has(key)) {
+        yield* checkBudget(job, helpers.length);
+        checked.add(key);
+      }
       const requested = (starting.get(key) ?? 0) + 1;
       starting.set(key, requested);
       yield* checkRunning(held?.size ?? 0, requested, maxRunningHelpers);
@@ -330,6 +400,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
           );
         }),
       ),
+    usage,
     assertRoom,
     freed: () => freed,
     hold: Effect.fn("HelperPlaces.hold")(function* (id, threadId) {
