@@ -6,6 +6,9 @@ export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer
 mkdir -p build/test
 # The shared dictation engine, as the Watch app compiles it.
 engine=(../mobile/modules/meshrouter-dictation/ios/Engine/*.swift)
+# Every file, as the Watch app builds it. Not -typecheck: that stops before Swift looks for data races.
+xcrun --sdk watchos swiftc -emit-sil -wmo -o /dev/null -module-name Watch -swift-version 6 \
+  -default-isolation MainActor -warnings-as-errors -target arm64-apple-watchos10.0 "${engine[@]}" Sources/*.swift
 # The same actor isolation as the app. The recorder and the screens need a watch.
 build() {
   xcrun swiftc -j 2 -swift-version 6 -default-isolation MainActor -warnings-as-errors \
