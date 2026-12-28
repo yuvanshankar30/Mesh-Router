@@ -742,31 +742,33 @@ describe("testing a key", () => {
     }).pipe(Effect.scoped, Effect.provide(layerCheck())),
   );
 
-  it.effect("tests a saved account only against its saved address", () =>
-    Effect.gen(function* () {
-      const provider = yield* fakeProvider(() => ({ status: 200, body: list }));
-      yield* save(
-        account({ apiProvider: { id: "custom-openai", baseUrl: provider.url } }, "codex"),
-        "create",
-      );
-      const check = yield* ApiProviderCheck.ApiProviderCheck;
-      const result = yield* check.check({ type: "saved", instanceId: ID });
-      assert.strictEqual(result.models.length, 1);
-      assert.strictEqual(provider.seen[0]!.headers.authorization, `Bearer ${KEY}`);
+  it.effect.each(["codex", "pi"] as const)(
+    "tests a saved %s account only against its saved address",
+    (harness) =>
+      Effect.gen(function* () {
+        const provider = yield* fakeProvider(() => ({ status: 200, body: list }));
+        yield* save(
+          account({ apiProvider: { id: "custom-openai", baseUrl: provider.url } }, harness),
+          "create",
+        );
+        const check = yield* ApiProviderCheck.ApiProviderCheck;
+        const result = yield* check.check({ type: "saved", instanceId: ID });
+        assert.strictEqual(result.models.length, 1);
+        assert.strictEqual(provider.seen[0]!.headers.authorization, `Bearer ${KEY}`);
 
-      const missing = yield* Effect.flip(
-        check.check({ type: "saved", instanceId: ProviderInstanceId.make("claudeAgent") }),
-      );
-      assert.strictEqual(missing.reason, "notFound");
-      const noKey = yield* Effect.flip(
-        check.check({
-          type: "new",
-          providerId: "openrouter",
-          harness: "codex",
-          apiKey: "",
-        }),
-      );
-      assert.strictEqual(noKey.reason, "missingKey");
-    }).pipe(Effect.scoped, Effect.provide(layerCheck())),
+        const missing = yield* Effect.flip(
+          check.check({ type: "saved", instanceId: ProviderInstanceId.make("claudeAgent") }),
+        );
+        assert.strictEqual(missing.reason, "notFound");
+        const noKey = yield* Effect.flip(
+          check.check({
+            type: "new",
+            providerId: "openrouter",
+            harness: "codex",
+            apiKey: "",
+          }),
+        );
+        assert.strictEqual(noKey.reason, "missingKey");
+      }).pipe(Effect.scoped, Effect.provide(layerCheck())),
   );
 });
