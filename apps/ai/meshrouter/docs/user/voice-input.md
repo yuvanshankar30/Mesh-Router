@@ -80,13 +80,14 @@ Choose **Automatic** or one language under **Language**. The footer says: "Choos
 
 To use the second one:
 
-1. Tap **On this iPhone**, then **Download (632 MB)**. It uses Wi-Fi only and needs 2 GB free. Keep MeshRouter open. **Stop** keeps what has arrived, and **Continue** goes on from there. Groq stays on until the download is done; then the choice changes by itself, unless your language is one the model does not know.
+1. Tap **On this iPhone**, then **Download (632 MB)**. It uses Wi-Fi only and needs 2 GB free. Keep MeshRouter open. **Stop** keeps what has arrived, and **Continue** goes on from there. Groq stays on until the download is done. Then the choice changes by itself only if the keyboard has already measured enough memory (step 2) and the model knows your language. Otherwise the tab says "The model is ready. To use it, choose On this iPhone above."
 2. Open the MeshRouter keyboard once. iOS decides how much memory a keyboard may use, and only the keyboard can measure it. If it is under 131 MB, the tab says that the model works in the MeshRouter app but not in the keyboard. Then dictate in the app and tap **Insert last** in the keyboard, or choose Groq.
 
 What is different with this choice:
 
 - The first dictation shows **Getting ready…** for up to a minute. This can happen again after an iOS update. You can already talk, and the recording is kept.
 - It knows 25 European languages. **Language** lists only those of our languages it knows, so not Japanese, Korean, Chinese, Arabic, Hindi, Turkish, Norwegian, Hebrew, Vietnamese, Thai, Indonesian or Catalan.
+- Check numbers and names. In a test on a Mac it once wrote "$100" for "180 dollars".
 - Without a Groq key you get the words as spoken, with punctuation, and the keyboard has no tone button. With a key and a tone, the words go to Groq for the tone, but never the recording. With **Exact words** nothing leaves the iPhone. Without internet the plain words go in, with **Try tone again**.
 - In **Words**, lines with "heard = right" always work, and so does saying only the left side: the right side is typed exactly, and nothing is sent. The model itself doesn't read the list. With a key and a tone, the list goes to Groq for clean-up, together with the chosen language.
 - Setup has two steps, as the key is not needed.

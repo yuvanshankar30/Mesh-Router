@@ -528,6 +528,30 @@ describe("Dictation tab", () => {
     expect(footer.textContent!.includes("Your Watch always uses Groq.")).toBe(tone);
   });
 
+  it.each([
+    { key: "saved", keyboardFits: undefined, says: "keyboard once to see if it has enough memory" },
+    { key: "none", keyboardFits: undefined, says: "keyboard once to see if it has enough memory" },
+    { key: "saved", keyboardFits: false, says: "gives keyboards too little memory" },
+    { key: "none", keyboardFits: true, says: "The model is ready." },
+  ] as const)(
+    "says the model is ready while Groq is chosen: key $key, fits $keyboardFits",
+    async ({ key, keyboardFits, says }) => {
+      const ready = "The model is ready. To use it, choose On this iPhone above.";
+      const model = { ...phone, state: "ready", keyboardFits } as const;
+      mocks.dictation = createFakeMeshRouterDictation({}, { key, settings, phone: model });
+      await draw();
+      const footer = () =>
+        element.querySelector('section[aria-label="Speech to text"] footer')!.textContent;
+      expect(footer()).toContain(ready);
+      expect(footer()).toContain(says);
+      expect(footer()).toContain("Check numbers and names");
+      await act(async () => void mocks.dictation.saveSettings({ ...settings, speech: "phone" }));
+      await settle();
+      expect(footer()).not.toContain(ready);
+      expect(footer()).toContain("Check numbers and names");
+    },
+  );
+
   it("says when the model doesn't know the chosen language", async () => {
     const notKnown = "doesn’t know this language";
     mocks.dictation = createFakeMeshRouterDictation(

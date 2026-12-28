@@ -27437,6 +27437,7 @@
   "ed78bc6ece987883": "What was heard",
   "881c85754bf019d1": "Not enough space. Free up 2 GB, then try again.",
   "aab99588bb560311": "The download didn’t work. Try again.",
+  "380db6f580519119": "The model is ready. To use it, choose On this iPhone above.",
   "56de42693a9d2256": [
     "Your recording stays on this iPhone. For a tone, the words go to ",
     [
@@ -27451,17 +27452,14 @@
     ],
     " key."
   ],
-  "56caf0b7c760b113": [
+  "008bf886cab4e971": [
     "Wi-Fi only. Needs 2 GB free. Keep ",
     [
       "product"
     ],
-    " open until it’s done. ",
-    [
-      "provider"
-    ],
-    " stays on until then."
+    " open until it’s done."
   ],
+  "3b4a0abc0d8d50d2": "Check numbers and names: the model sometimes gets them wrong.",
   "a755421c9592e8b9": [
     "Open the ",
     [

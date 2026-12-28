@@ -326,13 +326,19 @@ function SpeechSection(props: {
         : undefined;
   const footer = [
     ready && props.languageProblem,
+    // It starts by itself only when the keyboard is known to have the memory.
+    ready &&
+      !onPhone &&
+      !props.languageProblem &&
+      gt`The model is ready. To use it, choose On this iPhone above.`,
     onPhone &&
       (hasKey
         ? gt`Your recording stays on this iPhone. For a tone, the words go to ${{ provider: "Groq" }}. Choose Exact words and nothing leaves the iPhone. Without internet you get the words as spoken.`
         : gt`Nothing leaves this iPhone. You get the words as spoken, with punctuation. Tones need a ${{ provider: "Groq" }} key.`),
     downloads &&
-      gt`Wi-Fi only. Needs 2 GB free. Keep ${{ product: "MeshRouter" }} open until it’s done. ${{ provider: "Groq" }} stays on until then.`,
-    shown &&
+      gt`Wi-Fi only. Needs 2 GB free. Keep ${{ product: "MeshRouter" }} open until it’s done.`,
+    (shown || ready) && gt`Check numbers and names: the model sometimes gets them wrong.`,
+    (shown || (ready && phone.keyboardFits !== true)) &&
       (phone.keyboardFits === undefined
         ? gt`Open the ${{ product: "MeshRouter" }} keyboard once to see if it has enough memory.`
         : phone.keyboardFits
