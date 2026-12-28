@@ -331,7 +331,8 @@ const config: ExpoConfig = {
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
     "./plugins/withExtensionPrivacyManifests.cjs",
     "./plugins/withWatchApp.cjs",
-    // After the privacy manifests, so that the keyboard exists when they are added.
+    ["./plugins/withLocalSpeech.cjs", { keyboard: KEYBOARD_TARGET }],
+    // After the privacy manifests and the speech model, so that the keyboard exists when they are added.
     [
       "./plugins/withDictationKeyboard.cjs",
       {

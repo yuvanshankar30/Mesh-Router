@@ -39,6 +39,12 @@ public nonisolated enum DictationNames {
 
     public static let settingsKey = "dictation.settings"
     public static let keyboardSeenKey = "dictation.keyboardSeenAt"
+    public static let keyboardRoomKey = "dictation.keyboardRoom"
+
+    /// The speech model's files, inside `folder`. Ends in its version, so another version starts empty.
+    public static let phoneModelFolder = "parakeet-ultra-95eaa59a"
+    /// Written into that folder last, once every file is there and checked.
+    public static let phoneModelMark = "complete"
 
     /// Darwin notification the store posts after a change, so the open app sees what the keyboard did.
     public static var changedNotification: String { appID + ".dictation.changed" }

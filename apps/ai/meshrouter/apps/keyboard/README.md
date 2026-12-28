@@ -13,12 +13,20 @@ A keyboard with a Dictate button and a few basic keys, no letters.
 | `Sources/KeyboardView.swift`                 | The screen: sizes, words and motion as decided in `voice-look.md` |
 | `Sources/KeyButton.swift`, `LevelView.swift` | Its colours and buttons, and the level line                       |
 | `Sources/KeyboardViewController.swift`       | The wiring                                                        |
+| `Sources/LocalSpeechBridge.swift`            | Gives the Engine the speech model of `apps/local-speech`          |
 
 `./test.sh` checks the model and the recorder's page on a Mac, with a fake microphone, and the screen's
 frames with Mac Catalyst. It needs Node and Xcode.
 The web-page method is not documented by Apple. Nothing here has run on a phone yet.
 
+Speech on the iPhone (`PhoneSpeech` in the Engine) loads its model only when it is chosen, downloaded, and iOS
+gives the keyboard 131 MB or more. If iOS ends the keyboard twice during the same work, it does not try a third
+time by itself. The tests use a fake model.
+
 To check on a phone:
+
+- Speech on the iPhone: the memory limit, the first load, and 5 seconds, 60 seconds, 5 minutes and 20 dictations in
+  a row. Debug builds log the memory in use and the limit under `engine`, never the words.
 
 - AirPods: sound within 6 seconds, and a second try works after a first one that failed.
 - A field that takes focus by itself and has a bar above the keyboard: go to Apple's keyboard and back, then

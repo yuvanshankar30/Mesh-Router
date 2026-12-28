@@ -44,6 +44,10 @@ final class KeyboardModel {
     private let store: DictationStore
     private let writer: any DictationWriting
     private let recorder: any DictationRecorder
+    /// The speech model on the iPhone, when this keyboard has one.
+    private let phone: PhoneSpeech?
+    /// Bytes iOS lets this keyboard use. Nil when unknown.
+    private let room: () -> Int?
     /// Why a recording can't even start: a call, Lockdown Mode, an old iOS.
     private let blocker: () -> RecorderProblem?
     /// How long real sound may take: longer over Bluetooth.
@@ -81,13 +85,15 @@ final class KeyboardModel {
     init(
         store: DictationStore, writer: any DictationWriting, recorder: any DictationRecorder,
         blocker: @escaping () -> RecorderProblem? = { nil }, startLimit: @escaping () -> TimeInterval = { 3 },
-        now: @escaping () -> Date = Date.init
+        phone: PhoneSpeech? = nil, room: @escaping () -> Int? = { nil }, now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.writer = writer
         self.recorder = recorder
         self.blocker = blocker
         self.startLimit = startLimit
+        self.phone = phone
+        self.room = room
         self.now = now
         recorder.onEvent = { [weak self] in self?.receive($0) }
     }
@@ -103,8 +109,11 @@ final class KeyboardModel {
     private var standing: KeyboardMessage? {
         if let field, !field.hasFullAccess { return .needsFullAccess }
         if let problem = blocker(), problem == .oldSystem || problem == .lockdownMode { return .microphone(problem) }
+        if usesPhone { return (phone.map(\.obstacle) ?? .modelMissing).map { .problem($0) } }
         return store.keyState == .none ? .problem(.noKey) : nil
     }
+
+    private var usesPhone: Bool { store.settings.speech == .phone }
 
     // MARK: Opening and closing
 
@@ -113,11 +122,14 @@ final class KeyboardModel {
         store.dropOldThings(now: now())
         var next = state
         next.tone = store.settings.tone
+        next.hasTone = !usesPhone || store.keyState != .none
         next.canInsertLast = store.last != nil
         if next.phase == .idle { next.message = nil }
         state = next
         if let field, field.hasFullAccess {
             store.markKeyboardSeen()
+            // Before the model loads, or the app could not say yet whether it will fit.
+            if let bytes = room() { store.noteKeyboardRoom(bytes) }
             writer.warm()
             recorder.load()
             if state.phase == .idle, let kept = store.kept { takeUp(kept) }
@@ -142,7 +154,8 @@ final class KeyboardModel {
             guard count > 0 else { return nil }
             let name = String(decoding: code.prefix(count), as: UTF8.self)
             // The wait of a limit is over or unknown by then.
-            return [.noKey, .keyUnreadable, .badKey, .offline, .slow, .limit(seconds: nil), .heardNothing, .tooLong, .failed]
+            return [.noKey, .keyUnreadable, .badKey, .offline, .slow, .limit(seconds: nil), .heardNothing, .tooLong, .failed,
+                    .modelMissing, .keyboardTooSmall, .modelStopped, .languageNotOnPhone]
                 .first { $0.code == name }
         }
         set {
@@ -168,6 +181,7 @@ final class KeyboardModel {
     func disappear(_ leaving: any KeyboardField) {
         guard leaving === field else { return }
         isOpen = false
+        phone?.closed()
         forgetUndo()
         target = nil
         switch state.phase {
@@ -217,6 +231,7 @@ final class KeyboardModel {
         case .discard:
             store.discardKept()
             state.message = standing
+        case .tryModelAgain: tryModelAgain()
         case .undo: undo()
         case .usePlainWords: usePlainWords()
         case .tryToneAgain: tryToneAgain()
@@ -249,7 +264,7 @@ final class KeyboardModel {
         guard state.phase == .idle else { return }
         guard field != nil else { return }
         if let standing { return state.message = standing }
-        if store.keyState == .unreadable { return state.message = .problem(.keyUnreadable) }
+        if !usesPhone, store.keyState == .unreadable { return state.message = .problem(.keyUnreadable) }
         if let problem = blocker() { return state.message = .microphone(problem) }
         writer.warm()
         forgetUndo()
@@ -350,6 +365,14 @@ final class KeyboardModel {
         evenIfQuiet = evenIfQuiet || quiet
         store.updateKept(.writing, seconds: store.kept?.seconds ?? 0)
         write(into: spot())
+    }
+
+    private func tryModelAgain() {
+        guard state.phase == .idle else { return }
+        phone?.tryAgain()
+        if store.kept != nil { return retry(evenIfQuiet: false) }
+        state.message = standing
+        writer.warm()
     }
 
     private func undo() {
@@ -491,6 +514,11 @@ final class KeyboardModel {
                 store.updateKept(.writing, seconds: seconds)
                 start()
             }
+            if state.isPreparing {
+                if waitsForModel { break }
+                state.isPreparing = false
+                since = time
+            }
             if time.timeIntervalSince(since) >= Self.slowAfter { state.phase = .writing(slow: true) }
         case .idle:
             break
@@ -503,11 +531,18 @@ final class KeyboardModel {
         since = now()
         var next = state
         next.phase = .writing(slow: false)
+        next.isPreparing = waitsForModel
         next.message = nil
         next.level = 0
         next.canUndo = false
         next.canUsePlainWords = false
         state = next
+    }
+
+    /// The first load can take a minute, so the screen says so.
+    private var waitsForModel: Bool {
+        guard usesPhone, !retoning, let phone else { return false }
+        return phone.obstacle == nil && !phone.isReady
     }
 
     private func write(into spot: Spot?) {

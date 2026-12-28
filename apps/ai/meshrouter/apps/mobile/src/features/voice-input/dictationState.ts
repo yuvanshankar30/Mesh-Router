@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 
 import { subscribeAppActive } from "../../lib/appState";
@@ -19,6 +20,13 @@ export const dictationStateAtom = Atom.make<DictationState | null>((get) => {
   };
   const changes = meshrouterDictation.addListener("onChange", refresh);
   get.addFinalizer(() => changes.remove());
+  const downloads = meshrouterDictation.addListener("onPhoneModel", (progress) => {
+    const shown = Option.getOrNull(get.self<DictationState | null>());
+    if (shown?.phone && (progress.state === "downloading" || progress.state === "waiting"))
+      get.setSelf({ ...shown, phone: { ...shown.phone, ...progress } });
+    else refresh();
+  });
+  get.addFinalizer(() => downloads.remove());
   // A locked Keychain and a renewed signing send no change.
   get.addFinalizer(subscribeAppActive(refresh));
   refresh();

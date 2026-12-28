@@ -170,6 +170,21 @@
     },
     {
       "bundles": ["mobile"],
+      "license": "Apache-2.0",
+      "name": "FluidAudio",
+      "version": "0.18.8",
+      "noticeFile": "apps/local-speech/licenses/FluidAudio.txt",
+      "sourceUrl": "https://github.com/FluidInference/FluidAudio"
+    },
+    {
+      "bundles": ["mobile"],
+      "license": "CC-BY-4.0",
+      "name": "Parakeet Ultra by Moondream, based on NVIDIA Parakeet",
+      "noticeFile": "apps/local-speech/licenses/ParakeetUltra.txt",
+      "sourceUrl": "https://huggingface.co/FluidInference/parakeet-ultra-coreml"
+    },
+    {
+      "bundles": ["mobile"],
       "license": "MIT",
       "name": "react-native-uitextview",
       "noticeFile": "apps/mobile/modules/t3-source-text/LICENSE",

@@ -9,6 +9,13 @@ public nonisolated enum Tone: String, Codable, Sendable, CaseIterable {
     case own
 }
 
+/// Where speech becomes text. The raw values are stored and sent, so they never change.
+public nonisolated enum SpeechPlace: String, Codable, Sendable {
+    case groq
+    /// The model on the iPhone. The sound never leaves it.
+    case phone
+}
+
 public nonisolated struct DictationSettings: Codable, Equatable, Sendable {
     public static let longestInstructions = 1_000
 
@@ -19,6 +26,7 @@ public nonisolated struct DictationSettings: Codable, Equatable, Sendable {
     /// The word list as typed, one line each. `WordList` reads it.
     public var words: [String] = []
     public var keepsHistory = false
+    public var speech = SpeechPlace.groq
 
     public init() {}
 
@@ -30,6 +38,7 @@ public nonisolated struct DictationSettings: Codable, Equatable, Sendable {
         language = try? values.decode(String.self, forKey: .language)
         words = (try? values.decode([String].self, forKey: .words)) ?? []
         keepsHistory = (try? values.decode(Bool.self, forKey: .keepsHistory)) ?? false
+        speech = (try? values.decode(SpeechPlace.self, forKey: .speech)) ?? .groq
     }
 }
 
@@ -75,6 +84,13 @@ public nonisolated enum DictationProblem: Error, Equatable, Sendable {
     case tooShort
     case tooLong
     case failed
+    /// The next four only with speech on the iPhone. The model isn't downloaded.
+    case modelMissing
+    /// iOS gives this keyboard less memory than the model needs.
+    case keyboardTooSmall
+    /// iOS ended the process twice in a row while the model worked. `PhoneSpeech.tryAgain` allows it again.
+    case modelStopped
+    case languageNotOnPhone
 
     /// The name JavaScript knows it by.
     public var code: String {
@@ -89,6 +105,10 @@ public nonisolated enum DictationProblem: Error, Equatable, Sendable {
         case .tooShort: "tooShort"
         case .tooLong: "tooLong"
         case .failed: "failed"
+        case .modelMissing: "modelMissing"
+        case .keyboardTooSmall: "keyboardTooSmall"
+        case .modelStopped: "modelStopped"
+        case .languageNotOnPhone: "languageNotOnPhone"
         }
     }
 
@@ -104,6 +124,8 @@ public nonisolated enum DictationProblem: Error, Equatable, Sendable {
 /// Why the plain words were used although the tone asked for clean-up. The raw values are sent to JavaScript.
 public nonisolated enum PlainReason: String, Codable, Sendable {
     case cleanupSlow, cleanupLimit, cleanupFailed
+    /// Only with speech on the iPhone: with Groq there would be no words either.
+    case cleanupOffline
 }
 
 /// Milliseconds. Holds no text, so a debug build may log it.

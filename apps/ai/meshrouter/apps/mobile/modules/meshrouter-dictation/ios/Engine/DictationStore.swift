@@ -237,6 +237,37 @@ public nonisolated final class DictationStore: Sendable {
     private func deleteKept() {
         delete(DictationNames.keptFile)
         delete(DictationNames.keptSoundFile)
+        // The speech model's copy of it, when iOS ended the process that made it.
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "wav" { try? FileManager.default.removeItem(at: file) }
+    }
+
+    // MARK: Speech on the iPhone
+
+    public var phoneModelFolder: URL { folder.appending(path: DictationNames.phoneModelFolder) }
+    /// Every file is there and checked.
+    public var hasPhoneModel: Bool {
+        FileManager.default.fileExists(atPath: phoneModelFolder.appending(path: DictationNames.phoneModelMark).path)
+    }
+
+    /// Bytes iOS lets the keyboard use, as the keyboard measured it. Null until it has.
+    public var keyboardRoom: Int? { preferences.object(forKey: DictationNames.keyboardRoomKey) as? Int }
+    public func noteKeyboardRoom(_ bytes: Int) {
+        // It changes by a few bytes each time, and each change redraws the app's screen.
+        let megabytes = bytes / 1_048_576 * 1_048_576
+        guard megabytes != keyboardRoom else { return }
+        preferences.set(megabytes, forKey: DictationNames.keyboardRoomKey)
+        changed()
+    }
+
+    /// How often in a row the keyboard began this work and never ended it.
+    func unfinished(_ work: PhoneWork) -> Int { read(Int.self, work.rawValue + ".json") ?? 0 }
+    func begin(_ work: PhoneWork) { write(unfinished(work) + 1, work.rawValue + ".json") }
+    func end(_ work: PhoneWork) { delete(work.rawValue + ".json") }
+    /// Forgets the last `begin`, and none before it.
+    func takeBack(_ work: PhoneWork) {
+        let before = unfinished(work) - 1
+        if before > 0 { write(before, work.rawValue + ".json") } else { end(work) }
     }
 
     // MARK: Housekeeping
@@ -257,11 +288,11 @@ public nonisolated final class DictationStore: Sendable {
             return kept || last
         }
         if dropped { changed() }
-        // Sound an ended process left behind: a recording without its mark, or a half-made upload.
+        // Sound an ended process left behind: a recording without its mark, a half-made upload, or the model's copy.
         let files = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         let marked = FileManager.default.fileExists(atPath: folder.appending(path: DictationNames.keptFile).path)
-        for file in files where file.pathExtension == "m4a" || (file.pathExtension == "pcm" && !marked) {
+        for file in files where ["m4a", "wav"].contains(file.pathExtension) || (file.pathExtension == "pcm" && !marked) {
             let changedAt = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
             if let changedAt, Self.old(changedAt, now) { try? FileManager.default.removeItem(at: file) }
         }

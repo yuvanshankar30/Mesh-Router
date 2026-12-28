@@ -52,6 +52,8 @@ extension PlainReason {
         case .cleanupSlow: "Plain words used: clean-up was slow."
         case .cleanupLimit: "Plain words used: Groq’s limit is reached."
         case .cleanupFailed: "Plain words used: clean-up didn’t work."
+        // Only with speech on the iPhone, which the Watch never uses.
+        case .cleanupOffline: "Plain words used: no internet."
         }
     }
 }
@@ -69,7 +71,9 @@ extension DictationProblem {
         case .limit(nil): "Groq’s limit is reached. Try again later."
         case .heardNothing, .tooShort: "Didn’t hear anything."
         case .tooLong: "This recording is too long. The limit is 5 minutes."
-        case .failed: "That didn’t work. Try again."
+        // The last four only with speech on the iPhone, which the Watch never uses.
+        case .failed, .modelMissing, .keyboardTooSmall, .modelStopped, .languageNotOnPhone:
+            "That didn’t work. Try again."
         }
     }
 }

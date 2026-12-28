@@ -1,0 +1,7 @@
+Parakeet Ultra by Moondream, based on NVIDIA Parakeet, in the Core ML form published by FluidInference.
+
+Licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+MeshRouter does not contain the model and does not change it. The iPhone app downloads it when the person
+asks for it. It comes without warranties of any kind.

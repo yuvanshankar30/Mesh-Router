@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveMarkedText } from "@t3tools/client-runtime/errors";
 import * as Clipboard from "expo-clipboard";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -34,6 +35,7 @@ import {
   type DictationOutcome,
   type DictationSettings,
   type DictationState,
+  type PhoneModel,
   type SavedDictation,
 } from "../../native/meshrouterDictation.types";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -54,12 +56,14 @@ import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import {
   CLEAN_TONE_STARTER,
-  DICTATION_LANGUAGES,
   TONE_OPTIONS,
   dictationChecklist,
   dictationLanguageLabel,
+  dictationLanguages,
+  isLanguageOnPhone,
   formatDictationDuration,
   formatWordsText,
+  megabytes,
   parseWordsText,
   clampOwnInstructions,
   saveDictationKey,
@@ -283,6 +287,138 @@ function TryItSection() {
   );
 }
 
+const MODEL_KEEP_AWAKE = "dictation-model";
+
+/** Groq, or the model on this iPhone with its download. */
+function SpeechSection(props: {
+  readonly phone: PhoneModel;
+  readonly onPhone: boolean;
+  /** Also true for a key that can't be read now: the next dictation may use it. */
+  readonly hasKey: boolean;
+  /** Said when the model doesn't know the chosen language. */
+  readonly languageProblem: string | undefined;
+  readonly onChoose: (speech: "groq" | "phone") => void;
+  readonly onFailed: () => void;
+}) {
+  const gt = useGT();
+  const { phone, onPhone, hasKey } = props;
+  const [asked, setAsked] = useState(false);
+  const busy = phone.state === "downloading" || phone.state === "waiting";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a locked screen would stop the download
+  useEffect(() => {
+    if (!busy) return;
+    const awake = activateKeepAwakeAsync(MODEL_KEEP_AWAKE).catch(() => {});
+    return () => void awake.then(() => deactivateKeepAwake(MODEL_KEEP_AWAKE)).catch(() => {});
+  }, [busy]);
+
+  const ready = phone.state === "ready";
+  const total = megabytes(phone.totalBytes);
+  const done = megabytes(phone.bytes);
+  const started = phone.state === "missing" && phone.bytes > 0;
+  const downloads =
+    phone.supported && !ready && (asked || onPhone || phone.state !== "missing" || started);
+  const shown = onPhone || downloads;
+  const problem =
+    phone.state === "noSpace"
+      ? gt`Not enough space. Free up 2 GB, then try again.`
+      : phone.state === "failed"
+        ? gt`The download didn’t work. Try again.`
+        : undefined;
+  const footer = [
+    ready && props.languageProblem,
+    onPhone &&
+      (hasKey
+        ? gt`Your recording stays on this iPhone. For a tone, the words go to ${{ provider: "Groq" }}. Choose Exact words and nothing leaves the iPhone. Without internet you get the words as spoken.`
+        : gt`Nothing leaves this iPhone. You get the words as spoken, with punctuation. Tones need a ${{ provider: "Groq" }} key.`),
+    downloads &&
+      gt`Wi-Fi only. Needs 2 GB free. Keep ${{ product: "MeshRouter" }} open until it’s done. ${{ provider: "Groq" }} stays on until then.`,
+    shown &&
+      (phone.keyboardFits === undefined
+        ? gt`Open the ${{ product: "MeshRouter" }} keyboard once to see if it has enough memory.`
+        : phone.keyboardFits
+          ? gt`The first time, the keyboard needs up to a minute to get ready. This can happen again after an iOS update.`
+          : gt`This iPhone gives keyboards too little memory for the model. It works in the ${{ product: "MeshRouter" }} app. In the keyboard, tap Insert last, or choose ${{ provider: "Groq" }}.`),
+    onPhone && hasKey && gt`Your Watch always uses ${{ provider: "Groq" }}.`,
+    shown &&
+      gt`Speech model: ${{ model: "Parakeet Ultra" }} by ${{ maker: "Moondream" }}, based on ${{ base: "NVIDIA Parakeet" }}. ${{ license: "CC BY 4.0" }}.`,
+  ]
+    .filter((text) => typeof text === "string")
+    .join("\n\n");
+
+  const confirmDelete = () => {
+    void Dialog.confirm({
+      title: gt`Delete the model?`,
+      message: gt`Dictation goes back to ${{ provider: "Groq" }}. You can download it again.`,
+      confirmText: gt`Delete`,
+      destructive: true,
+      onConfirm: () => {
+        setAsked(false);
+        void meshrouterDictation.deletePhoneModel().catch(props.onFailed);
+      },
+    });
+  };
+
+  return (
+    <SettingsSection
+      separated
+      title={gt`Speech to text`}
+      problem={problem}
+      footer={footer || undefined}
+    >
+      <ListChoiceRow
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- a product name
+        label="Groq"
+        description={gt`Fast. Needs internet and your ${{ provider: "Groq" }} key.`}
+        selected={!onPhone}
+        onPress={() => props.onChoose("groq")}
+      />
+      <ListChoiceRow
+        label={gt`On this iPhone`}
+        description={
+          !phone.supported
+            ? gt`This iPhone doesn’t have enough memory for this. ${{ provider: "Groq" }} works.`
+            : ready
+              ? gt`Works without internet or a key. Your recording stays on this iPhone.`
+              : gt`Works without internet or a key. Your recording stays on this iPhone. Needs a ${{ size: total }} MB download.`
+        }
+        selected={onPhone}
+        disabled={!phone.supported}
+        onPress={() => (ready ? props.onChoose("phone") : setAsked(true))}
+      />
+      {downloads && busy ? (
+        <ListRowLayout
+          label={
+            phone.state === "waiting"
+              ? gt`Waiting for Wi-Fi.`
+              : gt`Downloading… ${{ done }} of ${{ total }} MB`
+          }
+        />
+      ) : null}
+      {downloads && busy ? (
+        <ListActionRow label={gt`Stop`} onPress={() => meshrouterDictation.stopPhoneModel()} />
+      ) : null}
+      {downloads && started ? (
+        <ListRowLayout label={gt`Download stopped at ${{ done }} of ${{ total }} MB.`} />
+      ) : null}
+      {downloads && !busy ? (
+        <ListActionRow
+          icon="arrow.down.circle"
+          label={started ? gt`Continue` : gt`Download (${{ size: total }} MB)`}
+          onPress={() => meshrouterDictation.downloadPhoneModel()}
+        />
+      ) : null}
+      {ready || (downloads && started) ? (
+        <ListActionRow
+          icon="trash"
+          label={gt`Delete model`}
+          tone="danger"
+          onPress={confirmDelete}
+        />
+      ) : null}
+    </SettingsSection>
+  );
+}
+
 export function DictationScreen(props: { readonly workspace?: boolean }) {
   const gt = useGT();
   // A tab not shown yet draws only its header, and reads nothing.
@@ -365,6 +501,8 @@ function DictationPage({
 
   const { settings } = state;
   const hasKey = state.key === "saved";
+  const onPhone = settings.speech === "phone";
+  const canChooseLanguage = hasKey || onPhone;
   const keyUnreadable = state.key === "unreadable";
   const checklist = dictationChecklist({ state, microphoneGranted: microphone === "granted" });
   const expiry = signingExpiry(state.worksUntil, now);
@@ -393,15 +531,19 @@ function DictationPage({
     keyProblem || keyStatus
       ? undefined
       : hasKey
-        ? [
-            gt`${{ provider: "Groq" }}’s free plan allows 10 requests a minute and 100 a day, and 30 minutes of sound an hour and 2 hours a day, for your whole ${{ provider: "Groq" }} account.`,
-            privacy,
-            gt`Your Watch gets this key by itself.`,
-          ].join("\n\n")
-        : [
-            gt`Until there is a key, the app’s mic uses ${{ product: "MeshRouter" }}’s own voice typing, without tone. Dictate in the keyboard stays off.`,
-            privacy,
-          ].join("\n\n");
+        ? onPhone
+          ? gt`Only for tones and your Watch. Your Watch gets this key by itself.`
+          : [
+              gt`${{ provider: "Groq" }}’s free plan allows 10 requests a minute and 100 a day, and 30 minutes of sound an hour and 2 hours a day, for your whole ${{ provider: "Groq" }} account.`,
+              privacy,
+              gt`Your Watch gets this key by itself.`,
+            ].join("\n\n")
+        : onPhone
+          ? gt`Only tones need a key.`
+          : [
+              gt`Until there is a key, the app’s mic uses ${{ product: "MeshRouter" }}’s own voice typing, without tone. Dictate in the keyboard stays off.`,
+              privacy,
+            ].join("\n\n");
 
   const applySettings = (patch: Partial<DictationSettings>) => {
     void saveDictationSettings(meshrouterDictation, settings, patch).catch(showFailed);
@@ -449,7 +591,9 @@ function DictationPage({
   const confirmRemoveKey = () => {
     void Dialog.confirm({
       title: gt`Remove ${{ provider: "Groq" }} key?`,
-      message: gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ${{ product: "MeshRouter" }}’s own voice typing. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
+      message: onPhone
+        ? gt`Tones stop, and any kept recording is deleted. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`
+        : gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ${{ product: "MeshRouter" }}’s own voice typing. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {
@@ -636,7 +780,7 @@ function DictationPage({
             />
           </RowPressable>
         ) : null}
-        {showSteps
+        {showSteps && checklist.needsKey
           ? setupRow(
               "key",
               <ChecklistStep
@@ -682,8 +826,12 @@ function DictationPage({
                 title={gt`Keyboard`}
                 details={[
                   gt`Open Settings, then Keyboards. Turn on ${{ product: "MeshRouter" }} and Allow Full Access. Then come back, hold the globe in the box below, pick ${{ product: "MeshRouter" }} and tap Dictate.`,
-                  gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
-                  gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
+                  onPhone
+                    ? gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the microphone, the model and your settings.`
+                    : gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
+                  onPhone
+                    ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
+                    : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
                   gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
                 ]}
               />,
@@ -725,9 +873,24 @@ function DictationPage({
         ) : null}
       </SettingsSection>
 
-      {keyFirst ? keySection : null}
+      {keyFirst && !onPhone ? keySection : null}
 
       <TryItSection />
+
+      {state.phone ? (
+        <SpeechSection
+          phone={state.phone}
+          onPhone={onPhone}
+          hasKey={state.key !== "none"}
+          languageProblem={
+            isLanguageOnPhone(settings.language)
+              ? undefined
+              : say(dictationProblemMessage("languageNotOnPhone"))
+          }
+          onChoose={(speech) => applySettings({ speech })}
+          onFailed={showFailed}
+        />
+      ) : null}
 
       <SettingsSection
         separated
@@ -779,19 +942,27 @@ function DictationPage({
 
       <SettingsSection
         separated
-        footer={hasKey ? gt`Choosing one is faster and more accurate.` : needsKey}
+        footer={
+          onPhone
+            ? gt`Knows 25 European languages. For others, choose ${{ provider: "Groq" }}.`
+            : hasKey
+              ? gt`Choosing one is faster and more accurate.`
+              : needsKey
+        }
       >
-        <View className={cn(!hasKey && "opacity-45")}>
+        <View className={cn(!canChooseLanguage && "opacity-45")}>
           <SettingsSelectRow
             label={gt`Language`}
             value={dictationLanguageLabel(settings.language) ?? gt`Automatic`}
             actions={
-              hasKey
-                ? [{ code: "", label: gt`Automatic` }, ...DICTATION_LANGUAGES].map((entry) => ({
-                    id: entry.code || "automatic",
-                    title: entry.label,
-                    state: (settings.language ?? "") === entry.code ? "on" : "off",
-                  }))
+              canChooseLanguage
+                ? [{ code: "", label: gt`Automatic` }, ...dictationLanguages(onPhone)].map(
+                    (entry) => ({
+                      id: entry.code || "automatic",
+                      title: entry.label,
+                      state: (settings.language ?? "") === entry.code ? "on" : "off",
+                    }),
+                  )
                 : []
             }
             onSelect={(id) => applySettings({ language: id === "automatic" ? undefined : id })}
@@ -799,12 +970,16 @@ function DictationPage({
         </View>
       </SettingsSection>
 
-      {keyFirst ? null : keySection}
+      {keyFirst && !onPhone ? null : keySection}
 
       <SettingsSection
         separated
         title={gt`Words`}
-        footer={gt`One per line. Use “heard = right” for a word it keeps getting wrong.`}
+        footer={
+          onPhone
+            ? gt`One per line. On this iPhone, only lines with “heard = right” work.`
+            : gt`One per line. Use “heard = right” for a word it keeps getting wrong.`
+        }
       >
         <View>
           <ListInputRow

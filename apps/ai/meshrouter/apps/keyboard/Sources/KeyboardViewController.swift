@@ -6,10 +6,13 @@ import UIKit
 final class KeyboardViewController: UIInputViewController, KeyboardField {
     /// iOS may make a new controller in the same process, while a dictation is still being written.
     private static let recorder = WebRecorder()
+    /// Costs nothing until speech on the iPhone is chosen.
+    private static let speech = LocalSpeechBridge.make()
     private static let model: KeyboardModel = {
         let model = KeyboardModel(
             store: .shared, writer: DictationEngine.shared, recorder: recorder, blocker: { recorder.blocker },
-            startLimit: { recorder.startLimit })
+            startLimit: { recorder.startLimit }, phone: speech, room: { ProcessRoom.limit })
+        DictationEngine.shared.phone = speech
         recorder.onLocked = { model.becameBlocked() }
         return model
     }()
@@ -84,6 +87,11 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
         model.disappear(self)
         timer?.invalidate()
         timer = nil
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        Self.speech.drop()
     }
 
     override func viewWillLayoutSubviews() {

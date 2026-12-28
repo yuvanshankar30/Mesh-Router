@@ -38,7 +38,18 @@ export function dictationProblemMessage(problem: DictationProblem, waitSeconds?:
       return translatableMessage(msg("Didn’t hear anything."));
     case "tooLong":
       return translatableMessage(msg("This recording is too long. The limit is 5 minutes."));
+    case "modelMissing":
+      return translatableMessage(msg("Download the model in Dictation, or choose Groq there."));
+    case "languageNotOnPhone":
+      return translatableMessage(
+        msg(
+          "The model on this iPhone doesn’t know this language. Choose another language or Groq in Dictation.",
+        ),
+      );
+    // The last two happen only in the keyboard, which has its own words for them.
     case "failed":
+    case "keyboardTooSmall":
+    case "modelStopped":
       return translatableMessage(msg("That didn’t work. Try again."));
   }
 }
@@ -52,5 +63,7 @@ export function plainWordsMessage(reason: PlainReason) {
       return translatableMessage(msg("Plain words used: Groq’s limit is reached."));
     case "cleanupFailed":
       return translatableMessage(msg("Plain words used: clean-up didn’t work."));
+    case "cleanupOffline":
+      return translatableMessage(msg("Plain words used: no internet."));
   }
 }

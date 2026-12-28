@@ -119,6 +119,15 @@ nonisolated enum DictationLog {
         #endif
     }
 
+    /// How much memory is used after the speech model did something, and how much iOS allows.
+    static func room(_ after: String) {
+        #if DEBUG
+        let used = ProcessRoom.used / 1_048_576, limit = (ProcessRoom.limit ?? 0) / 1_048_576
+        Logger(subsystem: DictationNames.keychainService, category: "engine")
+            .debug("model \(after, privacy: .public): \(used) MB of \(limit)")
+        #endif
+    }
+
     static func times(_ times: StageTimes) {
         #if DEBUG
         Logger(subsystem: DictationNames.keychainService, category: "engine").debug(

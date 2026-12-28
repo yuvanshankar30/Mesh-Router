@@ -1772,6 +1772,14 @@
     ]
   ],
   "3cdc82d6554f7846": "Continue",
+  "4a58d7235afb8f39": [
+    "Download (",
+    [
+      "size"
+    ],
+    " MB)"
+  ],
+  "fe7818940cbbbdd3": "Delete model",
   "6ed794c5b109c48f": "Lookup repository",
   "12d14d309624aefd": "This folder does not exist yet. Cloning creates it.",
   "48340d313b1ee61e": "Browse folders",
@@ -1960,6 +1968,54 @@
   "f0bfc2f4382b2a6c": "Delete this draft?",
   "06e55e9e27679d55": "Your other review comments will be kept.",
   "dda0b75fc5854fda": "Delete",
+  "086408ce282fd6e7": "Speech to text",
+  "dd695e36373b918b": [
+    "Fast. Needs internet and your ",
+    [
+      "provider"
+    ],
+    " key."
+  ],
+  "81a2553bbd8bcf59": "On this iPhone",
+  "dfb1c7d5f43a3bd0": [
+    "This iPhone doesn’t have enough memory for this. ",
+    [
+      "provider"
+    ],
+    " works."
+  ],
+  "1299458a2953903b": "Works without internet or a key. Your recording stays on this iPhone.",
+  "aa34d49abf333555": [
+    "Works without internet or a key. Your recording stays on this iPhone. Needs a ",
+    [
+      "size"
+    ],
+    " MB download."
+  ],
+  "c988e503bd305685": "Waiting for Wi-Fi.",
+  "725a79333575ceea": [
+    "Downloading… ",
+    [
+      "done"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " MB"
+  ],
+  "d7d74ac6a9f96f6a": "Stop",
+  "f2330c78b477a2ea": [
+    "Download stopped at ",
+    [
+      "done"
+    ],
+    " of ",
+    [
+      "total"
+    ],
+    " MB."
+  ],
   "bac7725617e0f96f": "Edit review comment",
   "b0c86e4e8675d6f6": "Write feedback on this line…",
   "cd67e5a8864abc63": "Save draft",
@@ -27231,6 +27287,7 @@
     ],
     " may keep some for up to 30 days to fix faults or check abuse."
   ],
+  "6e6fc9fdabeb482b": "Only for tones and your Watch. Your Watch gets this key by itself.",
   "6f5ed7d47ffcb18d": [
     [
       "provider"
@@ -27242,6 +27299,7 @@
     " account."
   ],
   "30b540ae90d705c1": "Your Watch gets this key by itself.",
+  "bf2f8bb38ed0b398": "Only tones need a key.",
   "7b5c13452fd14848": [
     "Until there is a key, the app’s mic uses ",
     [
@@ -27255,6 +27313,13 @@
       "provider"
     ],
     " key?"
+  ],
+  "feb58a77ab45442f": [
+    "Tones stop, and any kept recording is deleted. Your Watch removes its copy the next time you open ",
+    [
+      "product"
+    ],
+    " there near your iPhone."
   ],
   "253f274cbe018ac7": [
     "Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ",
@@ -27312,12 +27377,30 @@
     ],
     " and tap Dictate."
   ],
+  "8f1109659e29bbe7": [
+    "iOS will warn you that a keyboard with Full Access can see what you type. ",
+    [
+      "product"
+    ],
+    " needs it for the microphone, the model and your settings."
+  ],
   "c57cfcb73c9ebdc3": [
     "iOS will warn you that a keyboard with Full Access can see what you type. ",
     [
       "product"
     ],
     " needs it for the internet and your key."
+  ],
+  "048b13954125b9dc": [
+    "Your recording stays on this iPhone. With a ",
+    [
+      "provider"
+    ],
+    " key and a tone, the words and your own tone and word settings go to ",
+    [
+      "provider"
+    ],
+    ". Nothing else is sent."
   ],
   "915eadba92880875": [
     "It sends only your recording, its words and your own tone, language and word settings. Only to ",
@@ -27352,6 +27435,86 @@
   ],
   "aeb26bf6fcbadb8b": "Replace key",
   "ed78bc6ece987883": "What was heard",
+  "881c85754bf019d1": "Not enough space. Free up 2 GB, then try again.",
+  "aab99588bb560311": "The download didn’t work. Try again.",
+  "56de42693a9d2256": [
+    "Your recording stays on this iPhone. For a tone, the words go to ",
+    [
+      "provider"
+    ],
+    ". Choose Exact words and nothing leaves the iPhone. Without internet you get the words as spoken."
+  ],
+  "2d21eaa7b005bf96": [
+    "Nothing leaves this iPhone. You get the words as spoken, with punctuation. Tones need a ",
+    [
+      "provider"
+    ],
+    " key."
+  ],
+  "56caf0b7c760b113": [
+    "Wi-Fi only. Needs 2 GB free. Keep ",
+    [
+      "product"
+    ],
+    " open until it’s done. ",
+    [
+      "provider"
+    ],
+    " stays on until then."
+  ],
+  "a755421c9592e8b9": [
+    "Open the ",
+    [
+      "product"
+    ],
+    " keyboard once to see if it has enough memory."
+  ],
+  "c4aeebf41a916bc1": "The first time, the keyboard needs up to a minute to get ready. This can happen again after an iOS update.",
+  "36e52d97f0f635b4": [
+    "This iPhone gives keyboards too little memory for the model. It works in the ",
+    [
+      "product"
+    ],
+    " app. In the keyboard, tap Insert last, or choose ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "76b7c10e88905165": [
+    "Your Watch always uses ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "ef82cb7a2c97c995": [
+    "Speech model: ",
+    [
+      "model"
+    ],
+    " by ",
+    [
+      "maker"
+    ],
+    ", based on ",
+    [
+      "base"
+    ],
+    ". ",
+    [
+      "license"
+    ],
+    "."
+  ],
+  "132bd65488feebf2": "Delete the model?",
+  "522994fa53f1e1bc": [
+    "Dictation goes back to ",
+    [
+      "provider"
+    ],
+    ". You can download it again."
+  ],
   "66fb539d81f4fa86": "Tone",
   "f59e0d9f6e3775ba": "Used by the keyboard, this app and the Watch.",
   "229e87c9e0c77e2d": "My own instructions",
@@ -27366,6 +27529,13 @@
     ]
   ],
   "8b77dbee329744d4": "Start from Clean",
+  "401bf7927ee56117": [
+    "Knows 25 European languages. For others, choose ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "aadfddda8c4c9c50": "Choosing one is faster and more accurate.",
   "fbf9f70a4b76849a": [
     [
@@ -27386,6 +27556,7 @@
     "’s data controls"
   ],
   "2949f9da9af3f590": "Words",
+  "7e8195ebe893b1e4": "One per line. On this iPhone, only lines with “heard = right” work.",
   "e1322a3a67d628db": "One per line. Use “heard = right” for a word it keeps getting wrong.",
   "297f415036fbc412": "History",
   "5dc094d25bbe947f": "Without history, only the last text is kept, for up to an hour, for Insert last.",
@@ -27427,10 +27598,13 @@
   ],
   "637e04fc422f1319": "Didn’t hear anything.",
   "ae59f3919f9aaaf6": "This recording is too long. The limit is 5 minutes.",
+  "c44b90b695ed5726": "Download the model in Dictation, or choose Groq there.",
+  "4ad5a8296c7a4812": "The model on this iPhone doesn’t know this language. Choose another language or Groq in Dictation.",
   "2a132148e4dd7990": "That didn’t work. Try again.",
   "bf38354a2e22cc54": "Plain words used: clean-up was slow.",
   "a4526c7abac112e2": "Plain words used: Groq’s limit is reached.",
   "a659f8dc734877da": "Plain words used: clean-up didn’t work.",
+  "f4fb0684b0d7e8dd": "Plain words used: no internet.",
   "a497ed02864ad9d0": "Didn’t hear anything. Tap the mic again to send it anyway.",
   "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?"
 }

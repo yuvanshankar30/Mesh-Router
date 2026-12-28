@@ -768,6 +768,7 @@ await badCleanUp()
 await failuresAndLimits()
 await sound()
 await storage()
+await phoneSpeech()
 text()
 
 for suite in testSuites { UserDefaults.standard.removePersistentDomain(forName: suite) }

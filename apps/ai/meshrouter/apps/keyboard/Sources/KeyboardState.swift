@@ -13,6 +13,10 @@ struct KeyboardState: Equatable {
 
     var phase = Phase.idle
     var tone = Tone.formal
+    /// False when speech stays on the iPhone and there is no Groq key: then nothing can change the words.
+    var hasTone = true
+    /// Done was pressed before the speech model on the iPhone was loaded.
+    var isPreparing = false
     var level = 0.0
     var seconds = 0.0
     var message: KeyboardMessage?
@@ -43,6 +47,8 @@ enum KeyboardAction: Equatable {
     /// Also "Send anyway" and "Write it".
     case retry(evenIfQuiet: Bool)
     case discard
+    /// After iOS ended the speech model twice.
+    case tryModelAgain
     case undo, usePlainWords, tryToneAgain, insertLast
     case setTone(Tone)
 }

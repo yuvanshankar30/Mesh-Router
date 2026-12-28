@@ -2,7 +2,11 @@ import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
 import { expect, it, vi } from "vite-plus/test";
 
 import { createFakeMeshRouterDictation } from "../../native/meshrouterDictation.fake";
-import type { DictationOutcome } from "../../native/meshrouterDictation.types";
+import {
+  DEFAULT_DICTATION_SETTINGS,
+  type DictationOutcome,
+  type PhoneModel,
+} from "../../native/meshrouterDictation.types";
 import { createDictationTranscriber, reachedDictationLimit } from "./dictationTranscriber";
 
 const uri = "file:///voice.m4a";
@@ -129,4 +133,59 @@ it.each([
   });
   await transcriber.check!({ signal: new AbortController().signal });
   expect(warm).toHaveBeenCalledTimes(warmed);
+});
+
+const onPhone = { ...DEFAULT_DICTATION_SETTINGS, speech: "phone" } as const;
+const phoneModel: PhoneModel = { state: "ready", bytes: 0, totalBytes: 632, supported: true };
+
+it.each(["none", "unreadable", "saved"] as const)(
+  "never lets a phone recording near the gate, with key %s",
+  async (key) => {
+    const withoutKey = { check: vi.fn(async () => {}), prepare: vi.fn() };
+    const write = vi.fn(async (): Promise<DictationOutcome> => ({
+      ok: true,
+      text: "hello",
+      heard: "hello",
+      totalMs: 1,
+    }));
+    const transcriber = createDictationTranscriber({
+      dictation: createFakeMeshRouterDictation(
+        { write },
+        { key, settings: onPhone, phone: phoneModel },
+      ),
+      withoutKey,
+      onOutcome: () => {},
+      newJobId: () => "job",
+    });
+    const options = { signal: new AbortController().signal };
+    await transcriber.check!(options);
+    const prepared = await transcriber.prepare(options);
+    await expect(prepared.transcribe(uri, options)).resolves.toBe("hello");
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(withoutKey.check).not.toHaveBeenCalled();
+    expect(withoutKey.prepare).not.toHaveBeenCalled();
+  },
+);
+
+it("says the model is missing instead of using Groq or the gate", async () => {
+  const withoutKey = { check: vi.fn(async () => {}), prepare: vi.fn() };
+  const transcriber = createDictationTranscriber({
+    dictation: createFakeMeshRouterDictation(
+      {},
+      { key: "saved", settings: onPhone, phone: { ...phoneModel, state: "missing" } },
+    ),
+    withoutKey,
+    onOutcome: () => {},
+    newJobId: () => "job",
+  });
+  const options = { signal: new AbortController().signal };
+  await expect(transcriber.check!(options)).rejects.toThrow();
+  await expect(transcriber.prepare(options)).rejects.toThrow();
+  expect(withoutKey.prepare).not.toHaveBeenCalled();
+});
+
+it("stops a phone recording at the engine's limit too, without a key", () => {
+  expect(reachedDictationLimit(299_000, false, "none", "phone")).toBe(true);
+  expect(reachedDictationLimit(298_999, false, "none", "phone")).toBe(false);
+  expect(reachedDictationLimit(299_000, false, "none", "groq")).toBe(false);
 });

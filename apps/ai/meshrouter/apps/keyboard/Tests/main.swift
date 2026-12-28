@@ -49,8 +49,14 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
     var retones = 0
     var cancelled = 0
 
+    /// Set for speech on the iPhone. The engine loads its model at `warm` too.
+    var phone: PhoneSpeech?
+
     init(store: DictationStore) { self.store = store }
-    func warm() { warmed += 1 }
+    func warm() {
+        warmed += 1
+        if store.settings.speech == .phone { phone?.prepare() }
+    }
 
     private func wait() async throws {
         if missesCancel {
@@ -72,6 +78,7 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
         writes.append(evenIfQuiet)
         try await wait()
         if let problem { throw problem }
+        if store.settings.speech == .phone, let phone { _ = try await phone.hear(audio, language: nil) }
         store.save(text)
         store.discardKept()
         return DictationResult(text: text, heard: heard, plainBecause: plain)
@@ -82,6 +89,22 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
         try await wait()
         return DictationResult(text: retoned, heard: heard, plainBecause: retonePlain)
     }
+}
+
+/// Loads and hears at once, unless told to wait.
+nonisolated final class FakePhoneModel: PhoneModel, @unchecked Sendable {
+    var holdsLoad = false
+    var holdsHear = false
+    var loads = 0
+    func load(from folder: URL) async throws {
+        loads += 1
+        while holdsLoad { try? await Task.sleep(for: .milliseconds(1)) }
+    }
+    func hear(_ sound: URL, language: String?) async throws -> String {
+        while holdsHear { try? await Task.sleep(for: .milliseconds(1)) }
+        return "words"
+    }
+    func unload() {}
 }
 
 final class FakeField: KeyboardField {
@@ -130,24 +153,36 @@ final class Rig {
     }
     var said: [String] { box.said }
 
-    init(key: KeyState = .key("gsk_test"), previous: Rig? = nil) {
+    let phoneModel = FakePhoneModel()
+
+    init(key: KeyState = .key("gsk_test"), previous: Rig? = nil, onPhone: Bool = false, megabytes: Int? = nil) {
         let name = UUID().uuidString
         folder = previous?.folder ?? FileManager.default.temporaryDirectory.appending(path: "keyboard-\(name)")
         suite = previous?.suite ?? "meshrouter.keyboard.test.\(name)"
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         store = previous?.store ?? DictationStore(folder: folder, suite: suite, vault: FakeVault(state: key))
         writer = FakeWriter(store: store)
+        if onPhone {
+            var settings = store.settings
+            settings.speech = .phone
+            store.settings = settings
+            try? FileManager.default.createDirectory(at: store.phoneModelFolder, withIntermediateDirectories: true)
+            try? Data().write(to: store.phoneModelFolder.appending(path: DictationNames.phoneModelMark))
+        }
+        let phone = PhoneSpeech(store: store, model: phoneModel, isKeyboard: true)
+        writer.phone = phone
         let clock = clock
         let box = box
         model = KeyboardModel(
             store: store, writer: writer, recorder: recorder, blocker: { box.blocker },
-            startLimit: { box.limit }, now: { clock.time })
+            startLimit: { box.limit }, phone: phone,
+            room: { megabytes.map { $0 * 1_048_576 } }, now: { clock.time })
         model.onSay = { box.said.append($0) }
         model.field = field
         model.appear()
     }
 
-    func reopened() -> Rig { Rig(previous: self) }
+    func reopened(megabytes: Int? = nil) -> Rig { Rig(previous: self, megabytes: megabytes) }
 
     func pass(_ seconds: Double) {
         clock.time += seconds
@@ -1032,6 +1067,113 @@ do {
     none.music.recordingStarts()
     none.music.recordingStopped()
     check(none.log.isEmpty && none.waits.isEmpty, "nothing played, nothing touched")
+}
+
+// Speech on the iPhone.
+do {
+    let rig = Rig(key: .none, onPhone: true)
+    check(rig.state.message == nil && !rig.state.hasTone, "no key is no obstacle, and there is no tone to choose")
+    await rig.dictate()
+    check(rig.field.text == "Hello there.", "written without a key: \(rig.field.text)")
+    check(Rig(key: .none).state.message == .problem(.noKey), "with Groq a key is still needed")
+    check(Rig(key: .none).state.hasTone && Rig(onPhone: true).state.hasTone, "the tone button stays otherwise")
+
+    let locked = Rig(key: .unreadable, onPhone: true)
+    locked.listen()
+    check(locked.state.phase == .listening, "a locked key is no obstacle either")
+    locked.model.handle(.cancel)
+}
+
+do {
+    let rig = Rig(onPhone: true)
+    try? FileManager.default.removeItem(at: rig.store.phoneModelFolder)
+    let missing = rig.reopened()
+    check(missing.state.message == .problem(.modelMissing) && missing.titles.isEmpty, "says where to get the model")
+    missing.model.handle(.dictate)
+    check(missing.state.phase == .idle && !missing.recorder.log.contains("start"), "and records nothing")
+}
+
+do {
+    let rig = Rig(onPhone: true)
+    var settings = rig.store.settings
+    settings.language = "ja"
+    rig.store.settings = settings
+    check(rig.reopened().state.message == .problem(.languageNotOnPhone), "a language it doesn't know")
+    settings.speech = .groq
+    rig.store.settings = settings
+    check(rig.reopened().state.message == nil, "which Groq does")
+}
+
+do {
+    let small = Rig(onPhone: true, megabytes: 130)
+    check(small.state.message == .problem(.keyboardTooSmall), "130 MB is too little")
+    check(small.phoneModel.loads == 0 && small.titles.isEmpty, "so nothing is loaded")
+    small.store.save("From the app.")
+    let after = small.reopened(megabytes: 130)
+    check(after.titles == ["Insert last"], "the way out: \(after.titles)")
+    after.model.handle(.insertLast)
+    check(after.field.text == "From the app.", "works")
+    let enough = small.reopened(megabytes: 131)
+    check(enough.state.message == nil, "131 MB is enough")
+    let groq = Rig(megabytes: 77)
+    check(groq.state.message == nil && groq.store.keyboardRoom == 77 * 1_048_576, "measured with Groq too, for the app")
+}
+
+do {
+    let first = Rig(onPhone: true)
+    // The model starts loading at the first tap of this main-actor turn, so this still holds it.
+    first.phoneModel.holdsLoad = true
+    first.listen()
+    first.model.handle(.done)
+    await first.reach()
+    check(first.state.status == "Getting ready…", "says it is getting ready: \(first.state.status ?? "nothing")")
+    first.pass(40)
+    check(first.state.status == "Getting ready…" && first.model.hasRecording, "for as long as it takes")
+    first.phoneModel.holdsHear = true
+    first.phoneModel.holdsLoad = false
+    await first.reach()
+    first.pass(0.1)
+    check(first.state.status == "Writing…", "then it writes: \(first.state.status ?? "nothing")")
+    first.pass(3)
+    check(first.state.status == "Taking longer than usual", "and counts from there")
+    first.phoneModel.holdsHear = false
+    await first.settle()
+    check(first.field.text == "Hello there." && !first.model.hasRecording, "the text comes")
+}
+
+// iOS ends the keyboard while the model works on a recording. Each opening takes that recording up again.
+do {
+    var rig = Rig(onPhone: true)
+    await rig.reach()
+    rig.phoneModel.holdsHear = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    // Each one is kept: a test keyboard deletes the shared settings as it goes.
+    var ended: [Rig] = []
+    for time in 2...3 {
+        ended.append(rig)
+        // Ended without a word: the next one finds the recording and the note.
+        rig = rig.reopened()
+        rig.phoneModel.holdsHear = true
+        await rig.reach()
+        if time == 2 { check(rig.state.phase != .idle, "tried once more") }
+    }
+    check(rig.state.message == .problem(.modelStopped), "not a third time: \(rig.state)")
+    check(rig.phoneModel.loads == 0, "nor loaded")
+    check(rig.titles == ["Discard", "Try again"], "\(rig.titles)")
+    rig.phoneModel.holdsHear = false
+    rig.model.handle(.tryModelAgain)
+    await rig.settle()
+    check(rig.field.text == "Hello there." && !rig.model.hasRecording, "until the person says so")
+    check(ended.count == 2, "after two")
+}
+
+do {
+    let rig = Rig(onPhone: true)
+    rig.writer.plain = .cleanupOffline
+    await rig.dictate()
+    check(rig.model.notice?.text == "Plain words used: no internet." && rig.titles == ["Try tone again"], "offline")
 }
 
 // The page's health.

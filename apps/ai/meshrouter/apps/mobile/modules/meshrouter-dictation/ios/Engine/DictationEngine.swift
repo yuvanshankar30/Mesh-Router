@@ -18,7 +18,8 @@ public nonisolated protocol DictationWriting: Sendable {
     func retone(_ heard: String) async throws -> DictationResult
 }
 
-/// Sends only the recording, its words and the owner's own settings, and only to Groq.
+/// With speech on the iPhone the recording stays there, and only its words go to Groq, for the tone.
+/// Otherwise it sends only the recording, its words and the owner's own settings, and only to Groq.
 /// Nothing here takes text from around the cursor, so no request can hold any.
 public nonisolated final class DictationEngine: DictationWriting {
     public static let shared = DictationEngine(store: .shared)
@@ -31,6 +32,13 @@ public nonisolated final class DictationEngine: DictationWriting {
     private let line: DictationLine
     /// Tests shrink the time limits with this.
     private let limitScale: Double
+    private let phoneSpeech = OSAllocatedUnfairLock<PhoneSpeech?>(initialState: nil)
+
+    /// The speech model on this iPhone. The app and the keyboard set it as they start; the Watch never does.
+    public var phone: PhoneSpeech? {
+        get { phoneSpeech.withLock { $0 } }
+        set { phoneSpeech.withLock { $0 = newValue } }
+    }
 
     /// Tests bring a configuration whose `protocolClasses` answer in place of Groq.
     public init(store: DictationStore, configuration: URLSessionConfiguration = .ephemeral, limitScale: Double = 1) {
@@ -39,7 +47,14 @@ public nonisolated final class DictationEngine: DictationWriting {
         self.limitScale = limitScale
     }
 
-    public func warm() { line.warm() }
+    public func warm() {
+        let settings = store.settings
+        if settings.speech == .phone {
+            phone?.prepare()
+            guard settings.tone != .exact, case .key = store.keyState else { return }
+        }
+        line.warm()
+    }
 
     /// Checks a new key with Groq and saves it unless it was refused or isn't Groq's.
     public func saveKey(_ key: String) async throws -> KeyCheck {
@@ -66,6 +81,9 @@ public nonisolated final class DictationEngine: DictationWriting {
     ) async throws -> DictationResult {
         let clock = ContinuousClock()
         let started = clock.now
+        if store.settings.speech == .phone {
+            return try await writeOnPhone(audio, evenIfQuiet: evenIfQuiet, onStage: onStage)
+        }
         let key = try readKey()
         let settings = store.settings
         let ownRecording = Self.same(audio, store.keptSound)
@@ -94,6 +112,56 @@ public nonisolated final class DictationEngine: DictationWriting {
             (result.text, result.plainBecause) = try await cleanUp(
                 heard, language: settings.language ?? (answer.isGerman ? "de" : nil), key: key, settings: settings)
             times.cleanUp = Self.milliseconds(clock.now - cleanUpStarted)
+        }
+
+        try Task.checkCancellation()
+        if ownRecording { store.finishKept(result.text, startedAt: recording) } else { store.saveFromApp(result.text) }
+        times.total = Self.milliseconds(clock.now - started)
+        result.times = times
+        DictationLog.times(times)
+        return result
+    }
+
+    /// The same, with the iPhone's own model. Never asks Groq for speech, whatever goes wrong.
+    private func writeOnPhone(
+        _ audio: URL, evenIfQuiet: Bool, onStage: (@Sendable (DictationStage) -> Void)?
+    ) async throws -> DictationResult {
+        let clock = ContinuousClock()
+        let started = clock.now
+        let settings = store.settings
+        let ownRecording = Self.same(audio, store.keptSound)
+        let recording = ownRecording ? store.kept?.startedAt : nil
+        var times = StageTimes()
+
+        guard let phone else { throw DictationProblem.modelMissing }
+        onStage?(.preparing)
+        try await checkSound(audio, evenIfQuiet: evenIfQuiet)
+        times.preparing = Self.milliseconds(clock.now - started)
+
+        onStage?(.speech)
+        let speechStarted = clock.now
+        var heard = try await phone.hear(audio, language: settings.language)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        times.speech = Self.milliseconds(clock.now - speechStarted)
+
+        let language = settings.language ?? NLLanguageRecognizer.dominantLanguage(for: heard)?.rawValue
+        if language == "en", settings.tone != .exact { heard = DictationHeard.withoutFillers(heard) }
+        heard = WordList(settings.words).fix(heard)
+        guard !heard.isEmpty else { throw DictationProblem.heardNothing }
+
+        var result = DictationResult(text: heard, heard: heard)
+        if settings.tone != .exact {
+            switch store.keyState {
+            // Without a key there is no tone, and the screens say so beforehand.
+            case .none: break
+            case .unreadable: result.plainBecause = .cleanupFailed
+            case .key(let key):
+                onStage?(.cleanUp)
+                let cleanUpStarted = clock.now
+                (result.text, result.plainBecause) = try await cleanUp(
+                    heard, language: language, key: key, settings: settings)
+                times.cleanUp = Self.milliseconds(clock.now - cleanUpStarted)
+            }
         }
 
         try Task.checkCancellation()
@@ -174,6 +242,19 @@ public nonisolated final class DictationEngine: DictationWriting {
         }
     }
 
+    /// Length and silence only: the model on the iPhone takes the recording as it is.
+    private func checkSound(_ audio: URL, evenIfQuiet: Bool) async throws {
+        let level: DictationAudio.Level
+        do {
+            level = try await Task.detached(priority: .userInitiated) { try DictationAudio.measure(audio) }.value
+        } catch {
+            throw DictationProblem.failed
+        }
+        try Task.checkCancellation()
+        try Self.check(seconds: level.seconds)
+        if level.silent, !evenIfQuiet { throw DictationProblem.heardNothing }
+    }
+
     private static func check(seconds: Double) throws {
         if seconds < 0.3 { throw DictationProblem.tooShort }
         // The recorder stops at the limit; its last block may run a little over.
@@ -195,8 +276,7 @@ public nonisolated final class DictationEngine: DictationWriting {
                 let request = speechRequest(sound.aac, model: Self.speechModels[model], key: key, settings: settings)
                 (data, response) = try await line.send(request, limit: limit)
             } catch let error as URLError {
-                if [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive]
-                    .contains(error.code) {
+                if Self.isOffline(error) {
                     throw DictationProblem.offline
                 }
                 if !retried {
@@ -279,6 +359,7 @@ public nonisolated final class DictationEngine: DictationWriting {
             do {
                 (data, response) = try await line.send(request, limit: Double(Self.milliseconds(left)) / 1_000)
             } catch let error as URLError {
+                if settings.speech == .phone, Self.isOffline(error) { return (heard, .cleanupOffline) }
                 if error.code != .timedOut { return (heard, .cleanupFailed) }
                 line.renew()
                 return (heard, .cleanupSlow)
@@ -302,6 +383,10 @@ public nonisolated final class DictationEngine: DictationWriting {
             }
         }
         return (heard, reason)
+    }
+
+    private static func isOffline(_ error: URLError) -> Bool {
+        [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive].contains(error.code)
     }
 
     private struct Reply: Decodable {

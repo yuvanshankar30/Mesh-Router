@@ -16,6 +16,9 @@ public nonisolated enum PhoneDictation: Equatable, Sendable {
         switch self {
         case .key(let key, let settings):
             var message: [String: Any] = ["state": "key", "key": key]
+            // The Watch has no speech model of its own.
+            var settings = settings
+            settings.speech = .groq
             message["settings"] = try? JSONEncoder().encode(settings)
             return message
         case .removed: return ["state": "removed"]

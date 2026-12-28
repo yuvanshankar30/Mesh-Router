@@ -4,7 +4,12 @@ export type Tone = (typeof TONES)[number];
 
 export const LONGEST_OWN_INSTRUCTIONS = 1_000;
 
+/** "phone": the model on the iPhone. The sound never leaves it. */
+export type SpeechPlace = "groq" | "phone";
+
 export interface DictationSettings {
+  /** Left out for Groq. */
+  readonly speech?: SpeechPlace | undefined;
   readonly tone: Tone;
   readonly ownInstructions: string;
   /** Two-letter code; left out for automatic. */
@@ -21,7 +26,24 @@ export const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
   keepsHistory: false,
 };
 
+/** The speech model's files on this iPhone. */
+export interface PhoneModelProgress {
+  /** missing: also a stopped download, whose `bytes` are kept. waiting: for Wi-Fi. */
+  readonly state: "missing" | "downloading" | "waiting" | "noSpace" | "failed" | "ready";
+  readonly bytes: number;
+}
+
+export interface PhoneModel extends PhoneModelProgress {
+  readonly totalBytes: number;
+  /** False on an iPhone with too little memory or without a Neural Engine. */
+  readonly supported: boolean;
+  /** Whether iOS gives the keyboard enough memory. Left out until the keyboard has measured it. */
+  readonly keyboardFits?: boolean | undefined;
+}
+
 export interface DictationState {
+  /** Left out where the app has no speech model to offer. */
+  readonly phone?: PhoneModel | undefined;
   /** "unreadable" is not "none": the iPhone can't read its Keychain now. */
   readonly key: "saved" | "none" | "unreadable";
   readonly settings: DictationSettings;
@@ -47,8 +69,13 @@ export type DictationProblem =
   | "heardNothing"
   | "tooShort"
   | "tooLong"
-  | "failed";
-export type PlainReason = "cleanupSlow" | "cleanupLimit" | "cleanupFailed";
+  | "failed"
+  // Only with speech on the iPhone.
+  | "modelMissing"
+  | "keyboardTooSmall"
+  | "modelStopped"
+  | "languageNotOnPhone";
+export type PlainReason = "cleanupSlow" | "cleanupLimit" | "cleanupFailed" | "cleanupOffline";
 
 export type DictationOutcome =
   | {
@@ -81,6 +108,8 @@ export type DictationEvents = {
   }) => void;
   /** The key, settings, history or keyboard mark changed, also when the keyboard did it. */
   readonly onChange: () => void;
+  /** At most four times a second while the speech model downloads. */
+  readonly onPhoneModel: (progress: PhoneModelProgress) => void;
 };
 
 /** The engine in `modules/meshrouter-dictation`. It has no way to read the key back. */
@@ -90,7 +119,13 @@ export interface MeshRouterDictation {
   /** Also deletes the kept recording. */
   removeKey(): Promise<void>;
   saveSettings(settings: DictationSettings): Promise<void>;
-  /** Opens the connection to Groq. Call when a recording starts. */
+  /** Downloads the speech model, or goes on where it stopped. Once it is ready, speech moves to the iPhone. */
+  downloadPhoneModel(): void;
+  /** Keeps what has arrived. */
+  stopPhoneModel(): void;
+  /** Speech goes back to Groq. */
+  deletePhoneModel(): Promise<void>;
+  /** Opens the connection to Groq, or loads the speech model. Call when a recording starts. */
   warm(): void;
   /** Never rejects for a reason the person should read: that is `ok: false`. The caller owns the file. */
   write(uri: string, jobId: string, evenIfQuiet: boolean): Promise<DictationOutcome>;

@@ -209,6 +209,7 @@ final class KeyboardView: UIView {
         barOffersLast = newLast
         var closesPanel = newNotice != oldNotice
         if case .writing = new.phase { closesPanel = true }
+        if !new.hasTone { closesPanel = true }
         if closesPanel, isPanelOpen {
             isPanelOpen = false
             panelLeftAt = now()
@@ -225,6 +226,7 @@ final class KeyboardView: UIView {
         let listening = state.phase == .listening
         let writing = !isIdle && !listening && state.phase != .starting
 
+        tone.isHidden = !state.hasTone
         tone.title = state.tone.shortTitle
         tone.symbol = isPanelOpen ? "chevron.up" : "chevron.down"
         tone.accessibilityValue = state.tone.title
@@ -449,7 +451,8 @@ final class KeyboardView: UIView {
 
     private func layoutBar(_ frame: Measures) {
         let end = frame.side + frame.width
-        let toneWidth = min(132, tone.naturalWidth)
+        // The bar keeps its height without the tone, so nothing below it moves.
+        let toneWidth = state.hasTone ? min(132, tone.naturalWidth) : 0
         tone.frame = CGRect(x: frame.side, y: frame.gap, width: toneWidth, height: 44)
         status.frame = CGRect(
             x: tone.frame.maxX + 6, y: frame.gap, width: max(0, end - 6 - tone.frame.maxX - 6), height: 44)

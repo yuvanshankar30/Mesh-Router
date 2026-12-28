@@ -8,9 +8,11 @@ import {
 } from "../../native/meshrouterDictation.types";
 import {
   CLEAN_TONE_STARTER,
+  DICTATION_LANGUAGES,
   TONE_OPTIONS,
   clampOwnInstructions,
   dictationChecklist,
+  dictationLanguages,
   formatDictationDuration,
   formatWordsText,
   parseWordsText,
@@ -157,5 +159,35 @@ describe("dictationModel", () => {
     expect(signingExpiry(now - 1_000, now)).toMatchObject({ expiresSoon: true, expired: true });
     expect(formatDictationDuration(840)).toBe("840 ms");
     expect(formatDictationDuration(1_420)).toBe("1.4 s");
+  });
+
+  it("needs no key with speech on the iPhone", () => {
+    const state = { key: "none", keyboardSeenAt: 1 } as const;
+    const groq = dictationChecklist({
+      state: { ...state, settings: DEFAULT_DICTATION_SETTINGS },
+      microphoneGranted: true,
+    });
+    expect(groq).toMatchObject({ ready: false, completedCount: 2, totalCount: 3 });
+    const phone = dictationChecklist({
+      state: { ...state, settings: { ...DEFAULT_DICTATION_SETTINGS, speech: "phone" } },
+      microphoneGranted: true,
+    });
+    expect(phone).toMatchObject({ ready: true, completedCount: 2, totalCount: 2 });
+  });
+
+  it("offers only the languages the iPhone's model knows, and keeps the choice when saving", async () => {
+    expect(dictationLanguages(true).map(({ code }) => code)).toEqual(
+      expect.arrayContaining(["en", "es", "fr", "de", "pt", "it", "nl", "sv", "pl", "ru"]),
+    );
+    expect(dictationLanguages(true)).toHaveLength(10);
+    expect(dictationLanguages(false)).toBe(DICTATION_LANGUAGES);
+
+    const saveSettings = vi.fn(async () => {});
+    const client = createFakeMeshRouterDictation({ saveSettings });
+    const phone = { ...DEFAULT_DICTATION_SETTINGS, speech: "phone" } as const;
+    await saveDictationSettings(client, phone, { tone: "clean" });
+    expect(saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ speech: "phone", tone: "clean" }),
+    );
   });
 });
