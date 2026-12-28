@@ -649,9 +649,9 @@ export const OrchestrationV2AppThread = Schema.Struct({
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
-  /** The thread whose agent launched this one as a thread of its own. Not on shells. */
+  /** The thread whose agent launched this one as a thread of its own. */
   launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
-  /** The caller's place in its job, for a thread a linked environment's agent started. Not on shells. */
+  /** The caller's place in its job, for a thread a linked environment's agent started. */
   helperJob: Schema.optional(OrchestrationV2HelperJob),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
