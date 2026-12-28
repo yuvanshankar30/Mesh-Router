@@ -328,6 +328,7 @@ export class ThreadLaunchService extends Context.Service<
     readonly childWorktreeRepositories: (input: {
       readonly projectId: ProjectId;
       readonly parentWorktreePath: string | null;
+      readonly requireRepository?: boolean;
     }) => Effect.Effect<ReadonlyArray<{ readonly path: string }> | undefined, TaskFolderError>;
     /**
      * A person's worktree request runs in the folder when the project is a plain folder with no
@@ -2128,6 +2129,19 @@ const make = Effect.gen(function* () {
       }
       // delegate_task cannot name repositories, so the agent cannot choose them for its child.
       const plan = yield* taskFolders.plan({ projectId: input.projectId, uncapped: true });
+      if (
+        input.requireRepository &&
+        ((plan === null && (yield* isNonGitProject(input.projectId))) ||
+          (plan !== null &&
+            !plan.projectIsRepository &&
+            !plan.laysOutFolder &&
+            plan.repositories.length === 0))
+      ) {
+        return yield* new TaskFolderError({
+          operation: "plan",
+          detail: "This folder has no Git repository available for a separate worktree.",
+        });
+      }
       yield* TaskFolders.requireSomeRepository(plan);
       // Past the cap, the launch's own default selection would take none of them. A layout
       // command picks its own checkouts from an empty selection, so it keeps that.

@@ -221,10 +221,13 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   ),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
+  workspaceAccess: Schema.optional(Schema.Literals(["read", "write"])).annotate({
+    description: "Use read only for tasks that leave workspace files untouched. Default: write.",
+  }),
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({
       description:
-        "'shared' (default): parent checkout. 'worktree': new prepared checkout from the parent commit, for a separate checkout or PR per child. Uncommitted edits stay out.",
+        "'shared': reuse the parent checkout if no writer would overlap. 'worktree': separate checkout, explicit on linked computers. Local overlapping writers get separate checkouts. Uncommitted edits stay out.",
     }),
   ),
   mode: Schema.optional(
@@ -345,6 +348,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   taskId: NodeId,
   /** Null for a task that runs in a linked environment; see `remoteChild`. */
   childThreadId: Schema.NullOr(ThreadId),
+  workspaceNotice: Schema.optional(Schema.String),
+  worktreePath: Schema.optional(Schema.String),
   /** The linked environment and thread a remote task runs as. */
   remoteChild: Schema.optional(
     Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId, label: Schema.String }),

@@ -20,7 +20,7 @@ Each rule below has one of these labels:
 | #   | Rule                  | Today                                                                                                                                                                                                                               |
 | --- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | One lead              | Only advice. Enforced: `task_status` and `task_cancel` work only from the chat that started the task                                                                                                                                |
-| 2   | Split by files        | Not true yet. Helpers share the lead's folder unless the lead asks for a worktree                                                                                                                                                   |
+| 2   | Split by files        | Local helpers declare read or write access. Overlapping writers get separate worktrees                                                                                                                                                   |
 | 3   | Full brief            | Enforced: a helper doesn't get the lead's chat. Only advice: what the brief says                                                                                                                                                    |
 | 4   | Small teams           | Only advice. There is no limit on helpers or on nesting                                                                                                                                                                             |
 | 5   | Right account         | Enforced: the server doesn't swap the account a task names. Only advice: choosing it and saying when it is full                                                                                                                     |
@@ -44,13 +44,37 @@ A helper does its own task and doesn't start helpers unless its brief says to.
 
 ### 2. Split by files
 
-Two helpers never edit the same files at the same time. A helper that writes code gets its own worktree: pass `isolation: "worktree"`.
-Helpers that only read can share the folder.
+Set `workspaceAccess: "read"` for a helper that only inspects files. Ask it to run only checks that
+leave the workspace and Git state untouched. This declaration tells MeshRouter how to place the
+helper and is part of its brief. It does not change the provider's filesystem permissions.
 
-- **Not true yet:** `isolation` defaults to `shared`, which is the lead's own folder ([`orchestratorMcp.ts`][contract]). `delegateTask` in [`OrchestratorMcpService.ts`][service] makes a worktree only when asked, and doesn't check whether another helper is writing in the same folder.
-- A worktree starts from the lead's last commit. Commit first if the helper needs your changes: uncommitted edits stay out.
-- On a linked computer, a worktree starts from that project's default branch instead ([`RemoteDelegation.ts`][remote]). Push the work the helper needs, and name the branch in the brief.
-- Nothing merges the work back. The lead does that, one helper at a time.
+Omit `workspaceAccess` or set it to `"write"` for edits. MeshRouter prepares a separate worktree for
+a local writing helper when the lead or another active helper may write in the same folder. This
+also applies to a request for shared isolation. Use `isolation: "worktree"` to request a separate
+checkout explicitly. Read-only helpers use the shared folder by default.
+
+The start response reports when a worktree is being prepared. It starts from committed files. If
+the shared checkout is dirty, the response warns that those changes are excluded. Commit the
+needed changes first or tell the helper to work from the last commit. If the folder has no Git
+repository available, start a read-only helper or start the writing task in a separate Git checkout.
+
+On a linked computer, request `isolation: "worktree"` explicitly. The peer prepares the worktree
+from that project's default branch ([`RemoteDelegation.ts`][remote]).
+
+### Bring a helper's edits back
+
+1. Have the helper commit its changes in its own worktree and give the lead the commit ID. Keep
+   the helper worktree until the lead has verified the result. Wait for both sides' edits to stop.
+2. In the lead's checkout, check that `git status --porcelain` is empty. Preview the merge with
+   `git merge-tree --write-tree --name-only --no-messages HEAD <helper-commit>`. If Git reports
+   conflicts, list the file names it prints and leave both checkouts intact. Decide how to resolve
+   them before running a merge.
+3. If the preview is clean, verify the lead's HEAD and working tree still match the preview.
+   Run `git merge --no-overwrite-ignore --no-edit <helper-commit>` and run the agreed checks.
+   Integrate one helper at a time.
+4. Use `t3_thread_transfer` with `action: "merge_back"` if the lead also needs the helper's chat
+   context. For a move between linked computers, use the existing HandoffGit flow to carry the
+   branch to the destination before previewing a merge.
 
 ### 3. Full brief
 
@@ -150,7 +174,7 @@ Send back: the branch and commit, the files you changed, each command you ran wi
 and anything you did not check.
 ```
 
-The paths and the test rule are examples. Use the project's own rules for when to add a test. The call that sends it also sets `isolation: "worktree"`, a short `title`, and a `target` if the person named an account.
+The paths and the test rule are examples. Use the project's own rules for when to add a test. The call that sends it declares `workspaceAccess: "write"`, sets `isolation: "worktree"`, and names a short `title` and a `target` if the person named an account.
 
 ### Bad
 
@@ -172,7 +196,7 @@ What is wrong with it:
 1. Is the job big enough to split? If not, do it yourself.
 2. Commit, then split the work by files.
 3. Call `orchestrator_capabilities` and pick the account the person named.
-4. Send full briefs, with `isolation: "worktree"` for every helper that writes.
+4. Send full briefs and declare each helper’s `workspaceAccess`.
 5. End your turn when you have nothing else to do. A finished helper wakes you, so don't keep checking.
 6. Read each change, run the tests ([`checks.sh`](../../checks.sh), nothing runs on GitHub), then bring the work together one branch at a time.
 7. Tell the person what was done, what was tested, what failed and what needs their yes.

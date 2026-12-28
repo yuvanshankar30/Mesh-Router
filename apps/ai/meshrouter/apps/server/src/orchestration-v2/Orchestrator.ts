@@ -12113,6 +12113,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           createdBy: command.createdBy,
           creationSource: command.creationSource,
         }),
+        ...(command.workspaceAccess === undefined
+          ? {}
+          : { workspaceAccess: command.workspaceAccess }),
         runtimeMode: command.runtimeMode,
         interactionMode: sessionType === "plan" ? "plan" : command.interactionMode,
         ...(sessionType === undefined ? {} : { sessionType }),
@@ -12131,6 +12134,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         childThreadId,
         nativeTaskRef: null,
         prompt: command.task,
+        ...(command.workspaceNotice === undefined
+          ? {}
+          : { workspaceNotice: command.workspaceNotice }),
         ...(command.checks === undefined ? {} : { checks: command.checks }),
         title: command.title ?? null,
         model: command.modelSelection.model,

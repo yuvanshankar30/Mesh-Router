@@ -154,12 +154,16 @@ const CHECKS_PROMPT =
 /** The task as its child receives it, with the role and the checks the caller asked for. */
 export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {
   // Providers run a native slash command only when the prompt starts with one.
-  const task =
+  const roleTask =
     input.role === undefined ||
     input.role === "general" ||
     SLASH_COMMAND_PATTERN.test(input.task.trimStart())
       ? input.task
       : `Act as the ${input.role} sub-agent for this task.\n\n${input.task}`;
+  const task =
+    input.workspaceAccess === "read"
+      ? `${roleTask}\n\nThis task is read-only. Do not change workspace files or Git state, including when running checks.`
+      : roleTask;
   return input.checks === undefined || input.checks.length === 0
     ? task
     : `${task}\n\n${CHECKS_PROMPT}\n${input.checks.map((check) => `    ${check}`).join("\n")}`;

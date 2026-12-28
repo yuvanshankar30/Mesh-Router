@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
   CommandId,
@@ -8,6 +9,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
+import { GitCommandError } from "@t3tools/contracts/git";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -15,8 +17,11 @@ import { DEFAULT_SERVER_SETTINGS, ServerSettingsPatch } from "@t3tools/contracts
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -31,6 +36,9 @@ import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
@@ -92,8 +100,22 @@ const agentIn = (threadId: ThreadId): McpInvocationContext.McpInvocationScope =>
 const makeServer = Effect.fn("makeServer")(function* (limits: {
   readonly maxHelperDepth?: number;
   readonly maxRunningHelpers?: number;
+  readonly plainFolder?: boolean;
+  readonly beforeStatus?: (cwd: string) => Effect.Effect<void, GitCommandError>;
+  readonly persisted?: {
+    readonly cwd: string;
+    readonly database: string;
+    readonly reopen?: boolean;
+  };
 }) {
-  const cwd = yield* checkpointWorkspace("helper-places");
+  const cwd =
+    limits.persisted?.cwd ??
+    (yield* limits.plainFolder
+      ? FileSystem.FileSystem.pipe(
+          Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "helper-plain-" })),
+          Effect.provide(NodeServices.layer),
+        )
+      : checkpointWorkspace("helper-places"));
   const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
   const adapter = McpToolkitSupport.makeScriptedProviderAdapter({
     instanceId,
@@ -103,9 +125,25 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     capabilities: CodexProviderCapabilities,
     turns,
   });
+  const beforeStatus = limits.beforeStatus;
+  const layerOrchestrator =
+    beforeStatus === undefined
+      ? McpHttpServer.layerOrchestratorToolkit
+      : McpHttpServer.layerOrchestratorToolkit.pipe(
+          Layer.provide(
+            Layer.effect(
+              GitVcsDriver.GitVcsDriver,
+              Effect.map(GitVcsDriver.GitVcsDriver, (git) => ({
+                ...git,
+                statusDetailsLocal: (cwd, options) =>
+                  beforeStatus(cwd).pipe(Effect.andThen(git.statusDetailsLocal(cwd, options))),
+              })),
+            ),
+          ),
+        );
   const context = yield* Layer.build(
     Layer.mergeAll(
-      McpHttpServer.layerOrchestratorToolkit,
+      layerOrchestrator,
       McpHttpServer.layerThreadToolkit,
       McpHttpServer.layerProjectRegistration,
     ).pipe(
@@ -118,6 +156,13 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
           name: "helper-places",
           adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
           settings: limits,
+          ...(limits.persisted === undefined
+            ? {}
+            : {
+                databaseLayer: SqlitePersistence.layerFromPath(limits.persisted.database).pipe(
+                  Layer.provide(NodeServices.layer),
+                ),
+              }),
           environmentDescriptor: descriptorOf(environmentId, "Helper Places"),
         }),
       ),
@@ -131,27 +176,29 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     const server = yield* McpServer.McpServer;
     const schedules = yield* ScheduledTaskService.ScheduledTaskService;
     const projects = yield* ProjectStore.ProjectStoreV2;
-    yield* projects.apply({
-      sequence: 1,
-      eventId: EventId.make("seed:project"),
-      aggregateKind: "project",
-      aggregateId: projectId,
-      occurredAt: "2026-12-01T00:00:00.000Z",
-      commandId: null,
-      causationEventId: null,
-      correlationId: null,
-      metadata: {},
-      type: "project.created",
-      payload: {
-        projectId,
-        title: "helper-places",
-        workspaceRoot: cwd,
-        defaultModelSelection: modelSelection,
-        scripts: [],
-        createdAt: "2026-12-01T00:00:00.000Z",
-        updatedAt: "2026-12-01T00:00:00.000Z",
-      },
-    });
+    const addProject = (id: ProjectId, folder: string) =>
+      projects.apply({
+        sequence: 1,
+        eventId: EventId.make(`seed:${id}`),
+        aggregateKind: "project",
+        aggregateId: id,
+        occurredAt: "2026-12-01T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId: id,
+          title: "helper-places",
+          workspaceRoot: folder,
+          defaultModelSelection: modelSelection,
+          scripts: [],
+          createdAt: "2026-12-01T00:00:00.000Z",
+          updatedAt: "2026-12-01T00:00:00.000Z",
+        },
+      });
+    if (!limits.persisted?.reopen) yield* addProject(projectId, cwd);
 
     /** Waits for an event that `cause` leads to. */
     const until = <E, R>(
@@ -183,18 +230,21 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         creationSource: "web",
       });
     /** A person's chat with its first turn running. */
-    const startChat = Effect.fn("startChat")(function* (threadId: ThreadId) {
+    const startChat = Effect.fn("startChat")(function* (
+      threadId: ThreadId,
+      workspace: { readonly projectId?: ProjectId; readonly cwd?: string } = {},
+    ) {
       yield* orchestrator.dispatch({
         type: "thread.create",
         commandId: CommandId.make(`create:${threadId}`),
         threadId,
-        projectId,
+        projectId: workspace.projectId ?? projectId,
         title: "Lead",
         modelSelection,
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
-        worktreePath: cwd,
+        worktreePath: workspace.cwd ?? cwd,
         createdBy: "user",
         creationSource: "web",
       });
@@ -257,6 +307,8 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       const started = turns.findLast(({ turn }) => turn.threadId === threadId);
       assert.isDefined(started);
       const itemId = TurnItemId.make(`command:${threadId}`);
+      const checkout =
+        (yield* orchestrator.getThreadProjection(threadId)).thread.worktreePath ?? cwd;
       yield* Queue.offer(started.events, {
         type: "turn_item.updated",
         driver,
@@ -267,7 +319,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
           providerThreadId: started.turn.providerThread.id,
           ordinal: 100,
           input,
-          cwd,
+          cwd: checkout,
           exitCode,
         }),
       });
@@ -304,6 +356,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       target: { providerInstanceId: instanceId, model: modelSelection.model },
       mode: "async",
       clientRequestId: key,
+      workspaceAccess: "read",
     });
     /** Delegates a task and lets its helper's provider turn start. */
     const delegate = Effect.fn("delegate")(function* (from: ThreadId, key: string) {
@@ -312,18 +365,31 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       yield* until(providerRuns(threadId), worker.drain());
       return { threadId, taskId: started.taskId as string };
     });
-    yield* startChat(lead);
+    if (!limits.persisted?.reopen) yield* startChat(lead);
     return {
       orchestrator,
       outbox,
       worker,
       schedules,
       cwd,
+      addProject,
       startChat,
       endTurn,
       ran,
       /** Lets a queued turn of the thread start. */
       started: (threadId: ThreadId) => until(providerRuns(threadId), worker.drain()),
+      prepared: (threadId: ThreadId) =>
+        orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filter(
+            (event) =>
+              event.threadId === threadId &&
+              event.type === "run.updated" &&
+              event.payload.status === "starting",
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        ),
+
       say,
       call,
       ok,
@@ -340,6 +406,295 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
 
 const RUNNING = /Running helper limit reached \(maxRunningHelpers is (\d+)\)/;
 const DEPTH = /Helper depth limit reached \(maxHelperDepth is (\d+)\)/;
+
+describe("helper checkout isolation", () => {
+  it.effect(
+    "gives concurrent writers separate checkouts and keeps readers in the shared folder",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* makeServer({ maxRunningHelpers: 4 });
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* fs.writeFileString(path.join(server.cwd, "README.md"), "uncommitted parent edit");
+        const writer = (key: string) =>
+          server.ok("delegate_task", {
+            ...server.task(key),
+            workspaceAccess: "write",
+            isolation: "shared",
+          });
+        const [left, right] = yield* Effect.all([writer("left"), writer("right")], {
+          concurrency: 2,
+        });
+        const reader = yield* server.ok("delegate_task", server.task("reader"));
+        for (const result of [left, right]) {
+          assert.match(result.workspaceNotice, /shared folder has uncommitted changes/);
+        }
+        const leftId = ThreadId.make(left.childThreadId);
+        const rightId = ThreadId.make(right.childThreadId);
+        yield* server.prepared(leftId);
+        yield* server.prepared(rightId);
+        const leftThread = (yield* server.orchestrator.getThreadProjection(leftId)).thread;
+        const rightThread = (yield* server.orchestrator.getThreadProjection(rightId)).thread;
+        const readerThread = (yield* server.orchestrator.getThreadProjection(
+          ThreadId.make(reader.childThreadId),
+        )).thread;
+        assert.equal(readerThread.worktreePath, server.cwd);
+        assert.equal(readerThread.workspaceAccess, "read");
+        assert.isNotNull(leftThread.worktreePath);
+        assert.isNotNull(rightThread.worktreePath);
+        assert.notEqual(leftThread.worktreePath, server.cwd);
+        assert.notEqual(rightThread.worktreePath, server.cwd);
+        assert.notEqual(leftThread.worktreePath, rightThread.worktreePath);
+        assert.equal(
+          yield* fs.readFileString(path.join(leftThread.worktreePath, "README.md")),
+          "# helper-places\n",
+        );
+        yield* fs.writeFileString(path.join(leftThread.worktreePath, "README.md"), "left edit");
+        yield* fs.writeFileString(path.join(rightThread.worktreePath, "README.md"), "right edit");
+        assert.equal(
+          yield* fs.readFileString(path.join(server.cwd, "README.md")),
+          "uncommitted parent edit",
+        );
+        assert.equal(
+          yield* fs.readFileString(path.join(leftThread.worktreePath, "README.md")),
+          "left edit",
+        );
+
+        // The documented merge preview uses commits and leaves both checkouts untouched.
+        const git = yield* VcsProcess.VcsProcess;
+        for (const cwd of [leftThread.worktreePath, rightThread.worktreePath]) {
+          yield* git.run({
+            operation: "HelperPlaces.commit",
+            cwd,
+            command: "git",
+            args: [
+              "-c",
+              "user.name=Test",
+              "-c",
+              "user.email=test@example.net",
+              "commit",
+              "-am",
+              "helper edit",
+            ],
+          });
+        }
+        const preview = yield* git.run({
+          operation: "HelperPlaces.mergePreview",
+          cwd: leftThread.worktreePath,
+          command: "git",
+          args: [
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "HEAD",
+            rightThread.branch!,
+          ],
+          allowNonZeroExit: true,
+        });
+        assert.equal(preview.exitCode, 1);
+        assert.include(preview.stdout.split("\n"), "README.md");
+        assert.equal(
+          yield* fs.readFileString(path.join(leftThread.worktreePath, "README.md")),
+          "left edit",
+        );
+        assert.equal(
+          yield* fs.readFileString(path.join(rightThread.worktreePath, "README.md")),
+          "right edit",
+        );
+      }).pipe(Effect.provide(Layer.provideMerge(VcsProcess.layer, NodeServices.layer))),
+  );
+
+  it.effect("reserves the initially free checkout for only one simultaneous writer", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 4 });
+      const reader = yield* server.delegate(lead, "reader-lead");
+      yield* server.endTurn(lead);
+      const start = (key: string) =>
+        server.ok(
+          "delegate_task",
+          { ...server.task(key), workspaceAccess: "write" },
+          agentIn(reader.threadId),
+        );
+      const results = yield* Effect.all([start("first"), start("second")], { concurrency: 2 });
+      const shared = results.find((result) => result.workspaceNotice === undefined);
+      const isolated = results.find((result) => result.workspaceNotice !== undefined);
+      assert.isDefined(shared);
+      assert.isDefined(isolated);
+      const sharedThread = (yield* server.orchestrator.getThreadProjection(
+        ThreadId.make(shared.childThreadId),
+      )).thread;
+      assert.equal(sharedThread.worktreePath, server.cwd);
+      const isolatedId = ThreadId.make(isolated.childThreadId);
+      yield* server.prepared(isolatedId);
+      const isolatedThread = (yield* server.orchestrator.getThreadProjection(isolatedId)).thread;
+      assert.isNotNull(isolatedThread.worktreePath);
+      assert.notEqual(isolatedThread.worktreePath, server.cwd);
+    }),
+  );
+
+  it.effect("isolates a helper's nested writer from an archived thread still running", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 5 });
+      const reader = yield* server.delegate(lead, "reader");
+      const nestedReader = yield* server.delegate(reader.threadId, "nested-reader");
+      yield* server.endTurn(lead);
+      const archivedWriter = ThreadId.make("thread:archived-writer");
+      yield* server.startChat(archivedWriter);
+      yield* server.orchestrator.dispatch({
+        type: "thread.archive",
+        commandId: CommandId.make("archive:writer"),
+        threadId: archivedWriter,
+      });
+      const snapshot = yield* server.orchestrator.getShellSnapshot();
+      assert.equal(
+        snapshot.archivedThreads.find(({ id }) => id === archivedWriter)?.activityRunStatus,
+        "running",
+      );
+      const writer = yield* server.ok(
+        "delegate_task",
+        { ...server.task("nested-writer"), workspaceAccess: "write" },
+        agentIn(nestedReader.threadId),
+      );
+      const writerId = ThreadId.make(writer.childThreadId);
+      yield* server.prepared(writerId);
+      const { thread } = yield* server.orchestrator.getThreadProjection(writerId);
+      assert.isNotNull(thread.worktreePath);
+      assert.notEqual(thread.worktreePath, server.cwd);
+    }),
+  );
+
+  it.effect.each([
+    { kind: "Git checkout", plainFolder: false },
+    { kind: "plain folder", plainFolder: true },
+  ])("detects a writer above a helper in a nested $kind", ({ plainFolder }) =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ plainFolder, maxRunningHelpers: 4 });
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const nested = path.join(server.cwd, "nested");
+      yield* fs.makeDirectory(nested);
+      const nestedLead = ThreadId.make("thread:nested");
+      yield* server.startChat(nestedLead, { cwd: nested });
+      const reader = yield* server.delegate(nestedLead, "nested-reader");
+      yield* server.endTurn(nestedLead);
+      const writer = { ...server.task("nested-writer"), workspaceAccess: "write" };
+      if (plainFolder) {
+        assert.include(
+          yield* server.refusal("delegate_task", writer, agentIn(reader.threadId)),
+          "no Git repository available",
+        );
+      } else {
+        const started = yield* server.ok("delegate_task", writer, agentIn(reader.threadId));
+        const writerId = ThreadId.make(started.childThreadId);
+        yield* server.prepared(writerId);
+        const { thread } = yield* server.orchestrator.getThreadProjection(writerId);
+        assert.isNotNull(thread.worktreePath);
+        assert.notEqual(thread.worktreePath, nested);
+        assert.notEqual(thread.worktreePath, server.cwd);
+      }
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("a hung Git status blocks only its checkout and cancellation releases it", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const otherCwd = yield* checkpointWorkspace("helper-other");
+      let probeCount = 0;
+      const server = yield* makeServer({
+        maxRunningHelpers: 4,
+        beforeStatus: (cwd) =>
+          cwd === otherCwd
+            ? Effect.void
+            : Effect.suspend(() => {
+                probeCount += 1;
+                if (probeCount === 1)
+                  return Deferred.succeed(entered, undefined).pipe(Effect.andThen(Effect.never));
+                return Effect.fail(
+                  new GitCommandError({
+                    operation: "status",
+                    command: "git status",
+                    cwd,
+                    detail: "test status failure",
+                  }),
+                );
+              }),
+      });
+      const otherProject = ProjectId.make("project:other");
+      const otherLead = ThreadId.make("thread:other");
+      yield* server.addProject(otherProject, otherCwd);
+      yield* server.startChat(otherLead, { projectId: otherProject, cwd: otherCwd });
+      const writer = (key: string) => ({ ...server.task(key), workspaceAccess: "write" });
+      const pending = yield* server.ok("delegate_task", writer("cancelled")).pipe(Effect.forkChild);
+      yield* Deferred.await(entered);
+      const other = yield* server.ok("delegate_task", writer("other"), agentIn(otherLead));
+      assert.isString(other.childThreadId);
+      yield* Fiber.interrupt(pending);
+      assert.equal(yield* server.threadCount, 3);
+      const retried = yield* server.ok("delegate_task", writer("cancelled"));
+      assert.include(retried.workspaceNotice, "Couldn't check for uncommitted changes.");
+      assert.equal(yield* server.threadCount, 4);
+    }),
+  );
+
+  it.effect("refuses a writer in a plain folder while allowing readers", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ plainFolder: true });
+      const { workspaceAccess: _access, ...writer } = server.task("writer");
+      const refusal = yield* server.refusal("delegate_task", writer);
+      assert.include(refusal, "no Git repository available");
+      assert.include(
+        refusal,
+        "Start a read-only helper, or start the writing task in a separate Git checkout.",
+      );
+      const reader = yield* server.ok("delegate_task", server.task("reader"));
+      const child = yield* server.orchestrator.getThreadProjection(
+        ThreadId.make(reader.childThreadId),
+      );
+      assert.equal(child.thread.worktreePath, server.cwd);
+    }),
+  );
+  it.effect(
+    "keeps the reader declaration and the writer checkout after restarting the server",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* checkpointWorkspace("helper-restart");
+        const data = yield* fs.makeTempDirectoryScoped({ prefix: "helper-restart-db-" });
+        const persisted = { cwd, database: path.join(data, "state.sqlite") };
+        const before = yield* Effect.gen(function* () {
+          const server = yield* makeServer({ persisted });
+          const reader = yield* server.ok("delegate_task", server.task("restart-reader"));
+          const writer = yield* server.ok("delegate_task", {
+            ...server.task("restart-writer"),
+            workspaceAccess: "write",
+          });
+          const writerId = ThreadId.make(writer.childThreadId);
+          yield* server.prepared(writerId);
+          const { thread } = yield* server.orchestrator.getThreadProjection(writerId);
+          assert.isNotNull(thread.worktreePath);
+          return {
+            readerId: ThreadId.make(reader.childThreadId),
+            writerId,
+            path: thread.worktreePath,
+          };
+        }).pipe(Effect.scoped);
+        const server = yield* makeServer({ persisted: { ...persisted, reopen: true } });
+        const reader = (yield* server.orchestrator.getThreadProjection(before.readerId)).thread;
+        const writer = (yield* server.orchestrator.getThreadProjection(before.writerId)).thread;
+        assert.equal(reader.workspaceAccess, "read");
+        assert.equal(reader.worktreePath, cwd);
+        assert.equal(writer.worktreePath, before.path);
+        const retry = yield* server.ok("delegate_task", {
+          ...server.task("restart-writer"),
+          workspaceAccess: "write",
+        });
+        assert.equal(retry.childThreadId, before.writerId);
+        assert.equal(retry.worktreePath, before.path);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
 
 describe("delegated task checks", () => {
   it.effect("reads verified once the helper has run the check it was given", () =>

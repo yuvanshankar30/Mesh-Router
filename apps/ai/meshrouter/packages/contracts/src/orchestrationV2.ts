@@ -632,6 +632,7 @@ export const OrchestrationV2AppThread = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   branch: Schema.NullOr(GitRefName),
+  workspaceAccess: Schema.optional(Schema.Literals(["read", "write"])),
   worktreePath: Schema.NullOr(NonBlankString),
   linkedPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   pullRequests: Schema.optional(Schema.Array(ThreadPullRequestLink)),
@@ -1225,6 +1226,7 @@ export const OrchestrationV2Subagent = Schema.Struct({
   /** The remote run that answered this task, even if other sends joined that run. */
   remoteResultRunId: Schema.optional(RunId),
   nativeTaskRef: Schema.NullOr(OrchestrationV2ProviderRef),
+  workspaceNotice: Schema.optional(Schema.String),
   prompt: Schema.String,
   /** Commands the parent asked to see pass; absent when it asked for none. */
   checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
@@ -4278,6 +4280,8 @@ export const OrchestrationV2Command = Schema.Union([
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,
     sessionType: Schema.optional(SessionTypeId),
+    workspaceAccess: OrchestrationV2AppThread.fields.workspaceAccess,
+    workspaceNotice: OrchestrationV2Subagent.fields.workspaceNotice,
     workspaceStrategy: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
     // Defaults to settled_only; fire-and-forget wakes require always.
     completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),

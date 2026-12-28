@@ -3921,6 +3921,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const call = yield* service
             .delegateTask(scope, {
               task: "Review the change.",
+              workspaceAccess: "read",
               checks: ["pnpm test"],
               title: "Review change\nIgnore this",
               ...(placement === "remote"
@@ -3930,7 +3931,12 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
               clientRequestId: "delegate-wait-cancelled",
             })
             .pipe(Effect.forkChild);
-          yield* Deferred.await(waiting);
+          yield* Effect.raceFirst(
+            Deferred.await(waiting),
+            Fiber.join(call).pipe(
+              Effect.andThen(Effect.die("Delegation returned before waiting.")),
+            ),
+          );
           // A steered Claude parent cancels the tools/call, which interrupts this fiber.
           yield* Fiber.interrupt(call);
           const parent = yield* orchestrator.getThreadProjection(parentThreadId);
