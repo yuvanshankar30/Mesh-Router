@@ -30,7 +30,8 @@ const effortDescriptor = (entry: ProviderInstanceConfig): ProviderOptionDescript
   type: "select",
   currentValue: "default",
   options: [
-    { id: "default", label: "Default", isDefault: true },
+    // No `isDefault`: the pickers would add a "Default" badge to the option named Default.
+    { id: "default", label: "Default" },
     ...apiEffortLevels(entry.apiProvider?.id).map((id) => ({ id, label: EFFORT_LABELS[id] ?? id })),
   ],
 });

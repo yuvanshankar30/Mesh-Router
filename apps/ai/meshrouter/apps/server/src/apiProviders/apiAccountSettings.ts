@@ -14,9 +14,6 @@ import type * as Path from "effect/Path";
 
 import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
-/** Set in the environment an API account's Claude Code or Codex launches with. */
-export const API_ACCOUNT_MARKER_VARIABLE = "MESHROUTER_API_ACCOUNT";
-
 export const apiAccountHomePath = (
   path: Path.Path,
   stateDir: string,

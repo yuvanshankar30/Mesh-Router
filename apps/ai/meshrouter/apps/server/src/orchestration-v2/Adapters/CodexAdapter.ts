@@ -1,4 +1,4 @@
-import { API_ACCOUNT_MARKER_VARIABLE } from "../../apiProviders/apiAccountSettings.ts";
+import { API_ACCOUNT_MARKER_VARIABLE } from "@t3tools/contracts/apiProvider";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
