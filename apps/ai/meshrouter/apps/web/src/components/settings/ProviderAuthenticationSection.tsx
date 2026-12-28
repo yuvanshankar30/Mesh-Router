@@ -10,6 +10,9 @@ import { signInChoices } from "@t3tools/client-runtime/chatgpt-accounts";
 import {
   isDiscoveringSignInMethods,
   isProviderSignedIn,
+  isProviderSignInShared,
+  onlySignInHint,
+  SHARED_SIGN_IN_NOTE,
   isProviderSignInActive,
   plaintextStorageQuestion,
   providerAccountHasContent,
@@ -186,6 +189,8 @@ export function ProviderAuthenticationSection({
         : addsSignIns && provider.auth.status === "unknown"
           ? (provider.message ?? null)
           : null;
+  const howTo = active || !signedIn ? onlySignInHint(signInMethods) : null;
+  const shared = !active && isProviderSignInShared(provider);
   const signInEnd = providerSignInEndMessage(provider.auth.signInEnd, m, locale);
   const problem = error ?? query.error ?? (auth?.phase === "failed" ? auth.message : null);
   const disabled = readOnly || pending !== null || query.error !== null || isDiscovering;
@@ -310,8 +315,10 @@ export function ProviderAuthenticationSection({
         )
       }
       status={
-        problem || signInEnd || note ? (
+        problem || signInEnd || note || howTo || shared ? (
           <div className="space-y-1">
+            {howTo ? <p>{howTo}</p> : null}
+            {shared ? <p>{m(SHARED_SIGN_IN_NOTE)}</p> : null}
             {note ? <p role="status">{note}</p> : null}
             {signInEnd ? <p>{signInEnd}</p> : null}
             {problem ? (

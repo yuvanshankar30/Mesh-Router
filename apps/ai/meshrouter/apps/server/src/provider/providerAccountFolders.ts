@@ -2,6 +2,10 @@
 import * as NodeFSP from "node:fs/promises";
 
 import {
+  managedPolicyKeepsAccountFolder,
+  type ManagedPolicySummaryLimits,
+} from "@t3tools/contracts/managedPolicy";
+import {
   defaultInstanceIdForDriver,
   type ProviderDriverKind,
   type ProviderInstanceConfig,
@@ -43,20 +47,10 @@ const configText = (instance: ProviderInstanceConfig, key: string): string => {
 const setsAny = (instance: ProviderInstanceConfig, names: ReadonlyArray<string>): boolean =>
   (instance.environment ?? []).some((variable) => names.includes(variable.name.toUpperCase()));
 
-/** Whether a new instance names no account of its own, so that it would get the first one's. */
-function needsAccountFolder(
-  settings: Pick<ServerSettings, "providerInstances">,
-  instanceId: string,
-  instance: ProviderInstanceConfig,
-): boolean {
-  const driver: ProviderDriverKind = instance.driver;
+/** Whether an instance names no account of its own, so that it gets the first one's. */
+function usesFirstAccount(instance: ProviderInstanceConfig): boolean {
   if (instance.apiProvider !== undefined) return false;
-  if (instanceId === defaultInstanceIdForDriver(driver)) return false;
-  // A built-in one that is on by default is an account too, listed in the settings or not.
-  const another = () =>
-    resolveProviderInstanceEnabled({ driver }) ||
-    Object.values(settings.providerInstances).some((other) => other.driver === driver);
-  switch (String(driver)) {
+  switch (String(instance.driver)) {
     case "claudeAgent":
       return (
         configText(instance, "homePath") === "" && !setsAny(instance, CLAUDE_ACCOUNT_VARIABLES)
@@ -69,16 +63,30 @@ function needsAccountFolder(
         !setsAny(instance, ["CODEX_HOME"])
       );
     case "opencode":
-      return (
-        configText(instance, "serverUrl") === "" &&
-        !setsAny(instance, ["XDG_DATA_HOME"]) &&
-        another()
-      );
+      return configText(instance, "serverUrl") === "" && !setsAny(instance, ["XDG_DATA_HOME"]);
     case "pi":
-      return !setsAny(instance, ["PI_CODING_AGENT_DIR"]) && another();
+      return !setsAny(instance, ["PI_CODING_AGENT_DIR"]);
     default:
       return false;
   }
+}
+
+/** Whether a new instance would share a sign-in that is already somebody else's. */
+function needsAccountFolder(
+  settings: Pick<ServerSettings, "providerInstances">,
+  instanceId: string,
+  instance: ProviderInstanceConfig,
+): boolean {
+  if (!usesFirstAccount(instance)) return false;
+  const driver: ProviderDriverKind = instance.driver;
+  const others = Object.values(settings.providerInstances).filter(
+    (other) => other.driver === driver,
+  );
+  // A built-in one that is on by default is an account too, listed in the settings or not.
+  const onByDefault = resolveProviderInstanceEnabled({ driver });
+  if (instanceId !== defaultInstanceIdForDriver(driver)) return onByDefault || others.length > 0;
+  // The default name is the first account's, unless one added under its own name already is.
+  return !onByDefault && others.some(usesFirstAccount);
 }
 
 /** Links one entry of the first account's folder. A link that can't be made is skipped. */
@@ -135,13 +143,19 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
   readonly settings: Pick<ServerSettings, "providerInstances">;
   readonly mutation: ProviderInstanceMutation;
   readonly stateDir: string;
+  /** What a managed policy keeps to itself, by driver. */
+  readonly lockedInstanceFields?: NonNullable<
+    ManagedPolicySummaryLimits["providers"]
+  >["lockedInstanceFields"];
 }) {
   const { mutation, settings } = input;
   if (mutation.operation !== "create") return mutation;
   const { instance, instanceId } = mutation;
   if (
     settings.providerInstances[instanceId] !== undefined ||
-    !needsAccountFolder(settings, instanceId, instance)
+    !needsAccountFolder(settings, instanceId, instance) ||
+    // Writing the folder would be refused, and with it the whole new account.
+    managedPolicyKeepsAccountFolder(input.lockedInstanceFields?.[instance.driver], instance.driver)
   )
     return mutation;
 
@@ -163,11 +177,11 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
     return inherited ? path.resolve(expandHomePath(inherited, home)) : path.join(home, ...fallback);
   };
 
-  const withConfig = (key: string): ProviderInstanceConfig => ({
+  const withConfig = (fields: Record<string, string>): ProviderInstanceConfig => ({
     ...instance,
     config: {
       ...(instance.config !== null && typeof instance.config === "object" ? instance.config : {}),
-      [key]: directory,
+      ...fields,
     },
   });
   const withVariables = (variables: Record<string, string>): ProviderInstanceConfig => ({
@@ -177,6 +191,9 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
       ...Object.entries(variables).map(([name, value]) => ({ name, value, sensitive: false })),
     ],
   });
+  // The first account may keep its files in a folder its settings name.
+  const first = settings.providerInstances[defaultInstanceIdForDriver(instance.driver)];
+  const firstHome = first?.driver === instance.driver ? configText(first, "homePath") : "";
   const linkShared = (from: string, names: ReadonlyArray<string>) =>
     Effect.forEach(names, (name) => linkEntry(path.join(from, name), path.join(directory, name)), {
       discard: true,
@@ -185,12 +202,22 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
   let next: ProviderInstanceConfig;
   switch (driver) {
     case "claudeAgent":
-      yield* linkShared(folder("CLAUDE_CONFIG_DIR", ".claude"), CLAUDE_SHARED_ENTRIES);
-      next = withConfig("homePath");
+      yield* linkShared(
+        firstHome
+          ? path.resolve(expandHomePath(firstHome, home))
+          : folder("CLAUDE_CONFIG_DIR", ".claude"),
+        CLAUDE_SHARED_ENTRIES,
+      );
+      next = withConfig({ homePath: directory });
       break;
     case "codex":
       // The shadow home layout links everything but the sign-in when the instance starts.
-      next = withConfig("shadowHomePath");
+      next = withConfig({
+        shadowHomePath: directory,
+        ...(firstHome && !input.lockedInstanceFields?.[instance.driver]?.includes("config.homePath")
+          ? { homePath: firstHome }
+          : {}),
+      });
       break;
     case "opencode": {
       const data = path.join(directory, "data");

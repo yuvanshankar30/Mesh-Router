@@ -46,11 +46,13 @@ const makeHarness = Effect.gen(function* () {
     next: ProviderInstanceConfig,
     providerInstances: Record<string, ProviderInstanceConfig> = {},
     operation: "create" | "upsert" = "create",
+    lockedInstanceFields?: Record<string, ReadonlyArray<string>>,
   ) =>
     withProviderAccountFolder({
       settings: { providerInstances },
       mutation: { operation, instanceId: ProviderInstanceId.make(instanceId), instance: next },
       stateDir,
+      lockedInstanceFields,
     }).pipe(
       Effect.map((mutation) => (mutation.operation === "remove" ? next : mutation.instance)),
       Effect.provideService(HostProcess.HomeDirectory, home),
@@ -139,6 +141,69 @@ it.layer(NodeServices.layer)("provider account folders", (it) => {
       assert.deepStrictEqual(yield* add("claude_d", next, {}, "upsert"), next);
       assert.deepStrictEqual(yield* add("claude_d", next, { claude_d: next }), next);
       assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "provider-accounts")));
+    }),
+  );
+
+  it.effect("gives the default name a folder once another account holds the first sign-in", () =>
+    Effect.gen(function* () {
+      const { add } = yield* makeHarness;
+      for (const [driver, name] of [
+        ["opencode", "XDG_DATA_HOME"],
+        ["pi", "PI_CODING_AGENT_DIR"],
+      ] as const) {
+        // Added under its own name while the built-in one was off, so it uses the computer's.
+        const work = instance(driver);
+        assert.deepStrictEqual(yield* add(`${driver}_work`, work), work);
+        const second = yield* add(driver, instance(driver), { [`${driver}_work`]: work });
+        assert.include(variable(second, name), "provider-accounts");
+        // Where the others have their own, the default name is still the first account.
+        const own = yield* add(driver, instance(driver), { [`${driver}_work`]: second });
+        assert.deepStrictEqual(own, instance(driver));
+      }
+    }),
+  );
+
+  it.effect("makes no folder where a managed policy owns what would name it", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, stateDir, add } = yield* makeHarness;
+      const first = { opencode: instance("opencode"), pi: instance("pi") };
+      const refused: Array<[string, string, string]> = [
+        ["claude_work", "claudeAgent", "config.homePath"],
+        ["codex_work", "codex", "config.shadowHomePath"],
+        ["opencode_work", "opencode", "environment"],
+        ["pi_work", "pi", "environment.PI_CODING_AGENT_DIR"],
+      ];
+      for (const [id, driver, locked] of refused) {
+        const next = instance(driver);
+        const added = yield* add(id, next, first, "create", { [driver]: [locked] });
+        assert.deepStrictEqual(added, next);
+      }
+      assert.isFalse(yield* fileSystem.exists(path.join(stateDir, "provider-accounts")));
+      // A lock on something else leaves the folder.
+      const added = yield* add("claude_work", instance("claudeAgent"), {}, "create", {
+        claudeAgent: ["config.binaryPath"],
+      });
+      assert.include(config(added).homePath, "provider-accounts");
+    }),
+  );
+
+  it.effect("shares from the folder the first account's settings name", () =>
+    Effect.gen(function* () {
+      const { fileSystem, path, home, add } = yield* makeHarness;
+      const claudeHome = path.join(home, "elsewhere");
+      yield* fileSystem.makeDirectory(path.join(claudeHome, "agents"), { recursive: true });
+      const claude = yield* add("claude_work", instance("claudeAgent"), {
+        claudeAgent: instance("claudeAgent", { config: { homePath: claudeHome } }),
+      });
+      if (symlinksSupported) {
+        assert.deepStrictEqual(yield* fileSystem.readDirectory(config(claude).homePath!), [
+          "agents",
+        ]);
+      }
+      const codex = yield* add("codex_work", instance("codex"), {
+        codex: instance("codex", { config: { homePath: "~/codex-first" } }),
+      });
+      assert.strictEqual(config(codex).homePath, "~/codex-first");
     }),
   );
 

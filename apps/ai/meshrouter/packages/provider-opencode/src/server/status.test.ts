@@ -23,6 +23,7 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import {
   checkOpenCodeProviderStatus,
+  openCodeHasNoSignIn,
   makeOpenCode2CatalogWatch,
   makeOpenCode2ModelLoader,
   openCode2ProviderModels,
@@ -438,11 +439,13 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
       NodeAssert.equal(signedOut.status, "ready");
       NodeAssert.equal(signedOut.auth.status, "unknown");
       NodeAssert.equal(signedOut.message, "Free models only. Not signed in.");
+      NodeAssert.ok(openCodeHasNoSignIn(signedOut));
       NodeAssert.equal(signedOut.models.length, 1);
 
       free.options.apiKey = "fake-key";
       const signedIn = yield* checkProvider(makeOpenCodeSettings());
       NodeAssert.equal(signedIn.auth.status, "authenticated");
+      NodeAssert.ok(!openCodeHasNoSignIn(signedIn));
     }),
   );
 

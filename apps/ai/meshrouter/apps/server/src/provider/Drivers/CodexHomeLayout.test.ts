@@ -266,6 +266,19 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
             decodeCodexSettings({ homePath: sharedHome }),
           );
           expect(withCodexSqliteHome(direct, {}).CODEX_SQLITE_HOME).toBeUndefined();
+          // Launch args from the environment keep an added account's sign-in in its folder.
+          const added = {
+            ...layout,
+            effectiveHomePath: path.join(
+              shadowRoot,
+              "provider-accounts/codex/3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+            ),
+          };
+          const env = { T3CODE_CODEX_LAUNCH_ARGS: "--strict-config" };
+          expect(withCodexSqliteHome(added, env).T3CODE_CODEX_LAUNCH_ARGS).toBe(
+            `-c "cli_auth_credentials_store=\\"file\\"" --strict-config`,
+          );
+          expect(withCodexSqliteHome(layout, env).T3CODE_CODEX_LAUNCH_ARGS).toBe("--strict-config");
         }),
     );
 

@@ -14,7 +14,11 @@ const account = "/state/provider-accounts/opencode/3f2504e0-4f89-41d3-9a0c-0305e
 const environment = { XDG_DATA_HOME: `${account}/data`, XDG_STATE_HOME: `${account}/state` };
 
 /** Signs in with one method through a stand-in terminal whose program succeeds at once. */
-const signIn = Effect.fnUntraced(function* (generation: "v1" | "v2", methodId: string) {
+const signIn = Effect.fnUntraced(function* (
+  generation: "v1" | "v2",
+  methodId: string,
+  noSignInAfter = false,
+) {
   const spawns: Array<PtyAdapter.PtySpawnInput> = [];
   const serviceRuns: Array<ReadonlyArray<string>> = [];
   let changed = 0;
@@ -28,6 +32,7 @@ const signIn = Effect.fnUntraced(function* (generation: "v1" | "v2", methodId: s
     generation: Effect.succeed(generation),
     run: (args) => Effect.sync(() => void serviceRuns.push(args)),
     onChanged: Effect.sync(() => void (changed += 1)),
+    hasNoSignIn: Effect.succeed(noSignInAfter),
   }).pipe(
     Effect.provideService(PtyAdapter.PtyAdapter, {
       spawn: (input) =>
@@ -49,11 +54,12 @@ const signIn = Effect.fnUntraced(function* (generation: "v1" | "v2", methodId: s
   );
   assert.ok(controller);
   yield* controller.start("owner", Effect.void, methodId);
-  yield* controller.subscribe("owner").pipe(
-    Stream.filter((state) => state.phase === "succeeded"),
+  const ended = yield* controller.subscribe("owner").pipe(
+    Stream.filter((state) => state.phase === "succeeded" || state.phase === "idle"),
     Stream.runHead,
+    Effect.flatMap(Effect.fromOption),
   );
-  return { controller, spawn: spawns[0]!, serviceRuns, changed };
+  return { controller, ended: ended.phase, spawn: spawns[0]!, serviceRuns, changed };
 });
 
 const layer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
@@ -75,6 +81,16 @@ it.layer(layer)("OpenCode sign-in", (it) => {
       ] as const) {
         assert.deepStrictEqual((yield* signIn("v1", method)).spawn.args, [...args]);
       }
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("reports a sign-in only where one is there afterwards", () =>
+    Effect.gen(function* () {
+      assert.strictEqual((yield* signIn("v1", "openai")).ended, "succeeded");
+      // Removing one is no sign-in, even while others stay.
+      assert.strictEqual((yield* signIn("v1", "remove")).ended, "idle");
+      // The program can exit 0 without having saved anything.
+      assert.strictEqual((yield* signIn("v1", "openai", true)).ended, "idle");
     }).pipe(Effect.scoped),
   );
 

@@ -178,6 +178,27 @@ export const ManagedPolicySummary = Schema.Struct({
 });
 export type ManagedPolicySummary = typeof ManagedPolicySummary.Type;
 
+// What the server writes to give a further account a folder of its own.
+const ACCOUNT_FOLDER_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  claudeAgent: ["config.homePath"],
+  codex: ["config.shadowHomePath"],
+  opencode: ["environment", "environment.XDG_DATA_HOME", "environment.XDG_STATE_HOME"],
+  pi: ["environment", "environment.PI_CODING_AGENT_DIR"],
+};
+
+/**
+ * Whether the policy owns what an account folder is set with, so that another account of `driver`
+ * gets none and uses the first one's sign-in. `locked` is the driver's `lockedInstanceFields`.
+ */
+export function managedPolicyKeepsAccountFolder(
+  locked: ReadonlyArray<string> | undefined,
+  driver: string,
+): boolean {
+  // Windows reads variable names without regard to case, so compare them all that way.
+  const owned = new Set(locked?.map((path) => path.toUpperCase()));
+  return (ACCOUNT_FOLDER_FIELDS[driver] ?? []).some((path) => owned.has(path.toUpperCase()));
+}
+
 /** The message every surface shows when the policy stops an update. */
 export function managedUpdatesMessage(organization: string): string {
   return `${organization} manages MeshRouter updates.`;

@@ -53,6 +53,22 @@ Then:
 2. Add a project: pick a folder with your code.
 3. Press **New**, choose a model, and send a message.
 
+### Add another account
+
+You can use two or more accounts of the same agent, such as a personal and a work Claude account.
+
+1. In a chat, open the model picker and select the agent. Choose **Account**, then **Add account** (or
+   press **+**).
+2. Choose the agent again, give the account a name, and press **Add provider**.
+3. Press **Sign in** and finish there. **Skip for now** adds it without a sign-in; later, pick the account,
+   then choose **Account** and **Manage account**.
+
+Claude, Codex, OpenCode, Pi, Antigravity and Grok give each new account its own sign-in. GitHub
+Copilot, fx and Kiro keep one sign-in per computer, so a second account needs its own token or API key,
+and Muse Code has one account per computer. Each agent's page in
+[the user docs](../../apps/ai/meshrouter/docs/user) says what else is shared. **Manage account** is also where
+you switch or sign out of an account.
+
 Your chats and settings are saved in `~/.t3`. If you also use T3 Code, start MeshRouter with its own
 folder so that the two don't mix: `T3CODE_HOME=~/.meshrouter pnpm start`.
 

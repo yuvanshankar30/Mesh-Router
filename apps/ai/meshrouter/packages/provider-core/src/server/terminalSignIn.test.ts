@@ -5,9 +5,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ProviderAuthState } from "@t3tools/contracts/providerSetup";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
+import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 
 import { isProviderAccountFolder, inheritedProviderCredentialNames } from "./accountFolder.ts";
@@ -136,6 +141,85 @@ it.layer(layer)("terminal sign-in", (it) => {
       assert.strictEqual(cancelled.phase, "cancelled");
       assert.strictEqual(pty.killed(), 1);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("hands a Windows .cmd login to the command processor as one line", () =>
+    Effect.gen(function* () {
+      const spawns: Array<PtyAdapter.PtySpawnInput> = [];
+      const commands: Array<ChildProcess.Command> = [];
+      const controller = yield* makeTerminalSignIn({
+        instanceId: ProviderInstanceId.make("opencode_work"),
+        bindingKey: "opencode",
+        methods: [{ id: "login", name: "Sign in", args: ["auth", "login"] }],
+        binaryPath: "opencode",
+        environment: {},
+        cwd: process.cwd(),
+        enabled: true,
+        logoutArgs: ["auth", "logout"],
+        onChanged: Effect.void,
+      }).pipe(
+        Effect.provideService(PtyAdapter.PtyAdapter, {
+          spawn: (input) =>
+            Effect.sync(() => {
+              spawns.push(input);
+              return {
+                pid: 1,
+                write: () => {},
+                resize: () => {},
+                kill: () => {},
+                onData: () => () => {},
+                onExit: (callback) => {
+                  callback({ exitCode: 0, signal: null });
+                  return () => {};
+                },
+              };
+            }),
+        }),
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make((command) =>
+            Effect.sync(() => {
+              commands.push(command);
+              return ChildProcessSpawner.makeHandle({
+                pid: ChildProcessSpawner.ProcessId(1),
+                exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                exitStatus: Effect.succeed({
+                  _tag: "Exited",
+                  code: ChildProcessSpawner.ExitCode(0),
+                }),
+                isRunning: Effect.succeed(false),
+                kill: () => Effect.void,
+                unref: Effect.succeed(Effect.void),
+                stdin: Sink.drain,
+                stdout: Stream.empty,
+                stderr: Stream.empty,
+                all: Stream.empty,
+                getInputFd: () => Sink.drain,
+                getOutputFd: () => Stream.empty,
+              });
+            }),
+          ),
+        ),
+      );
+      assert.ok(controller);
+      yield* controller.start("owner", Effect.void, "login");
+      yield* waitFor(controller, (state) => state.phase === "succeeded");
+      const line = '^"C:\\Users\\a\\npm\\opencode.cmd^" ^"auth^" ^"login^"';
+      assert.strictEqual(spawns[0]?.shell, "C:\\Windows\\cmd.exe");
+      assert.deepStrictEqual(spawns[0]?.args, []);
+      assert.strictEqual(spawns[0]?.commandLine, `/d /s /c "${line}"`);
+
+      yield* controller.logout(Effect.void);
+      const logout = commands[0] as ChildProcess.StandardCommand;
+      assert.strictEqual(logout.options.shell, true);
+      assert.deepStrictEqual(logout.args, []);
+      assert.include(logout.command, '^"logout^"');
+    }).pipe(
+      Effect.scoped,
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(HostProcess.Environment, { ComSpec: "C:\\Windows\\cmd.exe" }),
+      Effect.provideService(SpawnExecutableResolution, () => "C:\\Users\\a\\npm\\opencode.cmd"),
+    ),
   );
 
   it.effect("is not offered without a terminal", () =>

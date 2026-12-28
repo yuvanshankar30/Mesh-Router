@@ -28,7 +28,7 @@ export const openCodeSignInMethods = (
     ),
   })),
   { id: "other", name: "Another provider", args: ["auth", "login"] },
-  { id: "remove", name: "Remove a sign-in", args: ["auth", "logout"] },
+  { id: "remove", name: "Remove a sign-in", args: ["auth", "logout"], signsOut: true },
 ];
 
 export const makeOpenCodeSignIn = Effect.fn("makeOpenCodeSignIn")(function* (options: {
@@ -42,6 +42,7 @@ export const makeOpenCodeSignIn = Effect.fn("makeOpenCodeSignIn")(function* (opt
   /** Runs `opencode` with these arguments and the instance's environment. */
   readonly run: (args: ReadonlyArray<string>) => Effect.Effect<unknown>;
   readonly onChanged: Effect.Effect<void>;
+  readonly hasNoSignIn: Effect.Effect<boolean>;
 }) {
   const dataHome = openCodeDataHome(options.environment, options.home);
   // OpenCode 2 may start a background service to sign in; an added account's one is stopped again.
@@ -59,5 +60,6 @@ export const makeOpenCodeSignIn = Effect.fn("makeOpenCodeSignIn")(function* (opt
     cwd: options.cwd,
     enabled: options.enabled,
     onChanged: stopService.pipe(Effect.andThen(options.onChanged)),
+    hasNoSignIn: options.hasNoSignIn,
   });
 });

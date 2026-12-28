@@ -760,32 +760,35 @@ export const layer = Layer.effect(
       });
 
     // Which stored login each instance signs in through, so that clients don't offer to replace
-    // one that another instance also uses.
-    const credentialBindingsRef = MutableRef.make<ReadonlyMap<ProviderInstanceId, string>>(
-      new Map(),
-    );
+    // one that another instance also uses. One that is turned off uses none: it would otherwise
+    // leave the only account in use without a sign-in button.
+    const credentialBindingsRef = MutableRef.make<
+      ReadonlyArray<{
+        readonly instanceId: ProviderInstanceId;
+        readonly binding: string;
+        readonly enabled: boolean;
+      }>
+    >([]);
     const noteCredentialBindings = (instances: ReadonlyArray<ProviderInstance>) =>
       MutableRef.set(
         credentialBindingsRef,
-        new Map(
-          instances.flatMap((instance) => {
-            const binding = instance.auth?.credentialBinding;
-            return binding === undefined
-              ? []
-              : [[instance.instanceId, `${binding.owner}\0${binding.key}`] as const];
-          }),
-        ),
+        instances.flatMap(({ instanceId, enabled, auth }) => {
+          const binding = auth?.credentialBinding;
+          return binding === undefined
+            ? []
+            : [{ instanceId, enabled, binding: `${binding.owner}\0${binding.key}` }];
+        }),
       );
     const stampSharedSignIns = (
       providers: ReadonlyArray<ServerProvider>,
     ): ReadonlyArray<ServerProvider> => {
       const bindings = MutableRef.get(credentialBindingsRef);
-      const uses = new Map<string, number>();
-      for (const binding of bindings.values()) uses.set(binding, (uses.get(binding) ?? 0) + 1);
       return providers.map((provider) => {
         if (provider.setup === undefined) return provider;
-        const binding = bindings.get(provider.instanceId);
-        const shared = binding !== undefined && (uses.get(binding) ?? 0) > 1;
+        const own = bindings.find((entry) => entry.instanceId === provider.instanceId);
+        const shared =
+          own !== undefined &&
+          bindings.some((entry) => entry !== own && entry.enabled && entry.binding === own.binding);
         if (shared === (provider.setup.sharedSignIn === true)) return provider;
         const { sharedSignIn: _sharedSignIn, ...setup } = provider.setup;
         return { ...provider, setup: shared ? { ...setup, sharedSignIn: true } : setup };

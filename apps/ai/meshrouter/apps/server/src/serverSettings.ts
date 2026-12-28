@@ -2044,6 +2044,7 @@ const make = Effect.gen(function* () {
             settings: patched,
             mutation,
             stateDir,
+            lockedInstanceFields: managedPolicy?.limits?.providers?.lockedInstanceFields,
           }).pipe(
             Effect.provideService(FileSystem.FileSystem, fs),
             Effect.provideService(Path.Path, pathService),

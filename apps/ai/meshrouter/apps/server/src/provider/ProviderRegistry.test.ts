@@ -812,7 +812,7 @@ it.layer(
     it.effect("marks a sign-in that another instance also uses", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("kiro");
-        const makeInstance = (id: string, key: string): ProviderInstance => {
+        const makeInstance = (id: string, key: string, enabled = true): ProviderInstance => {
           const provider: ServerProvider = {
             instanceId: ProviderInstanceId.make(id),
             driver,
@@ -832,7 +832,7 @@ it.layer(
             driverKind: driver,
             continuationIdentity: { driverKind: driver, continuationKey: id },
             displayName: undefined,
-            enabled: true,
+            enabled,
             auth: { credentialBinding: { owner: "provider", key } } as NonNullable<
               ProviderInstance["auth"]
             >,
@@ -857,6 +857,8 @@ it.layer(
           makeInstance("kiro", "kiro-login"),
           makeInstance("kiro_work", "kiro-login"),
           makeInstance("kiro_other", "other"),
+          // Turned off, so it takes no sign-in button away from the one in use.
+          makeInstance("kiro_off", "other", false),
         ]);
         const changes = yield* PubSub.unbounded<void>();
         const scope = yield* Scope.make();
@@ -890,12 +892,15 @@ it.layer(
             .map((provider) => String(provider.instanceId))
             .toSorted(),
         );
-        assert.deepStrictEqual(yield* shared, ["kiro", "kiro_work"]);
+        assert.deepStrictEqual(yield* shared, ["kiro", "kiro_off", "kiro_work"]);
 
         // The other account is removed, so the sign-in is no longer shared.
         const removed = yield* registry.streamChanges.pipe(
           Stream.filter((providers) =>
-            providers.every((provider) => provider.setup?.sharedSignIn !== true),
+            providers.every(
+              (provider) =>
+                provider.instanceId === "kiro_off" || provider.setup?.sharedSignIn !== true,
+            ),
           ),
           Stream.runHead,
           Effect.forkChild({ startImmediately: true }),
@@ -905,7 +910,7 @@ it.layer(
         );
         yield* PubSub.publish(changes, undefined);
         yield* Fiber.join(removed);
-        assert.deepStrictEqual(yield* shared, []);
+        assert.deepStrictEqual(yield* shared, ["kiro_off"]);
       }),
     );
 

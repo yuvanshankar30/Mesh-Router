@@ -55,6 +55,7 @@ import {
   openCode2CommandsToServerProviderSlashCommands,
   openCode2ProviderModels,
   openCode2SkillsToServerProviderSkills,
+  openCodeHasNoSignIn,
   openCodeSkillsToServerProviderSkills,
   openCodeCommandsToServerProviderSlashCommands,
   openCodeProviderModels,
@@ -933,6 +934,7 @@ export const OpenCodeDriver: ProviderDriver<
             Effect.andThen(snapshot.refresh),
             Effect.ignoreCause({ log: true }),
           ),
+          hasNoSignIn: snapshot.getSnapshot.pipe(Effect.map(openCodeHasNoSignIn)),
         })
       : undefined;
 

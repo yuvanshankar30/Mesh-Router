@@ -799,6 +799,12 @@ const openCode2ReadyMessage = (version: string, count: number) =>
 // Without any sign-in OpenCode still lists its own free models. That is not "unauthenticated",
 // which would hide them.
 const FREE_ONLY_MESSAGE = "Free models only. Not signed in.";
+const NOTHING_CONNECTED_MESSAGE =
+  "OpenCode is available, but it did not report any connected upstream providers.";
+
+/** Whether a check of the installed OpenCode found no sign-in at all. */
+export const openCodeHasNoSignIn = (snapshot: Pick<ServerProvider, "message">): boolean =>
+  snapshot.message === FREE_ONLY_MESSAGE || snapshot.message === NOTHING_CONNECTED_MESSAGE;
 const FREE_PRICE = { input: 0, output: 0 };
 
 const listsFreeModelsOnly = (catalog: ReadonlyArray<OpenCode2Model>) =>
@@ -1232,7 +1238,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
               ? `${connectedCount} upstream provider${connectedCount === 1 ? "" : "s"} connected through ${isExternalServer ? "the configured OpenCode server" : "OpenCode"}.`
               : isExternalServer
                 ? "Connected to the configured OpenCode server, but it did not report any connected upstream providers."
-                : "OpenCode is available, but it did not report any connected upstream providers.",
+                : NOTHING_CONNECTED_MESSAGE,
       },
     }),
     ...installedVersion,

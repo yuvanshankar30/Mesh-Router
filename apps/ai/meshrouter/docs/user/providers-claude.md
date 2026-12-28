@@ -14,11 +14,11 @@ Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
 
 ## Multiple accounts and presets
 
-To add another Claude account, choose **Claude** again in **Settings → Providers → Add provider**, then sign in there. Leave **Config folder** empty and MeshRouter gives the new account a folder of its own. It shares your skills, commands, agents and `CLAUDE.md`, but not the sign-in, settings, plugins, MCP servers or chat history.
+To add another Claude account, open the model picker in a chat, select Claude, then **Account → Add account** (or **+**) and choose **Claude** again. On a phone, open **Settings → Providers → Add provider**. Then sign in there. Leave **Config folder** empty and MeshRouter gives the new account a folder of its own. It shares your skills, commands, agents and `CLAUDE.md`, but not the sign-in, settings, plugins, MCP servers or chat history.
 
-To use an account that is already signed in elsewhere, such as one in `~/.claude_personal`, set **Config folder** to that folder. To make a new one share your first account's folder, clear **Config folder** in its settings. Always use `CLAUDE_CONFIG_DIR` rather than `HOME` in a terminal so system keychain paths stay intact.
+To use an account that is already signed in elsewhere, such as one in `~/.claude_personal`, set **Config folder** to that folder. To make a new one share your first account's folder instead, clear **Config folder** in its settings on a phone; both then use one sign-in. Always use `CLAUDE_CONFIG_DIR` rather than `HOME` in a terminal so system keychain paths stay intact.
 
-Removing an account leaves its folder on disk.
+To sign out or switch the sign-in of an account, choose **Account → Manage account**. You can remove an account in its settings on a phone; its folder and saved sign-in stay on the server.
 
 - Existing threads can only switch between Claude instances sharing the same config directory.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).

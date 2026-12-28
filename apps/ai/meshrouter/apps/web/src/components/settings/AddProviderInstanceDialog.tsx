@@ -29,7 +29,10 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import {
+  isManagedDriverAllowed,
+  managedPolicyKeepsAccountFolder,
+} from "@t3tools/contracts/managedPolicy";
 import { getApiProvider } from "@t3tools/shared/apiProviders";
 import {
   ProviderDriverKind,
@@ -397,6 +400,13 @@ export function AddProviderInstanceDialog({
   const key = choiceKey(choice);
   const driver = choice.kind === "provider" ? choice.driver : ACP_DRIVER_KIND;
   const definition = providerClients.get(driver) ?? ACP_DEFINITION;
+  // A policy that owns this driver's folders leaves a further account on the first one's.
+  const getsAccountFolder =
+    serverMakesAccountFolders &&
+    !managedPolicyKeepsAccountFolder(
+      managedPolicy?.limits?.providers?.lockedInstanceFields?.[driver],
+      driver,
+    );
   const draft = drafts[key] ?? newDraft(choice);
   const updateDraft = (patch: Partial<Draft>) => {
     setSaveError(null);
@@ -533,7 +543,11 @@ export function AddProviderInstanceDialog({
       !closed.current &&
       // A local command is no agent the registry knows how to sign in.
       choice.kind !== "command" &&
-      newProviderSignsInAfterAdding({ driver, apiProvider: false, serverMakesAccountFolders })
+      newProviderSignsInAfterAdding({
+        driver,
+        apiProvider: false,
+        serverMakesAccountFolders: getsAccountFolder,
+      })
     ) {
       setCreated({ instanceId: id, name });
       return;
@@ -594,7 +608,7 @@ export function AddProviderInstanceDialog({
           : gt`Registry ID`;
   const accountNote =
     choice.kind === "provider" && driverAccounts.has(driver) && !usesChatGpt
-      ? newProviderAccountNote(driver, serverMakesAccountFolders, m)
+      ? newProviderAccountNote(driver, getsAccountFolder, m)
       : null;
   const managedFields = driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason };
   const setConfig = (config: Record<string, unknown> | undefined) => updateDraft({ config });

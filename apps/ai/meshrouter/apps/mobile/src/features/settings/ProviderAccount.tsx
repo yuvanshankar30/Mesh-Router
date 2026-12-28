@@ -11,6 +11,9 @@ import {
 import {
   isDiscoveringSignInMethods,
   isProviderSignedIn,
+  isProviderSignInShared,
+  onlySignInHint,
+  SHARED_SIGN_IN_NOTE,
   isProviderSignInActive,
   plaintextStorageQuestion,
   providerAccountHasContent,
@@ -206,6 +209,9 @@ export function ProviderAccount({
     Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
   const usesCredentials = providerUsesCredentials(provider);
   const signInHint = chatGptSignInHint(state, requestedMethod);
+  const howTo = active || !signedIn ? onlySignInHint(methods) : null;
+  const accountNote =
+    howTo ?? (!active && isProviderSignInShared(provider) ? m(SHARED_SIGN_IN_NOTE) : null);
   const signInFailure = state?.phase === "failed" ? state.message : null;
   const failure =
     error ??
@@ -485,7 +491,7 @@ export function ProviderAccount({
               ? m(CHATGPT_SIGN_OUT_HINT)
               : hasSavedAccounts && canSignIn
                 ? m(CHATGPT_ACCOUNT_HINT)
-                : signInKey?.footer
+                : (accountNote ?? signInKey?.footer)
       }
     >
       <View

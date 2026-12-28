@@ -356,7 +356,7 @@ const make = Effect.fn("NodePtyAdapter.make")(function* () {
           : input.env;
       const ptyProcess = yield* Effect.try({
         try: () => {
-          const nativeProcess = nodePty.spawn(input.shell, input.args ?? [], {
+          const nativeProcess = nodePty.spawn(input.shell, input.commandLine ?? input.args ?? [], {
             cwd: input.cwd,
             cols: input.cols,
             rows: input.rows,

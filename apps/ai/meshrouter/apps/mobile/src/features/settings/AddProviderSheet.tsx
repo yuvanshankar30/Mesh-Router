@@ -51,6 +51,7 @@ import { type ProviderSecretSetting } from "@t3tools/client-runtime/provider-sec
 import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { managedPolicyKeepsAccountFolder } from "@t3tools/contracts/managedPolicy";
 import { acpAgentChoices, acpAgentSearchKey } from "@t3tools/client-runtime/acp-agents";
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { useAtomValue } from "@effect/atom-react";
@@ -728,7 +729,12 @@ function ProviderDetails(props: {
       ? newProviderAccountNote(
           draft.driver,
           view.picked.every(
-            ({ config }) => config?.environment.capabilities.providerAccountFolders === true,
+            ({ config }) =>
+              config?.environment.capabilities.providerAccountFolders === true &&
+              !managedPolicyKeepsAccountFolder(
+                config.managedPolicy?.limits?.providers?.lockedInstanceFields?.[draft.driver],
+                draft.driver,
+              ),
           ),
           m,
         )

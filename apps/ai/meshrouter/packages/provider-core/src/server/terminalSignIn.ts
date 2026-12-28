@@ -56,6 +56,7 @@ export const runSignInTerminal = Effect.fnUntraced(function* (input: {
   readonly instanceId: ProviderInstanceId;
   readonly command: string;
   readonly args: ReadonlyArray<string>;
+  readonly commandLine?: string | undefined;
   readonly cwd: string;
   readonly env: NodeJS.ProcessEnv;
   readonly context: ProviderAuthFlow.ProviderAuthFlowContext;
@@ -69,6 +70,7 @@ export const runSignInTerminal = Effect.fnUntraced(function* (input: {
     .spawn({
       shell: input.command,
       args: [...input.args],
+      commandLine: input.commandLine,
       cwd: input.cwd,
       cols: 80,
       rows: 24,
@@ -142,6 +144,8 @@ export interface TerminalSignInMethod {
   readonly description?: string;
   /** The program's arguments. An effect where they depend on the installed version. */
   readonly args: ReadonlyArray<string> | Effect.Effect<ReadonlyArray<string>>;
+  /** It removes a sign-in, so its end is not reported as one. */
+  readonly signsOut?: boolean;
 }
 
 /**
@@ -160,24 +164,16 @@ export const makeTerminalSignIn = Effect.fn("makeTerminalSignIn")(function* (opt
   readonly logoutArgs?: ReadonlyArray<string>;
   /** Runs after a sign-in or sign-out, to drop cached servers and check the account again. */
   readonly onChanged: Effect.Effect<void>;
+  /** Whether the program says it holds no sign-in, for one that can exit 0 without saving any. */
+  readonly hasNoSignIn?: Effect.Effect<boolean>;
 }) {
   const pty = yield* Effect.serviceOption(PtyAdapter.PtyAdapter);
   if (Option.isNone(pty)) return undefined;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({ instanceId: options.instanceId, operation, detail, cause });
-  const resolve = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
-    const spawn = yield* resolveSpawnCommand(options.binaryPath, args, {
-      env: options.environment,
-    });
-    // A Windows .cmd shim runs only through the command processor.
-    return spawn.shell
-      ? {
-          command: (yield* HostProcess.Environment).ComSpec ?? "cmd.exe",
-          args: ["/d", "/c", spawn.command, ...spawn.args],
-        }
-      : spawn;
-  });
+  const resolve = (args: ReadonlyArray<string>) =>
+    resolveSpawnCommand(options.binaryPath, args, { env: options.environment });
   const methods: ReadonlyArray<ProviderAuthMethod> = options.methods.map((method) => ({
     id: method.id,
     name: method.name,
@@ -195,6 +191,7 @@ export const makeTerminalSignIn = Effect.fn("makeTerminalSignIn")(function* (opt
           cwd: options.cwd,
           env: options.environment,
           extendEnv: false,
+          shell: spawn.shell,
         }),
       )
       .pipe(
@@ -220,8 +217,15 @@ export const makeTerminalSignIn = Effect.fn("makeTerminalSignIn")(function* (opt
       yield* runSignInTerminal({
         pty: pty.value,
         instanceId: options.instanceId,
-        command: spawn.command,
-        args: spawn.args,
+        // A Windows .cmd shim runs only through the command processor, which reads the line as
+        // Node's `shell` option writes it. Passed as arguments, the pty would quote it again.
+        ...(spawn.shell
+          ? {
+              command: (yield* HostProcess.Environment).ComSpec ?? "cmd.exe",
+              args: [],
+              commandLine: `/d /s /c "${spawn.command}"`,
+            }
+          : { command: spawn.command, args: spawn.args }),
         cwd: options.cwd,
         env: options.environment,
         context,
@@ -230,6 +234,8 @@ export const makeTerminalSignIn = Effect.fn("makeTerminalSignIn")(function* (opt
         // A failed or cancelled login may still have changed the stored sign-in.
         Effect.ensuring(options.onChanged),
       );
+      if (method.signsOut || (options.hasNoSignIn && (yield* options.hasNoSignIn)))
+        return "signedOut" as const;
     }),
     logout,
   });

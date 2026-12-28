@@ -232,6 +232,31 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.scoped, Effect.provide(layerServerSettings())),
   );
 
+  it.effect("still adds another account where a managed policy owns the account folders", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const instanceId = ProviderInstanceId.make("claude_work");
+      const added = yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId,
+        instance: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+      });
+      // It gets no folder: writing one would be refused, and the account with it.
+      assert.isUndefined(
+        (added.providerInstances[instanceId]!.config as { homePath?: string } | undefined)
+          ?.homePath,
+      );
+    }).pipe(
+      Effect.provide(
+        layerServerSettings({
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { maxRuntimeMode: "auto-accept-edits" },
+        }),
+      ),
+    ),
+  );
+
   it.effect("removing a custom provider instance drops the preferences that name it", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
