@@ -18,6 +18,8 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -48,6 +50,7 @@ import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
+import * as ProviderContinuationService from "./ProviderContinuationService.ts";
 import {
   CanChangeJobTokenBudget,
   JOB_TOKEN_WARNING,
@@ -113,6 +116,8 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
   readonly steerPrompts?: Array<string>;
   readonly maxRunningHelpers?: number;
   readonly plainFolder?: boolean;
+  /** Delivers helpers' results to whoever asked for them, as the running server does. */
+  readonly wakes?: boolean;
   readonly beforeStatus?: (cwd: string) => Effect.Effect<void, GitCommandError>;
   readonly persisted?: {
     readonly cwd: string;
@@ -188,32 +193,40 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
             ),
           ),
         );
-  const context = yield* Layer.build(
-    Layer.mergeAll(
-      layerOrchestrator,
-      McpHttpServer.layerThreadToolkit,
-      McpHttpServer.layerProjectRegistration,
-    ).pipe(
-      Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-      Layer.provide(ProviderRegistryMock.layer([provider])),
-      Layer.provide(DocumentText.layer),
-      Layer.provideMerge(
-        McpToolkitSupport.makeMcpTestBaseLayer({
-          prefix: "t3-helper-places-",
-          name: "helper-places",
-          adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
-          settings: limits,
-          ...(limits.persisted === undefined
-            ? {}
-            : {
-                databaseLayer: SqlitePersistence.layerFromPath(limits.persisted.database).pipe(
-                  Layer.provide(NodeServices.layer),
-                ),
-              }),
-          environmentDescriptor: descriptorOf(environmentId, "Helper Places"),
-        }),
-      ),
+  const wakes = limits.wakes ? ProviderContinuationRequests.layer : undefined;
+  const layerServer = Layer.mergeAll(
+    layerOrchestrator,
+    McpHttpServer.layerThreadToolkit,
+    McpHttpServer.layerProjectRegistration,
+  ).pipe(
+    Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+    Layer.provide(ProviderRegistryMock.layer([provider])),
+    Layer.provide(DocumentText.layer),
+    Layer.provideMerge(
+      McpToolkitSupport.makeMcpTestBaseLayer({
+        prefix: "t3-helper-places-",
+        name: "helper-places",
+        adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
+        settings: limits,
+        ...(wakes === undefined ? {} : { continuationRequests: wakes }),
+        ...(limits.persisted === undefined
+          ? {}
+          : {
+              databaseLayer: SqlitePersistence.layerFromPath(limits.persisted.database).pipe(
+                Layer.provide(NodeServices.layer),
+              ),
+            }),
+        environmentDescriptor: descriptorOf(environmentId, "Helper Places"),
+      }),
     ),
+  );
+  const context = yield* Layer.build(
+    wakes === undefined
+      ? layerServer
+      : ProviderContinuationService.layer.pipe(
+          Layer.provide(Layer.mergeAll(IdAllocator.layer, EffectOutbox.layer, wakes)),
+          Layer.provideMerge(layerServer),
+        ),
   );
   return yield* Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -471,6 +484,18 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       lastPrompt: (threadId: ThreadId) =>
         turns.findLast(({ turn }) => turn.threadId === threadId)?.turn.message.text,
       ran,
+      /** Watches for the thread's next run, from now. Join it after what leads to it. */
+      created: (threadId: ThreadId) =>
+        eventSink.latestSequence().pipe(
+          Effect.flatMap((afterSequence) =>
+            orchestrator.streamDomainEventsFrom(afterSequence).pipe(
+              Stream.filter((event) => event.type === "run.created" && event.threadId === threadId),
+              Stream.take(1),
+              Stream.runDrain,
+              Effect.forkChild,
+            ),
+          ),
+        ),
       /** Lets a queued turn of the thread start. */
       started: (threadId: ThreadId) => until(providerRuns(threadId), worker.drain()),
       prepared: (threadId: ThreadId) =>
@@ -1256,6 +1281,41 @@ describe("helper limits", () => {
 
       // A person is never refused.
       yield* server.say(idle.threadId, "Please continue");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("carries a helper's helper result up one level at a time", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ wakes: true });
+      const child = yield* server.delegate(lead, "child");
+      const grandchild = yield* server.delegate(child.threadId, "grandchild");
+      const task = (threadId: ThreadId) =>
+        server.orchestrator
+          .getThreadProjection(threadId)
+          .pipe(Effect.map(({ subagents }) => subagents[0]!.status));
+      const runs = (threadId: ThreadId) =>
+        server.orchestrator
+          .getThreadProjection(threadId)
+          .pipe(Effect.map(({ runs }) => runs.length));
+
+      // The helper's own turn ends first. The lead is not told it is done.
+      yield* server.endTurn(child.threadId);
+      assert.strictEqual(yield* task(lead), "running");
+      assert.strictEqual(yield* task(child.threadId), "running");
+
+      // Its helper finishes: the result wakes the helper, not the lead.
+      const woken = yield* server.created(child.threadId);
+      yield* server.endTurn(grandchild.threadId);
+      yield* Fiber.join(woken);
+      yield* server.started(child.threadId);
+      assert.strictEqual(yield* task(child.threadId), "completed");
+      assert.strictEqual(yield* task(lead), "running");
+      assert.strictEqual(yield* runs(lead), 1);
+      assert.include(server.lastPrompt(child.threadId), grandchild.threadId);
+
+      // Only the helper's answer after that ends its task for the lead.
+      yield* server.endTurn(child.threadId);
+      assert.strictEqual(yield* task(lead), "completed");
     }).pipe(Effect.scoped),
   );
 
