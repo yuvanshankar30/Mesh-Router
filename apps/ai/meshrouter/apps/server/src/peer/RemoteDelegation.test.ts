@@ -1,3 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- expect.poll reads the launch list from disk
+import * as NodeFSP from "node:fs/promises";
+
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -70,6 +73,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
+import { OrchestratorHelperLimitError } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -1698,7 +1702,10 @@ it.effect("follows an open task again after the laptop restarts", () =>
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("a restart between the launch and its record still records the helper there", () =>
+it.effect.each([
+  { name: "records the helper there", budgetSpent: false },
+  { name: "stops the helper there once the job's budget is used up", budgetSpent: true },
+])("a restart between the launch and its record $name", ({ budgetSpent }) =>
   Effect.scoped(
     Effect.gen(function* () {
       const offers = yield* SubscriptionRef.make<
@@ -1709,6 +1716,7 @@ it.effect("a restart between the launch and its record still records the helper 
       const launches = yield* Ref.make<ReadonlyArray<string>>([]);
       const asked = yield* Deferred.make<void>();
       const followed = yield* Deferred.make<void>();
+      const stopped = yield* Deferred.make<ThreadId>();
       const helper = ThreadId.make("thread:box-helper");
       /** A box that starts the helper; `answers` is false when the laptop dies before hearing. */
       const boxStandIn = (answers: boolean) =>
@@ -1749,7 +1757,14 @@ it.effect("a restart between the launch and its record still records the helper 
               ),
             );
           },
-          interruptThread: () => Effect.never,
+          interruptThread: (
+            _scope: unknown,
+            _environmentId: unknown,
+            input: { readonly threadId: ThreadId },
+          ) =>
+            Deferred.succeed(stopped, input.threadId).pipe(
+              Effect.as({ threadId: input.threadId, runId: null, status: "interrupt_requested" }),
+            ),
           waitForThread: () =>
             Deferred.succeed(followed, undefined).pipe(Effect.andThen(Effect.never)),
           readThread: () =>
@@ -1801,6 +1816,35 @@ it.effect("a restart between the launch and its record still records the helper 
         forwarding: boxStandIn(true),
         home,
       });
+      if (budgetSpent) {
+        Object.assign(after.orchestrator.helperPlaces, {
+          hold: () =>
+            Effect.fail(
+              new OrchestratorHelperLimitError({
+                limit: "tokens",
+                max: 100,
+                current: 100,
+                requested: 1,
+              }),
+            ),
+        });
+        yield* after.remote.start();
+        // Nothing here would follow the helper, so it does not go on spending there.
+        expect(yield* Deferred.await(stopped)).toBe(helper);
+        const { subagents } = yield* after.orchestrator.getThreadProjection(parentThreadId);
+        expect(subagents).toEqual([]);
+        // Taken off the list just after that computer answered.
+        yield* Effect.promise(() =>
+          expect
+            .poll(async () =>
+              (await NodeFSP.readdir(home, { recursive: true })).filter((name) =>
+                /remote-launches.*\.json$/.test(name),
+              ),
+            )
+            .toEqual([]),
+        );
+        return;
+      }
       yield* after.remote.start();
       yield* Deferred.await(followed);
 

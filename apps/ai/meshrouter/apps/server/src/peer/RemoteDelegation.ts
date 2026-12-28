@@ -58,7 +58,7 @@ import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import { chooseLinkedAccount } from "../mcp/taskAccountChoice.ts";
 import { followUpOwnerRun } from "../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { HelperPlaceHeld } from "../orchestration-v2/HelperPlaces.ts";
+import { HelperPlaceHeld, OrchestratorHelperLimitError } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -203,6 +203,8 @@ const isFinal = (error: OrchestratorMcpFailure) =>
   error.code === "run_not_found";
 
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
+const isHelperLimitError = Schema.is(OrchestratorHelperLimitError);
+const isSpentBudget = (error: unknown) => isHelperLimitError(error) && error.limit === "tokens";
 
 // Shorter than the effect's own limit, so a silent computer is named rather than timing it out.
 const LINKED_JOB_STOP_TIMEOUT = Duration.seconds(15);
@@ -344,12 +346,11 @@ const make = Effect.gen(function* () {
   });
 
   /** Holds a place, until the scope closes, for a helper that starts in a linked environment. */
+  const holdRawPlace = (id: string, threadId: ThreadId) =>
+    Effect.acquireRelease(threads.helperPlaces.hold(id, threadId), (release) => release);
   const holdPlace = (id: string, threadId: ThreadId) =>
-    Effect.acquireRelease(
-      threads.helperPlaces
-        .hold(id, threadId)
-        .pipe(Effect.mapError((error) => helperLimitFailure(error) ?? placesUnavailable)),
-      (release) => release,
+    holdRawPlace(id, threadId).pipe(
+      Effect.mapError((error) => helperLimitFailure(error) ?? placesUnavailable),
     );
 
   const launchIntents = yield* makeLaunchIntents;
@@ -1776,12 +1777,18 @@ const make = Effect.gen(function* () {
     const isGone = (error: unknown) => isOrchestratorMcpFailure(error) && isFinal(error);
     return Effect.gen(function* () {
       if (yield* threads.hasReceipt(commandId)) return yield* launchIntents.remove(commandId);
-      yield* holdPlace(commandId, parentThreadId).pipe(Effect.asVoid);
+      // Places free up again, so a full job is asked again. A used-up token budget stays used up.
+      const budgetSpent = yield* holdRawPlace(commandId, parentThreadId).pipe(
+        Effect.as(false),
+        Effect.catchIf(isSpentBudget, () => Effect.succeed(true)),
+      );
+      // That computer may already run the helper, and only asking again tells which thread it is.
       const launched = yield* launchThere(scope, intent);
       const remoteChild = yield* remoteChildOf(intent, launched);
       const stop = stopThere(followScope(scope.thread, remoteChild), remoteChild, "stop").pipe(
         Effect.andThen(launchIntents.remove(commandId)),
       );
+      if (budgetSpent) return yield* stop;
       const { runs } = yield* threads.getThreadRecords(parentThreadId, ["runs"], {
         runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
         includeLatestExecutedRun: true,
