@@ -1,8 +1,8 @@
-# Apple Watch test (12 minutes)
+# Apple Watch test (16 minutes)
 
 Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only when you see the result.
 
-## Before you start (not part of the 12 minutes)
+## Before you start (not part of the 16 minutes)
 
 - [ ] **Set your gate address.** Set `MESHROUTER_GATE_URL` to your address before building the iPhone app.
       The watch app gets the same address. Do not write your address into the code.
@@ -42,6 +42,20 @@ Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only
 - [ ] Leave the iPhone at home or switched off, watch on Wi-Fi. **Expect:** the watch still lists chats and sends.
 - [ ] Put both computers to sleep. **Expect:** **No computer is on.** and **New chat** is greyed out. Wake them.
 
+## Wrist down (1 min)
+
+- [ ] Tap **Speak**, talk, lower your wrist for five seconds, raise it and finish. **Expect:** your words from before and after are there, or a clear message says what went wrong.
+- [ ] Send a prompt and lower your wrist at once. Raise it after ten seconds. **Expect:** you are still signed in, and the message was sent once, or the app offers to send it again.
+
+## When the iPhone can't help (3 min)
+
+Tap **Sign out** on the watch first. Tap **Sign in with iPhone** for each line. The watch must never wait forever: it gives up after about 20 seconds.
+
+- [ ] Sign out on the iPhone. **Expect:** **Sign in to MeshRouter on your iPhone first.**
+- [ ] Connect the iPhone again, then switch it off. **Expect:** **Open MeshRouter on your iPhone, then try again.**
+- [ ] Switch the iPhone on and don't unlock it. **Expect:** the watch signs in, or shows one of those two messages.
+- [ ] Unlock the iPhone, lock it again and put it in your pocket. **Expect:** the watch signs in with the iPhone still locked.
+
 ## Close, reopen, sign out (2 min)
 
 - [ ] Close the watch app and open it again. **Expect:** chats show at once, no sign-in.
@@ -49,6 +63,12 @@ Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only
 - [ ] Tap **Sign in with iPhone** (iPhone app open). **Expect:** signed in.
 - [ ] Sign out on the **iPhone**. Within a minute, with the watch app open, **expect:** the watch is signed out too.
 - [ ] Leave the watch app open, connect the iPhone again with a code. **Expect:** the watch signs in by itself within a minute.
+
+## After the test
+
+- Open one GitHub issue for each line that failed: what you did, what you saw, the exact message, and the watchOS, iOS and Apple Watch versions.
+- The repo is public. Leave out real chats, recordings, email addresses, sign-in codes and device logs, and check screenshots for them too.
+- Delete the test chats.
 
 Based on [the watch screens](../../apps/ai/meshrouter/apps/watch/Sources/HomeView.swift),
 [the prompt screen](../../apps/ai/meshrouter/apps/watch/Sources/PromptView.swift),
