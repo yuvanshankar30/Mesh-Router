@@ -54,6 +54,7 @@ import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { apiAccountHomePath, normalizeApiAccounts } from "./apiProviders/apiAccountSettings.ts";
 import * as ServerConfig from "./config.ts";
+import { withProviderAccountFolder } from "./provider/providerAccountFolders.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
@@ -2039,7 +2040,25 @@ const make = Effect.gen(function* () {
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
           const patched = applyServerSettingsPatch(current, patch);
-          return applyProviderInstanceMutation(patched, mutation);
+          const withFolder = yield* withProviderAccountFolder({
+            settings: patched,
+            mutation,
+            stateDir,
+          }).pipe(
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, pathService),
+            Effect.mapError(
+              (cause) =>
+                new ServerSettingsError({
+                  settingsPath,
+                  operation: "normalize",
+                  providerInstanceId: mutation.instanceId,
+                  detail: "Could not make a folder for the new account.",
+                  cause,
+                }),
+            ),
+          );
+          return applyProviderInstanceMutation(patched, withFolder);
         }),
       ),
     updateProjectMcpServer: (projectId, name, server) =>

@@ -759,6 +759,39 @@ export const layer = Layer.effect(
         return instance.snapshot.getSnapshot.pipe(Effect.map((provider) => ({ provider, source })));
       });
 
+    // Which stored login each instance signs in through, so that clients don't offer to replace
+    // one that another instance also uses.
+    const credentialBindingsRef = MutableRef.make<ReadonlyMap<ProviderInstanceId, string>>(
+      new Map(),
+    );
+    const noteCredentialBindings = (instances: ReadonlyArray<ProviderInstance>) =>
+      MutableRef.set(
+        credentialBindingsRef,
+        new Map(
+          instances.flatMap((instance) => {
+            const binding = instance.auth?.credentialBinding;
+            return binding === undefined
+              ? []
+              : [[instance.instanceId, `${binding.owner}\0${binding.key}`] as const];
+          }),
+        ),
+      );
+    const stampSharedSignIns = (
+      providers: ReadonlyArray<ServerProvider>,
+    ): ReadonlyArray<ServerProvider> => {
+      const bindings = MutableRef.get(credentialBindingsRef);
+      const uses = new Map<string, number>();
+      for (const binding of bindings.values()) uses.set(binding, (uses.get(binding) ?? 0) + 1);
+      return providers.map((provider) => {
+        if (provider.setup === undefined) return provider;
+        const binding = bindings.get(provider.instanceId);
+        const shared = binding !== undefined && (uses.get(binding) ?? 0) > 1;
+        if (shared === (provider.setup.sharedSignIn === true)) return provider;
+        const { sharedSignIn: _sharedSignIn, ...setup } = provider.setup;
+        return { ...provider, setup: shared ? { ...setup, sharedSignIn: true } : setup };
+      });
+    };
+
     const upsertProviders = Effect.fn("upsertProviders")(function* (
       nextProviders: ReadonlyArray<ServerProvider>,
       options?: {
@@ -801,9 +834,11 @@ export const layer = Layer.effect(
             );
           }
 
-          const providers = orderProviderSnapshots(
-            [...mergedProviders.values()].map((provider) =>
-              classifyCompatibility(provider, manifest),
+          const providers = stampSharedSignIns(
+            orderProviderSnapshots(
+              [...mergedProviders.values()].map((provider) =>
+                classifyCompatibility(provider, manifest),
+              ),
             ),
           );
           const changed = haveProvidersChanged(previousProviders, providers);
@@ -1204,6 +1239,7 @@ export const layer = Layer.effect(
     const syncLiveSources = syncSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const instances = yield* instanceRegistry.listInstances;
+        noteCredentialBindings(instances);
         const unavailableProviders = yield* instanceRegistry.listUnavailable;
         const nextByInstance = new Map<ProviderInstanceId, ProviderInstance>(
           instances.map((instance) => [instance.instanceId, instance] as const),
@@ -1331,9 +1367,11 @@ export const layer = Layer.effect(
         const [previousProviders, providers] = yield* Ref.modify(
           providersRef,
           (previousProviders) => {
-            const providers = orderProviderSnapshots(
-              previousProviders.filter((provider) =>
-                knownInstanceIds.has(snapshotInstanceKey(provider)),
+            const providers = stampSharedSignIns(
+              orderProviderSnapshots(
+                previousProviders.filter((provider) =>
+                  knownInstanceIds.has(snapshotInstanceKey(provider)),
+                ),
               ),
             );
             return [[previousProviders, providers] as const, providers];

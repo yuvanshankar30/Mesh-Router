@@ -9,6 +9,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as PlatformError from "effect/PlatformError";
 
+import { isProviderAccountFolder } from "@t3tools/provider-core/server/accountFolder";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
@@ -98,7 +99,13 @@ export function codexHomeLaunchArgs(path: Path.Path, layout: CodexHomeLayout, la
   if (layout.mode !== "authOverlay" || homePath === undefined) return launchArgs;
   const source = path.join(homePath, ".tmp", "bundled-marketplaces", BUNDLED_MARKETPLACE);
   const setting = `marketplaces.${BUNDLED_MARKETPLACE}.source=${JSON.stringify(source)}`;
-  const override = `-c ${quoteCliArg(setting)}`;
+  // An added account keeps its sign-in in its own folder; a keyring would be shared with the first.
+  const override = [
+    `-c ${quoteCliArg(setting)}`,
+    ...(isProviderAccountFolder(homePath)
+      ? [`-c ${quoteCliArg('cli_auth_credentials_store="file"')}`]
+      : []),
+  ].join(" ");
   // User launch args come last so an explicit source still wins.
   return launchArgs.length > 0 ? `${override} ${launchArgs}` : override;
 }

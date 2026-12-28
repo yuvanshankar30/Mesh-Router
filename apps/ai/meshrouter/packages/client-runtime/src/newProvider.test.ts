@@ -20,7 +20,10 @@ import {
   chooseNewProvider,
   newProviderOptions,
   hasNewProviderInput,
+  newProviderAccountKind,
+  newProviderAccountNote,
   newProviderAwaitsSignIn,
+  newProviderSignsInAfterAdding,
   newProviderSecret,
   newProviderSignIn,
   newProviderVariable,
@@ -273,5 +276,72 @@ describe("new provider", () => {
       view({ ...form, choice: refused }, environment("mac", saved), environment("mini", saved))
         .targets.complete,
     ).toBe(false);
+  });
+});
+
+describe("accounts of an added provider", () => {
+  const driver = (id: string) => ProviderDriverKind.make(id);
+
+  it("tells the ones that can have two sign-ins from the ones that can't", () => {
+    for (const id of ["codex", "claudeAgent", "cursor", "antigravity", "opencode", "pi"]) {
+      expect(newProviderAccountKind(driver(id))).toBe("separate");
+    }
+    for (const id of ["githubCopilot", "kiro", "muse", "fx", "acpRegistry"]) {
+      expect(newProviderAccountKind(driver(id))).toBe("single");
+    }
+  });
+
+  it("promises a folder of its own only where the server makes one", () => {
+    for (const id of ["codex", "claudeAgent", "opencode", "pi"]) {
+      expect(newProviderAccountNote(driver(id), true)).toMatch(/^Gets its own sign-in/);
+      expect(newProviderAccountNote(driver(id), false)).toBeNull();
+    }
+    expect(newProviderAccountNote(driver("cursor"), false)).toBe("Gets its own sign-in.");
+    expect(newProviderAccountNote(driver("kiro"), true)).toContain(
+      "keeps one sign-in per computer",
+    );
+    expect(newProviderAccountNote(driver("acpRegistry"), true)).toBe("One account per agent.");
+  });
+
+  it("goes on to sign in after adding, but not where that would replace a sign-in", () => {
+    const signsIn = (id: string, serverMakesAccountFolders: boolean, apiProvider = false) =>
+      newProviderSignsInAfterAdding({
+        driver: driver(id),
+        apiProvider,
+        serverMakesAccountFolders,
+      });
+    expect(signsIn("claudeAgent", true)).toBe(true);
+    expect(signsIn("opencode", true)).toBe(true);
+    expect(signsIn("claudeAgent", false)).toBe(false);
+    expect(signsIn("codex", false)).toBe(true);
+    expect(signsIn("acpRegistry", false)).toBe(true);
+    expect(signsIn("codex", true, true)).toBe(false);
+  });
+
+  it("offers no sign-in that would replace a shared one", () => {
+    const signIn = (status: ServerProvider["auth"]["status"]) =>
+      newProviderSignIn(
+        {
+          providers: [
+            {
+              instanceId: ProviderInstanceId.make("kiro_work"),
+              driver: driver("kiro"),
+              installed: true,
+              auth: { status },
+              setup: { canAuthenticate: true, canInstall: false, sharedSignIn: true },
+            } as ServerProvider,
+          ],
+        },
+        { instanceId: ProviderInstanceId.make("kiro_work"), instance: { driver: driver("kiro") } },
+      );
+    expect(signIn("authenticated")).toEqual({
+      account: null,
+      status: {
+        tone: "muted",
+        title: "Shared sign-in",
+        detail: "Uses the same sign-in as another provider on this computer.",
+      },
+    });
+    expect(signIn("unauthenticated").account?.instanceId).toBe("kiro_work");
   });
 });

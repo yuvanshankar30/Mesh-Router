@@ -269,6 +269,7 @@ export const make = Effect.gen(function* () {
       threadRestartContinuation: true,
       projectSettingsOverrides: true,
       projectProviderInstanceOverrides: true,
+      providerAccountFolders: true,
       threadSnooze: true,
       sessionTypes: true,
       threadForceStop: true,
