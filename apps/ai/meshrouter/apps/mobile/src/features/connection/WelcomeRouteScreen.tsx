@@ -27,6 +27,7 @@ import {
   readKnownComputers,
 } from "../../gate/session";
 import { accountSheetPresentedAtom } from "../layout/account-presentation";
+import { createCodeScan } from "./codeScan";
 
 // Backgrounds match the native splash and the edges of the welcome artwork.
 const palettes = {
@@ -83,6 +84,7 @@ function WelcomeButton(props: {
 
 type Progress =
   | { readonly step: "start"; readonly problem?: ConnectProblem }
+  | { readonly step: "scanning" }
   | { readonly step: "connecting" }
   | { readonly step: "waiting"; readonly number: string };
 
@@ -97,7 +99,7 @@ export function WelcomeRouteScreen() {
   const isSignedIn = useAtomValue(gateSessionAtom, (session) => session.state === "signed-in");
   const [progress, setProgress] = useState<Progress>({ step: "start" });
   const attempt = useRef<AbortController | null>(null);
-  const scanner = useRef<{ remove: () => void } | null>(null);
+  const [codeScan] = useState(createCodeScan);
   const waitingText = (number: string) =>
     gt`Your website should show ${{ number }}. Choose Connect there.`;
 
@@ -128,31 +130,18 @@ export function WelcomeRouteScreen() {
       });
   }
 
-  /** False when this phone or the person does not let the scanner open. */
-  async function openScanner(): Promise<boolean> {
-    // Without a scanner `launchScanner` does nothing at all.
-    if (!CameraView.isModernBarcodeScannerAvailable) return false;
-    // The scanner throws on a phone that was never asked for the camera.
-    const permission = await Camera.requestCameraPermissionsAsync();
-    if (!permission.granted) return false;
-    scanner.current?.remove();
-    const subscription = CameraView.onModernBarcodeScanned(({ data }) => {
-      subscription.remove();
-      void CameraView.dismissScanner().catch(() => {});
-      connect(data);
+  // The app's own camera, not Apple's scanner sheet: `launchScanner` drops the error when the
+  // camera fails to start, which leaves a sheet with no picture and nothing said.
+  function scanCode() {
+    void codeScan.open(Camera.requestCameraPermissionsAsync).then((problem) => {
+      if (problem) return fail(problem);
+      // Paste code may have started connecting while iOS was asking.
+      setProgress((now) => (now.step === "start" ? { step: "scanning" } : now));
     });
-    scanner.current = subscription;
-    await CameraView.launchScanner({ barcodeTypes: ["qr"] });
-    return true;
   }
 
-  function scanCode() {
-    openScanner().then(
-      (opened) => {
-        if (!opened) fail("noCamera");
-      },
-      () => fail("noCamera"),
-    );
+  function readCode({ data }: { readonly data: string }) {
+    if (codeScan.first()) connect(data);
   }
 
   function pasteCode() {
@@ -164,14 +153,8 @@ export function WelcomeRouteScreen() {
     setProgress({ step: "start" });
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the screen stops the scanner listener and the questions to the gate.
-  useEffect(
-    () => () => {
-      scanner.current?.remove();
-      attempt.current?.abort();
-    },
-    [],
-  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the screen stops the questions to the gate.
+  useEffect(() => () => attempt.current?.abort(), []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React mounts Welcome before iOS presents it; hiding the launch splash before then shows what is under it.
   useEffect(
@@ -236,7 +219,7 @@ export function WelcomeRouteScreen() {
               <Text className="text-center" style={{ fontSize: 17, color: colors.foreground }}>
                 {gt`This copy has no web app address.`}
               </Text>
-            ) : progress.step === "start" ? (
+            ) : progress.step === "start" || progress.step === "scanning" ? (
               <>
                 <WelcomeButton
                   primary
@@ -251,7 +234,7 @@ export function WelcomeRouteScreen() {
                   colors={colors}
                   onPress={pasteCode}
                 />
-                {progress.problem ? (
+                {progress.step === "start" && progress.problem ? (
                   <Text
                     className="mt-4 text-center"
                     style={{ fontSize: 15, color: colors.foreground }}
@@ -280,6 +263,41 @@ export function WelcomeRouteScreen() {
           </View>
         </WelcomeIntro>
       </ScreenScrollView>
+      {/* Over the page, so the welcome animation does not play again on the way back. */}
+      {progress.step === "scanning" && focused ? (
+        <View
+          accessibilityViewIsModal
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: colors.background,
+              paddingTop: insets.top,
+              paddingBottom: Math.max(insets.bottom, 20),
+            },
+          ]}
+        >
+          <View className="flex-1 overflow-hidden bg-black">
+            <CameraView
+              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+              onBarcodeScanned={readCode}
+              onMountError={() => fail("noCamera")}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+          <View className="items-center px-6 pt-3">
+            <Text className="text-center" style={{ fontSize: 15, color: colors.muted }}>
+              {gt`On your website, open Devices and choose Connect a device.`}
+            </Text>
+            <WelcomeButton
+              label={gt`Paste code`}
+              icon="doc.on.doc"
+              colors={colors}
+              onPress={pasteCode}
+            />
+            <WelcomeButton label={gt`Cancel`} colors={colors} onPress={cancel} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
