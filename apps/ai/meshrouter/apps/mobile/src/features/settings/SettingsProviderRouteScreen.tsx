@@ -440,6 +440,7 @@ function ProviderDetail(props: {
             environment={environment}
             instanceId={instanceId}
             instance={instance}
+            provider={provider}
             disabled={disabled}
             save={save}
           />

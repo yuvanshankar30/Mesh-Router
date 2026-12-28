@@ -27040,9 +27040,6 @@
   "5361d09fdf72c0cd": "cet ordinateur",
   "94b617cace084a2a": "Ajouter à",
   "14fbfdfe3942490e": "Exécuter avec",
-  "596e5c600e51ba61": "Pour utiliser les deux, ajoutez ce fournisseur deux fois.",
-  "44f99acd6f555bca": "Claude Code ne peut pas utiliser ce fournisseur.",
-  "7f66b78bfb51c314": "Codex ne peut pas utiliser ce fournisseur.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -27260,5 +27257,13 @@
       "program"
     ],
     ", qui n’est pas installé."
-  ]
+  ],
+  "87d2ccc19e37254a": [["program"], " ne peut pas utiliser ce fournisseur."],
+  "e96af48095f996ea": ["Mettez à jour MeshRouter sur ", ["computer"], " pour exécuter ce compte avec Pi."],
+  "1e7407469e97fa46": "Pi n’a pas de mode Plan et exécute les commandes sans bac à sable.",
+  "e7c5095532619ab5": "Suggéré",
+  "4763a5ccbc74e89d": ["Pi n’est pas installé sur ", ["computer"], ". Exécutez ceci dans un terminal sur cette machine :"],
+  "e73bc18388327c0e": ["Les discussions de ce compte continuent dans ", ["program"], ". Chacune reçoit un résumé de la conversation jusqu’ici. Une réponse en cours peut s’interrompre."],
+  "b0a6c1486dce5ef7": "via Pi",
+  "8ff5b4549434296e": "Pour en utiliser plusieurs, ajoutez à nouveau ce fournisseur."
 }

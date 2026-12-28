@@ -176,9 +176,10 @@ type SharesProviderLogo = (
   candidate: ProviderInstanceBadgeEntry,
 ) => boolean;
 
+// Every account that runs on Pi draws Pi's logo, whichever provider it pays.
 const sharesProviderLogo: SharesProviderLogo = (entry, candidate) =>
   candidate.driverKind === entry.driverKind &&
-  candidate.apiProviderId === entry.apiProviderId &&
+  (entry.driverKind === "pi" || candidate.apiProviderId === entry.apiProviderId) &&
   (entry.driverKind !== "acpRegistry" || candidate.acpRegistryAgentId === entry.acpRegistryAgentId);
 
 function isBadgeSibling(
@@ -199,6 +200,8 @@ export function shouldShowInstanceBadge(
   shareLogo?: SharesProviderLogo,
 ): boolean {
   if (normalizeProviderAccentColor(entry.accentColor)) return true;
+  // Pi's logo does not say whose account this is, so the initials always do.
+  if (entry.driverKind === "pi" && entry.apiProviderId !== undefined) return true;
   let sharedProviderCount = 0;
   for (const candidate of entries) {
     if (isBadgeSibling(entry, candidate, shareLogo) && ++sharedProviderCount > 1) return true;

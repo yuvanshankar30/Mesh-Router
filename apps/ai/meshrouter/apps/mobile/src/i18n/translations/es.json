@@ -27188,9 +27188,6 @@
   "5361d09fdf72c0cd": "este ordenador",
   "94b617cace084a2a": "Añadir a",
   "14fbfdfe3942490e": "Ejecutar con",
-  "596e5c600e51ba61": "Para usar ambos, añade este proveedor dos veces.",
-  "44f99acd6f555bca": "Claude Code no puede usar este proveedor.",
-  "7f66b78bfb51c314": "Codex no puede usar este proveedor.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -27408,5 +27405,13 @@
       "program"
     ],
     ", que no está instalado."
-  ]
+  ],
+  "87d2ccc19e37254a": [["program"], " no puede usar este proveedor."],
+  "e96af48095f996ea": ["Actualiza MeshRouter en ", ["computer"], " para usar esta cuenta con Pi."],
+  "1e7407469e97fa46": "Pi no tiene modo Plan y ejecuta los comandos sin sandbox.",
+  "e7c5095532619ab5": "Sugerido",
+  "4763a5ccbc74e89d": ["Pi no está instalado en ", ["computer"], ". Ejecuta esto allí en un terminal:"],
+  "e73bc18388327c0e": ["Los chats de esta cuenta continúan en ", ["program"], ". Cada uno recibe un resumen de la conversación hasta ahora. Una respuesta en curso puede detenerse."],
+  "b0a6c1486dce5ef7": "mediante Pi",
+  "8ff5b4549434296e": "Para usar más de uno, vuelve a añadir este proveedor."
 }

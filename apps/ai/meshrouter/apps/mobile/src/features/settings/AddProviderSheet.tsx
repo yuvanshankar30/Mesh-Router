@@ -40,6 +40,7 @@ import {
 import {
   apiAccountProblems,
   apiAccountsAllowed,
+  apiAccountsRunOnPi,
   newApiAccountId,
   newApiAccountInstance,
   suggestedApiAccountName,
@@ -202,7 +203,7 @@ export function AddProviderSheet(props: {
     const [first] = apiEnvironments;
     if (first === undefined) return;
     checker.reset();
-    setApi(newApiAccountForm(providerId, first.environmentId));
+    setApi(newApiAccountForm(providerId, first.environmentId, apiAccountsRunOnPi(first.config)));
   };
   const apiEnvironment = apiEnvironments.find(
     ({ environmentId }) => environmentId === api?.environmentId,

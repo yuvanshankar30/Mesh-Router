@@ -26,7 +26,10 @@ type ProviderIconProps = {
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
   readonly size?: number;
-  /** Set for an API account: draws its provider's logo, or initials, instead of the program's. */
+  /**
+   * Set for an API account: draws its provider's logo, or initials, instead of the program's,
+   * except on Pi, which draws its own.
+   */
   readonly apiProviderId?: string | null | undefined;
   /** The account's name; its initials stand in for an API provider without a logo. */
   readonly displayName?: string | undefined;
@@ -88,8 +91,9 @@ export function ProviderIcon(props: ProviderIconProps) {
   const size = props.size ?? 16;
   const mono = isDarkMode ? "#e5e5e5" : "#171717";
 
-  const apiLogo = apiProviderLogo(props.apiProviderId);
-  if (props.apiProviderId && apiLogo === undefined) {
+  const onPi = props.provider === "pi";
+  const apiLogo = onPi ? undefined : apiProviderLogo(props.apiProviderId);
+  if (props.apiProviderId && !onPi && apiLogo === undefined) {
     return (
       <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
         <Text

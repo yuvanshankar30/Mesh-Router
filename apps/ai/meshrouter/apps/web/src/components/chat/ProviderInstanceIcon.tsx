@@ -95,7 +95,10 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   accentColor?: string | undefined;
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
-  /** An API account draws its provider's logo, or initials, instead of the program's. */
+  /**
+   * An API account draws its provider's logo, or initials, instead of the program's, except on Pi:
+   * there it draws Pi's, and the initials tab says whose account it is.
+   */
   apiProviderId?: string | undefined;
   showBadge?: boolean;
   badgeText?: string | undefined;
@@ -114,9 +117,10 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
 }) {
   const isApiAccount = props.apiProviderId !== undefined;
   const Icon = isApiAccount ? null : (PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null);
-  const packageIcon = isApiAccount
-    ? apiProviderLogo(props.apiProviderId)
-    : providerClients.get(props.driverKind)?.icon;
+  const packageIcon =
+    isApiAccount && props.driverKind !== "pi"
+      ? apiProviderLogo(props.apiProviderId)
+      : providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const accentStyle = accentColor

@@ -27039,9 +27039,6 @@
   "5361d09fdf72c0cd": "diesem Computer",
   "94b617cace084a2a": "Hinzufügen zu",
   "14fbfdfe3942490e": "Ausführen mit",
-  "596e5c600e51ba61": "Um beide zu nutzen, füge diesen Anbieter zweimal hinzu.",
-  "44f99acd6f555bca": "Claude Code kann diesen Anbieter nicht verwenden.",
-  "7f66b78bfb51c314": "Codex kann diesen Anbieter nicht verwenden.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -27257,5 +27254,13 @@
       "program"
     ],
     ", das nicht installiert ist."
-  ]
+  ],
+  "87d2ccc19e37254a": [["program"], " kann diesen Anbieter nicht nutzen."],
+  "e96af48095f996ea": ["Aktualisiere MeshRouter auf ", ["computer"], ", um dieses Konto mit Pi auszuführen."],
+  "1e7407469e97fa46": "Pi hat keinen Planmodus und führt Befehle ohne Sandbox aus.",
+  "e7c5095532619ab5": "Empfohlen",
+  "4763a5ccbc74e89d": ["Pi ist auf ", ["computer"], " nicht installiert. Führe dort in einem Terminal Folgendes aus:"],
+  "e73bc18388327c0e": ["Chats auf diesem Konto laufen in ", ["program"], " weiter. Jeder erhält eine Zusammenfassung des bisherigen Gesprächs. Eine gerade laufende Antwort kann abbrechen."],
+  "b0a6c1486dce5ef7": "über Pi",
+  "8ff5b4549434296e": "Um mehr als eines zu nutzen, füge diesen Anbieter erneut hinzu."
 }

@@ -4,6 +4,7 @@ import { acpRegistryAgentConfig } from "@t3tools/client-runtime/acp-agents";
 import {
   type ApiAccountDraft,
   apiAccountsAllowed,
+  apiAccountsRunOnPi,
   newApiAccountDraft,
 } from "@t3tools/client-runtime/api-accounts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -360,6 +361,10 @@ export function AddProviderInstanceDialog({
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.providerAccountFolders === true,
   );
+  const apiAccountsOnPi = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    apiAccountsRunOnPi,
+  );
 
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<Choice>(() => ({
@@ -595,7 +600,7 @@ export function AddProviderInstanceDialog({
 
   const apiChoice = choice.kind === "api" ? choice : null;
   const apiDraft = apiChoice
-    ? (apiDrafts[apiChoice.providerId] ?? newApiAccountDraft(apiChoice.providerId))
+    ? (apiDrafts[apiChoice.providerId] ?? newApiAccountDraft(apiChoice.providerId, apiAccountsOnPi))
     : null;
   const choiceName = apiChoice
     ? (getApiProvider(apiChoice.providerId)?.name ?? apiChoice.providerId)
@@ -692,7 +697,7 @@ export function AddProviderInstanceDialog({
                     ...existing,
                     [apiChoice.providerId]: {
                       ...(existing[apiChoice.providerId] ??
-                        newApiAccountDraft(apiChoice.providerId)),
+                        newApiAccountDraft(apiChoice.providerId, apiAccountsOnPi)),
                       ...patch,
                     },
                   }))
