@@ -70,7 +70,7 @@ export const runSignInTerminal = Effect.fnUntraced(function* (input: {
     .spawn({
       shell: input.command,
       args: [...input.args],
-      commandLine: input.commandLine,
+      ...(input.commandLine === undefined ? {} : { commandLine: input.commandLine }),
       cwd: input.cwd,
       cols: 80,
       rows: 24,
