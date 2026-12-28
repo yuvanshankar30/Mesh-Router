@@ -1867,7 +1867,11 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const waiting = yield* service
-          .delegateTask(scope, { task: "Review the change.", mode: "wait" })
+          .delegateTask(scope, {
+            task: "Review the change.",
+            workspaceAccess: "read",
+            mode: "wait",
+          })
           .pipe(Effect.forkChild);
         yield* Deferred.await(subscribed);
         if (wake === "Node fetch's 300 s idle timeout") {
@@ -1989,7 +1993,12 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const budget = scenario.timeoutMs === undefined ? {} : { timeoutMs: scenario.timeoutMs };
         const waiting = yield* service
-          .delegateTask(scope, { task: "Review the change.", mode: "wait", ...budget })
+          .delegateTask(scope, {
+            task: "Review the change.",
+            workspaceAccess: "read",
+            mode: "wait",
+            ...budget,
+          })
           .pipe(
             Effect.tap(() => Deferred.succeed(returned, undefined)),
             Effect.forkChild,
@@ -2676,6 +2685,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           const delegation = service.delegateTask(scope, {
             task: "Review the change.",
+            workspaceAccess: "read",
             target: { providerInstanceId: museInstanceId, model },
             mode: "async",
             clientRequestId: availability,
@@ -3238,19 +3248,31 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             ],
           );
           const target = { providerInstanceId: alternate, model };
-          const delegated = yield* service.delegateTask(caller, { task: "Review", target });
+          const delegated = yield* service.delegateTask(caller, {
+            task: "Review",
+            workspaceAccess: "read",
+            target,
+          });
           assert.equal(
             delegated.accountReason,
             "OpenCode 2 was named for this task. It has usage left.",
           );
           // The caller's own account is full. Until the person allows switching, nothing starts.
-          const refused = yield* service.delegateTask(caller, { task: "Fix" }).pipe(Effect.flip);
+          const refused = yield* service
+            .delegateTask(caller, { task: "Fix", workspaceAccess: "read" })
+            .pipe(Effect.flip);
           assert.include(refused.message, '"Use OpenCode 2"');
           // The chat gets one notice for a task, however often the agent asks for it, and another
           // for another task.
-          yield* service.delegateTask(caller, { task: "Fix" }).pipe(Effect.flip);
           yield* service
-            .delegateTask(caller, { task: "Test", clientRequestId: "request-test" })
+            .delegateTask(caller, { task: "Fix", workspaceAccess: "read" })
+            .pipe(Effect.flip);
+          yield* service
+            .delegateTask(caller, {
+              task: "Test",
+              workspaceAccess: "read",
+              clientRequestId: "request-test",
+            })
             .pipe(Effect.flip);
           const notices = orchestrator
             .getThreadProjection(parentThreadId)
@@ -3274,7 +3296,10 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           for (const offer of offers) assert.notInclude(offer.message, "OpenCode");
           const settings = yield* ServerSettings.ServerSettingsService;
           yield* settings.updateSettings({ switchTaskAccounts: true });
-          const moved = yield* service.delegateTask(caller, { task: "Fix" });
+          const moved = yield* service.delegateTask(caller, {
+            task: "Fix",
+            workspaceAccess: "read",
+          });
           assert.equal(moved.providerInstanceId, alternate);
           // The task started, so its choice is closed; the other one is still open.
           assert.deepEqual(
@@ -3292,6 +3317,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           // A named account is kept even when it is full.
           const kept = yield* service.delegateTask(caller, {
             task: "Test",
+            workspaceAccess: "read",
             target: { providerInstanceId: primary, model },
           });
           assert.equal(kept.providerInstanceId, primary);
@@ -3388,6 +3414,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const result = yield* service.delegateTask(scope, {
           task: "Summarize the diff.",
+          workspaceAccess: "read",
           target: { driverKind: ProviderDriverKind.make("codex") },
           mode: "async",
           sessionType: "implement",
@@ -3484,6 +3511,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const result = yield* service.delegateTask(scope, {
           task: "Summarize the diff.",
+          workspaceAccess: "read",
           target: { driverKind: ProviderDriverKind.make("codex") },
           mode: "async",
           clientRequestId: "delegate-driver-own-first-1",
@@ -3576,6 +3604,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const delegation = yield* Effect.forkChild(
             service.delegateTask(scope, {
               task: "Summarize the diff.",
+              workspaceAccess: "read",
               target: { driverKind: ProviderDriverKind.make("codex") },
               mode,
               clientRequestId: `delegate-caller-gone-${mode}`,
@@ -4119,6 +4148,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             }
             const result = yield* service.delegateTask(scope, {
               task: "Summarize the diff.",
+              workspaceAccess: "read",
               target,
               mode: "async",
               clientRequestId: `delegate-select-${testCase.name}`,
@@ -4912,6 +4942,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             assert.deepEqual(capabilities.inheritedOptions, inherited.options);
             yield* service.delegateTask(scope, {
               task: "Review the change.",
+              workspaceAccess: "read",
               target: yield* decodeTarget(testCase.target),
               mode: "async",
               clientRequestId: testCase.name,
@@ -4994,6 +5025,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const outcome = yield* service
             .delegateTask(scope, {
               task: "Review the change.",
+              workspaceAccess: "read",
               target: yield* decodeTarget({ options: mode }),
               mode: "async",
               clientRequestId: `mode-${runtimeMode}-${held === undefined ? "new" : "held"}`,
