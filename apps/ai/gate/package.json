@@ -9,7 +9,11 @@
     "dev": "wrangler dev -c wrangler.dev.jsonc",
     "emulators": "pnpm --config.strict-dep-builds=false dlx firebase-tools@16.0.1 emulators:start --only auth --project demo-meshrouter",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.signin.json && tsc -p tsconfig.test.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "settings": "node scripts/settings.mjs",
+    "release": "node scripts/release.mjs live",
+    "release:test": "node scripts/release.mjs test",
+    "rollback:test": "node scripts/release.mjs rollback"
   },
   "dependencies": {
     "firebase": "^13.5.0",

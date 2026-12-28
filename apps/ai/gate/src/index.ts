@@ -2,9 +2,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { checkClaims } from "./claims.ts";
 import type { GateConfig } from "./config.ts";
 import { createGate } from "./core.ts";
-
-const PROJECT_ID = "example";
-const ORIGIN = "https://meshrouter.example.com";
+import { bindingName } from "./settings.ts";
 
 const JWKS = createRemoteJWKSet(
   new URL(
@@ -13,20 +11,19 @@ const JWKS = createRemoteJWKSet(
 );
 
 const config: GateConfig = {
-  origin: (url) => (url.origin === ORIGIN ? ORIGIN : null),
+  origin: (url, { origin }) => (url.origin === origin ? origin : null),
   upgradeHttp: true,
   cookie: { name: "__Host-mr_session", secure: true },
-  projectId: PROJECT_ID,
-  async verify(idToken) {
+  async verify(idToken, settings) {
     try {
       const { payload } = await jwtVerify(idToken, JWKS, { algorithms: ["RS256"] });
-      return checkClaims(payload, PROJECT_ID);
+      return checkClaims(payload, settings);
     } catch {
       return null;
     }
   },
   computer(env, id) {
-    const service = id === "pc" ? env.COMPUTER_PC : env.COMPUTER_MAC;
+    const service = env[`COMPUTER_${bindingName(id)}`];
     // The VPC service decides where this goes; the host name is only a label.
     return service ? (path, init) => service.fetch(`http://t3.internal${path}`, init) : null;
   },

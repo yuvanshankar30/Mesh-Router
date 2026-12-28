@@ -6,9 +6,20 @@ import { build } from "esbuild";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as MiniResponse } from "miniflare";
 import { buildAssets } from "../scripts/build-assets.mjs";
+import type { Settings } from "../src/settings.ts";
 
-export const ORIGIN = "https://meshrouter.example.com";
+export const ORIGIN = "https://meshrouter.example.net";
 export const OWNER = "owner@kite.example";
+export const SETTINGS: Settings = {
+  origin: ORIGIN,
+  workerName: "meshrouter-gate",
+  allowedEmails: [OWNER, "owner.two@example.net"],
+  firebase: { projectId: "example", apiKey: "public-key", authDomain: "meshrouter.example.net" },
+  computers: [
+    { id: "pc", label: "pc", vpcServiceId: "service-1" },
+    { id: "mac", label: "mac", vpcServiceId: "service-2" },
+  ],
+};
 export const INLINE = "document.documentElement.dataset.boot = '1';";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -94,7 +105,7 @@ async function groq(request: Request) {
 }
 
 export interface Options {
-  bindings?: Record<string, string>;
+  bindings?: Record<string, unknown>;
   durable?: boolean;
   assetsDir: string;
 }
@@ -111,14 +122,24 @@ export async function startGate({ assetsDir, bindings, durable = true }: Options
           compatibilityDate: "2026-12-01",
           compatibilityFlags: flags,
           durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},
-          bindings: bindings ?? {
-            FIREBASE_API_KEY: "public-key",
-            FIREBASE_AUTH_DOMAIN: "example.com",
-            T3_TOKEN_PC: "token-pc",
-            GROQ_API_KEY: "groq-key",
-          },
+          bindings: Object.fromEntries(
+            Object.entries(
+              bindings ?? {
+                GATE_SETTINGS: SETTINGS,
+                T3_TOKEN_PC: "token-pc",
+                GROQ_API_KEY: "groq-key",
+              },
+            ).map(([name, value]) => [
+              name,
+              typeof value === "string" ? value : JSON.stringify(value),
+            ]),
+          ),
           // mac has a service but no token, so it is offline.
-          serviceBindings: { COMPUTER_PC: "computer", COMPUTER_MAC: "computer" },
+          serviceBindings: {
+            COMPUTER_PC: "computer",
+            COMPUTER_MAC: "computer",
+            COMPUTER_LAB_2: "computer",
+          },
           assets: {
             directory: assetsDir,
             binding: "ASSETS",

@@ -12,6 +12,7 @@ import {
   idToken,
   ORIGIN,
   OWNER,
+  SETTINGS,
   publicJwk,
   startGate,
 } from "./harness.ts";
@@ -249,7 +250,11 @@ describe("sign-in", () => {
     ).json()) as Record<string, unknown>;
     expect(info).toMatchObject({
       email: OWNER,
-      firebase: { apiKey: "public-key", authDomain: "example.com", projectId: "example" },
+      firebase: {
+        apiKey: "public-key",
+        authDomain: "meshrouter.example.net",
+        projectId: "example",
+      },
     });
     expect(info.createdAt).toEqual(expect.any(String));
     expect(Date.parse(info.expiresAt as string) - Date.now()).toBeGreaterThan(23 * 3600_000);
@@ -301,7 +306,10 @@ describe("sessions", () => {
   it("says when the idle limit ends the session, without counting the question as use", async () => {
     const cookie = await session();
     const info = async () =>
-      (await (await get("/gate/session", { headers: { cookie } })).json()) as Record<string, string>;
+      (await (await get("/gate/session", { headers: { cookie } })).json()) as Record<
+        string,
+        string
+      >;
     const fresh = await info();
     expect(Date.parse(fresh.createdAt!) - Date.now()).toBeLessThanOrEqual(0);
     expect(Date.parse(fresh.endsAt!) - Date.now()).toBeLessThanOrEqual(8 * 3600_000);
@@ -448,7 +456,7 @@ describe("relay", () => {
     const cookie = await session();
     for (const origin of [
       "https://evil.example",
-      "http://meshrouter.example.com",
+      ORIGIN.replace("https:", "http:"),
       "null",
       `${ORIGIN}.evil.com`,
     ])
@@ -501,14 +509,14 @@ describe("origin and host", () => {
 
   it("sends plain http to https and nothing else", async () => {
     const cookie = await session();
-    const response = await get("http://meshrouter.example.com/a?b=1", {
+    const response = await get(ORIGIN.replace("https:", "http:") + "/a?b=1", {
       headers: { cookie, accept: "text/html" },
       redirect: "manual",
     });
     expect(response.status).toBe(308);
     expect(response.headers.get("location")).toBe(`${ORIGIN}/a?b=1`);
     expect(await response.text()).toBe("");
-    const post = await get("http://meshrouter.example.com/gate/signout-all", {
+    const post = await get(ORIGIN.replace("https:", "http:") + "/gate/signout-all", {
       method: "POST",
       headers: { cookie, origin: ORIGIN },
       redirect: "manual",
@@ -703,12 +711,51 @@ describe("proxy", () => {
     expect([response.status, await response.text()]).toEqual([503, '{"error":"computer_offline"}']);
   });
 
+  it("routes a third computer with its own token and label", async () => {
+    const settings = {
+      ...SETTINGS,
+      computers: [
+        ...SETTINGS.computers,
+        {
+          id: "lab-2",
+          label: "Lab",
+          vpcServiceId: "service-3",
+        },
+      ],
+    };
+    const other = await startGate({
+      assetsDir: assets.out,
+      bindings: { GATE_SETTINGS: settings, T3_TOKEN_PC: "token-pc", T3_TOKEN_LAB_2: "token-lab" },
+    });
+    try {
+      const signedIn = await other.dispatchFetch(ORIGIN + "/gate/signin", {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+      const response = await other.dispatchFetch(ORIGIN + "/env/lab-2/echo", {
+        headers: { cookie },
+      });
+      expect(await response.json()).toMatchObject({
+        headers: { authorization: "Bearer token-lab" },
+      });
+      const computers = await other.dispatchFetch(ORIGIN + "/gate/computers", {
+        headers: { cookie },
+      });
+      expect(await computers.json()).toMatchObject({
+        computers: [{ id: "pc" }, { id: "mac" }, { id: "lab-2", label: "Lab", online: true }],
+      });
+    } finally {
+      await other.dispose();
+    }
+  });
+
   it("says when a computer refuses the gate's token, and gives up on a frozen one", async () => {
     const other = await startGate({
       assetsDir: assets.out,
       bindings: {
-        FIREBASE_API_KEY: "public-key",
-        FIREBASE_AUTH_DOMAIN: "example.com",
+        GATE_SETTINGS: SETTINGS,
         T3_TOKEN_PC: "expired",
         T3_TOKEN_MAC: "frozen",
       },
@@ -746,8 +793,8 @@ describe("proxy", () => {
         200,
         {
           computers: [
-            { id: "pc", online: false, problem: "token", ...nothing },
-            { id: "mac", online: false, problem: "slow", ...nothing },
+            { id: "pc", label: "pc", online: false, problem: "token", ...nothing },
+            { id: "mac", label: "mac", online: false, problem: "slow", ...nothing },
           ],
         },
       ]);
@@ -771,7 +818,7 @@ describe("signed out", () => {
       expect(html).not.toMatch(/pc|T3 Code/);
       expect(html).toContain("&quot;projectId&quot;:&quot;example&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
-      expect(csp).toContain("frame-src https://example.com");
+      expect(csp).toContain("frame-src https://meshrouter.example.net");
       expect(csp).toContain("script-src 'self' https://apis.google.com;");
       expect(response.headers.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
     }
@@ -863,7 +910,10 @@ describe("signed-in files", () => {
 describe("fail closed", () => {
   it.each([
     ["no Durable Object", { durable: false }],
-    ["no Firebase settings", { bindings: {} }],
+    ["no settings", { bindings: {} }],
+    ["no allowed emails", { bindings: { GATE_SETTINGS: { ...SETTINGS, allowedEmails: [] } } }],
+    ["no Firebase settings", { bindings: { GATE_SETTINGS: { ...SETTINGS, firebase: {} } } }],
+    ["settings that are not JSON", { bindings: { GATE_SETTINGS: "{" } }],
   ])("%s", async (_name, options) => {
     const broken = await startGate({ assetsDir: assets.out, ...options });
     try {
@@ -871,9 +921,20 @@ describe("fail closed", () => {
         headers: { accept: "text/html" },
       });
       expect(response.status).toBe(503);
-      expect(await response.text()).not.toContain("PRIVATE");
+      const body = await response.text();
+      expect(body).not.toContain("PRIVATE");
+      if (_name !== "no Durable Object") {
+        expect(response.headers.get("content-type")).toContain("text/html");
+        expect(body).toContain("MeshRouter is not configured");
+      }
       const api = await broken.dispatchFetch(`${ORIGIN}/env/pc/echo`);
       expect([401, 503]).toContain(api.status);
+      const signedIn = await broken.dispatchFetch(`${ORIGIN}/gate/signin`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      expect([signedIn.status, signedIn.headers.get("set-cookie")]).toEqual([503, null]);
     } finally {
       await broken.dispose();
     }
@@ -949,7 +1010,7 @@ describe("voice typing", () => {
   it("is off without a key", async () => {
     const other = await startGate({
       assetsDir: assets.out,
-      bindings: { FIREBASE_API_KEY: "k", FIREBASE_AUTH_DOMAIN: "example.com" },
+      bindings: { GATE_SETTINGS: SETTINGS },
     });
     try {
       const signedIn = await other.dispatchFetch(`${ORIGIN}/gate/signin`, {
@@ -1066,10 +1127,15 @@ describe("Apple Watch", () => {
   it("lists computers and chats, newest first, without archived ones or sub-agents", async () => {
     const cookie = await session();
     const { computers } = (await (await watch(cookie, "home")).json()) as {
-      computers: { id: string; online: boolean; threads: { id: string; state: string }[] }[];
+      computers: {
+        id: string;
+        label: string;
+        online: boolean;
+        threads: { id: string; state: string }[];
+      }[];
     };
     // The harness gives the mac no token, as if it was never set up.
-    expect(computers.map((c) => [c.id, c.online])).toEqual([["pc", true]]);
+    expect(computers.map((c) => [c.id, c.label, c.online])).toEqual([["pc", "pc", true]]);
     expect(computers[0]?.threads.map((t) => [t.id, t.state])).toEqual([
       ["busy", "working"],
       ["asks", "waiting"],
@@ -1185,8 +1251,7 @@ describe("Apple Watch", () => {
     const other = await startGate({
       assetsDir: assets.out,
       bindings: {
-        FIREBASE_API_KEY: "public-key",
-        FIREBASE_AUTH_DOMAIN: "example.com",
+        GATE_SETTINGS: SETTINGS,
         T3_TOKEN_PC: "token-pc",
         T3_TOKEN_MAC: "token-mac",
       },

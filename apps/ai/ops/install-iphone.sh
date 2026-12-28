@@ -38,6 +38,13 @@ no() { echo "  MISSING  $1"; missing=$((missing + 1)); }
 note() { echo "  note     $1"; }
 remembered() { sed -n "s/^$1=//p" "$saved" 2>/dev/null | head -1; }
 
+# A hosted copy's settings file, when there is one, names the site and the app id.
+setting() { node "$ops/../gate/scripts/settings.mjs" get "$1"; }
+if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f "$ops/../settings.json" ]; then
+  MESHROUTER_GATE_URL=$(setting origin)
+  MESHROUTER_APP_ID=$(setting appBundleId)
+fi
+
 gate=${MESHROUTER_GATE_URL:-$(remembered site || true)}
 gate=${gate%/}
 app_id=${MESHROUTER_APP_ID:-$(remembered app || true)}

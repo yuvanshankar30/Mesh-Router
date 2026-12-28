@@ -5,13 +5,27 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
   // Only what is set: the config copies this into process.env, where undefined becomes a string.
   loadRepoEnv: () =>
     Object.fromEntries(
-      ["APP_VARIANT", "MESHROUTER_APP_ID", "MESHROUTER_BUILD_NUMBER"].flatMap((name) =>
+      [
+        "APP_VARIANT",
+        "MESHROUTER_APP_ID",
+        "MESHROUTER_BUILD_NUMBER",
+        "MESHROUTER_GATE_URL",
+      ].flatMap((name) =>
         process.env[name] === undefined ? [] : [[name, process.env[name]]],
       ),
     ),
 }));
 
+// Never a settings.json that happens to be on this computer.
+const hosting = vi.hoisted(() => ({
+  settings: null as { origin: string; appBundleId: string | undefined } | null,
+}));
+vi.mock("../../scripts/lib/hosting-settings.ts", () => ({
+  loadHostingSettings: () => hosting.settings,
+}));
+
 afterEach(() => {
+  hosting.settings = null;
   vi.unstubAllEnvs();
 });
 
@@ -67,4 +81,18 @@ it.each([
 ])("rejects a bad %s", async (name, value) => {
   vi.stubEnv(name, value);
   await expect(loadConfig("production")).rejects.toThrow(name);
+});
+
+it("takes the site and app id from the hosting settings", async () => {
+  hosting.settings = { origin: "https://ai.kite.example", appBundleId: "com.kite.meshrouter" };
+  const config = await loadConfig("production");
+  expect(config.ios?.bundleIdentifier).toBe("com.kite.meshrouter");
+  expect(config.extra?.gateUrl).toBe("https://ai.kite.example");
+  expect(config.ios?.infoPlist?.MeshRouterGateURL).toBe("https://ai.kite.example");
+});
+
+it("rejects a gate address that disagrees with the hosting settings", async () => {
+  hosting.settings = { origin: "https://ai.kite.example", appBundleId: undefined };
+  vi.stubEnv("MESHROUTER_GATE_URL", "https://other.kite.example");
+  await expect(loadConfig("production")).rejects.toThrow("MESHROUTER_GATE_URL differs");
 });

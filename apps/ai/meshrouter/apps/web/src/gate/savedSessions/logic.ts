@@ -1,7 +1,7 @@
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 
-export const COMPUTERS = ["pc", "mac"] as const;
-export type Computer = (typeof COMPUTERS)[number];
+/** A computer's id in the gate's settings. */
+export type Computer = string;
 export type SessionStatus = "working" | "waiting" | "ready" | "failed";
 
 /** The whole of one `ai_mesh_sessions` document; the Firestore rules allow no other field. */
@@ -23,8 +23,9 @@ export const RETRY_MS = 60_000;
 export const DAILY_WRITE_CAP = 2_000;
 
 export function computerFromUrl(url: string | null): Computer | null {
-  const id = url === null ? undefined : /^https?:\/\/[^/]+\/env\/([^/?#]+)/.exec(url)?.[1];
-  return COMPUTERS.find((computer) => computer === id) ?? null;
+  // The ids the gate accepts.
+  const found = url && /^https?:\/\/[^/]+\/env\/([a-z][a-z0-9-]{0,31})(?:[/?#]|$)/.exec(url);
+  return found ? found[1]! : null;
 }
 
 /** Null for a thread id the rules would refuse, which is then never saved. */

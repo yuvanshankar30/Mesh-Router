@@ -7,3 +7,10 @@ dist/
 .dev.vars
 *.pem
 *.p12
+# A hosted copy's own details, and the Cloudflare config made from them.
+apps/ai/settings*.json
+!apps/ai/settings.example.json
+apps/ai/gate/wrangler.jsonc
+
+apps/ai/gate/wrangler.test.jsonc
+!apps/ai/settings.test.example.json
