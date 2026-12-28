@@ -50,9 +50,11 @@ public nonisolated final class PhoneSpeech: Sendable {
         self.isKeyboard = isKeyboard
     }
 
-    /// Why it can't be used now, or null.
-    public var obstacle: DictationProblem? {
-        if !Self.knows(store.settings.language) { return .languageNotOnPhone }
+    /// Why it can't be used now, with the language chosen now, or null.
+    public var obstacle: DictationProblem? { obstacle(for: store.settings.language) }
+
+    private func obstacle(for language: String?) -> DictationProblem? {
+        if !Self.knows(language) { return .languageNotOnPhone }
         if !store.hasPhoneModel { return .modelMissing }
         if isKeyboard, let room = store.keyboardRoom, room < Self.neededRoom { return .keyboardTooSmall }
         // Only the keyboard starts by itself, on a recording it still has. In the app a person asks each time.
@@ -98,9 +100,8 @@ public nonisolated final class PhoneSpeech: Sendable {
     }
 
     public func hear(_ sound: URL, language: String?) async throws -> String {
-        if !Self.knows(language) { throw DictationProblem.languageNotOnPhone }
         reopened()
-        if let obstacle { throw obstacle }
+        if let obstacle = obstacle(for: language) { throw obstacle }
         let work = state.withLock { state in
             let before = state.last
             state.hearing += 1
@@ -108,7 +109,7 @@ public nonisolated final class PhoneSpeech: Sendable {
                 defer { self.state.withLock { $0.hearing -= 1 } }
                 _ = await before?.result
                 try Task.checkCancellation()
-                if let obstacle { throw obstacle }
+                if let obstacle = obstacle(for: language) { throw obstacle }
                 try await loaded()
                 let words = try await noted(.hearing) { try await model.hear(sound, language: language) }
                 DictationLog.room("heard")

@@ -49,12 +49,17 @@ public nonisolated final class DictationEngine: DictationWriting {
     }
 
     public func warm() {
+        if store.settings.speech == .phone { phone?.prepare() }
+        guard Self.needsGroq(store) else { return line.rest() }
+        line.warm { [store] in Self.needsGroq(store) }
+    }
+
+    /// False when the next dictation stays on the iPhone, words included.
+    private static func needsGroq(_ store: DictationStore) -> Bool {
         let settings = store.settings
-        if settings.speech == .phone {
-            phone?.prepare()
-            guard settings.tone != .exact, case .key = store.keyState else { return }
-        }
-        line.warm()
+        guard settings.speech == .phone else { return true }
+        guard settings.tone != .exact, case .key = store.keyState else { return false }
+        return true
     }
 
     /// Checks a new key with Groq and saves it unless it was refused or isn't Groq's.

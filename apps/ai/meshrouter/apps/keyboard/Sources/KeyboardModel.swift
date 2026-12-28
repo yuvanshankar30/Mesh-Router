@@ -243,6 +243,8 @@ final class KeyboardModel {
             settings.tone = tone
             store.settings = settings
             state.tone = tone
+            // Another tone may need Groq, or need it no longer.
+            if field?.hasFullAccess == true { writer.warm() }
         }
     }
 

@@ -43,13 +43,13 @@ nonisolated final class DictationLine: Sendable {
     }
 
     /// Opens the connection with a request that has no key in it. Twice more while nothing is sent, so it is
-    /// still open after the longest recording.
-    func warm() {
+    /// still open after the longest recording. Not when `isNeeded` says no by then.
+    func warm(while isNeeded: @escaping @Sendable () -> Bool) {
         touch()
         let wait = warmAgainAfter
         let again = Task { [weak self] in
             for _ in 0..<2 {
-                guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+                guard (try? await Task.sleep(for: .seconds(wait))) != nil, isNeeded() else { return }
                 self?.touch()
             }
         }
@@ -58,6 +58,9 @@ nonisolated final class DictationLine: Sendable {
             $0 = again
         }
     }
+
+    /// Lets the connection close by itself.
+    func rest() { warmAgain.withLock { $0?.cancel() } }
 
     private func touch() {
         var request = URLRequest(url: DictationNames.groqModels)

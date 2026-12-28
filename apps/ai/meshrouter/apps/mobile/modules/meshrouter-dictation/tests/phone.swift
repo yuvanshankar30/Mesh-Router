@@ -98,6 +98,35 @@ func phoneSpeech() async {
         check(result?.plainBecause == .cleanupFailed && Groq.sent.isEmpty, "a locked key still gives the words")
     }
 
+    // The connection to Groq is kept open only while a tone needs it, however the settings changed.
+    for (name, leave) in [
+        ("Exact words", { store, _ in store.settings.tone = .exact }),
+        ("no key", { store, _ in try? store.removeKey() }),
+        ("Exact words and warm", { store, engine in
+            store.settings.tone = .exact
+            engine.warm()
+        }),
+    ] as [(String, (DictationStore, DictationEngine) -> Void)] {
+        let store = makePhone().0
+        let engine = makeEngine(store, limitScale: 0.003)
+        Groq.answers { _ in .reply(401, "") }
+        engine.warm()
+        leave(store, engine)
+        try? await Task.sleep(for: .milliseconds(900))
+        check(Groq.sent.count == 1, "\(name): not used again: \(Groq.sent.count)")
+    }
+
+    // A recording goes by the language it began with, whatever is chosen meanwhile.
+    do {
+        let (store, engine, _) = makePhone()
+        store.settings.language = "ja"
+        check(engine.phone?.obstacle == .languageNotOnPhone, "Japanese is not on the iPhone")
+        let sound = record(store)
+        check((try? await engine.phone?.hear(sound, language: "de")) != nil, "but the German recording is heard")
+        store.settings.language = "de"
+        check(await problem { try await engine.phone?.hear(sound, language: "ja") } as? DictationProblem == .languageNotOnPhone, "a Japanese one is not")
+    }
+
     // After the words are there, all is as with Groq: saved commands, the answer check, the second model, limits, history.
     do {
         let (store, engine, model) = makePhone()

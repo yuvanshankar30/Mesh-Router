@@ -222,6 +222,7 @@ do {
     check(rig.writer.warmed == 2, "warm at touch down")
     rig.model.handle(.setTone(.short))
     check(rig.state.tone == .short && rig.store.settings.tone == .short, "tone stays as chosen")
+    check(rig.writer.warmed == 3, "the writer hears of another tone")
 }
 
 // Without Full Access.
