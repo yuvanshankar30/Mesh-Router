@@ -19,7 +19,7 @@ import {
 } from "@t3tools/contracts/auth";
 import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { DEFAULT_HOSTED_APP_URL, HOSTED_APP_HOST } from "@t3tools/shared/connectAuth";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -631,7 +631,7 @@ export const layerMcpClientAuthenticator = Layer.effect(
     const environmentId = yield* environment.getEnvironmentId;
     const hostedAppUrl = yield* hostedAppUrlConfig.pipe(
       Effect.catch((cause) =>
-        Effect.logWarning("Outside MCP clients get meshrouter.example.com thread links", {
+        Effect.logWarning(`Outside MCP clients get ${HOSTED_APP_HOST} thread links`, {
           cause,
         }).pipe(Effect.as(DEFAULT_HOSTED_APP_URL)),
       ),
