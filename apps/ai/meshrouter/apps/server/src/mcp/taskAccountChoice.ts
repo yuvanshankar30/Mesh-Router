@@ -48,7 +48,7 @@ function accountUsage(account: ServerProvider, model: string | undefined, now: n
 
 /**
  * True when more work on the account costs money beyond a plan. Such an account is never picked
- * for the person.
+ * for the person, except for a handover they allowed to it by name after being told so.
  */
 export const costsExtra = (account: ServerProvider, model: string | undefined, now: number) =>
   billsPerUse(account) || accountUsage(account, model, now).state === "extra";
@@ -57,12 +57,14 @@ export function chooseHandoverAccount(input: {
   readonly source: ProviderInstanceId;
   readonly model: string;
   readonly allowed: ReadonlyArray<ProviderInstanceId>;
+  /** The allowed accounts the person was told cost extra when they allowed them. */
+  readonly allowedPaid: ReadonlyArray<ProviderInstanceId>;
   readonly accounts: ReadonlyArray<ServerProvider>;
   readonly limited: ReadonlySet<ProviderInstanceId>;
   readonly now: number;
 }) {
-  for (const instanceId of input.allowed) {
-    if (instanceId === input.source || input.limited.has(instanceId)) continue;
+  const usable = input.allowed.flatMap((instanceId) => {
+    if (instanceId === input.source || input.limited.has(instanceId)) return [];
     const account = input.accounts.find((candidate) => candidate.instanceId === instanceId);
     if (
       account === undefined ||
@@ -73,12 +75,42 @@ export function chooseHandoverAccount(input: {
       account.status === "disabled" ||
       account.auth.status === "unauthenticated"
     )
-      continue;
+      return [];
     const model =
       account.models.find(({ slug }) => slug === input.model)?.slug ?? account.models[0]?.slug;
-    if (model === undefined || accountUsage(account, model, input.now).state !== "room") continue;
-    return { modelSelection: { instanceId, model }, label: account.displayName ?? instanceId };
-  }
+    if (model === undefined) return [];
+    const { state } = accountUsage(account, model, input.now);
+    const paid = costsExtra(account, model, input.now);
+    // Paid per use, an account has no plan windows to report, so only a full one is out.
+    if (paid ? !input.allowedPaid.includes(instanceId) || state === "full" : state !== "room")
+      return [];
+    return [
+      { paid, modelSelection: { instanceId, model }, label: account.displayName ?? instanceId },
+    ];
+  });
+  const target = usable.find(({ paid }) => !paid) ?? usable[0];
+  return target && { modelSelection: target.modelSelection, label: target.label };
+}
+
+/** The options of a chat, such as its effort, that `model` on another account has too. */
+export function optionsKeptOn(
+  account: ServerProvider,
+  model: string,
+  options: ReadonlyArray<ProviderOptionSelection>,
+): ReadonlyArray<ProviderOptionSelection> {
+  const descriptors = offeredOptionDescriptors(
+    account,
+    account.models.find(({ slug }) => slug === model)?.capabilities?.optionDescriptors ?? [],
+  );
+  return options.filter(({ id, value }) =>
+    descriptors.some(
+      (descriptor) =>
+        descriptor.id === id &&
+        (descriptor.type === "select"
+          ? descriptor.options.some((option) => option.id === value)
+          : typeof value === "boolean"),
+    ),
+  );
 }
 
 /** The accounts of one driver on a linked computer, as its capabilities report them. */

@@ -103,6 +103,7 @@ it.effect("skips unlimited jobs and reuses budgeted counts until the next usage 
           }),
         listHelperHolders: () => Effect.succeed([]),
         listBackgroundWorkThreads: () => Effect.succeed([]),
+        getLimitRecoveryCandidates: () => Effect.succeed([]),
         getJobTokenBudget: () => Effect.succeed(100),
         getJobTokenUsage: () =>
           Effect.sync(() => ({

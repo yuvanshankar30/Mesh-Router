@@ -3,9 +3,11 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  chooseHandoverAccount,
   chooseLinkedAccount,
   chooseTaskAccount,
   offeredOptionDescriptors,
+  optionsKeptOn,
 } from "./taskAccountChoice.ts";
 
 const now = Date.parse("2026-09-13T00:00:00.000Z");
@@ -69,6 +71,66 @@ const choose = (
 const billedPerUse = (id: string, usageLimits?: Limits): ServerProvider => ({
   ...account(id, usageLimits),
   apiProvider: { id: "openrouter", name: "OpenRouter" },
+});
+
+const effortModel: ServerProvider["models"][number] = {
+  slug: model,
+  name: model,
+  isCustom: false,
+  capabilities: {
+    optionDescriptors: [
+      {
+        id: "effort",
+        label: "Effort",
+        type: "select",
+        options: [
+          { id: "low", label: "Low" },
+          { id: "high", label: "High", isDefault: true },
+        ],
+      },
+      { id: "fastMode", label: "Fast", type: "boolean" },
+    ],
+  },
+};
+
+describe("chooseHandoverAccount", () => {
+  const withModel = (provider: ServerProvider) => ({ ...provider, models: [effortModel] });
+  const target = (accounts: ReadonlyArray<ServerProvider>, allowedPaid: ReadonlyArray<string>) =>
+    chooseHandoverAccount({
+      source: ProviderInstanceId.make("own"),
+      model,
+      allowed: accounts.map(({ instanceId }) => instanceId),
+      allowedPaid: allowedPaid.map((id) => ProviderInstanceId.make(id)),
+      accounts: accounts.map(withModel),
+      limited: new Set(),
+      now,
+    })?.modelSelection.instanceId;
+
+  it("never takes an account that costs extra which was allowed without saying so", () => {
+    expect(target([billedPerUse("paid", used(10))], [])).toBeUndefined();
+    expect(target([billedPerUse("paid", used(10))], ["other"])).toBeUndefined();
+    expect(target([account("past-plan", overage)], [])).toBeUndefined();
+  });
+
+  it("takes exactly the paid account the person allowed as one, once no plan has room", () => {
+    expect(target([billedPerUse("paid"), account("spare", used(10))], ["paid"])).toBe("spare");
+    expect(target([billedPerUse("paid"), account("spare", used(100))], ["paid"])).toBe("paid");
+    expect(target([billedPerUse("paid", used(100))], ["paid"])).toBeUndefined();
+    expect(target([account("unknown")], ["paid"])).toBeUndefined();
+  });
+
+  it("keeps the options that the other account's model has", () => {
+    const options = [
+      { id: "effort", value: "low" },
+      { id: "fastMode", value: true },
+      { id: "variant", value: "max" },
+    ];
+    expect(optionsKeptOn(withModel(account("spare")), model, options)).toEqual(options.slice(0, 2));
+    expect(
+      optionsKeptOn(withModel(account("spare")), model, [{ id: "effort", value: "ultra" }]),
+    ).toEqual([]);
+    expect(optionsKeptOn(account("no-models"), model, options)).toEqual([]);
+  });
 });
 
 describe("chooseTaskAccount", () => {

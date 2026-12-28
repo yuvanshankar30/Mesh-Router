@@ -136,6 +136,7 @@
     "switchTaskAccounts": { "value": false, "locked": true },
     "usageLimitRecoveryMode": { "value": "wait", "locked": true },
     "usageLimitHandoverAccounts": { "value": [], "locked": true },
+    "usageLimitHandoverPaidAccounts": { "value": [], "locked": true },
     "textGenerators": { "value": {}, "locked": true },
     "threadGroupsEnabled": { "value": false, "locked": true },
     "threadTitleInstructions": { "value": "", "locked": true },

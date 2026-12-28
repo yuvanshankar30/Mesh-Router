@@ -324,6 +324,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     const endTurn = Effect.fn("endTurn")(function* (
       threadId: ThreadId,
       status: "completed" | "failed" = "completed",
+      failureClass: "provider_error" | "usage_limit" = "provider_error",
     ) {
       const started = turns.findLast(({ turn }) => turn.threadId === threadId);
       assert.isDefined(started);
@@ -351,7 +352,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
                 status,
                 failureItemOrdinal: 1,
                 failure: {
-                  class: "provider_error",
+                  class: failureClass,
                   message: "Stopped.",
                   code: null,
                   retryable: null,
@@ -1406,7 +1407,10 @@ describe("helper limits", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("a linked lead's Stop whole job stops what it launched here, and nothing else", () =>
+  it.effect.each([
+    { state: "running", atLimit: false },
+    { state: "waiting at a usage limit", atLimit: true },
+  ])("a linked lead's Stop whole job stops what it launched here, $state", ({ atLimit }) =>
     Effect.gen(function* () {
       const server = yield* makeServer({ maxRunningHelpers: 8 });
       const farEnvironmentId = EnvironmentId.make("environment:far");
@@ -1432,6 +1436,8 @@ describe("helper limits", () => {
       const threadId = ThreadId.make(launched.threadId);
       const local = yield* server.delegate(lead, "local");
       yield* server.started(threadId);
+      // It can start again by itself after the reset, so the stop has to reach it too.
+      if (atLimit) yield* server.endTurn(threadId, "failed", "usage_limit");
       const working = (id: ThreadId) =>
         server.orchestrator
           .getThreadProjection(id)
@@ -1448,6 +1454,8 @@ describe("helper limits", () => {
       yield* server.worker.drain();
       assert.notStrictEqual(yield* working(threadId), "running");
       assert.strictEqual(yield* working(local.threadId), "running");
+      const { turnItems } = yield* server.orchestrator.getThreadProjection(threadId);
+      assert.isTrue(turnItems.some((item) => item.type === "run_interrupt_request"));
     }).pipe(Effect.scoped),
   );
 

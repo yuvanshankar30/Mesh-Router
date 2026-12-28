@@ -112,7 +112,7 @@ import {
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
-import { chooseHandoverAccount } from "../mcp/taskAccountChoice.ts";
+import { chooseHandoverAccount, optionsKeptOn } from "../mcp/taskAccountChoice.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   normalizeThreadPullRequestKey,
@@ -608,6 +608,12 @@ export interface OrchestratorV2Shape {
     readonly modelSelection: ModelSelection;
     readonly label: string;
   }) => Effect.Effect<boolean, OrchestratorV2Error>;
+  /** Helpers at a usage limit whose lead was told nothing yet, since they may move to another account. */
+  readonly handoverWaits: {
+    readonly threadIds: () => ReadonlyArray<ThreadId>;
+    /** How many waits began so far. */
+    readonly added: () => number;
+  };
   /** Recheck explicit unsettle and new PR watches under the thread lock before settling or archiving. */
   readonly closeThreadIfUnchanged: (input: {
     readonly action: "settle" | "archive";
@@ -16379,7 +16385,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     readonly cleanup?: true;
   }) {
     const { command, events, thread, run, now } = input;
-    if (run.rootNodeId === null || run.providerThreadId === null) return;
+    if (run.rootNodeId === null) return;
     const pendingItems = (yield* Ref.get(events)).flatMap((event) =>
       event.type === "turn-item.updated" ? [event.payload] : [],
     );
@@ -18268,7 +18274,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .pipe(Effect.map((usage) => usage !== undefined && usage.usedTokens >= usage.budgetTokens));
 
   // A helper that is about to move to another account has not answered yet.
-  const awaitsHandover = Effect.fn("Orchestrator.awaitsHandover")(function* (
+  const canHandOver = Effect.fn("Orchestrator.canHandOver")(function* (
     thread: OrchestrationV2AppThread,
     run: OrchestrationV2Run,
   ) {
@@ -18276,24 +18282,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const preferences = yield* serverSettings.getSettings.pipe(Effect.orDie);
     if (
       preferences.usageLimitRecoveryMode !== "handover" ||
-      run.providerInstanceId !== thread.providerInstanceId ||
+      preferences.usageLimitHandoverAccounts.length === 0 ||
       thread.archivedAt !== null ||
-      thread.deletedAt !== null
+      thread.settledOverride === "settled" ||
+      thread.handoff?.state === "departed"
     )
       return false;
-    const { turnItems } = yield* projectionStore.getThreadRecords(thread.id, ["turnItems"], {
-      turnItemTypes: ["error"],
-      turnItemStatuses: ["failed"],
-      turnItemRunId: run.id,
+    const now = yield* DateTime.now;
+    if (thread.snoozedUntil != null && DateTime.isLessThan(now, thread.snoozedUntil)) return false;
+    // The list the sweep hands over from: a task never waits for a handover it will not try.
+    const limited = yield* projectionStore.getLimitRecoveryCandidates({
+      now,
+      autoResume: false,
+      snooze: false,
+      activeLimitsOnly: true,
     });
-    if (latestRootProviderFailure(run, turnItems)?.class !== "usage_limit") return false;
+    if (!limited.some(({ id, latestRunId }) => id === thread.id && latestRunId === run.id))
+      return false;
+    if (yield* projectionStore.hasRunInterruptRequest(thread.id, run.id)) return false;
     const target = chooseHandoverAccount({
       source: run.providerInstanceId,
       model: run.modelSelection.model,
       allowed: preferences.usageLimitHandoverAccounts,
+      allowedPaid: preferences.usageLimitHandoverPaidAccounts,
       accounts: yield* providerAccounts.value.getProviders,
-      limited: new Set(),
-      now: DateTime.toEpochMillis(yield* DateTime.now),
+      limited: new Set(limited.map(({ providerInstanceId }) => providerInstanceId)),
+      now: DateTime.toEpochMillis(now),
     });
     if (
       target === undefined ||
@@ -18302,6 +18316,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return false;
     return !(yield* jobBudgetSpent(thread.id));
   });
+
+  const handoverWaits = new Set<ThreadId>();
+  let handoverWaitsAdded = 0;
+  const awaitsHandover = (thread: OrchestrationV2AppThread, run: OrchestrationV2Run) =>
+    canHandOver(thread, run).pipe(
+      Effect.tap((waits) =>
+        Effect.sync(() => {
+          if (!waits) handoverWaits.delete(thread.id);
+          else if (!handoverWaits.has(thread.id)) {
+            handoverWaits.add(thread.id);
+            handoverWaitsAdded += 1;
+          }
+        }),
+      ),
+    );
 
   const childAwaitsFollowUp = (
     child: Pick<DelegatedChildControls, "thread" | "runs" | "turnItems"> & {
@@ -21669,8 +21698,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (
         sourceRunId === undefined &&
         !(yield* projectionStore.hasPendingDelegatedCompletion(threadId))
-      )
+      ) {
+        handoverWaits.delete(threadId);
         return;
+      }
       yield* threadDispatch.withLock(
         parentThreadId,
         offerChildTaskDeliveries(parentThreadId, threadId).pipe(
@@ -21837,9 +21868,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       return effectOutbox.awaitSettled(`effect:restart-continuation:${run.id}`).pipe(Effect.ignore);
     }),
     dispatch: dispatchWithReceipt,
+    handoverWaits: {
+      threadIds: () => [...handoverWaits],
+      added: () => handoverWaitsAdded,
+    },
     handoverLimitedRun: Effect.fn("OrchestratorV2.handoverLimitedRun")(function (input) {
       const dispatch = Effect.gen(function* () {
-        const { threadId, runId, modelSelection } = input;
+        const { threadId, runId } = input;
+        let { modelSelection } = input;
         const preferences = yield* serverSettings.getSettings.pipe(Effect.orDie);
         if (
           preferences.usageLimitRecoveryMode !== "handover" ||
@@ -21881,6 +21917,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return false;
         if (thread.snoozedUntil != null && DateTime.isLessThan(now, thread.snoozedUntil))
           return false;
+        if (run.modelSelection.options !== undefined && Option.isSome(providerAccounts)) {
+          const account = (yield* providerAccounts.value.getProviders).find(
+            ({ instanceId }) => instanceId === modelSelection.instanceId,
+          );
+          const options =
+            account === undefined
+              ? []
+              : optionsKeptOn(account, modelSelection.model, run.modelSelection.options);
+          if (options.length > 0) modelSelection = { ...modelSelection, options };
+        }
         const commandId = CommandId.make(`limit-handover:${threadId}:${runId}`);
         const command = {
           type: "message.dispatch",
@@ -21959,6 +22005,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...command,
           text,
         });
+        handoverWaits.delete(threadId);
         return !result.replayed;
       });
       return withSubagentParentLock(

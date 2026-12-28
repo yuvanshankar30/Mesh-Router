@@ -148,6 +148,10 @@ Use provider instance IDs. MeshRouter checks them in order and skips accounts th
 unavailable, or missing usage reports. An empty list or the `wait` mode disables handover. When no
 listed account can run the work, the normal wait and resume settings apply.
 
+An account that costs extra per use, such as an API key, is used only when its ID is also in
+`usageLimitHandoverPaidAccounts`. The palette marks it **(costs extra)** and fills in both lists.
+Accounts on a plan come first.
+
 The handover waits for the limited turn and its active helper work to finish. The chat keeps its
 work folder, and a lead keeps the helper's task open until the new account answers. The chat notes
 the move without naming accounts, since linked computers read it. A job that has used up its token

@@ -3,6 +3,7 @@ import {
   CommandId,
   EnvironmentId,
   MessageId,
+  NodeId,
   ProjectId,
   RunId,
   ThreadId,
@@ -182,6 +183,46 @@ it.effect("idle sweeps skip SQL until the next wake time or a relevant event", (
   }),
 );
 
+it.effect(
+  "records a Stop of a chat that reached its limit before its provider thread began",
+  () => {
+    const databaseLayer = SqlitePersistence.layerMemory;
+    const stopLayer = ProviderReplayHarness.layerWithRegistry(
+      { name: "usage-limit-early-stop" },
+      ProviderAdapterRegistry.layerFromAdapters([]),
+      { databaseLayer, runEffectWorker: false },
+    );
+    return Effect.gen(function* () {
+      const at = yield* DateTime.now;
+      const sink = yield* EventSink.EventSinkV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("thread:early-limit");
+      const run = makeRun(threadId, RunId.make("run:early-limit"), at, {
+        status: "failed",
+        completedAt: at,
+        rootNodeId: NodeId.make("node:early-limit"),
+        providerThreadId: null,
+      });
+      yield* sink.write({
+        events: [
+          threadCreatedEvent("event:early-limit:thread", makeThread(threadId, at), at),
+          runEvent("event:early-limit:run", "run.created", run, at),
+        ],
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.stop",
+        commandId: CommandId.make("command:early-limit:stop"),
+        threadId,
+      });
+      const { turnItems } = yield* orchestrator.getThreadProjection(threadId);
+      assert.deepEqual(
+        turnItems.map((item) => [item.type, item.runId]),
+        [["run_interrupt_request", run.id]],
+      );
+    }).pipe(Effect.provide(stopLayer), Effect.scoped);
+  },
+);
+
 const HOUR_MS = 60 * 60 * 1000;
 const nowMs = Date.parse("2026-10-19T12:00:00.000Z");
 
@@ -231,6 +272,17 @@ describe("limitRecoveryCommand arming", () => {
     { cancel: "never", cancelStatus: null, resumed: true, handover: "restart" },
     { cancel: "never", cancelStatus: null, resumed: true, handover: "lead-waits" },
     { cancel: "never", cancelStatus: null, resumed: true, handover: "lead-not-allowed" },
+    // The lead waits for its helper's handover, which then can no longer happen.
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "ends: spare fills up" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "ends: spare disallowed" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "ends: set to wait" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "ends: limit resets" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "ends: helper stopped" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "ends: job stopped" },
+    // The lead's agent launched a chat of its own, and that one reached the limit.
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "launched: stopped" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "launched: stopped, waits" },
+    { cancel: "never", cancelStatus: null, resumed: false, handover: "launched: job full" },
   ] as const)(
     "usage recovery (cancel: $cancel, full job: $full, handover: $handover)",
     ({ cancel, cancelStatus, resumed, ...options }) =>
@@ -238,6 +290,9 @@ describe("limitRecoveryCommand arming", () => {
         const driver = ProviderDriverKind.make("claudeAgent");
         const instanceId = ProviderInstanceId.make("claudeAgent");
         const modelSelection = { instanceId, model: "claude-test" };
+        const handover = "handover" in options ? options.handover : undefined;
+        const ends = handover?.startsWith("ends: ") === true;
+        const launched = handover?.startsWith("launched: ") === true;
         const cwd = yield* checkpointWorkspace("task-cancel-usage-limit");
         let limitInFlight: Effect.Effect<void> = Effect.void;
         const turns: Array<McpToolkitSupport.ScriptedStartedTurn> = [];
@@ -248,9 +303,25 @@ describe("limitRecoveryCommand arming", () => {
           cwd,
           capabilities: ClaudeProviderCapabilities,
           turns,
-          onInterrupt: () => Effect.suspend(() => limitInFlight),
+          onInterrupt: ({ providerThread, providerTurnId }) =>
+            Effect.suspend(() => {
+              if (!ends && !launched) return limitInFlight;
+              // As a provider does: the stopped turn ends.
+              const { turn, events } = turns.findLast(
+                (entry) => entry.turn.providerThread.id === providerThread.id,
+              )!;
+              return Queue.offer(events, {
+                type: "turn.terminal",
+                driver,
+                providerThreadId: providerThread.id,
+                providerTurnId,
+                runOrdinal: turn.runOrdinal,
+                threadDisposition: "reusable",
+                status: "interrupted",
+                failure: null,
+              });
+            }),
         });
-        const handover = "handover" in options ? options.handover : undefined;
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const data =
@@ -273,6 +344,7 @@ describe("limitRecoveryCommand arming", () => {
           capabilities: ClaudeProviderCapabilities,
           turns,
         });
+        let spareUsed = handover === "all-full" ? 100 : 10;
         const registry = Layer.effect(
           ProviderRegistry.ProviderRegistry,
           Effect.gen(function* () {
@@ -295,7 +367,19 @@ describe("limitRecoveryCommand arming", () => {
                   slug: modelSelection.model,
                   name: modelSelection.model,
                   isCustom: false,
-                  capabilities: null,
+                  capabilities: {
+                    optionDescriptors: [
+                      {
+                        id: "effort",
+                        label: "Effort",
+                        type: "select",
+                        options: [
+                          { id: "low", label: "Low" },
+                          { id: "high", label: "High", isDefault: true },
+                        ],
+                      },
+                    ],
+                  },
                 },
               ],
               skills: [],
@@ -309,9 +393,9 @@ describe("limitRecoveryCommand arming", () => {
             });
             return {
               ...empty,
-              getProviders: Effect.succeed([
+              getProviders: Effect.sync(() => [
                 account(fullAccount, 100),
-                account(spareAccount, handover === "all-full" ? 100 : 10),
+                account(spareAccount, spareUsed),
               ]),
             };
           }),
@@ -327,9 +411,13 @@ describe("limitRecoveryCommand arming", () => {
           providerRegistry: registry,
           ...(wakes === undefined ? {} : { continuationRequests: wakes }),
           ...(databaseLayer === undefined ? {} : { databaseLayer }),
-          settings: {
-            autoResumeLimitedThreads: true,
-            ...(handover === undefined || handover === "lead-waits"
+          settingsLayer: ServerSettings.layerTest({
+            promptSuggestionsEnabled: false,
+            responseStreamingMode: "turn",
+            autoResumeLimitedThreads: !ends && handover !== "launched: job full",
+            ...(handover === undefined ||
+            handover === "lead-waits" ||
+            handover === "launched: stopped, waits"
               ? {}
               : {
                   usageLimitRecoveryMode: "handover" as const,
@@ -341,7 +429,7 @@ describe("limitRecoveryCommand arming", () => {
                         : [fullAccount, spareAccount],
                 }),
             ...("full" in options ? { maxRunningHelpers: 1 } : {}),
-          },
+          }).pipe(Layer.orDie),
           environmentDescriptor: descriptorOf(
             EnvironmentId.make("environment:task-cancel-limit"),
             "Task Cancel Limit",
@@ -572,6 +660,96 @@ describe("limitRecoveryCommand arming", () => {
             yield* worker.drain();
             return result.status;
           });
+          const settings = yield* ServerSettings.ServerSettingsService;
+          const stop = Effect.fnUntraced(function* (threadId: ThreadId, wholeJob: boolean) {
+            yield* orchestrator.dispatch({
+              type: "thread.stop",
+              commandId: CommandId.make("stop"),
+              threadId,
+              ...(wholeJob ? { wholeJob } : {}),
+            });
+            yield* worker.drain();
+          });
+          if (launched) {
+            const launchedId = ThreadId.make("thread:task-cancel-limit-launched");
+            yield* orchestrator.dispatch({
+              type: "thread.create",
+              commandId: CommandId.make("create-launched"),
+              threadId: launchedId,
+              projectId: ProjectId.make("project:task-cancel-limit"),
+              title: "Launched",
+              modelSelection: { ...modelSelection, options: [{ id: "effort", value: "low" }] },
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: cwd,
+              launchedFrom: { threadId: parentThreadId },
+              createdBy: "agent",
+              creationSource: "mcp",
+            });
+            const launchedRunning = yield* turnRunning();
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make("start-launched"),
+              threadId: launchedId,
+              messageId: MessageId.make("message:start-launched"),
+              text: "Work alone",
+              attachments: [],
+              dispatchMode: { type: "start_immediately" },
+              createdBy: "agent",
+              creationSource: "mcp",
+            });
+            yield* worker.drain();
+            yield* Fiber.join(launchedRunning);
+            const entry = turns.find(({ turn }) => turn.threadId === launchedId)!;
+            const read = Effect.suspend(() => orchestrator.getThreadProjection(launchedId));
+            const failed = yield* watch(
+              (event) =>
+                event.type === "run.updated" &&
+                event.payload.id === entry.turn.runId &&
+                event.payload.status === "failed",
+            );
+            yield* limitTurn(entry, (yield* read).providerTurns[0]!, yield* DateTime.now);
+            yield* Fiber.join(failed);
+            yield* worker.drain();
+            if (handover === "launched: job full") {
+              // The delegated helper still runs and takes the only place.
+              yield* settings.updateSettings({ maxRunningHelpers: 1 });
+              yield* sweep;
+              assert.lengthOf((yield* read).runs, 1);
+              yield* settings.updateSettings({ maxRunningHelpers: 2 });
+              // A job that is being stopped takes no handover either.
+              yield* Effect.acquireUseRelease(
+                orchestrator.helperPlaces.beginJobStop(parentThreadId),
+                () => sweep,
+                (release) => release,
+              );
+              assert.lengthOf((yield* read).runs, 1);
+              yield* settings.updateSettings({ maxRunningHelpers: 3 });
+              yield* sweep;
+              const { runs } = yield* read;
+              assert.lengthOf(runs, 2);
+              assert.equal(runs[1]?.providerInstanceId, spareAccount);
+              // The other account has the same effort levels, so the chat keeps its own.
+              assert.deepEqual(runs[1]?.modelSelection.options, [{ id: "effort", value: "low" }]);
+              return;
+            }
+            // Armed to resume by itself at the reset.
+            if (handover === "launched: stopped, waits") yield* sweep;
+            assert.include(
+              yield* orchestrator.helperPlaces.localWorkingMembers(parentThreadId),
+              launchedId,
+            );
+            yield* stop(parentThreadId, true);
+            yield* TestClock.adjust("2 minutes");
+            yield* sweep;
+            yield* sweep;
+            const after = yield* read;
+            assert.lengthOf(after.runs, 1);
+            assert.isTrue(after.turnItems.some((item) => item.type === "run_interrupt_request"));
+            assert.notEqual(after.thread.limitRecovery?.autoResume, true);
+            return;
+          }
           const now = yield* DateTime.now;
           const childFailed = yield* watch(
             (event) =>
@@ -659,6 +837,28 @@ describe("limitRecoveryCommand arming", () => {
               yield* Fiber.join(nextRunning);
               yield* answerHandover(limitedThreadId);
             }
+            return;
+          }
+          if (ends) {
+            assert.notInclude(yield* helperTask, "failed");
+            if (handover === "ends: spare fills up") spareUsed = 100;
+            else if (handover === "ends: spare disallowed") {
+              yield* settings.updateSettings({ usageLimitHandoverAccounts: [fullAccount] });
+            } else if (handover === "ends: set to wait") {
+              yield* settings.updateSettings({ usageLimitRecoveryMode: "wait" });
+            } else if (handover === "ends: limit resets") {
+              // The computer slept through the reset.
+              yield* TestClock.adjust("2 minutes");
+            } else {
+              const wholeJob = handover === "ends: job stopped";
+              yield* stop(wholeJob ? parentThreadId : childThreadId, wholeJob);
+            }
+            yield* sweep;
+            // The lead hears of it once, and the helper stays where it was.
+            assert.deepEqual(yield* helperTask, ["failed"]);
+            yield* sweep;
+            assert.lengthOf((yield* orchestrator.getThreadProjection(childThreadId)).runs, 1);
+            assert.deepEqual(orchestrator.handoverWaits.threadIds(), []);
             return;
           }
           if (leadWaits) {

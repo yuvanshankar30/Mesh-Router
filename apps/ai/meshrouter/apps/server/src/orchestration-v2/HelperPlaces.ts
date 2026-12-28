@@ -7,6 +7,7 @@ import type {
 import { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
 export { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -80,7 +81,10 @@ export interface HelperPlaces {
     },
     ProjectionStoreV2Error
   >;
-  /** Threads here with work left for this lead, which runs here unless `environmentId` says. */
+  /**
+   * Threads here with work left for this lead, which runs here unless `environmentId` says. One that
+   * ended at a usage limit counts: a handover or its own resume can start it again.
+   */
   readonly localWorkingMembers: (
     lead: ThreadId,
     environmentId?: EnvironmentId,
@@ -150,6 +154,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
     | "getHelperLinks"
     | "listHelperHolders"
     | "listBackgroundWorkThreads"
+    | "getLimitRecoveryCandidates"
     | "getJobTokenBudget"
     | "getJobTokenUsage"
   >;
@@ -362,11 +367,28 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
     localWorkingMembers: Effect.fn("HelperPlaces.localWorkingMembers")(
       function* (lead, environmentId) {
         const holders = yield* projectionStore.listHelperHolders();
+        const { autoResumeLimitedThreads } = yield* serverSettings.getSettings.pipe(Effect.orDie);
+        const resumes = {
+          now: yield* DateTime.now,
+          autoResume: autoResumeLimitedThreads,
+          snooze: false,
+        };
+        const atLimit = [
+          ...(yield* projectionStore.getLimitRecoveryCandidates({
+            ...resumes,
+            activeLimitsOnly: true,
+          })),
+          ...(yield* projectionStore.getLimitRecoveryCandidates({
+            ...resumes,
+            includePendingResumes: true,
+          })),
+        ];
         const ids = [
           ...new Set([
             ...holders.map((holder) => holder.threadId),
             // Stop must reach these too; they hold no helper place.
             ...(yield* projectionStore.listBackgroundWorkThreads()),
+            ...atLimit.map((thread) => thread.id),
           ]),
         ];
         const jobOfThread = yield* jobsOf(ids);
@@ -441,7 +463,9 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
         (command.type === "message.dispatch" &&
           ((command.createdBy === "agent" && command.creationSource === "mcp") ||
             (command.createdBy === "agent" &&
-              command.usageLimitContinuationOfRunId !== undefined)));
+              // A resume or handover by the server itself, after a usage limit.
+              (command.usageLimitContinuationOfRunId !== undefined ||
+                command.manualContinuationOfRunId !== undefined))));
       if (!startsHelper && (!agentAsks || working.size === 0)) return yield* commit;
       return yield* lock.withPermit(admitStarts(created, working).pipe(Effect.andThen(commit)));
     }),
