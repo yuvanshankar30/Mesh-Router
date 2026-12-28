@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   API_PROVIDERS,
   accountUsesSmallestContextWindow,
+  apiProviderHarnesses,
   getApiProvider,
   resolveApiProviderEndpoint,
 } from "./apiProviders.ts";
@@ -60,6 +61,39 @@ describe("the API provider catalog", () => {
     expect(wire("custom-anthropic", "codex")).toBe("harnessUnavailable");
     expect(wire("nope", "codex")).toBe("unknownProvider");
     expect(getApiProvider("nope")).toBeUndefined();
+  });
+
+  it("runs every provider on Pi, in that provider's own format where Pi speaks it", () => {
+    const wire = (id: string) => {
+      const resolved = resolveApiProviderEndpoint({ id, baseUrl: "https://own.test/v1" }, "pi");
+      return resolved.ok ? [resolved.endpoint.wire, resolved.endpoint.pi] : resolved.problem;
+    };
+    expect(wire("anthropic")).toEqual(["anthropic", true]);
+    expect(wire("custom-anthropic")).toEqual(["anthropic", true]);
+    expect(wire("openai")).toEqual(["responses", true]);
+    for (const id of ["deepseek", "nebius", "custom-openai"]) {
+      expect(wire(id), id).toEqual(["chat", true]);
+    }
+    // Vercel's gateway is an own address.
+    expect(
+      resolveApiProviderEndpoint(
+        { id: "custom-openai", baseUrl: "https://ai-gateway.vercel.sh/v1" },
+        "pi",
+      ),
+    ).toMatchObject({ endpoint: { wire: "chat", pi: true } });
+    for (const provider of API_PROVIDERS) {
+      expect(apiProviderHarnesses(provider), provider.id).toContain("pi");
+    }
+    // Claude Code and Codex are not told they are Pi.
+    expect(resolveApiProviderEndpoint({ id: "deepseek" }, "codex")).not.toHaveProperty(
+      "endpoint.pi",
+    );
+  });
+
+  it("starts DeepSeek, Token Factory and an own OpenAI-style address on Pi", () => {
+    expect(
+      API_PROVIDERS.filter((provider) => provider.suggestedHarness === "pi").map((p) => p.id),
+    ).toEqual(["deepseek", "nebius", "custom-openai"]);
   });
 
   it("ignores a typed address for a fixed provider, so its key goes nowhere else", () => {

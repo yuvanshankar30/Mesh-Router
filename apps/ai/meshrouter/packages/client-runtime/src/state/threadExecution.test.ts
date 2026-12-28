@@ -421,6 +421,42 @@ describe("thread execution presentation", () => {
       ])?.providerStarting,
     ).toEqual({ instanceId, driver, apiProviderId: "openrouter", displayName: "Office" });
   });
+
+  it("says Pi is starting for an API account on it, whatever the chat ran on before", () => {
+    const startingRun = run("run-starting", 1, "starting");
+    const instanceId = startingRun.providerInstanceId;
+    const projection = {
+      ...v2Projection,
+      runs: [startingRun],
+      // Left over from when the account ran on Claude Code.
+      providerSessions: [
+        {
+          providerInstanceId: instanceId,
+          driver: ProviderDriverKind.make("claudeAgent"),
+          status: "starting",
+          startupPhase: "hooks",
+        },
+      ] as unknown as typeof v2Projection.providerSessions,
+      updatedAt: now,
+    };
+    const driver = ProviderDriverKind.make("pi");
+
+    const activity = deriveThreadActivityRun(projection, [
+      {
+        instanceId,
+        driver,
+        displayName: "Token Factory",
+        apiProvider: { id: "nebius", name: "Nebius Token Factory" },
+      },
+    ]);
+    expect(activity?.providerStartingLabel).toBe("Starting Pi");
+    expect(activity?.providerStarting).toEqual({
+      instanceId,
+      driver,
+      apiProviderId: "nebius",
+      displayName: "Token Factory",
+    });
+  });
 });
 
 describe("formatSelectedEffort", () => {
