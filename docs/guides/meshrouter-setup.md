@@ -158,7 +158,7 @@ computer that has not run MeshRouter before:
 | iPhone app | `apps/ai/meshrouter/apps/mobile` | Needs Xcode, and a website (gate) to connect with a code |
 | Apple Watch app | `apps/ai/meshrouter/apps/watch` | Built inside the iPhone app |
 | Sign-in and proxy | `apps/ai/gate` | A Cloudflare Worker. Use your own Cloudflare and Firebase projects |
-| Background services | `apps/ai/ops` | Keep the server and its tunnel running on a Mac or a Windows PC |
+| Background services | `apps/ai/ops` | Keep the server and its tunnel running on a Mac or a Windows PC. One command installs or updates them |
 
 The iPhone and Watch apps point at an example address, `https://meshrouter.example.com`, and the Mac app
 at no website, until you build them with your own. Build them
