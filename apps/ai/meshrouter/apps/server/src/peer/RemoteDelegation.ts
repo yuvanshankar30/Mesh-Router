@@ -49,6 +49,7 @@ import {
   taskPrompt,
   withoutAgentModePicks,
 } from "../mcp/delegatedTaskModes.ts";
+import { helperLimitFailure } from "../mcp/helperLimitFailure.ts";
 import { followUpOwnerRun } from "../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -95,6 +96,11 @@ const RemoteCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   failureMode: "return",
 });
 
+const placesUnavailable = new OrchestratorMcpFailure({
+  code: "orchestration_error",
+  message: "Unable to check how many helpers this job has running. The helper was not started.",
+});
+
 /**
  * `delegate_task` to a linked environment. The task's child is an ordinary
  * thread there, launched through the link; the parent here records the task
@@ -112,6 +118,16 @@ export class RemoteDelegation extends Context.Service<
         };
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
+    /**
+     * Runs a `t3_thread_send` to `threadId` there. When that thread is an idle helper of the
+     * calling thread, the send starts it again, so it needs a place in the job here too.
+     */
+    readonly sending: <A, E, R>(
+      scope: McpInvocationContext.McpInvocationScope,
+      environmentId: EnvironmentId,
+      threadId: ThreadId,
+      send: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E | OrchestratorMcpFailure, R>;
     /**
      * A `t3_thread_send` there that started or queued a run on the thread of
      * one of this thread's tasks that has its result: like a follow-up to a
@@ -282,6 +298,15 @@ const make = Effect.gen(function* () {
     return chosen.providerInstanceId;
   });
 
+  /** Holds a place, until the scope closes, for a helper that starts in a linked environment. */
+  const holdPlace = (id: string, threadId: ThreadId) =>
+    Effect.acquireRelease(
+      threads.helperPlaces
+        .hold(id, threadId)
+        .pipe(Effect.mapError((error) => helperLimitFailure(error) ?? placesUnavailable)),
+      (release) => release,
+    );
+
   const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
     function* (scope, input) {
       const parent = yield* threads
@@ -379,6 +404,15 @@ const make = Effect.gen(function* () {
       const key = input.clientRequestId ?? (yield* random.uuidV4());
       const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
+      const commandId = CommandId.make(
+        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
+      );
+      // The helper starts there before its task is recorded here, so its place is held first. A
+      // retry of a recorded task starts none.
+      const recordedBefore = yield* threads
+        .hasReceipt(commandId)
+        .pipe(Effect.mapError(() => placesUnavailable));
+      if (!recordedBefore) yield* holdPlace(commandId, scope.thread.threadId);
       const launched = yield* forwarding
         .call(scope, ProjectToolkit.tools.t3_thread_launch, target.environmentId, {
           projectId,
@@ -419,9 +453,6 @@ const make = Effect.gen(function* () {
       const link = yield* links.get(target.environmentId).pipe(
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
-      );
-      const commandId = CommandId.make(
-        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
       );
       const remoteChild: OrchestrationV2RemoteTaskChild = {
         environmentId: target.environmentId,
@@ -491,6 +522,27 @@ const make = Effect.gen(function* () {
       }
       yield* followOne(scope.thread.threadId, taskId).pipe(Effect.forkIn(followers));
       return { taskId };
+    },
+    Effect.scoped,
+  );
+
+  const sending: RemoteDelegation["Service"]["sending"] = Effect.fn("RemoteDelegation.sending")(
+    function* (scope, environmentId, threadId, send) {
+      if (scope.thread === undefined) return yield* send;
+      const parentThreadId = scope.thread.threadId;
+      const { subagents } = yield* threads
+        .getThreadRecords(parentThreadId, ["subagents"])
+        .pipe(Effect.mapError(() => placesUnavailable));
+      const tasks = subagents.filter(
+        ({ remoteChild }) =>
+          remoteChild?.environmentId === environmentId && remoteChild.threadId === threadId,
+      );
+      // An open task already holds the helper's place.
+      if (tasks.length === 0 || tasks.some(({ result }) => result === null)) return yield* send;
+      return yield* holdPlace(`send:${environmentId}/${threadId}`, parentThreadId).pipe(
+        Effect.andThen(send),
+        Effect.scoped,
+      );
     },
   );
 
@@ -1411,7 +1463,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({ delegate, sending, followUp, cancel, runStatus, start });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

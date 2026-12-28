@@ -139,6 +139,11 @@ import {
 } from "./pullRequestWatch.ts";
 import { outputRequestProblem } from "./runOutput.ts";
 import { BACKGROUND_WORK_REFUSALS, userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
+import {
+  type HelperPlaces,
+  makeHelperPlaces,
+  OrchestratorHelperLimitError,
+} from "./HelperPlaces.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { ServerActivation, withoutParentSpan } from "../serverActivation.ts";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
@@ -521,6 +526,7 @@ export const OrchestratorV2Error = Schema.Union([
   OrchestratorProviderSelectionBusyError,
   OrchestratorRuntimeModeAboveCeilingError,
   OrchestratorSteerBlockedByQuestionError,
+  OrchestratorHelperLimitError,
 ]);
 export type OrchestratorV2Error = typeof OrchestratorV2Error.Type;
 
@@ -539,6 +545,8 @@ export interface OrchestratorV2DispatchResult {
 }
 
 export interface OrchestratorV2Shape {
+  /** The limits on how many helpers a job runs and how deep they nest. */
+  readonly helperPlaces: HelperPlaces;
   readonly resumeQueuedRuns: Effect.Effect<number, OrchestratorV2Error>;
   readonly recoverDelegatedTasks: Effect.Effect<void>;
   readonly recoverDelegatedTask: (
@@ -2098,6 +2106,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const providerSwitchService = yield* ProviderSwitchServiceV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimePolicy = yield* RuntimePolicyV2;
+  const helperPlaces = yield* makeHelperPlaces({ projectionStore, serverSettings });
   // Dispatch records the checkpoint root. ProviderTurnStartService discovers the live folders after commit.
   const resolveCheckpointCwd = (thread: OrchestrationV2AppThread, modelSelection: ModelSelection) =>
     runtimePolicy
@@ -5197,6 +5206,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : command.launchedFrom === undefined
           ? {}
           : { launchedFrom: command.launchedFrom }),
+      ...(command.helperJob === undefined ? {} : { helperJob: command.helperJob }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       lineage: {
         parentThreadId: null,
@@ -20322,7 +20332,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       } satisfies OrchestratorV2DispatchResult;
     }
     const acceptedAt = plan.events.at(-1)?.occurredAt ?? (yield* DateTime.now);
-    const committed = yield* eventSink
+    const commit = eventSink
       .commitCommand({
         commandId: command.commandId,
         threadId: commandThreadId(command),
@@ -20357,6 +20367,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               commandType: command.type,
               cause,
             }),
+        ),
+      );
+    // Refused here, past the rejection receipt: a place frees up later, and the same call may retry.
+    const committed = yield* helperPlaces
+      .admit(command, plan.events, commit)
+      .pipe(
+        Effect.mapError((error) =>
+          error._tag === "OrchestratorHelperLimitError" ||
+          error._tag === "OrchestratorDispatchError"
+            ? error
+            : new OrchestratorProjectionError({ threadId: commandThreadId(command), cause: error }),
         ),
       );
 
@@ -21858,6 +21879,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
         ),
       ),
+    helperPlaces,
     streamDomainEvents: domainEventsFromLatest(),
     streamDomainEventsFrom,
     streamReactorEvents: (reactor, afterSequence) =>

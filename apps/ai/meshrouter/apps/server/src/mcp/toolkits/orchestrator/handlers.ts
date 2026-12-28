@@ -239,6 +239,12 @@ const handlers = {
         const remote = yield* RemoteDelegation.RemoteDelegation;
         return yield* remote.followUp(scope, environmentId, input, sent);
       }),
+    (input, environmentId, send) =>
+      Effect.gen(function* () {
+        const scope = yield* McpInvocationContext.McpInvocationContext;
+        const remote = yield* RemoteDelegation.RemoteDelegation;
+        return yield* remote.sending(scope, environmentId, input.threadId, send);
+      }),
   ),
   t3_thread_wait: McpToolAccess.reads((input) =>
     Effect.gen(function* () {

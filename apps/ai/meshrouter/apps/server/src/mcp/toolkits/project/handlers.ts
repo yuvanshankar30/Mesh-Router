@@ -60,6 +60,7 @@ import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SpawnGroup from "../../spawnGroup.ts";
+import { helperLimitFailure } from "../../helperLimitFailure.ts";
 import {
   launchCommandId,
   loadCaller,
@@ -678,6 +679,7 @@ const launchesThread = McpToolAccess.startsThreads(
         }
       }
       const launchedFrom = McpInvocationContext.callerThread(scope);
+      const senderJob = scope.thread === undefined ? scope.client?.senderJob : undefined;
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -715,6 +717,15 @@ const launchesThread = McpToolAccess.startsThreads(
         // Kept only alongside linkOrigin: thread.create drops it otherwise.
         ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
         ...(launchedFrom === undefined ? {} : { launchedFrom }),
+        ...(senderJob === undefined
+          ? {}
+          : {
+              // A job that began here and comes back through a link is still this one's.
+              helperJob:
+                senderJob.environmentId === scope.environmentId
+                  ? { threadId: senderJob.threadId, depth: senderJob.depth }
+                  : senderJob,
+            }),
         // A link's word for it, like `delegatedFrom`: nothing else may name a run.
         ...(linkOrigin === undefined || input.workflowRun === undefined
           ? {}
@@ -740,7 +751,7 @@ const launchesThread = McpToolAccess.startsThreads(
               message: error.cause.message,
             });
           }
-          return unavailable();
+          return helperLimitFailure(error) ?? unavailable();
         }),
       );
       const thread = result.projection.thread;
