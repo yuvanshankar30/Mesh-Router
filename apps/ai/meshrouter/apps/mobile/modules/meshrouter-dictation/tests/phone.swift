@@ -116,6 +116,18 @@ func phoneSpeech() async {
         check(Groq.sent.count == 1, "\(name): not used again: \(Groq.sent.count)")
     }
 
+    // A finished download turns it on only when the keyboard is known to have the memory.
+    do {
+        let store = makePhone().0
+        check(!PhoneSpeech.mayStartByItself(store), "not before the keyboard has measured")
+        store.noteKeyboardRoom(130 * 1_048_576)
+        check(!PhoneSpeech.mayStartByItself(store), "not with too little")
+        store.noteKeyboardRoom(131 * 1_048_576)
+        check(PhoneSpeech.mayStartByItself(store), "by itself when it fits")
+        store.settings.language = "ja"
+        check(!PhoneSpeech.mayStartByItself(store), "not for a language it doesn't know")
+    }
+
     // A recording goes by the language it began with, whatever is chosen meanwhile.
     do {
         let (store, engine, _) = makePhone()

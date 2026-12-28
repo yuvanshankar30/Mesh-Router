@@ -27,6 +27,13 @@ public nonisolated final class PhoneSpeech: Sendable {
     /// Null, for a language it finds itself, is always fine.
     public static func knows(_ language: String?) -> Bool { language.map(languages.contains) ?? true }
 
+    /// Whether a finished download may turn speech on the iPhone on by itself. Only when the keyboard has measured
+    /// enough memory: else dictation there could stop working. A person can still choose it in the Dictation tab.
+    public static func mayStartByItself(_ store: DictationStore) -> Bool {
+        guard let room = store.keyboardRoom else { return false }
+        return room >= neededRoom && knows(store.settings.language)
+    }
+
     private let store: DictationStore
     private let model: any PhoneModel
     private let isKeyboard: Bool

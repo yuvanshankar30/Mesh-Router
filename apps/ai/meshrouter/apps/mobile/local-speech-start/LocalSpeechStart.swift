@@ -58,8 +58,8 @@ private final class ParakeetStore: PhoneModelStore, @unchecked Sendable {
 
   private func changed(_ state: ModelDownload.State) {
     // The person asked for it by downloading. Until now Groq stayed on, and it stays for a language the model
-    // doesn't know: the tab says so.
-    if state == .ready, PhoneSpeech.knows(store.settings.language) { choose(.phone) }
+    // doesn't know, or while it isn't sure that the keyboard has the memory: the tab says so.
+    if state == .ready, PhoneSpeech.mayStartByItself(store) { choose(.phone) }
     onChange?(Self.values(state))
   }
 
