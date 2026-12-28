@@ -10,6 +10,7 @@ import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 
 import {
   inheritedTerminalCredentialNames,
@@ -112,8 +113,85 @@ it.layer(NodeServices.layer)("provider account folders", (it) => {
       const agent = variable(pi, "PI_CODING_AGENT_DIR");
       assert.include(agent, path.join("provider-accounts", "pi"));
       if (symlinksSupported) {
-        assert.deepStrictEqual(yield* fileSystem.readDirectory(agent), ["prompts"]);
+        assert.include(yield* fileSystem.readDirectory(agent), "prompts");
       }
+    }),
+  );
+
+  it.effect("shares Pi's settings and installed packages, including ones added later", () =>
+    Effect.gen(function* () {
+      if (!symlinksSupported) return;
+      const { fileSystem, path, home, add } = yield* makeHarness;
+      const source = path.join(home, ".pi", "agent");
+      yield* fileSystem.writeFileString(path.join(source, "settings.json"), '{"packages":[]}');
+      yield* fileSystem.writeFileString(path.join(source, "auth.json"), "first sign-in");
+      const agent = variable(
+        yield* add("pi_work", instance("pi"), { pi: instance("pi") }),
+        "PI_CODING_AGENT_DIR",
+      );
+      assert.deepStrictEqual((yield* fileSystem.readDirectory(agent)).toSorted(), [
+        "auth.json",
+        "extensions",
+        "git",
+        "npm",
+        "prompts",
+        "settings.json",
+        "skills",
+        "themes",
+      ]);
+      assert.strictEqual(yield* fileSystem.readFileString(path.join(agent, "auth.json")), "{}\n");
+      assert.strictEqual(
+        yield* fileSystem.readFileString(path.join(agent, "settings.json")),
+        '{"packages":[]}',
+      );
+      // What `pi install` does in the first account afterwards.
+      yield* fileSystem.makeDirectory(path.join(source, "npm", "node_modules", "guard"), {
+        recursive: true,
+      });
+      assert.isTrue(yield* fileSystem.exists(path.join(agent, "npm", "node_modules", "guard")));
+    }),
+  );
+
+  it.effect("shares from the Pi folder the first account's variables name", () =>
+    Effect.gen(function* () {
+      if (!symlinksSupported) return;
+      const { fileSystem, path, home, add } = yield* makeHarness;
+      const own = path.join(home, "my-pi");
+      yield* fileSystem.makeDirectory(path.join(own, "skills", "mine"), { recursive: true });
+      yield* fileSystem.makeDirectory(path.join(own, "commands"), { recursive: true });
+      const added = yield* add("pi_work", instance("pi"), {
+        pi: instance("pi", {
+          environment: [{ name: "PI_CODING_AGENT_DIR", value: "~/my-pi", sensitive: false }],
+        }),
+      });
+      const agent = variable(added, "PI_CODING_AGENT_DIR");
+      assert.deepStrictEqual(yield* fileSystem.readDirectory(path.join(agent, "skills")), ["mine"]);
+      // Nothing is made where Pi would still move the legacy `commands` folder.
+      assert.isFalse(yield* fileSystem.exists(path.join(own, "prompts")));
+      assert.isFalse(yield* fileSystem.exists(path.join(home, ".pi", "agent", "npm")));
+    }),
+  );
+
+  it.effect("hard links a file where Windows refuses the symbolic link", () =>
+    Effect.gen(function* () {
+      if (!symlinksSupported) return;
+      const { fileSystem, path, add } = yield* makeHarness;
+      const refused = Effect.fail(
+        PlatformError.systemError({
+          _tag: "PermissionDenied",
+          module: "FileSystem",
+          method: "symlink",
+        }),
+      );
+      const added = yield* add("claude_work", instance("claudeAgent")).pipe(
+        Effect.provideService(FileSystem.FileSystem, { ...fileSystem, symlink: () => refused }),
+        Effect.provideService(HostProcess.Platform, "win32"),
+      );
+      const folder = config(added).homePath!;
+      assert.strictEqual(
+        yield* fileSystem.readFileString(path.join(folder, "CLAUDE.md")),
+        ".claude/CLAUDE.md",
+      );
     }),
   );
 

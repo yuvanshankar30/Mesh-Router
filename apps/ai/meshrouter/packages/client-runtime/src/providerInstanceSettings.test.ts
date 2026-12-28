@@ -11,6 +11,7 @@ import {
   canWriteProviderOverride,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
+  providerInstanceRemovalPrompt,
 } from "./providerInstanceSettings.ts";
 
 describe("buildProviderInstanceOverridePatch", () => {
@@ -164,5 +165,37 @@ describe("managedInstanceLocks", () => {
     expect(locks && [...locks.configKeys]).toEqual(["binaryPath"]);
     expect(locks && [...locks.environmentNames]).toEqual(["OPENAI_BASE_URL", "HTTPS_PROXY"]);
     expect(locks?.reason).toBe("Managed by Example Corp.");
+  });
+});
+
+describe("providerInstanceRemovalPrompt", () => {
+  const folder = "/state/provider-accounts/x/0f8fad5b-d9cb-469f-a165-70867728950e";
+  const variable = (name: string, value: string) => ({ name, value, sensitive: false });
+  const asked = (driver: string, extra: object, isDefault = false) =>
+    providerInstanceRemovalPrompt({
+      instanceId: ProviderInstanceId.make(isDefault ? driver : `${driver}_work`),
+      driver: ProviderDriverKind.make(driver),
+      explicitInstance: { driver: ProviderDriverKind.make(driver), ...extra },
+      isDefault,
+    }).consequence;
+
+  it("says the sign-in stays when the account has a folder the server made", () => {
+    for (const [driver, extra] of [
+      ["claudeAgent", { config: { homePath: folder } }],
+      ["codex", { config: { shadowHomePath: folder } }],
+      ["opencode", { environment: [variable("XDG_DATA_HOME", `${folder}/data`)] }],
+      ["pi", { environment: [variable("PI_CODING_AGENT_DIR", folder)] }],
+    ] as const) {
+      for (const isDefault of [false, true]) {
+        expect(asked(driver, extra, isDefault)).toContain("sign out before you remove");
+      }
+    }
+  });
+
+  it("says nothing of a sign-in for a folder the server did not make", () => {
+    expect(asked("claudeAgent", { config: { homePath: "~/.claude-work" } })).not.toContain(
+      "sign-in",
+    );
+    expect(asked("kiro", {})).not.toContain("sign-in");
   });
 });

@@ -2035,33 +2035,46 @@ const make = Effect.gen(function* () {
         guard,
       ),
     updateProviderInstance: (mutation, patch = {}) =>
-      updateAndPersistSettings(patch, (current) =>
-        Effect.gen(function* () {
-          yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
-          yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
-          const patched = applyServerSettingsPatch(current, patch);
-          const withFolder = yield* withProviderAccountFolder({
-            settings: patched,
-            mutation,
-            stateDir,
-            lockedInstanceFields: managedPolicy?.limits?.providers?.lockedInstanceFields,
-          }).pipe(
-            Effect.provideService(FileSystem.FileSystem, fs),
-            Effect.provideService(Path.Path, pathService),
-            Effect.mapError(
-              (cause) =>
-                new ServerSettingsError({
-                  settingsPath,
-                  operation: "normalize",
-                  providerInstanceId: mutation.instanceId,
-                  detail: "Could not make a folder for the new account.",
-                  cause,
-                }),
-            ),
-          );
-          return applyProviderInstanceMutation(patched, withFolder);
-        }),
-      ),
+      Effect.suspend(() => {
+        let madeFolder: string | undefined;
+        // A refused or failed create must not leave the folder made for it.
+        const removeUnsavedFolder = Effect.gen(function* () {
+          if (madeFolder === undefined) return;
+          const { settings } = yield* reloadSettings;
+          if (settings.providerInstances[mutation.instanceId] !== undefined) return;
+          yield* fs.remove(madeFolder, { recursive: true, force: true });
+        }).pipe(Effect.ignore);
+        return updateAndPersistSettings(patch, (current) =>
+          Effect.gen(function* () {
+            yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
+            yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
+            const patched = applyServerSettingsPatch(current, patch);
+            const withFolder = yield* withProviderAccountFolder({
+              settings: patched,
+              mutation,
+              stateDir,
+              lockedInstanceFields: managedPolicy?.limits?.providers?.lockedInstanceFields,
+              onFolder: (directory) => {
+                madeFolder = directory;
+              },
+            }).pipe(
+              Effect.provideService(FileSystem.FileSystem, fs),
+              Effect.provideService(Path.Path, pathService),
+              Effect.mapError(
+                (cause) =>
+                  new ServerSettingsError({
+                    settingsPath,
+                    operation: "normalize",
+                    providerInstanceId: mutation.instanceId,
+                    detail: "Could not make a folder for the new account.",
+                    cause,
+                  }),
+              ),
+            );
+            return applyProviderInstanceMutation(patched, withFolder);
+          }),
+        ).pipe(Effect.onError(() => removeUnsavedFolder));
+      }),
     updateProjectMcpServer: (projectId, name, server) =>
       updateAndPersistSettings({}, (current) =>
         Effect.succeed(setProjectMcpServer(current, projectId, name, server)),

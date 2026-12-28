@@ -7651,7 +7651,7 @@
   "7b08634723170a91": "Får en egen inloggning. Inställningar, färdigheter och chatthistorik delas.",
   "f2a79858eea07d70": "Får en egen inloggning. Färdigheter, kommandon, agenter och CLAUDE.md delas, men inte chatthistoriken.",
   "06320ee34aacdf95": "Får en egen inloggning och chatthistorik. Inställningarna delas.",
-  "85f6dda3aeffb7ee": "Får en egen inloggning. Färdigheter, prompter och tillägg delas.",
+  "0b33780fb95282b0": "Får en egen inloggning. Inställningar, färdigheter, prompter, tillägg, teman och installerade paket delas. Paket som lagts till från en lokal mapp delas inte.",
   "c38c5e8dc68201c8": "Får en egen inloggning.",
   "f566d91daa23259b": [["provider"], " sparar en inloggning per dator. Ett andra konto behöver en egen nyckel eller token."],
   "e1a96167e12d41f8": "Muse Code sparar en inloggning per dator.",
@@ -25671,6 +25671,7 @@
   "5a4824588f511bd9": "modeller",
   "bdd4f321d5e8a584": "Uppdateringen av inställningarna misslyckades.",
   "d6cd96276e3373fc": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort.",
+  "429e90816617ff74": "Inloggningen finns kvar på datorn. Logga ut innan du tar bort kontot om du vill ta bort den.",
   "2d27e987622232bd": [
     "Ta bort leverantören ",
     [

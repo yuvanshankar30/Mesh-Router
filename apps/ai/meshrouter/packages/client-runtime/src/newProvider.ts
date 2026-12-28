@@ -564,7 +564,11 @@ export function newProviderAccountNote(
     case "opencode":
       return folder(msg("Gets its own sign-in and chat history. Settings are shared."));
     case "pi":
-      return folder(msg("Gets its own sign-in. Skills, prompts and extensions are shared."));
+      return folder(
+        msg(
+          "Gets its own sign-in. Settings, skills, prompts, extensions, themes and installed packages are shared. Packages added from a local folder are not.",
+        ),
+      );
     case "cursor":
     case "antigravity":
       return resolve(msg("Gets its own sign-in."));

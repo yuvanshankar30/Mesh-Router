@@ -23,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Exit from "effect/Exit";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
@@ -230,6 +231,44 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         folder,
       );
     }).pipe(Effect.scoped, Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("leaves no folder behind when a new account is refused or can't be saved", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-account-home-" });
+      const skill = path.join(home, ".claude", "skills", "one.md");
+      yield* fs.makeDirectory(path.dirname(skill), { recursive: true });
+      yield* fs.writeFileString(skill, "mine");
+      const result = yield* service
+        .updateProviderInstance({
+          operation: "create",
+          instanceId: ProviderInstanceId.make("claude_work"),
+          instance: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+        })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.exit,
+        );
+      assert.isTrue(Exit.isFailure(result));
+      const made = path.join(stateDir, "provider-accounts", "claudeAgent");
+      assert.deepStrictEqual(yield* fs.readDirectory(made), []);
+      // Taking the folder away takes the links, never what they point at.
+      assert.strictEqual(yield* fs.readFileString(skill), "mine");
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        layerServerSettings({
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { providers: { allowedDrivers: [ProviderDriverKind.make("codex")] } },
+        }),
+      ),
+    ),
   );
 
   it.effect("still adds another account where a managed policy owns the account folders", () =>

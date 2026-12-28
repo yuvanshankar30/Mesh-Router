@@ -7682,7 +7682,7 @@
   "7b08634723170a91": "Gets its own sign-in. Settings, skills and chat history are shared.",
   "f2a79858eea07d70": "Gets its own sign-in. Skills, commands, agents and CLAUDE.md are shared, chat history is not.",
   "06320ee34aacdf95": "Gets its own sign-in and chat history. Settings are shared.",
-  "85f6dda3aeffb7ee": "Gets its own sign-in. Skills, prompts and extensions are shared.",
+  "0b33780fb95282b0": "Gets its own sign-in. Settings, skills, prompts, extensions, themes and installed packages are shared. Packages added from a local folder are not.",
   "c38c5e8dc68201c8": "Gets its own sign-in.",
   "f566d91daa23259b": [["provider"], " keeps one sign-in per computer. A second account needs its own key or token."],
   "e1a96167e12d41f8": "Muse Code keeps one sign-in per computer.",
@@ -25722,6 +25722,7 @@
   "5a4824588f511bd9": "models",
   "bdd4f321d5e8a584": "The settings update failed.",
   "d6cd96276e3373fc": "Its saved settings, including any custom command, will be removed.",
+  "429e90816617ff74": "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
   "2d27e987622232bd": [
     "Remove the ",
     [

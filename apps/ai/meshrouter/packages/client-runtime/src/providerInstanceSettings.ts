@@ -29,6 +29,10 @@ import {
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
 import type { ProviderSignInKey } from "@t3tools/provider-core/client";
+import {
+  isProviderAccountFolder,
+  openCodeAccountFolder,
+} from "@t3tools/provider-core/server/accountFolder";
 import { mSource, msg, type M } from "gt-i18n";
 
 import {
@@ -568,22 +572,35 @@ export function providerInstanceRemovalPrompt(
   const instance = explicitInstance ?? { driver };
   const provider = providerInstanceName(instance);
   const removed = msg("Its saved settings, including any custom command, will be removed.");
+  // Only a folder the server made holds a sign-in that no other account uses.
+  const signInStays = [
+    readProviderConfigText(instance.config, "homePath"),
+    readProviderConfigText(instance.config, "shadowHomePath"),
+    openCodeAccountFolder(instance.environment),
+    instance.environment?.find((variable) => variable.name === "PI_CODING_AGENT_DIR")?.value,
+  ].some((folder) => typeof folder === "string" && isProviderAccountFolder(folder));
+  const andSignIn = (text: string) =>
+    signInStays
+      ? `${text}\n\n${resolve(msg("Its sign-in stays on the computer. To remove it, sign out before you remove the account."))}`
+      : text;
   if (!isDefault) {
     return {
       question: resolve(msg`Remove the ${{ provider }} provider?`),
-      consequence: resolve(removed),
+      consequence: andSignIn(resolve(removed)),
     };
   }
   const turnsOff =
     resolveProviderInstanceEnabled(instance) && !resolveProviderInstanceEnabled({ driver });
   return {
     question: resolve(msg`Reset the ${{ provider }} provider to its defaults?`),
-    consequence: resolve(
-      turnsOff
-        ? msg(
-            "Its saved settings, including any custom command, will be removed. It will also be turned off.",
-          )
-        : removed,
+    consequence: andSignIn(
+      resolve(
+        turnsOff
+          ? msg(
+              "Its saved settings, including any custom command, will be removed. It will also be turned off.",
+            )
+          : removed,
+      ),
     ),
   };
 }

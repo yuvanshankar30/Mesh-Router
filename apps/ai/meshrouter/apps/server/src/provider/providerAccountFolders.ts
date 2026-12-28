@@ -35,7 +35,9 @@ const CLAUDE_ACCOUNT_VARIABLES = [
   "CLAUDE_CODE_USE_FOUNDRY",
 ];
 const CLAUDE_SHARED_ENTRIES = ["skills", "commands", "agents", "CLAUDE.md"];
-const PI_SHARED_ENTRIES = ["skills", "prompts", "extensions", "themes"];
+// `npm` and `git` hold installed packages, and `settings.json` is where Pi lists them.
+const PI_SHARED_DIRECTORIES = ["skills", "prompts", "extensions", "themes", "npm", "git"];
+const PI_SHARED_ENTRIES = [...PI_SHARED_DIRECTORIES, "settings.json"];
 
 const configText = (instance: ProviderInstanceConfig, key: string): string => {
   const config = instance.config;
@@ -96,14 +98,16 @@ const linkEntry = Effect.fnUntraced(function* (target: string, link: string) {
   if (info._tag === "None") return;
   const windows = (yield* HostProcess.Platform) === "win32";
   yield* fileSystem.symlink(target, link).pipe(
-    Effect.catch((error) =>
-      windows && info.value.type === "Directory"
+    // Without elevation Windows links a folder by junction and a file by hard link.
+    Effect.catch((error) => {
+      if (!windows) return Effect.fail(error);
+      return info.value.type === "Directory"
         ? Effect.tryPromise({
             try: () => NodeFSP.symlink(target, link, "junction"),
             catch: () => error,
           })
-        : Effect.fail(error),
-    ),
+        : fileSystem.link(target, link);
+    }),
     Effect.catch((error) =>
       Effect.logWarning("A new provider account does not share this entry.", {
         target,
@@ -135,9 +139,32 @@ const linkOtherDirectories = Effect.fnUntraced(function* (from: string, into: st
 });
 
 /**
+ * Pi makes these as it goes, so what isn't there yet is made now: a later `pi install` then reaches
+ * both accounts. Nothing already there is changed.
+ */
+const preparePiFolder = Effect.fnUntraced(function* (agent: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  // Pi only moves a legacy `commands` folder to `prompts` while there is no `prompts`.
+  const legacy = yield* fileSystem
+    .exists(path.join(agent, "commands"))
+    .pipe(Effect.orElseSucceed(() => false));
+  for (const name of PI_SHARED_DIRECTORIES) {
+    if (name === "prompts" && legacy) continue;
+    yield* fileSystem
+      .makeDirectory(path.join(agent, name), { recursive: true })
+      .pipe(Effect.ignore);
+  }
+  yield* fileSystem
+    .writeFileString(path.join(agent, "settings.json"), "{}\n", { flag: "wx" })
+    .pipe(Effect.ignore);
+});
+
+/**
  * Gives a `create` mutation for a further account a private folder, so that signing it in leaves
  * the others signed in. Every other mutation comes back unchanged. Nothing here is ever deleted:
- * the folder holds links to the first account's files.
+ * the folder holds links to the first account's files. `onFolder` names the folder before it is
+ * made, so that the caller can take it away if the account is not saved after all.
  */
 export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(function* (input: {
   readonly settings: Pick<ServerSettings, "providerInstances">;
@@ -147,6 +174,7 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
   readonly lockedInstanceFields?: NonNullable<
     ManagedPolicySummaryLimits["providers"]
   >["lockedInstanceFields"];
+  readonly onFolder?: (directory: string) => void;
 }) {
   const { mutation, settings } = input;
   if (mutation.operation !== "create") return mutation;
@@ -167,6 +195,7 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
   const root = path.join(input.stateDir, PROVIDER_ACCOUNTS_DIRECTORY);
   // Random, so that a provider added again under an old name never picks up its sign-in.
   const directory = path.join(root, driver, yield* randomUuidV4);
+  input.onFolder?.(directory);
   yield* fileSystem.makeDirectory(directory, { recursive: true });
   for (const made of [root, path.dirname(directory), directory]) {
     yield* fileSystem.chmod(made, 0o700);
@@ -229,9 +258,21 @@ export const withProviderAccountFolder = Effect.fn("withProviderAccountFolder")(
       next = withVariables({ XDG_DATA_HOME: data, XDG_STATE_HOME: state });
       break;
     }
-    default:
-      yield* linkShared(folder("PI_CODING_AGENT_DIR", ".pi", "agent"), PI_SHARED_ENTRIES);
+    default: {
+      const named =
+        first?.driver === instance.driver
+          ? first.environment?.find((entry) => entry.name.toUpperCase() === "PI_CODING_AGENT_DIR")
+          : undefined;
+      const own = typeof named?.value === "string" ? expandHomePath(named.value.trim(), home) : "";
+      const agent = path.isAbsolute(own) ? own : folder("PI_CODING_AGENT_DIR", ".pi", "agent");
+      yield* preparePiFolder(agent);
+      yield* linkShared(agent, PI_SHARED_ENTRIES);
+      // Without one, Pi moves any old `apiKeys` in the shared settings into this account.
+      yield* fileSystem.writeFileString(path.join(directory, "auth.json"), "{}\n", {
+        mode: 0o600,
+      });
       next = withVariables({ PI_CODING_AGENT_DIR: directory });
+    }
   }
   return { ...mutation, instance: next };
 });

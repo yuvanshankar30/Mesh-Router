@@ -6,7 +6,7 @@ Run OpenCode **1.14.19+** or **OpenCode 2.0.18+** in MeshRouter. Install OpenCod
 
 Open the model picker in a chat, select OpenCode, then **Account → Manage account** (on a phone, open OpenCode in **Settings → Providers**). Choose **Sign in**, then pick OpenCode Zen, GitHub Copilot, OpenAI, an Anthropic API key or another provider. The sign-in runs in a terminal inside MeshRouter. **Add a sign-in** adds one more, and **Remove a sign-in** removes one. Without a sign-in, only the free models work.
 
-To add another OpenCode account, choose **Account → Add account** (or **+**) and then **OpenCode** again. It gets its own sign-ins and chat history and shares your OpenCode settings. Removing it (in its settings on a phone) leaves its folder and sign-ins on the server. There is no sign-in here when **Server URL** is set.
+To add another OpenCode account, choose **Account → Add account** (or **+**) and then **OpenCode** again. It gets its own sign-ins and chat history and shares your OpenCode settings. Removing it (in its settings on a phone) leaves its folder and sign-ins on the server, so use **Remove a sign-in** first if you don't want them there. There is no sign-in here when **Server URL** is set.
 
 ## OpenCode 1.x vs. 2.x
 

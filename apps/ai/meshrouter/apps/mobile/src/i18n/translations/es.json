@@ -7669,7 +7669,7 @@
   "7b08634723170a91": "Tiene su propio inicio de sesión. La configuración, las habilidades y el historial de chats se comparten.",
   "f2a79858eea07d70": "Tiene su propio inicio de sesión. Las habilidades, los comandos, los agentes y CLAUDE.md se comparten; el historial de chats, no.",
   "06320ee34aacdf95": "Tiene su propio inicio de sesión e historial de chats. La configuración se comparte.",
-  "85f6dda3aeffb7ee": "Tiene su propio inicio de sesión. Las habilidades, los prompts y las extensiones se comparten.",
+  "0b33780fb95282b0": "Tiene su propio inicio de sesión. Los ajustes, las habilidades, los prompts, las extensiones, los temas y los paquetes instalados se comparten. Los paquetes añadidos desde una carpeta local, no.",
   "c38c5e8dc68201c8": "Tiene su propio inicio de sesión.",
   "f566d91daa23259b": [["provider"], " guarda un solo inicio de sesión por equipo. Una segunda cuenta necesita su propia clave o token."],
   "e1a96167e12d41f8": "Muse Code guarda un solo inicio de sesión por equipo.",
@@ -25740,6 +25740,7 @@
   "5a4824588f511bd9": "modelos",
   "bdd4f321d5e8a584": "Falló la actualización de los ajustes.",
   "d6cd96276e3373fc": "Se quitarán sus ajustes guardados, incluido cualquier comando personalizado.",
+  "429e90816617ff74": "Su inicio de sesión permanece en el ordenador. Para eliminarlo, cierra sesión antes de quitar la cuenta.",
   "2d27e987622232bd": [
     "¿Quitar el proveedor ",
     [
