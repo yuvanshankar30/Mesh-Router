@@ -830,7 +830,7 @@ function DictationPage({
                     ? gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the microphone, the model and your settings.`
                     : gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
                   onPhone
-                    ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
+                    ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
                     : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
                   gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
                 ]}
@@ -977,7 +977,7 @@ function DictationPage({
         title={gt`Words`}
         footer={
           onPhone
-            ? gt`One per line. On this iPhone, only lines with “heard = right” work.`
+            ? gt`One per line. “heard = right” corrects a word. Say only the left side, and the right side is typed exactly. With a ${{ provider: "Groq" }} key and a tone, ${{ provider: "Groq" }} gets the list for clean-up.`
             : gt`One per line. Use “heard = right” for a word it keeps getting wrong. Say only the left side, and the right side is typed exactly.`
         }
       >

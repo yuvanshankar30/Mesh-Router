@@ -27391,12 +27391,12 @@
     ],
     " needs it for the internet and your key."
   ],
-  "048b13954125b9dc": [
+  "9d9773a357becfc5": [
     "Your recording stays on this iPhone. With a ",
     [
       "provider"
     ],
-    " key and a tone, the words and your own tone and word settings go to ",
+    " key and a tone, the words and your own tone, language and word settings go to ",
     [
       "provider"
     ],
@@ -27556,7 +27556,17 @@
     "’s data controls"
   ],
   "2949f9da9af3f590": "Words",
-  "7e8195ebe893b1e4": "One per line. On this iPhone, only lines with “heard = right” work.",
+  "a7f6a236c61da776": [
+    "One per line. “heard = right” corrects a word. Say only the left side, and the right side is typed exactly. With a ",
+    [
+      "provider"
+    ],
+    " key and a tone, ",
+    [
+      "provider"
+    ],
+    " gets the list for clean-up."
+  ],
   "88d38e1037dbf116": "One per line. Use “heard = right” for a word it keeps getting wrong. Say only the left side, and the right side is typed exactly.",
   "297f415036fbc412": "History",
   "5dc094d25bbe947f": "Without history, only the last text is kept, for up to an hour, for Insert last.",
