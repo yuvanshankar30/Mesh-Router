@@ -12,6 +12,15 @@ it("reports a camera that cannot be asked for", async () => {
   );
 });
 
+it("ignores the camera after Cancel or Paste code", async () => {
+  const scan = createCodeScan();
+  await scan.open(async () => ({ granted: true }));
+  scan.first(); // Cancel
+  const problems: string[] = [];
+  if (scan.first()) problems.push("noCamera");
+  expect(problems).toEqual([]);
+});
+
 it("takes one code from each look", async () => {
   const scan = createCodeScan();
   const granted = async () => ({ granted: true });

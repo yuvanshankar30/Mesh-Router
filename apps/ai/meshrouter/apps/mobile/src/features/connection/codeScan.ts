@@ -16,7 +16,10 @@ export function createCodeScan() {
       read = false;
       return null;
     },
-    /** The camera reports one code many times before it closes: true only for the first. */
+    /**
+     * True only for the first thing that ends this look: a code, a camera that fails, Paste code or Cancel. The
+     * camera reports one code many times, and can report a failure late.
+     */
     first(): boolean {
       if (read) return false;
       read = true;

@@ -145,10 +145,12 @@ export function WelcomeRouteScreen() {
   }
 
   function pasteCode() {
+    codeScan.first(); // From here on the camera has no say.
     Clipboard.getStringAsync().then(connect, () => fail("notCode"));
   }
 
   function cancel() {
+    codeScan.first();
     attempt.current?.abort();
     setProgress({ step: "start" });
   }
@@ -280,7 +282,9 @@ export function WelcomeRouteScreen() {
             <CameraView
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
               onBarcodeScanned={readCode}
-              onMountError={() => fail("noCamera")}
+              onMountError={() => {
+                if (codeScan.first()) fail("noCamera");
+              }}
               style={StyleSheet.absoluteFill}
             />
           </View>
