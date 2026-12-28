@@ -24,7 +24,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import * as ServerSettings from "../serverSettings.ts";
-import { endpointProblemDetail } from "./problems.ts";
+import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
 export class ApiProviderCheck extends Context.Service<
   ApiProviderCheck,
@@ -333,8 +333,8 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => failure("notFound", "MeshRouter couldn't read the saved account.")),
     );
     const account = saved.providerInstances[input.instanceId];
-    const harness = account?.driver;
-    if (!account?.apiProvider || (harness !== "claudeAgent" && harness !== "codex")) {
+    const harness = account ? apiHarnessOf(account.driver) : undefined;
+    if (!account?.apiProvider || harness === undefined) {
       return yield* sentence("notFound", "");
     }
     const savedKey = account.environment?.findLast(
@@ -342,7 +342,7 @@ const make = Effect.gen(function* () {
     )?.value;
     return {
       ref: account.apiProvider,
-      harness: harness === "codex" ? ("codex" as const) : ("claudeAgent" as const),
+      harness,
       apiKey: input.apiKey ?? (typeof savedKey === "string" ? savedKey : ""),
     };
   });

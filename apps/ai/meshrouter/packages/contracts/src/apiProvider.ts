@@ -20,7 +20,7 @@ export const ServerApiProvider = Schema.Struct({
 export type ServerApiProvider = typeof ServerApiProvider.Type;
 
 /** Equals the driver kind of the account. */
-export const ApiHarness = Schema.Literals(["claudeAgent", "codex"]);
+export const ApiHarness = Schema.Literals(["claudeAgent", "codex", "pi"]);
 export type ApiHarness = typeof ApiHarness.Type;
 
 const ApiKeyInput = Schema.String.check(Schema.isMaxLength(4096));

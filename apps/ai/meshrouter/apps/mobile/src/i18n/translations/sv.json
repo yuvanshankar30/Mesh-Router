@@ -27112,9 +27112,6 @@
   "5361d09fdf72c0cd": "den här datorn",
   "94b617cace084a2a": "Lägg till i",
   "14fbfdfe3942490e": "Kör med",
-  "596e5c600e51ba61": "Lägg till leverantören två gånger för att använda båda.",
-  "44f99acd6f555bca": "Claude Code kan inte använda den här leverantören.",
-  "7f66b78bfb51c314": "Codex kan inte använda den här leverantören.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -27332,5 +27329,13 @@
       "program"
     ],
     ", som inte är installerat."
-  ]
+  ],
+  "87d2ccc19e37254a": [["program"], " kan inte använda den här leverantören."],
+  "e96af48095f996ea": ["Uppdatera MeshRouter på ", ["computer"], " för att köra det här kontot med Pi."],
+  "1e7407469e97fa46": "Pi har inget planläge och kör kommandon utan sandlåda.",
+  "e7c5095532619ab5": "Förslag",
+  "4763a5ccbc74e89d": ["Pi är inte installerat på ", ["computer"], ". Kör det här i en terminal där:"],
+  "e73bc18388327c0e": ["Chattar på det här kontot fortsätter i ", ["program"], ". Varje chatt får en sammanfattning av konversationen hittills. Ett pågående svar kan avbrytas."],
+  "b0a6c1486dce5ef7": "via Pi",
+  "8ff5b4549434296e": "Lägg till leverantören igen för att använda fler än ett."
 }

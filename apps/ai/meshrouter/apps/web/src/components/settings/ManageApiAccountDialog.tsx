@@ -1,13 +1,21 @@
 import {
   apiAccountCheckInput,
+  apiAccountHarnesses,
   apiAccountModelsOf,
+  apiAccountsRunOnPi,
   apiHarnessLabel,
+  apiHarnessOfAccount,
+  apiProgramName,
+  isApiProgramMissing,
   savedApiModelChoice,
   withApiAccountAddress,
+  withApiAccountHarness,
   withApiAccountKey,
   withApiAccountModels,
   withFoundModels,
 } from "@t3tools/client-runtime/api-accounts";
+import { useAtomValue } from "@effect/atom-react";
+import { missingApiProgramNote } from "@t3tools/client-runtime/new-provider";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
@@ -30,6 +38,7 @@ import {
   usePersistEnvironmentProviderInstanceMutation,
 } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
+import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -40,7 +49,9 @@ import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { AddressHint, ApiProviderMark, CheckButton, CheckStatus, Field } from "./ApiAccountForm";
+import { ApiHarnessChoice } from "./ApiHarnessChoice";
 import { ApiModelPicker } from "./ApiModelPicker";
+import { PiInstallHint } from "./PiInstallHint";
 import { SecretInput } from "./SecretInput";
 import { useApiProviderCheck } from "./useApiProviderCheck";
 
@@ -103,7 +114,22 @@ function ManageForm({
   const providerId = instance.apiProvider!.id;
   const provider = getApiProvider(providerId);
   const providerName = provider?.name ?? providerId;
-  const harness = instance.driver === "codex" ? "codex" : "claudeAgent";
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const savedHarness = apiHarnessOfAccount(instance.driver);
+  const [harness, setHarness] = useState(savedHarness);
+  const onPi = apiAccountsRunOnPi(config);
+  const harnesses = apiAccountHarnesses(providerId, onPi);
+  const savedProvider = providers?.find((entry) => entry.instanceId === instanceId);
+  // The saved account reports for itself; a program only chosen here is judged by the others.
+  const piMissing =
+    harness === "pi" &&
+    (savedHarness === "pi"
+      ? savedProvider !== undefined && isApiProgramMissing(savedProvider)
+      : missingApiProgramNote(
+          { providers: providers ?? [], config, label: environmentLabel },
+          harness,
+        ) !== null);
   const editableAddress = provider !== undefined && provider.address !== "fixed";
   const savedName = instance.displayName ?? providerName;
   const savedAddress =
@@ -136,7 +162,14 @@ function ManageForm({
     models.some((model, index) => model.id !== savedModels[index]?.id);
   const nameChanged = name.trim() !== "" && name.trim() !== savedName;
   const enabledChanged = enabled !== (instance.enabled !== false);
-  const changed = nameChanged || enabledChanged || modelsChanged || addressChanged || keyChanged;
+  const harnessChanged = harness !== savedHarness;
+  const changed =
+    nameChanged ||
+    enabledChanged ||
+    harnessChanged ||
+    modelsChanged ||
+    addressChanged ||
+    keyChanged;
   // A new key or address is saved only after it was checked.
   const needsCheck = addressChanged || keyChanged;
   const unreachable =
@@ -180,6 +213,7 @@ function ManageForm({
       ...(nameChanged ? { displayName: name.trim() } : {}),
     };
     if (modelsChanged) next = withApiAccountModels(next, models);
+    if (harnessChanged) next = withApiAccountHarness(next, harness);
     if (addressChanged) next = withApiAccountAddress(next, address, apiKey);
     else if (keyChanged) next = withApiAccountKey(next, apiKey);
     setBusy(true);
@@ -278,6 +312,33 @@ function ManageForm({
               ) : null}
               <AddressHint provider={provider} environmentLabel={environmentLabel} />
             </Field>
+          ) : null}
+
+          {provider ? (
+            <ApiHarnessChoice
+              provider={provider}
+              harnesses={harnesses}
+              value={harness}
+              environmentLabel={environmentLabel}
+              runsOnPi={config === null || onPi}
+              onChange={(next) => {
+                reset();
+                setHarness(next);
+              }}
+            >
+              {harnessChanged ? (
+                <p className="text-xs text-warning-foreground">
+                  {gt`Chats on this account carry on in ${{ program: apiProgramName(harness) }}. Each gets a summary of the conversation so far. A reply that is running now may stop.`}
+                </p>
+              ) : null}
+              {piMissing ? (
+                <PiInstallHint
+                  environmentId={environmentId}
+                  environmentLabel={environmentLabel}
+                  instanceId={instanceId}
+                />
+              ) : null}
+            </ApiHarnessChoice>
           ) : null}
 
           <div className="grid min-w-0 gap-1.5">

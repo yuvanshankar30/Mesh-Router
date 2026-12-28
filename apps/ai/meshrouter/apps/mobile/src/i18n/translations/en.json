@@ -27013,9 +27013,6 @@
   "5361d09fdf72c0cd": "this computer",
   "94b617cace084a2a": "Add to",
   "14fbfdfe3942490e": "Run it with",
-  "596e5c600e51ba61": "To use both, add this provider twice.",
-  "44f99acd6f555bca": "Claude Code can't use this provider.",
-  "7f66b78bfb51c314": "Codex can't use this provider.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -27645,5 +27642,13 @@
   "a659f8dc734877da": "Plain words used: clean-up didn’t work.",
   "f4fb0684b0d7e8dd": "Plain words used: no internet.",
   "a497ed02864ad9d0": "Didn’t hear anything. Tap the mic again to send it anyway.",
-  "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?"
+  "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?",
+  "87d2ccc19e37254a": [["program"], " can't use this provider."],
+  "e96af48095f996ea": ["Update MeshRouter on ", ["computer"], " to run this account on Pi."],
+  "1e7407469e97fa46": "Pi has no Plan mode, and runs commands without a sandbox.",
+  "e7c5095532619ab5": "Suggested",
+  "4763a5ccbc74e89d": ["Pi isn't installed on ", ["computer"], ". Run this in a terminal there:"],
+  "e73bc18388327c0e": ["Chats on this account carry on in ", ["program"], ". Each gets a summary of the conversation so far. A reply that is running now may stop."],
+  "b0a6c1486dce5ef7": "through Pi",
+  "8ff5b4549434296e": "To use more than one, add this provider again."
 }

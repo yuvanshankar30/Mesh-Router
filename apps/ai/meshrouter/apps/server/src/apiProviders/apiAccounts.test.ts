@@ -19,6 +19,7 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
@@ -148,7 +149,7 @@ describe("a saved API account", () => {
     }).pipe(Effect.provide(layerSettings())),
   );
 
-  it.effect("decides the folder and launch settings itself, and keeps the program", () =>
+  it.effect("decides the folder and launch settings itself", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const saved = yield* save(
@@ -172,10 +173,46 @@ describe("a saved API account", () => {
       assert.include(json(stored.config), `${config.stateDir}/api-accounts/api-openrouter`);
       assert.notInclude(json(stored.config), "--evil");
       assert.notInclude(json(stored.config), "managed");
+    }).pipe(Effect.provide(layerSettings())),
+  );
 
-      const changed = yield* Effect.flip(save(account({ environment: redactedKey })));
-      assert.notInclude(json(changed), KEY);
-      assert.notInclude(changed.message, KEY);
+  it.effect("changes programs keeping the key and models, and nothing of the last one", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      yield* save(
+        account({ config: { customModels: ["z-ai/glm-5.4"], effort: "high" } }),
+        "create",
+      );
+      const key = yield* savedKey;
+
+      // As a client sends it: the saved config still names the program being left.
+      const { enabled: _unsaid, ...sent } = account(
+        {
+          environment: redactedKey,
+          config: { customModels: ["z-ai/glm-5.4"], homePath: "/claude", launchArgs: "--x" },
+        },
+        "pi",
+      );
+      const toPi = yield* save(sent);
+      const onPi = toPi.providerInstances[ID]!;
+      assert.strictEqual(onPi.driver, "pi");
+      assert.strictEqual(onPi.displayName, account({}).displayName);
+      assert.deepStrictEqual(onPi.config, {
+        customModels: ["z-ai/glm-5.4"],
+        launchArgs: "",
+      });
+      // Pi is off until switched on, and an API account on it must not be.
+      assert.strictEqual(onPi.enabled, true);
+      assert.strictEqual(yield* savedKey, key);
+
+      const back = yield* save(account({ environment: redactedKey, config: onPi.config }));
+      const onClaude = back.providerInstances[ID]!;
+      assert.strictEqual(onClaude.driver, "claudeAgent");
+      assert.include(json(onClaude.config), `${config.stateDir}/api-accounts/${ID}`);
+      assert.deepStrictEqual((onClaude.config as { customModels: unknown }).customModels, [
+        "z-ai/glm-5.4",
+      ]);
+      assert.strictEqual(yield* savedKey, key);
     }).pipe(Effect.provide(layerSettings())),
   );
 
@@ -306,6 +343,55 @@ describe("launching an API account", () => {
       assert.notInclude(json([environment, config]), KEY);
       assert.strictEqual(config.setupMode, "existing");
     }),
+  );
+
+  it.effect("gives Pi a private folder of its own, with no key in any file", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prepare = yield* makePrepare([]);
+      const windows = (yield* HostProcess.Platform) === "win32";
+      const run = Effect.fn(function* (instance: ProviderInstanceConfig) {
+        const prepared = yield* prepare({
+          instanceId: ID,
+          entry: instance,
+          environment: instance.environment as ResolvedProviderInstanceEnvironment,
+          config: instance.config,
+        });
+        const environment = Object.fromEntries(
+          prepared.environment.map((variable) => [variable.name, variable.value]),
+        );
+        const folder = environment.PI_CODING_AGENT_DIR!;
+        const files = yield* Effect.forEach(["models.json", "settings.json"], (name) =>
+          Effect.gen(function* () {
+            const file = path.join(folder, name);
+            const { mode } = yield* fileSystem.stat(file);
+            if (!windows) assert.strictEqual(mode & 0o777, 0o600, name);
+            const text = yield* fileSystem.readFileString(file);
+            assert.notInclude(text, KEY, name);
+            assert.notInclude(text, TOKEN, name);
+            return text;
+          }),
+        );
+        return { environment, config: prepared.config, models: files[0]!, settings: files[1]! };
+      });
+
+      const first = yield* run(account({}, "pi"));
+      assert.strictEqual(first.environment.MESHROUTER_BRIDGE_TOKEN, TOKEN);
+      assert.strictEqual(first.environment.PI_OFFLINE, "1");
+      assert.strictEqual(first.environment.OPENAI_API_KEY, "");
+      assert.notInclude(json([first.environment, first.config]), KEY);
+      assert.include(first.models, "z-ai/glm-5.4");
+      assert.include(first.settings, '"defaultProjectTrust":"never"');
+
+      const edited = account(
+        { config: { customModels: [{ slug: "other", name: "Other" }] } },
+        "pi",
+      );
+      const second = yield* run(edited);
+      assert.include(second.models, '"other"');
+      assert.notInclude(second.models, "z-ai/glm-5.4");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("names the account in its messages and bridge routes", () =>
@@ -656,31 +742,33 @@ describe("testing a key", () => {
     }).pipe(Effect.scoped, Effect.provide(layerCheck())),
   );
 
-  it.effect("tests a saved account only against its saved address", () =>
-    Effect.gen(function* () {
-      const provider = yield* fakeProvider(() => ({ status: 200, body: list }));
-      yield* save(
-        account({ apiProvider: { id: "custom-openai", baseUrl: provider.url } }, "codex"),
-        "create",
-      );
-      const check = yield* ApiProviderCheck.ApiProviderCheck;
-      const result = yield* check.check({ type: "saved", instanceId: ID });
-      assert.strictEqual(result.models.length, 1);
-      assert.strictEqual(provider.seen[0]!.headers.authorization, `Bearer ${KEY}`);
+  it.effect.each(["codex", "pi"] as const)(
+    "tests a saved %s account only against its saved address",
+    (harness) =>
+      Effect.gen(function* () {
+        const provider = yield* fakeProvider(() => ({ status: 200, body: list }));
+        yield* save(
+          account({ apiProvider: { id: "custom-openai", baseUrl: provider.url } }, harness),
+          "create",
+        );
+        const check = yield* ApiProviderCheck.ApiProviderCheck;
+        const result = yield* check.check({ type: "saved", instanceId: ID });
+        assert.strictEqual(result.models.length, 1);
+        assert.strictEqual(provider.seen[0]!.headers.authorization, `Bearer ${KEY}`);
 
-      const missing = yield* Effect.flip(
-        check.check({ type: "saved", instanceId: ProviderInstanceId.make("claudeAgent") }),
-      );
-      assert.strictEqual(missing.reason, "notFound");
-      const noKey = yield* Effect.flip(
-        check.check({
-          type: "new",
-          providerId: "openrouter",
-          harness: "codex",
-          apiKey: "",
-        }),
-      );
-      assert.strictEqual(noKey.reason, "missingKey");
-    }).pipe(Effect.scoped, Effect.provide(layerCheck())),
+        const missing = yield* Effect.flip(
+          check.check({ type: "saved", instanceId: ProviderInstanceId.make("claudeAgent") }),
+        );
+        assert.strictEqual(missing.reason, "notFound");
+        const noKey = yield* Effect.flip(
+          check.check({
+            type: "new",
+            providerId: "openrouter",
+            harness: "codex",
+            apiKey: "",
+          }),
+        );
+        assert.strictEqual(noKey.reason, "missingKey");
+      }).pipe(Effect.scoped, Effect.provide(layerCheck())),
   );
 });

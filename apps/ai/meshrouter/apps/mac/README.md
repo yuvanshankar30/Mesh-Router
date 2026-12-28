@@ -45,6 +45,7 @@ The first that fits, on launch and whenever the website signs the app out:
 2. The MeshRouter server running on this Mac. It needs no sign-in and no internet.
 3. **Connect to your website**, if the website answers but does not know this app. On the website,
    open **Devices**, choose **Connect a device**, copy the code, then choose **Paste code** here.
+   If the app showed this Mac last, it waits for this Mac's server instead of asking for a code.
 
 **View > Show All Computers**, **Show This Mac Only** and **Open Website in Browser** switch by hand.
 A build without a website address opens only this Mac's server.

@@ -56,11 +56,14 @@ export function describeUnavailableInstance(
 }
 
 function sharesApiProviderLogo(
-  entry: Pick<ProviderInstanceEntry, "apiProviderId">,
-  candidate: Pick<ProviderInstanceEntry, "apiProviderId">,
+  entry: Pick<ProviderInstanceEntry, "apiProviderId" | "driverKind">,
+  candidate: Pick<ProviderInstanceEntry, "apiProviderId" | "driverKind">,
 ): boolean {
   const logo = apiProviderLogo(entry.apiProviderId);
   return (
+    // An account on Pi draws Pi's logo, so only its driver decides who looks like it.
+    entry.driverKind !== "pi" &&
+    candidate.driverKind !== "pi" &&
     entry.apiProviderId !== undefined &&
     (entry.apiProviderId === candidate.apiProviderId ||
       (logo !== undefined && logo === apiProviderLogo(candidate.apiProviderId)))

@@ -12,6 +12,7 @@ import {
   resolveProjectDefaultProviderModelSelection,
   resolveProviderInstanceInitials,
   resolveSelectableProviderInstance,
+  shouldShowInstanceBadge,
 } from "./providerInstances";
 
 function provider(input: {
@@ -407,6 +408,23 @@ describe("resolveProviderInstanceInitials", () => {
       "BO",
       "BA",
     ]);
+  });
+
+  it("gives API accounts on Pi their own initials, whoever they pay", () => {
+    const account = (instanceId: string, displayName: string, id: string, name: string) => ({
+      ...provider({ provider: ProviderDriverKind.make("pi"), instanceId, displayName }),
+      apiProvider: { id, name },
+    });
+    const entries = deriveProviderInstanceEntries([
+      account("api-deepseek", "DeepSeek", "deepseek", "DeepSeek"),
+      account("api-nebius", "Token Factory", "nebius", "Nebius Token Factory"),
+      // The same initials as DeepSeek, and the same Pi logo.
+      account("api-vercel", "Demo Sandbox", "custom-openai", "Vercel AI Gateway"),
+    ]);
+
+    const initials = entries.map((entry) => resolveProviderInstanceInitials(entry, entries));
+    expect(new Set(initials).size).toBe(3);
+    expect(entries.every((entry) => shouldShowInstanceBadge(entry, [entry]))).toBe(true);
   });
 });
 

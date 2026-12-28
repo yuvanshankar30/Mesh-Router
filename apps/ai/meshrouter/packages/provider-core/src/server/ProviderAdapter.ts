@@ -349,11 +349,15 @@ export class ProviderAdapterOpenSessionError extends Schema.TaggedError<Provider
     driver: ProviderDriverKind,
     providerSessionId: ProviderSessionId,
     requiresSignIn: Schema.optional(Schema.Literal(true)),
+    /** Why, in words for the person, when the adapter can say. */
+    detail: Schema.optional(Schema.String),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
-    return `Failed to open ${this.driver} provider session ${this.providerSessionId}.`;
+    return (
+      this.detail ?? `Failed to open ${this.driver} provider session ${this.providerSessionId}.`
+    );
   }
 }
 

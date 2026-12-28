@@ -33022,9 +33022,6 @@
   "5361d09fdf72c0cd": "tym komputerze",
   "94b617cace084a2a": "Dodaj do",
   "14fbfdfe3942490e": "Uruchamiaj w",
-  "596e5c600e51ba61": "Aby używać obu, dodaj tego dostawcę dwa razy.",
-  "44f99acd6f555bca": "Claude Code nie obsługuje tego dostawcy.",
-  "7f66b78bfb51c314": "Codex nie obsługuje tego dostawcy.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -33270,5 +33267,13 @@
       "program"
     ],
     ", który nie jest zainstalowany."
-  ]
+  ],
+  "87d2ccc19e37254a": [["program"], " nie obsługuje tego dostawcy."],
+  "e96af48095f996ea": ["Zaktualizuj MeshRouter na ", ["computer"], ", aby uruchamiać to konto w Pi."],
+  "1e7407469e97fa46": "Pi nie ma trybu Plan i uruchamia polecenia bez piaskownicy.",
+  "e7c5095532619ab5": "Sugerowane",
+  "4763a5ccbc74e89d": ["Pi nie jest zainstalowany na ", ["computer"], ". Uruchom tam w terminalu:"],
+  "e73bc18388327c0e": ["Czaty na tym koncie będą kontynuowane w ", ["program"], ". Każdy otrzyma streszczenie dotychczasowej rozmowy. Trwająca odpowiedź może zostać przerwana."],
+  "b0a6c1486dce5ef7": "przez Pi",
+  "8ff5b4549434296e": "Aby używać więcej niż jednego, dodaj tego dostawcę ponownie."
 }

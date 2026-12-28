@@ -567,7 +567,7 @@ const handle = async (exchange: Exchange, url: URL) => {
       ...header("anthropic-version"),
       ...(full ? header("anthropic-beta") : {}),
     },
-    directAnthropicBody(body, { provider: endpoint.provider.id, full }),
+    directAnthropicBody(body, { provider: endpoint.provider.id, full, pi: endpoint.pi }),
   );
 };
 
