@@ -14,7 +14,7 @@ import type * as Path from "effect/Path";
 
 import { apiHarnessOf, endpointProblemDetail } from "./problems.ts";
 
-/** Set in the environment an API account's Claude Code or Codex launches with. */
+/** Set in the environment an API account's program launches with. */
 export const API_ACCOUNT_MARKER_VARIABLE = "MESHROUTER_API_ACCOUNT";
 
 export const apiAccountHomePath = (
@@ -23,8 +23,8 @@ export const apiAccountHomePath = (
   id: ProviderInstanceId,
 ): string => path.join(stateDir, "api-accounts", id);
 
-// These ids are the person's own Claude and Codex accounts even before anything is saved for them.
-const DEFAULT_ACCOUNT_IDS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
+// These ids are the person's own accounts even before anything is saved for them.
+const DEFAULT_ACCOUNT_IDS: ReadonlySet<string> = new Set(["claudeAgent", "codex", "pi"]);
 
 const cleanApiAccount = (
   id: ProviderInstanceId,
@@ -38,15 +38,9 @@ const cleanApiAccount = (
   if (previous ? previous.apiProvider === undefined : DEFAULT_ACCOUNT_IDS.has(id)) {
     return { problem: "This account already exists. Add the API provider as a new account." };
   }
-  if (previous && previous.driver !== entry.driver) {
-    return {
-      problem:
-        "A saved API account keeps the program it runs with. Add the provider again to use the other one.",
-    };
-  }
   const harness = apiHarnessOf(entry.driver);
   if (harness === undefined) {
-    return { problem: "An API account runs with Claude Code or Codex." };
+    return { problem: "An API account runs with Claude Code, Codex or Pi." };
   }
   const resolved = resolveApiProviderEndpoint(apiProvider, harness);
   if (!resolved.ok) {
@@ -57,19 +51,30 @@ const cleanApiAccount = (
   if (key && typeof key.value !== "string") {
     return { problem: "Type the API key. A secret manager reference can't be used here." };
   }
-  const config =
+  const saved: Readonly<Record<string, unknown>> =
     entry.config !== null && typeof entry.config === "object" && !Array.isArray(entry.config)
-      ? entry.config
+      ? (entry.config as Readonly<Record<string, unknown>>)
       : {};
+  // Another program must never get the last one's command, arguments or folders.
+  const config =
+    previous && previous.driver !== entry.driver
+      ? {
+          ...("customModels" in saved ? { customModels: saved.customModels } : {}),
+          ...("enabled" in saved ? { enabled: saved.enabled } : {}),
+        }
+      : saved;
   const { environment: _environment, ...rest } = entry;
   return {
     entry: {
       ...rest,
+      // Pi is off until it is turned on, which a person's own account needs and this one does not.
+      ...(harness === "pi" ? { enabled: rest.enabled ?? true } : {}),
       apiProvider,
       ...(key ? { environment: [{ ...key, sensitive: true }] } : {}),
       config: {
         ...config,
-        homePath,
+        // Pi's folder is set through its environment.
+        ...(harness === "pi" ? {} : { homePath }),
         launchArgs: "",
         ...(harness === "codex" ? { shadowHomePath: "", setupMode: "existing" } : {}),
       },

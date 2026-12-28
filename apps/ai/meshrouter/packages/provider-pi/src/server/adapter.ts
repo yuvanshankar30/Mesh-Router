@@ -83,6 +83,7 @@ import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/sel
 import { sessionTypeSections } from "@t3tools/provider-core/server/sessionTypes";
 import {
   findReportedPiModel,
+  piModelSlug,
   makePiRpcConnection,
   resolvePiModelSlug,
   piRecordField as recordField,
@@ -108,7 +109,7 @@ import {
   PI_T3_SERVICE_TIER_COMMAND,
   PI_T3_SESSION_TYPE_COMMAND,
 } from "./mcpExtensionSource.ts";
-import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
+import { PI_STANDARD_SERVICE_TIER, piThinkingSelection } from "./modelCapabilities.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
 const PI_DRIVER_KIND = PI_PROVIDER;
@@ -1041,7 +1042,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const id = recordString(model, "id");
         const capacity = nonNegativeInteger(model, "contextWindow");
         if (provider !== undefined && id !== undefined && capacity !== undefined && capacity > 0) {
-          modelContextWindows.set(`${provider}/${id}`, capacity);
+          modelContextWindows.set(piModelSlug(provider, id), capacity);
           return capacity;
         }
         return null;
@@ -2709,7 +2710,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const reportedProvider = recordString(message, "provider");
             const reportedModelId = recordString(message, "model");
             if (reportedProvider && reportedModelId) {
-              turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
+              turn.reportedModel = piModelSlug(reportedProvider, reportedModelId);
             }
             const stopReason = recordString(message, "stopReason");
             if (stopReason !== undefined && stopReason !== "toolUse") {
@@ -4093,7 +4094,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       );
 
       const applySelection = Effect.fnUntraced(function* (modelSelection: ModelSelection) {
-        const thinking = getModelSelectionStringOptionValue(modelSelection, "thinking");
+        const thinking = piThinkingSelection(modelSelection);
         // pi.setModel and /preset can change the model without an RPC event.
         // Confirm cached selections against Pi before skipping them.
         const modelCached =
@@ -4102,7 +4103,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (modelCached || (thinking !== undefined && thinking === appliedThinking)) {
           const state = yield* request({ type: "get_state" });
           const stateModel = recordField(state, "model");
-          const piModel = `${recordString(stateModel, "provider")}/${recordString(stateModel, "id")}`;
+          const piModel = piModelSlug(
+            recordString(stateModel, "provider") ?? "",
+            recordString(stateModel, "id") ?? "",
+          );
           modelDrifted = modelCached && piModel !== appliedModel;
           appliedThinking = recordString(state, "thinkingLevel") ?? null;
         }
@@ -4289,7 +4293,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             selection.model === PI_INHERIT_MODEL_SLUG
               ? baselineModel === null
                 ? undefined
-                : `${baselineModel.provider}/${baselineModel.modelId}`
+                : piModelSlug(baselineModel.provider, baselineModel.modelId)
               : selection.model;
           return slug === undefined ? undefined : modelContextWindows.get(slug);
         },

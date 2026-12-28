@@ -148,7 +148,7 @@ describe("a saved API account", () => {
     }).pipe(Effect.provide(layerSettings())),
   );
 
-  it.effect("decides the folder and launch settings itself, and keeps the program", () =>
+  it.effect("decides the folder and launch settings itself", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const saved = yield* save(
@@ -172,10 +172,46 @@ describe("a saved API account", () => {
       assert.include(json(stored.config), `${config.stateDir}/api-accounts/api-openrouter`);
       assert.notInclude(json(stored.config), "--evil");
       assert.notInclude(json(stored.config), "managed");
+    }).pipe(Effect.provide(layerSettings())),
+  );
 
-      const changed = yield* Effect.flip(save(account({ environment: redactedKey })));
-      assert.notInclude(json(changed), KEY);
-      assert.notInclude(changed.message, KEY);
+  it.effect("changes programs keeping the key and models, and nothing of the last one", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      yield* save(
+        account({ config: { customModels: ["z-ai/glm-5.4"], effort: "high" } }),
+        "create",
+      );
+      const key = yield* savedKey;
+
+      // As a client sends it: the saved config still names the program being left.
+      const { enabled: _unsaid, ...sent } = account(
+        {
+          environment: redactedKey,
+          config: { customModels: ["z-ai/glm-5.4"], homePath: "/claude", launchArgs: "--x" },
+        },
+        "pi",
+      );
+      const toPi = yield* save(sent);
+      const onPi = toPi.providerInstances[ID]!;
+      assert.strictEqual(onPi.driver, "pi");
+      assert.strictEqual(onPi.displayName, account({}).displayName);
+      assert.deepStrictEqual(onPi.config, {
+        customModels: ["z-ai/glm-5.4"],
+        launchArgs: "",
+      });
+      // Pi is off until switched on, and an API account on it must not be.
+      assert.strictEqual(onPi.enabled, true);
+      assert.strictEqual(yield* savedKey, key);
+
+      const back = yield* save(account({ environment: redactedKey, config: onPi.config }));
+      const onClaude = back.providerInstances[ID]!;
+      assert.strictEqual(onClaude.driver, "claudeAgent");
+      assert.include(json(onClaude.config), `${config.stateDir}/api-accounts/${ID}`);
+      assert.deepStrictEqual((onClaude.config as { customModels: unknown }).customModels, [
+        "z-ai/glm-5.4",
+      ]);
+      assert.strictEqual(yield* savedKey, key);
     }).pipe(Effect.provide(layerSettings())),
   );
 

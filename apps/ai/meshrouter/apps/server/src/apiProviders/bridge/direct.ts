@@ -28,8 +28,13 @@ const moveSystemMessages = (messages: ReadonlyArray<unknown>): Array<unknown> =>
 
 export const directAnthropicBody = (
   body: Json,
-  options: { readonly provider: string; readonly full: boolean },
+  options: { readonly provider: string; readonly full: boolean; readonly pi?: boolean | undefined },
 ): Json => {
+  // Pi says "thinking off" for Default, which would turn off what the model does on its own.
+  if (options.pi && record(body.thinking).type === "disabled") {
+    const { thinking: _thinking, ...rest } = body;
+    return directAnthropicBody(rest, options);
+  }
   if (options.full) {
     if (options.provider !== "openrouter") return body;
     const { metadata: _metadata, ...rest } = body;
