@@ -47,6 +47,9 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    MESHROUTER_APP_ID=com.yourname.meshrouter MESHROUTER_GATE_URL=https://meshrouter.example.com apps/ai/ops/install-iphone.sh
    ```
 
+   If this copy has your website's `apps/ai/settings.json`, both values come from there: run only
+   `apps/ai/ops/install-iphone.sh`.
+
    If you had the app before, use the **same app id and the same Apple ID**. Your chats and sign-in
    then stay.
 3. You see a list. **ok** is good. **MISSING** says what to do: do it and run the same command again.
