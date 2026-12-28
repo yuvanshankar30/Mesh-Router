@@ -1,3 +1,4 @@
+import { HOSTED_APP_HOST } from "@t3tools/shared/connectAuth";
 import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import {
   WINDOWS_POLICY_KEY,
@@ -96,7 +97,7 @@ const policies = (): ReadonlyArray<Policy> => [
         kind: "checkbox",
         list: "Clients",
         name: "remote",
-        label: "Remote: phones, other computers, meshrouter.example.com",
+        label: `Remote: phones, other computers, ${HOSTED_APP_HOST}`,
         defaultChecked: false,
       },
     ],

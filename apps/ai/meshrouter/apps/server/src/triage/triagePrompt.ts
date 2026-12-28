@@ -2,6 +2,7 @@ import {
   MESHROUTER_REPOSITORY_URL,
   MESHROUTER_USER_DOCS_URL,
 } from "@t3tools/contracts/meshrouterLinks";
+import { HOSTED_APP_HOST } from "@t3tools/shared/connectAuth";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 
 const TRIAGE_PLAYBOOK = `# MeshRouter triage playbook
@@ -66,7 +67,7 @@ different code depending on it:
 
 - How is MeshRouter running on this machine: \`pnpm start\` in a terminal, the
   background service, or the desktop app?
-- Which surface is the user connecting from: the website (meshrouter.example.com), the
+- Which surface is the user connecting from: the website (${HOSTED_APP_HOST}), the
   desktop app against a local server, the desktop app against a remote server,
   or the mobile app?
 
