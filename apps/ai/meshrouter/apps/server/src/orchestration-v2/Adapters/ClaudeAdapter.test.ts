@@ -5713,7 +5713,37 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         status: "completed",
         input: "Get-ChildItem",
         output: "README.md",
+        exitCode: 0,
       });
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    ["moved to the background", { backgroundTaskId: "task-1" }],
+    ["with a nonzero exit Claude explains", { returnCodeInterpretation: "No matches found" }],
+    ["interrupted", { interrupted: true }],
+  ] as const)("records no exit code for a Claude command %s", ([, result]) =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Look for a word");
+      const id = "bash-no-exit";
+      yield* h.claude.emitAndWait(
+        F.assistantToolUse({ id, name: "Bash", input: { command: "grep word notes.md" } }),
+      );
+      yield* h.claude.emitAndWait(
+        F.toolResult(
+          { toolUseId: id, content: "" },
+          { toolUseResult: { stdout: "", stderr: "", interrupted: false, ...result } },
+        ),
+      );
+      yield* h.finishTurn("Looked");
+
+      const item = h.harness
+        .eventsOf("turn_item.updated")
+        .map((e) => e.turnItem)
+        .findLast((i) => i.nativeItemRef?.nativeId === id);
+      assert.equal(item?.type, "command_execution");
+      assert.notProperty(item, "exitCode");
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 

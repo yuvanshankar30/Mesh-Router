@@ -522,6 +522,7 @@ export const Thread = {
       readonly as?: ThreadId;
       readonly remoteChild?: OrchestrationV2RemoteTaskChild;
       readonly completionWake?: "always" | "settled_only";
+      readonly checks?: ReadonlyArray<string>;
     } = {},
   ): CommandBuilder => {
     const alias = options.as;
@@ -542,6 +543,7 @@ export const Thread = {
           parentRunId: parentRun.id,
           parentNodeId: parentRun.rootNodeId,
           task,
+          ...(options.checks === undefined ? {} : { checks: options.checks }),
           modelSelection: ctx.defaultModel,
           completionWake: options.completionWake ?? "always",
         } as const;

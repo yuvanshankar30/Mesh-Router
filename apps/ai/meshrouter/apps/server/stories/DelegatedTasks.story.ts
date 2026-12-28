@@ -25,12 +25,19 @@ describe("Spec: Delegated Completion Delivery", () => {
     const child = Thread.ref("steer-child");
     return story(
       Story.runningTurn(parent, "delegate a review"),
-      Story.when(Thread.delegate(parent, "review diff", { as: child, completionWake: "always" })),
+      Story.when(
+        Thread.delegate(parent, "review diff", {
+          as: child,
+          completionWake: "always",
+          checks: ["pnpm test"],
+        }),
+      ),
       Story.turnStarts(child),
       Story.emit(Provider.turnCompleted(parent)),
       Story.emit(Provider.assistantMessage(child, "DIFF_REVIEWED")),
       Story.emit(Provider.turnCompleted(child)),
-      Story.turnStarts(parent, /DIFF_REVIEWED/),
+      // The wake carries the child's own words, so it points at what its checks did.
+      Story.turnStarts(parent, /DIFF_REVIEWED\n\n.*task_status/),
       Story.emit(Provider.turnCompleted(parent)),
       Story.when(Thread.send(child, "review the follow-up")),
       Story.turnStarts(child, "review the follow-up"),
@@ -46,7 +53,7 @@ describe("Spec: Delegated Completion Delivery", () => {
       }),
       Story.emit(Provider.assistantMessage(child, "TESTS_REVIEWED")),
       Story.emit(Provider.turnCompleted(child)),
-      Story.turnStarts(parent, /TESTS_REVIEWED/),
+      Story.turnStarts(parent, /TESTS_REVIEWED\n\n.*task_status/),
       Story.emit(Provider.turnCompleted(parent)),
     );
   });

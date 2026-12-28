@@ -201,8 +201,20 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+// One line, so the child's list shows each command whole.
+const OrchestratorMcpTaskCheck = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(1_000),
+  Schema.isPattern(/^[^\r\n]+$/u),
+);
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  checks: Schema.optional(
+    Schema.Array(OrchestratorMcpTaskCheck).check(Schema.isMaxLength(10)),
+  ).annotate({
+    description:
+      "Shell commands that must exit 0, such as a test command. The child runs them under its own permissions; the result's `verification` says what T3 saw. No secrets.",
+  }),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
@@ -303,6 +315,32 @@ const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
     "Model the provider reported running, or null when unavailable. Can differ from the requested `model`.",
 });
 
+/** What this server saw of a finished task's checks, never what the child said about them. */
+export const OrchestratorMcpTaskVerification = Schema.Struct({
+  state: Schema.Literals(["verified", "unverified", "failed"]).annotate({
+    description:
+      "verified: the task completed and T3 saw every check pass. failed: a check or the task failed. unverified: anything else, including no checks; not a failure, but do not treat the work as proven.",
+  }),
+  checks: Schema.Array(
+    Schema.Struct({
+      command: Schema.String,
+      outcome: Schema.Literals(["passed", "failed", "not_checked"]),
+      exitCode: Schema.optional(Schema.Int),
+      /** Why the outcome is `not_checked`. */
+      reason: Schema.optional(Schema.String),
+      /** The child's command item, for `t3_thread_read`. */
+      itemId: Schema.optional(TurnItemId),
+    }),
+  ),
+  filesChanged: Schema.NullOr(Schema.Array(Schema.String)).annotate({
+    description:
+      "From Git snapshots of the child's checkout, or its edit tools until those exist. In a shared checkout, others' edits can be included. null: not known.",
+  }),
+  /** All changed files, when `filesChanged` lists only the first of them. */
+  filesChangedTotal: Schema.optional(Schema.Int),
+});
+export type OrchestratorMcpTaskVerification = typeof OrchestratorMcpTaskVerification.Type;
+
 export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   taskId: NodeId,
   /** Null for a task that runs in a linked environment; see `remoteChild`. */
@@ -329,6 +367,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   executedModel: Schema.optional(OrchestratorMcpExecutedModel),
   options: Schema.optional(Schema.Array(ProviderOptionSelection)),
   summary: Schema.NullOr(Schema.String),
+  // Optional: only finished tasks have it, and older servers never send it.
+  verification: Schema.optional(OrchestratorMcpTaskVerification),
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:

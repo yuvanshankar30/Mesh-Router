@@ -1226,6 +1226,8 @@ export const OrchestrationV2Subagent = Schema.Struct({
   remoteResultRunId: Schema.optional(RunId),
   nativeTaskRef: Schema.NullOr(OrchestrationV2ProviderRef),
   prompt: Schema.String,
+  /** Commands the parent asked to see pass; absent when it asked for none. */
+  checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   title: Schema.NullOr(Schema.String),
   /** The provider's name for this kind of agent, such as Claude Code's "Explore". */
   agentType: Schema.optional(TrimmedNonEmptyString),
@@ -4241,6 +4243,7 @@ export const OrchestrationV2Command = Schema.Union([
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
+    checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
     title: Schema.optional(TrimmedNonEmptyString),
     modelSelection: ModelSelection,
     runtimeMode: RuntimeMode,
@@ -4430,6 +4433,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     parentRunId: RunId,
     parentNodeId: NodeId,
     task: TrimmedNonEmptyString,
+    checks: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
     title: Schema.optional(TrimmedNonEmptyString),
     driver: ProviderDriverKind,
     modelSelection: ModelSelection,

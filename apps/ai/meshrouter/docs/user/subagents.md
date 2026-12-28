@@ -21,5 +21,11 @@ For how to split a job well, with a good and a bad example brief, see the [orche
 - **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
 - **Session type**: A delegated subagent starts as Normal, whatever its parent [works as](./session-types.md), unless the agent gives it a type. Under a parent in Plan it stays in Plan.
+- **Checks**: Ask the parent agent to give a delegated task checks, such as "`pnpm test` must pass". The subagent runs each command under its own permission mode, and the parent gets one of three answers based on what T3 Code recorded, not on what the subagent says:
+  - **Verified**: the task finished and every check passed.
+  - **Failed**: a check failed, or the task did.
+  - **Unverified**: a check was not seen to run on its own, reported no exit code, or passed before a later edit. Tasks without checks and tasks on a linked machine are also unverified. This is not a failure.
+
+  A check proves only that its command exited with code 0 in the subagent's shell. Edits made by a shell command after the check are not noticed.
 - **PR watching**: Subagents cannot watch pull requests—the parent thread watches PRs instead.
 - **Linked machines**: Delegating to a linked machine runs a regular thread on that host and wakes the parent when done; you can watch it live (read-only) without pairing directly ([Read a linked machine's threads](./remote-access.md#read-a-linked-machines-threads)).

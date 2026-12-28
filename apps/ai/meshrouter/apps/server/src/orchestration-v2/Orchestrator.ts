@@ -1252,7 +1252,11 @@ function delegatedCompletionWakeDetail(
           ? `Delegated task ${taskId} reached a terminal state`
           : `Delegated task ${title ? `"${title}" ` : ""}[${task.status}]${thread} (…${taskId.slice(-4)})`;
       if (task?.result != null) {
-        const detail = `${label}:\n${task.result}`;
+        // The result is the child's own word; only task_status says what its checks did.
+        const proof = task.checks?.length
+          ? `\n\nThis task has checks. Use task_status with taskId ${taskId} to see whether they passed.`
+          : "";
+        const detail = `${label}:\n${task.result}${proof}`;
         const bytes = Buffer.byteLength(detail);
         if (bytes <= remainingBytes) {
           remainingBytes -= bytes;
@@ -12127,6 +12131,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         childThreadId,
         nativeTaskRef: null,
         prompt: command.task,
+        ...(command.checks === undefined ? {} : { checks: command.checks }),
         title: command.title ?? null,
         model: command.modelSelection.model,
         modelSelection: command.modelSelection,
@@ -12861,6 +12866,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         remoteChild: command.remoteChild,
         nativeTaskRef: null,
         prompt: command.task,
+        ...(command.checks === undefined ? {} : { checks: command.checks }),
         title: command.title ?? null,
         model: command.modelSelection.model,
         modelSelection: command.modelSelection,
