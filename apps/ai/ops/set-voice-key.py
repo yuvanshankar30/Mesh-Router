@@ -89,7 +89,7 @@ def main():
         cwd=GATE,
     )
     if put.returncode != 0:
-        sys.exit("  NOT saved there. Tell Claude: wrangler secret put failed.")
+        sys.exit("  NOT saved there. Run `npx wrangler login` in apps/ai/gate, then run this again.")
     print("  saved\n\nDone. You can close this tab.")
 
 
@@ -97,4 +97,4 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        sys.exit("\nStopped. Check with Claude before relying on voice mode.")
+        sys.exit("\nStopped. Run this again before relying on voice mode.")

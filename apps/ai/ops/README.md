@@ -20,6 +20,9 @@ Windows, in PowerShell opened with "Run as administrator":
 git clone https://github.com/yuvanshankar30/Mesh-Router.git "$HOME\Mesh-Router"; powershell -ExecutionPolicy Bypass -File "$HOME\Mesh-Router\apps\ai\ops\windows\meshrouter.ps1" install
 ```
 
+For your own website, first run only the `git clone` part, copy your `apps/ai/settings.json` into that folder, then
+run `install`. The server is built with your site's address, and adding the file later does not rebuild it.
+
 Keep that folder: the other commands are the same line with another word in place of `install`, without the `git clone`.
 
 | Word | What it does |

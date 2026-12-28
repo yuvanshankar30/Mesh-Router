@@ -48,7 +48,7 @@ backup.
 
 ## What is left out
 
-Sign-in files, API keys, tokens and server secrets are never copied. The sign-in records, webhook
+Sign-in files, API keys, tokens and server secrets are never copied. Sign-in records and webhook
 secrets inside the database are removed from the copy, and so are the webhook requests that
 workflows and scheduled tasks saved: headers, query and body. Text copied from a request into a
 chat or a workflow's result is part of that chat or result, and stays. Settings, project folders, worktrees and
@@ -79,6 +79,9 @@ t3 --base-dir path/to/new-folder
 
 The backup is checked first. A backup that is incomplete, changed, or made by a newer version is
 refused. Update the app on this computer before restoring a newer backup.
+
+**A restored copy keeps your scheduled tasks and automatic resumes.** If you start it while the original still
+runs, both run them, so the work happens twice. Stop the original first, or turn those off in one of them.
 
 Then:
 
@@ -124,7 +127,20 @@ mv t3 t3.before-restore
 ./MeshRouter app/dist/bin.mjs restore t3.before-restore/backups/BACKUP --into "$PWD/t3"
 ```
 
-Then run `meshrouter.sh install` to start the server, `meshrouter.sh renew` to let the site in
+**Do not delete `t3.before-restore`.** It holds your older backups, and folders that no backup has: `worktrees`, and
+`projects`, `scratch` and `workflows` made in the app. Copy them back:
+
+```sh
+for d in worktrees projects scratch workflows; do
+  [ ! -d "t3.before-restore/$d" ] || cp -Rn "t3.before-restore/$d" t3/
+done
+```
+
+**Restoring so that you can `undo` a version that changed the database?** Stop here. Do not run `install`, `status`
+or `renew`: each opens the database with the newer program and upgrades it again. Run `meshrouter.sh undo` straight
+away, check that the old version answers, then run `renew` and sign in to your accounts.
+
+Otherwise, run `meshrouter.sh install` to start the server, `meshrouter.sh renew` to let the site in
 again, and sign in to your accounts.
 
 To undo the restore, stop the server again, move `t3` away, name `t3.before-restore` back to `t3`
@@ -140,4 +156,19 @@ Rename-Item C:\meshrouter\t3 t3.before-restore
 C:\meshrouter\node\node.exe $server restore C:\meshrouter\t3.before-restore\backups\BACKUP --into C:\meshrouter\t3
 ```
 
-Then run `meshrouter.ps1 install` and `meshrouter.ps1 renew`.
+**Do not delete `t3.before-restore`.** It holds your older backups, and folders that no backup has: `worktrees`, and
+`projects`, `scratch` and `workflows` made in the app. Copy them back:
+
+```powershell
+foreach ($d in 'worktrees', 'projects', 'scratch', 'workflows') {
+  if (Test-Path "C:\meshrouter\t3.before-restore\$d") {
+    robocopy "C:\meshrouter\t3.before-restore\$d" "C:\meshrouter\t3\$d" /E /XC /XN /XO
+  }
+}
+```
+
+**Restoring so that you can `undo` a version that changed the database?** Stop here. Do not run `install`, `status`
+or `renew`: each opens the database with the newer program and upgrades it again. Run `meshrouter.ps1 undo` straight
+away, check that the old version answers, then run `renew`.
+
+Otherwise, run `meshrouter.ps1 install` and `meshrouter.ps1 renew`.
