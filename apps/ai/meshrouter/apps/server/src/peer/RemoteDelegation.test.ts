@@ -95,6 +95,7 @@ const box = descriptorOf("environment-box", "Box", { runScopedThreadWait: true }
 /** The box on a version whose thread waits name the thread's latest answer, whoever sent it. */
 const olderBox = descriptorOf("environment-box", "Box");
 const boxProject = ProjectId.make("project:box");
+const boxOtherProject = ProjectId.make("project:box-other-0");
 const instanceId = ProviderInstanceId.make("codex");
 const driver = ProviderDriverKind.make("codex");
 const modelSelection = { instanceId, model: "gpt-5.4" };
@@ -250,6 +251,8 @@ interface BoxOptions {
   readonly defaultThreadEnvMode?: "local" | "worktree";
   readonly workspaceRoot?: string;
   readonly worktreePath?: string;
+  /** Where the box's `project:box-other-0`, which has another repository, is. */
+  readonly otherWorkspaceRoot?: string;
 }
 
 const serveBox = (thread: BoxThread, options?: BoxOptions) =>
@@ -269,12 +272,14 @@ const continuationOf = (runId: RunId) => RunId.make(`${runId}:restarted`);
 
 const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
   const workspaceRoot = options?.workspaceRoot;
-  const projects =
-    workspaceRoot === undefined
-      ? boxProjects
-      : boxProjects.map((project) =>
-          project.id === boxProject ? { ...project, workspaceRoot } : project,
-        );
+  const otherWorkspaceRoot = options?.otherWorkspaceRoot;
+  const projects = boxProjects.map((project) =>
+    project.id === boxProject && workspaceRoot !== undefined
+      ? { ...project, workspaceRoot }
+      : project.id === boxOtherProject && otherWorkspaceRoot !== undefined
+        ? { ...project, workspaceRoot: otherWorkspaceRoot }
+        : project,
+  );
   const runId = boxRunId;
   const interrupts = new Set<string>();
   const shellOf = (threadId: ThreadId) =>
@@ -1767,6 +1772,7 @@ it.effect("a restart between the launch and its record still records the helper 
                 model: "gpt-5.4",
                 projectId: "project:box",
               },
+              isolation: "worktree",
               mode: "async",
               clientRequestId: "suite-on-box",
             })
@@ -1800,6 +1806,8 @@ it.effect("a restart between the launch and its record still records the helper 
 
       const tasks = (yield* after.orchestrator.getThreadProjection(parentThreadId)).subagents;
       expect(tasks.map((task) => task.remoteChild?.threadId)).toEqual([helper]);
+      // The box named no base commit to check, and the work still has to come back as a branch.
+      expect(tasks[0]?.remoteChild).toMatchObject({ preflightSkipped: true, returnWorktree: true });
       const [first, second] = yield* Ref.get(launches);
       expect(second).toBe(first);
     }),
@@ -3023,8 +3031,8 @@ it.effect("a task cancelled while the box is unreachable is stopped there after 
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect.each(["sleep", "remove"] as const)(
-  "preserves the delegated worktree when the linked computer is unavailable (%s)",
+it.effect.each(["sleep", "remove", "newer base"] as const)(
+  "preserves the delegated worktree when its branch cannot come back at once (%s)",
   (disconnect) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -3102,6 +3110,20 @@ it.effect.each(["sleep", "remove"] as const)(
           );
           return;
         }
+        if (disconnect === "newer base") {
+          // The launch there fetched a commit that the lead does not have.
+          yield* runGit(worktree, [
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--allow-empty",
+            "-m",
+            "newer base",
+          ]);
+          yield* runGit(worktree, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        }
         yield* fs.writeFileString(`${worktree}/work.txt`, "remote result");
         yield* runGit(worktree, [
           "-c",
@@ -3118,6 +3140,16 @@ it.effect.each(["sleep", "remove"] as const)(
         yield* Ref.set(b.descriptor, box);
         yield* Queue.offer(retries.retry, undefined);
         const result = yield* taskResult(a, taskId);
+        if (disconnect === "newer base") {
+          expect(result?.status).toBe("completed");
+          expect(result?.result).toContain("Edited work.txt.");
+          expect(result?.result).toContain("missing the commit the helper started from");
+          expect(result?.result).toContain(
+            `Partial work is in thread ${result?.remoteChild?.threadId}`,
+          );
+          expect(yield* runGit(worktree, ["show", "HEAD:work.txt"])).toBe("remote result");
+          return;
+        }
         const branch = /Returned branch: (meshrouter\/delegated\/[0-9a-f]+)\./.exec(
           result?.result ?? "",
         )?.[1];
@@ -3190,6 +3222,73 @@ it.effect("delegations stay in the peer project root unless worktree isolation i
         type: "worktree",
         startFromOrigin: true,
       });
+    }),
+  ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
+);
+
+it.effect("a task may name a project there with another repository unless its branch returns", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const other = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-remote-delegation-other-",
+      });
+      for (const args of [
+        ["init", "-b", "main"],
+        [
+          "-c",
+          "user.email=test@example.com",
+          "-c",
+          "user.name=Test",
+          "commit",
+          "--allow-empty",
+          "-m",
+          "init",
+        ],
+      ]) {
+        expect(yield* spawner.exitCode(ChildProcess.make("git", args, { cwd: other }))).toBe(0);
+      }
+      const { thread, a } = yield* setupDelegation({ box: { otherWorkspaceRoot: other } });
+      const target = {
+        environmentId: box.environmentId,
+        projectId: boxOtherProject,
+        providerInstanceId: instanceId,
+        model: "gpt-5.4",
+      };
+
+      const returning = yield* a.call("delegate_task", {
+        task: "Edit the other project.",
+        target,
+        isolation: "worktree",
+      });
+      expect(returning.isError).toBe(true);
+      expect(JSON.stringify(returning)).toContain("does not match the lead project");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+
+      const shared = yield* a.call("delegate_task", {
+        task: "Inspect the other project.",
+        target,
+        workspaceAccess: "read",
+      });
+      expect(shared.isError, JSON.stringify(shared.content)).toBe(false);
+      expect(yield* Ref.get(thread.launched)).not.toBeNull();
+    }),
+  ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
+);
+
+it.effect("asking again finds the task even when its project's folder there is gone", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const folder = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-remote-delegation-gone-",
+      });
+      const { a } = yield* setupDelegation({ box: { workspaceRoot: folder } });
+      const first = yield* delegateToBox(a);
+      yield* fileSystem.remove(folder, { recursive: true });
+      const again = yield* delegateToBox(a);
+      expect(again.taskId).toBe(first.taskId);
     }),
   ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),
 );
