@@ -1,7 +1,7 @@
 import { Select, T, useGT, Var, plural, part } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
-import { AppText } from "../../components/ui/AppText";
+import { ControlText as AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 
 export function BrowserPreviewButton(props: {
@@ -26,12 +26,15 @@ export function BrowserPreviewButton(props: {
       className={
         compact
           ? "size-11 shrink-0 items-center justify-center rounded-full active:bg-subtle"
-          : "h-11 shrink-0 flex-row items-center justify-center gap-2 rounded-full px-4 active:bg-subtle"
+          : "min-h-11 min-w-0 shrink flex-row items-center justify-center gap-2 rounded-full px-4 active:bg-subtle"
       }
     >
       <SymbolView name="globe" size={20} tintColorClassName="accent-icon" type="monochrome" />
       {!compact ? (
-        <AppText className="font-t3-medium text-xs text-foreground">
+        <AppText
+          numberOfLines={1}
+          className="min-w-0 shrink font-t3-medium text-xs text-foreground"
+        >
           <T>
             <Select value={props.count === 1 ? "singular" : "other"} singular="One tab open">
               <Var>{props.count}</Var> tabs open

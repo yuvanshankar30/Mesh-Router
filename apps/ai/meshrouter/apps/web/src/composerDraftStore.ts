@@ -18,7 +18,7 @@ import {
   movePreparingComposerImagesToThread,
 } from "./components/chat/preparingComposerImages";
 import { base64Bytes } from "./lib/base64";
-import { elementContextToPreviewAnnotation } from "./lib/elementContext";
+import { elementContextToPreviewAnnotation } from "@t3tools/client-runtime/preview/element-context";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -125,6 +125,7 @@ import { useShallow } from "zustand/react/shallow";
 import { draftModelSelectionApplies } from "./lib/chatThreadActions";
 import { createComposerDraftImageStorage } from "./lib/composerDraftImageStorage";
 import { createDeferredStorage, createMemoryStorage, mergeTabRecord } from "./lib/storage";
+import { blockReloadWhile } from "./lib/reloadSafety";
 import { getDefaultServerModel } from "./providerModels";
 import {
   replaceComposerContextReferences,
@@ -303,6 +304,7 @@ const composerDebouncedStorage = createDeferredStorage<StorageValue<ComposerPers
       }
       composerDraftLoadedState = null;
       composerDraftLastWrite = null;
+      composerDraftPendingWrite = null;
       composerDraftClearedKeys.clear();
     },
   },
@@ -506,6 +508,7 @@ const PersistedDraftThreadState = Schema.Struct({
     Schema.Struct({ url: Schema.String, branch: Schema.String }),
   ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
+  sessionType: Schema.optionalKey(Schema.String),
   group: Schema.optionalKey(ThreadGroup),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
@@ -616,6 +619,8 @@ export interface DraftSessionState {
    * until the user chooses, which leaves the choice to the server's default.
    */
   worktreeRepositories?: ReadonlyArray<string>;
+  /** What the thread will work as. Absent is Normal. */
+  sessionType?: string;
   /**
    * The thread group this draft joins when sent ("New thread in group"). A group draft is its
    * own draft for the project: it is never the one an ordinary New thread opens.
@@ -738,6 +743,8 @@ interface ComposerDraftStoreState {
       loadBalancedEnvironmentId?: EnvironmentId | null;
       checkoutPullRequest?: DraftCheckoutPullRequest | null;
       worktreeRepositories?: ReadonlyArray<string> | null;
+      /** Null is Normal; omitted keeps the draft's. */
+      sessionType?: string | null;
     },
   ) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
@@ -1893,6 +1900,7 @@ function createDraftThreadState(
     projectChanged,
   );
   const group = options?.group === undefined ? existingThread?.group : options.group;
+  const sessionType = carriedSessionType(existingThread, projectRef);
   return {
     threadId,
     environmentId: projectRef.environmentId,
@@ -1924,9 +1932,21 @@ function createDraftThreadState(
     ...(!projectChanged && existingThread?.worktreeRepositories !== undefined
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
+    ...(sessionType ? { sessionType } : {}),
     ...(group ? { group } : {}),
     promotedTo: null,
   };
+}
+
+/** A person's own type is a file, so a draft that moves away from its project or computer drops it. */
+function carriedSessionType(
+  existing: DraftThreadState | undefined,
+  next: ScopedProjectRef,
+): string | undefined {
+  const type = existing?.sessionType;
+  if (existing === undefined || type === undefined || !type.includes(":")) return type;
+  if (existing.environmentId !== next.environmentId) return undefined;
+  return type.startsWith("project:") && existing.projectId !== next.projectId ? undefined : type;
 }
 
 function worktreeRepositoriesEqual(
@@ -1988,6 +2008,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     left.workspaceExplicit === right.workspaceExplicit &&
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
+    left.sessionType === right.sessionType &&
     sameThreadGroup(left.group, right.group) &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
@@ -2182,6 +2203,10 @@ function normalizePersistedDraftThreads(
                 (path): path is string => typeof path === "string",
               ),
             }
+          : {}),
+        ...(typeof candidateDraftThread.sessionType === "string" &&
+        candidateDraftThread.sessionType.length > 0
+          ? { sessionType: candidateDraftThread.sessionType }
           : {}),
         ...(isThreadGroup(candidateDraftThread.group) ? { group: candidateDraftThread.group } : {}),
         promotedTo,
@@ -3035,6 +3060,7 @@ function toHydratedDraftThreadState(
     ...(persistedDraftThread.worktreeRepositories
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
       : {}),
+    ...(persistedDraftThread.sessionType ? { sessionType: persistedDraftThread.sessionType } : {}),
     ...(persistedDraftThread.group ? { group: persistedDraftThread.group } : {}),
     promotedTo: persistedDraftThread.promotedTo
       ? scopeThreadRef(
@@ -3310,6 +3336,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                   ? undefined
                   : existing.worktreeRepositories
                 : (options.worktreeRepositories ?? undefined);
+            const sessionType =
+              options.sessionType === undefined
+                ? carriedSessionType(existing, nextProjectRef)
+                : options.sessionType;
             const nextDraftThread: DraftThreadState = {
               threadId: existing.threadId,
               environmentId: nextProjectRef.environmentId,
@@ -3338,6 +3368,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 : {}),
               ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
+              ...(sessionType ? { sessionType } : {}),
               ...(existing.group ? { group: existing.group } : {}),
               promotedTo: existing.promotedTo ?? null,
             };
@@ -3363,6 +3394,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                 nextDraftThread.worktreeRepositories,
                 existing.worktreeRepositories,
               ) &&
+              nextDraftThread.sessionType === existing.sessionType &&
               scopedThreadRefsEqual(nextDraftThread.promotedTo, existing.promotedTo);
             if (isUnchanged) {
               return state;
@@ -4959,6 +4991,25 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
 composerDraftLoadedState = partializeComposerDraftStoreState(composerDraftStore.getState());
 
 export const useComposerDraftStore = composerDraftStore;
+
+/** Saves the drafts and says whether a reload would bring all of them back, attachments included. */
+export function saveComposerDraftsForReload(): boolean {
+  const { draftsByThreadKey, sendingDraftsByThreadKey } = composerDraftStore.getState();
+  if (Object.keys(sendingDraftsByThreadKey).length > 0) return false;
+  const attachmentsSaved = Object.values(draftsByThreadKey).every(
+    (draft) =>
+      draft.nonPersistedImageIds.length === 0 &&
+      draft.images.every(({ id }) => draft.persistedAttachments.some((saved) => saved.id === id)) &&
+      // A file is saved by its upload; one without bytes here has nothing left to lose.
+      draft.files.every((file) => file.file === null || file.uploadedAttachmentId !== undefined),
+  );
+  return (
+    attachmentsSaved &&
+    composerDebouncedStorage.flush() &&
+    composerDraftPendingWrite === composerDraftLastWrite
+  );
+}
+blockReloadWhile(() => !saveComposerDraftsForReload());
 
 export function subscribeComposerDraftModelReconciliation(input: {
   readonly registry: AtomRegistry.AtomRegistry;

@@ -50,10 +50,11 @@ cat > "$plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-# The test gate is plain http.
-if [ "$mode" = debug ]; then
-  plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$plist"
-fi
+# A running copy sees by the build number that this one is new (Sources/Updater.swift).
+plutil -replace CFBundleVersion -string "$(date -u +%Y%m%d.%H%M%S)" "$plist"
+plutil -insert MeshRouterCommit -string "$(git rev-parse --short HEAD 2>/dev/null || echo 'no commit')" "$plist"
+# This Mac's own server is plain http.
+plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$plist"
 plutil -lint -s "$plist"
 
 # Quiet unless it fails.

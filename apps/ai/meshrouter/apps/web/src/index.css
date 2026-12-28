@@ -162,12 +162,18 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     var(--sidebar-content-inset) + 0.5rem - (var(--workspace-titlebar-control-size) - 1rem) / 2
   );
   --workspace-controls-left: calc(env(safe-area-inset-left) + var(--workspace-controls-left-inset));
+  /* For sheets, which mount outside the sidebar provider. The provider sets it again for its own
+     controls offset. */
+  --workspace-titlebar-content-left: calc(
+    var(--workspace-controls-left) + var(--workspace-titlebar-control-size) +
+      var(--workspace-titlebar-control-gap)
+  );
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
   --chat-content-max-width: 46rem;
   --html-preview-max-width: var(--chat-content-max-width);
-  --thread-details-panel-width: 17.5rem;
+  --thread-details-panel-width: 19.25rem;
   /* The prompt on phones: iOS zooms into any input under 16px on focus. */
   --font-size-prompt-touch: max(var(--font-size-prompt, 1rem), 16px);
   /* Horizontal gutter shared by the page header and the chat column, clear of
@@ -239,6 +245,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
   /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
   --spacing-composer-seam: calc(var(--spacing) * 4 - 1px);
+  --spacing-titlebar-content-left: var(--workspace-titlebar-content-left);
   /* Dark-mode shade where an attached surface meets the composer: 10px of
      shadow fading away from the seam. Inline, so the offsets resolve on the
      element. below: the context strip under the composer (1rem seam, faint

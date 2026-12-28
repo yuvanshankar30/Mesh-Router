@@ -14,25 +14,25 @@ describe("thread details items", () => {
       legacy: true,
       items: { usage: false },
       usage: false,
-      context: true,
+      gitActions: true,
       repositories: true,
     },
     {
       legacy: false,
       items: { usage: true, retired: false, gitActions: false },
       usage: true,
-      context: false,
+      gitActions: false,
       repositories: false,
     },
-  ])("resolves Usage and Context from overrides and the retired Labs flag: %o", (row) => {
+  ])("resolves Usage from overrides and the retired Labs flag: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({
       threadDetailsItems: row.items,
       threadDetailsUsageEnabled: row.legacy,
     });
     expect(visibility.usage).toBe(row.usage);
-    expect(visibility.context).toBe(row.context);
+    expect(visibility.context).toBe(true);
     expect(visibility.servers).toBe(true);
-    expect(visibility.gitActions).toBe(false);
+    expect(visibility.gitActions).toBe(row.gitActions);
     expect(visibility.branch).toBe(true);
     expect(visibility.changes).toBe(true);
     expect(visibility.repositories).toBe(row.repositories);
@@ -62,18 +62,32 @@ describe("thread details items", () => {
       "relationships",
       "tasks",
       "usage",
-      "context",
       "machineLoad",
       "environment",
+      "folders",
       "workspace",
+      "branch",
+      "model",
+      "permissions",
       "openIn",
       "scripts",
-      "branch",
+      "context",
+      "connectors",
+      "outputs",
       "git",
       "repositories",
-      "servers",
+      "pullRequests",
       "automations",
+      "servers",
     ]);
+  });
+
+  it("starts Pull requests as Branch was set, which used to hold them", () => {
+    const visibility = resolveThreadDetailsVisibility({
+      threadDetailsItems: { branch: false },
+      threadDetailsUsageEnabled: false,
+    });
+    expect(visibility.pullRequests).toBe(false);
   });
 
   it("saves an order equal to the default as empty", () => {
@@ -87,8 +101,8 @@ describe("thread details items", () => {
         "tasks",
       ),
     ).toEqual([]);
-    expect(moveThreadDetailsBlock(order, "environment", "workspace").slice(0, 2)).toEqual([
-      "workspace",
+    expect(moveThreadDetailsBlock(order, "environment", "folders").slice(0, 2)).toEqual([
+      "folders",
       "environment",
     ]);
   });

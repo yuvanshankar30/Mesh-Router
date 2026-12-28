@@ -374,6 +374,35 @@ describe("CopilotAdapter", () => {
       ),
     );
 
+    it.effect("tells a session kept for a background agent what the chat works as now, once", () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const { copilot, thread } = yield* open({ onSend: startBackgroundAgent });
+          const as = (name: string, instructions = `Do ${name}.`) => ({
+            runtimePolicy: { sessionType: { name, instructions } },
+          });
+          yield* thread.turn("Launch an agent", as("Orchestrate"));
+          const sent: Array<CopilotMessageOptions> = [];
+          copilot.onSend = (session, message) => {
+            sent.push(message);
+            session.reply(message, "Done");
+          };
+          yield* thread.turn("Look it up", as("Research"));
+          yield* thread.turn("And this", as("Research"));
+          yield* thread.turn("Thanks", as("Normal", ""));
+          assert.lengthOf(copilot.sessions, 1);
+          assert.include(sent[0]?.prompt, "Do Research.");
+          assert.equal(sent[0]?.displayPrompt, "Look it up");
+          assert.equal(sent[1]?.prompt, "And this");
+          assert.include(sent[2]?.prompt, "no longer apply");
+          assert.isString(
+            thread.currentProviderThread().nativeMetadata?.deliveredInstructions
+              ?.runtimeInstructions,
+          );
+        }),
+      ),
+    );
+
     it.effect("keeps track of a finished agent that is given more work", () =>
       Effect.scoped(
         Effect.gen(function* () {

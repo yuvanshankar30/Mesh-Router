@@ -11,23 +11,16 @@ import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, use } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { cn } from "~/lib/utils";
-import {
-  Menu,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuRadioItemIndicator,
-  MenuTrigger,
-} from "../ui/menu";
+import { MenuRadioGroup, MenuRadioItem, MenuRadioItemIndicator } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import type { ComposerControlSize } from "./ComposerControl";
 import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFooterControls";
-import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
+import { type ComposerSessionType, SessionTypeMenu } from "./ComposerSessionType";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import {
   OptionRowChevron,
@@ -36,6 +29,7 @@ import {
   PICKER_ROW,
   PickerOptionMenu,
 } from "./PickerOptionMenu";
+import { PickerFooterMenu } from "./PickerFooterMenu";
 import { DockedPickerContext } from "./ProviderModelPicker";
 import {
   getTraitsSectionVisibility,
@@ -483,7 +477,7 @@ function OptionSwitchRow(props: {
 
 function NoEffortRow() {
   return (
-    <div className="flex h-8 items-center px-2 text-muted-foreground text-sm">
+    <div data-no-effort className="flex h-8 items-center px-2 text-muted-foreground text-sm">
       <T>No effort levels</T>
     </div>
   );
@@ -636,70 +630,40 @@ function PermissionsMenu(props: {
   onChange: (mode: RuntimeMode) => void;
 }) {
   const gt = useGT();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const current = props.options.find((option) => option.mode === props.runtimeMode);
   if (!current) return null;
   const CurrentIcon = current.icon;
   return (
-    <Menu
-      open={menuOpen}
-      onOpenChange={setMenuOpen}
-      onOpenChangeComplete={(open) => {
-        if (open) focusCheckedPermission(triggerRef.current);
-      }}
+    <PickerFooterMenu
+      align="end"
+      ariaLabel={gt`Permissions: ${{ mode: current.label }}`}
+      checkedSelector="[data-composer-permissions] [aria-checked='true']"
+      triggerClassName="ms-auto"
+      triggerProps={{ "data-composer-permissions-trigger": true }}
+      triggerContent={
+        <>
+          <CurrentIcon aria-hidden="true" className="size-3.5" />
+          {current.label}
+          <ChevronUpIcon aria-hidden="true" className="size-3" />
+        </>
+      }
     >
-      <MenuTrigger
-        render={
-          <button
-            ref={triggerRef}
-            type="button"
-            data-composer-permissions-trigger
-            aria-label={gt`Permissions: ${{ mode: current.label }}`}
-            className="ms-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
-          />
-        }
-      >
-        <CurrentIcon aria-hidden="true" className="size-3.5" />
-        {current.label}
-        <ChevronUpIcon aria-hidden="true" className="size-3" />
-      </MenuTrigger>
-      <MenuPopup
-        side="top"
-        align="end"
-        {...composerFloatingLayerProps}
-        onBlur={(event) => {
-          // Base UI skips focus-out dismissal when focus returns to the pre-open trigger.
-          if (
-            event.relatedTarget instanceof Node &&
-            !event.currentTarget.contains(event.relatedTarget) &&
-            !triggerRef.current?.contains(event.relatedTarget)
-          ) {
-            setMenuOpen(false);
-          }
-        }}
-        onKeyDown={(event) => {
-          const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
-          if (event.key !== "Tab" || modified) return;
-          // Tab past the last footer item hits the popover's guard and focuses its trigger.
-          event.preventDefault();
-          setMenuOpen(false);
-          triggerRef.current?.focus();
-        }}
-      >
-        <ComposerPermissionsSection
-          runtimeMode={props.runtimeMode}
-          runtimeModeOptions={props.options}
-          onRuntimeModeChange={props.onChange}
-        />
-      </MenuPopup>
-    </Menu>
+      <ComposerPermissionsSection
+        runtimeMode={props.runtimeMode}
+        runtimeModeOptions={props.options}
+        onRuntimeModeChange={props.onChange}
+      />
+    </PickerFooterMenu>
   );
 }
 
-/** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
+/**
+ * The model picker's footer: speed stays one click away, what the chat works as and its
+ * permissions sit one menu deeper.
+ */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;
+  sessionType: ComposerSessionType | null;
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -708,6 +672,7 @@ export function ComposerPickerFooter(props: {
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
+      {props.sessionType ? <SessionTypeMenu sessionType={props.sessionType} /> : null}
       <PermissionsMenu
         runtimeMode={props.runtimeMode}
         options={props.runtimeModeOptions}

@@ -3,14 +3,9 @@ import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
 
-export function resolveThreadDetailsCardDensity(
-  height: number,
-  content: { full: number; compact: number },
-) {
-  if (content.full === 0 || content.full <= height) return "full";
-  if (content.compact === 0 || content.compact <= height) return "compact";
-  return "essential";
-}
+/** The find bar floats over the panel's top, so the panel starts below it. */
+export const threadDetailsPanelTop = (topInset: number) =>
+  topInset > 0 ? topInset + THREAD_DETAILS_CARD_GAP : 0;
 
 export function resolveThreadDetailsCardLayout({
   container,
@@ -32,21 +27,20 @@ export function resolveThreadDetailsCardLayout({
   topInset?: number;
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
-  const x = container.width - width - gap;
+  const x = container.width - width;
   // The transition ends are sampled once, so a resize mid-animation can leave them
   // wider than the container is now.
   const fitWidth = Math.min(narrowestWidth, container.width);
-  if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
-    return null;
-  const y = gap + topInset;
+  if (fitWidth - width - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth) return null;
+  const y = threadDetailsPanelTop(topInset);
   const height =
-    overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(container.height - y - gap, frame.y - y - gap)
-      : container.height - y - gap;
+    overlapsDetailsCard && frame && frame.x + frame.width > x - gap
+      ? Math.min(container.height - y, frame.y - y - gap)
+      : container.height - y;
   if (height < 160) return null;
   return {
     x,
-    right: gap,
+    right: 0,
     width,
     y,
     height,

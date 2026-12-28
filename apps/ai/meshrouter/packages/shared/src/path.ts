@@ -231,15 +231,31 @@ function isPastedFolderPath(value: string): boolean {
   return isAbsolutePath(value) || value.startsWith("~/");
 }
 
+// `/`, `~/`, `C:\` or `\\`.
+const ROOT_AT_START = /^(?:\/|~\/|[a-zA-Z]:[/\\]|\\\\)/;
+
+// A root straight after the folder the box started with replaces that folder. This reads only the
+// new value, so it still works when a native input has not yet taken the last rewrite. Doubled
+// separators anywhere else are left as typed.
+function withoutPrefill(value: string, prefill: string): string {
+  for (const folder of ["~/", prefill]) {
+    if (folder === "/" || !/[/\\]$/.test(folder) || !value.startsWith(folder)) continue;
+    const rest = value.slice(folder.length);
+    if (ROOT_AT_START.test(rest)) return rest;
+  }
+  return value;
+}
+
 /**
- * What a folder box holds after a change. A full path pasted into it replaces the box, even after
- * the text already there, because `~/'/a b'` would create that nested folder.
+ * What a folder box holds after a change. A full path pasted or typed into it replaces the box,
+ * even after the folder already there, because `~/'/a b'` would create that nested folder.
+ * `prefill` is the folder the box started with; `~/` always counts as one.
  */
-export function resolvePastedPath(previous: string, next: string): string {
+export function resolvePastedPath(previous: string, next: string, prefill = "~/"): string {
   const isTyping = next.startsWith(previous)
     ? next.length === previous.length + 1
     : previous.startsWith(next);
-  if (isTyping) return next;
+  if (isTyping) return withoutPrefill(next, prefill);
 
   const match = QUOTED_PATH_AT_END.exec(next);
   // Text before the quote that wasn't in the box is a search, not a folder to paste after.
@@ -252,9 +268,10 @@ export function resolvePastedPath(previous: string, next: string): string {
     if (isPastedFolderPath(quoted)) return quoted;
   }
 
+  const unprefixed = withoutPrefill(next, prefill);
   // Without a trailing separator, `/a` then `/a/b` is a longer path, not one pasted after a folder.
-  const afterFolder = /[/\\]$/.test(previous) && next.startsWith(previous);
-  const path = afterFolder ? next.slice(previous.length) : next;
+  const afterFolder = unprefixed === next && /[/\\]$/.test(previous) && next.startsWith(previous);
+  const path = afterFolder ? next.slice(previous.length) : unprefixed;
   if (!isPastedFolderPath(path)) return next;
   // `\` separates folders in Windows paths, so it only escapes in `/` and `~/` paths.
   if (isWindowsAbsolutePath(path)) return path;

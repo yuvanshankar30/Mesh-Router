@@ -22,6 +22,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
@@ -229,6 +230,11 @@ type CardRecord = Extract<
 >;
 
 type AnalyticsEvent = readonly [string, Readonly<Record<string, unknown>> | undefined];
+
+/** Feedback is off without a receiver, and MeshRouter has none by default. */
+const layerReceiver = ConfigProvider.layer(
+  ConfigProvider.fromUnknown({ T3CODE_TELEMETRY_HOST: "https://feedback.example" }),
+);
 
 const withHarness = <A, E>(
   body: (ctx: {
@@ -526,7 +532,7 @@ const withHarness = <A, E>(
         cards,
         shownCards,
       });
-    }).pipe(Effect.provide(layerFeedback));
+    }).pipe(Effect.provide(layerFeedback.pipe(Layer.provide(layerReceiver))));
   });
 
 const awaiting = { status: "awaiting_approval", note: FEEDBACK_AWAITING_APPROVAL_NOTE };
@@ -1055,7 +1061,9 @@ it.effect("Send works after the turn stopped, while a later turn runs, and after
         },
       });
       // A store started after the card was shown, as after a restart, answers from the card.
-      yield* answer(card, "send", true).pipe(Effect.provide(Layer.fresh(Store.layer)));
+      yield* answer(card, "send", true).pipe(
+        Effect.provide(Layer.fresh(Store.layer).pipe(Layer.provide(layerReceiver))),
+      );
       expect((yield* Queue.take(cards)).feedbackStatus).toBe("sent");
       const [stored] = yield* listFeedbackReports;
       expect(stored).toMatchObject({ trace: card.conversationTrace, sent: true });

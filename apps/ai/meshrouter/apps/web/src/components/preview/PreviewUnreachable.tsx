@@ -22,7 +22,7 @@ export function PreviewFileNotShown({
   url: string;
   fileName: string;
   downloadUrl: string | null;
-  onOpen: () => void;
+  onOpen?: (() => void) | undefined;
 }) {
   const host = safeHost(url) ?? url;
   return (
@@ -42,9 +42,11 @@ export function PreviewFileNotShown({
         </p>
         <div className="mt-auto flex items-center gap-2 pt-8">
           <div className="flex-1" />
-          <Button type="button" variant="outline" size="sm" onClick={onOpen}>
-            <T>Open in browser</T>
-          </Button>
+          {onOpen ? (
+            <Button type="button" variant="outline" size="sm" onClick={onOpen}>
+              <T>Open in browser</T>
+            </Button>
+          ) : null}
           {downloadUrl ? (
             <Button type="button" size="sm" render={<a href={downloadUrl} download={fileName} />}>
               <T context="verb">Download</T>

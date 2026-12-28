@@ -15,15 +15,18 @@ import {
   type PreviewStreamViewport,
   previewStreamHostSetupMessage,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
+import { createBrowserAnnotationLink } from "@t3tools/client-runtime/preview/browser-annotation";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { PreviewStreamHostSetup, PreviewViewportSetting } from "@t3tools/contracts/preview";
 import {
   type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
+  lazy,
   type MouseEvent,
   type PointerEvent,
   type Ref,
+  Suspense,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -45,6 +48,11 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { refreshPreviewStreamAccess, usePreviewStreamAccess } from "~/state/previewStream";
 import { observeResize } from "~/lib/observeResize";
+import type { BrowserAnnotatorEvents } from "./BrowserAnnotator";
+
+const BrowserAnnotator = lazy(() =>
+  import("./BrowserAnnotator").then((module) => ({ default: module.BrowserAnnotator })),
+);
 
 export interface ServerBrowserHandle {
   readonly navigate: (url: string) => void;
@@ -206,6 +214,8 @@ export function ServerBrowserSurface(props: {
   readonly onPopup?: (tabId: string) => void;
   readonly className?: string;
   readonly pdfUrl?: string | null;
+  /** Shows the marking tools over the page while set. */
+  readonly annotate?: BrowserAnnotatorEvents | null;
   readonly ref?: Ref<ServerBrowserHandle>;
 }) {
   const {
@@ -223,6 +233,7 @@ export function ServerBrowserSurface(props: {
     onPopup,
     className,
     pdfUrl = null,
+    annotate = null,
     ref,
   } = props;
   const gt = useGT();
@@ -232,7 +243,17 @@ export function ServerBrowserSurface(props: {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const keySentRef = useRef(false);
   const clientRef = useRef<PreviewStreamClient | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<PreviewStreamViewport | null>(null);
+  const [annotationLink] = useState(createBrowserAnnotationLink);
+  // Marks sit on one page size, so the page keeps it while they exist, as when a phone's
+  // keyboard shrinks the panel under a note.
+  const sizeHeldRef = useRef(false);
+  const [pageSize, setPageSize] = useState<{
+    readonly width: number;
+    readonly height: number;
+    readonly percent: number;
+  } | null>(null);
   const sizeRef = useRef<{ width: number; height: number } | null>(null);
   const hasFrameRef = useRef(false);
   const controlRef = useRef<PreviewStreamControl | null>(null);
@@ -318,6 +339,27 @@ export function ServerBrowserSurface(props: {
   // Bumping the generation reconnects with it when the stream cannot take it in place.
   const capRef = useRef<{ width: number; height: number } | null>(null);
   const [capGeneration, setCapGeneration] = useState(0);
+
+  const holdPageSize = useStableCallback((held: boolean) => {
+    sizeHeldRef.current = held;
+    const size = sizeRef.current;
+    if (!held && followSize && size) clientRef.current?.send({ type: "resize", ...size });
+  });
+
+  const measurePage = useStableCallback(() => {
+    const viewport = viewportRef.current;
+    const box = canvasRef.current?.getBoundingClientRect();
+    if (!followSize || !viewport || !box || box.width < 1 || box.height < 1) return;
+    const scale = Math.min(box.width / viewport.width, box.height / viewport.height);
+    const next = { ...viewport, percent: Math.round(scale * 100) };
+    setPageSize((current) =>
+      current?.width === next.width &&
+      current.height === next.height &&
+      current.percent === next.percent
+        ? current
+        : next,
+    );
+  });
 
   // Keep clearInput stable: a new identity reconnects the stream.
   const send = (input: PreviewStreamInput) => {
@@ -498,7 +540,8 @@ export function ServerBrowserSurface(props: {
       const previous = sizeRef.current;
       if (previous?.width === size.width && previous.height === size.height) return;
       sizeRef.current = size;
-      if (followSize) clientRef.current?.send({ type: "resize", ...size });
+      measurePage();
+      if (followSize && !sizeHeldRef.current) clientRef.current?.send({ type: "resize", ...size });
       // Updating the cap restarts the screencast; wait until resizing settles.
       if (capTimer !== null) clearTimeout(capTimer);
       capTimer = setTimeout(updateCap, previous === null ? 0 : RESIZE_THROTTLE_MS * 2);
@@ -512,7 +555,7 @@ export function ServerBrowserSurface(props: {
       if (timer !== null) clearTimeout(timer);
       if (capTimer !== null) clearTimeout(capTimer);
     };
-  }, [followSize]);
+  }, [followSize, measurePage]);
 
   // The bar has no button until the stream reports control, so its height before that is not final.
   const measuresControlBar = onControlBarHeight !== undefined && control !== null;
@@ -559,6 +602,7 @@ export function ServerBrowserSurface(props: {
         onFrame: (jpeg) => {
           unauthorizedRef.current = 0;
           painter.paint(jpeg);
+          annotationLink.changed();
         },
         onProbe: (result) => {
           if (controlRef.current?.controller !== "you") return;
@@ -576,6 +620,9 @@ export function ServerBrowserSurface(props: {
           const placed = placeAgentCursor(pointer, canvasRef.current, viewportRef.current);
           if (placed) setAgentCursor(placed);
         },
+        onInspectSupported: () => annotationLink.connect((input) => client.send(input)),
+        onInspect: annotationLink.answered,
+        onDocumentChanged: annotationLink.changed,
         onClipboard: (text) => void copyPageText(text),
         onDownload: (download) => downloadReady(download),
         onPopup: popupOpened,
@@ -584,6 +631,8 @@ export function ServerBrowserSurface(props: {
         onViewport: (viewport) => {
           viewportRef.current = viewport;
           viewportChanged(viewport);
+          measurePage();
+          annotationLink.resized(viewport);
         },
         onControl: (next) => {
           const previous = controlRef.current;
@@ -616,7 +665,8 @@ export function ServerBrowserSurface(props: {
             clearInput();
           } else if (previous?.controller !== "you") {
             const size = sizeRef.current;
-            if (followSize && size) client.send({ type: "resize", ...size });
+            if (followSize && size && !sizeHeldRef.current)
+              client.send({ type: "resize", ...size });
           }
         },
         onConnectedChange: (connected) => {
@@ -626,6 +676,7 @@ export function ServerBrowserSurface(props: {
             return;
           }
           syncNoFrameTimer(true);
+          annotationLink.connect(null);
           setFileChooser(null);
           controlRef.current = null;
           setControl(null);
@@ -655,6 +706,7 @@ export function ServerBrowserSurface(props: {
       syncNoFrameTimer(true);
       if (refreshTimer !== null) clearTimeout(refreshTimer);
       client.stop();
+      annotationLink.connect(null);
       if (clientRef.current === client) clientRef.current = null;
       controlRef.current = null;
       setControl(null);
@@ -664,11 +716,13 @@ export function ServerBrowserSurface(props: {
   }, [
     access,
     accessDenied,
+    annotationLink,
     capGeneration,
     clearInput,
     environmentId,
     followSize,
     hostSetup,
+    measurePage,
     tabId,
     threadId,
     unavailable,
@@ -685,12 +739,17 @@ export function ServerBrowserSurface(props: {
     syncNoFrameTimer(documentHidden);
   }, [clearInput, documentHidden, releaseHeldInput]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers a non-passive wheel listener on the canvas so it can stop the panel scrolling
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers a non-passive wheel listener on the page and the marks over it so it can stop the panel scrolling
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const root = rootRef.current;
+    if (!root) return;
     // Registered natively: React's wheel listener is passive and cannot stop the panel scrolling.
     const onWheel = (event: WheelEvent) => {
+      const { target } = event;
+      if (!(target instanceof Element) || !target.closest("canvas, [data-browser-annotation]"))
+        return;
+      // The card over the page scrolls itself.
+      if (target.closest("[data-browser-element-card]")) return;
       const point = pagePoint(event.clientX, event.clientY, false);
       if (!point) return;
       event.preventDefault();
@@ -702,8 +761,8 @@ export function ServerBrowserSurface(props: {
             : 1;
       queueWheel(point, event.deltaX * unit, event.deltaY * unit, previewStreamModifiers(event));
     };
-    canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => canvas.removeEventListener("wheel", onWheel);
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => root.removeEventListener("wheel", onWheel);
   }, [pagePoint, queueWheel]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the pending input animation frame when the component unmounts
@@ -854,6 +913,11 @@ export function ServerBrowserSurface(props: {
     }
   };
 
+  const panPage = (clientX: number, clientY: number, deltaX: number, deltaY: number) => {
+    const point = pagePoint(clientX, clientY, true);
+    if (point) queueWheel(point, deltaX * point.scale, deltaY * point.scale, 0);
+  };
+
   // Chromium runs a thumb button's back/forward on mouseup in this document, which
   // would move the app's router. Cancel it and send the press to the preview, as
   // the toolbar does.
@@ -971,6 +1035,7 @@ export function ServerBrowserSurface(props: {
 
   return (
     <div
+      ref={rootRef}
       className={cn("relative flex flex-col overflow-hidden", className)}
       data-server-browser-surface={tabId}
       onMouseUp={handleMouseUp}
@@ -985,6 +1050,16 @@ export function ServerBrowserSurface(props: {
         <span role="status" className="text-xs text-muted-foreground">
           {previewStreamControlLabel(control, resolve)}
         </span>
+        {pageSize && !pdfUrl ? (
+          <span
+            className="ms-auto text-xs tabular-nums text-muted-foreground"
+            dir="ltr"
+            data-browser-page-size
+          >
+            {pageSize.width} × {pageSize.height}
+            {pageSize.percent === 100 ? null : ` · ${pageSize.percent}%`}
+          </span>
+        ) : null}
         {control?.canOperate ? (
           <Button
             variant="outline"
@@ -998,6 +1073,17 @@ export function ServerBrowserSurface(props: {
           </Button>
         ) : null}
       </div>
+      {annotate && !pdfUrl ? (
+        <Suspense fallback={null}>
+          <BrowserAnnotator
+            {...annotate}
+            link={annotationLink}
+            canvasRef={canvasRef}
+            onHoldPageSize={holdPageSize}
+            onPan={panPage}
+          />
+        </Suspense>
+      ) : null}
       <div className="relative min-h-0 flex-1">
         {pdfUrl ? (
           <embed

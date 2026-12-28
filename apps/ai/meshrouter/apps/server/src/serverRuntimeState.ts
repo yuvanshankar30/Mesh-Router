@@ -5,6 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@t3tools/shared/hostClassification";
 import packageJson from "../package.json" with { type: "json" };
 import type * as ServerConfig from "./config.ts";
@@ -29,6 +30,8 @@ export const PersistedServerRuntimeState = Schema.Struct({
   startedAt: Schema.String,
   serviceManaged: Schema.optional(Schema.Boolean),
   serverVersion: Schema.optional(Schema.String),
+  // [program, entry file] of this server, so the Mac app can run its commands.
+  cli: Schema.optional(Schema.Array(Schema.String)),
   // The managed policy this server loaded at startup, null for none; absent from older servers.
   managedPolicy: Schema.optional(
     Schema.NullOr(
@@ -68,7 +71,9 @@ const runtimeOriginForConfig = (
   return `http://${hostname}:${port}`;
 };
 
-export const makePersistedServerRuntimeState = (input: {
+export const makePersistedServerRuntimeState = Effect.fn(
+  "serverRuntimeState.makePersistedServerRuntimeState",
+)(function* (input: {
   readonly config: Pick<
     ServerConfig.ServerConfig["Service"],
     "host" | "privateNetworkOnly" | "devUrl"
@@ -76,8 +81,11 @@ export const makePersistedServerRuntimeState = (input: {
   readonly port: number;
   readonly serviceManaged?: boolean;
   readonly managedPolicy?: PersistedServerRuntimeState["managedPolicy"];
-}): Effect.Effect<PersistedServerRuntimeState> =>
-  Effect.map(DateTime.now, (now) => ({
+}): Effect.fn.Return<PersistedServerRuntimeState> {
+  const now = yield* DateTime.now;
+  const program = yield* HostProcess.ExecutablePath;
+  const entry = (yield* HostProcess.Arguments)[1];
+  return {
     version: 1,
     pid: process.pid,
     ...(input.config.host ? { host: input.config.host } : {}),
@@ -88,8 +96,10 @@ export const makePersistedServerRuntimeState = (input: {
     startedAt: DateTime.formatIso(now),
     ...(input.serviceManaged ? { serviceManaged: true } : {}),
     serverVersion: packageJson.version,
+    ...(entry ? { cli: [program, entry] } : {}),
     ...(input.managedPolicy === undefined ? {} : { managedPolicy: input.managedPolicy }),
-  }));
+  };
+});
 
 export const persistServerRuntimeState = (input: {
   readonly path: string;

@@ -21,6 +21,7 @@ import {
   connectionTracesAvailable,
 } from "../observability/ConnectionTracesSwitch";
 import { optOutOfConnectOnboarding } from "./connectOnboardingOptOut";
+import { isGateApp } from "../../gate/isGateApp";
 import { hasCloudPublicConfig } from "./publicConfig";
 
 // Only reachable with cloud config: onboarding is requested after a T3 Connect
@@ -103,13 +104,13 @@ function ConfiguredConnectOnboardingRouteScreen() {
           </View>
         )}
 
-        {isSignedIn && connectionTracesAvailable ? (
+        {!isGateApp && isSignedIn && connectionTracesAvailable ? (
           <View collapsable={false} className="gap-2">
             <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
               <ConnectionTracesSwitch />
             </View>
             <Text className="px-2 text-sm leading-normal text-foreground-muted">
-              {gt`Helps the T3 Code team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.`}
+              {gt`Helps the MeshRouter team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About MeshRouter > Diagnostics.`}
             </Text>
           </View>
         ) : null}

@@ -1,8 +1,9 @@
 #!/bin/sh
-# Installs the T3 Code CLI from a GitHub Release archive. Needs only sh, tar,
+# Installs the MeshRouter CLI from a GitHub Release archive. Needs only sh, tar,
 # sha256sum or shasum, and curl or wget; no Node, npm, or compiler.
 #
-#   curl -fsSL https://t3.codes/install.sh | sh
+# MeshRouter publishes no releases yet, so this stops with an error. Run it from
+# source instead: docs/guides/meshrouter-setup.md at the top of the repository.
 #
 # Environment:
 #   T3CODE_CHANNEL           release train to follow: stable, nightly, or preview
@@ -10,15 +11,16 @@
 #   T3CODE_VERSION           exact version to install (overrides T3CODE_CHANNEL)
 #   T3CODE_HOME              T3 home directory (default: ~/.t3)
 #   T3CODE_INSTALL_BIN_DIR   where the `t3` command goes (default: ~/.local/bin)
-#   T3CODE_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
+#   T3CODE_RELEASE_BASE_URL  explicit MeshRouter release mirror
 #
 # The archive is unpacked into $T3CODE_HOME/runtime/versions/<version>, the
 # same layout `t3 service install` uses, so the service reuses this download
 # instead of fetching the release again.
 set -eu
 
-repo="pingdotgg/t3code"
-base_url="${T3CODE_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
+repo="yuvanshankar30/Mesh-Router"
+base_url="$(printf '%s' "${T3CODE_RELEASE_BASE_URL:-}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s:/*$::')"
+[ -n "$base_url" ] || { printf '%s\n' "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md" >&2; exit 1; }
 t3_home="${T3CODE_HOME:-$HOME/.t3}"
 case "$t3_home" in
   /*) ;;
@@ -40,6 +42,27 @@ fail() {
   exit 1
 }
 
+# Keep this check aligned with cliReleaseMirrorError in packages/shared.
+is_upstream_release() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    *pingdotgg* | *t3[.]codes* | *t3[.]chat* | *t3[.]gg* | *t3[.]tools* | *t3tools[.]com*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+if is_upstream_release "$base_url"; then
+  fail "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
+fi
+
+check_release_destination() {
+  if is_upstream_release "$1"; then
+    fail "The release mirror redirected to an upstream address. Download refused."
+  fi
+}
+check_wget_redirects() {
+  # wget exposes redirect targets through the response headers rather than an effective URL.
+  check_release_destination "$(sed -n 's/^[[:space:]]*[Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*//p' "$1")"
+}
+
 # ANSI stays on stderr, so `curl ... | sh` still gets progress.
 interactive=false
 if [ -t 2 ] && [ "${TERM:-}" != dumb ]; then interactive=true; fi
@@ -53,13 +76,7 @@ step() {
   else printf '  %s\n' "$1" >&2; fi
 }
 if "$interactive"; then
-  printf '\n%s' "$bold" >&2
-  printf '  %s\n' '██████████ ████████ ' >&2
-  printf '  %s\n' '    ███       ▄██▀       T3 Code' >&2
-  printf '  %s%s     %sCLI installer%s\n' '    ███       ████▄ ' "$reset" "$muted" "$reset$bold" >&2
-  printf '  %s\n' '    ███    ▄     ███' >&2
-  printf '  %s\n' '    ███    ███████▀ ' >&2
-  printf '%s\n' "$reset" >&2
+  printf '\n  %sMeshRouter%s CLI installer\n' "$bold" "$reset" >&2
 fi
 step "Finding your release..."
 
@@ -75,7 +92,9 @@ fetch() {
   if command -v curl >/dev/null 2>&1; then
     attempt=1
     while :; do
-      code=0; status="$(curl -sSL -H "Accept: ${3:-*/*}" -w '%{http_code}' "$1" -o "$2")" || code=$?
+      code=0; details="$(curl -sSL -H "Accept: ${3:-*/*}" -w '%{http_code}\n%{url_effective}' "$1" -o "$2")" || code=$?
+      check_release_destination "$(printf '%s\n' "$details" | sed -n '2p')"
+      status="$(printf '%s\n' "$details" | sed -n '1p')"
       case "$code:$status" in 0:2??) break ;; esac
       backoff "$status" "$attempt" || break
       attempt=$((attempt + 1))
@@ -87,7 +106,10 @@ fetch() {
       *) printf 'GET %s returned HTTP %s\n' "$1" "$status" >&2; return 1 ;;
     esac
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --server-response --header="Accept: ${3:-*/*}" "$1" -O "$2" 2>"$2.headers" && rm -f "$2.headers" && return 0
+    code=0
+    wget -q --server-response --header="Accept: ${3:-*/*}" "$1" -O "$2" 2>"$2.headers" || code=$?
+    check_wget_redirects "$2.headers"
+    if [ "$code" -eq 0 ]; then rm -f "$2.headers"; return 0; fi
     if grep -q ' 404 ' "$2.headers" 2>/dev/null; then rm -f "$2.headers"; return 44; fi
     cat "$2.headers" >&2; rm -f "$2.headers"; return 1
   else
@@ -101,7 +123,7 @@ mb() {
 }
 download_start() {
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -w '%{http_code}' -D "$2.headers" "$1" -o "$2" >"$2.status" 2>"$2.errors" &
+    curl -fsSL -w '%{http_code}\n%{url_effective}' -D "$2.headers" "$1" -o "$2" >"$2.status" 2>"$2.errors" &
   else
     wget -q --server-response "$1" -O "$2" 2>"$2.headers" &
   fi
@@ -111,7 +133,12 @@ download_start() {
 download_retry() {
   result=0; wait "$download_pid" || result=$?
   download_pid=
-  [ "$result" -ne 0 ] && [ -f "$2.status" ] && backoff "$(cat "$2.status")" "$attempt" || return 1
+  if [ -f "$2.status" ]; then
+    check_release_destination "$(sed -n '2p' "$2.status")"
+  else
+    check_wget_redirects "$2.headers"
+  fi
+  [ "$result" -ne 0 ] && [ -f "$2.status" ] && backoff "$(sed -n '1p' "$2.status")" "$attempt" || return 1
   attempt=$((attempt + 1))
   download_start "$1" "$2"
 }
@@ -171,7 +198,7 @@ case "$(uname -m)" in
   *) fail "unsupported architecture $(uname -m)" ;;
 esac
 if [ "${platform}-${arch}" = darwin-x64 ]; then
-  fail "there is no t3 CLI for Intel Macs. Install the desktop app from https://t3.codes/download, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
+  fail "there is no t3 CLI for Intel Macs. Run a server from source: https://github.com/${repo}/blob/main/docs/guides/meshrouter-setup.md"
 fi
 command -v tar >/dev/null 2>&1 || fail "tar is required"
 if command -v sha256sum >/dev/null 2>&1; then
@@ -226,8 +253,13 @@ archive="${stem}.tar.gz"
 versions_dir="${t3_home}/runtime/versions"
 target_dir="${versions_dir}/${version}"
 
+meshrouter_version() {
+  identity="$("$1" --version 2>/dev/null)" && [ "$identity" = "MeshRouter v$version" ]
+}
+
 if [ -f "${target_dir}/t3" ] && [ -x "${target_dir}/t3" ] &&
-  [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
+  [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ] &&
+  meshrouter_version "${target_dir}/t3"; then
   step "Version ${version} is already downloaded."
 else
   mkdir -p "$versions_dir"
@@ -238,12 +270,12 @@ else
   trap 'printf "\n" >&2; exit 143' TERM
 
   if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  %sInstalling%s T3 Code %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
+  printf '  %sInstalling%s MeshRouter %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
   step "Downloading..."
   fetch_status=0
   fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
   if [ "$fetch_status" -eq 44 ]; then
-    fail "t3 ${version} has no release archive for ${platform}-${arch}; releases before the self-contained CLI can only be installed with \`npm install -g t3@${version}\`"
+    fail "t3 ${version} has no release archive for ${platform}-${arch}"
   elif [ "$fetch_status" -ne 0 ]; then
     fail "could not download the release checksums"
   fi
@@ -255,10 +287,10 @@ else
   actual="$(checksum "${staging}/${archive}")"
   [ "$actual" = "$expected" ] || fail "checksum mismatch for ${archive}"
 
-  step "Extracting T3 Code..."
+  step "Extracting MeshRouter..."
   tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
   rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
-  "${staging}/t3" --version >/dev/null || fail "the downloaded executable does not run"
+  meshrouter_version "${staging}/t3" || fail "the downloaded executable did not identify itself as MeshRouter v$version"
   printf '%s\n' "$version" > "${staging}/.install-complete"
 
   rm -rf "$target_dir"
@@ -349,7 +381,7 @@ launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/t3"
 launchers="${t3_home}/runtime/launchers"
 grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
 if "$interactive"; then printf '\r\033[2K' >&2; fi
-printf '  %sInstalled T3 Code %s%s\n\n' "$green" "$version" "$reset" >&2
+printf '  %sInstalled MeshRouter %s%s\n\n' "$green" "$version" "$reset" >&2
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
 # unset. A set but unsafe folder prints nothing, since the default would never be read.
 read_from() {
@@ -391,7 +423,7 @@ if [ -n "$first_t3" ]; then
   printf "  Another t3 at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %st3%s to use T3 Code here, or %st3 up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
+    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %st3%s to use MeshRouter here, or %st3 up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
     *)
       if [ -n "$path_command" ]; then
         printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %st3%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"

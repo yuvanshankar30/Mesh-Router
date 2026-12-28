@@ -19,11 +19,17 @@ import {
   openRouterIcon,
   xaiIcon,
 } from "@t3tools/client-runtime/provider-clients";
+import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
+import { getApiProvider } from "@t3tools/shared/apiProviders";
 
 type ProviderIconProps = {
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
   readonly size?: number;
+  /** Set for an API account: draws its provider's logo, or initials, instead of the program's. */
+  readonly apiProviderId?: string | null | undefined;
+  /** The account's name; its initials stand in for an API provider without a logo. */
+  readonly displayName?: string | undefined;
 };
 
 function AcpRegistryFallbackIcon(props: { readonly color: string; readonly size: number }) {
@@ -82,7 +88,22 @@ export function ProviderIcon(props: ProviderIconProps) {
   const size = props.size ?? 16;
   const mono = isDarkMode ? "#e5e5e5" : "#171717";
 
-  if (props.provider?.trim().toLowerCase() === "antigravity") {
+  const apiLogo = apiProviderLogo(props.apiProviderId);
+  if (props.apiProviderId && apiLogo === undefined) {
+    return (
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Text
+          allowFontScaling={false}
+          style={{ fontSize: size * 0.55, lineHeight: size, fontWeight: "700", color: mono }}
+        >
+          {providerInstanceInitials(
+            props.displayName ?? getApiProvider(props.apiProviderId)?.name ?? props.apiProviderId,
+          )}
+        </Text>
+      </View>
+    );
+  }
+  if (!apiLogo && props.provider?.trim().toLowerCase() === "antigravity") {
     return (
       <Image
         source={require("../../assets/antigravity.png")}
@@ -91,11 +112,11 @@ export function ProviderIcon(props: ProviderIconProps) {
       />
     );
   }
-  if (props.provider === "acpRegistry") {
+  if (!apiLogo && props.provider === "acpRegistry") {
     return <AcpRegistryProviderIcon color={mono} iconUrl={props.iconUrl} size={size} />;
   }
 
-  if (props.provider === "claudeAgent") {
+  if (!apiLogo && props.provider === "claudeAgent") {
     return (
       <Svg width={size} height={size} viewBox="0 0 256 257" fill="none">
         <Path
@@ -107,13 +128,14 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
 
   const packageIcon =
-    props.provider === "openrouter"
+    apiLogo ??
+    (props.provider === "openrouter"
       ? openRouterIcon
       : props.provider === "xai" || props.provider === "grok"
         ? xaiIcon
         : props.provider === "elevenlabs"
           ? elevenLabsIcon
-          : getProviderClient(props.provider)?.icon;
+          : getProviderClient(props.provider)?.icon);
   if (packageIcon) {
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
       isDarkMode ? fill.dark : fill.light;
@@ -167,6 +189,7 @@ export function ProviderIcon(props: ProviderIconProps) {
 }
 
 export function ProviderInstanceIcon(props: {
+  readonly apiProviderId?: string | null | undefined;
   readonly iconUrl?: string | null;
   readonly provider: string | null | undefined;
   readonly size?: number;
@@ -222,7 +245,13 @@ export function ProviderInstanceIcon(props: {
   ) : null;
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <ProviderIcon iconUrl={props.iconUrl} provider={props.provider} size={size} />
+      <ProviderIcon
+        apiProviderId={props.apiProviderId}
+        displayName={props.displayName}
+        iconUrl={props.iconUrl}
+        provider={props.provider}
+        size={size}
+      />
       {corner && badge ? (
         // An absolute view is capped at the logo width, so a wider anchor holds the tab.
         <View

@@ -11,6 +11,11 @@ import { resolveSelectableModel } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import {
+  apiProgramInstaller,
+  apiProgramName,
+  isApiProgramMissing,
+} from "@t3tools/client-runtime/api-accounts";
+import {
   favoriteRowTarget,
   groupFavoriteModels,
   groupPickerAccounts,
@@ -92,6 +97,7 @@ type ModelPickerItem = {
   instanceAccentColor?: string | undefined;
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
+  apiProviderId?: string | undefined;
   continuationGroupKey?: string | undefined;
   isLegacy?: boolean | undefined;
   notice?: string;
@@ -141,7 +147,8 @@ function shouldOfferModelPickerSetup(
   return (
     entry.enabled &&
     entry.status !== "disabled" &&
-    hasProviderSetup(entry.snapshot) &&
+    // An API account missing its program says so here, where a sign-in would be offered.
+    (hasProviderSetup(entry.snapshot) || isApiProgramMissing(entry.snapshot)) &&
     (!isProviderInstancePickerReady(entry) ||
       !entry.installed ||
       entry.snapshot.auth.status === "unauthenticated" ||
@@ -200,12 +207,14 @@ function modelJumpLabelsByKey(
 }
 
 function ModelPickerProviderNotices({
+  instanceEntries,
   setupEntries,
   updateRequiredNotices,
   emptyLabel,
   onRequestClose,
   onOpenProviderSetup,
 }: {
+  instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   setupEntries: ReadonlyArray<ProviderInstanceEntry>;
   emptyLabel: string;
   updateRequiredNotices: ReadonlyArray<{
@@ -221,24 +230,38 @@ function ModelPickerProviderNotices({
     <>
       {setupEntries.length > 0 ? (
         <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border/70 p-2">
-          {setupEntries.map((entry) => (
-            <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
-              <p className="line-clamp-3 text-muted-foreground">
-                {getProviderStatusMessage(entry.snapshot, messages)}
-              </p>
-              <InlineButton
-                className="mt-1"
-                onClick={() => {
-                  onRequestClose?.();
-                  onOpenProviderSetup?.(entry.instanceId);
-                }}
-              >
-                {setupEntries.length > 1
-                  ? gt`Set up ${{ provider: entry.displayName }}`
-                  : gt`Open provider setup`}
-              </InlineButton>
-            </div>
-          ))}
+          {setupEntries.map((entry) => {
+            const lacksProgram = isApiProgramMissing(entry.snapshot);
+            // Its program is installed on that program's own account, where one is listed.
+            const target = lacksProgram
+              ? apiProgramInstaller(
+                  entry.snapshot,
+                  instanceEntries.map((candidate) => candidate.snapshot),
+                )
+              : entry;
+            return (
+              <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
+                <p className="line-clamp-3 text-muted-foreground">
+                  {getProviderStatusMessage(entry.snapshot, messages)}
+                </p>
+                {target ? (
+                  <InlineButton
+                    className="mt-1"
+                    onClick={() => {
+                      onRequestClose?.();
+                      onOpenProviderSetup?.(target.instanceId);
+                    }}
+                  >
+                    {lacksProgram
+                      ? gt`Install ${{ agent: apiProgramName(entry.driverKind) }}`
+                      : setupEntries.length > 1
+                        ? gt`Set up ${{ provider: entry.displayName }}`
+                        : gt`Open provider setup`}
+                  </InlineButton>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
@@ -356,6 +379,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   /** Closes the list column, inside the popup's fixed height. */
   listFooter?: ReactNode;
   onAddProvider?: () => void;
+  /** Opens the manage dialog of an API account. */
+  onManageAccount?: (instanceId: ProviderInstanceId) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -623,6 +648,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           ...(entry.accentColor ? { instanceAccentColor: entry.accentColor } : {}),
           ...(entry.acpRegistryAgentId ? { acpRegistryAgentId: entry.acpRegistryAgentId } : {}),
           ...(entry.acpRegistryIconUrl ? { acpRegistryIconUrl: entry.acpRegistryIconUrl } : {}),
+          ...(entry.apiProviderId ? { apiProviderId: entry.apiProviderId } : {}),
           ...(entry.continuationGroupKey
             ? { continuationGroupKey: entry.continuationGroupKey }
             : {}),
@@ -847,6 +873,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     filteredModels[0]?.slug ??
     null;
 
+  const { onManageAccount } = props;
+  const manageAccount = onManageAccount
+    ? (entry: ProviderInstanceEntry) => onManageAccount(entry.instanceId)
+    : undefined;
   const selectAccount = (entry: ProviderInstanceEntry) => {
     const next = flatModels.find(
       (item) => item.instanceId === entry.instanceId && item.slug === currentSlug,
@@ -1039,8 +1069,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <div
         ref={pickerContentRef}
         className={cn(
-          "relative flex w-screen max-w-90 flex-row overflow-hidden",
-          props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
+          "relative flex flex-row overflow-hidden",
+          props.docked
+            ? "min-w-0 flex-1 @max-md/model-picker:h-56 @max-md/model-picker:flex-initial"
+            : "max-h-86.5 w-screen max-w-90",
         )}
         // Docked, the popup sets the height; a minimum here would overflow short windows.
         style={
@@ -1227,6 +1259,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   accountReason={accountReason}
                   onSelect={selectAccount}
                   onAdd={props.onAddProvider}
+                  onManage={manageAccount}
                 />
               </div>
             ) : null}
@@ -1327,6 +1360,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     providerAccentColor={model.instanceAccentColor}
                     acpRegistryAgentId={model.acpRegistryAgentId}
                     acpRegistryIconUrl={model.acpRegistryIconUrl}
+                    apiProviderId={model.apiProviderId}
                     isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
                     isSelected={(favoriteRow?.models ?? [model]).some((item) =>
                       selectedModelKeySet.has(modelPickerModelKey(item.instanceId, item.slug)),
@@ -1358,6 +1392,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                           model={model.slug}
                           isSelectable={isSelectable}
                           accountReason={accountReason}
+                          onManage={manageAccount}
                           onSelect={(entry) => {
                             if (!rowGroup || !handleModelSelect(model.slug, entry.instanceId)) {
                               return;
@@ -1374,6 +1409,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               }}
             />
             <ModelPickerProviderNotices
+              instanceEntries={instanceEntries}
               setupEntries={providerSetupEntries}
               updateRequiredNotices={updateRequiredNotices}
               emptyLabel={

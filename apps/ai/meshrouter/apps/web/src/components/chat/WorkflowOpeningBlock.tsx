@@ -193,6 +193,8 @@ function WorkflowMemberRow(props: {
           <SubagentTooltipContent
             title={member.title}
             model={member.model}
+            tokens={member.usage?.totalTokens}
+            toolCalls={member.usage?.toolUses}
             providerInstanceId={props.providerInstanceId}
             origin="provider_native"
             modelSelection={workflowMemberModelSelection(member, props.providerInstanceId)}

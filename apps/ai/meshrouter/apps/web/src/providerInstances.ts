@@ -1,4 +1,5 @@
 import * as Function from "effect/Function";
+import { ownAccountsFirst } from "@t3tools/shared/apiProviders";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -37,6 +38,8 @@ export interface ProviderInstanceEntry {
   readonly accentColor?: string | undefined;
   readonly acpRegistryAgentId?: string | undefined;
   readonly acpRegistryIconUrl?: string | undefined;
+  /** Set for an API account: draw its provider's logo. */
+  readonly apiProviderId?: string | undefined;
   readonly continuationGroupKey?: string | undefined;
   readonly enabled: boolean;
   readonly installed: boolean;
@@ -90,6 +93,7 @@ export function deriveProviderInstanceEntries(
       ...(driverKind === "acpRegistry" && snapshot.iconUrl
         ? { acpRegistryIconUrl: snapshot.iconUrl }
         : {}),
+      ...(snapshot.apiProvider ? { apiProviderId: snapshot.apiProvider.id } : {}),
       continuationGroupKey: snapshot.continuation?.groupKey,
       enabled: snapshot.enabled,
       installed: snapshot.installed,
@@ -187,7 +191,9 @@ export function providerInstanceEntriesFor(
   );
 }
 
-/** Picker order: each driver's default instance first, then its custom instances. */
+const isApiAccount = (entry: ProviderInstanceEntry): boolean => entry.apiProviderId !== undefined;
+
+/** Picker order: each driver's default instance first, then its custom ones. API accounts last. */
 export function sortProviderInstanceEntries(
   entries: ReadonlyArray<ProviderInstanceEntry>,
 ): ReadonlyArray<ProviderInstanceEntry> {
@@ -206,7 +212,7 @@ export function sortProviderInstanceEntries(
     const customs = bucket.filter((entry) => !entry.isDefault);
     sorted.push(...defaults, ...customs);
   }
-  return sorted;
+  return ownAccountsFirst(sorted, isApiAccount);
 }
 
 function getProviderInstanceEntry(
@@ -243,10 +249,30 @@ export function resolveSelectableProviderInstanceEntry(
       return requested;
     }
   }
-  return (
-    entries.find(isProviderInstanceHealthy) ??
-    entries.find((entry) => isSelectableProviderInstanceEntry(entry) && entry.status !== "error")
-  );
+  return resolveAutomaticProviderInstanceEntry(entries, undefined);
+}
+
+/**
+ * The account to use when nobody picked one: a healthy one of `driverKind` first. An API account is
+ * paid per request, so it is used only when none of the person's own accounts can run.
+ */
+export function resolveAutomaticProviderInstanceEntry(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+  driverKind: ProviderDriverKind | undefined,
+): ProviderInstanceEntry | undefined {
+  const pick = (candidates: ReadonlyArray<ProviderInstanceEntry>) =>
+    candidates.find(isProviderInstanceHealthy) ??
+    candidates.find(
+      (entry) => isSelectableProviderInstanceEntry(entry) && entry.status !== "error",
+    );
+  const own = entries.filter((entry) => !isApiAccount(entry));
+  for (const candidates of [own, entries]) {
+    const entry =
+      pick(candidates.filter((candidate) => candidate.driverKind === driverKind)) ??
+      pick(candidates);
+    if (entry) return entry;
+  }
+  return undefined;
 }
 
 export function resolveSelectableProviderInstance(
@@ -275,11 +301,7 @@ export function resolveProjectDefaultProviderModelSelection(
 ): ModelSelection | null {
   const entries = providerInstanceEntriesFor(providers, settings, projectId);
   // Matches resolveComposerProviderSelection: the first driver group wins before any other.
-  const entry =
-    resolveSelectableProviderInstanceEntry(
-      entries.filter((candidate) => candidate.driverKind === entries[0]?.driverKind),
-      undefined,
-    ) ?? resolveSelectableProviderInstanceEntry(entries, undefined);
+  const entry = resolveAutomaticProviderInstanceEntry(entries, entries[0]?.driverKind);
   const model = entry ? getDefaultProviderInstanceModel(providers, entry.instanceId) : undefined;
   return entry && model ? { instanceId: entry.instanceId, model } : null;
 }

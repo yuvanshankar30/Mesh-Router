@@ -1,0 +1,86 @@
+# Follows "Run it" in docs/guides/meshrouter-setup.md from a clean copy. Keep the commands the same.
+# It cannot sign in to an AI account or send a message: the guide lists those steps for a person.
+name: Setup guide
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: setup-guide-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # The guide's own clone, with no key or token, moved to the commit this run was started on.
+      - name: Clone
+        env:
+          CLONE_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          git clone "$CLONE_URL" Mesh-Router
+          git -C Mesh-Router checkout --detach "$GITHUB_SHA"
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.26.0
+
+      - name: pnpm install
+        working-directory: Mesh-Router/apps/ai/meshrouter
+        run: pnpm install
+
+      - name: Build
+        working-directory: Mesh-Router/apps/ai/meshrouter
+        run: pnpm build
+
+      - name: Start, check the page and stop
+        working-directory: Mesh-Router/apps/ai/meshrouter
+        run: node ../../../.github/scripts/check-setup-guide.mjs
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Windows PowerShell 5.1, which every Windows computer has.
+        shell: powershell
+    steps:
+      - name: Clone
+        env:
+          CLONE_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          git clone $env:CLONE_URL Mesh-Router
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C Mesh-Router checkout --detach $env:GITHUB_SHA
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+
+      - name: Install pnpm
+        run: npm install -g pnpm@12.26.0
+
+      - name: pnpm install
+        working-directory: Mesh-Router/apps/ai/meshrouter
+        run: pnpm install
+
+      - name: Build
+        working-directory: Mesh-Router/apps/ai/meshrouter
+        run: pnpm build
+
+      - name: Start, check the page and stop
+        working-directory: Mesh-Router/apps/ai/meshrouter
+        run: node ../../../.github/scripts/check-setup-guide.mjs

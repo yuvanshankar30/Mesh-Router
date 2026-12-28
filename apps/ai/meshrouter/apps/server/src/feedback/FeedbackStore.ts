@@ -107,6 +107,7 @@ const make = Effect.gen(function* () {
   const threads = yield* Threads.ThreadManagementService;
   const settings = yield* Settings.ServerSettingsService;
   const analytics = yield* Analytics.AnalyticsService;
+  const feedbackReceiver = yield* Analytics.hasFeedbackReceiver;
   const providers = yield* Providers.ProviderRegistry;
   // Serializes the limit checks with their writes. Held only after any settings wait, so an answer
   // stalled on the settings lock never holds up a card or an unprompted report.
@@ -176,6 +177,7 @@ const make = Effect.gen(function* () {
     runId: RunId | null,
     errorCode: string | null = null,
   ) {
+    if (!feedbackReceiver) return yield* new FeedbackOffError({});
     const traceJson = yield* encodeTrace(report.trace).pipe(Effect.mapError(storageError));
     const write = (mode: AgentFeedbackMode) =>
       sql.withTransaction(

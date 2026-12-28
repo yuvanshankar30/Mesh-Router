@@ -11,8 +11,10 @@ import {
   deriveThreadSubagentsOverview,
   deriveThreadTurnSubagents,
   hasAnyThreadSubagents,
+  resolveJobSubagentPillSegment,
   resolveSubagentPillSegment,
   resolveSubagentStopTarget,
+  resolveThreadAgentsPillSegment,
 } from "./threadSubagents.ts";
 
 const at = (iso: string) => DateTime.makeUnsafe(iso);
@@ -241,6 +243,31 @@ describe("deriveThreadTurnSubagents", () => {
 
     expect(turn?.subagents.map((entry) => entry.id)).toEqual(["latest"]);
     expect(resolveSubagentPillSegment(turn)?.label).toBe("1 done");
+  });
+
+  it("labels the chat pill with the whole job's totals, helpers included", () => {
+    expect(resolveJobSubagentPillSegment({ running: 4, total: 6 })?.label).toBe("4/6");
+    expect(resolveJobSubagentPillSegment({ running: 0, total: 6 })?.label).toBe("6 done");
+    expect(resolveJobSubagentPillSegment({ running: 4, total: 6 })?.live).toBe(true);
+    expect(resolveJobSubagentPillSegment({ running: 0, total: 6 })?.live).toBe(false);
+    expect(resolveJobSubagentPillSegment({ running: 0, total: 0 })).toBeNull();
+  });
+
+  it("takes the chat pill's numbers from the whole job, not the turn", () => {
+    const turn = deriveThreadTurnSubagents({
+      runs: [activeRun],
+      subagents: [
+        subagent({ id: "a" }),
+        subagent({ id: "b" }),
+        subagent({ id: "c", status: "completed" }),
+        subagent({ id: "d", status: "completed" }),
+      ],
+    });
+    expect(resolveSubagentPillSegment(turn)?.label).toBe("2/4");
+    expect(resolveThreadAgentsPillSegment(turn, { running: 4, total: 6 })?.label).toBe("4/6");
+    expect(resolveThreadAgentsPillSegment(null, { running: 4, total: 6 })?.label).toBe("4/6");
+    expect(resolveThreadAgentsPillSegment(turn, null)?.label).toBe("2/4");
+    expect(resolveThreadAgentsPillSegment(null, { running: 0, total: 6 })).toBeNull();
   });
 
   it("counts only agents the Agents sheet lists once the latest turn's child is archived", () => {

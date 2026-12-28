@@ -76,6 +76,39 @@ function Picker({ accounts = [codex] }: { accounts?: readonly ServerProvider[] }
   );
 }
 
+it.each([
+  { personal: "OpenRouter Personal", work: "OpenRouter Work", badges: ["OP", "OW"] },
+  { personal: "OpenRouter", work: "OpenRouter", badges: ["#1", "#2"] },
+])(
+  "labels two harness groups sharing an API logo ($personal / $work)",
+  async ({ personal, work, badges }) => {
+    const apiProvider = { id: "openrouter", name: "OpenRouter" };
+    await using _screen = await render(
+      <Picker
+        accounts={[
+          { ...codex, apiProvider, displayName: personal },
+          {
+            ...codex,
+            apiProvider,
+            driver: ProviderDriverKind.make("claudeAgent"),
+            instanceId: workId,
+            displayName: work,
+          },
+        ]}
+      />,
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    await vi.waitFor(() => {
+      expect(document.querySelector('[data-model-picker-provider="codex"]')?.textContent).toContain(
+        badges[0],
+      );
+      expect(
+        document.querySelector('[data-model-picker-provider="codex-work"]')?.textContent,
+      ).toContain(badges[1]);
+    });
+  },
+);
+
 it("keeps composition keys out of model selection and dismissal", async () => {
   await using screen = await render(<Picker />);
   await page.getByRole("button", { name: "Choose model" }).click();

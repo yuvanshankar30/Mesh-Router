@@ -12,9 +12,10 @@ import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { Paths } from "expo-file-system";
-import { Image, Pressable, ScrollView, View } from "react-native";
+import { Image, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
-import { AppText as Text } from "./ui/AppText";
+import { LARGE_TEXT_SCALE } from "../lib/typography";
+import { ControlText as Text } from "./ui/AppText";
 import { AppActivityIndicator } from "./ui/AppActivityIndicator";
 import { MaterializedPreviewKey, materializedPreviewAtom } from "../lib/composerImagePreview";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -76,7 +77,7 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
   const duration = attachment.type === "file" ? voiceMessageDuration(attachment) : null;
   const name = duration === null ? attachment.name : gt`Audio`;
   return (
-    <View style={duration === null ? { width: props.size, height: props.size } : undefined}>
+    <View>
       {duration !== null && attachment.type === "file" ? (
         <ThreadInlineFilePreview
           draft
@@ -243,7 +244,12 @@ function ComposerFileAttachment(
 ) {
   const gt = useGT();
   const { attachment } = props;
-  const style = { width: props.size, height: props.size, borderRadius: props.borderRadius };
+  const wide = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE && !props.compact;
+  const style = {
+    width: wide ? props.size * 2 : props.size,
+    height: props.size,
+    borderRadius: props.borderRadius,
+  };
   const canPreview = isPdfFile(attachment) && props.onPressPreview !== undefined;
   const sourceIdentifier = `draft-file:${attachment.id}`;
   const onPressDocument = props.onPressDocument;
@@ -275,7 +281,11 @@ function ComposerFileAttachment(
         >
           <PierreEntryIcon path={attachment.name} kind="file" size={props.compact ? 15 : 22} />
           {!props.compact ? (
-            <Text className="w-full text-center text-2xs text-foreground" numberOfLines={1}>
+            <Text
+              className="w-full text-center text-2xs text-foreground"
+              ellipsizeMode={wide ? "middle" : "tail"}
+              numberOfLines={1}
+            >
               {attachment.name}
             </Text>
           ) : null}

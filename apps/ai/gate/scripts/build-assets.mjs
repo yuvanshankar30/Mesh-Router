@@ -11,6 +11,15 @@ export const MAX_ASSET_BYTES = 25 * 1024 * 1024;
 // The gate's own paths, and files the asset server would read as configuration.
 const RESERVED = ["signin", "_gate", "gate", "env", "_headers", "_redirects"];
 
+/** Tells the app that the gate serves it. The same build without this tag is a local app. */
+export const GATE_TAG = '<meta name="meshrouter-gate" content="1">';
+
+function addGateTag(html, name) {
+  if (html.includes(GATE_TAG)) return html;
+  if (!/<head(\s[^>]*)?>/i.test(html)) throw new Error(`${name} has no <head> for the gate's tag.`);
+  return html.replace(/<head(\s[^>]*)?>/i, `$&${GATE_TAG}`);
+}
+
 /** SHA-256 of every inline script, as a CSP source value without the prefix. */
 export function inlineScriptHashes(html) {
   const hashes = [];
@@ -51,7 +60,10 @@ export async function buildAssets({
     // Browsers fetch a manifest without cookies unless asked, and the gate would refuse it.
     await writeFile(
       file,
-      html.replace(/<link rel="manifest"(?![^>]*crossorigin)/, '$& crossorigin="use-credentials"'),
+      addGateTag(html, path.relative(out, file)).replace(
+        /<link rel="manifest"(?![^>]*crossorigin)/,
+        '$& crossorigin="use-credentials"',
+      ),
     );
   }
   if (tooBig.length > 0) throw new Error(`Files over 25 MiB: ${tooBig.join(", ")}`);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  formatSubagentDisplayTitle,
   subagentCardDetail,
   subagentCardPreview,
   subagentDetailPreview,
@@ -15,6 +16,15 @@ describe("subagentDetailPreview", () => {
       subagentDetailPreview({ status: "failed", progress: "Last progress", result: " " }),
     ).toBe("Last progress");
     expect(subagentDetailPreview({ status: "pending" })).toBeNull();
+  });
+
+  it("drops a stopped agent's last progress, which would read as still running", () => {
+    for (const status of ["cancelled", "interrupted"] as const) {
+      expect(subagentDetailPreview({ status, progress: "Running run ls" })).toBeNull();
+      expect(subagentDetailPreview({ status, progress: "Running run ls", result: "Partial" })).toBe(
+        "Partial",
+      );
+    }
   });
 
   it("cuts long previews without splitting a grapheme", () => {
@@ -60,5 +70,22 @@ describe("subagent card text", () => {
     const result = "Child task ended with status completed";
     expect(subagentCardDetail(result)).toBeNull();
     expect(subagentCardPreview({ status: "completed", result })).toBeNull();
+  });
+});
+
+describe("formatSubagentDisplayTitle", () => {
+  it("shows a Markdown heading without its prefix", () => {
+    expect(formatSubagentDisplayTitle("## Result")).toBe("Result");
+    expect(formatSubagentDisplayTitle("### Next steps: keep `code` and _private_")).toBe(
+      "Next steps: keep `code` and _private_",
+    );
+    expect(formatSubagentDisplayTitle("/root/check_the_build/")).toBe("Check The Build");
+  });
+
+  it("keeps literal Markdown characters in a plain title", () => {
+    expect(formatSubagentDisplayTitle("_private_")).toBe("_private_");
+    expect(formatSubagentDisplayTitle("Check `_private_` and **bold**")).toBe(
+      "Check `_private_` and **bold**",
+    );
   });
 });

@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { SecretReference } from "./secretReference.ts";
 
 const PROVIDER_SLUG_MAX_CHARS = 64;
@@ -75,6 +75,22 @@ export type ResolvedProviderInstanceEnvironment = ReadonlyArray<
 export const ProviderUsageAccess = Schema.Literals(["allowed", "denied"]);
 export type ProviderUsageAccess = typeof ProviderUsageAccess.Type;
 
+export const ApiProviderModelInfo = Schema.Struct({
+  contextWindow: Schema.optionalKey(PositiveInt),
+  images: Schema.optionalKey(Schema.Boolean),
+});
+export type ApiProviderModelInfo = typeof ApiProviderModelInfo.Type;
+
+/** Marks a provider instance as an API account. Unknown ids must decode (newer server, older app). */
+export const ApiProviderRef = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+  /** Only for local and custom providers. */
+  baseUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),
+  /** Keyed by model slug. Facts only; config.customModels is the list. */
+  modelInfo: Schema.optionalKey(Schema.Record(Schema.String, ApiProviderModelInfo)),
+});
+export type ApiProviderRef = typeof ApiProviderRef.Type;
+
 /** Drivers decode their own config; unknown-driver envelopes round-trip verbatim across versions. */
 export const ProviderInstanceConfig = Schema.Struct({
   driver: ProviderDriverKind,
@@ -84,6 +100,7 @@ export const ProviderInstanceConfig = Schema.Struct({
   enabled: Schema.optionalKey(Schema.Boolean),
   usageAccess: Schema.optionalKey(ProviderUsageAccess),
   config: Schema.optionalKey(Schema.Unknown),
+  apiProvider: Schema.optionalKey(ApiProviderRef),
 });
 export type ProviderInstanceConfig = typeof ProviderInstanceConfig.Type;
 

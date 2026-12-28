@@ -1294,8 +1294,8 @@ export function createEnvironmentThreadShellAtoms(input: {
    * them: tasks on a linked computer, and T3's own on this one. A provider's built-in subagents
    * are left to the agents panel. T3 settles a finished one by itself, so settled ones stay in.
    */
-  const delegatedChildrenAtom = Atom.make(
-    (get): ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>> => {
+  const childrenByParentAtom = (withProviderOwn: boolean, label: string) =>
+    Atom.make((get): ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>> => {
       const underParent = get(delegatedUnderParentAtom);
       const children = new Map<string, EnvironmentThreadShell[]>();
       const remote = get(remoteWorkAtom);
@@ -1309,7 +1309,7 @@ export function createEnvironmentThreadShellAtoms(input: {
             ? thread.delegatedFrom
             : lineage.relationshipToParent === "subagent" &&
                 lineage.parentThreadId !== null &&
-                !isProviderNativeSubagentThread(thread)
+                (withProviderOwn || !isProviderNativeSubagentThread(thread))
               ? { environmentId, threadId: lineage.parentThreadId }
               : undefined;
           if (parent === undefined) continue;
@@ -1329,8 +1329,10 @@ export function createEnvironmentThreadShellAtoms(input: {
       for (const siblings of children.values())
         siblings.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
       return children;
-    },
-  ).pipe(Atom.withLabel("environment-delegated-children"));
+    }).pipe(Atom.withLabel(label));
+  const delegatedChildrenAtom = childrenByParentAtom(false, "environment-delegated-children");
+  // A job's tree counts every agent, so it keeps the provider's own too.
+  const jobChildrenAtom = childrenByParentAtom(true, "environment-job-children");
 
   // Lists that arrange threads read navigationThreadShellsAtom; search paths read
   // liveNavigationThreadShellsAtom so open recency stays current while searching.
@@ -1453,6 +1455,7 @@ export function createEnvironmentThreadShellAtoms(input: {
     listedThreadGroupsAtom,
     delegatedUnderParentAtom,
     delegatedChildrenAtom,
+    jobChildrenAtom,
     pendingSubagentRequestsAtom,
     threadShellsForProjectRefsAtom: (refs: ReadonlyArray<ScopedProjectRef>) =>
       threadShellsForProjectRefsAtomFamily(projectRefCollectionKey(refs)),

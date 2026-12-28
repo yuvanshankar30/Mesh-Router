@@ -1,0 +1,904 @@
+import { useAtomValue } from "@effect/atom-react";
+import { resolveMarkedText } from "@t3tools/client-runtime/errors";
+import * as Clipboard from "expo-clipboard";
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Linking, Pressable, useWindowDimensions, View } from "react-native";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import type { ComposerEditorSelection } from "../../components/ComposerEditor";
+import { AppText as Text, AppTextInput, PLAIN_INPUT_CLASS_NAME } from "../../components/ui/AppText";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
+import { IconButton } from "../../components/ui/IconButton";
+import { ListActionRow } from "../../components/ui/ListActionRow";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListInputRow } from "../../components/ui/ListInputRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { Menu } from "../../components/ui/Menu";
+import { RowPressable } from "../../components/ui/RowPressable";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { subscribeAppActive } from "../../lib/appState";
+import { cn } from "../../lib/cn";
+import { MOBILE_MOTION } from "../../lib/designTokens";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
+import { meshrouterDictation } from "../../native/meshrouterDictation";
+import { GROQ_KEYS_URL } from "../../native/meshrouterDictationNames";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import {
+  LONGEST_OWN_INSTRUCTIONS,
+  type DictationOutcome,
+  type DictationSettings,
+  type DictationState,
+  type SavedDictation,
+} from "../../native/meshrouterDictation.types";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { SettingsScreen } from "../settings/components/SettingsScreen";
+import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
+import { SettingsSection } from "../settings/components/SettingsSection";
+import { SettingsSelectRow } from "../settings/components/SettingsSelectRow";
+import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
+import {
+  ComposerDictationButton,
+  ComposerDictationError,
+  CompactVoiceWaveform,
+} from "../voice-input/ComposerDictationControl";
+import { dictationProblemMessage, plainWordsMessage } from "../voice-input/dictationMessages";
+import { dictationStateAtom, lastDictationAtom } from "../voice-input/dictationState";
+import { useVoiceInputController } from "../voice-input/useVoiceInputController";
+import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
+import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import {
+  CLEAN_TONE_STARTER,
+  DICTATION_LANGUAGES,
+  TONE_OPTIONS,
+  dictationChecklist,
+  dictationLanguageLabel,
+  formatDictationDuration,
+  formatWordsText,
+  parseWordsText,
+  clampOwnInstructions,
+  saveDictationKey,
+  saveDictationSettings,
+  setDictationHistoryEnabled,
+  signingExpiry,
+  tryItOutcome,
+  type KeyCheckOutcome,
+} from "./dictationModel";
+
+const GROQ_DATA_CONTROLS_URL = "https://console.groq.com/docs/your-data";
+const TRY_IT_OWNER_KEY = "dictation-try-it";
+const HISTORY_SHOWN_FIRST = 10;
+const OWN_COUNT_SHOWN_FROM = 800;
+const UNFOLD = FadeIn.duration(MOBILE_MOTION.enter).reduceMotion(ReduceMotion.System);
+
+type MicrophonePermission = "granted" | "ask" | "denied";
+
+function toMicrophonePermission(response: {
+  readonly granted: boolean;
+  readonly canAskAgain: boolean;
+}): MicrophonePermission {
+  return response.granted ? "granted" : response.canAskAgain ? "ask" : "denied";
+}
+
+function readMicrophonePermission() {
+  return getRecordingPermissionsAsync().then(
+    toMicrophonePermission,
+    (): MicrophonePermission => "ask",
+  );
+}
+
+function ChecklistStep(props: {
+  readonly done: boolean;
+  readonly title: string;
+  /** Paragraphs, shown while the step is open. */
+  readonly details: readonly string[];
+}) {
+  const m = useMessages();
+  const details = props.done ? [] : props.details;
+  return (
+    <View
+      accessible
+      accessibilityLabel={[
+        props.title,
+        props.done
+          ? m(msg({ context: "setup step state" })`done`)
+          : m(msg({ context: "setup step state" })`not done`),
+        ...details,
+      ].join(", ")}
+      className={cn(
+        "min-h-14 flex-row gap-3 px-4 py-3",
+        details.length > 0 ? "min-h-18 items-start" : "items-center",
+      )}
+    >
+      <View className="size-6 items-center justify-center">
+        <SymbolView
+          name={props.done ? "checkmark.circle.fill" : "circle"}
+          size={20}
+          tintColorClassName={props.done ? "accent-primary-text" : "accent-icon-muted"}
+          type="monochrome"
+        />
+      </View>
+      <View className="min-w-0 flex-1 gap-2">
+        <Text textRole="body" className="text-foreground">
+          {props.title}
+        </Text>
+        {details.map((paragraph) => (
+          <Text key={paragraph} textRole="footnote" className="text-foreground-muted">
+            {paragraph}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function TryItSection() {
+  const gt = useGT();
+  const m = useMessages();
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+  const active = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  const selectTab = useSelectWorkspaceTab();
+  const [tryText, setTryText] = useState("");
+  const [trySelection, setTrySelection] = useState<ComposerEditorSelection>({ start: 0, end: 0 });
+  // Retry from the pill reads the box as it is then, not as it was when the recording started.
+  const latestText = useRef(tryText);
+  const latestSelection = useRef(trySelection);
+  const changeText = (value: string) => {
+    latestText.current = value;
+    setTryText(value);
+  };
+  const changeSelection = (selection: ComposerEditorSelection) => {
+    latestSelection.current = selection;
+    setTrySelection(selection);
+  };
+  const [copied, setCopied] = useState(false);
+  const [heard, setHeard] = useState<DictationOutcome | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows results published by the voice session, keeping only those started here
+  useEffect(
+    () =>
+      appAtomRegistry.subscribe(lastDictationAtom, (finished) => {
+        const { session } = appAtomRegistry.get(voiceInputAtom);
+        const startedHere = session.getSnapshot().ownerKey === TRY_IT_OWNER_KEY;
+        setHeard((shown) => tryItOutcome(shown, finished, startedHere));
+      }),
+    [],
+  );
+
+  // Recording here would delete the recording another box kept for Retry.
+  const { session } = useAtomValue(voiceInputAtom);
+  const keptElsewhere = useSyncExternalStore(
+    session.subscribe,
+    () => session.controller.holdsRecording && session.ownerKey !== TRY_IT_OWNER_KEY,
+  );
+
+  const voice = useVoiceInputController({
+    ownerKey: TRY_IT_OWNER_KEY,
+    label: gt`Try it`,
+    draftText: tryText,
+    readDraftMessage: () => latestText.current,
+    selection: trySelection,
+    readSelection: () => latestSelection.current,
+    onChangeDraftMessage: (value, selection) => {
+      changeText(value);
+      changeSelection(selection);
+    },
+    onChangeSelection: changeSelection,
+    disabled: keptElsewhere,
+    hidden: !active,
+    onOpen: () => selectTab("dictation"),
+  });
+  const voicePresentation = resolveVoiceComposerPresentation(voice.state, m, false);
+
+  return (
+    <SettingsSection separated title={gt`Try it`}>
+      <View>
+        <View className="px-4 py-3">
+          <AppTextInput
+            accessibilityLabel={gt`Try it`}
+            placeholder={gt`Tap the mic and talk, or try the keyboard here.`}
+            value={tryText}
+            onChangeText={changeText}
+            onSelectionChange={(event) => changeSelection(event.nativeEvent.selection)}
+            readOnly={voice.freezesEditor}
+            multiline
+            textAlignVertical="top"
+            className={cn(PLAIN_INPUT_CLASS_NAME, "min-h-24")}
+          />
+        </View>
+        <View
+          className={cn(
+            "min-h-14 pl-4 pr-2",
+            stacked ? "gap-1 py-1" : "flex-row items-center gap-1",
+          )}
+        >
+          <View className={cn("min-w-0", !stacked && "flex-1")}>
+            {voice.state.phase === "recording" ? (
+              <CompactVoiceWaveform audioLevels={voice.audioLevels} />
+            ) : keptElsewhere ? (
+              <Text textRole="footnote" className="text-foreground-muted">
+                {gt`A recording is waiting in another box. Send or discard it first.`}
+              </Text>
+            ) : voicePresentation.statusLabel && voice.state.phase !== "error" ? (
+              <Text textRole="footnote" className="text-foreground-muted">
+                {voicePresentation.statusLabel}
+              </Text>
+            ) : null}
+          </View>
+          <View className="flex-row items-center justify-end gap-1">
+            {tryText ? (
+              <IconButton
+                icon={copied ? "checkmark" : "doc.on.doc"}
+                accessibilityLabel={copied ? gt`Copied` : gt`Copy`}
+                onPress={() => {
+                  void Clipboard.setStringAsync(tryText).then(
+                    () => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2_000);
+                    },
+                    () => {},
+                  );
+                }}
+              />
+            ) : null}
+            <ComposerDictationButton
+              state={voice.state}
+              statusLabel={voicePresentation.statusLabel}
+              isAvailable={voice.isAvailable}
+              disabled={keptElsewhere}
+              onStart={voice.start}
+              onStop={voice.stop}
+              onCancel={voice.cancel}
+            />
+          </View>
+        </View>
+      </View>
+      {voice.state.phase === "error" ? (
+        <ComposerDictationError
+          error={voice.state.error}
+          code={voice.state.errorCode}
+          onDismiss={voice.cancel}
+        />
+      ) : null}
+      {heard?.ok ? (
+        <ListRowLayout
+          label={gt`What was heard`}
+          description={heard.heard}
+          detail={formatDictationDuration(heard.totalMs)}
+          meta={
+            heard.plainBecause ? (
+              <Text textRole="footnote" className="text-warning-foreground">
+                {resolveMarkedText(plainWordsMessage(heard.plainBecause).i18nMessage, m)}
+              </Text>
+            ) : null
+          }
+        />
+      ) : null}
+    </SettingsSection>
+  );
+}
+
+export function DictationScreen(props: { readonly workspace?: boolean }) {
+  const gt = useGT();
+  // A tab not shown yet draws only its header, and reads nothing.
+  const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
+  return (
+    <SettingsScreen title={gt`Dictation`} workspaceRoot={props.workspace}>
+      {headerOnly ? null : <DictationContent />}
+    </SettingsScreen>
+  );
+}
+
+function DictationContent() {
+  const state = useAtomValue(dictationStateAtom);
+  const [microphone, setMicrophone] = useState<MicrophonePermission | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads microphone permission and re-checks when returning from Settings
+  useEffect(() => {
+    let active = true;
+    const read = () => {
+      void readMicrophonePermission().then((next) => {
+        if (active) setMicrophone(next);
+      });
+    };
+    read();
+    const unsubscribe = subscribeAppActive(read);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  // Empty until both are read, so "no key" never flashes.
+  return state === null || microphone === null ? null : (
+    <DictationPage state={state} microphone={microphone} onMicrophone={setMicrophone} />
+  );
+}
+
+function DictationPage({
+  state,
+  microphone,
+  onMicrophone,
+}: {
+  readonly state: DictationState;
+  readonly microphone: MicrophonePermission;
+  readonly onMicrophone: (next: MicrophonePermission) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const say = (text: ReturnType<typeof dictationProblemMessage>) =>
+    resolveMarkedText(text.i18nMessage, m);
+  const showFailed = () => Dialog.alert(say(dictationProblemMessage("failed")));
+  const locale = useFormattingLocale();
+  const insets = useSafeAreaInsets();
+  const active = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+
+  const [now, setNow] = useState(() => Date.now());
+  // Decided at each visit, so the key card stays put while its answer is read.
+  const [keyFirst, setKeyFirst] = useState(() => state.key === "none");
+  const [history, setHistory] = useState<readonly SavedDictation[]>([]);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+  const [checklistExpanded, setChecklistExpanded] = useState(false);
+  const [replacingKey, setReplacingKey] = useState(false);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [savingKey, setSavingKey] = useState(false);
+  const [keyResult, setKeyResult] = useState<KeyCheckOutcome | null>(null);
+  const [keyFailed, setKeyFailed] = useState(false);
+  const [ownDraft, setOwnDraft] = useState<string | null>(null);
+  const [wordsDraft, setWordsDraft] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- history lives in the native module and may have changed with the state
+  useEffect(() => {
+    if (!state.settings.keepsHistory) return;
+    let active = true;
+    void meshrouterDictation.getHistory().then((items) => {
+      if (active) setHistory(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, [state]);
+
+  const { settings } = state;
+  const hasKey = state.key === "saved";
+  const keyUnreadable = state.key === "unreadable";
+  const checklist = dictationChecklist({ state, microphoneGranted: microphone === "granted" });
+  const expiry = signingExpiry(state.worksUntil, now);
+  const expiryDate = expiry
+    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
+        new Date(expiry.worksUntil),
+      )
+    : null;
+  const needsKey = gt`Needs your ${{ provider: "Groq" }} key.`;
+  const ownText = ownDraft ?? settings.ownInstructions;
+  const wordsText = wordsDraft ?? formatWordsText(settings.words);
+  const wordsUnsaved =
+    wordsDraft !== null &&
+    formatWordsText(parseWordsText(wordsDraft)) !== formatWordsText(settings.words);
+  const privacy = gt`Your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
+  const keyProblem = keyFailed
+    ? say(dictationProblemMessage("failed"))
+    : keyResult && !keyResult.saved
+      ? m(keyResult.message)
+      : keyUnreadable
+        ? say(dictationProblemMessage("keyUnreadable"))
+        : undefined;
+  const keyStatus = keyResult?.saved ? m(keyResult.message) : undefined;
+  const showKeyInput = state.key === "none" || (hasKey && replacingKey);
+  const keyFooter =
+    keyProblem || keyStatus
+      ? undefined
+      : hasKey
+        ? [
+            gt`${{ provider: "Groq" }}’s free plan allows 10 requests a minute and 100 a day, and 30 minutes of sound an hour and 2 hours a day, for your whole ${{ provider: "Groq" }} account.`,
+            privacy,
+            gt`Your Watch gets this key by itself.`,
+          ].join("\n\n")
+        : [
+            gt`Until there is a key, the app’s mic uses ${{ product: "MeshRouter" }}’s own voice typing, without tone. Dictate in the keyboard stays off.`,
+            privacy,
+          ].join("\n\n");
+
+  const applySettings = (patch: Partial<DictationSettings>) => {
+    void saveDictationSettings(meshrouterDictation, settings, patch).catch(showFailed);
+  };
+
+  const requestMicrophone = () => {
+    void requestRecordingPermissionsAsync()
+      .then(toMicrophonePermission, readMicrophonePermission)
+      .then(onMicrophone);
+  };
+
+  const submitKey = () => {
+    const draft = keyDraft;
+    if (!draft.trim() || savingKey) return;
+    setKeyDraft("");
+    setSavingKey(true);
+    setKeyResult(null);
+    setKeyFailed(false);
+    void saveDictationKey(meshrouterDictation, draft)
+      .then((outcome) => {
+        setKeyResult(outcome);
+        if (outcome.saved) setReplacingKey(false);
+      })
+      .catch(() => setKeyFailed(true))
+      .finally(() => setSavingKey(false));
+  };
+
+  const resetKeyCard = (replacing: boolean) => {
+    setKeyDraft("");
+    setKeyResult(null);
+    setKeyFailed(false);
+    setReplacingKey(replacing);
+  };
+
+  // The tab stays mounted: leaving forgets the typed key, coming back reads the day again.
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (active) {
+      setNow(Date.now);
+      setKeyFirst(state.key === "none");
+    } else resetKeyCard(false);
+  }
+
+  const confirmRemoveKey = () => {
+    void Dialog.confirm({
+      title: gt`Remove ${{ provider: "Groq" }} key?`,
+      message: gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ${{ product: "MeshRouter" }}’s own voice typing. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
+      confirmText: gt`Remove`,
+      destructive: true,
+      onConfirm: () => {
+        resetKeyCard(false);
+        void meshrouterDictation.removeKey().catch(() => setKeyFailed(true));
+      },
+    });
+  };
+
+  const setHistoryEnabled = (enabled: boolean) => {
+    const apply = () => {
+      if (!enabled) setHistory([]);
+      void setDictationHistoryEnabled(meshrouterDictation, settings, enabled).catch(showFailed);
+    };
+    // Off also deletes the kept recording and the last text, so it asks with nothing listed too.
+    if (!enabled) {
+      void Dialog.confirm({
+        title: gt`Turn off history?`,
+        message: gt`Turning history off also deletes saved texts, the kept recording, and the last text.`,
+        confirmText: gt`Turn off`,
+        destructive: true,
+        onConfirm: apply,
+      });
+      return;
+    }
+    apply();
+  };
+
+  const confirmClearHistory = () => {
+    void Dialog.confirm({
+      title: gt`Clear all history?`,
+      message: gt`This deletes all saved texts, the kept recording, and the last text.`,
+      confirmText: gt`Clear all`,
+      destructive: true,
+      onConfirm: () => {
+        void meshrouterDictation.clearHistory().then(() => setHistory([]), showFailed);
+      },
+    });
+  };
+
+  const startFromClean = () => {
+    const apply = () => setOwnDraft(m(CLEAN_TONE_STARTER));
+    if (!ownText.trim()) return apply();
+    void Dialog.confirm({
+      title: gt`Replace your instructions?`,
+      message: gt`What you wrote is replaced by the Clean tone’s instructions.`,
+      confirmText: gt`Replace`,
+      onConfirm: apply,
+    });
+  };
+
+  const historyTime = (at: number) => {
+    const date = new Date(at);
+    const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(date);
+    if (date.toDateString() === new Date(now).toDateString()) return gt`Today, ${{ time }}`;
+    return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
+      date,
+    );
+  };
+
+  /** A setup row, faded in when the person unfolds the finished list. */
+  const setupRow = (key: string, row: ReactNode) => (
+    <Animated.View key={key} entering={checklist.ready ? UNFOLD : undefined}>
+      {row}
+    </Animated.View>
+  );
+  const showSteps = !checklist.ready || checklistExpanded;
+
+  const keySection = (
+    <SettingsSection
+      separated
+      title={gt`Key`}
+      status={keyStatus}
+      problem={keyProblem}
+      footer={keyUnreadable ? undefined : keyFooter}
+    >
+      {showKeyInput ? (
+        <View>
+          <ListInputRow
+            label={gt`${{ provider: "Groq" }} key`}
+            placeholder="gsk_…"
+            secret
+            value={keyDraft}
+            saving={savingKey}
+            disabled={savingKey}
+            returnKeyType="done"
+            onChangeText={setKeyDraft}
+            onSubmit={submitKey}
+          />
+          {keyDraft.trim() && !savingKey ? (
+            <View className="px-4 py-3">
+              <Button label={gt`Save key`} tone="primary" fullWidth onPress={submitKey} />
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <ListRowLayout
+          icon="key"
+          label={gt`${{ provider: "Groq" }} key`}
+          detail={
+            hasKey
+              ? m(msg({ context: "a key that is stored" })`Saved`)
+              : m(msg({ context: "a key that cannot be read now" })`Locked`)
+          }
+        />
+      )}
+      {savingKey ? (
+        <ListActionRow
+          label={gt`Checking with ${{ provider: "Groq" }}…`}
+          loading
+          onPress={submitKey}
+        />
+      ) : null}
+      {hasKey && !replacingKey && !savingKey ? (
+        <ListActionRow label={gt`Replace key`} onPress={() => resetKeyCard(true)} />
+      ) : null}
+      {hasKey && !replacingKey && !savingKey ? (
+        <ListActionRow label={gt`Remove key`} tone="danger" onPress={confirmRemoveKey} />
+      ) : null}
+      {hasKey && replacingKey && !savingKey ? (
+        <ListActionRow label={gt`Keep the old key`} onPress={() => resetKeyCard(false)} />
+      ) : null}
+      {state.key === "none" ? (
+        <ListActionRow
+          icon="globe"
+          label={gt`Get a key at ${{ url: "console.groq.com" }}`}
+          onPress={() => void Linking.openURL(GROQ_KEYS_URL)}
+        />
+      ) : null}
+      <ListActionRow
+        icon="globe"
+        label={gt`${{ provider: "Groq" }}’s data controls`}
+        onPress={() => void Linking.openURL(GROQ_DATA_CONTROLS_URL)}
+      />
+    </SettingsSection>
+  );
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      className="flex-1"
+      contentContainerClassName="gap-6 px-5 pt-4"
+      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
+    >
+      <SettingsSection
+        separated
+        title={gt`Setup`}
+        trailing={
+          checklist.ready ? undefined : (
+            <Text textRole="footnote" className="px-2 text-foreground-muted">
+              {gt`${{ done: checklist.completedCount }} of ${{ total: checklist.totalCount }}`}
+            </Text>
+          )
+        }
+        footer={gt`Music pauses while you dictate. Some apps don’t start it again by themselves.`}
+      >
+        {checklist.ready ? (
+          <RowPressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Ready`}
+            accessibilityState={{ expanded: checklistExpanded }}
+            onPress={() => setChecklistExpanded((open) => !open)}
+          >
+            <ListRowLayout
+              label={gt`Ready`}
+              leading={
+                <SymbolView
+                  name="checkmark.circle.fill"
+                  size={20}
+                  tintColorClassName="accent-primary-text"
+                  type="monochrome"
+                />
+              }
+              accessory={
+                <SymbolView
+                  name={checklistExpanded ? "chevron.up" : "chevron.down"}
+                  size={14}
+                  tintColorClassName="accent-chevron"
+                  type="monochrome"
+                />
+              }
+            />
+          </RowPressable>
+        ) : null}
+        {showSteps
+          ? setupRow(
+              "key",
+              <ChecklistStep
+                done={checklist.keyDone}
+                title={gt`${{ provider: "Groq" }} key`}
+                details={checklist.keyUnreadable ? [] : [gt`Paste it below.`]}
+              />,
+            )
+          : null}
+        {showSteps
+          ? setupRow(
+              "microphone",
+              <ChecklistStep
+                done={checklist.microphoneDone}
+                title={gt`Microphone`}
+                details={[gt`A keyboard can’t ask for the microphone, so the app has to.`]}
+              />,
+            )
+          : null}
+        {showSteps && !checklist.microphoneDone
+          ? setupRow(
+              "allow",
+              microphone === "denied" ? (
+                <ListActionRow
+                  icon="gearshape"
+                  label={gt`Open Settings`}
+                  onPress={() => void Linking.openSettings()}
+                />
+              ) : (
+                <ListActionRow
+                  icon="mic"
+                  label={gt`Allow microphone`}
+                  onPress={requestMicrophone}
+                />
+              ),
+            )
+          : null}
+        {showSteps
+          ? setupRow(
+              "keyboard",
+              <ChecklistStep
+                done={checklist.keyboardDone}
+                title={gt`Keyboard`}
+                details={[
+                  gt`Open Settings, then Keyboards. Turn on ${{ product: "MeshRouter" }} and Allow Full Access. Then come back, hold the globe in the box below, pick ${{ product: "MeshRouter" }} and tap Dictate.`,
+                  gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
+                  gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
+                  gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
+                ]}
+              />,
+            )
+          : null}
+        {showSteps && !checklist.keyboardDone
+          ? setupRow(
+              "settings",
+              <ListActionRow
+                icon="gearshape"
+                label={gt`Open Settings`}
+                onPress={() => void Linking.openSettings()}
+              />,
+            )
+          : null}
+        {expiry && expiryDate ? (
+          <ListRowLayout
+            leading={
+              expiry.expiresSoon ? (
+                <SymbolView
+                  name="exclamationmark.triangle"
+                  size={20}
+                  tintColorClassName="accent-warning-foreground"
+                  type="monochrome"
+                />
+              ) : undefined
+            }
+            label={
+              expiry.expired
+                ? gt`Ended on ${{ date: expiryDate }}`
+                : gt`Works until ${{ date: expiryDate }}`
+            }
+            description={
+              expiry.expired
+                ? gt`Run the install script again.`
+                : gt`Run the install script before then.`
+            }
+          />
+        ) : null}
+      </SettingsSection>
+
+      {keyFirst ? keySection : null}
+
+      <TryItSection />
+
+      <SettingsSection
+        separated
+        title={gt`Tone`}
+        footer={hasKey ? gt`Used by the keyboard, this app and the Watch.` : needsKey}
+      >
+        {TONE_OPTIONS.map((option) => (
+          <ListChoiceRow
+            key={option.value}
+            label={m(option.label)}
+            description={m(option.description)}
+            selected={settings.tone === option.value}
+            disabled={!hasKey}
+            onPress={() => applySettings({ tone: option.value })}
+          />
+        ))}
+        {hasKey && settings.tone === "own" ? (
+          <View>
+            <ListInputRow
+              accessibilityLabel={gt`My own instructions`}
+              placeholder={gt`For example: friendly, short sentences, British spelling.`}
+              value={ownText}
+              multiline
+              onChangeText={(value) => setOwnDraft(clampOwnInstructions(value))}
+            />
+            {ownText.length >= OWN_COUNT_SHOWN_FROM ? (
+              <Text textRole="footnote" className="px-4 pb-3 text-right text-foreground-muted">
+                {gt`${{ count: ownText.length.toLocaleString(locale) }} of ${{ max: LONGEST_OWN_INSTRUCTIONS.toLocaleString(locale) }}`}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {hasKey && settings.tone === "own" ? (
+          <View>
+            <ListActionRow label={gt`Start from Clean`} onPress={startFromClean} />
+            {ownText !== settings.ownInstructions ? (
+              <View className="px-4 py-3">
+                <Button
+                  label={gt`Save`}
+                  tone="primary"
+                  fullWidth
+                  onPress={() => applySettings({ ownInstructions: ownText })}
+                />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection
+        separated
+        footer={hasKey ? gt`Choosing one is faster and more accurate.` : needsKey}
+      >
+        <View className={cn(!hasKey && "opacity-45")}>
+          <SettingsSelectRow
+            label={gt`Language`}
+            value={dictationLanguageLabel(settings.language) ?? gt`Automatic`}
+            actions={
+              hasKey
+                ? [{ code: "", label: gt`Automatic` }, ...DICTATION_LANGUAGES].map((entry) => ({
+                    id: entry.code || "automatic",
+                    title: entry.label,
+                    state: (settings.language ?? "") === entry.code ? "on" : "off",
+                  }))
+                : []
+            }
+            onSelect={(id) => applySettings({ language: id === "automatic" ? undefined : id })}
+          />
+        </View>
+      </SettingsSection>
+
+      {keyFirst ? null : keySection}
+
+      <SettingsSection
+        separated
+        title={gt`Words`}
+        footer={gt`One per line. Use “heard = right” for a word it keeps getting wrong.`}
+      >
+        <View>
+          <ListInputRow
+            accessibilityLabel={gt`Words`}
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- example word-list entries stay literal
+            placeholder={"Kubernetes\ncooper netties = Kubernetes"}
+            keyboard="verbatim"
+            value={wordsText}
+            multiline
+            onChangeText={setWordsDraft}
+          />
+          {wordsUnsaved ? (
+            <View className="px-4 py-3">
+              <Button
+                label={gt`Save`}
+                tone="primary"
+                fullWidth
+                onPress={() => applySettings({ words: parseWordsText(wordsText) })}
+              />
+            </View>
+          ) : null}
+        </View>
+      </SettingsSection>
+
+      <SettingsSection
+        separated
+        title={gt`History`}
+        footer={
+          settings.keepsHistory
+            ? undefined
+            : gt`Without history, only the last text is kept, for up to an hour, for Insert last.`
+        }
+      >
+        <SettingsSwitchRow
+          label={gt`Save history`}
+          subtitle={gt`The last 50 texts, only on this iPhone. No sound.`}
+          value={settings.keepsHistory}
+          onValueChange={setHistoryEnabled}
+        />
+        {settings.keepsHistory && history.length === 0 ? (
+          <ListRowLayout label={gt`Nothing saved yet.`} />
+        ) : null}
+        {settings.keepsHistory
+          ? history.slice(0, showAllHistory ? undefined : HISTORY_SHOWN_FIRST).map((item) => (
+              <Menu
+                key={item.id}
+                actions={[
+                  { id: "copy", title: gt`Copy`, image: "doc.on.doc" },
+                  {
+                    id: "delete",
+                    title: gt`Delete`,
+                    image: "trash",
+                    attributes: { destructive: true },
+                  },
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  if (nativeEvent.event === "copy") {
+                    void Clipboard.setStringAsync(item.text).catch(() => {});
+                    return;
+                  }
+                  void meshrouterDictation.deleteHistory(item.id).then(() => {
+                    setHistory((items) => items.filter((entry) => entry.id !== item.id));
+                  }, showFailed);
+                }}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  className="min-h-18 justify-center gap-1 px-4 py-3 active:opacity-70"
+                >
+                  <Text textRole="body" className="text-foreground" numberOfLines={3}>
+                    {item.text}
+                  </Text>
+                  <Text textRole="footnote" className="text-foreground-muted">
+                    {historyTime(item.at)}
+                  </Text>
+                </Pressable>
+              </Menu>
+            ))
+          : null}
+        {settings.keepsHistory && !showAllHistory && history.length > HISTORY_SHOWN_FIRST ? (
+          <ListActionRow
+            label={gt`Show all ${{ count: history.length }}`}
+            onPress={() => setShowAllHistory(true)}
+          />
+        ) : null}
+        {settings.keepsHistory && history.length > 0 ? (
+          <ListActionRow
+            icon="trash"
+            label={gt`Clear all`}
+            tone="danger"
+            onPress={confirmClearHistory}
+          />
+        ) : null}
+      </SettingsSection>
+    </ScrollView>
+  );
+}

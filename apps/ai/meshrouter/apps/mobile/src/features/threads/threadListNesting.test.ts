@@ -7,7 +7,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";
 import type { ThreadListRowItem } from "./threadList";
-import { nestThreadListRows, threadListDot, threadListItemsAreEqual } from "./threadListNesting";
+import {
+  nestThreadListRows,
+  threadListDot,
+  threadListDotLabel,
+  threadListItemsAreEqual,
+  threadListRowAccessibilityValue,
+} from "./threadListNesting";
 
 const environmentId = EnvironmentId.make("env");
 const shell = (id: string) =>
@@ -148,5 +154,25 @@ describe("threadListDot", () => {
       "working",
     ]);
     expect([dot("ready", true), dot("ready"), dot("offline")]).toEqual(["unread", null, null]);
+  });
+});
+
+describe("row accessibility", () => {
+  it("names each status dot", () => {
+    expect(
+      (["attention", "failed", "unread", "working"] as const).map((dot) => threadListDotLabel(dot)),
+    ).toEqual(["Needs you", "Failed", "Unread", "Working"]);
+  });
+
+  it("reads the dot, the agent count and the tokens as the row's value", () => {
+    expect(threadListRowAccessibilityValue({ dot: "working", subagents: 2, tokens: "12k" })).toBe(
+      "Working, 2 subagents running, 12k tokens used",
+    );
+    expect(threadListRowAccessibilityValue({ dot: null, subagents: 1, tokens: null })).toBe(
+      "1 subagent running",
+    );
+    expect(
+      threadListRowAccessibilityValue({ dot: null, subagents: 0, tokens: null }),
+    ).toBeUndefined();
   });
 });

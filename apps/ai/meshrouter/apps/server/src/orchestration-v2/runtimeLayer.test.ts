@@ -2138,6 +2138,63 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
+  it.effect("a Plan thread's helper is a Plan thread too, unless it was given another type", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parentThreadId = ThreadId.make("runtime-plan-helper");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-plan-helper:create"),
+        threadId: parentThreadId,
+        projectId: ProjectId.make("runtime-plan-helper-project"),
+        title: "Plan it",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        sessionType: "plan",
+        branch: null,
+        worktreePath: process.cwd(),
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("runtime-plan-helper:first"),
+        threadId: parentThreadId,
+        messageId: MessageId.make("runtime-plan-helper:first"),
+        text: "Delegate the research.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs[0]!;
+      for (const [index, sessionType] of [undefined, "research"].entries()) {
+        yield* orchestrator.dispatch({
+          type: "delegated_task.request",
+          createdBy: "agent",
+          creationSource: "mcp",
+          commandId: CommandId.make(`runtime-plan-helper:delegate-${index}`),
+          parentThreadId,
+          parentRunId: parentRun.id,
+          parentNodeId: parentRun.rootNodeId!,
+          task: "Research the sources.",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "plan",
+          ...(sessionType === undefined ? {} : { sessionType }),
+          completionWake: "settled_only",
+        });
+        const { subagents } = yield* orchestrator.getThreadProjection(parentThreadId);
+        const { thread } = yield* orchestrator.getThreadProjection(
+          subagents[index]!.childThreadId!,
+        );
+        assert.equal(thread.interactionMode, "plan");
+        assert.equal(thread.sessionType, sessionType ?? "plan");
+      }
+    }),
+  );
+
   // regression: one coordinator's busy lock held up every other coordinator's question wake
   it.effect("wakes an idle coordinator for its task's question while another's lock is busy", () =>
     Effect.gen(function* () {
@@ -3349,6 +3406,29 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         interactionMode: "plan",
       });
+      for (const [step, sessionType, interactionMode] of [
+        ["research", "research", "default"],
+        ["normal", null, "default"],
+        ["plan", "plan", "plan"],
+      ] as const) {
+        yield* orchestrator.dispatch({
+          type: "thread.session-type.set",
+          commandId: CommandId.make(`runtime-layer-lifecycle-session-type-${step}`),
+          threadId,
+          sessionType,
+        });
+        // What clients from before session types send with every message.
+        yield* orchestrator.dispatch({
+          type: "thread.interaction-mode.set",
+          commandId: CommandId.make(`runtime-layer-lifecycle-old-client-${step}`),
+          threadId,
+          interactionMode: "default",
+        });
+        const { threads } = yield* orchestrator.getShellSnapshot();
+        const shell = threads.find((thread) => thread.id === threadId);
+        assert.strictEqual(shell?.sessionType, sessionType, step);
+        assert.equal(shell?.interactionMode, interactionMode, step);
+      }
       yield* orchestrator.dispatch({
         type: "thread.model-selection.set",
         commandId: CommandId.make("runtime-layer-lifecycle-model"),

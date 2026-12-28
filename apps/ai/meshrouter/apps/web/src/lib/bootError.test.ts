@@ -1,7 +1,13 @@
 import type { DesktopBridge, DesktopCliCommandState } from "@t3tools/contracts/ipc";
+import { MESHROUTER_SETUP_GUIDE_URL } from "@t3tools/contracts/meshrouterLinks";
 import { describe, expect, it } from "vite-plus/test";
 
-import { type BootErrorEnvironment, buildErrorReport, resolveTriageCommand } from "./bootError";
+import {
+  type BootErrorEnvironment,
+  buildErrorReport,
+  resolveTriageCommand,
+  SETUP_GUIDE_URL,
+} from "./bootError";
 
 const desktopWith = (getState: () => Promise<DesktopCliCommandState>) =>
   ({ cliCommand: { getState } }) as unknown as DesktopBridge;
@@ -13,6 +19,10 @@ const notOnPath = (launcherPath: string | null): DesktopCliCommandState => ({
   launcherPath,
 });
 
+it("links to the same setup guide as the rest of the app", () => {
+  expect(SETUP_GUIDE_URL).toBe(MESHROUTER_SETUP_GUIDE_URL);
+});
+
 describe("resolveTriageCommand", () => {
   it("prefers t3 on PATH, then the desktop launcher", async () => {
     const onPath = { ...notOnPath("/home/me/.t3/bin/t3"), onPath: true };
@@ -20,6 +30,12 @@ describe("resolveTriageCommand", () => {
     await expect(
       resolveTriageCommand(desktopWith(async () => notOnPath("/home/me/.t3/bin/t3"))),
     ).resolves.toBe("/home/me/.t3/bin/t3 triage");
+  });
+
+  it("offers no download of another project without a desktop launcher", async () => {
+    await expect(resolveTriageCommand(undefined)).resolves.toBe(
+      "node apps/server/dist/bin.mjs triage",
+    );
   });
 
   it("in WSL-only mode runs the Windows launcher whatever the distro's PATH says", async () => {

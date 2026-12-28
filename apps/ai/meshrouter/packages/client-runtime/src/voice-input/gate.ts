@@ -7,6 +7,53 @@ import {
   type VoiceTranscriptionErrorCode,
 } from "./transcription.ts";
 
+const VOICE_CHECK_TIMEOUT_MS = 2_000;
+
+/** Asks whether the gate has a transcription key. Asking is not use and renews nothing. */
+export async function checkGateVoice(input: {
+  readonly fetch: typeof globalThis.fetch;
+  readonly origin: string;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  const { signal } = input;
+  // Unbound: browsers refuse a `fetch` called as another object's method.
+  const send = input.fetch;
+  throwIfVoiceTranscriptionAborted(signal);
+  const request = new AbortController();
+  const abortRequest = () => request.abort();
+  signal.addEventListener("abort", abortRequest, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    // oxlint-disable-next-line effecttsgo/global-timers -- Clients call this outside an Effect runtime.
+    timer = setTimeout(() => {
+      request.abort();
+      resolve();
+    }, VOICE_CHECK_TIMEOUT_MS);
+  });
+  const answer = (async () => {
+    let response: Response;
+    try {
+      response = await send(`${input.origin}/gate/voice`, { signal: request.signal });
+    } catch {
+      throwIfVoiceTranscriptionAborted(signal);
+      return;
+    }
+    throwIfVoiceTranscriptionAborted(signal);
+    if (response.status === 401) throw statusFailure(401);
+    if (!response.ok) return;
+    const body = (await response.json().catch(() => null)) as { available?: unknown } | null;
+    throwIfVoiceTranscriptionAborted(signal);
+    if (body?.available === false) throw notSetUp();
+  })();
+  answer.catch(() => {});
+  try {
+    await Promise.race([answer, deadline]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    signal.removeEventListener("abort", abortRequest);
+  }
+}
+
 /** MeshRouter's gate sends this audio to Groq; no environment or key of the user's is involved. */
 export async function transcribeWithGate(input: {
   readonly fetch: typeof globalThis.fetch;
@@ -39,6 +86,12 @@ export async function transcribeWithGate(input: {
     }
     throwIfVoiceTranscriptionAborted(signal);
     if (response.status === 502 && !retried) continue;
+    if (response.status === 503) {
+      const refusal = (await response.json().catch(() => null)) as { error?: unknown } | null;
+      throwIfVoiceTranscriptionAborted(signal);
+      // The gate has no transcription key, or the one it has is refused: trying again can't help.
+      if (refusal?.error === "voice_unavailable") throw notSetUp();
+    }
     if (!response.ok) throw statusFailure(response.status);
     const body = (await response.json().catch(() => null)) as { text?: unknown } | null;
     throwIfVoiceTranscriptionAborted(signal);
@@ -50,6 +103,9 @@ export async function transcribeWithGate(input: {
 function failure(code: VoiceTranscriptionErrorCode, message: string, cause?: unknown) {
   return new VoiceTranscriptionError({ code, ...translatableMessage(message), cause });
 }
+
+const notSetUp = () =>
+  failure("not-set-up", msg("Voice typing needs a Groq key. Whoever runs the gate can add one."));
 
 function statusFailure(status: number) {
   switch (status) {

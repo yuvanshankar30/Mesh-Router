@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
@@ -38,7 +39,9 @@ export function ListRowLayout({
   tone = "default",
 }: ListRowContentProps & { readonly accessory?: ReactNode; readonly tone?: "default" | "danger" }) {
   const { fontScale } = useWindowDimensions();
-  const stackDetail = fontScale >= 1.5;
+  const stackDetail = fontScale >= LARGE_TEXT_SCALE;
+  // A lone word too wide for the row would break inside, so large text shrinks it to fit.
+  const fitWord = stackDetail && !label.includes(" ");
   return (
     <View
       className={cn(
@@ -69,6 +72,8 @@ export function ListRowLayout({
               "shrink",
               tone === "danger" ? "text-danger-foreground" : "text-foreground",
             )}
+            numberOfLines={fitWord ? 1 : undefined}
+            adjustsFontSizeToFit={fitWord}
           >
             {label}
           </AppText>

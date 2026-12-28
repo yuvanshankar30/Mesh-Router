@@ -202,8 +202,8 @@ export function HtmlRenderWebView(props: {
         onLoadStart={cutLoad.handleLoadStart}
         onLoadProgress={cutLoad.handleLoadProgress}
         onLoad={(event) => void (event.nativeEvent.loading || props.onLoad?.())}
-        onLoadEnd={() => {
-          cutLoad.handleLoadEnd();
+        onLoadEnd={(event) => {
+          cutLoad.handleLoadEnd(event);
           setLoaded(true);
           shownTheme.current = theme;
           if (theme !== initialTheme) postTheme(webView.current, theme);

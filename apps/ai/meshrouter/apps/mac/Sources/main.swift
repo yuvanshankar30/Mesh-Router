@@ -1,7 +1,7 @@
 import AppKit
 
-// A second copy would be a second window.
-if let id = Bundle.main.bundleIdentifier,
+// A second copy would be a second window, unless it is here to replace the first.
+if Updater.replaced() == nil, let id = Bundle.main.bundleIdentifier,
    let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
        .first(where: { $0 != .current && !$0.isTerminated }) {
     other.activate()

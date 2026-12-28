@@ -83,7 +83,7 @@ export function PullRequestComposer({
         setOpen(next);
       }}
     >
-      {open ? <OpenPopupRegistration /> : null}
+      {open ? <OpenPopupRegistration coversTooltips={false} /> : null}
       <PopoverTrigger
         render={<Button size="icon" variant="glass" />}
         aria-label={

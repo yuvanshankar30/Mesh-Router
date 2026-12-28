@@ -7,6 +7,7 @@ import {
   type SideThreadOpenIntent,
 } from "@t3tools/client-runtime/side-thread";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { rowTokens } from "@t3tools/client-runtime/state/job-tree";
 import {
   formatSubagentDisplayTitle,
   resolveSubagentMetadata,
@@ -78,7 +79,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
-import { useOpenThreadFamily } from "../ThreadRouteView";
+import { useOpenThreadFamily } from "~/hooks/useOpenThreadFamily";
 import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ScrollArea } from "../ui/scroll-area";
@@ -474,8 +475,12 @@ function SubagentRowItem(props: {
       (subagent && subagent.prompt.trim().length > 0 ? promptTitle(subagent.prompt) : null) ??
       gt`Subagent`,
   );
-  const metadataSelection =
-    subagent?.modelSelection ?? (subagent?.model?.trim() ? undefined : childShell?.modelSelection);
+  // A provider's own agent with no reported model: its chat's selection is only a guess.
+  const childSelection =
+    subagent?.model?.trim() || subagent?.origin === "provider_native"
+      ? undefined
+      : childShell?.modelSelection;
+  const metadataSelection = subagent?.modelSelection ?? childSelection;
   const providerInstanceId =
     metadataSelection?.instanceId ?? subagent?.providerInstanceId ?? childShell?.providerInstanceId;
   const provider =
@@ -497,7 +502,11 @@ function SubagentRowItem(props: {
     },
     m,
   );
-  const modelLabel = metadata.modelSlug !== null ? metadata.modelLabel : null;
+  const modelLabel =
+    [subagent?.agentType, metadata.modelSlug !== null ? metadata.modelLabel : null]
+      .filter(Boolean)
+      .join(" · ") || null;
+  const tokens = rowTokens(row);
   const branchLabel =
     childShell?.branch && childShell.branch !== ctx.currentThread?.branch
       ? childShell.branch
@@ -603,6 +612,8 @@ function SubagentRowItem(props: {
                       <SubagentTooltipContent
                         title={member.title}
                         model={member.model}
+                        tokens={member.usage?.totalTokens}
+                        toolCalls={member.usage?.toolUses}
                         providerInstanceId={providerInstanceId}
                         origin="provider_native"
                         modelSelection={workflowMemberModelSelection(member, providerInstanceId)}
@@ -708,7 +719,10 @@ function SubagentRowItem(props: {
             <ThreadHoverCardPopup side="left">
               <SubagentTooltipContent
                 title={title}
+                agentType={subagent.agentType}
                 model={subagent.model ?? null}
+                tokens={tokens}
+                toolCalls={workflowGroup?.workflow.usage?.toolUses ?? subagent.toolCalls}
                 providerInstanceId={providerInstanceId}
                 origin={subagent.origin}
                 modelSelection={metadataSelection}

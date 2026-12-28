@@ -3175,6 +3175,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           task: "Summarize the diff.",
           target: { driverKind: ProviderDriverKind.make("codex") },
           mode: "async",
+          sessionType: "implement",
           clientRequestId: "delegate-driver-skip-disabled-1",
         });
         assert.equal(result.status, "running");
@@ -3182,8 +3183,14 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         assert.equal(commands.length, 1);
         const request = commands[0] as {
           modelSelection: { instanceId: string; model: string };
+          sessionType?: string;
         };
         assert.equal(request.modelSelection.instanceId, altInstanceId);
+        assert.equal(request.sessionType, "implement");
+        const unknownType = yield* service
+          .delegateTask(scope, { task: "Summarize the diff.", sessionType: "implemnt" })
+          .pipe(Effect.flip);
+        assert.include(unknownType.message, "Use one of: plan, implement");
       }).pipe(
         Effect.provide(
           layerOrchestratorMcp({
@@ -3221,6 +3228,89 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                         }),
                       )
                     : Effect.void,
+                dispatch: (command) =>
+                  Ref.update(dispatched, (commands) => [...commands, command]).pipe(
+                    Effect.andThen(
+                      Effect.sync(() => {
+                        delegated = true;
+                      }),
+                    ),
+                    Effect.as({
+                      sequence: 1,
+                      storedEvents: [subagentUpdatedEvent(1, task)],
+                    }),
+                  ),
+              }),
+          }),
+        ),
+      );
+    }),
+  );
+
+  it.effect("driver-only delegation prefers an own account to an API account", () =>
+    Effect.gen(function* () {
+      const ownInstanceId = ProviderInstanceId.make("codex-own");
+      const apiInstanceId = ProviderInstanceId.make("api-openrouter");
+      const dispatched = yield* Ref.make<ReadonlyArray<OrchestrationV2ServerCommand>>([]);
+      const task = makeSubagent({
+        id: taskId,
+        threadId: parentThreadId,
+        runId: parentRunId,
+        parentNodeId,
+        providerInstanceId: ownInstanceId,
+        childThreadId,
+        prompt: "Summarize the diff.",
+        model: "gpt-5.4",
+        status: "running",
+      });
+      let delegated = false;
+
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const result = yield* service.delegateTask(scope, {
+          task: "Summarize the diff.",
+          target: { driverKind: ProviderDriverKind.make("codex") },
+          mode: "async",
+          clientRequestId: "delegate-driver-own-first-1",
+        });
+        assert.equal(result.status, "running");
+        const commands = yield* Ref.get(dispatched);
+        assert.equal(commands.length, 1);
+        const request = commands[0] as {
+          modelSelection: { instanceId: string; model: string };
+        };
+        assert.equal(request.modelSelection.instanceId, ownInstanceId);
+      }).pipe(
+        Effect.provide(
+          layerOrchestratorMcp({
+            providers: [
+              {
+                ...providerSnapshot({
+                  instanceId: apiInstanceId,
+                  driver: ProviderDriverKind.make("codex"),
+                  model: "gpt-5.4",
+                }),
+                apiProvider: { id: "openrouter", name: "OpenRouter" },
+              },
+              providerSnapshot({
+                instanceId: ownInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5.4",
+              }),
+            ],
+            adapterInstanceIds: [apiInstanceId, ownInstanceId],
+            wrapThreads: (real) =>
+              ThreadManagementService.ThreadManagementService.of({
+                ...real,
+                hasReceipt: () => Effect.succeed(false),
+                getThreadRecords: (threadId) =>
+                  Effect.succeed(
+                    threadId === parentThreadId
+                      ? parentProjection(delegated ? [task] : [])
+                      : childProjection,
+                  ),
+                isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+                assertProviderInstanceEnabled: () => Effect.void,
                 dispatch: (command) =>
                   Ref.update(dispatched, (commands) => [...commands, command]).pipe(
                     Effect.andThen(

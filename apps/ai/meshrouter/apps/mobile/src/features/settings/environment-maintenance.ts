@@ -7,6 +7,7 @@ import type { ExecutionEnvironmentCapabilities } from "@t3tools/contracts/enviro
 import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   CLI_RELEASES_PAGE_URL,
+  CLI_RELEASES_PUBLISHED,
   cliReleaseChannelOf,
   cliReleaseIndexPageUrl,
   newestCliReleaseVersion,
@@ -66,7 +67,12 @@ async function fetchReleases(url: string, accept: string, signal: AbortSignal) {
   return response;
 }
 
+/** With no releases of our own, nothing is newer: the public ones are upstream T3 Code's. */
 export async function findEnvironmentUpdate(currentVersion: string, signal: AbortSignal) {
+  return CLI_RELEASES_PUBLISHED ? findPublishedUpdate(currentVersion, signal) : null;
+}
+
+export async function findPublishedUpdate(currentVersion: string, signal: AbortSignal) {
   const channel = cliReleaseChannelOf(currentVersion);
   // Public release pages avoid the anonymous API quota shared by devices on the same network.
   const response = await fetchReleases(

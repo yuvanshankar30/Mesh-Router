@@ -50,6 +50,8 @@ import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import { hasMeshRouterDictation } from "../../native/meshrouterDictation";
+import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import {
   deviceMicrophoneOrder,
   localVoiceTranscriberAtom,
@@ -244,6 +246,7 @@ export function SettingsVoiceRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
+  const selectTab = useSelectWorkspaceTab();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -384,6 +387,16 @@ export function SettingsVoiceRouteScreen() {
               }
               disabled={!AsyncResult.isSuccess(preferences) || preferences.waiting}
               onValueChange={(rawAudioEnabled) => void savePreferences({ rawAudioEnabled })}
+            />
+          </SettingsSection>
+        ) : null}
+        {hasMeshRouterDictation ? (
+          <SettingsSection>
+            <ListRow
+              icon="waveform"
+              label={gt`Dictation`}
+              description={gt`${{ provider: "Groq" }} key, tone, language, word list, and history`}
+              onPress={() => selectTab("dictation")}
             />
           </SettingsSection>
         ) : null}

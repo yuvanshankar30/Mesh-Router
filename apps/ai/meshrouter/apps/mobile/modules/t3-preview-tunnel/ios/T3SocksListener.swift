@@ -4,10 +4,16 @@ import Network
 /// A SOCKS5 listener on 127.0.0.1 that carries each loopback CONNECT over one WebSocket to the
 /// environment's /api/preview/tunnel. It never connects anywhere on this device, so a tunnel
 /// that fails is a connection error, never one of this device's own servers.
+///
+/// Any app on the device can reach the port, and the tunnel carries this app's own sign-in, so
+/// only a client that knows `password` gets past the greeting.
 final class T3SocksListener {
   typealias AccessRequest = (@escaping (String?) -> Void) -> Void
 
+  static let username = "t3"
+
   private let queue = DispatchQueue(label: "com.t3tools.preview-tunnel")
+  private let password: String
   private let requestAccess: AccessRequest
   private var listener: NWListener?
   private var connections: [ObjectIdentifier: T3SocksConnection] = [:]
@@ -16,7 +22,9 @@ final class T3SocksListener {
   /// Why the latest tunnel failed, or nil once one opened. The page's error alone can't tell.
   var lastFailure: T3TunnelFailure? { queue.sync { failure } }
 
-  init(requestAccess: @escaping AccessRequest) {
+  /// `password` is at most 255 bytes.
+  init(password: String, requestAccess: @escaping AccessRequest) {
+    self.password = password
     self.requestAccess = requestAccess
   }
 
@@ -49,6 +57,7 @@ final class T3SocksListener {
       let socks = T3SocksConnection(
         connection: connection,
         queue: queue,
+        credential: socksCredential(username: Self.username, password: password),
         requestAccess: requestAccess,
         onOutcome: { [weak self] failure in self?.failure = failure },
         onClose: { [weak self] socks in
@@ -91,6 +100,29 @@ private let replyFailure: UInt8 = 1
 private let replyNotAllowed: UInt8 = 2
 private let replyCommandNotSupported: UInt8 = 7
 private let replyAddressNotSupported: UInt8 = 8
+
+private let methodPassword: UInt8 = 2
+
+/// What a client sends to sign in (RFC 1929).
+private func socksCredential(username: String, password: String) -> [UInt8] {
+  [1, UInt8(username.utf8.count)] + Array(username.utf8)
+    + [UInt8(password.utf8.count)] + Array(password.utf8)
+}
+
+/// Nil until the whole message has arrived: refusing a wrong start early would give the password
+/// away one byte at a time.
+private func socksCredentialLength(_ data: [UInt8]) -> Int? {
+  guard data.count >= 2 else { return nil }
+  let name = 2 + Int(data[1])
+  guard data.count > name else { return nil }
+  let length = name + 1 + Int(data[name])
+  return data.count >= length ? length : nil
+}
+
+/// Compares every byte, so how long it takes says nothing about where two differ.
+private func matches(_ given: ArraySlice<UInt8>, _ expected: [UInt8]) -> Bool {
+  given.count == expected.count && zip(given, expected).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
+}
 
 private func socksReply(_ code: UInt8) -> Data { Data([5, code, 0, 1, 0, 0, 0, 0, 0, 0]) }
 
@@ -137,11 +169,13 @@ private func parseConnect(_ data: [UInt8]) -> SocksRequest? {
 private final class T3SocksConnection {
   private let connection: NWConnection
   private let queue: DispatchQueue
+  private let credential: [UInt8]
   private let requestAccess: T3SocksListener.AccessRequest
   private let onOutcome: (T3TunnelFailure?) -> Void
   private let onClose: (T3SocksConnection) -> Void
   private var received: [UInt8] = []
   private var greeted = false
+  private var signedIn = false
   private var tunnel: URLSessionWebSocketTask?
   private var closed = false
   // Plain HTTP only: the page names the stand-in host, the environment's servers expect localhost.
@@ -151,12 +185,14 @@ private final class T3SocksConnection {
   init(
     connection: NWConnection,
     queue: DispatchQueue,
+    credential: [UInt8],
     requestAccess: @escaping T3SocksListener.AccessRequest,
     onOutcome: @escaping (T3TunnelFailure?) -> Void,
     onClose: @escaping (T3SocksConnection) -> Void
   ) {
     self.connection = connection
     self.queue = queue
+    self.credential = credential
     self.requestAccess = requestAccess
     self.onOutcome = onOutcome
     self.onClose = onClose
@@ -199,10 +235,21 @@ private final class T3SocksConnection {
           return isComplete || error != nil ? close() : readHandshake()
         }
         let methods = received[2..<(2 + Int(received[1]))]
-        guard received[0] == 5, methods.contains(0) else { return finish(Data([5, 0xff])) }
-        connection.send(content: Data([5, 0]), completion: .idempotent)
+        guard received[0] == 5, methods.contains(methodPassword) else {
+          return finish(Data([5, 0xff]))
+        }
+        connection.send(content: Data([5, methodPassword]), completion: .idempotent)
         received.removeFirst(2 + Int(received[1]))
         greeted = true
+      }
+      if !signedIn {
+        guard let length = socksCredentialLength(received) else {
+          return isComplete || error != nil ? close() : readHandshake()
+        }
+        guard matches(received.prefix(length), credential) else { return finish(Data([1, 1])) }
+        connection.send(content: Data([1, 0]), completion: .idempotent)
+        received.removeFirst(length)
+        signedIn = true
       }
       switch parseConnect(received) {
       case nil:
@@ -232,7 +279,13 @@ private final class T3SocksConnection {
     ]
     guard let url = components.url else { return finish(socksReply(replyFailure)) }
     // The same budget as the access request, so a stalled upgrade refuses the page promptly.
-    let tunnel = URLSession.shared.webSocketTask(with: URLRequest(url: url, timeoutInterval: 15))
+    var request = URLRequest(url: url, timeoutInterval: 15)
+    // Names the server's own origin: the sign-in gate refuses an upgrade without it.
+    components.scheme = components.scheme == "wss" ? "https" : "http"
+    (components.path, components.queryItems, components.fragment) = ("", nil, nil)
+    (components.user, components.password) = (nil, nil)
+    request.setValue(components.string, forHTTPHeaderField: "Origin")
+    let tunnel = URLSession.shared.webSocketTask(with: request)
     tunnel.maximumMessageSize = 16 * 1024 * 1024
     self.tunnel = tunnel
     tunnel.resume()

@@ -83,10 +83,9 @@ export function connectionFloatingStatus(
       return unavailable(resolve(msg("Client not supported")));
     case "error":
       return unavailable(
+        // The pill holds a few words, so it says only the reason.
         input.connectionError
-          ? resolve(
-              msg`Failed to connect to ${{ environmentLabel }}: ${{ connectionError: input.connectionError }}`,
-            )
+          ? input.connectionError
           : resolve(msg`Failed to connect to ${{ environmentLabel }}`),
       );
     case "available":

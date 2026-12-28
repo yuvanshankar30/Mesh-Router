@@ -39,6 +39,12 @@ import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecuto
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AgentSessionScanner from "./AgentSessionScanner.ts";
+import {
+  importedHelperChanges,
+  importedHelperEvents,
+  importedHelpers,
+  withImportedHelpers,
+} from "./importedHelpers.ts";
 import * as ProjectService from "./ProjectService.ts";
 
 const IMPORT_EVENT_PREFIX = "agent-session-import:v2";
@@ -294,6 +300,19 @@ const make = Effect.gen(function* () {
                 : { threadId: nativeThreadId },
             runtimePayload: { cwd: outcome.worktree?.path ?? project.workspaceRoot },
           });
+          const providerThreadId = idAllocator.derive.providerThread({
+            driver,
+            providerInstanceId: thread.providerInstanceId,
+            nativeThreadId,
+          });
+          const helpersOf = (parent: OrchestrationV2AppThread) =>
+            importedHelpers({
+              prefix: IMPORT_EVENT_PREFIX,
+              derive: idAllocator.derive,
+              thread: parent,
+              providerThreadId,
+              helpers: thread.helpers ?? [],
+            });
           const existing = yield* Effect.option(orchestrator.getThreadRecords(threadId, []));
           if (Option.isSome(existing)) {
             // A deleted thread is created again below, in the project that imports it now.
@@ -331,7 +350,39 @@ const make = Effect.gen(function* () {
                     ? []
                     : messageEvents({ threadId, index, message }),
                 );
-                if (changed.length === 0 && stored.length === thread.messages.length) {
+                const helpers = helpersOf(lockedThread);
+                const knownThreads = yield* orchestrator.getThreadLinkMetadata(
+                  helpers.map((helper) => helper.threadId),
+                );
+                const newHelpers = helpers.filter(
+                  (helper) => knownThreads[helper.threadId] === undefined,
+                );
+                // Once a turn ran here, the session's helpers can have gone on in this chat.
+                const helperChanges =
+                  runs.length > 0
+                    ? []
+                    : (yield* Effect.forEach(
+                        helpers.filter((helper) => !newHelpers.includes(helper)),
+                        Effect.fnUntraced(function* (helper) {
+                          const [child, parent] = yield* Effect.all([
+                            orchestrator.getThreadRecords(helper.threadId, ["messages"]),
+                            orchestrator.getThreadRecords(helper.parentThreadId, ["subagents"], {
+                              subagentIds: [helper.subagent.id],
+                            }),
+                          ]);
+                          return importedHelperChanges(helper, {
+                            thread: child.thread,
+                            messages: child.messages,
+                            subagent: parent.subagents[0],
+                          });
+                        }),
+                      )).flat();
+                if (
+                  changed.length === 0 &&
+                  stored.length === thread.messages.length &&
+                  newHelpers.length === 0 &&
+                  helperChanges.length === 0
+                ) {
                   yield* persistRuntime;
                   yield* runtimes.recordImportedTranscript({ threadId, source });
                   return "imported" as const;
@@ -364,6 +415,13 @@ const make = Effect.gen(function* () {
                       ]
                     : []),
                   ...changed,
+                  ...helperChanges,
+                  // One under a new helper is written with it.
+                  ...newHelpers.flatMap((helper) =>
+                    newHelpers.some((other) => other.threadId === helper.parentThreadId)
+                      ? []
+                      : importedHelperEvents(helper, newHelpers),
+                  ),
                 ];
                 // Import event ids name a message slot, and a slot's later revisions need their own.
                 yield* eventSink.write({
@@ -385,11 +443,6 @@ const make = Effect.gen(function* () {
           }
 
           const model = thread.model ?? DEFAULT_MODEL_BY_PROVIDER[driver] ?? DEFAULT_MODEL;
-          const providerThreadId = idAllocator.derive.providerThread({
-            driver,
-            providerInstanceId: thread.providerInstanceId,
-            nativeThreadId,
-          });
           const createdAt = dateTime(thread.createdAt);
           const updatedAt = dateTime(thread.updatedAt);
           const appThread: OrchestrationV2AppThread = {
@@ -469,8 +522,13 @@ const make = Effect.gen(function* () {
                   }),
                 ]
               : []),
-            ...thread.messages.flatMap((message, index) =>
-              messageEvents({ threadId, index, message }),
+            ...withImportedHelpers(
+              threadId,
+              thread.messages.map((message, index) => ({
+                at: dateTime(message.createdAt),
+                events: messageEvents({ threadId, index, message }),
+              })),
+              helpersOf(appThread),
             ),
             {
               id: EventId.make(`${IMPORT_EVENT_PREFIX}:provider-thread:${providerThreadId}`),

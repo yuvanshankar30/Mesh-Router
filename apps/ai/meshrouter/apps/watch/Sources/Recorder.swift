@@ -12,13 +12,18 @@ final class Recorder {
 
     /// The last levels, 0 to 1, newest last.
     private(set) var levels = [Double](repeating: 0, count: 15)
+    /// Set when the recording stops by itself.
+    private(set) var ended: RecordingEnd?
+    @ObservationIgnored private var started = ContinuousClock.now
+    /// Turning the audio session on and off can take a while, so it happens off the main thread, in order.
+    private static let session = DispatchQueue(label: "meshrouter.audio-session")
     @ObservationIgnored private var recorder: AVAudioRecorder?
     @ObservationIgnored private var meter: Task<Void, Never>?
     @ObservationIgnored private var testing = false
-    private let file = FileManager.default.temporaryDirectory.appending(path: "prompt.m4a")
-    private let longest: TimeInterval = 300
+    private let file = Dictation.recordingFile
 
     func start() async throws {
+        ended = nil
         #if DEBUG
         // Simulator tests use a made-up recording: the simulator's microphone is the Mac's.
         if let test = ProcessInfo.processInfo.environment["MR_TEST_RECORDING"] {
@@ -31,9 +36,13 @@ final class Recorder {
         guard await AVAudioApplication.requestRecordPermission() else { throw Failure.notAllowed }
         try Task.checkCancellation()
         do {
-            let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.record, mode: .default)
-            try audio.setActive(true)
+            try await Self.activate()
+        } catch {
+            throw Failure.broken
+        }
+        // The screen can be left while the session starts.
+        try Task.checkCancellation()
+        do {
             let recorder = try AVAudioRecorder(url: file, settings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 16_000,
@@ -41,8 +50,9 @@ final class Recorder {
                 AVEncoderBitRateKey: 32_000,
             ])
             recorder.isMeteringEnabled = true
-            guard recorder.record(forDuration: longest) else { throw Failure.broken }
+            guard recorder.record(forDuration: RecordingEnd.longest) else { throw Failure.broken }
             self.recorder = recorder
+            started = .now
         } catch {
             throw Failure.broken
         }
@@ -54,8 +64,22 @@ final class Recorder {
         }
     }
 
+    private static func activate() async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            session.async {
+                done.resume(with: Result {
+                    let audio = AVAudioSession.sharedInstance()
+                    try audio.setCategory(.record, mode: .default)
+                    try audio.setActive(true)
+                })
+            }
+        }
+    }
+
     private func measure() {
-        guard let recorder, recorder.isRecording else { return }
+        guard let recorder, ended == nil else { return }
+        ended = RecordingEnd.of(recording: recorder.isRecording, after: started.duration(to: .now))
+        guard ended == nil else { return }
         recorder.updateMeters()
         let level = max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 45))
         levels = Array(levels.dropFirst()) + [level]
@@ -64,19 +88,24 @@ final class Recorder {
     /// The recording, or null when nothing was being recorded.
     func finish() -> URL? {
         guard recorder != nil || testing else { return nil }
-        halt()
+        // It may have stopped since the last look.
+        measure()
+        stop()
         return file
     }
 
     func discard() {
-        halt()
+        stop()
         try? FileManager.default.removeItem(at: file)
     }
 
-    private func halt() {
+    /// Lets the microphone go and leaves the file.
+    func stop() {
         meter?.cancel()
         recorder?.stop()
         recorder = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.session.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 }

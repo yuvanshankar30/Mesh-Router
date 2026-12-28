@@ -47,6 +47,7 @@ import {
   updateAgentAwarenessRegistrationPreferences,
 } from "../agent-awareness/remoteRegistration";
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { isGateApp } from "../../gate/isGateApp";
 import {
   CloudEnvironmentLinkError,
   linkEnvironmentToCloudWithPreference,
@@ -197,7 +198,9 @@ export function SettingsNotificationsRouteScreen() {
           contentContainerClassName="px-5 pt-4"
         >
           <Text className="text-base text-foreground-muted">
-            {gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
+            {isGateApp
+              ? gt`MeshRouter does not send notifications to phones yet. Open the app to see new replies.`
+              : gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
           </Text>
         </ScrollView>
       </SettingsScreen>

@@ -1,7 +1,7 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { observeResize } from "~/lib/observeResize";
-import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
+import { timelineRowHistoryEndOrdinal, type MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type { RememberedTimelinePosition } from "./timelineScrollAnchoring";
 import type { TimelineViewport } from "./timelineViewport";
 
@@ -76,6 +76,45 @@ function rowTargetOffset(
 export const lastUserMessageRowIndex = (rows: ReadonlyArray<MessagesTimelineRow>) =>
   rows.findLastIndex((row) => row.kind === "message" && row.message.role === "user");
 
+/** The place of a row in the thread: its own, else that of the closest row above it that has one. */
+export function timelineRowOrdinal(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  index: number,
+): number | undefined {
+  for (let at = index; at >= 0; at -= 1) {
+    const ordinal = timelineRowHistoryEndOrdinal(rows[at]!);
+    if (ordinal !== undefined) return ordinal;
+  }
+  return undefined;
+}
+
+/** The last row that ends at or above this place in the thread. */
+const closestRowIndex = (rows: ReadonlyArray<MessagesTimelineRow>, ordinal: number) =>
+  rows.findLastIndex((row) => (timelineRowHistoryEndOrdinal(row) ?? Infinity) <= ordinal);
+
+/**
+ * What a list without the remembered row still has to load to get it. A reload brings only the
+ * latest turns, and the work of an opened turn comes after the turn itself.
+ */
+export function missesRememberedRow(
+  rows: ReadonlyArray<MessagesTimelineRow>,
+  position: RememberedTimelinePosition | undefined,
+): "earlier-turns" | "turn-work" | null {
+  const ordinal = position?.ordinal;
+  if (position?.atEnd !== false || ordinal === undefined) return null;
+  if (rows.some((row) => row.id === position.rowId)) return null;
+  if (closestRowIndex(rows, ordinal) < 0) return "earlier-turns";
+  // The work arrives in pages, so other rows of the turn can already sit closer.
+  const fold = rows.findLast(
+    (row) =>
+      (row.kind === "turn-fold" || row.kind === "attempt-fold") &&
+      (timelineRowHistoryEndOrdinal(row) ?? Infinity) <= ordinal,
+  );
+  return fold && "deferredWorkItemIds" in fold && fold.expanded && fold.deferredWorkItemIds?.length
+    ? "turn-work"
+    : null;
+}
+
 /**
  * Where a thread opens: the remembered reading position, else (when enabled)
  * the last user message at the top, else the end.
@@ -86,11 +125,12 @@ export function resolveTimelineOpeningTarget(
   anchorLastUserMessage: boolean,
 ): { readonly index: number; readonly rowId: string; readonly offsetWithinRow: number } | null {
   if (position?.atEnd === false) {
-    return {
-      index: rows.findIndex((row) => row.id === position.rowId),
-      rowId: position.rowId,
-      offsetWithinRow: position.offsetWithinRow,
-    };
+    const { rowId, offsetWithinRow, ordinal } = position;
+    const index = rows.findIndex((row) => row.id === rowId);
+    if (index >= 0 || ordinal === undefined || rows.length === 0)
+      return { index, rowId, offsetWithinRow };
+    const closest = Math.max(0, closestRowIndex(rows, ordinal));
+    return { index: closest, rowId: rows[closest]!.id, offsetWithinRow: 0 };
   }
   const index = anchorLastUserMessage ? lastUserMessageRowIndex(rows) : -1;
   const row = rows[index];

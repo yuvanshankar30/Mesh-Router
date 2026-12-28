@@ -251,6 +251,7 @@ describe("sign-in", () => {
       email: OWNER,
       firebase: { apiKey: "public-key", authDomain: "example.com", projectId: "example" },
     });
+    expect(info.createdAt).toEqual(expect.any(String));
     expect(Date.parse(info.expiresAt as string) - Date.now()).toBeGreaterThan(23 * 3600_000);
   });
 
@@ -295,6 +296,25 @@ describe("sessions", () => {
     const cookie = await session();
     await control("age", 7 * 3600_000);
     expect((await get("/gate/session", { headers: { cookie } })).status).toBe(200);
+  });
+
+  it("says when the idle limit ends the session, without counting the question as use", async () => {
+    const cookie = await session();
+    const info = async () =>
+      (await (await get("/gate/session", { headers: { cookie } })).json()) as Record<string, string>;
+    const fresh = await info();
+    expect(Date.parse(fresh.createdAt!) - Date.now()).toBeLessThanOrEqual(0);
+    expect(Date.parse(fresh.endsAt!) - Date.now()).toBeLessThanOrEqual(8 * 3600_000);
+    await control("age", 7 * 3600_000);
+    const idle = await info();
+    expect(Date.parse(idle.endsAt!) - Date.now()).toBeLessThanOrEqual(3600_000);
+    expect(Date.parse(idle.expiresAt!) - Date.now()).toBeGreaterThan(16 * 3600_000);
+    await sleep(10);
+    expect((await info()).endsAt).toBe(idle.endsAt);
+    expect((await post("/gate/active", cookie)).status).toBe(204);
+    expect(Date.parse((await info()).endsAt!)).toBeGreaterThan(Date.parse(idle.endsAt!));
+    // Use moves only the idle end; the sign-in's start stays put.
+    expect((await info()).createdAt).toBe(idle.createdAt);
   });
 
   it("sign-out ends this session and closes its sockets only", async () => {
@@ -396,7 +416,24 @@ describe("relay", () => {
     const refusedUpgrade = await open(cookie, "/env/pc/ws/refuse");
     expect(refusedUpgrade.response.status).toBe(502);
     expect(await refusedUpgrade.response.text()).toBe('{"error":"computer_refused"}');
+    expect(refusedUpgrade.response.headers.has("x-t3-tunnel-port-refused")).toBe(false);
+    const deadPort = await open(cookie, "/env/pc/api/preview/tunnel?port=1");
+    expect([deadPort.response.status, await deadPort.response.text()]).toEqual([
+      502,
+      '{"error":"computer_refused"}',
+    ]);
+    expect(deadPort.response.headers.get("x-t3-tunnel-port-refused")).toBe("1");
     expect((await open(cookie, "/env/mac/ws")).response.status).toBe(503);
+  });
+
+  it("waits longer for the preview browser, which may have to be installed first", async () => {
+    const cookie = await session();
+    const [preview, other] = await Promise.all([
+      open(cookie, "/env/pc/api/preview-stream/ws?slow=1"),
+      open(cookie, "/env/pc/ws?slow=1"),
+    ]);
+    expect([preview.response.status, other.response.status]).toEqual([101, 503]);
+    preview.socket.close(1000);
   });
 
   it("bounds the number of sockets", async () => {
@@ -542,6 +579,13 @@ describe("proxy", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
+  it("lets no computer fake the gate's mark for its sign-in page", async () => {
+    const cookie = await session();
+    const marked = await get("/env/pc/fake-mark", { headers: { cookie } });
+    expect(marked.status).toBe(200);
+    expect(marked.headers.has("x-meshrouter-signin")).toBe(false);
+  });
+
   it("sandboxes documents without allow-same-origin", async () => {
     const cookie = await session();
     for (const file of ["page.html", "bare.html", "image.svg", "feed.xml", "echo"]) {
@@ -556,6 +600,11 @@ describe("proxy", () => {
     }
     const pdf = await get("/env/pc/file.pdf", { headers: { cookie } });
     expect(pdf.headers.get("content-security-policy")).toBeNull();
+    // Chrome would run the first as a page of the site: it goes by the last type in the list.
+    const fake = await get("/env/pc/fake.pdf", { headers: { cookie } });
+    expect(fake.headers.get("content-type")).toBe("application/pdf");
+    const list = await get("/env/pc/fake-list.pdf", { headers: { cookie } });
+    expect(list.headers.get("content-security-policy")).toContain("sandbox");
   });
 
   it("keeps redirects on the computer and refuses others", async () => {
@@ -653,6 +702,62 @@ describe("proxy", () => {
     const response = await get("/env/mac/echo", { headers: { cookie } });
     expect([response.status, await response.text()]).toEqual([503, '{"error":"computer_offline"}']);
   });
+
+  it("says when a computer refuses the gate's token, and gives up on a frozen one", async () => {
+    const other = await startGate({
+      assetsDir: assets.out,
+      bindings: {
+        FIREBASE_API_KEY: "public-key",
+        FIREBASE_AUTH_DOMAIN: "example.com",
+        T3_TOKEN_PC: "expired",
+        T3_TOKEN_MAC: "frozen",
+      },
+    });
+    try {
+      const ask = (url: string, init: RequestInit = {}) => other.dispatchFetch(ORIGIN + url, init);
+      const signedIn = await ask("/gate/signin", {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+      const read = async (url: string, headers: Record<string, string> = {}) => {
+        const response = await ask(url, { headers: { cookie, ...headers } });
+        return [response.status, await response.json()];
+      };
+      const nothing = { projects: [], threads: [] };
+      const [list, home, chat, page, socket] = await Promise.all([
+        read("/gate/computers"),
+        read("/gate/watch/home"),
+        read("/gate/watch/thread?computer=pc&thread=busy"),
+        read("/env/mac/echo"),
+        read("/env/mac/ws", { upgrade: "websocket", origin: ORIGIN }),
+      ]);
+      expect(list).toEqual([
+        200,
+        {
+          computers: [
+            { id: "pc", label: "pc", online: true, problem: "token" },
+            { id: "mac", label: "mac", online: false },
+          ],
+        },
+      ]);
+      expect(home).toEqual([
+        200,
+        {
+          computers: [
+            { id: "pc", online: false, problem: "token", ...nothing },
+            { id: "mac", online: false, problem: "slow", ...nothing },
+          ],
+        },
+      ]);
+      expect(chat).toEqual([502, { error: "computer_token" }]);
+      expect(page).toEqual([503, { error: "computer_offline" }]);
+      expect(socket).toEqual([503, { error: "computer_offline" }]);
+    } finally {
+      await other.dispose();
+    }
+  });
 });
 
 describe("signed out", () => {
@@ -680,6 +785,7 @@ describe("signed out", () => {
       "/signin/index.html",
       "/signin/other",
       "/gate/session",
+      "/gate/voice",
       "/gate/computers",
       "/gate/nothing",
       "/env/pc/echo",
@@ -719,10 +825,16 @@ describe("signed-in files", () => {
       expect(scripts).not.toMatch(/unsafe-inline|'unsafe-eval'/);
       expect(csp).toContain("default-src 'none'");
       expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).toContain("object-src 'self'");
       expect(response.headers.get("x-frame-options")).toBe("DENY");
       expect(response.headers.get("cache-control")).toBe("no-store, no-transform");
       expect(response.headers.get("strict-transport-security")).toBeTruthy();
     }
+    // An open page reads this to see that a new version was deployed.
+    const build = await get("/build-id.json", { headers: { cookie } });
+    expect(await build.json()).toEqual({ id: "0123456789abcdef" });
+    expect(build.headers.get("cache-control")).toBe("no-store");
+    expect((await get("/build-id.json")).status).toBe(401);
     const hashed = await get("/assets/app-abc.js", { headers: { cookie } });
     expect(hashed.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
     for (const url of ["/assets/missing.js", "/assets/app-abc.js.map", "/_gate/csp.json"])
@@ -775,6 +887,12 @@ describe("voice typing", () => {
       headers: { cookie, origin: ORIGIN, "content-type": "audio/mp4", ...headers },
       body,
     });
+
+  it("says whether it has a key before recording", async () => {
+    const response = await get("/gate/voice", { headers: { cookie: await session() } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ available: true });
+  });
 
   it("sends the recording to Groq with the key, which never comes back", async () => {
     const cookie = await session();
@@ -840,6 +958,8 @@ describe("voice typing", () => {
         body: JSON.stringify({ idToken: await idToken() }),
       });
       const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+      const voice = await other.dispatchFetch(`${ORIGIN}/gate/voice`, { headers: { cookie } });
+      expect(await voice.json()).toEqual({ available: false });
       const response = await other.dispatchFetch(`${ORIGIN}/gate/transcribe`, {
         method: "POST",
         headers: { cookie, origin: ORIGIN, "content-type": "audio/mp4" },
@@ -948,15 +1068,40 @@ describe("Apple Watch", () => {
     const { computers } = (await (await watch(cookie, "home")).json()) as {
       computers: { id: string; online: boolean; threads: { id: string; state: string }[] }[];
     };
-    expect(computers.map((c) => [c.id, c.online])).toEqual([
-      ["pc", true],
-      ["mac", false],
-    ]);
+    // The harness gives the mac no token, as if it was never set up.
+    expect(computers.map((c) => [c.id, c.online])).toEqual([["pc", true]]);
     expect(computers[0]?.threads.map((t) => [t.id, t.state])).toEqual([
       ["busy", "working"],
       ["asks", "waiting"],
       ["old", "done"],
     ]);
+  });
+
+  it("lists both computers as off when neither is set up", async () => {
+    const other = await startGate({
+      assetsDir: assets.out,
+      bindings: { FIREBASE_API_KEY: "public-key", FIREBASE_AUTH_DOMAIN: "example.com" },
+    });
+    try {
+      const signedIn = await other.dispatchFetch(`${ORIGIN}/gate/signin`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+      const response = await other.dispatchFetch(`${ORIGIN}/gate/watch/home`, {
+        headers: { cookie },
+      });
+      const nothing = { online: false, projects: [], threads: [] };
+      expect(await response.json()).toEqual({
+        computers: [
+          { id: "pc", ...nothing },
+          { id: "mac", ...nothing },
+        ],
+      });
+    } finally {
+      await other.dispose();
+    }
   });
 
   it("reads one chat in short", async () => {
@@ -973,7 +1118,141 @@ describe("Apple Watch", () => {
       [true, 2, false],
       [false, 4000, true],
     ]);
+    expect(chat).not.toHaveProperty("problem");
     expect((await watch(cookie, "thread?computer=pc&thread=nope")).status).toBe(404);
+  });
+
+  it("tells the person's messages from an agent's and the server's, and leaves ids out", async () => {
+    const cookie = await session();
+    const chat = (await (await watch(cookie, "thread?computer=pc&thread=helped")).json()) as {
+      messages: { text: string; cut: boolean; mine: boolean; from?: string }[];
+    };
+    expect(chat.messages.map((m) => [m.mine, m.from, m.text, m.cut])).toEqual([
+      [true, undefined, "Get the site ready", false],
+      [false, "server", 'Agent "Check "every" link" completed.\nAgent failed.\nAgent finished.', true],
+      [false, "server", 'Delegated task "Links" has a question', false],
+      [false, "server", "Continue where you left off.", false],
+      [false, "agent", "Please also check the menu", false],
+      [false, undefined, "All done", false],
+    ]);
+  });
+
+  it("counts a job's running agents, nested ones too, and stops those it can", async () => {
+    const cookie = await session();
+    const chat = (await (await watch(cookie, "thread?computer=pc&thread=busy")).json()) as {
+      agents: unknown;
+    };
+    expect(chat.agents).toEqual({ running: 5, stoppable: 4, unreached: 0 });
+
+    await calls(cookie);
+    const stopped = await watch(cookie, "stop-agents", { computer: "pc", thread: "busy" });
+    expect(stopped.status).toBe(200);
+    const sent = (await calls(cookie)).filter((c) => c.tag === "orchestration.dispatchCommand");
+    // Parents first. The chat itself, its finished agent and one that may be another chat's are
+    // left alone. The provider's own ends with its parent, "helper", so it gets no stop.
+    expect(sent.map((c) => [c.payload.type, c.payload.threadId])).toEqual([
+      ["thread.stop", "helper"],
+      ["thread.stop", "nested"],
+      ["thread.stop", "builds"],
+    ]);
+
+    expect((await watch("", "stop-agents", { computer: "pc", thread: "busy" })).status).toBe(401);
+    expect((await watch(cookie, "stop-agents", { computer: "pc" })).status).toBe(400);
+    expect((await watch(cookie, "stop-agents", { computer: "mac", thread: "busy" })).status).toBe(
+      503,
+    );
+  });
+
+  it("stops named runs on an older computer, and says when some agents stay", async () => {
+    const cookie = await session();
+    const able = (on: string) => get(`/env/pc/thread-stop?${on}`, { headers: { cookie } });
+    await able("off");
+    try {
+      await calls(cookie);
+      const stopped = await watch(cookie, "stop-agents", { computer: "pc", thread: "busy" });
+      expect([stopped.status, await stopped.json()]).toEqual([502, { error: "stop_incomplete" }]);
+      // The waiting agents have no run to name, and an older computer stops nothing else.
+      const sent = (await calls(cookie)).filter((c) => c.tag === "orchestration.dispatchCommand");
+      expect(sent.map((c) => [c.payload.type, c.payload.threadId, c.payload.runId])).toEqual([
+        ["run.interrupt", "helper", "run:h"],
+      ]);
+    } finally {
+      await able("on");
+    }
+  });
+
+  it("waits once for a linked computer that does not answer, and says it was not reached", async () => {
+    const other = await startGate({
+      assetsDir: assets.out,
+      bindings: {
+        FIREBASE_API_KEY: "public-key",
+        FIREBASE_AUTH_DOMAIN: "example.com",
+        T3_TOKEN_PC: "token-pc",
+        T3_TOKEN_MAC: "token-mac",
+      },
+    });
+    try {
+      const signedIn = await other.dispatchFetch(`${ORIGIN}/gate/signin`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+      const ask = async (path: string, body?: unknown) => {
+        const started = performance.now();
+        const response = await other.dispatchFetch(`${ORIGIN}${path}`, {
+          headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+          ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+        });
+        return {
+          ms: performance.now() - started,
+          status: response.status,
+          text: await response.text(),
+        };
+      };
+      const look = async () => {
+        const { ms, text } = await ask("/gate/watch/thread?computer=pc&thread=busy");
+        return { ms, agents: JSON.parse(text).agents };
+      };
+      const stop = () => ask("/gate/watch/stop-agents", { computer: "pc", thread: "busy" });
+      const without = { running: 5, stoppable: 4, unreached: 1 };
+
+      expect((await look()).agents).toEqual({ ...without, unreached: 0 });
+      // A quick refusal is not remembered.
+      await ask("/env/pc/linked?refuse");
+      expect((await look()).agents).toEqual(without);
+      await ask("/env/pc/linked?");
+      expect((await look()).agents).toEqual({ ...without, unreached: 0 });
+      expect((await stop()).text).toBe("{}");
+
+      await ask("/env/pc/linked?silent");
+      const first = await look();
+      expect(first.agents).toEqual(without);
+      expect(first.ms).toBeLessThan(4500);
+      const second = await look();
+      expect(second.agents).toEqual(without);
+      expect(second.ms).toBeLessThan(1500);
+      // Stop asks every computer again.
+      const stopped = await stop();
+      expect([stopped.status, stopped.text]).toEqual([200, '{"unreached":"1"}']);
+      expect(stopped.ms).toBeGreaterThan(2500);
+      await ask("/env/pc/linked?");
+      expect((await stop()).text).toBe("{}");
+      expect((await look()).agents.unreached).toBe(0);
+    } finally {
+      await other.dispose();
+    }
+  });
+
+  it("says why the last run failed", async () => {
+    const cookie = await session();
+    const chat = (await (await watch(cookie, "thread?computer=pc&thread=broken")).json()) as {
+      state: string;
+      problem: string;
+    };
+    expect(chat.state).toBe("failed");
+    expect(chat.problem).toMatch(/^Not found\. x+$/);
+    expect(chat.problem).toHaveLength(300);
   });
 
   it("lists only accounts that can be used, with each model's options", async () => {
@@ -1010,6 +1289,24 @@ describe("Apple Watch", () => {
                 },
               ],
             },
+          ],
+        },
+        {
+          id: "api-openrouter",
+          kind: "codex",
+          name: "Work key",
+          service: "OpenRouter",
+          model: "z-ai/glm-5.4",
+          models: [{ id: "z-ai/glm-5.4", name: "GLM 5.4", options: [] }],
+        },
+        {
+          id: "plain",
+          kind: "opencode",
+          name: "plain",
+          model: "first",
+          models: [
+            { id: "first", name: "first", options: [] },
+            { id: "second", name: "second", options: [] },
           ],
         },
       ],
@@ -1064,6 +1361,19 @@ describe("Apple Watch", () => {
       ID,
     ]);
     expect([interrupt?.payload.type, interrupt?.payload.runId]).toEqual(["run.interrupt", "run:1"]);
+
+    // OpenRouter's names for the newest model of a family start with "~".
+    const model = "~openai/gpt-astra-latest";
+    const latest = await watch(cookie, "send", {
+      computer: "pc",
+      id: ID,
+      thread: "busy",
+      account: "claude",
+      model,
+      text: "go on",
+    });
+    expect(latest.status).toBe(200);
+    expect((await calls(cookie))[0]?.payload.modelSelection).toMatchObject({ model });
   });
 
   it("starts chats with the access the computer is set to, within its limit", async () => {

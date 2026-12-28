@@ -1,0 +1,1056 @@
+import Foundation
+
+// The keyboard's model with a fake microphone, writer and text field, and a real store in a temporary folder.
+
+var failures = 0
+func check(_ condition: Bool, _ name: String, line: Int = #line) {
+    if condition { return }
+    failures += 1
+    print("FAIL line \(line): \(name)")
+}
+
+final class FakeRecorder: DictationRecorder {
+    var onEvent: ((RecorderEvent) -> Void)?
+    var file: URL?
+    var log: [String] = []
+    var seconds = 2.0
+    func load() { log.append("load") }
+    func start(into file: URL) {
+        self.file = file
+        log.append("start")
+        try? Data(count: 64).write(to: file)
+    }
+    func finish() async -> Double {
+        log.append("finish")
+        return seconds
+    }
+    @discardableResult func stop() -> Double {
+        log.append("stop")
+        return seconds
+    }
+    func send(_ event: RecorderEvent) { onEvent?(event) }
+}
+
+/// Does what the engine does to the store: saves before it returns, then drops the recording.
+nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
+    let store: DictationStore
+    var text = "Hello there."
+    var heard = "hello there"
+    var plain: PlainReason?
+    var problem: DictationProblem?
+    var retoned = "Good day."
+    var retonePlain: PlainReason?
+    /// While set, requests wait.
+    var hold = false
+    /// The text was already there when Cancel came.
+    var missesCancel = false
+    var warmed = 0
+    var writes: [Bool] = []
+    var retones = 0
+    var cancelled = 0
+
+    init(store: DictationStore) { self.store = store }
+    func warm() { warmed += 1 }
+
+    private func wait() async throws {
+        if missesCancel {
+            while hold { try? await Task.sleep(for: .milliseconds(1)) }
+            return
+        }
+        do {
+            while hold { try await Task.sleep(for: .milliseconds(1)) }
+            try Task.checkCancellation()
+        } catch {
+            cancelled += 1
+            throw error
+        }
+    }
+
+    func write(
+        _ audio: URL, evenIfQuiet: Bool, onStage: (@Sendable (DictationStage) -> Void)?
+    ) async throws -> DictationResult {
+        writes.append(evenIfQuiet)
+        try await wait()
+        if let problem { throw problem }
+        store.save(text)
+        store.discardKept()
+        return DictationResult(text: text, heard: heard, plainBecause: plain)
+    }
+
+    func retone(_ heard: String) async throws -> DictationResult {
+        retones += 1
+        try await wait()
+        return DictationResult(text: retoned, heard: heard, plainBecause: retonePlain)
+    }
+}
+
+final class FakeField: KeyboardField {
+    var hasFullAccess = true
+    var id: UUID? = UUID()
+    var text = ""
+    var tail = ""
+    /// Set while iOS still shows the keyboard an older text.
+    var stale: String?
+    var before: String? { stale ?? text }
+    var after: String? { tail }
+    func insert(_ new: String) { text += new }
+    func deleteBackward() { if !text.isEmpty { text.removeLast() } }
+}
+
+nonisolated struct FakeVault: KeyVault {
+    var state = KeyState.key("gsk_test")
+    func read() -> KeyState { state }
+    func save(_ key: String) throws {}
+    func remove() throws {}
+}
+
+final class Clock {
+    var time = Date()
+}
+
+/// One keyboard process. `reopened()` is the next one, after iOS ended it: same files and settings.
+final class Rig {
+    let folder: URL
+    let suite: String
+    let store: DictationStore
+    let writer: FakeWriter
+    let recorder = FakeRecorder()
+    let field = FakeField()
+    let clock = Clock()
+    let model: KeyboardModel
+    private final class Box { var blocker: RecorderProblem?; var limit = 3.0; var said: [String] = [] }
+    private let box = Box()
+    var blocker: RecorderProblem? {
+        get { box.blocker }
+        set { box.blocker = newValue }
+    }
+    var startLimit: Double {
+        get { box.limit }
+        set { box.limit = newValue }
+    }
+    var said: [String] { box.said }
+
+    init(key: KeyState = .key("gsk_test"), previous: Rig? = nil) {
+        let name = UUID().uuidString
+        folder = previous?.folder ?? FileManager.default.temporaryDirectory.appending(path: "keyboard-\(name)")
+        suite = previous?.suite ?? "meshrouter.keyboard.test.\(name)"
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        store = previous?.store ?? DictationStore(folder: folder, suite: suite, vault: FakeVault(state: key))
+        writer = FakeWriter(store: store)
+        let clock = clock
+        let box = box
+        model = KeyboardModel(
+            store: store, writer: writer, recorder: recorder, blocker: { box.blocker },
+            startLimit: { box.limit }, now: { clock.time })
+        model.onSay = { box.said.append($0) }
+        model.field = field
+        model.appear()
+    }
+
+    func reopened() -> Rig { Rig(previous: self) }
+
+    func pass(_ seconds: Double) {
+        clock.time += seconds
+        model.tick()
+    }
+    func listen(_ seconds: Double = 2) {
+        model.handle(.dictate)
+        recorder.send(.started)
+        clock.time += seconds
+        recorder.send(.level(0.5))
+        model.tick()
+    }
+    func settle() async { await model.work?.value }
+    /// Lets a request reach the writer.
+    func reach() async { try? await Task.sleep(for: .milliseconds(20)) }
+    func dictate() async {
+        listen()
+        model.handle(.done)
+        await settle()
+    }
+    var state: KeyboardState { model.state }
+    var titles: [String] { model.buttons.map(\.title) }
+
+    deinit {
+        UserDefaults().removePersistentDomain(forName: suite)
+    }
+}
+
+// Opening.
+do {
+    let rig = Rig()
+    check(rig.writer.warmed == 1 && rig.recorder.log == ["load"], "warm and load on opening")
+    check(rig.store.keyboardSeenAt != nil, "seen is marked with Full Access")
+    check(rig.state.tone == .formal && rig.state.message == nil, "formal first")
+    rig.model.touchDown()
+    check(rig.writer.warmed == 2, "warm at touch down")
+    rig.model.handle(.setTone(.short))
+    check(rig.state.tone == .short && rig.store.settings.tone == .short, "tone stays as chosen")
+}
+
+// Without Full Access.
+do {
+    let rig = Rig()
+    rig.field.hasFullAccess = false
+    rig.recorder.log = []
+    let warmed = rig.writer.warmed
+    rig.model.appear()
+    rig.model.touchDown()
+    rig.model.handle(.dictate)
+    check(rig.state.message == .needsFullAccess && rig.state.phase == .idle, "asks for Full Access")
+    check(rig.recorder.log.isEmpty && rig.writer.warmed == warmed, "no web page or connection without it")
+}
+
+// Start and done.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    check(rig.state.phase == .starting && rig.recorder.log.last == "start", "starting")
+    check(rig.recorder.file != rig.store.keptSound, "records beside the kept file until there is sound")
+    rig.recorder.send(.level(0.3))
+    check(rig.state.phase == .starting, "not listening before real sound")
+    rig.recorder.send(.started)
+    check(rig.state.phase == .listening, "listening at the first sound")
+    check((try? Data(contentsOf: rig.store.keptSound))?.count == 64, "the new sound is now the kept one")
+    rig.clock.time += 7
+    rig.recorder.send(.level(0.4))
+    rig.model.tick()
+    check(rig.state.seconds == 7 && rig.state.level == 0.4, "timer and level")
+    rig.model.handle(.done)
+    check(rig.state.phase == .writing(slow: false) && rig.store.kept?.stage == .writing, "Done is saved at once")
+    await rig.settle()
+    check(rig.recorder.log.last == "finish", "Done waits for the last block")
+    check(rig.field.text == "Hello there.", "inserted")
+    check(rig.state.phase == .idle && rig.state.canUndo && rig.state.canUsePlainWords, "undo and plain words")
+    check(rig.store.last == nil && !rig.state.canInsertLast, "used, so not offered again")
+    rig.model.fieldChanged()
+    check(rig.state.canUndo, "our own insert keeps Undo")
+}
+
+// Done before any sound is a cancel.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    rig.model.handle(.done)
+    check(rig.state.phase == .idle && rig.store.kept == nil && rig.writer.writes.isEmpty, "nothing sent")
+}
+
+// Undo and plain words.
+do {
+    let rig = Rig()
+    rig.field.text = "Note: "
+    await rig.dictate()
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "Note: hello there", "plain words replace the text")
+    check(rig.state.canUndo && !rig.state.canUsePlainWords, "still undoable")
+    rig.model.handle(.undo)
+    check(rig.field.text == "Note: " && !rig.state.canUndo, "undo removes only what was inserted")
+}
+
+// Undo goes as soon as anything else happens.
+do {
+    let rig = Rig()
+    await rig.dictate()
+    rig.field.text += " x"
+    rig.model.typed()
+    check(!rig.state.canUndo, "typing ends Undo")
+    let other = Rig()
+    await other.dictate()
+    other.field.id = UUID()
+    other.model.fieldChanged()
+    check(!other.state.canUndo, "another field ends Undo")
+    other.model.handle(.undo)
+    check(other.field.text == "Hello there.", "and nothing is deleted")
+}
+
+// Cancel while listening.
+do {
+    let rig = Rig()
+    rig.listen()
+    rig.model.handle(.cancel)
+    check(rig.recorder.log.last == "stop" && rig.store.kept == nil, "mic off, sound deleted")
+    check(rig.state.phase == .idle && rig.writer.writes.isEmpty, "nothing sent")
+}
+
+// Cancel while writing.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    let work = rig.model.work
+    rig.model.handle(.cancel)
+    await work?.value
+    check(rig.writer.cancelled == 1, "request stopped")
+    check(rig.field.text.isEmpty && rig.store.kept == nil && rig.state.phase == .idle, "nothing inserted, sound deleted")
+}
+
+// Cancel before the last block is in: nothing is sent.
+do {
+    let rig = Rig()
+    rig.listen()
+    rig.model.handle(.done)
+    let work = rig.model.work
+    rig.model.handle(.cancel)
+    await work?.value
+    check(rig.writer.writes.isEmpty && rig.recorder.log.last == "stop", "cancelled while finishing, mic not touched again")
+}
+
+// Slow.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    rig.pass(3.1)
+    check(rig.state.phase == .writing(slow: true), "taking longer than usual")
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.state.phase == .idle && rig.field.text == "Hello there.", "then it arrives")
+}
+
+// Retry.
+do {
+    let rig = Rig()
+    rig.writer.problem = .offline
+    await rig.dictate()
+    check(rig.state.message == .problem(.offline) && rig.titles == ["Discard", "Retry"], "offline offers Retry")
+    check(rig.store.kept != nil, "recording kept")
+    rig.writer.problem = nil
+    rig.model.handle(.retry(evenIfQuiet: false))
+    await rig.settle()
+    check(rig.field.text == "Hello there." && rig.state.message == nil, "retry inserts")
+}
+
+// Send anyway, and it stays "anyway" through a later Retry.
+do {
+    let rig = Rig()
+    rig.writer.problem = .heardNothing
+    await rig.dictate()
+    check(rig.titles == ["Discard", "Send anyway"], "heard nothing")
+    rig.writer.problem = .offline
+    rig.model.handle(.retry(evenIfQuiet: true))
+    await rig.settle()
+    rig.writer.problem = nil
+    rig.model.handle(.retry(evenIfQuiet: false))
+    await rig.settle()
+    check(rig.writer.writes == [false, true, true], "sent even if quiet")
+    check(rig.field.text == "Hello there.", "inserted")
+}
+
+// Discard, and a slip.
+do {
+    let rig = Rig()
+    rig.writer.problem = .slow
+    await rig.dictate()
+    rig.model.handle(.discard)
+    check(rig.store.kept == nil && rig.state.message == nil && rig.titles.isEmpty, "discarded")
+    rig.writer.problem = .tooShort
+    await rig.dictate()
+    check(rig.store.kept == nil && rig.state.message == nil, "a slip says nothing")
+}
+
+// Plain words and tone again.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupSlow
+    rig.writer.text = "hello there"
+    await rig.dictate()
+    check(rig.state.message == .plainWords(.cleanupSlow) && rig.titles == ["Try tone again"], "says why")
+    check(!rig.state.canUsePlainWords, "already plain")
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    check(rig.field.text == "Good day." && rig.state.message == nil, "replaced by the toned text")
+    check(rig.state.canUndo && rig.state.canUsePlainWords, "and can go back")
+}
+
+// Tone again, and the person moves on meanwhile.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    rig.writer.hold = true
+    rig.model.handle(.tryToneAgain)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.field.text = ""
+    rig.model.fieldChanged()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.store.last?.text == "Good day." && rig.state.canInsertLast, "offered, not pasted")
+}
+
+// Closed while listening: keep, send nothing, ask next time.
+do {
+    let rig = Rig()
+    rig.listen(45)
+    rig.recorder.seconds = 45
+    rig.model.disappear(rig.field)
+    check(rig.recorder.log.last == "stop" && rig.writer.writes.isEmpty, "mic off, nothing sent")
+    check(rig.store.kept?.stage == .listening && rig.store.kept?.seconds == 45, "kept")
+    let next = rig.reopened()
+    check(next.state.message == .cutOff(seconds: 45), "asks")
+    check(next.titles == ["Discard", "Write it"], "Write it or Discard")
+    check(next.state.message?.text == "You were cut off at 0:45.", "with the time")
+    check(next.writer.writes.isEmpty, "not sent by itself")
+    next.model.handle(.retry(evenIfQuiet: false))
+    await next.settle()
+    check(next.field.text == "Hello there.", "written when asked")
+}
+
+// Ended without a goodbye: the length comes from the file.
+do {
+    let rig = Rig()
+    rig.listen()
+    try? Data(count: 96_000).write(to: rig.store.keptSound)
+    let next = rig.reopened()
+    check(next.state.message == .cutOff(seconds: 3), "asks with the length of the file")
+    rig.model.handle(.cancel)
+}
+
+// Closed while writing, request goes on: Insert last, never pasted.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.model.disappear(rig.field)
+    rig.model.appear()
+    check(rig.state.phase == .writing(slow: false) && rig.writer.writes.count == 1, "still writing, not sent twice")
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.state.canInsertLast, "waits under Insert last")
+    rig.model.handle(.insertLast)
+    check(rig.field.text == "Hello there." && rig.store.last == nil && !rig.state.canInsertLast, "inserted once")
+    check(rig.state.canUndo, "and can be undone")
+}
+
+// Opened again after iOS ended the keyboard mid-write: finishes by itself, pastes nothing.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    let next = rig.reopened()
+    await next.settle()
+    check(next.writer.writes == [false] && next.field.text.isEmpty, "finished, not pasted")
+    check(next.state.canInsertLast && next.store.kept == nil, "under Insert last")
+    rig.model.handle(.cancel)
+}
+
+// A sound cuts in: write what was heard.
+do {
+    let rig = Rig()
+    rig.listen()
+    rig.recorder.send(.interrupted)
+    check(rig.recorder.log.last == "stop" && rig.state.phase == .writing(slow: false), "stops")
+    rig.pass(0.4)
+    await rig.settle()
+    check(rig.field.text == "Hello there.", "written")
+}
+
+// The sound that cuts in is the keyboard closing: nothing is sent.
+do {
+    let rig = Rig()
+    rig.listen()
+    rig.recorder.send(.interrupted)
+    rig.model.disappear(rig.field)
+    check(rig.store.kept?.stage == .listening && rig.writer.writes.isEmpty, "kept, not sent")
+}
+
+// Six seconds without data.
+do {
+    let rig = Rig()
+    rig.listen()
+    rig.pass(6.1)
+    check(rig.state.phase == .writing(slow: false), "a stalled mic stops")
+    rig.pass(0.4)
+    await rig.settle()
+    check(rig.field.text == "Hello there.", "and writes")
+}
+
+// No sound at 3 s.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    rig.pass(2.9)
+    check(rig.state.phase == .starting, "still waiting")
+    rig.pass(0.2)
+    check(rig.state.phase == .idle && rig.state.message == .microphone(.noSound), "gives up")
+    check(rig.recorder.log.last == "stop" && rig.store.kept == nil, "mic off")
+    check(rig.state.message?.text.contains("Insert last") == true, "names the way out")
+    rig.recorder.send(.started)
+    check(rig.state.phase == .idle, "a late start changes nothing")
+}
+
+// Over Bluetooth the same wait is longer: sound at 4 s is a good start.
+do {
+    let rig = Rig()
+    rig.startLimit = 6
+    rig.model.handle(.dictate)
+    rig.pass(4)
+    rig.recorder.send(.started)
+    check(rig.state.phase == .listening, "sound at 4 s on Bluetooth is Listening")
+    let silent = Rig()
+    silent.startLimit = 6
+    silent.model.handle(.dictate)
+    silent.pass(5.9)
+    check(silent.state.phase == .starting, "still waiting on Bluetooth")
+    silent.pass(0.2)
+    check(silent.state.message == .microphone(.noSound), "but not for ever")
+}
+
+// A text waits and a recording was cut off: Insert last leaves the recording in reach.
+do {
+    let rig = Rig()
+    rig.store.save("Earlier text.")
+    rig.listen(45)
+    rig.recorder.seconds = 45
+    rig.model.disappear(rig.field)
+    rig.model.appear()
+    check(rig.state.message == .cutOff(seconds: 45) && rig.model.barOffersLast, "both are offered")
+    rig.model.handle(.insertLast)
+    check(rig.field.text == "Earlier text." && rig.store.last == nil, "the waiting text is in")
+    check(rig.state.message == .cutOff(seconds: 45) && rig.titles == ["Discard", "Write it"], "the recording still asks")
+    check(rig.model.notice?.isNote == false && !rig.model.barOffersLast, "in a card, so without Dictate")
+    rig.model.handle(.retry(evenIfQuiet: false))
+    await rig.settle()
+    check(rig.field.text.hasSuffix("Hello there.") && rig.store.kept == nil, "and can be written")
+}
+
+// Without a recording Insert last clears the message.
+do {
+    let rig = Rig()
+    rig.store.save("Dictated in the app.")
+    rig.model.appear()
+    check(rig.model.notice == KeyboardNotice(
+        text: "Your last text is waiting.", buttons: [KeyboardButton(title: "Insert last", action: .insertLast)],
+        isNote: true), "a note says a text waits")
+    rig.model.handle(.dictate)
+    rig.pass(3.1)
+    check(rig.titles == ["Insert last", "Try again"] && !rig.model.barOffersLast, "the way out has its button")
+    rig.model.handle(.insertLast)
+    check(rig.state.message == nil && rig.model.notice == nil, "Dictate is back")
+}
+
+// A failure the person was told of is not sent again by opening the keyboard.
+for problem in [DictationProblem.limit(seconds: 600), .heardNothing, .badKey] {
+    let rig = Rig()
+    rig.writer.problem = problem
+    await rig.dictate()
+    for _ in 1...5 {
+        rig.model.disappear(rig.field)
+        rig.model.appear()
+        await rig.settle()
+        check(rig.state.message == .problem(problem) && rig.titles.first == "Discard", "\(problem): says it again")
+    }
+    let next = rig.reopened()
+    await next.settle()
+    check(rig.writer.writes.count == 1 && next.writer.writes.isEmpty, "\(problem): sent once")
+    var told = problem
+    if case .limit = problem { told = .limit(seconds: nil) }
+    check(next.store.kept != nil && next.state.message == .problem(told), "\(problem): a new process says it too")
+    check(next.titles == rig.titles, "\(problem): with the same buttons")
+    next.model.handle(.dictate)
+    next.recorder.send(.started)
+    next.recorder.seconds = 45
+    next.model.disappear(next.field)
+    check(next.reopened().state.message == .cutOff(seconds: 45), "\(problem): not said of the next recording")
+}
+
+// Failed behind a closed keyboard, nobody was told: the next opening finishes it.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.writer.problem = .offline
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.model.disappear(rig.field)
+    rig.writer.hold = false
+    await rig.settle()
+    rig.writer.problem = nil
+    rig.model.appear()
+    await rig.settle()
+    check(rig.writer.writes.count == 2 && rig.state.canInsertLast && rig.store.kept == nil, "finished later")
+}
+
+// What can't work is said on opening, not after a tap.
+do {
+    let none = Rig(key: .none)
+    check(none.state.message == .problem(.noKey) && none.titles.isEmpty, "no key, said at once")
+    let locked = Rig()
+    locked.blocker = .lockdownMode
+    locked.model.becameBlocked()
+    check(locked.state.message == .microphone(.lockdownMode), "Lockdown Mode, once the page knows")
+    let old = Rig()
+    old.blocker = .oldSystem
+    old.store.save("Dictated in the app.")
+    old.model.appear()
+    check(old.state.message == .microphone(.oldSystem) && old.titles == ["Insert last"], "old system and the way out")
+    old.model.handle(.insertLast)
+    check(old.state.message == .microphone(.oldSystem), "Dictate doesn't come back where it can't work")
+    let call = Rig()
+    call.blocker = .inCall
+    call.model.appear()
+    check(call.state.message == nil, "a call ends, so it is said only at the tap")
+}
+
+// Every card has a way on, unless only the settings help.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    try? FileManager.default.removeItem(at: rig.folder.appending(path: "new-" + DictationNames.keptSoundFile))
+    rig.recorder.send(.started)
+    check(rig.titles == ["Try again"], "failed without a recording")
+}
+
+// A second keyboard came and went over the first, which iOS never closed.
+do {
+    let rig = Rig()
+    let first = rig.field
+    var connected = 0
+    func connect() {
+        connected += 1
+        rig.model.field = first
+        rig.model.appear()
+    }
+    let seen = rig.state
+    var second: FakeField? = FakeField()
+    rig.model.field = second
+    rig.model.appear()
+    rig.model.disappear(second!)
+    second = nil
+    rig.model.handle(.dictate, from: first, showing: seen, connect: connect)
+    check(connected == 1 && rig.state.phase == .starting, "Dictate on the first one works")
+    rig.recorder.send(.started)
+    rig.model.disappear(first)
+    check(rig.recorder.log.last == "stop" && rig.state.phase == .idle, "and closing it turns the mic off")
+    // Now it shows an old screen: a tap on it only brings the new one.
+    rig.model.field = nil
+    rig.model.handle(.discard, from: first, showing: seen, connect: connect)
+    check(rig.store.kept != nil && rig.state.message != nil, "Discard on an old screen deletes nothing")
+}
+
+// What the recorder can't do.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    rig.recorder.send(.failed(.oldSystem))
+    check(rig.state.phase == .idle && rig.state.message?.text.contains("iOS 26") == true, "old system")
+}
+
+// The five-minute limit.
+do {
+    let rig = Rig()
+    rig.listen()
+    rig.recorder.send(.level(0.1))
+    rig.clock.time += DictationEngine.longestRecording
+    rig.recorder.send(.level(0.1))
+    rig.model.tick()
+    await rig.settle()
+    check(rig.recorder.log.last == "finish" && rig.field.text == "Hello there.", "writes at the limit")
+}
+
+// Late result into another field.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.state.canInsertLast && rig.store.last?.text == "Hello there.", "Insert last")
+}
+
+// A basic key while writing doesn't count as moving away.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    rig.field.text += ","
+    rig.model.typed()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text == ", Hello there.", "inserted after it, with its space")
+}
+
+// Nor when iOS shows its text only later, even after more than one notice.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.stale = ""
+    rig.field.text += ","
+    rig.model.typed()
+    rig.model.fieldChanged()
+    rig.field.stale = nil
+    rig.clock.time += 0.1
+    rig.model.fieldChanged()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text == ", Hello there." && !rig.state.canInsertLast, "inserted after a late key, with its space")
+}
+
+// But a cursor moved later is moving away.
+do {
+    let rig = Rig()
+    rig.field.text = "One two"
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.text += ","
+    rig.model.typed()
+    rig.clock.time += 1
+    rig.field.text = "One"
+    rig.field.tail = " two,"
+    rig.model.fieldChanged()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text == "One" && rig.state.canInsertLast, "the cursor moved, so it waits")
+}
+
+// A text that waits is never dropped by the next dictation.
+for keepsHistory in [false, true] {
+    let rig = Rig()
+    rig.store.settings.keepsHistory = keepsHistory
+    rig.store.save("Earlier.")
+    rig.model.appear()
+    await rig.dictate()
+    check(rig.field.text == "Hello there." && rig.store.last?.text == "Earlier.", "the earlier text still waits")
+    check(rig.state.canInsertLast && rig.model.notice?.text == KeyboardNotice.waiting, "and shows")
+    check(rig.state.canUndo, "beside Undo")
+    // Now one that has to wait too.
+    rig.writer.text = "Second."
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.field.text = ""
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.store.last?.text == "Earlier. Second." && rig.field.text.isEmpty, "both wait")
+    let history = keepsHistory ? ["Second.", "Hello there.", "Earlier."] : []
+    check(rig.store.history.map(\.text) == history, "each once in the history: \(rig.store.history.map(\.text))")
+    rig.model.handle(.insertLast)
+    check(rig.field.text == "Earlier. Second." && rig.store.last == nil, "and both go in")
+}
+
+// It keeps its own hour, and a full history loses nothing for it.
+do {
+    let rig = Rig()
+    rig.store.settings.keepsHistory = true
+    for number in 1..<DictationStore.longestHistory { rig.store.save("\(number)") }
+    let waiting = SavedText(text: "Earlier.", at: Date().addingTimeInterval(-3_000))
+    rig.store.putBackLast(waiting)
+    await rig.dictate()
+    check(rig.store.last == waiting, "the same text with the same time")
+    check(rig.store.history.count == DictationStore.longestHistory, "history \(rig.store.history.count)")
+}
+
+// Nor by one that is cancelled just as its text arrives.
+do {
+    let rig = Rig()
+    rig.store.save("Earlier.")
+    rig.writer.missesCancel = true
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    let work = rig.model.work
+    rig.model.handle(.cancel)
+    rig.writer.hold = false
+    await work?.value
+    check(rig.store.last?.text == "Earlier." && rig.field.text.isEmpty, "cancelled, and the earlier text stays")
+}
+
+// Nor by a tone tried again that comes too late.
+do {
+    let rig = Rig()
+    rig.store.save("Earlier.")
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    check(rig.titles == ["Try tone again"] && rig.model.barOffersLast, "the bar offers the waiting one")
+    rig.writer.hold = true
+    rig.model.handle(.tryToneAgain)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.model.fieldChanged()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.store.last?.text == "Earlier. Good day.", "both wait after a late tone")
+}
+
+// Three different texts for the three key problems; no talking without a key.
+do {
+    let texts = [DictationProblem.noKey, .badKey, .keyUnreadable].map { KeyboardMessage.problem($0).text }
+    check(Set(texts).count == 3, "noKey, badKey and keyUnreadable differ")
+    let none = Rig(key: .none)
+    none.model.handle(.dictate)
+    check(none.state.message == .problem(.noKey) && !none.recorder.log.contains("start"), "no key, no recording")
+    let locked = Rig(key: .unreadable)
+    locked.model.handle(.dictate)
+    check(locked.state.message == .problem(.keyUnreadable), "unreadable is not missing")
+    check(KeyboardMessage.problem(.limit(seconds: 90)).text.contains("2 min"), "wait time")
+}
+
+// The system gives no field identifier: reading it must not crash.
+do {
+    final class Proxy: NSObject { @objc var documentIdentifier: NSUUID? }
+    let proxy = Proxy()
+    check(documentID(of: proxy) == nil, "nil identifier")
+    let id = UUID()
+    proxy.documentIdentifier = id as NSUUID
+    check(documentID(of: proxy) == id, "known identifier")
+    check(documentID(of: NSObject()) == nil, "no such property")
+}
+
+// A known field, then none: Insert last.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.id = nil
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.state.canInsertLast, "nil is not the known field")
+}
+
+// A basic key in another field doesn't bring the text along.
+for noticed in [false, true] {
+    let rig = Rig()
+    rig.field.text = "field A "
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    let first = rig.field.id
+    rig.field.id = UUID()
+    rig.field.text = "field B "
+    if noticed {
+        rig.model.fieldChanged()
+        // Back in the first field: it was left, so the text still waits.
+        rig.field.id = first
+        rig.field.text = "field A "
+    }
+    rig.field.text += ","
+    rig.model.typed()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.hasSuffix(",") && rig.state.canInsertLast, "Insert last, noticed \(noticed)")
+}
+
+// A dictation that can't start keeps the older recording.
+for problem in [RecorderProblem.inCall, .lockdownMode, .oldSystem, .noSound, .notAllowed] {
+    let rig = Rig()
+    rig.writer.problem = .offline
+    await rig.dictate()
+    let sound = Data(repeating: 7, count: 100)
+    try? sound.write(to: rig.store.keptSound)
+    let early = problem == .inCall || problem == .lockdownMode || problem == .oldSystem
+    if early { rig.blocker = problem }
+    rig.recorder.log = []
+    rig.model.handle(.dictate)
+    if problem == .noSound { rig.pass(3.1) }
+    if problem == .notAllowed { rig.recorder.send(.failed(problem)) }
+    check(!early || !rig.recorder.log.contains("start"), "\(problem): not even started")
+    check(rig.state.message == .microphone(problem), "\(problem): says why")
+    check(rig.store.kept != nil && (try? Data(contentsOf: rig.store.keptSound)) == sound, "\(problem): recording kept")
+    check(rig.titles == ["Discard", "Retry"], "\(problem): and reachable")
+}
+
+// Cancel or close before any sound keeps it too.
+do {
+    let rig = Rig()
+    rig.writer.problem = .offline
+    await rig.dictate()
+    rig.model.handle(.dictate)
+    rig.model.handle(.cancel)
+    check(rig.store.kept != nil && rig.state.message == .problem(.offline), "cancel brings the message back")
+    rig.model.handle(.dictate)
+    rig.model.disappear(rig.field)
+    check(rig.store.kept != nil, "closing keeps it")
+}
+
+// A failed or cancelled Try tone again leaves Undo and the button.
+for cancelled in [false, true] {
+    let rig = Rig()
+    rig.writer.plain = .cleanupFailed
+    await rig.dictate()
+    if cancelled {
+        rig.writer.hold = true
+        rig.model.handle(.tryToneAgain)
+        await rig.reach()
+        let work = rig.model.work
+        rig.model.handle(.cancel)
+        rig.writer.hold = false
+        await work?.value
+    } else {
+        rig.writer.retonePlain = .cleanupFailed
+        rig.model.handle(.tryToneAgain)
+        await rig.settle()
+    }
+    check(rig.state.canUndo && rig.state.canUsePlainWords, "undo is back, cancelled \(cancelled)")
+    check(rig.titles == ["Try tone again"] && rig.field.text == "Hello there.", "button is back, cancelled \(cancelled)")
+}
+
+// An old keyboard closing late.
+do {
+    let rig = Rig()
+    let old = FakeField()
+    rig.listen()
+    rig.recorder.log = []
+    rig.model.disappear(old)
+    check(rig.state.phase == .listening && rig.recorder.log.isEmpty, "the new one goes on")
+}
+
+// VoiceOver.
+do {
+    let rig = Rig()
+    await rig.dictate()
+    check(rig.said == ["Starting", "Text inserted"], "starting and inserted, never Listening: \(rig.said)")
+    rig.writer.problem = .offline
+    await rig.dictate()
+    check(rig.said.last == KeyboardMessage.problem(.offline).text, "the message")
+}
+
+// The text went to Insert last: said once, and a note shows it.
+do {
+    let rig = Rig()
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.said == ["Starting", "Your last text is waiting."], "says where the text is: \(rig.said)")
+    check(rig.model.notice?.text == "Your last text is waiting.", "and shows it")
+}
+
+// The status line.
+do {
+    var state = KeyboardState()
+    state.phase = .listening
+    state.seconds = 269
+    check(state.status == "Listening 4:29", "time")
+    state.seconds = 272
+    check(state.status == "Listening 4:32 of 5:00", "near the limit")
+    check(KeyboardMessage.problem(.limit(seconds: 5_400)).text.contains("90 min"), "minutes up to 90")
+    check(KeyboardMessage.problem(.limit(seconds: 5_401)).text.contains("2 h"), "then hours")
+}
+
+// Nothing recorded, so nothing is said to be kept.
+do {
+    let rig = Rig()
+    rig.model.handle(.dictate)
+    // The new file is gone: it can't take the kept one's place.
+    try? FileManager.default.removeItem(at: rig.folder.appending(path: "new-" + DictationNames.keptSoundFile))
+    rig.recorder.send(.started)
+    check(rig.state.message == .problem(.failed) && rig.store.kept == nil, "failed, nothing kept")
+    check(rig.model.messageText == "That didn’t work.", "no promise of a recording")
+}
+
+// Paused music.
+do {
+    final class Audio {
+        var playing = true
+        var log: [String] = []
+        var time = ContinuousClock.now
+        var waits: [(seconds: Double, act: @MainActor () -> Void)] = []
+        lazy var music = MusicPause(
+            session: MusicPause.Session(
+                isOtherPlaying: { self.playing },
+                take: {
+                    self.playing = false
+                    self.log.append("take")
+                    return true
+                },
+                end: { self.log.append($0 ? "give back" : "end") }),
+            now: { self.time }, after: { self.waits.append(($0, $1)) })
+        /// Ends the oldest wait, `late` seconds after its time.
+        func wake(late: Double = 0) {
+            let wait = waits.removeFirst()
+            time += .seconds(wait.seconds + late)
+            wait.act()
+        }
+    }
+    let audio = Audio()
+    audio.music.recordingStarts()
+    audio.music.recordingStopped()
+    audio.music.pageReleased()
+    check(audio.log == ["take"] && audio.waits.map(\.seconds) == [0.5, 0.5], "not at once after released")
+    audio.wake()
+    check(audio.log == ["take"], "released starts the wait again")
+    audio.wake()
+    check(audio.log == ["take", "take", "give back"], "then it goes on")
+
+    let silent = Audio()
+    silent.music.recordingStarts()
+    silent.music.recordingStopped()
+    silent.wake()
+    check(silent.log.last == "give back", "also when the page never says released")
+
+    let frozen = Audio()
+    frozen.music.recordingStarts()
+    frozen.music.recordingStopped()
+    frozen.wake(late: 60)
+    check(frozen.log == ["take", "end"], "never by itself much later")
+
+    let lateWord = Audio()
+    lateWord.music.recordingStarts()
+    lateWord.music.recordingStopped()
+    lateWord.time += .seconds(60)
+    lateWord.music.pageReleased()
+    lateWord.wake()
+    lateWord.wake()
+    check(lateWord.log == ["take", "end"], "nor when released is heard much later")
+
+    let again = Audio()
+    again.music.recordingStarts()
+    again.music.recordingStopped()
+    again.music.recordingStarts()
+    again.wake()
+    check(again.log == ["take"], "not into the next recording")
+    again.music.recordingStopped()
+    again.wake()
+    check(again.log.last == "give back", "but after it")
+
+    let none = Audio()
+    none.playing = false
+    none.music.recordingStarts()
+    none.music.recordingStopped()
+    check(none.log.isEmpty && none.waits.isEmpty, "nothing played, nothing touched")
+}
+
+// The page's health.
+do {
+    var page = PageHealth()
+    check(page.replaceWhenIdle && page.replaceSilentStart, "a silent page is replaced")
+    page.startRecording()
+    page.answer()
+    check(!page.replaceWhenIdle && !page.replaceSilentStart, "a cold start on a sound page is left to finish")
+    page.startRecording()
+    check(page.replaceSilentStart, "a warm start with no sound is replaced")
+    check(PageHealth.replaceStopped(heard: false, waited: 3), "no sound in the whole wait: a fresh page")
+    check(PageHealth.replaceStopped(heard: false, waited: 6), "also over Bluetooth")
+    check(!PageHealth.replaceStopped(heard: true, waited: 6), "a page that worked stays")
+    check(!PageHealth.replaceStopped(heard: false, waited: 0.5), "a quick Cancel keeps it warm")
+}
+
+if failures > 0 {
+    print("\(failures) failed")
+    exit(1)
+}
+print("keyboard: all passed")

@@ -358,6 +358,18 @@ describe("resolvePromptLinkModelSelection", () => {
     });
   });
 
+  it("sends a link to an API account only when no own account can take it", () => {
+    const api = {
+      ...provider("api-openrouter", "claudeAgent"),
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    };
+    const pick = (providers: Parameters<typeof resolvePromptLinkModelSelection>[0]) =>
+      resolvePromptLinkModelSelection(providers, { provider: "claude", model: null })?.selection
+        .instanceId;
+    expect(pick([api, provider("claudeAgent", "claudeAgent", "warning")])).toBe("claudeAgent");
+    expect(pick([api])).toBe("api-openrouter");
+  });
+
   it("uses the instance default for an unknown model, and nothing for a missing provider", () => {
     const providers = [provider("codex", "codex")];
     expect(

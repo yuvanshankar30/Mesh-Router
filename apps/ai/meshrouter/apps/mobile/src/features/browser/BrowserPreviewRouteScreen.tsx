@@ -22,6 +22,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { BrowserChrome } from "./BrowserBar";
 import { BrowserTabMenu } from "./BrowserTabMenu";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
+import { useBrowserAnnotate } from "./useBrowserAnnotate";
 import {
   PreviewStreamWebView,
   type PreviewPictureInPictureState,
@@ -115,7 +116,17 @@ function BrowserPreviewScreen({
     setPictureInPicture(NO_PICTURE_IN_PICTURE);
     setSelectedTabId(next);
   };
-  const live = (focused && foreground) || pictureInPicture.active;
+  const annotate = useBrowserAnnotate({
+    environmentId,
+    threadId,
+    // The app shows a PDF itself, over the page.
+    tab: pdfUri === null ? tab : null,
+    streaming,
+    streamRef,
+    onAttached: onClose,
+  });
+  // Marks live in the page view, so leaving the app for a moment keeps it.
+  const live = (focused && foreground) || pictureInPicture.active || annotate.active;
 
   const ready = streaming && canControl;
   const command: PreviewStreamRef["command"] = (input) => streamRef.current?.command(input);
@@ -134,6 +145,7 @@ function BrowserPreviewScreen({
       <BrowserChrome
         key={tab ? `address:${tab.tabId}` : "address"}
         scrollsUnderBar={false}
+        holdExpanded={annotate.active}
         bar={{
           url: tab ? browserTabUrl(tab) : "",
           editable: ready,
@@ -188,6 +200,9 @@ function BrowserPreviewScreen({
                   environmentId={environmentId}
                   tab={tab}
                   streaming={streaming}
+                  onAnnotate={
+                    ready && pdfUri === null && !annotate.active ? annotate.open : undefined
+                  }
                   onPaste={ready ? () => streamRef.current?.paste() : undefined}
                   onReleaseControl={ready ? () => command({ type: "releaseControl" }) : undefined}
                 />
@@ -208,6 +223,7 @@ function BrowserPreviewScreen({
                 ref={streamRef}
                 interactive
                 background={themeVariables["--color-sheet-solid"]}
+                onAnnotate={annotate.onMessage}
                 onPictureInPicture={onPictureInPicture}
                 onStreamingChange={setStreaming}
                 onScrollDirection={onScrollDirection}
@@ -225,6 +241,7 @@ function BrowserPreviewScreen({
           )
         }
       </BrowserChrome>
+      {annotate.bar}
     </SafeAreaView>
   );
 }

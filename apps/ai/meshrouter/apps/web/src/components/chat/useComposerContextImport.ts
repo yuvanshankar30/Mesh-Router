@@ -58,7 +58,7 @@ import {
   collectInlineContextIds,
   formatInlineContextReference,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { elementContextToPreviewAnnotation } from "../../lib/elementContext";
+import { elementContextToPreviewAnnotation } from "@t3tools/client-runtime/preview/element-context";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { pendingDraftWork } from "./pendingDraftWork";
 import {

@@ -68,6 +68,8 @@ interface ComposerPrimaryActionsProps {
   preserveComposerFocusOnPointerDown?: boolean;
   isEditingQueuedMessage?: boolean;
   onSubmitMessage?: MouseEventHandler<HTMLButtonElement>;
+  /** Sends the other way while a turn runs, for people without a modifier key. */
+  onSubmitAlternate?: MouseEventHandler<HTMLButtonElement>;
   onResume?: () => void;
   onPreviousPendingQuestion: () => void;
   onInterrupt: () => void;
@@ -292,6 +294,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   preserveComposerFocusOnPointerDown = false,
   isEditingQueuedMessage = false,
   onSubmitMessage,
+  onSubmitAlternate,
   onResume,
   onPreviousPendingQuestion,
   onInterrupt,
@@ -566,11 +569,41 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     </button>
   );
 
+  const alternateLabel = alternateAction === "queue" ? gt`Queue message` : gt`Steer message`;
+  const showAlternate =
+    onSubmitAlternate !== undefined &&
+    isRunning &&
+    canSteer &&
+    hasSendableContent &&
+    !isEditingQueuedMessage;
   const submit = (
-    <Tooltip key="submit">
-      <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
-      <TooltipPopup>{submitTooltip}</TooltipPopup>
-    </Tooltip>
+    <>
+      {showAlternate ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              {...pointerFocusProps}
+              onClick={onSubmitAlternate}
+              disabled={isBusyOrHeld || isSendDisabled || isEnvironmentUnavailable}
+              aria-label={alternateLabel}
+            />
+          }
+          label={alternateLabel}
+        >
+          {alternateAction === "queue" ? (
+            <ListPlusIcon aria-hidden="true" />
+          ) : (
+            <CornerUpRightIcon aria-hidden="true" />
+          )}
+        </SharedTooltipTrigger>
+      ) : null}
+      <Tooltip key="submit">
+        <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
+        <TooltipPopup>{submitTooltip}</TooltipPopup>
+      </Tooltip>
+    </>
   );
   if (compactTokens === null || hideCompactToggle) {
     return withStopButton(

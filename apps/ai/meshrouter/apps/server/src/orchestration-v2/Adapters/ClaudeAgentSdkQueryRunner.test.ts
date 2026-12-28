@@ -560,6 +560,9 @@ const openFakeCli = (cli: string) =>
     });
   });
 
+// A job found only by its environment. Not `sleep`: macOS hides the environment of its own programs.
+const waitingJob = `"${HostProcess.ExecutablePath.defaultValue()}" -e "setTimeout(Boolean, 600000)"`;
+
 describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI process", () => {
   const scopes = HostProcess.Platform.defaultValue() === "linux" ? [false, true] : [false];
   it.effect.each(scopes)("stops detached MCP helpers (scope missing: %s)", (missingScope) =>
@@ -649,7 +652,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const args = [
         "-c",
         `read -r line
-        perl -e 'setpgrp(0,0); exec @ARGV' sh -c 'sleep 600 > alive & echo $! > pid'
+        perl -e 'setpgrp(0,0); exec @ARGV' sh -c '${waitingJob} > alive & echo $! > pid'
         echo '{"id":1,"result":{"capabilities":{}}}'
         cat >/dev/null`,
       ];
@@ -816,7 +819,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
       const cli = fakeClaudeCli(
         [
           'dir=$(dirname "$0")',
-          `perl -e 'setpgrp(0, 0); exec @ARGV' sh -c 'sleep 600 > "$1/alive" & echo $! > "$1/leftover.pid"' sh "$dir"`,
+          `perl -e 'setpgrp(0, 0); exec @ARGV' sh -c '${waitingJob} > "$1/alive" & echo $! > "$1/leftover.pid"' sh "$dir"`,
           "cat > /dev/null",
         ].join("\n"),
       );

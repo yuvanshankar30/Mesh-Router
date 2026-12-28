@@ -1189,6 +1189,121 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
       }),
     );
 
+    it.effect("reads the helpers a Claude session started from their own transcripts", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const nowMs = Date.parse("2026-08-24T12:00:00.000Z");
+        yield* TestClock.setTime(nowMs);
+        const claudeHomePath = yield* makeTempDir("t3code-claude-home-");
+        const codexHomePath = yield* makeTempDir("t3code-codex-home-");
+        const workspace = yield* makeTempDir("t3code-workspace-");
+        const session = path.join(claudeHomePath, "projects", "-selected", "with-helpers");
+        yield* writeTranscript({
+          filePath: `${session}.jsonl`,
+          contents: claudeTranscript(workspace, "with-helpers"),
+          mtimeMs: nowMs - 60_000,
+        });
+        const helper = (id: string, mtimeMs: number, contents: string, sidecar?: object) =>
+          Effect.gen(function* () {
+            const base = path.join(session, "subagents", `agent-${id}`);
+            yield* writeTranscript({ filePath: `${base}.jsonl`, contents, mtimeMs });
+            if (sidecar !== undefined) {
+              yield* writeTranscript({
+                filePath: `${base}.meta.json`,
+                contents: encodeTranscriptRecord(sidecar),
+                mtimeMs,
+              });
+            }
+          });
+        const apiError = "API Error: 400 bad request";
+        const helperTranscript = (task: string, ...reply: ReadonlyArray<string>) =>
+          [
+            {
+              type: "user",
+              timestamp: "2026-08-23T12:00:10.000Z",
+              message: { role: "user", content: task },
+            },
+            ...reply.map((text) => ({
+              type: "assistant",
+              timestamp: "2026-08-23T12:00:40.000Z",
+              ...(text === apiError ? { isApiErrorMessage: true } : {}),
+              message: {
+                role: "assistant",
+                model: text === apiError ? "<synthetic>" : "claude-haiku-4-5",
+                content: [{ type: "text", text }],
+              },
+            })),
+          ]
+            .map((record) =>
+              encodeTranscriptRecord({ ...record, isSidechain: true, sessionId: "with-helpers" }),
+            )
+            .join("\n");
+        yield* helper("a1", nowMs - 3_000, helperTranscript("Check the tests", "All pass"), {
+          agentType: "Explore",
+          description: "Test check",
+        });
+        yield* helper("a2", nowMs - 2_000, helperTranscript("Check one file"), {
+          agentType: "general-purpose",
+          description: "File check",
+          parentAgentId: "a1",
+        });
+        yield* helper("a3", nowMs - 1_800, helperTranscript("Check the docs", apiError), {
+          description: "Only an error",
+        });
+        yield* helper("a4", nowMs - 1_600, helperTranscript("Check links", "Two left", apiError), {
+          description: "Error at the end",
+        });
+        yield* helper(
+          "a5",
+          nowMs - 1_400,
+          [
+            helperTranscript("Check the build", "Building first"),
+            encodeTranscriptRecord({
+              type: "assistant",
+              isSidechain: true,
+              timestamp: "2026-08-23T12:00:41.000Z",
+              message: {
+                role: "assistant",
+                model: "claude-haiku-4-5",
+                content: [{ type: "tool_use", id: "toolu_1", name: "Bash", input: {} }],
+              },
+            }),
+          ].join("\n"),
+          { description: "Still building" },
+        );
+        // Claude Code's own summary writer is not work the user asked for.
+        yield* helper("acompact-1", nowMs - 1_000, helperTranscript("Summarize", "Summary"));
+
+        const threads = yield* runRecentThreads({
+          claudeHomePath,
+          codexHomePath,
+          workspaceRoot: workspace,
+        });
+
+        expect(threads.map((thread) => thread.providerSessionId)).toEqual(["with-helpers"]);
+        expect(threads[0]?.helpers).toMatchObject([
+          {
+            id: "a1",
+            parentId: null,
+            title: "Test check",
+            agentType: "Explore",
+            model: "claude-haiku-4-5",
+            updatedAt: "2026-08-23T12:00:40.000Z",
+            failed: false,
+            unfinished: false,
+            messages: [
+              { role: "user", text: "Check the tests" },
+              { role: "assistant", text: "All pass" },
+            ],
+          },
+          { id: "a2", parentId: "a1", messages: [{ role: "user", text: "Check one file" }] },
+          { id: "a3", failed: true, messages: [{ role: "user" }, { text: apiError }] },
+          { id: "a4", failed: true, messages: [{ role: "user" }, {}, { text: apiError }] },
+          { id: "a5", failed: false, unfinished: true },
+        ]);
+      }),
+    );
+
     it.effect("imports recent Claude, Codex, and Pi sessions for the selected project only", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

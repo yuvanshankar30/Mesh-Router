@@ -4,36 +4,52 @@ name: Checks
 # (never `pull_request_target`), read-only and without secrets.
 on:
   pull_request:
-  # Also fills the package cache that pull requests read.
+  # main also fills the package cache that pull requests read. Push to run/<name> to test work
+  # here without opening a pull request.
   push:
-    branches: [main]
+    branches: [main, "run/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: checks-${{ github.event.pull_request.number || (github.ref != 'refs/heads/main' && github.ref) || github.sha }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Standard runners have 4 cores and 16 GB of memory. One check of the whole app can need about
 # 12 GB, so types and lint run per area, and the two largest test suites run in shards.
+# Only the areas a branch changed are checked: see .github/changed-areas.sh.
 jobs:
+  changes:
+    name: Find changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.areas.outputs.web }}
+      server: ${{ steps.areas.outputs.server }}
+      phone: ${{ steps.areas.outputs.phone }}
+      shared: ${{ steps.areas.outputs.shared }}
+      gate: ${{ steps.areas.outputs.gate }}
+      types: ${{ steps.areas.outputs.types }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: areas
+        uses: ./.github/actions/changed-areas
+
   types-lint:
     name: Types and lint (${{ matrix.area }})
+    needs: changes
+    if: needs.changes.outputs.types != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - area: server
-            paths: apps/server
-          - area: web
-            paths: apps/web
-          - area: phone
-            paths: apps/mobile
-          - area: shared
-            paths: packages oxlint-plugin-t3code native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts
+        include: ${{ fromJSON(needs.changes.outputs.types) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,8 +58,27 @@ jobs:
       - run: pnpm run check --no-fmt ${{ matrix.paths }}
         working-directory: apps/ai/meshrouter
 
+  translations:
+    name: Translations
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.phone == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-app
+      - run: node scripts/i18n-check.ts apps/mobile
+        working-directory: apps/ai/meshrouter
+      - run: node scripts/i18n-check.ts apps/web
+        if: ${{ !cancelled() }}
+        working-directory: apps/ai/meshrouter
+
   web:
     name: Web tests (${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -63,6 +98,8 @@ jobs:
   # The server runs its test files one at a time, so only more runners make it faster.
   server:
     name: Server tests (${{ matrix.shard }}/8)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -81,6 +118,8 @@ jobs:
 
   shared:
     name: Shared tests
+    needs: changes
+    if: needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -96,6 +135,8 @@ jobs:
 
   phone:
     name: Phone tests
+    needs: changes
+    if: needs.changes.outputs.phone == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -109,6 +150,8 @@ jobs:
   # The gate is its own package with its own lockfile. It uses the app's Node and pnpm versions.
   gate:
     name: Gate types and tests
+    needs: changes
+    if: needs.changes.outputs.gate == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -135,6 +178,8 @@ jobs:
   # Once it passes, remove `continue-on-error` and add it to `needs` below.
   scripts:
     name: T3 Code scripts (known failures, does not block)
+    needs: changes
+    if: needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     continue-on-error: true
@@ -149,12 +194,12 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: apps/ai/meshrouter/scripts
 
-  # The one check to require before merging: it passes only when every job in `needs` passed.
-  # A new job must be added to `needs`, or it will not block a merge.
+  # The one check to require before merging: it passes when every job in `needs` passed or was
+  # skipped as unchanged. A new job must be added to `needs`, or it will not block a merge.
   checks-passed:
     name: Checks passed
     if: always()
-    needs: [types-lint, web, server, shared, phone, gate]
+    needs: [changes, types-lint, translations, web, server, shared, phone, gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -162,4 +207,5 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
+          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' \
+            <<< "$NEEDS" > /dev/null

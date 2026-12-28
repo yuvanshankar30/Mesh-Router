@@ -78,4 +78,14 @@ describe("groupWelcomeAgents", () => {
     expect(names(groups.listed)).toEqual(["Claude", "Codex", "Codex_Work", "Antigravity", "Pi"]);
     expect(groups.readyCount).toBe(3);
   });
+
+  it("never shows an API account as the agent it runs on", () => {
+    const account = provider("OpenRouter", {
+      driver: ProviderDriverKind.make("codex"),
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    });
+    const groups = groupWelcomeAgents([account], undefined, nameOf, allowAll);
+    expect(names(groups.firstClass)).toEqual([]);
+    expect(names(groups.found)).toEqual(["OpenRouter"]);
+  });
 });

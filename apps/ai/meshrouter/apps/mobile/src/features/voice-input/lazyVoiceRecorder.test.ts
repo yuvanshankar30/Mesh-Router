@@ -63,4 +63,21 @@ describe("createLazyVoiceRecorder", () => {
     expect(encoded.release).toHaveBeenCalledOnce();
     recorder.release();
   });
+
+  it("gives a raw audio attachment its own recorder, not the speech one", async () => {
+    let destination: "environment" | "attachment" = "environment";
+    const speech = createNativeRecorder("file:///speech.m4a");
+    const attachment = createNativeRecorder("file:///attachment.m4a");
+    const recorder = createLazyVoiceRecorder({
+      getDestination: () => destination,
+      create: (mode) => (mode === "attachment" ? attachment : speech),
+      onStatus: () => {},
+    });
+    await recorder.prepareToRecordAsync();
+    await recorder.stop();
+    destination = "attachment";
+    await recorder.prepareToRecordAsync();
+    expect(recorder.uri).toBe(attachment.prepared);
+    recorder.release();
+  });
 });

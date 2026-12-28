@@ -1166,6 +1166,33 @@ describe("composerDraftStore project draft thread mapping", () => {
     expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
   });
 
+  it("saves a draft's session type and drops a file the new place does not have", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    const nextProject = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("next-project"));
+    const nextComputer = scopeProjectRef(OTHER_TEST_ENVIRONMENT_ID, ProjectId.make("next-project"));
+    const moved = (sessionType: string, to: typeof projectRef) => {
+      store.setDraftThreadContext(draftId, { projectRef });
+      store.setDraftThreadContext(draftId, { sessionType });
+      store.setDraftThreadContext(draftId, { projectRef: to });
+      return useComposerDraftStore.getState().getDraftSession(draftId)?.sessionType;
+    };
+    expect(moved("project:review", nextProject)).toBeUndefined();
+    expect(moved("computer:review", nextComputer)).toBeUndefined();
+    expect(moved("computer:review", nextProject)).toBe("computer:review");
+    expect(moved("research", nextComputer)).toBe("research");
+
+    const hydrated = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftThreadsByThreadKey[draftId]?.sessionType).toBe("research");
+    store.setDraftThreadContext(draftId, { sessionType: null });
+    expect(useComposerDraftStore.getState().getDraftSession(draftId)?.sessionType).toBeUndefined();
+  });
+
   it("rotates a failed bootstrap thread id without losing its draft", () => {
     const store = useComposerDraftStore.getState();
     const retryThreadId = ThreadId.make("thread-retry");

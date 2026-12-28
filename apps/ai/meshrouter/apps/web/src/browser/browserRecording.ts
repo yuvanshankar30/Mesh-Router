@@ -11,6 +11,7 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { previewBridge } from "~/components/preview/previewBridge";
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
+import { blockReloadWhile } from "~/lib/reloadSafety";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 
 import { createRecordingCompositor } from "./recordingCompositor";
@@ -242,6 +243,8 @@ export function readActiveBrowserRecordingTabIds(threadRef?: ScopedThreadRef): R
   }
   return tabIds;
 }
+
+blockReloadWhile(() => activeRecordings.size > 0);
 
 export function readActiveBrowserRecordingTargets(
   threadRef: ScopedThreadRef,

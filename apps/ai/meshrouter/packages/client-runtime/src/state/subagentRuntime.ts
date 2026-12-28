@@ -282,9 +282,12 @@ export function projectedSubagentsToRuntime(
     readonly id: string;
     readonly title: string | null;
     readonly prompt: string;
+    readonly agentType?: string | undefined;
     readonly model: string | null;
     readonly status: OrchestrationV2Subagent["status"];
     readonly progress?: string | undefined;
+    readonly totalTokens?: number | undefined;
+    readonly toolCalls?: number | undefined;
     readonly childThreadId?: string | null | undefined;
     readonly workflow?: OrchestrationV2SubagentWorkflow | undefined;
     readonly result: string | null;
@@ -303,12 +306,12 @@ export function projectedSubagentsToRuntime(
       id: subagent.id,
       kind: workflow === undefined ? "subagent" : "workflow",
       title: subagent.title ?? promptTitle(subagent.prompt),
-      role: null,
+      role: subagent.agentType ?? null,
       model: subagent.model,
       effort: null,
       status: subagent.status,
       activationCount: 1,
-      usage: workflow === undefined ? null : workflowUsage(workflow),
+      usage: workflowUsage(workflow ?? subagent),
       progress: subagent.progress ?? null,
       lastToolName: null,
       result: subagent.result,

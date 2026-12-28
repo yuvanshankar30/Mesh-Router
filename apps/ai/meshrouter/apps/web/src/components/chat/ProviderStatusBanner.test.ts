@@ -1,11 +1,15 @@
+import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   dismissProviderStatusBannerForSession,
   getProviderStatusBannerKey,
+  getProviderStatusBannerMessage,
   getProviderStatusDismissalKey,
   isProviderStatusBannerDismissedForSession,
+  isProviderStatusBannerWarning,
   shouldShowProviderStatusBanner,
   welcomeSetupFor,
 } from "./ProviderStatusBanner";
@@ -38,6 +42,16 @@ function shownAfterDismissing(dismissed: ServerProvider, shown: ServerProvider):
 }
 
 describe("compatibility banners", () => {
+  it("keeps unsupported versions as warnings and broken versions as errors", () => {
+    expect(isProviderStatusBannerWarning(provider)).toBe(true);
+    expect(
+      isProviderStatusBannerWarning({
+        ...provider,
+        compatibilityAdvisory: { ...provider.compatibilityAdvisory!, status: "broken" },
+      }),
+    ).toBe(false);
+    expect(isProviderStatusBannerWarning({ ...provider, status: "error" })).toBe(false);
+  });
   it("shows and dismisses a warning on a healthy provider, then clears it after policy relaxation", () => {
     expect(shouldShowProviderStatusBanner(provider, false)).toBe(true);
     expect(shownAfterDismissing(provider, provider)).toBe(false);
@@ -63,6 +77,39 @@ describe("compatibility banners", () => {
 
 describe("banner dismissal", () => {
   const { compatibilityAdvisory: _advisory, ...healthy } = provider;
+  it("warns about a working sign-in that ends soon", () => {
+    const ending: ServerProvider = {
+      ...healthy,
+      auth: {
+        ...healthy.auth,
+        signInEnd: { reason: "cannotRenew", endsAt: "2026-09-23T00:00:00Z" },
+      },
+    };
+    expect(getProviderStatusBannerKey(healthy)).toBeNull();
+    expect(getProviderStatusBannerKey(ending)).toContain("cannotRenew");
+    expect(
+      shownAfterDismissing(ending, {
+        ...ending,
+        auth: {
+          ...healthy.auth,
+          signInEnd: { reason: "cannotRenew", endsAt: "2026-09-24T00:00:00Z" },
+        },
+      }),
+    ).toBe(false);
+    expect(
+      shownAfterDismissing(ending, {
+        ...ending,
+        auth: { ...healthy.auth, signInEnd: { reason: "expired", endsAt: "2026-09-23T00:00:00Z" } },
+      }),
+    ).toBe(true);
+    expect(
+      getProviderStatusBannerKey({
+        ...healthy,
+        auth: { ...healthy.auth, signInEnd: { reason: "unknown" } },
+      }),
+    ).toBeNull();
+  });
+
   const failing: ServerProvider = {
     ...healthy,
     instanceId: ProviderInstanceId.make("codex-dismissal"),
@@ -113,4 +160,34 @@ describe("welcomeSetupFor", () => {
     } as const;
     expect(welcomeSetupFor({ ...provider, ...notCheckedYet })).toBe(null);
   });
+});
+
+it("shows renewal and usage access separately and formats dates in the reader's locale and time zone", () => {
+  expect(providerSignInEndMessage({ reason: "renews" }, mSource, "en")).toBe(
+    "This sign-in renews itself.",
+  );
+  expect(providerSignInEndMessage({ reason: "needsUsageAccess" }, mSource, "en")).toBe(
+    "Turn on usage access to check when this sign-in ends.",
+  );
+  const endsAt = "2026-09-23T00:00:00Z";
+  const date = new Intl.DateTimeFormat("fr", { dateStyle: "medium", timeStyle: "short" }).format(
+    Date.parse(endsAt),
+  );
+  expect(providerSignInEndMessage({ reason: "expired", endsAt }, mSource, "fr")).toBe(
+    `This sign-in ended at ${date}. Sign in again on that computer.`,
+  );
+});
+
+it("keeps the fallback status text alongside the sign-in warning", () => {
+  const warning: ServerProvider = {
+    ...provider,
+    status: "warning",
+    auth: {
+      status: "authenticated",
+      signInEnd: { reason: "ending", endsAt: "2026-09-23T00:00:00Z" },
+    },
+  };
+  const message = getProviderStatusBannerMessage(warning, mSource, "en");
+  expect(message).toContain("provider has limited availability.");
+  expect(message).toContain("This sign-in ends by");
 });

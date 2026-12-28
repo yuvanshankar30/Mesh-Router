@@ -52,6 +52,7 @@ import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { apiAccountHomePath, normalizeApiAccounts } from "./apiProviders/apiAccountSettings.ts";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
@@ -1178,7 +1179,7 @@ function foldLegacyProjectSettings(
 }
 
 const make = Effect.gen(function* () {
-  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const { settingsPath, stateDir } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
@@ -1784,11 +1785,22 @@ const make = Effect.gen(function* () {
         }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
+        const apiAccounts = normalizeApiAccounts(current, yield* update(current), (id) =>
+          apiAccountHomePath(pathService, stateDir, id),
+        );
+        if ("problem" in apiAccounts) {
+          return yield* new ServerSettingsError({
+            settingsPath,
+            operation: "normalize",
+            providerInstanceId: apiAccounts.instanceId,
+            detail: apiAccounts.problem,
+          });
+        }
         const updated = withoutRedirectedSecrets(
           current,
           withEchoedObservabilityUrls(
             current,
-            withEchoedSecretReferences(current, yield* update(current)),
+            withEchoedSecretReferences(current, apiAccounts.settings),
           ),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.

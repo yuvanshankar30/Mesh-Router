@@ -13,8 +13,8 @@ import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 
 describe("T3 device instructions", () => {
   it.each([
-    ["device", "## T3 Code devices"],
-    ["browser", "## T3 Code browser"],
+    ["device", "## MeshRouter devices"],
+    ["browser", "## MeshRouter browser"],
   ] as const)(
     "reach OpenCode and Cursor only when the session holds %s access",
     (tool, heading) => {
@@ -99,7 +99,7 @@ describe("T3 device instructions", () => {
         state: next,
         previousState: state,
       });
-      assert.equal(text.includes("## T3 Code browser"), hasBrowserTools);
+      assert.equal(text.includes("## MeshRouter browser"), hasBrowserTools);
       assert.equal(
         t3AcpPromptWithInstructions({ prompt: "Again.", state: next, previousState: next }),
         "Again.",
@@ -110,7 +110,7 @@ describe("T3 device instructions", () => {
           state,
           previousState: { ...state, hasBrowserTools: true },
         }),
-        "## T3 Code browser",
+        "## MeshRouter browser",
       );
     }
     assert.include(withDevices, T3_CODE_DEVICE_TOOL_INSTRUCTIONS);
@@ -118,7 +118,10 @@ describe("T3 device instructions", () => {
       t3AcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
       "Again.",
     );
-    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## T3 Code devices");
+    assert.notInclude(
+      t3AcpPromptWithInstructions({ prompt: "Hi.", state }),
+      "## MeshRouter devices",
+    );
     const withProxy = t3AcpPromptWithInstructions({
       prompt: "Render a chart.",
       state: { ...state, toolExposure: "deferred-proxy" },
@@ -169,6 +172,20 @@ describe("T3 device instructions", () => {
     });
     assert.equal(stripT3PromptInstructions(`Continue.${fullRuntimeBlock}`), "Continue.");
     assert.equal(stripT3PromptInstructions(`Continue.\n${fullRuntimeBlock}`), "Continue.");
+    const legacyRuntimeBlock = fullRuntimeBlock
+      .replace("running in MeshRouter", "running in T3 Code")
+      .replace("a MeshRouter tool", "a T3 tool")
+      .replace("use MeshRouter", "use T3 Code")
+      .replace("a MeshRouter capability", "a T3 capability")
+      .replace("about MeshRouter", "about T3 Code");
+    assert.equal(stripT3PromptInstructions(`Continue.\n${legacyRuntimeBlock}`), "Continue.");
+    const legacyOnRequest = buildRuntimeInstructions({
+      harness: "acpRegistry",
+      agentFeedback: "on-request",
+    })
+      .replace("running in MeshRouter", "running in T3 Code")
+      .replace("send MeshRouter feedback", "send T3 feedback");
+    assert.equal(stripT3PromptInstructions(`Continue.${legacyOnRequest}`), "Continue.");
     const quotedRuntimeBlock = `${fullRuntimeBlock}\nWhy is this in my prompt?`;
     assert.equal(stripT3PromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
     const quotedWithFeedback = `Please explain this output: ${buildRuntimeInstructions({

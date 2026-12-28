@@ -139,12 +139,7 @@ function ConfiguredSettingsRouteScreen() {
         },
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length),
-        {
-          id: "SettingsNotifications",
-          icon: "bell.badge",
-          label: gt`Notifications`,
-          target: "SettingsNotifications",
-        },
+        notificationsRow(gt`Notifications`),
       ]}
     />
   );
@@ -162,6 +157,16 @@ function LocalSettingsRouteScreen() {
     });
   }
 
+  function confirmSignOutEverywhere() {
+    void Dialog.confirm({
+      title: gt`Sign out everywhere?`,
+      message: gt`This ends the session on every device.`,
+      confirmText: gt`Sign out everywhere`,
+      destructive: true,
+      onConfirm: () => signOut(true),
+    });
+  }
+
   return (
     <SettingsList
       connections={[
@@ -174,13 +179,18 @@ function LocalSettingsRouteScreen() {
           onPress: () =>
             void Dialog.choose(gt`Account`, [
               { text: gt`Sign out`, style: "destructive", onPress: () => signOut(false) },
-              { text: gt`Sign out everywhere`, style: "destructive", onPress: () => signOut(true) },
+              {
+                text: gt`Sign out everywhere`,
+                style: "destructive",
+                onPress: confirmSignOutEverywhere,
+              },
             ]),
         },
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         ...(isGateApp
           ? []
           : [accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length)]),
+        notificationsRow(gt`Notifications`),
       ]}
     />
   );
@@ -204,6 +214,15 @@ function accessRow(label: string, environmentCount: number): SettingsListRow {
     label,
     disabled: environmentCount === 0,
     target: "SettingsAccess",
+  };
+}
+
+function notificationsRow(label: string): SettingsListRow {
+  return {
+    id: "SettingsNotifications",
+    icon: "bell.badge",
+    label,
+    target: "SettingsNotifications",
   };
 }
 

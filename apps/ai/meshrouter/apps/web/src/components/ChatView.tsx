@@ -2,6 +2,9 @@ import {
   composerRequiresModifier,
   composerShortcutEmpty,
 } from "@t3tools/client-runtime/composer-shortcut-context";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+import type { ThreadOutput } from "@t3tools/client-runtime/state/thread-panel";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -370,6 +373,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { useChatApiAccounts } from "./chat/chatApiAccounts";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -424,7 +428,9 @@ import {
   useProviderStatusBannerDismissed,
 } from "./chat/ProviderStatusBanner";
 import {
+  dismissThreadErrorBannerForSession,
   getThreadErrorBannerKey,
+  isApiKeyErrorMessage,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
@@ -464,6 +470,8 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { assetEnvironment } from "../state/assets";
+import { resolvePanelFilePath } from "./chat/ChatMarkdownMedia";
+import { closeOpenPopups } from "./ui/open-popups";
 import {
   readEnvironmentScope,
   readPreparedConnection,
@@ -744,6 +752,8 @@ export default function ChatView(props: ChatViewProps) {
     composerRef,
   });
   const composerDraftTarget = queuedRunEdit.draftTarget;
+  const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
+  const manualAccountIds = useChatApiAccounts((state) => state.manualIds[routeThreadKey]);
   const reportedModelSelection = serverProjection
     ? deriveReportedModelSelection(serverProjection)
     : null;
@@ -1051,16 +1061,23 @@ export default function ChatView(props: ChatViewProps) {
       });
     }
   }
-  const draftDefaultModelSelection = draftThread
+  const configuredDraftSelection = draftThread
     ? resolveProjectSettings(
         settings,
         fallbackDraftProject?.id ?? null,
         fallbackDraftProject ?? undefined,
       ).settings.defaultModelSelection
     : null;
-  const draftProviders = draftThread
+  const draftDefaultModelSelection =
+    configuredDraftSelection && !manualAccountIds?.has(configuredDraftSelection.instanceId)
+      ? configuredDraftSelection
+      : null;
+  const draftCatalog = draftThread
     ? (providersByEnvironment.get(draftThread.environmentId) ?? EMPTY_PROVIDERS)
     : EMPTY_PROVIDERS;
+  const draftProviders = manualAccountIds
+    ? draftCatalog.filter((provider) => !manualAccountIds.has(provider.instanceId))
+    : draftCatalog;
   const draftResolvedDefaultSelection = draftThread
     ? (draftDefaultModelSelection ??
       resolveProjectDefaultProviderModelSelection(draftProviders, settings, draftThread.projectId))
@@ -1111,7 +1128,9 @@ export default function ChatView(props: ChatViewProps) {
   const serverThreadModelSelection = serverThread
     ? resolveUnstartedThreadModelSelection(serverThread, serverThreadProviders, () =>
         resolveProjectDefaultProviderModelSelection(
-          serverThreadProviders.filter((provider) => provider.installed),
+          serverThreadProviders.filter(
+            (provider) => provider.installed && !manualAccountIds?.has(provider.instanceId),
+          ),
           settings,
           serverThread.projectId,
         ),
@@ -1203,6 +1222,7 @@ export default function ChatView(props: ChatViewProps) {
           routeThreadKey,
           threadErrorSessionDismissal.error,
           threadErrorSessionDismissal.source,
+          activeLatestRun?.runId ?? null,
         );
   const visibleThreadError = shouldShowThreadErrorBanner(
     routeThreadKey,
@@ -1424,10 +1444,13 @@ export default function ChatView(props: ChatViewProps) {
   const activeProjectScripts = activeProject ? resolveProjectScripts(settings, activeProject) : [];
   const { projectCloneBannerItem, projectCloneSendBlockReason } =
     useProjectCloneBanner(activeProjectRef);
+  const configuredProjectSelection = activeProjectSettings.settings.defaultModelSelection;
   const activeProjectDefaultModelSelection =
     !isServerThread && draftFallback
       ? draftFallback.selection
-      : activeProjectSettings.settings.defaultModelSelection;
+      : configuredProjectSelection && !manualAccountIds?.has(configuredProjectSelection.instanceId)
+        ? configuredProjectSelection
+        : null;
   const handleNewThreadInActiveProject = () => {
     startNewThreadForProject(
       activeProjectRef && readNewThreadProjectRef(activeProjectRef),
@@ -1653,6 +1676,7 @@ export default function ChatView(props: ChatViewProps) {
   const activeThreadModelInstanceId = activeThread?.modelSelection.instanceId;
   const { selectedProviderEntry, requestedDriverKind } = resolveComposerProviderSelection({
     entries: providerInstanceEntries,
+    manualAccountIds,
     candidateInstanceIds: [
       selectedProviderByThreadId,
       activeRuntime?.providerInstanceId,
@@ -1690,6 +1714,14 @@ export default function ChatView(props: ChatViewProps) {
         : null,
     setLocalServerErrorsByThreadKey,
     setLocalDraftErrorsByDraftId,
+  });
+  const onApiKeySaved = useStableCallback((instanceId: ProviderInstanceId) => {
+    const threadProviderInstanceId =
+      activeRuntime?.providerInstanceId ?? activeThread?.modelSelection.instanceId ?? null;
+    if (instanceId !== threadProviderInstanceId || !isApiKeyErrorMessage(threadError)) return;
+    setThreadError(activeThreadId, null);
+    dismissThreadErrorBannerForSession(threadErrorBannerKey);
+    setThreadErrorBannerDismissTick((tick) => tick + 1);
   });
   const {
     pendingApprovals,
@@ -1907,6 +1939,60 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const openFileAttachmentStable = useStableCallback(openFileAttachment);
+  const openOutputStable = useStableCallback(async (output: ThreadOutput) => {
+    if (!activeThreadRef) return;
+    if (output.kind === "file") {
+      const path = resolvePanelFilePath(
+        activeThreadRef,
+        projectPanelPath(output.path),
+        gitCwd ?? undefined,
+      );
+      useRightPanelStore.getState().openFile(activeThreadRef, path);
+      return;
+    }
+    if (output.kind === "attachment") {
+      openFileAttachment(output.attachment);
+      return;
+    }
+    const { attachmentId, name } = output;
+    const httpBaseUrl = readPreparedConnection(environmentId)?.httpBaseUrl;
+    const result = await createAttachmentAssetUrl({
+      environmentId,
+      input: { resource: { _tag: "attachment", attachmentId } },
+    });
+    const src =
+      result._tag === "Success" && httpBaseUrl !== undefined
+        ? resolveAssetUrl(httpBaseUrl, result.value.relativeUrl)
+        : null;
+    if (src === null) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not open ${{ name }}`,
+      });
+      return;
+    }
+    openExpandedImagePreview(routeThreadKey, {
+      images: [{ src, name }],
+      index: 0,
+    });
+  });
+  const openModelPickerStable = useStableCallback(() => {
+    if (!composerRef.current) return;
+    if (!composerRef.current.isModelPickerOpen()) closeOpenPopups();
+    composerRef.current.toggleModelPicker();
+  });
+  const detailsModel =
+    activeProviderStatus === null || activeUsageModel === null || multipleModelSelections !== null
+      ? null
+      : {
+          driver: activeProviderStatus.driver,
+          account: activeProviderStatus.displayName ?? activeProviderStatus.driver,
+          accentColor: activeProviderStatus.accentColor,
+          apiProviderId: activeProviderStatus.apiProvider?.id,
+          model:
+            activeProviderStatus.models?.find((model) => model.slug === activeUsageModel)?.name ??
+            activeUsageModel,
+        };
   const { timelineAttachmentUrlById } = useAttachmentPreviewHandoff({
     environmentId,
     threadId,
@@ -2369,7 +2455,6 @@ export default function ChatView(props: ChatViewProps) {
     (state) =>
       resolveChatCanvasModel({
         measurements: selectCanvasMeasurements(state, rightPanelOpen),
-        detailsCardMeasurement: state.detailsCardMeasurement,
         threadRef: detailsCardThread,
         preview: canvasPreview,
         detailsCardInlineOpen: threadPanelInlineOpen,
@@ -2571,7 +2656,11 @@ export default function ChatView(props: ChatViewProps) {
       }
     }
 
-    if (input.interactionMode !== serverThread.interactionMode) {
+    // The Plan session type keeps its own mode.
+    if (
+      input.interactionMode !== serverThread.interactionMode &&
+      serverThread.sessionType !== "plan"
+    ) {
       result = mapAtomCommandResult(
         await setThreadInteractionMode({
           environmentId,
@@ -2932,6 +3021,8 @@ export default function ChatView(props: ChatViewProps) {
     onDiffPanelOpen,
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
+  // A waiting run is checkpoint drain; Stop there reaches its background work.
+  const runIsLive = (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting";
   const {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
@@ -2967,8 +3058,7 @@ export default function ChatView(props: ChatViewProps) {
     serverConfig,
     runtimeMode,
     isWorking,
-    // A waiting run is checkpoint drain; Stop there reaches its background work.
-    runIsLive: (isWorking && activeRuntime?.status !== "waiting") || phase === "connecting",
+    runIsLive,
     pendingBackgroundTasks,
     turnItems: backgroundWorkTurnItems,
     activePendingApproval,
@@ -3129,7 +3219,6 @@ export default function ChatView(props: ChatViewProps) {
   const canRunThreadCommand =
     activePendingApproval === null && pendingUserInputs.length === 0 && !queuedRunEdit.isEditing;
   const freshSessionCommandAvailable = freshSessionAvailable && canRunThreadCommand;
-  const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
   const cancelHeldSendStable = useStableCallback(() => {
     cancelHeldComposerSend(composerDraftTargetKey);
@@ -4663,6 +4752,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onChangeActivePendingUserInputCustomAnswer={
                                   onChangeActivePendingUserInputCustomAnswer
                                 }
+                                manualAccountIds={manualAccountIds}
                                 onProviderModelSelect={onProviderModelSelectStable}
                                 onOpenProviderSetup={openProviderSetupStable}
                                 getModelDisabledReason={getModelDisabledReason}
@@ -4670,6 +4760,7 @@ export default function ChatView(props: ChatViewProps) {
                                 focusComposer={focusComposerStable}
                                 scheduleComposerFocus={scheduleComposerFocusStable}
                                 setThreadError={setThreadError}
+                                onApiKeySaved={onApiKeySaved}
                                 onExpandImage={onExpandDraftImage}
                                 onFileOpen={openFileAttachmentStable}
                                 editingQueuedAttachments={queuedRunEdit.editingAttachments}
@@ -4873,6 +4964,30 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  model={detailsModel}
+                  onOpenModelPicker={
+                    canOperateThread && !isProviderSubagent ? openModelPickerStable : undefined
+                  }
+                  permissions={
+                    canOperateThread && !isProviderSubagent
+                      ? {
+                          runtimeMode,
+                          supportedRuntimeModes: draftSupportedRuntimeModes(
+                            activeProviderStatus?.supportedRuntimeModes,
+                            multipleModelSelections,
+                            providerStatuses,
+                          ),
+                          instanceId: draftRuntimeModeLimitsInstance(
+                            activeProviderStatus?.instanceId,
+                            multipleModelSelections,
+                          ),
+                          onRuntimeModeChange: handleRuntimeModeChangeStable,
+                        }
+                      : null
+                  }
+                  onOpenOutput={openOutputStable}
+                  pendingBackgroundTasks={pendingBackgroundTasks}
+                  replyRuns={runIsLive}
                 />
 
                 <PullRequestThreadDialogHost

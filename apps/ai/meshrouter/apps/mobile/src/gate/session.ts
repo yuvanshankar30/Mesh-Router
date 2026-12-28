@@ -1,20 +1,23 @@
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import * as WebBrowser from "expo-web-browser";
 import * as Atom from "effect/reactivity/Atom";
 import { AppState } from "react-native";
 
 import { appAtomRegistry } from "../state/atom-registry";
+import { type ConnectProblem, connectWithCode } from "./connectCode";
+import { noticeSignedOut } from "./signedOut";
 
 /** The sign-in gate in front of every computer. The session is a cookie iOS keeps and sends. */
 export const GATE_ORIGIN: string = new URL(
   (Constants.expoConfig?.extra?.gateUrl as string | undefined) ?? "https://meshrouter.example.com",
 ).origin;
 
+/** False in a build nobody gave a web app, which only has the example address. */
+export const HAS_GATE_ADDRESS = !/(^|\.)example\.com$/.test(new URL(GATE_ORIGIN).hostname);
+
 const COMPUTERS_KEY = "meshrouter.computers";
-const CALLBACK_URL = "meshrouter://signin";
-// Well inside the gate's 8 idle hours.
+// Well inside the gate's idle limit: 14 days, or 8 hours for a sign-in from an older app.
 const ACTIVE_REPORT_MS = 5 * 60_000;
 
 export type GateSession =
@@ -43,29 +46,61 @@ export function writeKnownComputers(known: string): void {
   }
 }
 
+let computersListed: () => void;
+const listedComputers = new Promise<void>((resolve) => {
+  computersListed = resolve;
+});
+/** Called once the saved computers are on their way to the connection registry. */
+export const noteComputersListed = () => computersListed();
+
+/** A sign-out on this phone: the saved computers go, and their chats and drafts with them. */
+async function forgetComputers(): Promise<void> {
+  // The registry deletes the chats of the computers it was given. A phone removed while the app
+  // was closed hears it at launch, maybe before the saved computers were read.
+  await listedComputers;
+  await SecureStore.deleteItemAsync(COMPUTERS_KEY);
+  appAtomRegistry.update(gateSignOutsAtom, (count) => count + 1);
+  appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+}
+
 const isGateUrl = (url: string) => url === GATE_ORIGIN || url.startsWith(`${GATE_ORIGIN}/`);
 
-/** `fetch` that names its origin, as a browser does, and notices when the gate has signed us out. */
-export const gateFetch: typeof globalThis.fetch = async (input, init) => {
-  const request = typeof input === "object" && "url" in input ? input : undefined;
-  const url = request?.url ?? String(input);
-  if (!isGateUrl(url)) return fetch(input, init);
-  const headers = new Headers(init?.headers ?? request?.headers);
-  headers.set("origin", GATE_ORIGIN);
-  const response = await fetch(input, { ...init, headers });
-  if (response.status === 401) {
-    const body: unknown = await response
-      .clone()
-      .json()
-      .catch(() => null);
-    if ((body as { error?: unknown } | null)?.error === "signed_out") {
-      appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
-    }
-  }
-  return response;
-};
+/** For native uploads, which add no origin: the gate refuses a write that does not name it. */
+export const gateOriginHeader = (url: string): Record<string, string> =>
+  isGateUrl(url) ? { Origin: GATE_ORIGIN } : {};
 
-const gate = (path: string, body?: Record<string, string>) =>
+/** `send` that names its origin, as a browser does, and notices when the gate has signed us out. */
+export const gateFetchWith =
+  (send: typeof globalThis.fetch): typeof globalThis.fetch =>
+  async (input, init) => {
+    const request = typeof input === "object" && "url" in input ? input : undefined;
+    const url = request?.url ?? String(input);
+    if (!isGateUrl(url)) return send(input, init);
+    const headers = new Headers(init?.headers ?? request?.headers);
+    headers.set("origin", GATE_ORIGIN);
+    const response = await send(input, { ...init, headers });
+    if (response.status === 401) {
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      // The gate passes a computer's answers on unchanged, so only its own may delete anything.
+      // Parsed, because `/gate/../env/` is a computer's address too.
+      if (new URL(url).pathname.startsWith("/gate/")) {
+        await noticeSignedOut(body, {
+          forget: forgetComputers,
+          signOut: () => appAtomRegistry.set(gateSessionAtom, { state: "signed-out" }),
+        });
+      } else if ((body as { error?: unknown } | null)?.error === "signed_out") {
+        void checkGateSession();
+      }
+    }
+    return response;
+  };
+
+export const gateFetch = gateFetchWith((input, init) => fetch(input, init));
+
+export const gateRequest = (path: string, body?: Record<string, string>) =>
   gateFetch(`${GATE_ORIGIN}/gate/${path}`, {
     method: body ? "POST" : "GET",
     cache: "no-store",
@@ -77,7 +112,7 @@ const gate = (path: string, body?: Record<string, string>) =>
 /** Asks the gate who is signed in. Offline, a phone that has computers keeps showing them. */
 export async function checkGateSession(): Promise<void> {
   try {
-    const response = await gate("session");
+    const response = await gateRequest("session");
     if (!response.ok) return;
     const { email } = (await response.json()) as { email: string };
     const previous = appAtomRegistry.get(gateSessionAtom);
@@ -94,44 +129,42 @@ export async function checkGateSession(): Promise<void> {
 const base64Url = (base64: string) =>
   base64.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
-/**
- * Google sign-in on the gate's own page, in the system's sign-in sheet. The page returns a
- * one-time code that only works with the secret made here. False when the person closed the sheet.
- */
-export async function signInToGate(): Promise<boolean> {
-  const bytes = Crypto.getRandomBytes(32);
-  const verifier = base64Url(btoa(String.fromCharCode(...bytes)));
-  const challenge = base64Url(
-    await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
-      encoding: Crypto.CryptoEncoding.BASE64,
-    }),
-  );
-  const result = await WebBrowser.openAuthSessionAsync(
-    `${GATE_ORIGIN}/signin/app?challenge=${challenge}`,
-    CALLBACK_URL,
-  );
-  if (result.type !== "success") return false;
-  const code = new URL(result.url).searchParams.get("code");
-  if (!code) throw new Error("The sign-in page returned no code.");
-  const response = await gate("app/session", { code, verifier });
-  if (!response.ok) throw new Error(`Sign in failed with status ${response.status}.`);
-  await checkGateSession();
-  if (appAtomRegistry.get(gateSessionAtom).state !== "signed-in") {
-    throw new Error("The session could not be saved.");
-  }
-  return true;
-}
+/** Connects this phone with the code from the website. */
+export const connectToGate = (
+  text: string,
+  options: {
+    /** What the website calls this phone. */
+    readonly name: string;
+    readonly signal: AbortSignal;
+    readonly onNumber: (number: string) => void;
+  },
+): Promise<ConnectProblem | null> =>
+  connectWithCode(text, options, {
+    send: gateRequest,
+    newSecret: async () => {
+      const verifier = base64Url(btoa(String.fromCharCode(...Crypto.getRandomBytes(32))));
+      const challenge = base64Url(
+        await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
+          encoding: Crypto.CryptoEncoding.BASE64,
+        }),
+      );
+      return { verifier, challenge };
+    },
+    name: options.name,
+    signedIn: async () => {
+      await checkGateSession();
+      return appAtomRegistry.get(gateSessionAtom).state === "signed-in";
+    },
+  });
 
 /** `everywhere` ends every session on every device, for both allowed accounts. */
 export async function signOutOfGate(everywhere: boolean): Promise<void> {
-  const response = await gate(everywhere ? "signout-all" : "signout", {});
+  const response = await gateRequest(everywhere ? "signout-all" : "signout", {});
   // 401: the session had already ended.
   if (!response.ok && response.status !== 401) {
     throw new Error(`Sign out failed with status ${response.status}.`);
   }
-  await SecureStore.deleteItemAsync(COMPUTERS_KEY);
-  appAtomRegistry.update(gateSignOutsAtom, (count) => count + 1);
-  appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+  await forgetComputers();
 }
 
 let reportedAt = Number.NEGATIVE_INFINITY;
@@ -142,7 +175,7 @@ export function reportGateActivity(): void {
   if (now - reportedAt < ACTIVE_REPORT_MS) return;
   if (appAtomRegistry.get(gateSessionAtom).state !== "signed-in") return;
   reportedAt = now;
-  gate("active", {}).catch(() => {
+  gateRequest("active", {}).catch(() => {
     reportedAt = Number.NEGATIVE_INFINITY;
   });
 }

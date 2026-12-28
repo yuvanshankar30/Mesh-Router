@@ -34,11 +34,15 @@ import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { isGateApp } from "../../gate/isGateApp";
+import { gateFetchWith } from "../../gate/session";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
+import { hasMeshRouterDictation, meshrouterDictation } from "../../native/meshrouterDictation";
+import { lastDictationAtom } from "./dictationState";
+import { createDictationTranscriber } from "./dictationTranscriber";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
 import { gateTranscriber } from "./gateTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
@@ -129,6 +133,8 @@ const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscri
 export const voiceConnectionAtom = voiceConnections("voiceTranscription");
 export const cloudVoiceConnectionAtom = voiceConnections("cloudVoiceTranscription");
 
+const speechFetch = gateFetchWith(expoFetch as typeof globalThis.fetch);
+
 // React Native's XMLHttpRequest fetch follows redirects. Expo's native transport honors redirect: "error".
 export function runSpeech<A, E>(
   effect: Effect.Effect<A, E, HttpClient.HttpClient>,
@@ -145,7 +151,7 @@ export function runSpeech<A, E>(
                 code: "cancelled",
                 ...translatableMessage(msg("Your transcription choice changed.")),
               });
-            return expoFetch(url, { ...options, redirect: "error" });
+            return speechFetch(url, { ...options, redirect: "error" });
           }),
           Effect.provide(context),
         ),
@@ -275,12 +281,21 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
 
-// One object, so the session never sees its route change.
-const GATE_ROUTE = { transcriber: gateTranscriber };
+// One object, so the session never sees its route change: a saved key is looked for per recording.
+const GATE_ROUTE = {
+  transcriber: hasMeshRouterDictation
+    ? createDictationTranscriber({
+        dictation: meshrouterDictation,
+        withoutKey: gateTranscriber,
+        onOutcome: (outcome) => appAtomRegistry.set(lastDictationAtom, outcome),
+        newJobId: uuidv4,
+      })
+    : gateTranscriber,
+};
 
 // null selects on-device; a grant with no usable transcriber must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {
-  // In MeshRouter the gate is the only place audio goes: no grant, no chosen computer.
+  // In MeshRouter audio goes to Groq with the owner's key, else to the gate: no grant, no computer.
   if (isGateApp) return GATE_ROUTE;
   const grant = get(voiceGrantAtom);
   if (!grant) return null;

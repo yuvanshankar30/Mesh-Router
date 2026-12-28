@@ -244,7 +244,51 @@ describe("resolveChangesTotals", () => {
           },
         }),
       ),
-      { insertions: 7, deletions: 2, baseRef: null, breakdown: null },
+      { insertions: 7, deletions: 2, newFiles: 0, baseRef: null, breakdown: null },
     );
+  });
+
+  it("counts untracked working tree files when no lines are known", () => {
+    assert.deepEqual(
+      resolveChangesTotals(
+        status({
+          workingTree: {
+            files: [
+              { path: "notes.md", insertions: 0, deletions: 0, untracked: true },
+              { path: "scratch.txt", insertions: 0, deletions: 0, untracked: true },
+            ],
+            insertions: 0,
+            deletions: 0,
+          },
+        }),
+      ),
+      {
+        insertions: 0,
+        deletions: 0,
+        newFiles: 2,
+        baseRef: null,
+        breakdown: {
+          code: { additions: 0, deletions: 0 },
+          tests: { additions: 0, deletions: 0 },
+          mocks: { additions: 0, deletions: 0 },
+          generated: { additions: 0, deletions: 0 },
+          docs: { additions: 0, deletions: 0 },
+        },
+      },
+    );
+  });
+
+  it("prefers a working tree that only has untracked files over an empty branch total", () => {
+    const totals = resolveChangesTotals(
+      status({
+        branchChanges: { baseRef: "main", insertions: 0, deletions: 0 },
+        workingTree: {
+          files: [{ path: "notes.md", insertions: 0, deletions: 0, untracked: true }],
+          insertions: 0,
+          deletions: 0,
+        },
+      }),
+    );
+    assert.deepInclude(totals, { insertions: 0, deletions: 0, newFiles: 1 });
   });
 });

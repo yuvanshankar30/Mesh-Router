@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("react-native", () => ({
   View: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
+  useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1 }),
   Keyboard: { dismiss: () => {} },
   BackHandler: { addEventListener: () => ({ remove: () => {} }) },
 }));

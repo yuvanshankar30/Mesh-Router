@@ -1,3 +1,4 @@
+import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
 import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@t3tools/contracts/device";
 import type {
   ProviderInstanceConfig,
@@ -331,6 +332,30 @@ export function withoutRedirectedSecrets(
       ? { ...entry, [secret]: "" }
       : entry;
   };
+  // An API account's key lives in its environment: keeping the redacted marker keeps the key.
+  const rekeyed = (
+    instance: ProviderInstanceConfig,
+    previous: ProviderInstanceConfig | undefined,
+  ): ProviderInstanceConfig => {
+    const ref = instance.apiProvider;
+    const saved = previous?.apiProvider;
+    if (
+      !ref ||
+      !saved ||
+      !instance.environment ||
+      (ref.id === saved.id && destination(ref.baseUrl) === destination(saved.baseUrl))
+    ) {
+      return instance;
+    }
+    return {
+      ...instance,
+      environment: instance.environment.map((variable) =>
+        variable.name === API_ACCOUNT_KEY_VARIABLE && variable.valueRedacted === true
+          ? { name: variable.name, value: "", sensitive: true }
+          : variable,
+      ),
+    };
+  };
   const simlockHosts = new Map(current.simlockDeviceHosts.map((host) => [host.id, host]));
   return {
     ...next,
@@ -338,6 +363,7 @@ export function withoutRedirectedSecrets(
       Object.entries(next.providerInstances).map(([instanceId, instance]) => {
         const fields = providerSecretDestinations.get(instance.driver);
         const previous = current.providerInstances[instanceId as ProviderInstanceId];
+        if (instance.apiProvider) return [instanceId, rekeyed(instance, previous)];
         return [
           instanceId,
           fields !== undefined &&

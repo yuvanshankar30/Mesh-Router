@@ -7,7 +7,7 @@ type ShouldStartLoad = (request: { url: string; isTopFrame?: boolean }) => boole
 interface LoadHandlers {
   readonly onLoadStart: () => void;
   readonly onLoadProgress: (event: { nativeEvent: { progress: number; url: string } }) => void;
-  readonly onLoadEnd: () => void;
+  readonly onLoadEnd: (event: { nativeEvent: { loading: boolean } }) => void;
 }
 
 const webView = vi.hoisted(() => ({
@@ -94,7 +94,7 @@ it("reports a page that iOS cut while it loaded, but no page that finished", asy
     webView.load!.onLoadStart();
     progress(0.5);
     progress(1);
-    webView.load!.onLoadEnd();
+    webView.load!.onLoadEnd({ nativeEvent: { loading: false } });
   });
   // A frame that the finished page adds later.
   act(() => progress(1));
@@ -104,7 +104,7 @@ it("reports a page that iOS cut while it loaded, but no page that finished", asy
   act(() => {
     webView.load!.onLoadStart();
     // The page changes its own address while it loads.
-    webView.load!.onLoadEnd();
+    webView.load!.onLoadEnd({ nativeEvent: { loading: true } });
     progress(1);
   });
   act(() => vi.advanceTimersByTime(5_000));

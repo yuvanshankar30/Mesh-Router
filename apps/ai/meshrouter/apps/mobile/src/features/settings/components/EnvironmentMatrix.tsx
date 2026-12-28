@@ -13,7 +13,7 @@ import {
 import type { ProviderNote } from "@t3tools/client-runtime/providers-matrix";
 import { type Msg, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 
 import { EnvironmentMachineSymbol } from "../../../components/EnvironmentMachineSymbol";
 import { ProviderIcon } from "../../../components/ProviderIcon";
@@ -21,7 +21,8 @@ import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { RowPressable } from "../../../components/ui/RowPressable";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
-import { MOBILE_TYPOGRAPHY } from "../../../lib/typography";
+import { LARGE_TEXT_SCALE, MOBILE_TYPOGRAPHY } from "../../../lib/typography";
+import { useTextScale } from "../appearance/useScaledTextRole";
 import { cn } from "../../../lib/cn";
 import { ProviderStatusDot } from "./ProviderStatusDot";
 import { SettingsSection } from "./SettingsSection";
@@ -62,11 +63,11 @@ export function EnvironmentMatrix<Row extends MatrixRow>(props: {
 }) {
   const m = useMessages();
   const { rows, environments } = props;
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useTextScale();
   const { fontSize } = useControlTheme();
   const [width, setWidth] = useState(0);
   const column =
-    rows.length === 0
+    rows.length === 0 || fontScale >= LARGE_TEXT_SCALE
       ? null
       : matrixColumnWidth(
           width,
@@ -329,8 +330,18 @@ export function MatrixListRow(props: {
   readonly onPress?: (() => void) | undefined;
 }) {
   const { onPress, note, value, action, aside } = props;
-  const lines = props.oneLine ? 1 : undefined;
+  const stacked = useTextScale() >= LARGE_TEXT_SCALE;
+  const lines = props.oneLine && !stacked ? 1 : undefined;
   const ellipsizeMode = props.cutMiddle ? "middle" : "tail";
+  const actionLabel =
+    action === undefined ? null : (
+      <Text
+        textRole="body"
+        className={props.actionTone === "danger" ? "text-danger-foreground" : "text-primary-text"}
+      >
+        {action}
+      </Text>
+    );
   const interactive = onPress !== undefined && !props.disabled;
   const content = (
     <View
@@ -342,7 +353,7 @@ export function MatrixListRow(props: {
     >
       <LeadingIcon>{props.leading}</LeadingIcon>
       <View className="min-w-0 flex-1 gap-0.5">
-        <View className="flex-row items-center gap-2">
+        <View className={stacked ? "items-start" : "flex-row items-center gap-2"}>
           <Text
             textRole="body"
             numberOfLines={lines}
@@ -359,8 +370,17 @@ export function MatrixListRow(props: {
             {props.title}
           </Text>
           {aside ? (
-            <View className="max-w-[45%] shrink-0 flex-row items-center gap-1">
-              <Text textRole="footnote" numberOfLines={1} className="shrink text-foreground-muted">
+            <View
+              className={cn(
+                "flex-row items-center gap-1",
+                stacked ? "max-w-full shrink" : "max-w-[45%] shrink-0",
+              )}
+            >
+              <Text
+                textRole="footnote"
+                numberOfLines={stacked ? undefined : 1}
+                className="shrink text-foreground-muted"
+              >
                 {aside.text}
               </Text>
               {aside.notice === null ? null : (
@@ -391,8 +411,14 @@ export function MatrixListRow(props: {
             </Text>
           </View>
         ) : null}
+        {stacked && value !== undefined ? (
+          <Text textRole="footnote" className="text-foreground-muted">
+            {value}
+          </Text>
+        ) : null}
+        {stacked ? actionLabel : null}
       </View>
-      {value === undefined ? null : (
+      {stacked || value === undefined ? null : (
         <Text
           textRole="footnote"
           numberOfLines={1}
@@ -401,14 +427,7 @@ export function MatrixListRow(props: {
           {value}
         </Text>
       )}
-      {action === undefined ? null : (
-        <Text
-          textRole="body"
-          className={props.actionTone === "danger" ? "text-danger-foreground" : "text-primary-text"}
-        >
-          {action}
-        </Text>
-      )}
+      {stacked ? null : actionLabel}
       {props.trailing}
       {props.chevron ? (
         <SymbolView

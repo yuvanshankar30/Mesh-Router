@@ -177,7 +177,10 @@ import {
   codexDecodedAudioBytes,
   isCodexAudio,
 } from "../../provider/CodexAudio.ts";
-import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
+import {
+  buildCodexAdditionalContext,
+  CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
+} from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
   persistableCodexMcpTool,
@@ -234,6 +237,7 @@ import {
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { buildWorkspaceInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import { sessionTypeSections } from "@t3tools/provider-core/server/sessionTypes";
 
 import {
   CODEX_DRIVER_KIND,
@@ -1080,12 +1084,21 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
       workspaceInstructions === ""
         ? undefined
         : { t3_code_workspace: { kind: "application" as const, value: workspaceInstructions } };
+    const sessionTypeContext = Object.fromEntries(
+      sessionTypeSections(input.runtimePolicy, CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES).map(
+        (value, index) => [
+          index === 0 ? "t3_code_session_type" : `t3_code_session_type_${index + 1}`,
+          { kind: "application" as const, value },
+        ],
+      ),
+    );
     const additionalContext =
       t3Context === undefined &&
       workspaceContext === undefined &&
+      Object.keys(sessionTypeContext).length === 0 &&
       Object.keys(appContext).length === 0
         ? undefined
-        : { ...t3Context, ...workspaceContext, ...appContext };
+        : { ...t3Context, ...workspaceContext, ...sessionTypeContext, ...appContext };
     return yield* decodeCodexTurnStartParams({
       threadId: input.nativeThreadId,
       input: input.codexInput,

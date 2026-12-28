@@ -35,7 +35,7 @@ const MAX_BRANCH_MATCHES = 20;
 const LABEL = "TanStack Source";
 const LOGIN = `src auth login --web --hostname ${HOST}`;
 
-const INSTALL_HINT = `Install the TanStack Source CLI with \`curl -fsSL https://${HOST}/install | sh\`, then run \`${LOGIN}\`, save a token in Settings, or set SRC_TOKEN on the server.`;
+const INSTALL_HINT = `Install the TanStack Source CLI with \`curl -fsSL https://${HOST}/install | sh\`, then run \`${LOGIN}\`, save a token in the MeshRouter phone app under Settings, or set SRC_TOKEN on the server.`;
 
 /** The account a request would use: SRC_TOKEN, else the one picked in Settings, else the active one. */
 export function effectiveAccount(
@@ -146,7 +146,7 @@ export const makeDiscovery = Effect.gen(function* () {
         auth: providerAuth({
           status: "unauthenticated",
           host: HOST,
-          detail: `${HOST} is turned off in Settings → Source control & issues.`,
+          detail: `${HOST} is turned off in settings.json on this server.`,
         }),
       });
 
@@ -183,7 +183,7 @@ export const makeDiscovery = Effect.gen(function* () {
                 status: "unauthenticated",
                 host: HOST,
                 detail: savedToken
-                  ? "TanStack Source refused the token saved in Settings. Replace or remove it in Settings → Source control & issues."
+                  ? "TanStack Source refused the token saved in Settings. Replace or remove it in the MeshRouter phone app under Settings → Source control & issues."
                   : "TanStack Source refused the token in SRC_TOKEN. Replace it, or unset it to use `src auth login`.",
               })
             : providerAuth({

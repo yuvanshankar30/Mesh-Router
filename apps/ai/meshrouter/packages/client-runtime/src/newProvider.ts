@@ -1,6 +1,8 @@
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
+import type { ApiHarness } from "@t3tools/contracts/apiProvider";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import { MESHROUTER_USER_DOCS_URL } from "@t3tools/contracts/meshrouterLinks";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -28,6 +30,7 @@ import {
   toggleFormEnvironment,
 } from "./environmentForm.ts";
 import { type EnvironmentWriteOutcome, writeToEnvironments } from "./environmentMatrix.ts";
+import { apiProgramName } from "./apiAccounts.ts";
 import type { ArgumentRow } from "./argumentRows.ts";
 import { providerClients } from "./providerClients.ts";
 import {
@@ -574,6 +577,17 @@ function missingProviderProgramsNote(
     : null;
 }
 
+/** Says that a computer lacks the program a new API account would run on, or null. */
+export function missingApiProgramNote(
+  environment: Pick<ProvidersEnvironment, "providers" | "config" | "label">,
+  harness: ApiHarness,
+): string | Msg | null {
+  const found = providerProgramFound(environment, ProviderDriverKind.make(harness));
+  return found === "missing" || found === "installable"
+    ? msg`${{ provider: apiProgramName(harness) }} isn't installed on ${{ environments: environment.label }}. You can add it now, and it works there once it is.`
+    : null;
+}
+
 /**
  * Describes a draft as if it were added, for the forms of an instance's own page. A field pinned on
  * any of the environments is locked: they all get the same instance.
@@ -613,8 +627,7 @@ function describeNewProvider(
       };
 }
 
-export const MULTIPLE_ACCOUNTS_FAQ_URL =
-  "https://github.com/pingdotgg/t3code/blob/main/docs/user/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider";
+export const MULTIPLE_ACCOUNTS_FAQ_URL = `${MESHROUTER_USER_DOCS_URL}/faq.md#can-i-add-a-bunch-of-accounts-for-one-provider`;
 
 /** Whether an environment already has a signed-in account of a provider that discourages several. */
 export const hasSignedInAccount = (
@@ -624,7 +637,11 @@ export const hasSignedInAccount = (
   (driver === "codex" || driver === "claudeAgent") &&
   environments.some(({ providers }) =>
     providers.some(
-      (provider) => provider.driver === driver && provider.auth.status === "authenticated",
+      (provider) =>
+        provider.driver === driver &&
+        // An API key is not a sign-in to the program's own service.
+        provider.apiProvider === undefined &&
+        provider.auth.status === "authenticated",
     ),
   );
 

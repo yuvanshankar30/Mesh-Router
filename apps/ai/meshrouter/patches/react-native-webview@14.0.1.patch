@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
-index 80c68034b193a47bedb56ca527352de9548e8ac6..1fac4b40c9f376a4f6d6b7fa60e4d247e8ef8550 100644
+index 80c68034b193a47bedb56ca527352de9548e8ac6..b52cde1ec982529b8bbfd5f00642b0e486337b77 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
 +++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
 @@ -9,6 +9,7 @@ import android.view.Menu;
@@ -69,3 +69,24 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..1fac4b40c9f376a4f6d6b7fa60e4d247
      @Override
      protected void onSizeChanged(int w, int h, int ow, int oh) {
          super.onSizeChanged(w, h, ow, oh);
+diff --git a/apple/RNCWebViewImpl.m b/apple/RNCWebViewImpl.m
+index 38904266dc37b006274104f4680778ffbfece369..d4faa807896b828bf6b093fc277ed20e7d8a72ff 100644
+--- a/apple/RNCWebViewImpl.m
++++ b/apple/RNCWebViewImpl.m
+@@ -856,7 +856,15 @@ - (void)visitSource
+     if (!baseURL) {
+       baseURL = [NSURL URLWithString:@"about:blank"];
+     }
+-    [_webView loadHTMLString:html baseURL:baseURL];
++    if (!_sharedCookiesEnabled) {
++      [_webView loadHTMLString:html baseURL:baseURL];
++      return;
++    }
++    // The page's own requests and sockets to baseURL need the app's cookies, as a uri source's do.
++    __weak WKWebView *htmlWebView = _webView;
++    [self syncCookiesToWebView:^{
++      [htmlWebView loadHTMLString:html baseURL:baseURL];
++    }];
+     return;
+   }
+   // Add cookie for subsequent resource requests sent by page itself, if cookie was set in headers on WebView

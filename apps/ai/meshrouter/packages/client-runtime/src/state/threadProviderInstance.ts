@@ -15,6 +15,8 @@ export interface ThreadRowProviderInstance {
   readonly driverKind: ProviderDriverKind;
   readonly displayName: string;
   readonly accentColor?: string | undefined;
+  /** Set for an API account: draw its provider's logo. */
+  readonly apiProviderId?: string | undefined;
   readonly showBadge: boolean;
 }
 
@@ -31,6 +33,7 @@ export function resolveThreadProviderInstance(
     driverKind: snapshot.driver,
     displayName: resolveProviderInstanceDisplayName(snapshot),
     accentColor: normalizeProviderAccentColor(snapshot.accentColor),
+    ...(snapshot.apiProvider ? { apiProviderId: snapshot.apiProvider.id } : {}),
   };
   return {
     ...entry,
@@ -40,6 +43,7 @@ export function resolveThreadProviderInstance(
         driverKind: provider.driver,
         enabled: provider.enabled,
         acpRegistryAgentId: provider.acpRegistryAgentId,
+        apiProviderId: provider.apiProvider?.id,
       })),
     ),
   };

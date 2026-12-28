@@ -5,6 +5,9 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { canReloadNow } from "~/lib/reloadSafety";
+import { AppAtomRegistryProvider } from "~/rpc/atomRegistry";
+
 import { act, render } from "../../../test/render";
 const detail = vi.hoisted(() => ({
   tracker: "github",
@@ -207,11 +210,13 @@ describe("IssueDetailPanel", () => {
     state.comment.mockClear();
     state.comment.mockResolvedValueOnce(AsyncResult.failure(Cause.fail("Try again")));
     const panel = (key: string) => (
-      <IssueDetailPanel
-        key={key}
-        environmentId={EnvironmentId.make("draft-env")}
-        reference={{ ...reference, tracker: "jira" as never, scope: "SUP", key }}
-      />
+      <AppAtomRegistryProvider>
+        <IssueDetailPanel
+          key={key}
+          environmentId={EnvironmentId.make("draft-env")}
+          reference={{ ...reference, tracker: "jira" as never, scope: "SUP", key }}
+        />
+      </AppAtomRegistryProvider>
     );
     const body = "The billing portal is available again.";
     await using screen = await render(panel("SUP-12"));
@@ -229,6 +234,9 @@ describe("IssueDetailPanel", () => {
     await screen.rerender(panel("SUP-13"));
     await expect.element(field).toHaveValue("");
     await expect.element(internal).toBeInTheDocument();
+    // The draft is in memory only, so the page may not reload by itself while it is out of sight.
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    expect(canReloadNow()).toBe(false);
 
     await screen.rerender(panel("SUP-12"));
     await expect.element(field).toHaveValue(body);
@@ -244,6 +252,7 @@ describe("IssueDetailPanel", () => {
     expect(state.comment).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ body, audience: "public" }) }),
     );
+    expect(canReloadNow()).toBe(true);
   });
 
   it("lays a right-to-left issue title out right to left", async () => {

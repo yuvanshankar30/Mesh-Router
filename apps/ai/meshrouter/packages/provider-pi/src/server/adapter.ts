@@ -80,6 +80,7 @@ import {
   makeProviderRetryTurnItem,
 } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { sessionTypeSections } from "@t3tools/provider-core/server/sessionTypes";
 import {
   findReportedPiModel,
   makePiRpcConnection,
@@ -105,6 +106,7 @@ import {
   PI_T3_COMPACTION_POINT_STATUS,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
+  PI_T3_SESSION_TYPE_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
 
@@ -129,7 +131,7 @@ const MAX_EXTENSION_STATUSES = 32;
 const MAX_EXTENSION_STATUS_KEY_LENGTH = 256;
 const MAX_EXTENSION_STATUS_TEXT_LENGTH = 4096;
 const PI_UNSOLICITED_ACTIVITY_ERROR =
-  "Pi started agent work outside an active T3 turn. The session was stopped to prevent invisible tool execution.";
+  "Pi started agent work outside an active MeshRouter turn. The session was stopped to prevent invisible tool execution.";
 const SETTLE_PROBE_MAX_ATTEMPTS = 3;
 import { PiProviderCapabilities } from "./capabilities.ts";
 /** pi-subagents batches an idle parent's completion wake for up to 1 s by default. */
@@ -4184,6 +4186,26 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         }
       });
 
+      // Pi's system prompt is built per turn, so going back to Normal only needs the text gone.
+      const syncSessionType = Effect.fnUntraced(function* (
+        runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+      ) {
+        if (runtimePolicy.sessionType === undefined) return;
+        const text =
+          runtimePolicy.sessionType.instructions.trim() === ""
+            ? ""
+            : sessionTypeSections(runtimePolicy).join("\n\n");
+        const result = yield* request({
+          type: "prompt",
+          message:
+            `/${PI_T3_SESSION_TYPE_COMMAND} ${Buffer.from(text, "utf8").toString("base64")}`.trimEnd(),
+        });
+        const disposition = recordString(result, "disposition");
+        if (disposition !== undefined && disposition !== "handled") {
+          return yield* protocolError("MeshRouter's Pi extension did not apply the session type");
+        }
+      });
+
       // Before every turn; cleanup runs on wakes too. Best effort: without it Pi compacts as before.
       const syncBackgroundCompaction = Effect.fnUntraced(function* (continuation: boolean) {
         if (yield* backgroundCompactionEnabled) {
@@ -4351,7 +4373,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const continuation =
               turnInput.message.createdBy === "agent" &&
               turnInput.message.creationSource === "provider";
-            if (!continuation) yield* applySelection(turnInput.modelSelection);
+            if (!continuation) {
+              yield* applySelection(turnInput.modelSelection);
+              yield* syncSessionType(turnInput.runtimePolicy);
+            }
             yield* syncBackgroundCompaction(continuation);
             if (turnInput.appThread.title !== appliedSessionName) {
               yield* request({

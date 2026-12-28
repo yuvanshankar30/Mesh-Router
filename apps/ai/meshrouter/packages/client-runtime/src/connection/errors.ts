@@ -34,6 +34,20 @@ export function credentialMissingError(connectionId: string): ConnectionBlockedE
   });
 }
 
+/** The host refuses the gate's credential, not this device's, so nothing here can fix it. */
+export function gateTokenRefusedError(host: string): ConnectionBlockedError {
+  return new ConnectionBlockedError({
+    reason: "configuration",
+    ...translatableDetail(gateTokenRefusedText(host)),
+    hop: "server",
+    via: "direct",
+    failureCause: "gate_token_refused",
+  });
+}
+
+export const gateTokenRefusedText = (host: string) =>
+  msg`Wrong or expired gate key for ${{ host }}. Issue a new one on that computer (see Secrets in the gate's README).`;
+
 /** The host itself answered and refused this device's credential, which pairing again fixes. */
 export function isHostCredentialRefusal(error: ConnectionAttemptError): boolean {
   return (

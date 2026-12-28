@@ -1,11 +1,13 @@
 import "~/index.css";
 
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { createPageMarks } from "@t3tools/client-runtime/preview/page-marks";
 import type {
   PreviewStreamControl,
   PreviewStreamEvents,
   PreviewStreamInput,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -51,7 +53,10 @@ function setup() {
   }));
 }
 
-async function renderSurface(controller: PreviewStreamControl["controller"]) {
+async function renderSurface(
+  controller: PreviewStreamControl["controller"],
+  annotate: ComponentProps<typeof ServerBrowserSurface>["annotate"] = null,
+) {
   const container = document.createElement("div");
   container.style.cssText = "width: 400px; height: 300px; display: flex;";
   await using stack = new AsyncDisposableStack();
@@ -63,6 +68,7 @@ async function renderSurface(controller: PreviewStreamControl["controller"]) {
         tabId="tab-copy"
         visible
         followSize={false}
+        annotate={annotate}
         className="flex-1"
       />,
       { container },
@@ -541,4 +547,61 @@ describe("ServerBrowserSurface frame cap", () => {
     expect(second.maxWidth).toBeGreaterThan(first.maxWidth);
     expect(second.maxHeight).toBeGreaterThan(first.maxHeight);
   });
+});
+
+it("scrolls the picked element's card under the wheel, and the page everywhere else", async () => {
+  setup();
+  const pageMarks = createPageMarks();
+  const { screen, canvas } = await renderSurface("you", {
+    pageMarks,
+    pageUrl: "http://127.0.0.1:4000/",
+    pageTitle: null,
+    onAttach: () => undefined,
+    onClose: () => undefined,
+  });
+  await using _screen = screen;
+  const handlers = mocks.createClient.mock.calls.at(-1)![1];
+  await act(() => {
+    handlers.onViewport({ width: 400, height: 300 });
+    mocks.painted?.();
+    pageMarks.add({
+      id: "a",
+      element: {
+        tag: "p",
+        id: "",
+        classes: "",
+        url: "",
+        title: "",
+        selector: "p",
+        text: "Long ".repeat(40),
+        html: "",
+        hidden: 0,
+        role: "paragraph",
+        name: "",
+        component: "Row",
+        file: "/src/Row.tsx",
+        line: 1,
+        styles: { "font-family": "Long, ".repeat(60) },
+        box: { x: 10, y: 10, width: 50, height: 20 },
+      },
+    });
+  });
+  await screen.getByRole("button", { name: "Show element 1" }).click();
+  const card = screen.getByRole("dialog", { name: "Picked element" }).element();
+  const details = card.querySelector("dl")!;
+  expect(details.scrollHeight).toBeGreaterThan(details.clientHeight);
+  const wheel = (target: Element) => {
+    const { left, top } = canvas.getBoundingClientRect();
+    const event = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 40,
+      clientX: left + 90,
+      clientY: top + 60,
+    });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(wheel(details)).toBe(false);
+  expect(wheel(card.parentElement!.querySelector("svg")!)).toBe(true);
 });

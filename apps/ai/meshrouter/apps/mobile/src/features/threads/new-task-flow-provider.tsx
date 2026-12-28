@@ -1,6 +1,7 @@
 import { ActiveNewTaskContext, ActiveNewTaskEnvironmentContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { sessionTypeFromChoice } from "@t3tools/client-runtime/session-types";
 import { mSource, msg, useMessages } from "gt-react-native";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { normalizeSelectionOptions, trimMessageText } from "@t3tools/shared/model";
@@ -233,6 +234,9 @@ type NewTaskFlowContextValue = {
   readonly setSubmitting: (value: boolean) => void;
   readonly loadBranches: () => void;
   readonly setRuntimeMode: (value: RuntimeMode) => void;
+  /** What the new thread will work as. Null is Normal. */
+  readonly sessionType: string | null;
+  readonly setSessionType: (choice: string) => void;
   readonly setSelectedModelOptions: (
     value: ReadonlyArray<ProviderOptionSelection> | undefined,
   ) => void;
@@ -810,6 +814,14 @@ export function NewTaskFlowProvider(
     }
   };
 
+  const setSessionType = (choice: string) => {
+    if (selectedProjectDraftKey) {
+      updateComposerDraftSettings(selectedProjectDraftKey, {
+        sessionType: sessionTypeFromChoice(choice) ?? undefined,
+      });
+    }
+  };
+
   const worktreeCreation = (chosen: ReadonlyArray<string> | undefined) => {
     const repositories = resolveWorktreeRepositorySelection({
       choices: worktreeRepositoryChoices,
@@ -888,6 +900,7 @@ export function NewTaskFlowProvider(
           : {}),
         ...(mode === "worktree" ? worktreeCreation(workspaceSelection.repositories) : {}),
         ...(draft.group ? { group: draft.group } : {}),
+        ...(draft.sessionType ? { sessionType: draft.sessionType } : {}),
       },
       sourceDraftKey: selectedProjectDraftKey,
       createdAt: metadata.createdAt,
@@ -1010,6 +1023,8 @@ export function NewTaskFlowProvider(
     availableBranches,
     currentCheckoutBranchName,
     runtimeMode,
+    sessionType: selectedProjectDraft.sessionType ?? null,
+    setSessionType,
     expandedProvider,
     environments,
     selectedProject,

@@ -178,8 +178,7 @@ const make = Effect.gen(function* () {
     if (checkoutParent === null) {
       return yield* new PullRequestOperationError({
         operation: "generateReviewGuide",
-        detail:
-          "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.",
+        detail: `The worktree location must be an absolute folder on this machine, not a drive root. Change "worktreesDirectory" in ${ServerConfig.SETTINGS_FILE}.`,
       });
     }
     // Identity names can be stale; the identity keeps a remote's URL before or after insteadOf.
@@ -344,7 +343,7 @@ const make = Effect.gen(function* () {
         (cause) =>
           new PullRequestOperationError({
             operation: "generateReviewGuide",
-            detail: `Could not use the worktree location ${checkoutParent}. Check that its drive is available and writable, or change it in Settings → Worktrees.`,
+            detail: `Could not use the worktree location ${checkoutParent}. Check that its drive is available and writable, or change "worktreesDirectory" in ${ServerConfig.SETTINGS_FILE}.`,
             cause,
           }),
       ),
@@ -539,7 +538,7 @@ const make = Effect.gen(function* () {
     if (!settings.reviewGuidesEnabled) {
       return yield* new PullRequestOperationError({
         operation: "generateReviewGuide",
-        detail: "Review guides are off. Turn them on in Settings → Source control & issues.",
+        detail: `Review guides are off. Set "reviewGuidesEnabled": true in ${ServerConfig.SETTINGS_FILE}.`,
       });
     }
     const { key, workspaceRoot, identity } = yield* keyFor(input);

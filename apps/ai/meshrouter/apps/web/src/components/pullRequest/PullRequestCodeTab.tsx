@@ -102,6 +102,7 @@ import {
   type RenderablePatch,
 } from "~/lib/diffRendering";
 import { APP_BASE_NAME } from "~/branding";
+import { blockReloadWhile } from "~/lib/reloadSafety";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { cn } from "~/lib/utils";
 import { createPullRequestDiffFileContentsLoader } from "~/lib/diffFileContents";
@@ -557,6 +558,11 @@ function PullRequestCodeTab({
     range: SelectedLineRange;
   } | null>(null);
   const [draft, setDraft] = useState<DraftAnchor | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a reload would lose the draft, and its field leaves the page when scrolled away
+  useEffect(
+    () => blockReloadWhile(() => draft !== null && !!draftCommentTexts.get(draft)?.trim()),
+    [draft],
+  );
   const [threadPending, setThreadPending] = useState(false);
   const [orphansOpen, setOrphansOpen] = useState(false);
   // Scope slices before reset to prevent using a previous pull request's data or cursor.

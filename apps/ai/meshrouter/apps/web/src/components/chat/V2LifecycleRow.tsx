@@ -70,6 +70,7 @@ import {
   brandProviderInstanceEntries,
   deriveProviderInstanceEntries,
   hasInstanceBadge,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
@@ -268,6 +269,7 @@ function SubagentAvatar({
   driver,
   displayName,
   iconUrl,
+  apiProviderId,
   accentColor,
   showBadge,
   anyInstanceBadge,
@@ -277,6 +279,7 @@ function SubagentAvatar({
   driver?: ProviderDriverKind | undefined;
   displayName?: string | undefined;
   iconUrl?: string | undefined;
+  apiProviderId?: string | undefined;
   accentColor?: string | undefined;
   showBadge: boolean;
   anyInstanceBadge: boolean;
@@ -301,6 +304,7 @@ function SubagentAvatar({
           displayName={displayName ?? driver}
           accentColor={accentColor}
           acpRegistryIconUrl={iconUrl}
+          apiProviderId={apiProviderId}
           showBadge={showBadge}
           badgePlacement={plain ? "inline" : "corner"}
           size="compact"
@@ -374,12 +378,18 @@ export function EnvironmentSubagentAvatar({
     (providers) =>
       providers.find((provider) => provider.instanceId === providerInstanceId)?.iconUrl,
   );
+  const apiProviderId = useAtomValue(
+    providersAtom,
+    (providers) =>
+      providers.find((provider) => provider.instanceId === providerInstanceId)?.apiProvider?.id,
+  );
   return (
     <SubagentAvatar
       {...props}
       driver={providerDriver ?? (remote === undefined ? driver : undefined)}
       displayName={displayName}
       iconUrl={iconUrl}
+      apiProviderId={apiProviderId}
       accentColor={accentColor}
       showBadge={showBadge}
       anyInstanceBadge={anyInstanceBadge}
@@ -579,7 +589,10 @@ function SubagentTimelineLink(props: {
       threadId={threadId}
       remote={remote}
       elapsed={agent ? <AgentElapsed agent={projectedSubagentsToRuntime([agent])[0]!} /> : null}
+      agentType={agent?.agentType}
       model={agent?.executedModel ?? agent?.model ?? null}
+      tokens={agent?.workflow?.totalTokens ?? agent?.totalTokens}
+      toolCalls={agent?.workflow?.toolCalls ?? agent?.toolCalls}
       modelSelection={agent?.modelSelection}
       status={liveStatus}
       result={agent?.result ?? props.result}
@@ -745,7 +758,10 @@ function SubagentTimelineLink(props: {
 
 function SubagentTimelineTooltip(
   props: Parameters<typeof SubagentTimelineLink>[0] & {
+    agentType: string | undefined;
     model: string | null;
+    tokens: number | undefined;
+    toolCalls: number | undefined;
     modelSelection: OrchestrationV2Subagent["modelSelection"];
     elapsed: ReactNode;
   },
@@ -775,7 +791,10 @@ function SubagentTimelineTooltip(
   return (
     <SubagentTooltipContent
       title={formatSubagentDisplayTitle(child?.title ?? props.title)}
+      agentType={props.agentType}
       model={props.model}
+      tokens={props.tokens}
+      toolCalls={props.toolCalls}
       providerInstanceId={providerInstanceId}
       origin={props.origin}
       modelSelection={modelSelection}
@@ -899,20 +918,29 @@ function HandoffEndpoint(props: {
 }) {
   const entry = props.entries.find((candidate) => candidate.instanceId === props.instanceId);
   const showBadge = entry !== undefined && shouldShowInstanceBadge(entry, props.entries);
+  const badgeText =
+    showBadge && entry !== undefined
+      ? resolveProviderInstanceInitials(entry, props.entries)
+      : undefined;
   const model = props.model?.trim();
   const providerModel =
     model === undefined || model.length === 0
       ? undefined
       : entry?.models.find((candidate) => candidate.slug === model);
-  const label =
+  const modelLabel =
     providerModel !== undefined
       ? getTriggerDisplayModelName(providerModel, entry?.driverKind)
       : model !== undefined && model.length > 0
         ? model
         : (entry?.displayName ?? props.instanceId);
-  const labelColor = providerTextColor(
-    entry?.driverKind ?? ProviderDriverKind.make(props.instanceId),
-  );
+  const accountName =
+    entry !== undefined && (entry.apiProviderId !== undefined || showBadge)
+      ? entry.displayName
+      : undefined;
+  const labelColor =
+    entry?.apiProviderId === undefined
+      ? providerTextColor(entry?.driverKind ?? ProviderDriverKind.make(props.instanceId))
+      : {};
   return (
     <SharedTooltipTrigger
       render={
@@ -926,7 +954,9 @@ function HandoffEndpoint(props: {
             accentColor={entry?.accentColor}
             acpRegistryAgentId={entry?.acpRegistryAgentId}
             acpRegistryIconUrl={entry?.acpRegistryIconUrl}
+            apiProviderId={entry?.apiProviderId}
             showBadge={showBadge}
+            badgeText={badgeText}
             size="compact"
             indicatorBackground="var(--background)"
           />
@@ -934,13 +964,19 @@ function HandoffEndpoint(props: {
             className={cn("min-w-0 wrap-anywhere font-medium", labelColor.className)}
             style={labelColor.style}
           >
-            {label}
+            {modelLabel}
+            {accountName && modelLabel !== accountName ? (
+              <>
+                {" · "}
+                <bdi>{accountName}</bdi>
+              </>
+            ) : null}
           </span>
         </span>
       }
       label={
         <>
-          {entry?.displayName ?? props.instanceId} · {label}
+          <bdi>{entry?.displayName ?? props.instanceId}</bdi> · {modelLabel}
         </>
       }
     />

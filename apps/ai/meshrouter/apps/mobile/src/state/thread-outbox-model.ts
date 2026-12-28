@@ -61,6 +61,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   repositories: Schema.optional(Schema.Array(Schema.String)),
   startsFromRepositoryDefaults: Schema.optional(Schema.Boolean),
   group: Schema.optional(ThreadGroup),
+  sessionType: Schema.optional(Schema.String),
 });
 
 export const QueuedThreadMessageSchema = Schema.Struct({
@@ -102,6 +103,8 @@ export interface QueuedThreadCreation {
   readonly startsFromRepositoryDefaults?: boolean;
   /** The group the new thread joins, as the draft stored it. */
   readonly group?: ThreadGroup;
+  /** What the new thread works as. Absent is Normal. */
+  readonly sessionType?: string;
 }
 
 export interface QueuedThreadMessage {

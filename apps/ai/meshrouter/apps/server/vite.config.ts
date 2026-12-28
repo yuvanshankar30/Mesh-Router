@@ -31,6 +31,17 @@ const serverAssets = Object.fromEntries(
     ]),
 );
 
+const sessionTypesDir = NodePath.join(
+  import.meta.dirname,
+  "../../packages/provider-core/src/server/sessionTypes",
+);
+const sessionTypeDocuments = Object.fromEntries(
+  NodeFS.globSync("*.md", { cwd: sessionTypesDir }).map((file) => [
+    NodePath.basename(file, ".md"),
+    NodeFS.readFileSync(NodePath.join(sessionTypesDir, file), "utf8"),
+  ]),
+);
+
 const repoEnv = loadRepoEnv();
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
@@ -201,6 +212,7 @@ export default mergeConfig(
             "utf8",
           ),
         ),
+        __T3CODE_SESSION_TYPES__: JSON.stringify(sessionTypeDocuments),
         __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
         __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
         __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),

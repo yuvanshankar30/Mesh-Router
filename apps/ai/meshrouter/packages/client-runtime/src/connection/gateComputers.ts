@@ -5,18 +5,22 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 
+import { fetchRemoteSessionState } from "../authorization/remote.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/index.ts";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
 } from "./catalog.ts";
+import { gateTokenRefusedError, mapRemoteEnvironmentError } from "./errors.ts";
 import { BearerConnectionTarget, GATE_CONNECTION_ID_PREFIX } from "./model.ts";
 
 const GateComputer = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   online: Schema.Boolean,
+  /** "token": the computer answers but refuses the gate's own credential. */
+  problem: Schema.optionalKey(Schema.String),
 });
 export type GateComputer = typeof GateComputer.Type;
 const ComputerList = Schema.Struct({ computers: Schema.Array(GateComputer) });
@@ -54,21 +58,43 @@ export function gateRegistration(computer: KnownComputer, origin: string) {
 }
 
 /**
+ * Reads a computer's descriptor. That is public, so it also asks whether the computer accepts the
+ * gate's credential: a refused WebSocket tells a browser nothing.
+ */
+export const describeGateComputer = Effect.fn("clientRuntime.connection.describeGateComputer")(
+  function* (input: { readonly label: string; readonly httpBaseUrl: string }) {
+    const { httpBaseUrl } = input;
+    const [descriptor, session] = yield* Effect.all(
+      [
+        fetchRemoteEnvironmentDescriptor({ httpBaseUrl }).pipe(
+          Effect.mapError((error) => mapRemoteEnvironmentError(error)),
+        ),
+        Effect.option(fetchRemoteSessionState({ httpBaseUrl })),
+      ],
+      { concurrency: "unbounded" },
+    );
+    if (Option.isSome(session) && !session.value.authenticated) {
+      return yield* gateTokenRefusedError(input.label);
+    }
+    return descriptor;
+  },
+);
+
+/**
  * The computers to register: every listed one whose environment is known, online or not.
  * A computer leaves only when the gate stops listing it.
  */
 export function nextKnownComputers(
   previous: ReadonlyArray<KnownComputer>,
   listed: ReadonlyArray<GateComputer>,
-  described: ReadonlyMap<string, EnvironmentId>,
+  described: ReadonlyMap<string, KnownComputer>,
 ): ReadonlyArray<KnownComputer> {
   const seen = new Set<EnvironmentId>();
-  return listed.flatMap(({ id, label }) => {
-    const environmentId =
-      described.get(id) ?? previous.find((computer) => computer.id === id)?.environmentId;
-    if (environmentId === undefined || seen.has(environmentId)) return [];
-    seen.add(environmentId);
-    return [{ id, label, environmentId }];
+  return listed.flatMap(({ id }) => {
+    const computer = described.get(id) ?? previous.find((known) => known.id === id);
+    if (computer === undefined || seen.has(computer.environmentId)) return [];
+    seen.add(computer.environmentId);
+    return [computer];
   });
 }
 
@@ -82,8 +108,16 @@ export interface GateComputersInput {
   /** Where the known computers are kept between launches. Only `read` may throw. */
   readonly read: () => string | null;
   readonly write: (known: string) => void;
-  /** After each answered poll: ids of the computers that are off, and how many are registered. */
-  readonly onPolled: (offline: ReadonlyArray<string>, known: number) => void;
+  /**
+   * After each answered poll: ids of the computers that are off, how many are registered, and
+   * the names of those off that cannot be registered because their environment is not known yet.
+   */
+  readonly onPolled: (
+    offline: ReadonlyArray<string>,
+    known: number,
+    unseen: ReadonlyArray<string>,
+    offlineNames: ReadonlyArray<string>,
+  ) => void;
   readonly onCameOnline: () => void;
 }
 
@@ -97,9 +131,10 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
     } catch {
       // Unreadable storage: the next poll fills the list.
     }
-    // Online computers whose environment id was read since they last came online.
-    const described = new Map<string, EnvironmentId>();
+    // Online computers whose descriptor was read since they last came online.
+    const described = new Map<string, KnownComputer>();
     const offline = new Set<string>();
+    const refusing = new Set<string>();
     const registrations = () => known.map((computer) => gateRegistration(computer, origin));
 
     const listComputers = Effect.gen(function* () {
@@ -113,7 +148,7 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
       fetchRemoteEnvironmentDescriptor({
         httpBaseUrl: gateBaseUrls(origin, computer.id).httpBaseUrl,
       }).pipe(
-        Effect.map((descriptor) => [computer.id, descriptor.environmentId] as const),
+        Effect.map(({ environmentId, label }) => ({ id: computer.id, label, environmentId })),
         Effect.tapError((error) =>
           Effect.logWarning("Could not reach a computer through the gate.", {
             id: computer.id,
@@ -140,13 +175,25 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
       );
       for (const answer of answers) {
         if (Option.isNone(answer)) continue;
-        const [id, environmentId] = answer.value;
-        described.set(id, environmentId);
+        const { id } = answer.value;
+        described.set(id, answer.value);
         if (offline.delete(id)) input.onCameOnline();
+      }
+      for (const { id, online, problem } of computers) {
+        if (!online) continue;
+        if (problem === "token") refusing.add(id);
+        else if (refusing.delete(id)) input.onCameOnline();
       }
       known = nextKnownComputers(known, computers, described);
       input.write(encodeKnown(known));
-      input.onPolled(off, known.length);
+      const unseen = computers.flatMap(({ id, label, online }) =>
+        online || known.some((computer) => computer.id === id) ? [] : [label],
+      );
+      // A computer's own name, as the app shows it while it is on, over the gate's short one.
+      const offlineNames = computers.flatMap(({ id, label, online }) =>
+        online ? [] : [known.find((computer) => computer.id === id)?.label ?? label],
+      );
+      input.onPolled(off, known.length, unseen, offlineNames);
       return registrations();
     });
 

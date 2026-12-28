@@ -8,7 +8,7 @@ import type {
   DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts/ipc";
 import { waitForHttpReady as waitForHttpReadyShared } from "@t3tools/shared/httpReadiness";
-import { cliReleaseDownloadBaseUrl } from "@t3tools/shared/cliRelease";
+import { cliReleaseMirrorError } from "@t3tools/shared/cliRelease";
 import {
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -685,7 +685,29 @@ if [ -z "$T3_ARCHIVE_VERSION" ]; then
   exit 1
 fi
 T3_SYSTEM_EXECUTABLE="$(command -v t3 2>/dev/null || true)"
-if [ -n "$T3_SYSTEM_EXECUTABLE" ] && T3_SYSTEM_VERSION="$("$T3_SYSTEM_EXECUTABLE" --version 2>/dev/null)" && [ "$T3_SYSTEM_VERSION" = "t3 v$T3_ARCHIVE_VERSION" ]; then
+t3_is_meshrouter() {
+  T3_IDENTITY="$("$1" --version 2>/dev/null)" && [ "$T3_IDENTITY" = "MeshRouter v$T3_ARCHIVE_VERSION" ]
+}
+# The remote user can explicitly trust a source launcher by naming its absolute path.
+T3_CONFIGURED_ENTRY="$HOME/.t3/ssh-executable"
+if [ -f "$T3_CONFIGURED_ENTRY" ]; then
+  T3_ENTRY="$(cat "$T3_CONFIGURED_ENTRY")"
+  if [ "\${T3_ENTRY#/}" != "$T3_ENTRY" ] && [ -f "$T3_ENTRY" ] && [ -x "$T3_ENTRY" ] &&
+    t3_is_meshrouter "$T3_ENTRY"; then
+    exec "$T3_ENTRY" "$@"
+  fi
+  printf 'Set %s to the absolute path of an executable that reports MeshRouter v%s.\\n' "$T3_CONFIGURED_ENTRY" "$T3_ARCHIVE_VERSION" >&2
+  exit 1
+fi
+# A package-manager shim can fetch upstream software even for --version.
+t3_is_native() {
+  case "$(LC_ALL=C od -An -tx1 -N4 "$1" 2>/dev/null | tr -d '[:space:]')" in
+    7f454c46 | cffaedfe | feedfacf | cafebabe | cafebabf) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+if [ -n "$T3_SYSTEM_EXECUTABLE" ] && t3_is_native "$T3_SYSTEM_EXECUTABLE" &&
+  t3_is_meshrouter "$T3_SYSTEM_EXECUTABLE"; then
   # A matching host-provided runtime supports platforms such as musl Linux,
   # where the portable release archive cannot run.
   exec "$T3_SYSTEM_EXECUTABLE" "$@"
@@ -696,9 +718,15 @@ T3_RELEASE_BASE_URL=@@T3_RELEASE_BASE_URL@@
 T3_RELEASE_BASE_URL_SHOWN=@@T3_RELEASE_BASE_URL_SHOWN@@
 T3_RUNTIME_DIR="$HOME/.t3/runtime/versions/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
-  [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
+  [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ] && t3_is_meshrouter "$T3_RUNTIME_DIR/t3"
 }
 if t3_runtime_ready; then exec "$T3_RUNTIME_DIR/t3" "$@"; fi
+T3_RELEASE_ERROR=@@T3_RELEASE_ERROR@@
+if [ -n "$T3_RELEASE_ERROR" ]; then
+  printf '%s\\n' "$T3_RELEASE_ERROR" >&2
+  printf 'For a source launcher, put its absolute path in %s on the remote host.\\n' "$T3_CONFIGURED_ENTRY" >&2
+  exit 1
+fi
 mkdir -p "$HOME/.t3/runtime/versions"
 T3_LOCK="$HOME/.t3/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
 T3_STAGING=
@@ -725,13 +753,26 @@ if ! t3_runtime_ready; then
   fi
   T3_STAGING="$(mktemp -d "$HOME/.t3/runtime/versions/.staging-XXXXXX")"
   t3_fetch() {
-    if command -v curl >/dev/null 2>&1; then curl -fsSL --connect-timeout 30 --max-time "$3" "$1" -o "$2"
-    elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
-    else printf 'Remote host needs curl or wget to download %s.\\n' "$T3_ARCHIVE" >&2; exit 1
-    fi || {
-      printf 'Could not download t3 %s from %s. If this host cannot reach it, install t3 %s on it with https://t3.codes/install.sh (T3CODE_VERSION=%s; T3CODE_RELEASE_BASE_URL selects a mirror).\\n' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" "$T3_ARCHIVE_VERSION" "$T3_ARCHIVE_VERSION" >&2
+    T3_FETCH_STATUS=0
+    if command -v curl >/dev/null 2>&1; then
+      T3_FINAL_URL="$(curl -fsSL -w '%{url_effective}' --connect-timeout 30 --max-time "$3" "$1" -o "$2")" || T3_FETCH_STATUS=$?
+    elif command -v wget >/dev/null 2>&1; then
+      wget -q --server-response --timeout=30 --tries=1 "$1" -O "$2" 2>"$2.headers" || T3_FETCH_STATUS=$?
+      T3_FINAL_URL="$(sed -n 's/^[[:space:]]*[Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*//p' "$2.headers")"
+      rm -f "$2.headers"
+    else
+      printf 'Remote host needs curl or wget to download %s.\\n' "$T3_ARCHIVE" >&2
       exit 1
-    }
+    fi
+    case "$(printf '%s' "$T3_FINAL_URL" | tr '[:upper:]' '[:lower:]')" in
+      *pingdotgg* | *t3[.]codes* | *t3[.]chat* | *t3[.]gg* | *t3[.]tools* | *t3tools[.]com*)
+        printf 'The release mirror redirected to an upstream address. Download refused.\\n' >&2
+        exit 1 ;;
+    esac
+    if [ "$T3_FETCH_STATUS" -ne 0 ]; then
+      printf 'Could not download t3 %s from %s. MeshRouter publishes no releases, so run it on that host from source.\\n' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" >&2
+      exit 1
+    fi
   }
   t3_fetch "$T3_RELEASE_BASE_URL/v$T3_ARCHIVE_VERSION/SHA256SUMS" "$T3_STAGING/SHA256SUMS" @@T3_ARCHIVE_CHECKSUMS_SECONDS@@
   t3_fetch "$T3_RELEASE_BASE_URL/v$T3_ARCHIVE_VERSION/$T3_ARCHIVE" "$T3_STAGING/$T3_ARCHIVE" @@T3_ARCHIVE_DOWNLOAD_SECONDS@@
@@ -754,8 +795,8 @@ if ! t3_runtime_ready; then
   rm -f "$T3_STAGING/$T3_ARCHIVE" "$T3_STAGING/SHA256SUMS"
   # Prove the binary runs here (libc, arch) before marking it ready, or every
   # later launch would exec a broken install instead of retrying.
-  if ! "$T3_STAGING/t3" --version >/dev/null 2>&1; then
-    printf 'The t3 %s executable does not run on this host.\\n' "$T3_ARCHIVE_VERSION" >&2; exit 1
+  if ! t3_is_meshrouter "$T3_STAGING/t3"; then
+    printf 'The downloaded executable did not identify itself as MeshRouter v%s.\\n' "$T3_ARCHIVE_VERSION" >&2; exit 1
   fi
   printf '%s\\n' "$T3_ARCHIVE_VERSION" > "$T3_STAGING/.install-complete"
   rm -rf "$T3_RUNTIME_DIR"
@@ -1418,10 +1459,7 @@ export function buildRemoteT3RunnerScript(input?: RemoteT3RunnerOptions): string
   if (archiveVersion !== "" && !EXACT_ARCHIVE_VERSION.test(archiveVersion)) {
     throw new SshInvalidArchiveVersionError({ archiveVersion });
   }
-  const releaseBaseUrl = cliReleaseDownloadBaseUrl("", input?.releaseBaseUrl ?? undefined).replace(
-    /\/v$/u,
-    "",
-  );
+  const releaseBaseUrl = input?.releaseBaseUrl?.trim().replace(/\/+$/u, "") || "";
   return stripTrailingNewlines(
     applyScriptPlaceholders(REMOTE_RUNNER_SCRIPT, {
       T3_NODE_SCRIPT_PATH: shellSingleQuote(nodeScriptPath),
@@ -1430,6 +1468,7 @@ export function buildRemoteT3RunnerScript(input?: RemoteT3RunnerOptions): string
       // The download error reaches the desktop's error and trace, so it names the mirror
       // without its credentials.
       T3_RELEASE_BASE_URL_SHOWN: shellSingleQuote(redactConfiguredUrl(releaseBaseUrl)),
+      T3_RELEASE_ERROR: shellSingleQuote(cliReleaseMirrorError(releaseBaseUrl) ?? ""),
       T3_ARCHIVE_LOCK_WAIT_SECONDS: String(REMOTE_ARCHIVE_LOCK_WAIT_SECONDS),
       T3_ARCHIVE_DOWNLOAD_SECONDS: String(REMOTE_ARCHIVE_DOWNLOAD_SECONDS),
       T3_ARCHIVE_CHECKSUMS_SECONDS: String(REMOTE_ARCHIVE_CHECKSUMS_SECONDS),

@@ -189,6 +189,7 @@ export type SidebarProviderEntry = Pick<
   | "accentColor"
   | "acpRegistryAgentId"
   | "acpRegistryIconUrl"
+  | "apiProviderId"
   | "models"
 >;
 function PendingSyncLabel() {
@@ -290,6 +291,7 @@ export function SidebarProviderStack(props: {
       accentColor={currentEntry.accentColor}
       acpRegistryAgentId={currentEntry.acpRegistryAgentId}
       acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
+      apiProviderId={currentEntry.apiProviderId}
       showBadge={showInstanceBadge}
       size="compact"
       iconClassName="opacity-60"
@@ -313,6 +315,7 @@ export function SidebarProviderStack(props: {
             displayName={entry.displayName}
             acpRegistryAgentId={entry.acpRegistryAgentId}
             acpRegistryIconUrl={entry.acpRegistryIconUrl}
+            apiProviderId={entry.apiProviderId}
             iconClassName="size-3 opacity-35 grayscale"
           />
         );
@@ -443,6 +446,7 @@ function SidebarThreadTooltip({
               accentColor={providerEntry?.accentColor}
               acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
               acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
+              apiProviderId={providerEntry?.apiProviderId}
               showBadge={showInstanceBadge && providerEntry?.accentColor !== undefined}
               badgeContent="none"
               badgeClassName="h-2 min-w-2 px-0"

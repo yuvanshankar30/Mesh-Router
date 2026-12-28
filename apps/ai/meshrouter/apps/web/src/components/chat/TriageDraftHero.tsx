@@ -57,7 +57,7 @@ export function TriageDraftHero(props: {
           }
           label={
             <>
-              <T>Copy command, for a terminal</T>
+              <T>Copy command, for a terminal in the MeshRouter folder</T>
             </>
           }
           side="bottom"

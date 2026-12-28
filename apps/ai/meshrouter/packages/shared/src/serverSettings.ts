@@ -34,6 +34,7 @@ import {
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
+import { ownAccountsFirst } from "./apiProviders.ts";
 import { deepMerge } from "./Struct.ts";
 import { fromLenientJson } from "./schemaJson.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
@@ -70,7 +71,10 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
   "antigravity",
 ].map((driver) => ProviderDriverKind.make(driver));
 
-/** Configured instances come after every default instance, so they only win when no default qualifies. */
+/**
+ * Configured instances come after every default instance, so they only win when no default
+ * qualifies, and API accounts come last of all.
+ */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
   isEnabled: (instanceId: ProviderInstanceId, driver: ProviderDriverKind, model: string) => boolean,
@@ -81,6 +85,13 @@ export function fallbackTextGenerationModelSelection(
   const selectionsFor = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
     const instance = providerInstances[instanceId];
     if (instance && instance.driver !== driver) return [];
+    if (instance?.apiProvider) {
+      // It has only the models that were picked for it.
+      const first = readCustomModelEntries(
+        (instance.config as { customModels?: unknown } | undefined)?.customModels,
+      )[0];
+      return first ? [{ instanceId, model: first.slug }] : [];
+    }
     const config = instance?.config as { customModels?: unknown } | undefined;
     const driverDefault = { instanceId, model: defaultTextGenerationModel(driver) };
     return threadDefault?.instanceId === instanceId &&
@@ -94,7 +105,10 @@ export function fallbackTextGenerationModelSelection(
     ...TEXT_GENERATION_FALLBACK_DRIVERS.map(
       (driver) => [defaultInstanceIdForDriver(driver), driver] as const,
     ),
-    ...Object.entries(providerInstances).flatMap(([instanceId, instance]) =>
+    ...ownAccountsFirst(
+      Object.entries(providerInstances),
+      ([, instance]) => instance.apiProvider !== undefined,
+    ).flatMap(([instanceId, instance]) =>
       TEXT_GENERATION_FALLBACK_DRIVERS.includes(instance.driver)
         ? [[ProviderInstanceId.make(instanceId), instance.driver] as const]
         : [],

@@ -16,7 +16,73 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
   tag_name: `v1.2.4-nightly.20261020.${200 - index}`,
 }));
 
+describe("npm launcher release address", () => {
+  it.each([undefined, "https://github.com/pingdotgg/t3code/releases/download"])(
+    "refuses a missing or upstream address (%s), even with a matching upstream cache",
+    async (baseUrl) => {
+      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-npm-launcher-"));
+      try {
+        // The launcher reads its version from the package.json above its own folder.
+        const launcher = NodePath.join(root, "bin", "t3.mjs");
+        await NodeFSP.mkdir(NodePath.dirname(launcher));
+        await NodeFSP.copyFile(
+          NodePath.join(import.meta.dirname, "npm-launcher", "t3.mjs"),
+          launcher,
+        );
+        await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{ "version": "1.2.3" }');
+        const home = NodePath.join(root, "home");
+        if (HostProcess.Platform.defaultValue() !== "win32") {
+          const target = NodePath.join(home, "runtime", "versions", "1.2.3");
+          await NodeFSP.mkdir(target, { recursive: true });
+          await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3");
+          await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\necho 't3 v1.2.3'\n", {
+            mode: 0o755,
+          });
+        }
+        const result = NodeChildProcess.spawnSync(process.execPath, [launcher, "--version"], {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            T3CODE_HOME: home,
+            T3CODE_RELEASE_BASE_URL: baseUrl ?? "",
+          },
+        });
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain(
+          baseUrl ? "Nothing was downloaded" : "MeshRouter has no downloads yet",
+        );
+      } finally {
+        await NodeFSP.rm(root, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
 // regression: #22490
+describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+  "install.sh release address",
+  () => {
+    it.each([
+      "",
+      "https://github.com/pingdotgg/t3code/releases/download",
+      "https://Releases.T3.Codes/download",
+    ])("refuses a missing or upstream address %s", (baseUrl) => {
+      const result = NodeChildProcess.spawnSync(
+        "sh",
+        [NodePath.join(import.meta.dirname, "install.sh")],
+        {
+          encoding: "utf8",
+          env: { HOME: NodeOS.tmpdir(), PATH: process.env.PATH, T3CODE_RELEASE_BASE_URL: baseUrl },
+        },
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        baseUrl ? "Nothing was downloaded" : "MeshRouter has no downloads yet",
+      );
+    });
+  },
+);
+
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer channel lookup", () => {
   it.each([
     // regression: #32897
@@ -29,10 +95,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
       if (failures-- > 0) return response.writeHead(504).end();
       const url = new URL(request.url ?? "/", "http://fixture");
       const body =
-        url.pathname === "/pingdotgg/t3code/releases/latest" &&
+        url.pathname === "/yuvanshankar30/Mesh-Router/releases/latest" &&
         request.headers.accept === "application/json"
           ? { tag_name: "v1.2.3" }
-          : url.pathname === "/repos/pingdotgg/t3code/releases"
+          : url.pathname === "/repos/yuvanshankar30/Mesh-Router/releases"
             ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
                 url.searchParams.get("page") ?? ""
               ]
@@ -45,7 +111,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
       // An existing completed install isolates release resolution from archive downloads.
       await NodeFSP.mkdir(target, { recursive: true });
       await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), `${version}\n`);
-      await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\n", { mode: 0o755 });
+      await NodeFSP.writeFile(
+        NodePath.join(target, "t3"),
+        `#!/bin/sh\necho "MeshRouter v${version}"\n`,
+        { mode: 0o755 },
+      );
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
@@ -78,7 +148,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
         },
       );
       expect(code, output).toBe(0);
-      expect(output).toContain(`Installed T3 Code ${version}`);
+      expect(output).toContain(`Installed MeshRouter ${version}`);
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -99,7 +169,28 @@ async function installOver(input: {
   await NodeFSP.mkdir(target, { recursive: true });
   await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3\n");
   const binary = input.script === "install.sh" ? "t3" : "t3.exe";
-  await NodeFSP.writeFile(NodePath.join(target, binary), "", { mode: 0o755 });
+  if (input.script === "install.sh") {
+    await NodeFSP.writeFile(
+      NodePath.join(target, binary),
+      "#!/bin/sh\necho 'MeshRouter v1.2.3'\n",
+      {
+        mode: 0o755,
+      },
+    );
+  } else {
+    const executable = NodePath.join(target, binary);
+    try {
+      await NodeFSP.access(executable);
+    } catch {
+      // Compile a minimal executable because PowerShell launches only a PE file at this path.
+      NodeChildProcess.execFileSync("powershell.exe", [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `Add-Type -TypeDefinition 'public class MeshRouterStub { public static void Main() { System.Console.WriteLine("MeshRouter v1.2.3"); } }' -OutputAssembly '${executable.replaceAll("'", "''")}' -OutputType ConsoleApplication`,
+      ]);
+    }
+  }
   const installer = NodePath.resolve(import.meta.dirname, input.script);
   const [command, args] =
     input.script === "install.sh"
@@ -372,7 +463,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer arch
           await NodeFSP.mkdir(NodePath.join(root, stem));
           await NodeFSP.writeFile(
             NodePath.join(root, stem, "t3"),
-            "#!/bin/sh\necho 't3 v1.2.3'\n",
+            "#!/bin/sh\necho 'MeshRouter v1.2.3'\n",
             { mode: 0o755 },
           );
           if (cache !== "empty") {
@@ -432,11 +523,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer arch
               NodeChildProcess.execFileSync(NodePath.join(root, "bin/t3"), ["--version"], {
                 encoding: "utf8",
               }).trim(),
-            ).toBe("t3 v1.2.3");
+            ).toBe("MeshRouter v1.2.3");
           } else {
             expect(code).not.toBe(0);
             expect(output).toContain("checksum mismatch");
-            expect(output).not.toContain("Installed T3 Code");
+            expect(output).not.toContain("Installed MeshRouter");
             expect(await NodeFSP.readdir(versions)).toEqual([]);
           }
         } finally {

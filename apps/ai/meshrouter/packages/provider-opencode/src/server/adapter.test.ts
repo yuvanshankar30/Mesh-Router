@@ -2882,7 +2882,10 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       const promptInputs: Array<PromptInput> = [];
       const b = yield* openHarness({
         suffix: "steer-agent",
-        options: [{ id: "variant", value: "high" }],
+        options: [
+          { id: "variant", value: "high" },
+          { id: "agent", value: "build" },
+        ],
         interactionMode: "plan",
         session: {
           promptAsync: async (i: PromptInput) => (promptInputs.push(i), ok(true)),

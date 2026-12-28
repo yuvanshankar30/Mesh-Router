@@ -13,6 +13,7 @@ import {
   THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS,
   THREAD_DETAILS_PANEL_ICON_ACTION_CLASS,
   THREAD_DETAILS_PANEL_META_ACTION_CLASS,
+  THREAD_DETAILS_PANEL_HEADING_ACTION_CLASS,
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_SELECT_LABEL_CLASS,
   THREAD_DETAILS_PANEL_SELECT_ICON_CLASS,
@@ -37,7 +38,13 @@ const parts = {
   primary: THREAD_DETAILS_PANEL_SPLIT_PRIMARY_CLASS,
   secondary: THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS,
   icon: THREAD_DETAILS_PANEL_ICON_ACTION_CLASS,
+  // Takes no room until its row is hovered or focused, but Tab and screen readers always find it.
+  hoverIcon: cn(
+    THREAD_DETAILS_PANEL_ICON_ACTION_CLASS,
+    "[.group:not(:hover,:focus-within)_&]:pointer-fine:absolute [.group:not(:hover,:focus-within)_&]:pointer-fine:opacity-0",
+  ),
   meta: THREAD_DETAILS_PANEL_META_ACTION_CLASS,
+  headingAction: THREAD_DETAILS_PANEL_HEADING_ACTION_CLASS,
 };
 
 export function ThreadDetailsControl({

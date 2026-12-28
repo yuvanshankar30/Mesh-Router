@@ -18,7 +18,7 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
-  detailsCardWidth: 280,
+  detailsCardWidth: 308,
   composerHeight: 180,
   timelineGutter: 0,
   findBar: null,
@@ -29,7 +29,6 @@ describe("chat canvas model", () => {
     const resolve = (width: number, narrowestWidth = width) =>
       resolveChatCanvasModel({
         measurements: { ...measurements(width), narrowestWidth },
-        detailsCardMeasurement: null,
         threadRef,
         preview: null,
         detailsCardInlineOpen: true,
@@ -40,11 +39,9 @@ describe("chat canvas model", () => {
   });
 
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
-    const resolve = (detailsCardInlineOpen: boolean, fullContentHeight: number | null = 400) =>
+    const resolve = (detailsCardInlineOpen: boolean) =>
       resolveChatCanvasModel({
         measurements: measurements(1100, 300),
-        detailsCardMeasurement:
-          fullContentHeight === null ? null : { threadRef, width: 280, fullContentHeight },
         threadRef,
         preview: {
           key: "browser:one",
@@ -54,17 +51,12 @@ describe("chat canvas model", () => {
         },
         detailsCardInlineOpen,
       });
-    const closed = resolve(false);
     expect(resolve(true).detailsCardMode).toBe("popover");
-    expect(closed.detailsCardMode).toBe("popover");
-    // A card that has never measured is assumed to fill its column until it does.
-    expect(resolve(false, null).detailsCardMode).toBe("popover");
-    // A closed card still leaves the chat lane and the preview where they were.
-    expect(closed.layout).toEqual(resolve(false, 0).layout);
+    expect(resolve(false).detailsCardMode).toBe("popover");
   });
 
   describe("while a panel transition hides the open card", () => {
-    // Comfortable chat width; the card fits beside the chat from 1012 px.
+    // Comfortable chat width; the panel fits beside the chat from 1028 px.
     const settled = (width: number, maxChatWidth = 736): ChatCanvasMeasurements => ({
       ...measurements(width),
       maxChatWidth,
@@ -83,7 +75,6 @@ describe("chat canvas model", () => {
     const resolve = (canvas: ChatCanvasMeasurements) => {
       const model = resolveChatCanvasModel({
         measurements: canvas,
-        detailsCardMeasurement: null,
         threadRef,
         preview: null,
         detailsCardInlineOpen: true,
@@ -144,7 +135,7 @@ describe("chat canvas model", () => {
 
     it("keeps the chat still while the panel slides past it", () => {
       const opening = transitioning(settled(1116), 576, 936);
-      expect(resolve(opening).chat).toEqual({ left: 56, width: 736, insetStart: 0, insetEnd: 88 });
+      expect(resolve(opening).chat).toEqual({ left: 48, width: 728, insetStart: 0, insetEnd: 112 });
     });
 
     it("carries on from the interrupted frame when a transition is replaced", () => {
@@ -169,13 +160,9 @@ describe("chat canvas model", () => {
     store.getState().setMeasurements(measurements(1400), false);
     const before = store.getState();
     store.getState().setMeasurements(measurements(1400), false);
-    store.getState().measureDetailsCard({ threadRef, width: 280, fullContentHeight: 300 });
-    const measured = store.getState();
-    store.getState().measureDetailsCard({ threadRef, width: 280, fullContentHeight: 300 });
-    expect(measured.measurements).toBe(before.measurements);
-    expect(store.getState()).toBe(measured);
+    expect(store.getState()).toBe(before);
     store.getState().setMeasurements({ ...measurements(1400), narrowestWidth: 900 }, false);
     expect(store.getState().measurements.narrowestWidth).toBe(900);
-    expect(store.getState()).not.toBe(measured);
+    expect(store.getState()).not.toBe(before);
   });
 });

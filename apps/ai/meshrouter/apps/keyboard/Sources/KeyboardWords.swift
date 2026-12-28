@@ -1,0 +1,152 @@
+import Foundation
+
+/// The words and buttons of the keyboard. English only, like the Watch.
+struct KeyboardButton: Equatable {
+    var title: String
+    var action: KeyboardAction
+}
+
+/// What stands in the zone beside or instead of Dictate.
+struct KeyboardNotice: Equatable {
+    static let waiting = "Your last text is waiting."
+
+    var text: String
+    /// The main one last.
+    var buttons: [KeyboardButton]
+    /// A note under Dictate. Otherwise a card in its place: Dictate can't work, or would delete the kept recording.
+    var isNote = false
+}
+
+extension KeyboardMessage {
+    /// Says the recording is kept only when there is one.
+    func text(kept: Bool) -> String {
+        kept ? text : text.replacingOccurrences(of: " Your recording is kept.", with: "")
+    }
+
+    /// The most room each kind of card or note can need, with its buttons.
+    static let longest: [(KeyboardMessage, [String])] = [
+        (.problem(.limit(seconds: 5_400)), ["Discard", "Send anyway"]),
+        (.problem(.keyUnreadable), ["Discard", "Retry"]),
+        (.microphone(.noSound), ["Insert last", "Try again"]),
+        (.microphone(.lockdownMode), ["Insert last"]),
+        (.needsFullAccess, []),
+        (.plainWords(.cleanupLimit), ["Try tone again"]),
+    ]
+
+    var text: String {
+        switch self {
+        case .needsFullAccess:
+            "To dictate, turn on Full Access: Settings > General > Keyboard > Keyboards > MeshRouter."
+        case .problem(let problem): Self.text(problem)
+        case .plainWords(.cleanupSlow): "Plain words used: clean-up was slow."
+        case .plainWords(.cleanupLimit): "Plain words used: Groq’s limit is reached."
+        case .plainWords(.cleanupFailed): "Plain words used: clean-up didn’t work."
+        case .cutOff(let seconds): "You were cut off at \(Self.clock(seconds))."
+        case .microphone(.oldSystem): "This needs iOS 26. Dictate in the MeshRouter app, then tap Insert last."
+        case .microphone(.noSound): "The mic didn’t start. Dictate in the MeshRouter app, then tap Insert last."
+        case .microphone(.notAllowed): "The mic is off for MeshRouter. Turn it on in MeshRouter > Dictation."
+        case .microphone(.inCall): "You can’t dictate during a call."
+        case .microphone(.lockdownMode):
+            "Lockdown Mode blocks the mic here. Use the MeshRouter app, then tap Insert last."
+        }
+    }
+
+    private static func text(_ problem: DictationProblem) -> String {
+        switch problem {
+        case .noKey: "Add your Groq key in MeshRouter > Dictation."
+        case .badKey: "Groq refused your key. Replace it in MeshRouter > Dictation."
+        case .keyUnreadable: "Your Groq key can’t be read yet. Unlock your iPhone, then try again."
+        case .offline: "No internet. Your recording is kept."
+        case .slow: "Groq took too long. Your recording is kept."
+        case .limit(let seconds?):
+            "Groq’s limit is reached. Try again in \(DictationProblem.wait(seconds)). Your recording is kept."
+        case .limit(nil): "Groq’s limit is reached. Try again later. Your recording is kept."
+        case .heardNothing: "Didn’t hear anything."
+        // Never shown: a slip says nothing.
+        case .tooShort: ""
+        case .tooLong: "This recording is too long. The limit is 5 minutes."
+        case .failed: "That didn’t work. Your recording is kept."
+        }
+    }
+
+    static func clock(_ seconds: Double) -> String {
+        String(format: "%d:%02d", Int(seconds) / 60, Int(seconds) % 60)
+    }
+}
+
+extension KeyboardState {
+    /// At the right of the bar.
+    var status: String? {
+        switch phase {
+        case .idle: nil
+        case .starting: "Starting…"
+        case .listening:
+            "Listening " + KeyboardMessage.clock(seconds)
+                + (seconds < 270 ? "" : " of " + KeyboardMessage.clock(DictationEngine.longestRecording))
+        case .writing(slow: false): "Writing…"
+        case .writing(slow: true): "Taking longer than usual"
+        }
+    }
+}
+
+extension KeyboardModel {
+    private static let insertLast = KeyboardButton(title: "Insert last", action: .insertLast)
+
+    /// The message's buttons, the main one last.
+    var buttons: [KeyboardButton] {
+        let discard = KeyboardButton(title: "Discard", action: .discard)
+        let again = KeyboardButton(title: "Try again", action: .dictate)
+        let last = state.canInsertLast ? [Self.insertLast] : []
+        switch state.message {
+        case .plainWords:
+            return state.canUndo ? [KeyboardButton(title: "Try tone again", action: .tryToneAgain)] : []
+        case .cutOff:
+            return [discard, KeyboardButton(title: "Write it", action: .retry(evenIfQuiet: false))]
+        case .problem(.heardNothing) where hasRecording:
+            return [discard, KeyboardButton(title: "Send anyway", action: .retry(evenIfQuiet: true))]
+        // Try again would record over the kept one.
+        case .problem where hasRecording, .microphone where hasRecording:
+            return [discard, KeyboardButton(title: "Retry", action: .retry(evenIfQuiet: false))]
+        case .microphone(.noSound): return last + [again]
+        case .microphone(.oldSystem), .microphone(.lockdownMode): return last
+        // Only the settings help here, and the next opening looks again.
+        case nil, .needsFullAccess, .problem(.noKey): return []
+        // Without a button the card would be a dead end.
+        default: return [again]
+        }
+    }
+
+    var notice: KeyboardNotice? {
+        guard state.phase == .idle else { return nil }
+        guard let messageText else {
+            return state.canInsertLast
+                ? KeyboardNotice(text: KeyboardNotice.waiting, buttons: [Self.insertLast], isNote: true) : nil
+        }
+        if case .plainWords = state.message {
+            return KeyboardNotice(text: messageText, buttons: buttons, isNote: true)
+        }
+        return KeyboardNotice(text: messageText, buttons: buttons)
+    }
+
+    /// A text waits behind a card that doesn't offer it. Writing the kept recording would replace that text,
+    /// so Insert last then stands in the bar.
+    var barOffersLast: Bool {
+        guard let notice, state.canInsertLast else { return false }
+        return !notice.buttons.contains(Self.insertLast)
+    }
+}
+
+extension Tone {
+    var title: String {
+        switch self {
+        case .formal: "Formal"
+        case .clean: "Clean"
+        case .casual: "Casual"
+        case .short: "Short"
+        case .exact: "Exact words"
+        case .own: "My own instructions"
+        }
+    }
+    /// On the tone button.
+    var shortTitle: String { self == .own ? "My own" : title }
+}

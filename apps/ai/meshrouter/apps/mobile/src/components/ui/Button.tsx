@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { Pressable } from "react-native";
 import { AppActivityIndicator } from "./AppActivityIndicator";
-import { AppText } from "./AppText";
+import { AppText, ControlText } from "./AppText";
 import { cn } from "../../lib/cn";
 
 export interface ButtonProps {
@@ -31,12 +31,14 @@ const TONE_CLASS_NAMES = {
 export function Button(props: ButtonProps) {
   const [containerClassName, labelClassName] = TONE_CLASS_NAMES[props.tone ?? "secondary"];
   const disabled = Boolean(props.disabled || props.loading);
+  const Label = props.size === "compact" ? ControlText : AppText;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityHint={props.accessibilityHint}
       accessibilityState={{ disabled, busy: Boolean(props.loading) }}
+      hitSlop={props.size === "compact" ? 2 : undefined}
       disabled={disabled}
       onPress={props.onPress}
       className={cn(
@@ -60,14 +62,14 @@ export function Button(props: ButtonProps) {
           }
         />
       ) : null}
-      <AppText
+      <Label
         className={cn(
           "min-w-0 shrink text-center font-t3-medium",
           disabled ? "text-foreground-muted" : labelClassName,
         )}
       >
         {props.label}
-      </AppText>
+      </Label>
     </Pressable>
   );
 }

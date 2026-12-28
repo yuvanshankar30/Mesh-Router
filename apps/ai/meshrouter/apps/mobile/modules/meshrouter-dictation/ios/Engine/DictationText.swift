@@ -1,0 +1,109 @@
+// The spacing and capital rules are adapted from FreePhoneWisprFlow (`TextCleanup.fit`).
+// MIT License, Copyright (c) 2026 Aniketh Malipeddi.
+import Foundation
+
+/// Fits a finished text to the cursor: the space before and after, and the first capital.
+/// The text around the cursor is used here and goes nowhere else.
+public nonisolated enum TextFit {
+    /// Only words that are never names, so "John" keeps its capital.
+    private static let commonWords = Set(
+        """
+        a about actually after all also am an and any are as at basically be because before but by can could \
+        did do does for from had has have he her his how if in into is it it's just like maybe my no not of on \
+        or our please probably really she should so some than that that's the their then there they this to was \
+        we we're were what when where which while who why with would yes you you're your
+        """.split(separator: " ").map(String.init))
+
+    public static func fit(_ text: String, before: String?, after: String?) -> String {
+        var text = text
+        guard !text.isEmpty else { return text }
+        let before = before ?? "", after = after ?? ""
+
+        let lastWritten = before.last { $0 != " " && $0 != "\t" }
+        if let lastWritten, !".?!:\n…。？！".contains(lastWritten) {
+            let first = text.prefix { $0.isLetter || $0 == "'" || $0 == "’" }
+            if commonWords.contains(first.lowercased().replacingOccurrences(of: "’", with: "'")) {
+                text = first.lowercased() + text.dropFirst(first.count)
+            }
+        }
+        if let next = after.first(where: { !$0.isWhitespace }), next.isLetter, next.isLowercase,
+           text.hasSuffix("."), !text.hasSuffix("..") {
+            text.removeLast()
+        }
+        // A straight quote opens at the start or after a space or bracket. Anywhere else it closes.
+        let opensQuote = before.last == "\""
+            && (before.dropLast().last.map { $0.isWhitespace || "([{".contains($0) } ?? true)
+        if let last = before.last, let first = text.first, !last.isWhitespace, !first.isWhitespace,
+           !opensQuote, !"([{“‘@#/".contains(last), !".,;:!?)]}".contains(first), !(unspaced(last) && unspaced(first)) {
+            text = " " + text
+        }
+        if let next = after.first, let last = text.last, next.isLetter || next.isNumber,
+           !(unspaced(last) && unspaced(next)) {
+            text += " "
+        }
+        return text
+    }
+
+    /// Chinese and Japanese writing, which puts no spaces between sentences.
+    private static func unspaced(_ character: Character) -> Bool {
+        character.unicodeScalars.first.map {
+            (0x3000...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value)
+                || (0xFF00...0xFF60).contains($0.value)
+        } ?? false
+    }
+}
+
+/// The owner's words, one per line: `Kubernetes`, or `cooper netties = Kubernetes` for a known mishearing.
+public nonisolated struct WordList: Sendable {
+    /// Groq takes 224 tokens. Unusual words can be two bytes a token, so this stays under it.
+    static let longestPrompt = 440
+
+    private let lines: [String]
+    public init(_ lines: [String]) { self.lines = lines }
+
+    private var entries: [(heard: String?, typed: String)] {
+        lines.compactMap { line in
+            let parts = line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            guard let typed = parts.last, !typed.isEmpty else { return nil }
+            if parts.count == 1 { return (nil, typed) }
+            return (parts[0].isEmpty ? nil : parts[0], typed)
+        }
+    }
+
+    /// The right spellings for Groq's speech model, within its 224 tokens. Null when there are none.
+    public var prompt: String? {
+        var seen = Set<String>()
+        var prompt = ""
+        for entry in entries where seen.insert(entry.typed).inserted {
+            let longer = prompt.isEmpty ? entry.typed : prompt + ", " + entry.typed
+            if longer.utf8.count <= Self.longestPrompt { prompt = longer }
+        }
+        return prompt.isEmpty ? nil : prompt
+    }
+
+    /// Replaces the known mishearings.
+    public func fix(_ text: String) -> String {
+        let pairs = entries.compactMap { entry in entry.heard.map { (heard: $0, typed: entry.typed) } }
+        return pairs.sorted { $0.heard.count > $1.heard.count }.reduce(text) { text, pair in
+            let pattern = #"(?<!\w)"# + NSRegularExpression.escapedPattern(for: pair.heard) + #"(?!\w)"#
+            return DictationPattern.replace(
+                pattern, in: text, with: NSRegularExpression.escapedTemplate(for: pair.typed))
+        }
+    }
+}
+
+/// Case-blind regular expressions.
+nonisolated enum DictationPattern {
+    static func replace(_ pattern: String, in text: String, with template: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
+        return regex.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
+    }
+
+    static func matches(_ pattern: String, in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+    }
+}

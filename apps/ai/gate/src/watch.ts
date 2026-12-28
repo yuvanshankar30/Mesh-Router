@@ -2,18 +2,30 @@
  * The Apple Watch app's calls. watchOS allows apps plain HTTPS but no WebSocket, and T3 takes
  * messages only over one, so these answer in a few small lists and send in one request.
  */
-import { COMPUTERS, type ComputerId, type Env, type GateConfig } from "./config.ts";
-import { computer, requestHeaders } from "./proxy.ts";
+import { COMPUTERS, type ComputerId, type Env, type GateConfig, LIMITS } from "./config.ts";
+import { isRunning, jobAgents, type JobThread } from "./job.ts";
+import { computer, requestHeaders, startsWithin } from "./proxy.ts";
 
 export type WatchInput = Record<string, unknown>;
 export type WatchReply = { status: number; body: unknown };
 type Upstream = NonNullable<ReturnType<typeof computer>>;
 
 const PROTOCOL = "2";
+/** The computer answered, but does not accept the gate's own token (wrong or expired). */
+const TOKEN_REFUSED = "computer_token";
 const TIMEOUT_MS = 20_000;
 const THREADS = 25;
 const MESSAGES = 30;
 const MESSAGE_CHARS = 4000;
+/** A Worker's calls are limited. Pressing stop again reaches the rest. */
+const STOPS = 40;
+/** How long a chat waits for a list only its count of agents needs: its own computer's, a linked one's. */
+const LIST_TIMEOUT_MS = 5_000;
+const LINKED_TIMEOUT_MS = 3_000;
+/** How long the count then leaves a linked computer out, so that not every look waits for it. */
+const SILENCE_MS = 60_000;
+const silentUntil = new Map<ComputerId, number>();
+const PROBLEM_CHARS = 300;
 
 class Refused extends Error {
   constructor(
@@ -25,7 +37,8 @@ class Refused extends Error {
 }
 
 const ID = /^[\w:.%-]{1,200}$/;
-const MODEL = /^[\w./:@+-]{1,160}$/;
+// OpenRouter's "latest" models start with "~".
+const MODEL = /^[\w./:@+~-]{1,160}$/;
 
 function field(input: WatchInput, name: string, shape: RegExp): string;
 function field(input: WatchInput, name: string, shape: RegExp, optional: true): string | undefined;
@@ -48,7 +61,7 @@ async function rpc(upstream: Upstream, tag: string, payload: unknown): Promise<u
   const socket = response.webSocket;
   if (response.status !== 101 || !socket) {
     await response.body?.cancel();
-    throw new Refused(502, "computer_refused");
+    throw new Refused(502, response.status === 401 ? TOKEN_REFUSED : "computer_refused");
   }
   socket.binaryType = "arraybuffer";
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -86,27 +99,31 @@ async function rpc(upstream: Upstream, tag: string, payload: unknown): Promise<u
   }
 }
 
-async function read(upstream: Upstream, path: string): Promise<unknown> {
+/** `startMs` limits the wait for the first answer only, `timeout` the whole read. */
+async function read(
+  upstream: Upstream,
+  path: string,
+  { startMs, timeout = TIMEOUT_MS }: { startMs?: number; timeout?: number } = {},
+): Promise<unknown> {
   const headers = requestHeaders(new Headers(), upstream.token);
   headers.set("x-t3-orchestration-protocol", PROTOCOL);
-  const response = await upstream.send(path, {
-    headers,
-    redirect: "manual",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
+  const whole = AbortSignal.timeout(timeout);
+  const send = (signal: AbortSignal) =>
+    upstream.send(path, { headers, redirect: "manual", signal });
+  const response = await (startMs === undefined
+    ? send(whole)
+    : startsWithin(startMs, (start) => send(AbortSignal.any([start, whole]))));
   if (!response.ok) {
     await response.body?.cancel();
-    throw response.status === 404
-      ? new Refused(404, "not_found")
-      : new Refused(502, "computer_refused");
+    if (response.status === 404) throw new Refused(404, "not_found");
+    throw new Refused(502, response.status === 401 ? TOKEN_REFUSED : "computer_refused");
   }
   return response.json();
 }
 
 type Option = { id: string; value: string | boolean };
 type Selection = { instanceId: string; model: string; options?: Option[] };
-type Thread = {
-  id: string;
+type Thread = JobThread & {
   projectId: string;
   title: string;
   updatedAt: string;
@@ -118,7 +135,6 @@ type Thread = {
   archivedAt?: string | null;
   deletedAt?: string | null;
   modelSelection: Selection;
-  lineage?: { parentThreadId?: string | null };
 };
 type Shell = {
   threads: Thread[];
@@ -134,8 +150,12 @@ type Detail = {
       role: string;
       text: string;
       createdAt: string;
+      createdBy?: string;
+      creationSource?: string;
+      notification?: { summary?: string };
       streaming?: boolean;
     }[];
+    turnItems?: { type: string; runId?: string | null; failure?: { message?: string } }[];
   };
 };
 
@@ -148,14 +168,56 @@ function state(thread: Thread): "working" | "waiting" | "failed" | "done" {
   return thread.status === "failed" || thread.lastError ? "failed" : "done";
 }
 
+/** How the server reports an agent that ended to the chat it works for, with ids meant for the chat's agent. */
+const AGENT_ENDED =
+  /^Delegated task (?:(?:"(.*)" )?\[(\w+)\](?: in child thread \S+)? \(…[^)\s]*\)|\S+ reached a terminal state)/gm;
+
+/**
+ * One message as the watch shows it. An agent's or the server's own message also has the role
+ * "user", but is not the person's, so `from` names its sender. An agent's report becomes one line.
+ */
+function shownMessage(message: Detail["projection"]["messages"][number]) {
+  const { id, role, createdAt: at } = message;
+  const user = role === "user";
+  const from =
+    user && message.createdBy === "agent"
+      ? message.creationSource === "server"
+        ? "server"
+        : "agent"
+      : undefined;
+  let { text } = message;
+  let cut = false;
+  if (from === "server") {
+    const ended = [...text.matchAll(AGENT_ENDED)].map(
+      ([, title, status = "finished"]) => `Agent ${title ? `"${title}" ` : ""}${status}.`,
+    );
+    cut = ended.length > 0;
+    text = cut ? ended.join("\n") : (message.notification?.summary ?? text);
+  }
+  return {
+    id,
+    mine: user && !from,
+    ...(from ? { from } : {}),
+    text: text.slice(0, MESSAGE_CHARS),
+    cut: cut || text.length > MESSAGE_CHARS,
+    at,
+  };
+}
+
 async function home<E extends Env>(config: GateConfig<E>, env: E): Promise<WatchReply> {
+  // One that was never set up is left out, not called off. With none, the watch says none is on.
+  const setUp = COMPUTERS.filter((id) => computer(config, env, id));
   const list = await Promise.all(
-    COMPUTERS.map(async (id) => {
+    (setUp.length ? setUp : COMPUTERS).map(async (id) => {
       const upstream = computer(config, env, id);
       const off = { id, online: false, projects: [], threads: [] };
       if (!upstream) return off;
       try {
-        const shell = (await read(upstream, "/api/orchestration/shell")) as Shell;
+        const shell = (await read(
+          upstream,
+          "/api/orchestration/shell",
+          { startMs: LIMITS.watchListMs },
+        )) as Shell;
         return {
           id,
           online: true,
@@ -176,40 +238,111 @@ async function home<E extends Env>(config: GateConfig<E>, env: E): Promise<Watch
               model: thread.modelSelection.model,
             })),
         };
-      } catch {
-        return off;
+      } catch (error) {
+        if (error instanceof Refused && error.code === TOKEN_REFUSED)
+          return { ...off, problem: "token" };
+        // It may only be busy, so the watch keeps what it last showed.
+        const slow =
+          error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
+        return slow ? { ...off, problem: "slow" } : off;
       }
     }),
   );
   return { status: 200, body: { computers: list } };
 }
 
-async function thread(upstream: Upstream, id: string): Promise<WatchReply> {
+/**
+ * The running agents of a chat's job, on every computer that answers, and how many linked ones
+ * did not. Undefined when the chat's own computer does not list its threads, so the watch shows no
+ * number rather than a wrong one. `skipSilent` leaves out a computer that kept a recent look waiting.
+ */
+async function runningAgents<E extends Env>(
+  config: GateConfig<E>,
+  env: E,
+  root: { computer: ComputerId; thread: string },
+  skipSilent = false,
+) {
+  const lists = new Map<ComputerId, Thread[]>();
+  let unreached = 0;
+  await Promise.all(
+    COMPUTERS.map(async (id) => {
+      const upstream = computer(config, env, id);
+      if (!upstream) return;
+      const own = id === root.computer;
+      if (skipSilent && !own && Date.now() < (silentUntil.get(id) ?? 0)) {
+        unreached += 1;
+        return;
+      }
+      try {
+        const path = "/api/orchestration/shell";
+        const timeout = own ? LIST_TIMEOUT_MS : LINKED_TIMEOUT_MS;
+        const shell = (await read(upstream, path, { timeout })) as Shell;
+        silentUntil.delete(id);
+        lists.set(
+          id,
+          shell.threads.filter((t) => !t.deletedAt),
+        );
+      } catch (error) {
+        if (own) return;
+        unreached += 1;
+        // One that refuses at once keeps nobody waiting, so it is asked again at the next look.
+        if (error instanceof Error && error.name === "TimeoutError")
+          silentUntil.set(id, Date.now() + SILENCE_MS);
+      }
+    }),
+  );
+  if (!lists.has(root.computer)) return undefined;
+  const agents = jobAgents(root, lists).filter((agent) => isRunning(agent.thread));
+  return { agents, unreached };
+}
+
+async function thread<E extends Env>(
+  config: GateConfig<E>,
+  env: E,
+  computerId: ComputerId,
+  upstream: Upstream,
+  id: string,
+): Promise<WatchReply> {
   const path = `/api/orchestration/threads/${encodeURIComponent(id)}/bounded`;
-  const { projection } = (await read(upstream, path)) as Detail;
+  const [detail, job] = await Promise.all([
+    read(upstream, path),
+    runningAgents(config, env, { computer: computerId, thread: id }, true),
+  ]);
+  const { projection } = detail as Detail;
   const run = projection.runs.findLast((one) => ACTIVE.has(one.status));
   const last = projection.runs.at(-1);
   const waiting = projection.runtimeRequests.some((one) => one.status === "pending");
+  const state = waiting ? "waiting" : run ? "working" : last?.status === "failed" ? "failed" : "done";
+  const problem =
+    state === "failed"
+      ? projection.turnItems?.findLast((one) => one.type === "error" && one.runId === last?.id)
+          ?.failure?.message
+      : undefined;
   return {
     status: 200,
     body: {
       id,
       title: projection.thread.title,
-      state: waiting ? "waiting" : run ? "working" : last?.status === "failed" ? "failed" : "done",
+      state,
+      ...(problem ? { problem: problem.slice(0, PROBLEM_CHARS) } : {}),
       run: run?.id ?? null,
+      ...(job
+        ? {
+            agents: {
+              running: job.agents.length,
+              // The watch says that the others can't be stopped from there.
+              stoppable: job.agents.filter((agent) => agent.ends).length,
+              unreached: job.unreached,
+            },
+          }
+        : {}),
       account: projection.thread.modelSelection.instanceId,
       model: projection.thread.modelSelection.model,
       options: projection.thread.modelSelection.options ?? [],
       messages: projection.messages
         .filter(({ role, text }) => (role === "user" || role === "assistant") && text.trim())
         .slice(-MESSAGES)
-        .map((message) => ({
-          id: message.id,
-          mine: message.role === "user",
-          text: message.text.slice(0, MESSAGE_CHARS),
-          cut: message.text.length > MESSAGE_CHARS,
-          at: message.createdAt,
-        })),
+        .map(shownMessage),
     },
   };
 }
@@ -221,6 +354,7 @@ type Provider = {
   enabled: boolean;
   status: string;
   models?: Model[];
+  apiProvider?: { name: string };
 };
 const MODES = ["approval-required", "auto-accept-edits", "auto", "full-access"];
 type Config = {
@@ -230,6 +364,7 @@ type Config = {
     projectSettingsOverrides?: Record<string, { defaultRuntimeMode?: string }>;
   };
   managedPolicy?: { limits?: { maxRuntimeMode?: string } };
+  environment?: { capabilities?: { threadStop?: boolean } };
 };
 type Model = {
   slug: string;
@@ -281,15 +416,18 @@ async function accounts(upstream: Upstream): Promise<WatchReply> {
     status: 200,
     body: {
       accounts: providers.flatMap((provider) => {
-        const model = provider.models?.find((one) => one.isDefault);
+        const models = (provider.models ?? []).filter((one) => one.slug);
+        // Some services mark no model as their default. The other apps then use the first.
+        const model = models.find((one) => one.isDefault) ?? models[0];
         if (!provider.enabled || provider.status !== "ready" || !model) return [];
         return [
           {
             id: provider.instanceId,
             kind: provider.driver,
             name: provider.displayName ?? provider.instanceId,
+            ...(provider.apiProvider ? { service: provider.apiProvider.name } : {}),
             model: model.slug,
-            models: (provider.models ?? []).map((one) => ({
+            models: models.map((one) => ({
               id: one.slug,
               name: one.name ?? one.slug,
               options: (one.capabilities?.optionDescriptors ?? []).flatMap(option),
@@ -382,6 +520,47 @@ async function stop(upstream: Upstream, input: WatchInput): Promise<WatchReply> 
   return { status: 200, body: {} };
 }
 
+/**
+ * Stops the job's running agents, parents first. The chat's own reply keeps going. The answer says
+ * when a linked computer was not reached, as text, since older watches read only text here.
+ */
+async function stopAgents<E extends Env>(
+  config: GateConfig<E>,
+  env: E,
+  computerId: ComputerId,
+  input: WatchInput,
+): Promise<WatchReply> {
+  const root = { computer: computerId, thread: field(input, "thread", ID) };
+  const job = await runningAgents(config, env, root);
+  if (!job) throw new Refused(503, "computer_offline");
+  const targets = job.agents.filter((agent) => agent.stoppable);
+  const threadStop = new Map<ComputerId, boolean>();
+  let failed = targets.length > STOPS;
+  for (const { computer: at, thread } of targets.slice(0, STOPS)) {
+    const upstream = computer(config, env, at)!;
+    try {
+      let whole = threadStop.get(at);
+      if (whole === undefined) {
+        const { environment } = (await rpc(upstream, "server.getConfig", {})) as Config;
+        whole = environment?.capabilities?.threadStop === true;
+        threadStop.set(at, whole);
+      }
+      // Older servers stop only a named run.
+      if (!whole && !thread.activeRunId) throw new Refused(502, "computer_refused");
+      await rpc(upstream, "orchestration.dispatchCommand", {
+        ...(whole ? { type: "thread.stop" } : { type: "run.interrupt", runId: thread.activeRunId }),
+        commandId: `watch:${crypto.randomUUID()}`,
+        threadId: thread.id,
+      });
+    } catch {
+      // The others are still worth stopping.
+      failed = true;
+    }
+  }
+  if (failed) throw new Refused(502, "stop_incomplete");
+  return { status: 200, body: job.unreached > 0 ? { unreached: String(job.unreached) } : {} };
+}
+
 export async function watchCall<E extends Env>(
   config: GateConfig<E>,
   env: E,
@@ -394,7 +573,9 @@ export async function watchCall<E extends Env>(
     if (!id) throw new Refused(404, "unknown_computer");
     const upstream = computer(config, env, id);
     if (!upstream) throw new Refused(503, "computer_offline");
-    if (action === "GET thread") return await thread(upstream, field(input, "thread", ID));
+    if (action === "GET thread")
+      return await thread(config, env, id, upstream, field(input, "thread", ID));
+    if (action === "POST stop-agents") return await stopAgents(config, env, id, input);
     if (action === "GET accounts") return await accounts(upstream);
     if (action === "POST send") return await send(upstream, input);
     if (action === "POST stop") return await stop(upstream, input);

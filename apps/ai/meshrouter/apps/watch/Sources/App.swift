@@ -2,10 +2,15 @@ import SwiftUI
 
 @main
 struct MeshRouterWatchApp: App {
-    @State private var model = Model()
+    @State private var model = Model(dictation: .shared)
+    @State private var dictation = Dictation.shared
     @Environment(\.scenePhase) private var scene
 
-    init() { PhoneLink.shared.activate() }
+    init() {
+        // The iPhone coming into reach is a chance to get or change the key.
+        PhoneLink.shared.whenReachable = { Task { await Dictation.shared.sync() } }
+        PhoneLink.shared.activate()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -17,10 +22,17 @@ struct MeshRouterWatchApp: App {
                 }
             }
             .environment(model)
+            .environment(dictation)
+            // When the Watch opens and the iPhone is near, take its key and settings.
+            .task(id: scene) {
+                guard scene == .active else { return }
+                await dictation.sync()
+            }
             .task(id: scene) {
                 guard scene == .active else { return }
                 while !Task.isCancelled {
-                    if model.phase != .signedOut { await model.refresh() }
+                    // Signed out too: the iPhone may be able to vouch by now.
+                    await model.refresh()
                     try? await Task.sleep(for: .seconds(15))
                 }
             }

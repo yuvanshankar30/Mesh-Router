@@ -102,6 +102,58 @@ it("offers to open a subagent running in a linked environment", async () => {
   await expect.element(details).not.toBeInTheDocument();
 });
 
+it("says Running for a formatted command the chat does not wait on", async () => {
+  await using _screen = await render(
+    <div style={{ width: 600 }}>
+      <ThreadNow
+        attention={null}
+        goal={null}
+        work={
+          backgroundWorkNowItems({
+            environmentId: EnvironmentId.make("test"),
+            threadId: ThreadId.make("thread"),
+            locale: undefined,
+            tasks: [
+              {
+                taskId: "shell-task",
+                itemId: TurnItemId.make("shell-item"),
+                kind: "command",
+                description: "sleep 600 && echo done",
+                command: "sleep 600 && echo done",
+              },
+            ],
+            turnItems: [
+              {
+                id: TurnItemId.make("shell-item"),
+                threadId: ThreadId.make("thread"),
+                runId: null,
+                nodeId: null,
+                providerThreadId: null,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 1,
+                status: "running",
+                title: null,
+                startedAt: null,
+                completedAt: null,
+                updatedAt: DateTime.makeUnsafe("2026-11-09T00:00:00Z"),
+                type: "command_execution",
+                input: "sleep 600 && echo done",
+              },
+            ],
+            stopDisabled: false,
+            stopping: false,
+            onStop: async () => undefined,
+            onOpenThread: () => undefined,
+          }).background
+        }
+      />
+    </div>,
+  );
+  await expect.element(page.getByText("Running · sleep 600 && echo done")).toBeVisible();
+});
+
 it("offers Details for a task the line already shows only when the line is cut off", async () => {
   const view = (width: number) => (
     <div style={{ width }}>

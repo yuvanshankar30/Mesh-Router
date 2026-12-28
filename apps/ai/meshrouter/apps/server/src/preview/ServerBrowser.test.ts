@@ -4297,6 +4297,55 @@ it.effect("preview_open rejects a desktop navigation that failed before automati
   ).pipe(Effect.provide(layer)),
 );
 
+it.effect("tells a viewer that another document shows, which no frame has to", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { browser, tabId } = yield* ready;
+      const viewer = yield* browser.attachViewer(viewerInput(tabId, true));
+      const navigated = (frame: object) => {
+        for (const session of contexts[0]!.sessions) session.emit("Page.frameNavigated", { frame });
+      };
+      navigated({ id: "inner", parentId: "main" });
+      navigated({ id: "main" });
+      const outputs = yield* Queue.takeAll(viewer.output);
+      expect(outputs.filter(({ _tag }) => _tag === "documentChanged")).toHaveLength(1);
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
+it.effect("a page zoomed once and back takes each later size for good", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { browser, tabId } = yield* ready;
+      const manager = yield* Manager.PreviewManager;
+      const viewer = yield* browser.attachViewer(viewerInput(tabId, true));
+      yield* viewer.input({ type: "takeControl" });
+      const threadId = scope.thread.threadId;
+      const shown = (width: number) =>
+        Stream.fromQueue(viewer.output).pipe(
+          Stream.takeUntil((output) => output._tag === "viewport" && output.width === width),
+          Stream.runDrain,
+        );
+      const { width } = contexts[0]!.page.viewportSize()!;
+      yield* manager.adjust({ threadId, tabId, zoomFactor: 2 });
+      yield* shown(width / 2);
+      yield* manager.adjust({ threadId, tabId, zoomFactor: 1 });
+      yield* shown(width);
+      yield* viewer.input({
+        type: "viewport",
+        setting: { _tag: "freeform", width: 1200, height: 800 },
+      });
+      // A reload lays the page out at the last size its session was given.
+      const sizes = contexts[0]!.sessions.flatMap((session) =>
+        session.send.mock.calls.filter(
+          ([method]) => method === "Emulation.setDeviceMetricsOverride",
+        ),
+      );
+      expect(sizes.at(-1)![1]).toMatchObject({ width: 1200, height: 800 });
+    }),
+  ).pipe(Effect.provide(layer)),
+);
+
 it.effect("a popup opens in its opener's appearance and names its opener", () =>
   Effect.scoped(
     Effect.gen(function* () {

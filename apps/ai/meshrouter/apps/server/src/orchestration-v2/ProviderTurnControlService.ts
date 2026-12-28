@@ -8,6 +8,7 @@ import {
   RunAttemptId,
   ThreadId,
   type NodeId,
+  type RunId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { withMessageSenderNote } from "@t3tools/contracts/orchestrationV2";
@@ -49,6 +50,7 @@ export interface ProviderTurnControlServiceV2Shape {
     readonly subagent?: {
       readonly id: NodeId;
       readonly nativeTaskId: string;
+      readonly stopAllForRun?: RunId | undefined;
       readonly requestedAt?: DateTime.Utc;
     };
     readonly threadId: ThreadId;
@@ -301,6 +303,9 @@ export const layer: Layer.Layer<
             return yield* session.value.stopSubagent({
               providerThread: loaded.providerThread,
               nativeTaskId: input.subagent.nativeTaskId,
+              ...(input.subagent.stopAllForRun === undefined
+                ? {}
+                : { stopAllForRun: input.subagent.stopAllForRun }),
               ...(input.subagent.requestedAt === undefined
                 ? {}
                 : { requestedAt: input.subagent.requestedAt }),

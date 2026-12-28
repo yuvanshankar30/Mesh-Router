@@ -6,30 +6,65 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
 ## How it works
 
 - The Worker sees every request (`run_worker_first`). Signed out, a page request gets the sign-in
-  page, `/signin/{signin.js,signin.css,inter.woff2}` are readable, and everything else is
-  `401 {"error":"signed_out"}`.
-- Sign-in: Firebase Google sign-in (project `example`). `POST /gate/signin` verifies the ID token
-  (RS256, Google's keys, issuer, audience, verified email, `google.com`, signed in within 5 minutes)
-  and the two addresses in `src/config.ts`. Every refusal is the same `403`.
-- Session: `__Host-mr_session`, 24 h at most and 8 h idle. Only its SHA-256 is stored, in the one
-  Durable Object (`Gate`). Only
-  `POST /gate/active` counts as use: the page sends it on real input, at most every 5 minutes. An
-  open tab talks to the gate by itself, so other traffic does not count.
-- `GET /gate/session`, `GET /gate/computers`, `POST /gate/signin|active|signout|signout-all`.
-- The phone app signs in through `GET /signin/app?challenge=...`, opened in iOS's own sign-in sheet.
-  After Google, `POST /gate/app/code` returns a one-time code (60 s, stored hashed, spent by the
-  first try), and the app trades it with its PKCE secret at `POST /gate/app/session` for a normal
-  session. Known limit: another app on the phone could copy the `meshrouter://` address and ask for
-  its own sign-in. You would still have to accept it, so only continue when you tapped the button.
+  page (with the header `x-meshrouter-signin: 1`, so the Mac app treats it as signed out without
+  drawing Google's page), `/signin/{signin.js,signin.css,inter.woff2}` are readable, and everything
+  else is `401 {"error":"signed_out"}`. A cookie for a removed device (or after **Sign out
+  everywhere**) gets `401 {"error":"signed_out","removed":true}`; an expired cookie does not.
+- Sign-in: Firebase Google sign-in (project `example`, set in `src/index.ts`). `POST /gate/signin`
+  verifies the ID token (RS256, Google's keys, issuer, audience, verified email, `google.com`,
+  signed in within 5 minutes) and the addresses in `src/config.ts`. Every refusal is the same `403`.
+- Sessions: `__Host-mr_session`. Only its SHA-256 is stored, in the one Durable Object (`Gate`). A
+  browser session lasts **24 h at most and 8 h idle**. A connected device session (and its Apple
+  Watch) lasts **30 days at most and 14 days idle**. Only `POST /gate/active` counts as use: the page
+  sends it on real input, at most every 5 minutes. An open tab talks to the gate by itself, so other
+  traffic does not count.
+- `GET /gate/session` gives `createdAt` (when this sign-in began), `expiresAt` (the session's max
+  end) and `endsAt` (the earlier of that and the idle end). Asking is not use. The web app names
+  stored data by `createdAt`, so changing a limit does not wipe a signed-in person's drafts.
+- Website routes: `GET /gate/session`, `GET /gate/computers`,
+  `POST /gate/signin|active|signout|signout-all`.
+- Connecting an iPhone or Mac app with a code (only a website session may call `/gate/devices…`;
+  devices and watches get `403 {"error":"website_only"}`):
+  - The website opens `/signin/connect`, a separate gate page with the sign-in page's rules so the
+    main web app never loads Google's scripts or sees the code.
+  - `POST /gate/devices/code` `{idToken}` checks a fresh Google sign-in (under 5 minutes) and
+    returns a one-time code (256 random bits, stored hashed, 5 minutes from making to finishing).
+    A new code replaces any older code from the same browser session.
+  - `GET /gate/devices/code` returns `{state, name, number}` (never the code).
+  - `POST /gate/app/connect` `{code, challenge, name}` claims the code (no session; refuses requests
+    with `sec-fetch-site`) and returns a 4-digit `{number}`. The first claim wins.
+  - `POST /gate/devices/approve` `{number}` marks that request approved.
+  - `POST /gate/app/connect/finish` `{code, verifier}` (refuses `sec-fetch-site`) returns `202`
+    while waiting, `204` with the session cookie once approved, or `403 refused`.
+  - `GET /gate/devices` lists sessions (`id`, `name`, `email`, `createdAt`, `seenAt`, `current`,
+    `watch`). `POST /gate/devices/remove` `{id}` ends that session, closes its sockets and ends its
+    watch.
+  - Run `apps/ai/ops/check-gate.sh <site-url>` before installing new app builds: it sends `{}` to
+    `/gate/app/connect` and expects `403 {"error":"refused"}` (older gates answer `401`).
+- Older app sign-in (kept until old builds are replaced): the phone app signs in through
+  `GET /signin/app?challenge=...`, opened in iOS's own sign-in sheet. After Google,
+  `POST /gate/app/code` returns a one-time code (60 s, stored hashed, spent by the first try), and
+  the app trades it with its PKCE secret at `POST /gate/app/session` for a normal session. Known
+  limit: another app on the phone could copy the `meshrouter://` address and ask for its own sign-in.
+  You would still have to accept it, so only continue when you tapped the button.
 - The Apple Watch app has no sign-in page. It makes its own PKCE secret and sends the public half to
-  the iPhone app, which asks `POST /gate/app/watch` for a one-time code with its own session. The
-  watch trades that code and its secret as above. The two are one sign-in:
-  signing out on the iPhone, or its 24 hours running out, ends the watch's session as well.
-- `/gate/watch/...` (`src/watch.ts`) are the watch's calls: `home`, `thread`, `accounts`, `send` and
-  `stop`. Real watches allow no WebSocket, so the gate opens a short one to the computer itself.
-- `POST /gate/transcribe` (`src/voice.ts`) is voice typing on every device. It takes one recording (at
-  most 16 MB, 30 a minute) and sends it to Groq (`whisper-large-v3-turbo`) with `GROQ_API_KEY`. The
-  gate keeps neither the recording nor the text.
+  the iPhone app, which asks `POST /gate/app/watch` for a one-time code with its own session (a
+  watch may not vouch for another watch). The watch trades that code and its secret at
+  `POST /gate/app/session`. The two are one sign-in: signing out or removing the iPhone, or its
+  session running out, ends the watch's session as well.
+- `/gate/watch/...` (`src/watch.ts`) are the watch's calls: `home`, `thread`, `accounts`, `send`,
+  `stop` and `stop-agents`. `thread` also counts the running agents of the chat's job
+  (`src/job.ts`), and `stop-agents` stops them, except a provider's own and any that may belong to
+  another chat. Both say when a linked computer did not answer. The count waits at most 3 s for one,
+  then leaves it out for a minute. Real watches allow no WebSocket, so the gate opens a short one to
+  the computer itself.
+- `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser, Mac and Android,
+  and for the iPhone app and Watch when no owner Groq key is saved. The iPhone app, its keyboard and
+  the Watch use the owner's own key straight to Groq when they have one, and do not call this route.
+  It takes one recording (at most 16 MB, 30 a minute) and sends it to Groq
+  (`whisper-large-v3-turbo`) with `GROQ_API_KEY`. The gate keeps neither the recording nor the text.
+  `GET /gate/voice` says `{ available }`; the browser, Mac and phone apps ask it before the microphone
+  opens when they would use this route, so a missing key is known before speaking.
 - `/env/<id>/...` (`pc`, `mac`) goes to that computer with the prefix removed, the browser's
   cookies, `Origin` and credentials dropped and the computer's own bearer token added.
 - WebSockets are relayed by the Durable Object, so sign-out and expiry close them (code 4401).
@@ -37,8 +72,18 @@ and proxies to the T3 servers on the owner's computers. It replaces the old `app
 - Writes and upgrades need `Origin: https://meshrouter.example.com` exactly.
 - Every reply from a computer (except PDF) gets `Content-Security-Policy: sandbox` without
   `allow-same-origin`, on top of the computer's own.
-- Limits per minute: sign-in 10 per address and 30 overall; other signed-out calls to `/gate` and
-  `/env` 60 per address and 300 overall; signed in 3000 per session.
+  A PDF is sent on as exactly `application/pdf`, because browsers believe the last type in a list. A
+  computer cannot send `x-meshrouter-signin`, and the web app and the iPhone ask `/gate/session`
+  before they believe a `signed_out` that came from a computer's address.
+- `GET /gate/computers` asks each computer whether it accepts the gate's token. If not, the computer
+  is `online` with `problem: "token"`, and the apps say to issue a new one (see Secrets).
+- A computer that accepts a connection but never answers is given up on: 10 s to open a WebSocket
+  (90 s for the preview browser's, which the computer may have to install first), 30 s for the first
+  byte of a read. Writes have no limit.
+- Limits per minute: sign-in 10 per address and 30 overall; `/gate/app/connect` and
+  `/gate/app/connect/finish` share 60 per address (no shared cap); making connect codes 10 per
+  session; other signed-out calls to `/gate` and `/env` 60 per address and 300 overall; signed in
+  3000 per session.
 - Anything that goes wrong inside answers `503` or `401`.
 
 ### Blocked computer routes (`src/proxy.ts`)
@@ -55,14 +100,15 @@ Only HTTP routes are filtered. What a signed-in user can do over the app's own R
 
 ### Known limits
 
-- A sandboxed HTML preview cannot load neighbouring files: its requests carry no cookie.
+- A sandboxed HTML preview cannot load neighbouring files: its requests carry no cookie. The app says
+  so above the page and offers its preview browser instead.
 - HTML put in an `srcdoc` frame inherits the app's policy, so its inline scripts do not run.
 - Sign-out closes WebSockets, not an HTTP download already in progress.
 
 ## Secrets
 
 Two Worker secrets, one T3 bearer token per computer. There are no defaults: without the secret
-(or the binding) that computer is offline.
+(or the binding) that computer is offline. The Watch leaves it out unless neither is set up.
 
 1. On each computer, issue a session token for the gate with the T3 server's CLI:
    `t3 auth session issue --label gate --ttl <lifetime> --token-only` (the default scopes are the
@@ -72,23 +118,33 @@ Two Worker secrets, one T3 bearer token per computer. There are no defaults: wit
 
 The Firebase values in `wrangler.jsonc` are the public web config, not secrets.
 
-`GROQ_API_KEY` is for voice typing; without it `/gate/transcribe` answers `503`. Run
-`python3 apps/ai/ops/set-voice-key.py`: it asks for the key without showing it, checks it with Groq,
-and saves it as this Worker secret and in this Mac's Keychain (`meshrouter.groq`).
+`GROQ_API_KEY` is the gate's own key for `/gate/transcribe`; without it that route answers `503`. It
+stays on the gate and is never sent to a phone or Watch. The iPhone app, its keyboard and the Watch
+now hold the owner's own Groq key in the Keychain and send it only to Groq; with that key they do
+not use the gate's key. Run `python3 apps/ai/ops/set-voice-key.py`: it asks for the key without
+showing it, checks it with Groq, and saves it as this Worker secret and in this Mac's Keychain
+(`meshrouter.groq`).
 
 ## Deploy
 
-Only the orchestrator deploys.
+Only the orchestrator deploys. For the full step-by-step setup, see
+[`docs/guides/web-app.md`](../../../docs/guides/web-app.md).
 
-1. Each computer needs a Workers VPC service for its T3 port (`wrangler vpc service list`), with its
+1. Set your own values in `src/config.ts` (`ALLOWED_EMAILS`), `src/index.ts` (`PROJECT_ID`,
+   `ORIGIN`) and `wrangler.jsonc` (`routes`, `vars`, `vpc_services`).
+2. Each computer needs a Workers VPC service for its T3 port (`wrangler vpc service list`), with its
    id in `vpc_services` in `wrangler.jsonc` (bindings `COMPUTER_PC`, `COMPUTER_MAC`).
-2. Check that `meshrouter.example.com` is an authorised domain in Firebase Authentication, that
+3. Check that `meshrouter.example.com` is an authorised domain in Firebase Authentication, that
    `https://example.com/__/auth/handler` is an authorised redirect URI, and that the web API key
    has no HTTP referrer restriction that needs more than a same-origin `Referer`.
-3. Build the app: `pnpm exec vp build` in `apps/ai/meshrouter/apps/web`.
-4. `pnpm --filter @meshrouter/gate assets` (drops `*.map`, fails on files over 25 MiB).
-5. `pnpm --filter @meshrouter/gate test`, then `pnpm exec wrangler deploy` here.
-6. Set the two secrets (above).
+4. Build the app: `pnpm install --frozen-lockfile`, then `pnpm build`, in `apps/ai/meshrouter`.
+   Plain `pnpm build` works for both local use and the website.
+5. In `apps/ai/gate`: `pnpm install --frozen-lockfile`, then `pnpm assets` (adds
+   `<meta name="meshrouter-gate" content="1">` to served HTML pages, drops `*.map`, fails if a page
+   has no `<head>` or a file is over 25 MiB).
+6. In `apps/ai/gate`: `pnpm test`, then `pnpm exec wrangler deploy`.
+7. Set the two secrets (above).
+8. Verify with `apps/ai/ops/check-gate.sh https://meshrouter.example.com`.
 
 ## Roll back
 
@@ -102,22 +158,34 @@ script that deploys it again (the `Gate` sessions and the secrets stay, unused):
 
 ## End all sessions
 
-Signed in: `POST /gate/signout-all` (from the app, or in the browser console on meshrouter.example.com:
-`await fetch("/gate/signout-all", { method: "POST" })`). It ends every session and closes their
-sockets. It does not end the Google sign-in stored in another device's browser, which can still read
-the saved session list in Firestore: for a lost device, also revoke that account's Firebase refresh
-tokens. If nobody can sign in, remove the computers' tokens
-(`wrangler secret delete T3_TOKEN_PC`, same for `MAC`) and revoke them on the computers.
+Signed in: open **Devices** in the account menu to **Remove** one device or choose **Sign out
+everywhere** (or `POST /gate/signout-all` in the browser console on `meshrouter.example.com`:
+`await fetch("/gate/signout-all", { method: "POST" })`). It ends every session, clears pending
+connect codes and closes their sockets. It does not end the Google sign-in stored in another
+device's browser, which can still read the saved session list in Firestore. For a lost or stolen
+device, see [step 8 of the web app guide](../../../docs/guides/web-app.md#8-lost-or-stolen-device).
+If nobody can sign in, remove the computers' tokens (`wrangler secret delete T3_TOKEN_PC`, same for
+`MAC`) and revoke them on the computers.
 
 ## Local run
 
-Local only: `src/dev.ts` accepts unsigned Auth emulator tokens and plain `http` computers.
+Local only: `src/dev.ts` accepts unsigned Auth emulator tokens and plain `http` computers. The gate
+has its own lockfile, so install it here as well as the app. Needs Node 26.15.1 and pnpm 12.26.0.
+
+1. Build the app, in `apps/ai/meshrouter`: `pnpm install --frozen-lockfile`, then `pnpm build`.
+2. Start a MeshRouter server there and issue a token for the gate (see [Secrets](#secrets)). With a
+   built app the CLI is `node apps/server/dist/bin.mjs`. Give both the same `--base-dir`.
+3. In `apps/ai/gate`:
 
 ```sh
-cp apps/ai/gate/.dev.vars.example apps/ai/gate/.dev.vars   # fill in; gitignored
-pnpm emulators                                             # Auth emulator, project demo-meshrouter
-pnpm --filter @meshrouter/gate assets                     # after building the app
-pnpm --filter @meshrouter/gate dev                        # http://127.0.0.1:8790
+pnpm install --frozen-lockfile
+cp .dev.vars.example .dev.vars   # set DEV_COMPUTER_PC to that server and T3_TOKEN_PC to its token
+pnpm assets                      # copies the built app and makes the sign-in page
+pnpm emulators                   # Google sign-in stand-in; leave it running
 ```
 
-Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`.
+4. In a second terminal, in `apps/ai/gate`: `pnpm dev`, then open `http://127.0.0.1:8790`. In the
+   sign-in window choose **Add new account** and use an email from `src/config.ts`.
+
+Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`. Nothing runs at
+`DEV_FIRESTORE_EMULATOR_URL`, so the list of saved sign-ins does not work locally.

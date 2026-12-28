@@ -48,7 +48,10 @@ const KEPT_SETTINGS = [
   "fontSizeTerminal",
   "fontSmoothing",
   "glassOpacity",
+  "inAppNotificationsEnabled",
   "language",
+  "notificationMode",
+  "notificationsOnlyWhenNeeded",
   "onboardingCompletedAt",
   "panelAnimationDurationMs",
   "sendShortcut",
@@ -58,7 +61,19 @@ const KEPT_SETTINGS = [
   "wordWrap",
 ];
 
-const KEPT_SESSION_KEYS = new Set(["meshrouter:signed-out-reload"]);
+export const SESSION_ENDED_KEY = "meshrouter:signed-out-reload";
+const KEPT_SESSION_KEYS = new Set([SESSION_ENDED_KEY]);
+const SESSION_ENDED_NOTICE_MS = 60_000;
+
+/** Whether this tab was just sent to the sign-in page because its session ended by itself. */
+export function sessionJustEnded(): boolean {
+  try {
+    const endedAt = Number(window.sessionStorage.getItem(SESSION_ENDED_KEY) ?? 0);
+    return Date.now() - endedAt < SESSION_ENDED_NOTICE_MS;
+  } catch {
+    return false;
+  }
+}
 const FIREBASE_AUTH_DATABASE = "firebaseLocalStorageDb";
 // Only for browsers that cannot list their databases.
 const KNOWN_DATABASES = [

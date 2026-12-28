@@ -1,5 +1,7 @@
+import { useOpenThreadFamily } from "~/hooks/useOpenThreadFamily";
 import { useAtomValue } from "@effect/atom-react";
-import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import {
   threadErrorText,
@@ -23,10 +25,9 @@ import { isElectron } from "../env";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
-import { environmentUnreachableAtom } from "../state/presentation";
-import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentUnreachableAtom, useEnvironmentConnection } from "../state/presentation";
 import { useEnvironmentShellStatus } from "../state/shell";
-import { environmentThreadShells, threadFamilies, useEnvironmentThread } from "../state/threads";
+import { environmentThreadShells, useEnvironmentThread } from "../state/threads";
 import {
   buildThreadRouteParams,
   isThreadRouteSnapshotAuthoritative,
@@ -34,24 +35,6 @@ import {
   type ThreadRouteRenderState,
   type ThreadRouteTarget,
 } from "../threadRoutes";
-
-/**
- * Keeps the family of an open thread the shell leaves out (an older settled thread) in the shell
- * rows until the route leaves it, so every reader of its shell row finds it.
- */
-export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: boolean) {
-  const key = threadRef === null ? null : scopedThreadKey(threadRef);
-  // Sticks to the route thread, so the row the family brings in does not release it.
-  const [mountedKey, setMountedKey] = useState<string | null>(null);
-  const nextKey = missing || mountedKey === key ? key : null;
-  if (nextKey !== mountedKey) setMountedKey(nextKey);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the open thread's family in the thread family registry until the route leaves it
-  useEffect(() => {
-    const ref = mountedKey === null ? null : parseScopedThreadKey(mountedKey);
-    if (ref === null) return;
-    return threadFamilies.mount(appAtomRegistry, ref.environmentId, ref.threadId);
-  }, [mountedKey]);
-}
 
 /**
  * The load error of an unloaded thread, or null. Each retry clears the error while it runs, so
@@ -90,6 +73,7 @@ export function ThreadRouteView({
   background?: boolean;
 }) {
   const navigate = useNavigate();
+  const messages = useMessages();
   // Matches still name the thread being left while a navigation away from it loads.
   const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;
@@ -107,6 +91,7 @@ export function ThreadRouteView({
   const environmentUnreachable = useAtomValue(
     environmentUnreachableAtom(serverThreadRef?.environmentId ?? null),
   );
+  const { connection } = useEnvironmentConnection(serverThreadRef?.environmentId ?? null);
   const bootstrapComplete = isThreadRouteSnapshotAuthoritative(shellStatus);
   const draftThread = useComposerDraftStore((store) =>
     serverThreadRef ? store.getDraftThreadByRef(serverThreadRef) : null,
@@ -172,6 +157,7 @@ export function ThreadRouteView({
     unlistedThreadDetail,
     draftThreadExists: draftThread !== null,
     environmentUnreachable,
+    connectionBlocked: connection?.phase === "error",
   });
   const loadFailure = useThreadLoadFailure(
     unlistedThreadRef,
@@ -253,7 +239,9 @@ export function ThreadRouteView({
   } else if (hiddenByTagFilter) {
     redirect = <Navigate to="/" replace />;
   } else if (loadFailure !== null) {
-    view = <ThreadLoadFailedState error={loadFailure} />;
+    view = <ThreadLoadFailedState message={threadErrorText(loadFailure, messages)} />;
+  } else if (renderState === "blocked" && connection !== null) {
+    view = <ThreadLoadFailedState message={connectionErrorText(connection, messages)} />;
   } else if (offShellBlocked) {
     // Before the shell bootstraps, a listed visible thread can still look off-shell.
     if (bootstrapComplete && unlistedThread !== null) redirect = <Navigate to="/" replace />;
@@ -288,15 +276,14 @@ export function ThreadRouteView({
   );
 }
 
-function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
-  const messages = useMessages();
+function ThreadLoadFailedState({ message }: { message: string | null }) {
   return (
     <Empty className="flex-1">
       <EmptyHeader>
         <EmptyTitle>
           <T>Could not load this thread</T>
         </EmptyTitle>
-        <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
+        <EmptyDescription>{message}</EmptyDescription>
       </EmptyHeader>
     </Empty>
   );

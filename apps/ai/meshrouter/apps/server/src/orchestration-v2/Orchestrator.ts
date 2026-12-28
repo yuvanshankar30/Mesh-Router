@@ -23,6 +23,7 @@ import { threadIssueKeysEqual } from "@t3tools/contracts/issue";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
+  type OrchestrationV2Actor,
   type OrchestrationV2ThreadLinkMetadata,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -71,6 +72,8 @@ import {
   latestProviderTurnForAttempt,
   liveQuestionRequestIds,
   canStopNativeSubagent,
+  canStopNativeSubagentsForRun,
+  subagentStopRunId,
   isIntermediateCheckpointBaseline,
   repositoryRewindCheckpoint,
   parseGoalCommand,
@@ -85,6 +88,7 @@ import {
   isRuntimeModeAbove,
   RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
+import type { SessionTypeId } from "@t3tools/contracts/sessionType";
 import {
   type ServerSettings as ServerSettingsValue,
   resolveProviderInstanceEnabled,
@@ -868,6 +872,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.project.adopt-folder":
     case "thread.runtime-mode.set":
     case "thread.interaction-mode.set":
+    case "thread.session-type.set":
     case "thread.model-selection.set":
     case "provider-session.detach":
     case "message.dispatch":
@@ -929,6 +934,21 @@ const decodeUserInputAnswers = Schema.decodeUnknownEffect(
     ]),
   ),
 );
+
+/**
+ * The session type a new thread starts with. A helper takes no type from its parent, but one whose
+ * parent is in Plan is held to that mode, so it is a Plan thread and shows as one.
+ */
+function createdSessionType(command: {
+  readonly createdBy: OrchestrationV2Actor;
+  readonly interactionMode: ProviderInteractionMode;
+  readonly sessionType?: SessionTypeId | null | undefined;
+}) {
+  return (
+    command.sessionType ??
+    (command.createdBy === "agent" && command.interactionMode === "plan" ? "plan" : undefined)
+  );
+}
 
 function pendingThreadTitleGenerationEffect(
   commandId: CommandId,
@@ -5138,6 +5158,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
         ? command.group
         : undefined;
+    const sessionType = createdSessionType(command);
     const thread: OrchestrationV2AppThread = {
       createdBy: command.createdBy,
       creationSource: command.creationSource,
@@ -5148,7 +5169,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       providerInstanceId: command.modelSelection.instanceId,
       modelSelection: command.modelSelection,
       runtimeMode: command.runtimeMode,
-      interactionMode: command.interactionMode,
+      interactionMode: sessionType === "plan" ? "plan" : command.interactionMode,
+      ...(sessionType === undefined ? {} : { sessionType }),
       branch: command.branch,
       worktreePath: command.worktreePath,
       ...(command.toolOverrides === undefined ? {} : { toolOverrides: command.toolOverrides }),
@@ -5559,6 +5581,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.title.regeneration.complete"
           | "thread.runtime-mode.set"
           | "thread.interaction-mode.set"
+          | "thread.session-type.set"
           | "thread.model-selection.set"
           | "provider.switch";
       }
@@ -5648,7 +5671,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: "Thread groups is off on this machine. Turn it on in its Settings → Labs.",
+          cause:
+            "Thread groups is off on this machine. Turn it on from the command palette, or in the MeshRouter phone app under Settings → Labs.",
         });
       }
       if (command.expectedGroup !== undefined && !sameGroup(command.expectedGroup)) {
@@ -6901,7 +6925,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         case "thread.runtime-mode.set":
           return { ...thread, runtimeMode: command.runtimeMode, updatedAt: now };
         case "thread.interaction-mode.set":
-          return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
+          return {
+            ...thread,
+            // The Plan session type owns the mode. Clients from before session types send
+            // "default" with every message, which must not end it.
+            interactionMode: thread.sessionType === "plan" ? "plan" : command.interactionMode,
+            updatedAt: now,
+          };
+        case "thread.session-type.set":
+          return {
+            ...thread,
+            // A thread that never had a type stays untouched by a second "Normal".
+            ...(command.sessionType === null && thread.sessionType === undefined
+              ? {}
+              : { sessionType: command.sessionType }),
+            interactionMode: command.sessionType === "plan" ? "plan" : "default",
+            updatedAt: now,
+          };
         case "thread.model-selection.set":
         case "provider.switch":
           return {
@@ -7000,6 +7040,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         case "thread.runtime-mode.set":
           return "thread.runtime-mode-updated" as const;
         case "thread.interaction-mode.set":
+        // The same event, which clients from before session types already decode.
+        case "thread.session-type.set":
           return "thread.interaction-mode-updated" as const;
         case "thread.model-selection.set":
           return thread.providerInstanceId === command.modelSelection.instanceId
@@ -12042,6 +12084,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.title === undefined ? {} : { title: command.title }),
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
+      const sessionType = createdSessionType(command);
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
           parentThread: parentProjection.thread,
@@ -12056,7 +12099,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           creationSource: command.creationSource,
         }),
         runtimeMode: command.runtimeMode,
-        interactionMode: command.interactionMode,
+        interactionMode: sessionType === "plan" ? "plan" : command.interactionMode,
+        ...(sessionType === undefined ? {} : { sessionType }),
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
       const task: OrchestrationV2Subagent = {
@@ -16637,16 +16681,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   ) {
     const {
       runs: [run],
-      subagents: [subagent],
+      subagents: [representative],
     } = yield* loadProjectionForCommand(command, ["runs", "subagents"], {
       runIds: [command.runId],
       subagentIds: [command.subagentId],
     });
+    const { allForRun } = command;
+    let subagent = representative;
     // User Stop cancels app-owned tasks with no bound child run unless they are the child's
     // original task, regardless of other child work. Bound runs keep their settlement path
     // because results may still arrive; the client's next child stop interrupts the run.
     // Rewrite ended tasks so clients with stale copies see them end.
     if (
+      !allForRun &&
       subagent?.origin === "app_owned" &&
       subagent.childThreadId !== null &&
       subagent.runId === command.runId
@@ -16670,7 +16717,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           (yield* projectionStore
             .getThreadRecords(childThreadId, ["runs"])
             .pipe(Effect.mapError(projectionError))).runs.some(
-            (childRun) => childRun.delegatedTaskId === subagent.id,
+            (childRun) => childRun.delegatedTaskId === representative?.id,
           ))
       )
         return;
@@ -16690,10 +16737,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if (
-      subagent === undefined ||
-      subagent.runId !== command.runId ||
-      !canStopNativeSubagent(subagent) ||
-      subagent.nativeTaskRef?.nativeId == null
+      !allForRun &&
+      (subagent === undefined ||
+        subagent.runId !== command.runId ||
+        !canStopNativeSubagent(subagent) ||
+        subagent.nativeTaskRef?.nativeId == null)
     ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -16701,7 +16749,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: "The requested native subagent cannot be stopped on this run.",
       });
     }
-    if (!["pending", "running", "waiting"].includes(subagent.status)) return;
+    if (
+      !allForRun &&
+      subagent !== undefined &&
+      !["pending", "running", "waiting"].includes(subagent.status)
+    )
+      return;
     const providerThreadIds = run?.providerThreadId == null ? [] : [run.providerThreadId];
     const {
       providerThreads: [providerThread],
@@ -16711,9 +16764,35 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       providerTurnThreadIds: providerThreadIds,
       latestProviderTurnOnly: true,
     });
+    if (allForRun && run !== undefined && providerThread?.driver === "claudeAgent") {
+      const matchesBinding = (agent: OrchestrationV2Subagent) =>
+        canStopNativeSubagentsForRun(agent) &&
+        agent.providerInstanceId === providerThread.providerInstanceId;
+      if (
+        subagent === undefined ||
+        subagentStopRunId(subagent) !== command.runId ||
+        !matchesBinding(subagent)
+      ) {
+        const { subagents } = yield* loadProjectionForCommand(command, ["subagents"], {
+          subagentRunIds: [command.runId],
+        });
+        // The representative may have resumed in another run since the click.
+        subagent =
+          subagents.find(matchesBinding) ??
+          (representative !== undefined && matchesBinding(representative)
+            ? representative
+            : undefined);
+      }
+    }
     if (
+      run === undefined ||
+      subagent?.nativeTaskRef?.nativeId == null ||
       providerThread?.providerSessionId == null ||
       providerTurn === undefined ||
+      (allForRun &&
+        (!canStopNativeSubagentsForRun(subagent) ||
+          providerThread.appThreadId !== command.threadId ||
+          providerThread.providerInstanceId !== run.providerInstanceId)) ||
       providerThread.driver !== subagent.driver ||
       providerThread.providerInstanceId !== subagent.providerInstanceId
     ) {
@@ -16726,18 +16805,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const providerSessionId = providerThread.providerSessionId;
     const nativeTaskId = subagent.nativeTaskRef.nativeId;
     const now = yield* DateTime.now;
-    yield* emit(
-      events,
-      command,
-    )({
-      type: "subagent.updated",
-      threadId: command.threadId,
-      runId: command.runId,
-      nodeId: subagent.id,
-      providerInstanceId: subagent.providerInstanceId,
-      occurredAt: now,
-      payload: { ...subagent, updatedAt: now },
-    });
+    // The representative can already have finished. Only native outcomes update the group.
+    if (!allForRun)
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "subagent.updated",
+        threadId: command.threadId,
+        runId: command.runId,
+        nodeId: subagent.id,
+        providerInstanceId: subagent.providerInstanceId,
+        occurredAt: now,
+        payload: { ...subagent, updatedAt: now },
+      });
     yield* Ref.update(effects, (existing) => [
       ...existing,
       {
@@ -16749,7 +16830,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           providerSessionId,
           providerThreadId: providerThread.id,
           providerTurnId: providerTurn.id,
-          subagent: { id: subagent.id, nativeTaskId },
+          subagent: {
+            id: subagent.id,
+            nativeTaskId,
+            ...(allForRun ? { stopAllForRun: command.runId } : {}),
+          },
         },
       } satisfies PendingOrchestrationEffectV2,
     ]);
@@ -19534,6 +19619,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.workspace.move":
       case "thread.runtime-mode.set":
       case "thread.interaction-mode.set":
+      case "thread.session-type.set":
       case "thread.model-selection.set":
       case "provider.switch":
         yield* dispatchThreadMutation(command, events, effects);

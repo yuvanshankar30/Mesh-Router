@@ -13,6 +13,7 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { blockReloadWhile } from "../../lib/reloadSafety";
 import { composerDraftContentChanged } from "./composerSend.logic";
 
 export interface PreparingComposerImage {
@@ -36,6 +37,12 @@ const NO_PREPARING_IMAGES: ReadonlyArray<PreparingComposerImage> = [];
 const usePreparingComposerImageStore = create<{
   readonly byTargetKey: Readonly<Record<string, ReadonlyArray<PreparingComposerImage>>>;
 }>(() => ({ byTargetKey: {} }));
+
+blockReloadWhile(() =>
+  Object.values(usePreparingComposerImageStore.getState().byTargetKey).some(
+    (images) => images.length > 0,
+  ),
+);
 
 const movedImageThreads = new WeakMap<PreparingComposerImage, ComposerThreadTarget>();
 

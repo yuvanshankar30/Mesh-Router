@@ -69,6 +69,37 @@ describe("resolvePastedPath", () => {
     expect(resolvePastedPath(previous, next)).toBe(next);
   });
 
+  it.each([
+    ["~/", "/usr/local", "/usr/local"],
+    ["~/", "~/code", "~/code"],
+    ["~/", "C:\\code", "C:\\code"],
+    ["~/", "\\\\host\\share", "\\\\host\\share"],
+    ["C:\\Users\\me\\", "D:\\code", "D:\\code"],
+    ["/srv/code/", "/usr/local", "/usr/local"],
+    ["~/", "code/app", "~/code/app"],
+    ["/", "/host/share", "//host/share"],
+    ["https:", "//host/repo", "https://host/repo"],
+    ["", "/usr//local/bin", "/usr//local/bin"],
+    ["", "~/code//app", "~/code//app"],
+    ["", "./a//b", "./a//b"],
+    ["~/", "code//app", "~/code//app"],
+  ])("after %s, typing %s gives %s", (seed, typed, expected) => {
+    const box = [...typed].reduce((text, char) => resolvePastedPath(text, text + char, seed), seed);
+    expect(box).toBe(expected);
+  });
+
+  // A native input can send the next key before it has taken the rewrite.
+  it.each([
+    ["/", "~//u", "~/", "/u"],
+    ["C:\\", "~/C:\\c", "~/", "C:\\c"],
+    ["/", "/srv/code//u", "/srv/code/", "/u"],
+  ])(
+    "after %s, a late change of %s with prefill %s gives %s",
+    (previous, next, prefill, expected) => {
+      expect(resolvePastedPath(previous, next, prefill)).toBe(expected);
+    },
+  );
+
   it.each(["/Users/me/a\\ b", "'/Users/me/My Code'"])(
     "leaves %s typed one character at a time",
     (typed) => {

@@ -100,7 +100,7 @@ import {
   presentProviderGoal,
   providerGoalControls,
 } from "@t3tools/client-runtime/state/thread-execution";
-import { resolveSubagentPillSegment } from "@t3tools/client-runtime/state/thread-subagents";
+import { resolveThreadAgentsPillSegment } from "@t3tools/client-runtime/state/thread-subagents";
 import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
@@ -261,7 +261,11 @@ import {
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
-import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
+import {
+  useThreadHasSubagents,
+  useThreadJobTotals,
+  useThreadTurnSubagents,
+} from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
@@ -690,7 +694,11 @@ function ThreadDetailBody(
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
-  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
+  const jobTotals = useThreadJobTotals(props.selectedThreadDetailRef);
+  // The pill and the agents sheet count the same job, helpers included.
+  const agentsSegment = hasSubagents
+    ? resolveThreadAgentsPillSegment(turnSubagents, jobTotals, messages)
+    : null;
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -1019,12 +1027,23 @@ function ThreadDetailBody(
   }
   const goalSheetOpen = goalSheetThreadKey === selectedThreadKey && goalPresentation !== null;
   const floatingStatus = ((): FloatingWorkingStatus | null => {
+    // The pill has room for a short reason only; a tap shows all of it before retrying.
+    const reconnectOrExplain = (): void => {
+      if (props.connectionStateLabel === "error" && props.connectionError !== null) {
+        Dialog.alert(props.environmentLabel ?? gt`Connection failed`, props.connectionError, [
+          { text: gt`Close`, style: "cancel" },
+          { text: gt`Retry`, onPress: props.onReconnectEnvironment },
+        ]);
+        return;
+      }
+      props.onReconnectEnvironment();
+    };
     const connectionStatus = connectionFloatingStatus(
       {
         connectionError: props.connectionError,
         connectionState: props.connectionStateLabel,
         environmentLabel: props.environmentLabel,
-        onReconnect: props.onReconnectEnvironment,
+        onReconnect: reconnectOrExplain,
       },
       messages,
     );

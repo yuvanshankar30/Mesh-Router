@@ -74,7 +74,9 @@ export function summarizeSubagentStatuses(
 export function formatSubagentDisplayTitle(title: string): string {
   const displayTitle = title.replace(/^Subagent:\s*/i, "");
   const path = /^\/root\/(?:[^/]+\/)*([^/]+)\/?$/u.exec(displayTitle);
-  if (path === null) return displayTitle;
+  if (path === null) {
+    return displayTitle.replace(/^[ \t]{0,3}#{1,6}[ \t]+(?=\S)/gm, "").trim() || displayTitle;
+  }
 
   const name = path[1]!.replace(/[_\s]+/gu, " ").trim();
   return name.replace(/(^|\s)\S/gu, (letter) => letter.toUpperCase()) || displayTitle;
@@ -165,7 +167,9 @@ export function subagentDetailPreview(input: {
 }): string | null {
   const terminal = isTerminalSubagentStatus(input.status);
   const preferred = terminal ? input.result : input.progress;
-  const fallback = terminal ? input.progress : input.result;
+  // A stopped agent's progress says what it was doing, so it would still read as running.
+  const stopped = input.status === "cancelled" || input.status === "interrupted";
+  const fallback = stopped ? undefined : terminal ? input.progress : input.result;
   const detail = preferred?.trimStart() || fallback?.trimStart() || "";
   if (detail.length <= 280) return detail.trimEnd().replace(/\s+/gu, " ") || null;
   const whitespace = /\s+/uy;

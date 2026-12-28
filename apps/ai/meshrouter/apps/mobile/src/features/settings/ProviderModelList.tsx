@@ -15,14 +15,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
-import {
-  Animated,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ViewInstance,
-} from "react-native";
+import { Animated, Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 
@@ -33,6 +26,7 @@ import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { useBarOverlap, useSearchListBottomInset } from "../../components/ui/useBarInset";
 import { cn } from "../../lib/cn";
 import { deriveTwoLineRowHeight } from "../../lib/layout";
+import { useTextScale } from "./appearance/useScaledTextRole";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useAppearancePreferences } from "./appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -124,7 +118,7 @@ export function ProviderModelList(props: {
   const paddingBottom = useSearchListBottomInset(search);
   const barOverlap = useBarOverlap();
   const { appearance } = useAppearancePreferences();
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useTextScale();
   const rowHeight = deriveTwoLineRowHeight({ baseFontSize: appearance.baseFontSize, fontScale });
 
   const container = useRef<ViewInstance | null>(null);

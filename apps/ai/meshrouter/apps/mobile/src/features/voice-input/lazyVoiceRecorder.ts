@@ -7,7 +7,8 @@ import {
 } from "@t3tools/client-runtime/voice-input";
 
 type Subscription = { remove(): void };
-type RecordingDestination = "local" | "environment";
+/** "attachment" is a recording sent as audio, which keeps full quality. */
+type RecordingDestination = "local" | "environment" | "attachment";
 
 export interface VoiceRecordingInput {
   readonly uid: string;

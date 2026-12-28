@@ -24,6 +24,7 @@ import {
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { LEGAL_URL } from "./lib/legal-document-url";
 import { isGateApp } from "../../gate/isGateApp";
 
 const MIT_LICENSE = [
@@ -154,7 +155,7 @@ function AppSettingsSection() {
       {isGateApp ? null : (
         <SettingsRow
           icon="star"
-          label={gt`Rate T3 Code`}
+          label={gt`Rate MeshRouter`}
           onPress={() => void tryOpenExternalUrl(storeReviewUrl(storePlatform))}
         />
       )}
@@ -165,7 +166,7 @@ function AppSettingsSection() {
         label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
       />
-      {isGateApp ? null : (
+      {LEGAL_URL === null ? null : (
         <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
       )}
       {updateCheckAvailable ? (

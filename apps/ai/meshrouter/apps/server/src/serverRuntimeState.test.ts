@@ -5,6 +5,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Runtime from "effect/Runtime";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -223,6 +224,27 @@ describe("server ownership", () => {
         state: { ...state, pid: 0 },
       });
       yield* Effect.scoped(ServerOwnership.acquireServerOwnership(statePath));
+    }).pipe(Effect.provide(layerOwnership)),
+  );
+
+  it.effect("records how to run this server's commands", () =>
+    Effect.gen(function* () {
+      const state = yield* makeState.pipe(
+        Effect.provideService(HostProcess.ExecutablePath, "/runner/MeshRouter"),
+        Effect.provideService(HostProcess.Arguments, [
+          "/runner/MeshRouter",
+          "/runner/app/dist/bin.mjs",
+          "serve",
+        ]),
+      );
+      assert.deepEqual(state.cli, ["/runner/MeshRouter", "/runner/app/dist/bin.mjs"]);
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-owner-cli-" });
+      const statePath = path.join(root, "server-runtime.json");
+      yield* ServerRuntimeState.persistServerRuntimeState({ path: statePath, state });
+      const read = yield* ServerRuntimeState.readPersistedServerRuntimeState(statePath);
+      assert.deepEqual(Option.getOrThrow(read).cli, state.cli);
     }).pipe(Effect.provide(layerOwnership)),
   );
 

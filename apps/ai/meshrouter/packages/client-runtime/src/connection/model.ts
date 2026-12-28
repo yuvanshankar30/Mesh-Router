@@ -56,6 +56,10 @@ export const ConnectionTarget = Schema.Union([
 ]);
 export type ConnectionTarget = typeof ConnectionTarget.Type;
 
+export const isGateTarget = (target: ConnectionTarget): boolean =>
+  target._tag === "BearerConnectionTarget" &&
+  target.connectionId.startsWith(GATE_CONNECTION_ID_PREFIX);
+
 export const PersistedConnectionTarget = Schema.Union([
   BearerConnectionTarget,
   RelayConnectionTarget,
@@ -104,6 +108,7 @@ export const ConnectionFailureCause = Schema.Literals([
   "tunnel_not_enabled",
   "approval_pending",
   "sign_in_missing",
+  "gate_token_refused",
 ]);
 export type ConnectionFailureCause = typeof ConnectionFailureCause.Type;
 

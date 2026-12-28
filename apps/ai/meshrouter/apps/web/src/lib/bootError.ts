@@ -1,7 +1,10 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 
-const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const DOWNLOAD_URL = "https://t3.codes/download";
+// MeshRouter publishes no packages: `npx t3` would start upstream T3 Code instead.
+const FALLBACK_TRIAGE_COMMAND = "node apps/server/dist/bin.mjs triage";
+// A copy of MESHROUTER_SETUP_GUIDE_URL: this screen loads before the app, so it imports nothing.
+export const SETUP_GUIDE_URL =
+  "https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -22,7 +25,7 @@ function launcherCommand(launcherPath: string) {
     : `'${launcherPath.replaceAll("'", `'"'"'`)}'`;
 }
 
-/** Desktop can run its bundled launcher without Node; everything else falls back to npx. */
+/** Desktop can run its bundled launcher without Node; everything else runs the built checkout. */
 export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
   try {
     const state = await bridge?.cliCommand.getState();
@@ -327,7 +330,14 @@ export function showBootError(error: unknown) {
       },
     ),
   );
-  void resolveTriageCommand(bridge).then((value) => (command.textContent = value));
+  // The fallback is a path inside the checkout, so say where to run it.
+  const commandNote = element("p", {
+    textContent: "To investigate, run this in the MeshRouter folder:",
+  });
+  void resolveTriageCommand(bridge).then((value) => {
+    command.textContent = value;
+    commandNote.hidden = value !== FALLBACK_TRIAGE_COMMAND;
+  });
 
   let report = "(no error message)";
   try {
@@ -354,25 +364,16 @@ export function showBootError(error: unknown) {
 
   const link = (href: string, textContent: string) =>
     element("a", { href, textContent, target: "_blank", rel: "noreferrer" });
-  const nightly = environment.channel === "nightly";
 
   const more = element("details", { open: isRepeatFailure(Date.now()) }, [
     element("summary", { textContent: "More options if it keeps failing" }),
-    ...(bridge
-      ? [
-          link(
-            nightly ? `${DOWNLOAD_URL}?channel=nightly` : DOWNLOAD_URL,
-            nightly
-              ? "Download and reinstall the latest nightly build"
-              : "Download and reinstall MeshRouter",
-          ),
-        ]
-      : []),
+    ...(bridge ? [link(SETUP_GUIDE_URL, "Set up MeshRouter again")] : []),
     element("div", {}, [
       element("p", {
         textContent:
           "Run this on the computer that runs MeshRouter. Your agent can check the local logs.",
       }),
+      commandNote,
       element("div", { id: "boot-error-command" }, [command, copyCommand]),
     ]),
     element("div", {}, [

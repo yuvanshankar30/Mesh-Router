@@ -547,7 +547,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   readonly threadId: ThreadId;
   readonly showLineage: boolean;
   readonly showSideChats: boolean;
+  /** False where another list already shows the agents this thread started. */
+  readonly showAgents?: boolean;
 }) {
+  const { showAgents = true } = props;
   const gt = useGT();
   const m = useMessages();
   const ref = scopeThreadRef(props.environmentId, props.threadId);
@@ -555,7 +558,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const relationshipShells = useThreadRelationshipShells(ref);
-  const threadHasSubagents = useThreadHasSubagents(ref);
+  const threadHasSubagents = useThreadHasSubagents(ref) && showAgents;
   const childShellsComplete = useSubagentChildShellsComplete(ref);
   const hiddenKeys = useHiddenThreadKeys();
   const hidingAnywhere = useAnyEnvironmentHiding();
@@ -747,6 +750,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     if (!isParent && graph.nodes.get(threadId)?.thread?.lineage.sideChat === true)
       return "sideChats";
     if (edge.kind !== "subagent" || isParent) return "related";
+    if (!showAgents) return "listedElsewhere";
     return isFinishedAgentStatus(edge.status) ? "previous" : "active";
   });
   const liveShellIds = new Set(relationshipShells.map((thread) => thread.id));
@@ -775,7 +779,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   const reopened = useReopenedRemoteTasks(ref);
   // Each follow-up sent to a linked thread is its own task; the thread gets one row, like local ones.
   const remoteByChild = new Map<string, RemoteSubagent>();
-  for (const agent of (projection?.subagents ?? []).filter(
+  for (const agent of (showAgents ? (projection?.subagents ?? []) : []).filter(
     (agent): agent is RemoteSubagent => agent.remoteChild !== undefined,
   )) {
     // A reopened task runs again; its recorded times belong to the earlier run.
@@ -810,7 +814,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     },
   ];
   const runningCount =
-    (projection?.subagents.filter(
+    ((showAgents ? projection?.subagents : undefined)?.filter(
       (agent) =>
         agent.childThreadId === null &&
         agent.remoteChild === undefined &&
@@ -1026,7 +1030,10 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       <LineageSubagentTooltip
         childRef={scopeThreadRef(props.environmentId, threadId)}
         title={threadTitle}
+        agentType={agent.role ?? undefined}
         model={agent.model}
+        tokens={agent.usage?.totalTokens}
+        toolCalls={agent.usage?.toolUses}
         providerInstanceId={agent.providerInstanceId}
         origin={agent.origin}
         modelSelection={agent.modelSelection}

@@ -16,6 +16,7 @@ import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { fnv1a32, resolveFileDiffPath, resolveFileDiffPreviousPath } from "~/lib/diffRendering";
+import { blockReloadWhile } from "~/lib/reloadSafety";
 import {
   buildDiffReviewComment,
   diffSelectionBottom,
@@ -236,6 +237,11 @@ export function AnnotatableCodeView({
     comment: ReviewCommentContext;
   } | null>(null);
   const [draftTextStore] = useState(createDraftTextStore);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a reload would lose the draft, and its field leaves the page when scrolled away
+  useEffect(
+    () => blockReloadWhile(() => !!draft && !!draftTextStore.get(draft.comment.id).trim()),
+    [draft, draftTextStore],
+  );
 
   const filesByKey = new Map(files.map((file) => [file.fileKey, file]));
   const selectedFileDiff = selectedLines ? filesByKey.get(selectedLines.id)?.fileDiff : undefined;

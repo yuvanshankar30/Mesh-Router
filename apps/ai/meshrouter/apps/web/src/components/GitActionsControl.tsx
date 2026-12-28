@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { sourceControlInstallHintText } from "@t3tools/client-runtime/contract-labels";
-import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
+import { mSource, msg, part, plural, T, useGT, useMessages, Var, select } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
@@ -158,7 +158,6 @@ export interface GitActionsBranchFollower {
 }
 
 interface GitActionsViewProps {
-  compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
   onOpenChanges?: () => void;
@@ -1006,7 +1005,6 @@ function CheckoutGitActionsControl({
   branchFollower,
   quietUntilWork = false,
   changesBaseRef = null,
-  compact = false,
   showActions = true,
   showChanges = true,
   onOpenChanges,
@@ -1102,11 +1100,12 @@ function CheckoutGitActionsControl({
         )
       : null,
   );
-  const resolvedChangesTotals = resolveChangesTotals(
-    gitStatusForActions,
-    changesPreview.data?.sources.find((source) => source.kind === "branch-range"),
-  );
-  const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0 };
+  const branchRange = changesPreview.data?.sources.find((source) => source.kind === "branch-range");
+  const resolvedChangesTotals = resolveChangesTotals(gitStatusForActions, branchRange);
+  const changesTotals = resolvedChangesTotals ?? { insertions: 0, deletions: 0, newFiles: 0 };
+  const newFileTotals = resolvedChangesTotals?.newFiles ?? 0;
+  const showsNewFilesOnly =
+    !changesTotals.insertions && !changesTotals.deletions && newFileTotals > 0;
   const changesBreakdown = resolvedChangesTotals?.breakdown ?? null;
   const changesBaseLabel = resolvedChangesTotals
     ? resolvedChangesTotals.baseRef === null
@@ -1169,6 +1168,8 @@ function CheckoutGitActionsControl({
   const noneSelected = selectedFiles.length === 0;
   const selectedInsertions = selectedFiles.reduce((sum, f) => sum + f.insertions, 0);
   const selectedDeletions = selectedFiles.reduce((sum, f) => sum + f.deletions, 0);
+  const selectedNewFiles = selectedFiles.filter((f) => f.untracked === true).length;
+  const selectedHasLines = selectedInsertions > 0 || selectedDeletions > 0;
 
   const initAction = useVcsInitAction(sourceControlScope);
   const runImmediateGitAction = useGitStackedAction(sourceControlScope);
@@ -1206,6 +1207,16 @@ function CheckoutGitActionsControl({
     quickAction.disabled &&
     !changesTotals.insertions &&
     !changesTotals.deletions;
+  // Changes without lines, such as a new picture, still count as changes.
+  const nothingChanged =
+    !showActions &&
+    gitActionProgress === null &&
+    !gitStatusError &&
+    resolvedChangesTotals !== null &&
+    !changesTotals.insertions &&
+    !changesTotals.deletions &&
+    !gitStatusForActions?.hasWorkingTreeChanges &&
+    !branchRange?.files?.length;
   const pendingDefaultBranchActionCopy = pendingDefaultBranchAction
     ? resolveDefaultBranchActionDialogCopy(
         {
@@ -1678,7 +1689,7 @@ function CheckoutGitActionsControl({
             {initAction.isPending ? <T>Initializing...</T> : <T>Initialize Git</T>}
           </span>
         </ThreadDetailsControl>
-      ) : quietEmptyDraft || (compact && !gitActionProgress && !visibleInlineSuccess) ? null : (
+      ) : quietEmptyDraft ? null : (
         <div
           role="group"
           aria-label={target ? gt`Git actions for ${{ name: target.name }}` : gt`Git actions`}
@@ -1831,7 +1842,7 @@ function CheckoutGitActionsControl({
         </div>
       )}
 
-      {showChanges && isRepo && !quietEmptyDraft ? (
+      {showChanges && isRepo && !quietEmptyDraft && !nothingChanged ? (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -1847,49 +1858,74 @@ function CheckoutGitActionsControl({
           >
             <FileDiffIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
             <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
-              <span className="shrink-0">
-                <T>Changes</T>
-              </span>
-              {changesBaseLabel ? (
+              {changesBaseLabel === null ? (
+                <span className="shrink-0">
+                  <T>Changes</T>
+                </span>
+              ) : (
                 <SharedTooltipTrigger
-                  render={
-                    <span
-                      dir="ltr"
-                      className="pointer-events-auto min-w-0 truncate font-normal text-muted-foreground"
-                    />
-                  }
+                  render={<span dir="ltr" className="pointer-events-auto min-w-0 truncate" />}
                   label={<bdi dir="ltr">{changesBaseLabel}</bdi>}
                   className="max-w-96 break-words"
                 >
                   {changesBaseLabel}
                 </SharedTooltipTrigger>
-              ) : null}
+              )}
               {resolvedChangesTotals ? (
                 <span
                   role="group"
-                  aria-label={gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`}
+                  aria-label={
+                    showsNewFilesOnly
+                      ? gt`${plural(
+                          { count: newFileTotals },
+                          {
+                            one: part`${{ count: newFileTotals }} new file`,
+                            other: part`${{ count: newFileTotals }} new files`,
+                          },
+                        )}`
+                      : gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`
+                  }
                   className="ml-auto flex shrink-0 items-baseline gap-2 ps-2 font-mono tabular-nums"
                 >
-                  <span
-                    aria-hidden="true"
-                    className={
-                      changesTotals.insertions
-                        ? "text-diff-addition-foreground"
-                        : "text-muted-foreground"
-                    }
-                  >
-                    +{formatDiffTotal(changesTotals.insertions)}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={
-                      changesTotals.deletions
-                        ? "text-diff-deletion-foreground"
-                        : "text-muted-foreground"
-                    }
-                  >
-                    -{formatDiffTotal(changesTotals.deletions)}
-                  </span>
+                  {showsNewFilesOnly ? (
+                    <span className="font-sans text-muted-foreground">
+                      {gt`${plural(
+                        { count: newFileTotals },
+                        {
+                          one: part`${{ count: newFileTotals }} new file`,
+                          other: part`${{ count: newFileTotals }} new files`,
+                        },
+                      )}`}
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={
+                          changesTotals.insertions
+                            ? "text-diff-addition-foreground"
+                            : "text-muted-foreground"
+                        }
+                      >
+                        +{formatDiffTotal(changesTotals.insertions)}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={
+                          changesTotals.deletions
+                            ? "text-diff-deletion-foreground"
+                            : "text-muted-foreground"
+                        }
+                      >
+                        -{formatDiffTotal(changesTotals.deletions)}
+                      </span>
+                    </>
+                  )}
+                  {onOpenChanges ? (
+                    <span className="font-sans text-muted-foreground">
+                      <T context="opens the diff of a chat's changes">Review</T>
+                    </span>
+                  ) : null}
                 </span>
               ) : gitStatusError ? null : (
                 <span className="ml-auto flex shrink-0 items-center gap-2 self-center ps-2">
@@ -2058,7 +2094,9 @@ function CheckoutGitActionsControl({
                                   aria-description={
                                     isExcluded
                                       ? undefined
-                                      : gt`${{ additions: file.insertions }} additions, ${{ deletions: file.deletions }} deletions`
+                                      : file.untracked === true
+                                        ? gt`New file`
+                                        : gt`${{ additions: file.insertions }} additions, ${{ deletions: file.deletions }} deletions`
                                   }
                                   onClick={() =>
                                     isEditingFiles
@@ -2074,6 +2112,10 @@ function CheckoutGitActionsControl({
                                     {isExcluded ? (
                                       <span className="text-muted-foreground">
                                         <T>Excluded</T>
+                                      </span>
+                                    ) : file.untracked === true ? (
+                                      <span className="font-sans text-muted-foreground">
+                                        <T>New file</T>
                                       </span>
                                     ) : (
                                       <>
@@ -2096,19 +2138,44 @@ function CheckoutGitActionsControl({
                     </div>
                     <div
                       role="group"
-                      aria-label={gt`${{ additions: selectedInsertions }} additions, ${{ deletions: selectedDeletions }} deletions`}
-                      className="flex justify-end font-mono"
+                      aria-label={
+                        selectedHasLines || selectedNewFiles === 0
+                          ? gt`${{ additions: selectedInsertions }} additions, ${{ deletions: selectedDeletions }} deletions`
+                          : gt`${plural(
+                              { count: selectedNewFiles },
+                              {
+                                one: part`${{ count: selectedNewFiles }} new file`,
+                                other: part`${{ count: selectedNewFiles }} new files`,
+                              },
+                            )}`
+                      }
+                      className="flex items-baseline justify-end gap-2 font-mono"
                     >
-                      <span aria-hidden="true" className="text-diff-addition">
-                        +{formatDiffCount(selectedInsertions)}
-                      </span>
-                      <span aria-hidden="true" className="text-muted-foreground">
-                        {" "}
-                        /{" "}
-                      </span>
-                      <span aria-hidden="true" className="text-diff-deletion">
-                        -{formatDiffCount(selectedDeletions)}
-                      </span>
+                      {selectedHasLines || selectedNewFiles === 0 ? (
+                        <>
+                          <span aria-hidden="true" className="text-diff-addition">
+                            +{formatDiffCount(selectedInsertions)}
+                          </span>
+                          <span aria-hidden="true" className="text-muted-foreground">
+                            {" "}
+                            /{" "}
+                          </span>
+                          <span aria-hidden="true" className="text-diff-deletion">
+                            -{formatDiffCount(selectedDeletions)}
+                          </span>
+                        </>
+                      ) : null}
+                      {selectedNewFiles > 0 ? (
+                        <span className="font-sans text-muted-foreground">
+                          {gt`${plural(
+                            { count: selectedNewFiles },
+                            {
+                              one: part`${{ count: selectedNewFiles }} new file`,
+                              other: part`${{ count: selectedNewFiles }} new files`,
+                            },
+                          )}`}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 )}

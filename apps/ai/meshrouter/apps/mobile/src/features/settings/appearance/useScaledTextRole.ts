@@ -1,7 +1,7 @@
 import { Platform, useWindowDimensions } from "react-native";
 
 import { resolveComposerTextRole, resolveScaledTextRole } from "../../../lib/appearancePreferences";
-import { MOBILE_TYPOGRAPHY } from "../../../lib/typography";
+import { MAX_TEXT_SCALE, MOBILE_TYPOGRAPHY } from "../../../lib/typography";
 import { useAppearancePreferences } from "./AppearancePreferencesProvider";
 
 export interface ScaledTextRole {
@@ -15,8 +15,11 @@ export function useScaledTextRole(role: keyof typeof MOBILE_TYPOGRAPHY): ScaledT
   return resolveScaledTextRole(role, appearance.baseFontSize);
 }
 
+/** How much the system's text size enlarges the app's text, for heights worked out from it. */
+export function useTextScale(): number {
+  return Math.min(useWindowDimensions().fontScale, MAX_TEXT_SCALE);
+}
+
 export function useComposerTextRole(): ScaledTextRole {
-  const body = useScaledTextRole("body");
-  const { fontScale } = useWindowDimensions();
-  return resolveComposerTextRole(body, fontScale, Platform.OS);
+  return resolveComposerTextRole(useScaledTextRole("body"), useTextScale(), Platform.OS);
 }

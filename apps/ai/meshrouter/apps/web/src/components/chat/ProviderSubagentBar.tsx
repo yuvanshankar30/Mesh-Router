@@ -68,6 +68,7 @@ export function ProviderSubagentBar(props: {
             accentColor={props.provider.accentColor}
             acpRegistryAgentId={props.provider.acpRegistryAgentId}
             acpRegistryIconUrl={props.provider.acpRegistryIconUrl}
+            apiProviderId={props.provider.apiProviderId}
             showBadge={props.showInstanceBadge}
             className="h-4 shrink-0"
             size="compact"

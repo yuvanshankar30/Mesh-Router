@@ -4,7 +4,7 @@ import { withUniwind } from "uniwind";
 
 import { cn } from "../../lib/cn";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
-import { AppText } from "./AppText";
+import { ControlText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
 const ChipGlass = withUniwind(GlassView, {
@@ -35,7 +35,7 @@ export function Chip(props: {
       {props.icon ? (
         <SymbolView name={props.icon} size={15} tintColorClassName={iconColor} />
       ) : null}
-      <AppText
+      <ControlText
         textRole={small ? "caption" : "footnote"}
         numberOfLines={small ? undefined : 1}
         className={cn(
@@ -46,7 +46,7 @@ export function Chip(props: {
         )}
       >
         {props.label}
-      </AppText>
+      </ControlText>
       {props.trailingIcon ? (
         <SymbolView name={props.trailingIcon} size={11} tintColorClassName={iconColor} />
       ) : null}
@@ -79,7 +79,7 @@ export function Chip(props: {
       accessibilityState={{ selected: props.selected, disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
       onPress={props.onPress}
-      hitSlop={6}
+      hitSlop={small ? 10 : 6}
       className={props.disabled ? "opacity-45" : "active:opacity-70"}
     >
       {body}

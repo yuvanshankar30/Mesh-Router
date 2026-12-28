@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { ServerApiProvider } from "./apiProvider.ts";
 import { AcpRegistryUrlAuthAction } from "./acpRegistry.ts";
 import {
   type EnvironmentMachineKind,
@@ -26,6 +27,7 @@ import {
 } from "./keybindings.ts";
 import { EditorId, FileManagerRevealKind, RemoteOpenTarget } from "./editor.ts";
 import { ManagedPolicySummary } from "./managedPolicy.ts";
+import { MESHROUTER_USER_DOCS_URL } from "./meshrouterLinks.ts";
 import { ModelCapabilities, ModelCapabilityProfiles, ProviderOptionDescriptor } from "./model.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { HostPressure } from "./resourceTelemetry.ts";
@@ -75,6 +77,15 @@ export const ServerProviderAuthStatus = Schema.Literals([
 ]);
 export type ServerProviderAuthStatus = typeof ServerProviderAuthStatus.Type;
 
+const ServerProviderSignInEnd = Schema.Union([
+  Schema.Struct({ reason: Schema.Literals(["unknown", "renews", "needsUsageAccess"]) }),
+  Schema.Struct({
+    reason: Schema.Literals(["scheduled", "ending", "cannotRenew", "expired"]),
+    endsAt: IsoDateTime,
+  }),
+]);
+export type ServerProviderSignInEnd = typeof ServerProviderSignInEnd.Type;
+
 export const ServerProviderAuth = Schema.Struct({
   status: ServerProviderAuthStatus,
   type: Schema.optional(TrimmedNonEmptyString),
@@ -89,6 +100,7 @@ export const ServerProviderAuth = Schema.Struct({
   endpoint: Schema.optional(TrimmedNonEmptyString),
   /** The instance's routing could not be read, so it may send its requests to a custom endpoint. */
   endpointUnknown: Schema.optional(Schema.Boolean),
+  signInEnd: Schema.optional(ServerProviderSignInEnd),
 });
 export type ServerProviderAuth = typeof ServerProviderAuth.Type;
 
@@ -361,6 +373,8 @@ export const ServerProvider = Schema.Struct({
    */
   workspaceRescannedAt: Schema.optionalKey(IsoDateTime),
   usageLimits: Schema.optional(ServerProviderUsageLimits),
+  /** Set for an API account: its provider names the logo and the group. */
+  apiProvider: Schema.optionalKey(ServerApiProvider),
   versionAdvisory: Schema.optionalKey(ServerProviderVersionAdvisory),
   compatibilityAdvisory: Schema.optionalKey(ServerProviderCompatibilityAdvisory),
   updateState: Schema.optionalKey(ServerProviderUpdateState),
@@ -1830,7 +1844,7 @@ export type UpdatingTroubleshootingSection = (typeof UPDATING_TROUBLESHOOTING_SE
 
 /** Server update refusals link here as "More info". */
 export function updatingTroubleshootingUrl(section: UpdatingTroubleshootingSection): string {
-  return `https://github.com/pingdotgg/t3code/blob/main/docs/user/updating.md#${section}`;
+  return `${MESHROUTER_USER_DOCS_URL}/updating.md#${section}`;
 }
 
 export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateError>()(

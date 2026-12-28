@@ -345,6 +345,23 @@ describe("CodexAdapter runtime policy", () => {
         autoAcceptEdits.additionalContext?.["t3_code_workspace"]?.value,
         "- api (Git repository): /work/api",
       );
+
+      const typed = yield* CodexAdapter.buildCodexTurnStartParams({
+        nativeThreadId: "native-session-type",
+        codexInput: [{ type: "text", text: "test" }],
+        runtimePolicy: {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: "/work/app",
+          sessionType: { name: "Long", instructions: "Read it all.\n".repeat(500) },
+        },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        hasT3Mcp: false,
+      });
+      assert.deepEqual(Object.keys(typed.additionalContext ?? {}), [
+        "t3_code_session_type",
+        "t3_code_session_type_2",
+      ]);
     }),
   );
 

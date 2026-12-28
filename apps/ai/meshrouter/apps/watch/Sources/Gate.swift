@@ -11,10 +11,12 @@ enum GateError: Error, Equatable {
         case .signedOut: "You're signed out."
         case .offline: "No connection. Try again."
         case .refused("computer_offline"), .refused("computer_slow"): "That computer isn't answering."
+        case .refused("computer_token"): "The gate's key for that computer is wrong or expired. Issue a new one on it."
         case .refused("slow_down"), .refused("rate_limited"): "Too many tries. Wait a minute."
         case .refused("voice_unavailable"): "Voice typing isn't set up."
         case .refused("voice_failed"): "Couldn't hear that. Try again."
         case .refused("too_large"): "That recording is too long."
+        case .refused("stop_incomplete"): "Could not stop every agent."
         case .refused: "That didn't work. Try again."
         }
     }
@@ -22,6 +24,29 @@ enum GateError: Error, Equatable {
 
 struct Home: Codable, Equatable {
     var computers: [Computer]
+
+    /// This answer, with what `last` knew of each computer that was only too slow to answer.
+    func keeping(_ last: Home) -> Home {
+        var home = self
+        for (at, computer) in computers.enumerated() where computer.isSlow {
+            guard let known = last.computers.first(where: { $0.id == computer.id }) else { continue }
+            home.computers[at].projects = known.projects
+            home.computers[at].threads = known.threads
+        }
+        return home
+    }
+
+    /// What the person should know about computers whose chats may be missing or old.
+    var notes: [String] {
+        if !computers.isEmpty, computers.allSatisfy({ !$0.online && $0.problem == nil }) { return ["No computer is on."] }
+        return computers.filter { !$0.online }.map { computer in
+            switch computer.problem {
+            case "token": "The gate's key for \(computer.name) is wrong or expired. Issue a new one on that computer."
+            case "slow": "\(computer.name) isn't answering."
+            default: "\(computer.name) is off."
+            }
+        }
+    }
 }
 
 struct Computer: Codable, Equatable, Identifiable {
@@ -31,9 +56,14 @@ struct Computer: Codable, Equatable, Identifiable {
     }
     var id: String
     var online: Bool
+    /// "token" when the computer answers but refuses the gate's key, "slow" when it did not answer in time.
+    var problem: String?
     var projects: [Project]
     var threads: [ChatSummary]
 
+    var isSlow: Bool { problem == "slow" }
+    /// Whether a new chat can be tried there. A slow computer often answers the next time.
+    var canStart: Bool { online || (isSlow && !projects.isEmpty) }
     var name: String { id == "pc" ? "PC" : id == "mac" ? "MacBook" : id }
 }
 
@@ -55,13 +85,37 @@ struct Chat: Codable, Equatable {
     struct Message: Codable, Equatable, Identifiable {
         var id: String
         var mine: Bool
+        /// "server" or "agent" when one of those wrote it to the chat's agent. Nil for the person and for answers.
+        var from: String?
         var text: String
         var cut: Bool
         var at: String
     }
+    /// The running agents of the chat's job, nested ones too.
+    struct Agents: Codable, Equatable {
+        var running: Int
+        /// Those that end when the gate stops the job. A provider's own agent does so only with its parent.
+        var stoppable: Int
+        /// Linked computers that did not answer, so their agents are not counted. Nil from an older gate.
+        var unreached: Int?
+
+        var label: String { "\(running) \(running == 1 ? "agent" : "agents") running" }
+
+        var stopQuestion: String {
+            // One short sentence, so that the Stop button under it stays on the screen.
+            if let unreached, unreached > 0 { return "Some agents can't be reached." }
+            let others = running - stoppable
+            if others > 0 { return "\(others) can't be stopped here." }
+            return "The chat keeps going."
+        }
+    }
     var id: String
     var title: String
     var state: ChatState
+    /// Nil from a gate that does not count them.
+    var agents: Agents?
+    /// Why the last answer failed, when the computer says.
+    var problem: String?
     var run: String?
     var account: String
     var model: String
@@ -75,14 +129,34 @@ struct Account: Codable, Equatable, Identifiable, Hashable {
     var name: String
     var model: String
     var models: [AIModel]
+    /// Sent for an API account: its provider's name.
+    var service: String?
 
-    var service: String {
-        switch kind {
+    /// Nil for a service without a name here; the account's own name then says enough.
+    var serviceName: String? {
+        if let service { return service }
+        return switch kind {
         case "claudeAgent": "Claude"
         case "codex": "ChatGPT"
         case "antigravity": "Antigravity"
-        default: kind
+        case "opencode": "OpenCode"
+        case "githubCopilot": "GitHub Copilot"
+        case "cursor", "grok": "Grok Build"
+        case "kiro": "Kiro"
+        case "muse": "Muse Code"
+        case "fx": "fx"
+        case "pi": "Pi"
+        default: nil
         }
+    }
+}
+
+extension [Account] {
+    /// The account last used here, else one of the person's own. An API account costs money for
+    /// every message, so it comes last.
+    func toStartWith(remembered: String?) -> Account? {
+        let own = filter { $0.service == nil }
+        return first { $0.id == remembered } ?? own.first { $0.kind == "claudeAgent" } ?? own.first ?? first
     }
 }
 
@@ -191,17 +265,21 @@ final class Gate {
             return url
         }
         #endif
-        return URL(string: "https://meshrouter.example.com")!
+        // Set when the app is built (see Info.plist).
+        let built = Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String
+        return URL(string: built ?? "") ?? URL(string: "https://meshrouter.example.com")!
     }()
 
-    private let session: URLSession = {
-        let settings = URLSessionConfiguration.default
+    private let session: URLSession
+
+    /// Tests pass `settings` that answer in place of the gate.
+    init(settings: URLSessionConfiguration = .default) {
         settings.httpCookieStorage = .shared
         settings.requestCachePolicy = .reloadIgnoringLocalCacheData
         settings.urlCache = nil
         settings.timeoutIntervalForRequest = 30
-        return URLSession(configuration: settings)
-    }()
+        session = URLSession(configuration: settings)
+    }
 
     private var reportedAt = Date.distantPast
 
@@ -275,6 +353,12 @@ final class Gate {
         let _: [String: String] = try await write("watch/stop", ["computer": computer, "thread": chat.id, "run": run])
     }
 
+    /// False when a linked computer did not answer, so agents there may still run.
+    func stopAgents(of chat: Chat, on computer: String) async throws -> Bool {
+        let answer: [String: String] = try await write("watch/stop-agents", ["computer": computer, "thread": chat.id])
+        return answer["unreached"] == nil
+    }
+
     func transcribe(_ recording: URL) async throws -> String {
         let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: Data(contentsOf: recording)))
         return answer["text"] ?? ""
@@ -293,6 +377,8 @@ final class Gate {
     func redeem(code: String, verifier: String) async throws {
         _ = try await call("app/session", body: JSONEncoder().encode(["code": code, "verifier": verifier]))
     }
+
+    var hasSession: Bool { HTTPCookieStorage.shared.cookies(for: origin)?.isEmpty == false }
 
     func signOut() async {
         _ = try? await call("signout", body: Data())

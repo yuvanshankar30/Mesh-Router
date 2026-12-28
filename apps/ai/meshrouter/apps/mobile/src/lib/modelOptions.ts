@@ -39,6 +39,8 @@ export type ModelOption = {
   readonly supportsAudioInput?: boolean;
   readonly supportedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly providerIconUrl?: string | undefined;
+  /** Set for an API account. */
+  readonly providerApiId?: string | undefined;
   readonly providerBadge?: {
     readonly displayName: string;
     readonly accentColor?: string;
@@ -306,10 +308,18 @@ export function resolveNewTaskModelSelection(input: {
     input.draftSelection ??
     input.projectDefaultSelection ??
     input.stickySelection ??
-    input.modelOptions.find((option) => option.isDefault && !option.isUnavailable)?.selection ??
-    input.modelOptions.find((option) => !option.isUnavailable)?.selection ??
+    firstUsableSelection(input.modelOptions.filter((option) => !option.providerApiId)) ??
+    // Paid per request, so only when none of the person's own accounts can run.
+    firstUsableSelection(input.modelOptions) ??
     null
   );
+}
+
+function firstUsableSelection(options: ReadonlyArray<ModelOption>): ModelSelection | undefined {
+  return (
+    options.find((option) => option.isDefault && !option.isUnavailable) ??
+    options.find((option) => !option.isUnavailable)
+  )?.selection;
 }
 
 /** The thread's model, or the first usable one when its unstarted seed's agent can't run. */
@@ -407,6 +417,7 @@ export function pickerAccounts(config: T3ServerConfig | undefined, projectId: Pr
     snapshot: provider,
     enabled: isProviderEnabledForProject(config, provider, projectId),
     acpRegistryAgentId: registryAgentId(config, provider.instanceId),
+    apiProviderId: provider.apiProvider?.id,
   }));
 }
 
@@ -446,6 +457,7 @@ function computeModelOptions(
       }),
       driverKind: driver,
       acpRegistryAgentId: registryAgentId(config, instanceId),
+      apiProviderId: snapshot?.apiProvider?.id ?? instance?.apiProvider?.id,
       enabled: snapshot?.enabled ?? instance?.enabled ?? false,
     };
     return {
@@ -503,6 +515,7 @@ function computeModelOptions(
           ? {}
           : { supportedRuntimeModes: provider.supportedRuntimeModes }),
         ...(provider.iconUrl ? { providerIconUrl: provider.iconUrl } : {}),
+        ...(provider.apiProvider ? { providerApiId: provider.apiProvider.id } : {}),
         isHidden: !model.isCustom && hiddenModels.has(model.slug),
         isDefault: model.isDefault === true,
         isLegacy: model.isLegacy === true,
@@ -546,6 +559,7 @@ function computeModelOptions(
       const providerDriver =
         provider?.driver ?? instanceConfig?.driver ?? fallbackModelSelection.instanceId;
       const providerBadge = providerBadgeFor(fallbackModelSelection.instanceId);
+      const providerApiId = provider?.apiProvider?.id ?? instanceConfig?.apiProvider?.id;
       const providerLabel =
         providerBadge?.displayName ??
         providerDisplayLabel({
@@ -566,6 +580,7 @@ function computeModelOptions(
         providerLabel,
         providerDriver,
         providerBadge,
+        ...(providerApiId ? { providerApiId } : {}),
         isDefault: false,
         isLegacy: model?.isLegacy === true,
         ...(model?.notice ? { notice: model.notice } : {}),

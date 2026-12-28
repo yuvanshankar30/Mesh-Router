@@ -5,6 +5,7 @@ import {
   encodeSpeechWav,
 } from "@t3tools/shared/speech";
 import {
+  checkGateVoice,
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
@@ -174,7 +175,7 @@ export function createGateVoiceInputPlatform(input: {
   readonly onLevel: (level: number) => void;
   readonly onError: (failure: VoiceInputFailure) => void;
 }) {
-  return createBrowserPcmCapture(input, async () => ({
+  const platform = createBrowserPcmCapture(input, async () => ({
     locale: "auto",
     transcribe: async (uri, { signal }) => {
       const response = await fetch(uri, { signal });
@@ -193,6 +194,14 @@ export function createGateVoiceInputPlatform(input: {
       return heard.join(" ");
     },
   }));
+  return {
+    ...platform,
+    transcriber: {
+      ...platform.transcriber,
+      check: ({ signal }: VoiceTranscriptionOptions) =>
+        checkGateVoice({ fetch: globalThis.fetch, origin: window.location.origin, signal }),
+    },
+  };
 }
 
 async function waitForAppleSpeech<T>(request: Promise<T>, signal: AbortSignal): Promise<T> {

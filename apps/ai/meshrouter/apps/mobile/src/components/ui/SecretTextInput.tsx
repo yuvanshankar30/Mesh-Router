@@ -30,7 +30,8 @@ export function SecretTextInput({
         autoCorrect={false}
         autoCapitalize="none"
         autoComplete="off"
-        textContentType="none"
+        // iOS offers to save a masked field as a password unless it holds a one-time code.
+        textContentType="oneTimeCode"
         importantForAutofill="no"
         spellCheck={false}
         returnKeyType={returnKeyType}

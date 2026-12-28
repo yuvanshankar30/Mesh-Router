@@ -21,6 +21,8 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
+import * as ApiBridge from "../apiProviders/ApiBridge.ts";
+import { makePrepareApiAccount } from "../apiProviders/prepareApiAccount.ts";
 import * as ManagedProviders from "../policy/managedProviders.ts";
 import * as Settings from "../serverSettings.ts";
 import * as SecretResolver from "../secrets/SecretResolver.ts";
@@ -52,7 +54,8 @@ type ProviderInstanceRegistryHydrationEnv =
   // The Claude runner counts its CLIs as running agents for port discovery.
   | PortScanner.PortDiscovery
   // Adapter ids read which subagent threads predate short ids.
-  | SqlClient.SqlClient;
+  | SqlClient.SqlClient
+  | ApiBridge.ApiBridge;
 
 export const deriveProviderInstanceConfigMap = (
   settings: ServerSettings,
@@ -199,11 +202,21 @@ export const layer: Layer.Layer<
       serverSettings.managedPolicy,
       yield* HostProcess.Environment,
     );
+    const prepareApiAccount = makePrepareApiAccount({
+      bridge: yield* ApiBridge.ApiBridge,
+      fileSystem: yield* FileSystem.FileSystem,
+      path: yield* Path.Path,
+      stateDir: (yield* ServerConfig.ServerConfig).stateDir,
+      // Claude's driver reads `process.env`; the others read the host environment.
+      inheritedEnvironment: { ...process.env, ...hostEnvironment },
+      managedPolicy: serverSettings.managedPolicy,
+    });
     // Instances of drivers the policy leaves out stay listed, as unavailable, so their threads
     // explain why instead of losing their provider.
     const layerMutable = ProviderInstanceRegistry.layer({
       drivers: BUILT_IN_DRIVERS,
       configMap: initialConfigMap,
+      prepareApiAccount,
       blockedReason: (driver) =>
         ManagedProviders.disallowedDriverReason(serverSettings.managedPolicy, driver),
     }).pipe(

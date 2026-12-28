@@ -48,6 +48,7 @@ export function useComposerProviderModel(
     candidateInstanceIds,
     lockedProvider,
     lockedInstanceId,
+    manualAccountIds,
     threadStarted,
   } = input;
   const draftModelState = useComposerDraftModelState(threadRef);
@@ -58,6 +59,7 @@ export function useComposerProviderModel(
   );
   const selection = resolveComposerProviderSelection({
     entries: providerInstanceEntries,
+    manualAccountIds,
     candidateInstanceIds: [
       draftModelSelectionApplies(draftModelState, threadStarted)
         ? draftModelState.activeProvider
@@ -83,9 +85,13 @@ export function useComposerProviderModel(
     settings,
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
+  const selectedModel =
+    selection.selectedProviderEntry === undefined && manualAccountIds
+      ? NO_PROVIDER_MODEL_SELECTION.model
+      : modelState.selectedModel;
   const composerProviderState = getComposerProviderState({
     provider: selectedProvider,
-    model: modelState.selectedModel,
+    model: selectedModel,
     models: selectedProviderModels,
     promptInjectionState,
     modelOptions: modelState.modelOptions?.[selectedInstanceId],
@@ -97,7 +103,7 @@ export function useComposerProviderModel(
     selectedProvider,
     selectedProviderModels,
     composerModelOptions: modelState.modelOptions,
-    selectedModel: modelState.selectedModel,
+    selectedModel,
     composerProviderState,
   };
 }

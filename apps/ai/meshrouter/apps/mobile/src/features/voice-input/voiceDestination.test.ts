@@ -1,9 +1,17 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Atom from "effect/reactivity/Atom";
-import { expect, it, vi } from "vite-plus/test";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { it } from "@effect/vitest";
+import { expect, vi } from "vite-plus/test";
+import { gateFetchWith, gateSessionAtom, gateSignOutsAtom } from "../../gate/session";
+import { gateRegistrations, installGatePolling, unseenComputersAtom } from "../../gate/computers";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   chooseVoiceDestination,
+  runSpeech,
   voiceGrantAtom,
   voicePrewarmConnectionAtom,
   voiceRouteAtom,
@@ -20,6 +28,14 @@ const mocks = vi.hoisted(() => ({
   gate: false,
   gateFetch: vi.fn<typeof fetch>(),
   bytes: vi.fn<() => Promise<Uint8Array>>(),
+  savedComputers: vi.fn<(key: string) => string | null>(() => null),
+  forgetComputers: vi.fn(async (_key: string) => {}),
+  dictation: {
+    getState: vi.fn(async () => ({ key: "none", settings: { tone: "formal" } })),
+    warm: vi.fn(),
+    write: vi.fn(),
+    cancel: vi.fn(),
+  },
 }));
 // Off for T3 Code's own destinations; MeshRouter's default turns it on.
 vi.mock("../../gate/isGateApp", () => ({
@@ -27,12 +43,23 @@ vi.mock("../../gate/isGateApp", () => ({
     return mocks.gate;
   },
 }));
-vi.mock("../../gate/session", () => ({
-  GATE_ORIGIN: "https://gate.test",
+vi.mock("../../gate/session", async (original) => ({
+  ...(await original<typeof import("../../gate/session")>()),
   gateFetch: mocks.gateFetch,
 }));
+vi.mock("expo-constants", () => ({
+  default: { expoConfig: { extra: { gateUrl: "https://gate.test" } } },
+}));
+vi.mock("expo-crypto", () => ({}));
+vi.mock("expo-web-browser", () => ({}));
+vi.mock("react-native", () => ({
+  AppState: { currentState: "active", addEventListener: () => ({ remove: () => {} }) },
+}));
 vi.mock("expo", () => ({
-  requireOptionalNativeModule: () => ({ decodeRecording: async () => new Uint8Array([0, 0]) }),
+  requireOptionalNativeModule: (name: string) =>
+    name === "MeshRouterDictation"
+      ? mocks.dictation
+      : { decodeRecording: async () => new Uint8Array([0, 0]) },
 }));
 vi.mock("expo/fetch", () => ({ fetch: mocks.fetch }));
 vi.mock("expo-file-system", () => ({
@@ -47,6 +74,8 @@ vi.mock("expo-file-system", () => ({
   },
 }));
 vi.mock("expo-secure-store", () => ({
+  getItem: mocks.savedComputers,
+  deleteItemAsync: mocks.forgetComputers,
   getItemAsync: mocks.read,
   setItem: mocks.write,
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
@@ -91,6 +120,48 @@ vi.mock("../../state/session", async () => {
     },
     sessionHasScope: () => true,
   };
+});
+
+// Lives here because this file already loads the real gate/session.ts.
+it.effect("forgets the computers only when the gate itself says the phone was removed", () => {
+  const signedOut = () => Response.json({ error: "signed_out" }, { status: 401 });
+  const removed = () => Response.json({ error: "signed_out", removed: true }, { status: 401 });
+  const gateSays = vi.fn(async () => Response.json({ email: "person@example.com" }));
+  vi.stubGlobal("fetch", gateSays);
+  const unmount = appAtomRegistry.mount(gateSignOutsAtom);
+  const before = appAtomRegistry.get(gateSignOutsAtom);
+  const answer = (path: string, response: Response) =>
+    gateFetchWith(async () => response)(`https://gate.test${path}`);
+  return Effect.gen(function* () {
+    yield* Effect.promise(() => answer("/gate/session", signedOut()));
+    // A computer can answer anything; the gate is asked instead.
+    yield* Effect.promise(() => answer("/env/pc/api/auth/session", removed()));
+    yield* Effect.promise(() => answer("/gate/../env/pc/api/auth/session", removed()));
+    yield* Effect.promise(() => vi.waitFor(() => expect(gateSays).toHaveBeenCalledTimes(2)));
+    expect(mocks.forgetComputers).not.toHaveBeenCalled();
+    expect(appAtomRegistry.get(gateSignOutsAtom)).toBe(before);
+
+    // At launch the gate can answer before the saved computers were read: they must wait.
+    vi.useFakeTimers();
+    const forgetting = answer("/gate/session", removed());
+    // Lets the answer be read, so that only the wait can be holding the delete back.
+    yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
+    vi.useRealTimers();
+    expect(mocks.forgetComputers).not.toHaveBeenCalled();
+    yield* Stream.runHead(gateRegistrations).pipe(Effect.provide(FetchHttpClient.layer));
+    yield* Effect.promise(() => forgetting);
+    expect(mocks.forgetComputers).toHaveBeenCalledExactlyOnceWith("meshrouter.computers");
+    expect(appAtomRegistry.get(gateSignOutsAtom)).toBe(before + 1);
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        unmount();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        appAtomRegistry.reset();
+      }),
+    ),
+  );
 });
 
 it.each(["secure store", "marker"])(
@@ -281,6 +352,87 @@ it("uses the gate with no grant or computer, and sends the M4A untouched", async
   } finally {
     mocks.gate = false;
     unmount();
+    appAtomRegistry.reset();
+  }
+});
+
+it("uses the engine with a key, and never the gate when the key fails", async () => {
+  mocks.gate = true;
+  mocks.gateFetch.mockClear();
+  const unmount = appAtomRegistry.mount(voiceRouteAtom);
+  try {
+    const route = appAtomRegistry.get(voiceRouteAtom)!.transcriber!;
+    const options = { signal: new AbortController().signal };
+
+    mocks.dictation.getState.mockResolvedValueOnce({ key: "saved", settings: { tone: "formal" } });
+    mocks.dictation.write.mockResolvedValueOnce({ ok: true, text: "Hello.", heard: "hello" });
+    const withKey = await route.prepare(options);
+    await expect(withKey.transcribe("file:///voice.m4a", options)).resolves.toBe("Hello.");
+
+    mocks.dictation.getState.mockResolvedValueOnce({ key: "saved", settings: { tone: "formal" } });
+    mocks.dictation.write.mockResolvedValueOnce({ ok: false, problem: "badKey" });
+    const refused = await route.prepare(options);
+    await expect(refused.transcribe("file:///voice.m4a", options)).rejects.toMatchObject({
+      message: expect.stringContaining("refused your key"),
+    });
+
+    mocks.dictation.getState.mockResolvedValueOnce({
+      key: "unreadable",
+      settings: { tone: "formal" },
+    });
+    await expect(route.prepare(options)).rejects.toMatchObject({
+      message: expect.stringContaining("can’t be read"),
+    });
+    expect(mocks.gateFetch).not.toHaveBeenCalled();
+  } finally {
+    mocks.gate = false;
+    unmount();
+    appAtomRegistry.reset();
+  }
+});
+
+it("names the gate's origin when speech goes to a computer behind it", async () => {
+  mocks.fetch.mockResolvedValue(new Response(null, { status: 204 }));
+  const origins: Array<string | null> = [];
+  for (const url of [
+    "https://gate.test/env/pc/api/voice/x",
+    "https://my-server.test/api/voice/x",
+  ]) {
+    await runSpeech(HttpClient.post(url));
+    const [sentTo, init] = mocks.fetch.mock.lastCall!;
+    expect([String(sentTo), init?.redirect]).toEqual([url, "error"]);
+    origins.push(new Headers(init?.headers).get("origin"));
+  }
+  expect(origins).toEqual(["https://gate.test", null]);
+});
+
+it("asks the gate who is signed in again after a failed first check", async () => {
+  vi.useFakeTimers();
+  const tick = vi.fn();
+  const stop = installGatePolling(tick);
+  try {
+    expect(appAtomRegistry.get(unseenComputersAtom)).toBeNull();
+    // The sheet that says "sign in again" must not appear for a gate that is only unwell.
+    mocks.gateFetch.mockReset();
+    mocks.fetch.mockResolvedValue(Response.json({ error: "unavailable" }, { status: 503 }));
+    vi.stubGlobal("fetch", mocks.fetch);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(appAtomRegistry.get(gateSessionAtom).state).toBe("unknown");
+
+    mocks.fetch.mockResolvedValue(Response.json({ email: "owner@kite.example" }));
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(appAtomRegistry.get(gateSessionAtom)).toEqual({
+      state: "signed-in",
+      email: "owner@kite.example",
+    });
+    const asked = mocks.fetch.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(mocks.fetch).toHaveBeenCalledTimes(asked);
+    expect(tick).toHaveBeenCalledTimes(5);
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
     appAtomRegistry.reset();
   }
 });

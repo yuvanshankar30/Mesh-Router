@@ -14,7 +14,16 @@
   <body>
     <main>
       <h1>MeshRouter</h1>
+      <p id="ended" role="status" hidden>Your session ended. Sign in again.</p>
+      <p id="step" role="status" hidden></p>
+      <svg id="qr" role="img" aria-label="QR code" hidden></svg>
+      <button type="button" id="copy" hidden>Copy code</button>
+      <p id="hint" hidden></p>
       <button type="button" id="google">Sign in with Google</button>
+      <div id="choice" hidden>
+        <button type="button" id="approve">Connect</button>
+        <button type="button" id="cancel">Cancel</button>
+      </div>
       <p id="error" role="alert" hidden>Couldn't sign you in.</p>
     </main>
   </body>

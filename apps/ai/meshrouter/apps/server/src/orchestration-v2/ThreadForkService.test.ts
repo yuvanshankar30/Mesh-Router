@@ -281,6 +281,23 @@ it.effect("does not carry the source's rollback, limit recovery, move or title j
   }),
 );
 
+it.effect("starts a fork as Normal and tells a copied conversation so", () =>
+  Effect.gen(function* () {
+    const sourceRun = makeSourceRun("completed");
+    const forkOf = (thread: Partial<OrchestrationV2AppThread>) =>
+      planFork(sourceRun, {
+        ...makeSourceProjection(sourceRun),
+        thread: { ...makeSourceThread(), ...thread },
+      }).pipe(Effect.map(({ targetThread }) => targetThread));
+    const typed = yield* forkOf({ sessionType: "plan", interactionMode: "plan" });
+    assert.isNull(typed.sessionType);
+    assert.equal(typed.interactionMode, "default");
+    // The copied messages can still name a type the source has left since.
+    assert.isNull((yield* forkOf({ sessionType: null })).sessionType);
+    assert.notProperty(yield* forkOf({}), "sessionType");
+  }),
+);
+
 it.effect("rejects in-progress and rolled-back fork sources", () =>
   Effect.gen(function* () {
     for (const status of ["running", "rolled_back"] as const) {

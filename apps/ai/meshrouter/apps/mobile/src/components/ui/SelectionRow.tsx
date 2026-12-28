@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 import { AppText as Text } from "./AppText";
 import { NavigationRow } from "./NavigationRow";
@@ -21,6 +22,7 @@ export function SelectionRow(props: {
   readonly subtitle?: string;
   readonly title: string;
 }) {
+  const { fontScale } = useWindowDimensions();
   const role = props.role ?? "radio";
   const row =
     Platform.OS === "android" ? (
@@ -69,11 +71,14 @@ export function SelectionRow(props: {
           (props.leading ?? null)
         )}
         <View className="min-w-0 flex-1 gap-0.5">
-          <Text className="text-base font-t3-medium text-foreground" numberOfLines={1}>
+          <Text
+            className="text-base font-t3-medium text-foreground"
+            numberOfLines={lineLimit(1, fontScale)}
+          >
             {props.title}
           </Text>
           {props.subtitle ? (
-            <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+            <Text className="text-xs text-foreground-muted" numberOfLines={lineLimit(1, fontScale)}>
               {props.subtitle}
             </Text>
           ) : null}

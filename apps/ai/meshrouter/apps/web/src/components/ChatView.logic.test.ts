@@ -1,3 +1,4 @@
+import { BearerConnectionTarget } from "@t3tools/client-runtime/connection";
 import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
@@ -26,6 +27,7 @@ import {
   snapshotComposerSend,
   resolveProactiveSubagentsOfferRevision,
   resolveProactiveTurnDiffRevision,
+  resolveWorktreeSetupProgress,
 } from "./ChatView.logic";
 import {
   deriveProactiveSubagentsKey,
@@ -51,7 +53,7 @@ import { ComposerContextId } from "@t3tools/contracts/composerContext";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
-import { resolveThreadErrorBanner } from "./ChatView.logic";
+import { canSwitchEnvironmentOff, resolveThreadErrorBanner } from "./ChatView.logic";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import {
   ensureInlineContextReferences,
@@ -342,6 +344,46 @@ describe("resolveComposerProviderSelection", () => {
       ).toBe(importedEntry.instanceId);
     },
   );
+
+  it.each(["codex", "claudeAgent"])(
+    "starts a new chat on an own Claude account, not an API account on %s",
+    (driver) => {
+      const own = entry("claudeAgent");
+      const api = entry(driver, "api-openrouter", {
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+      });
+      const pick = (entries: ReadonlyArray<typeof own>, candidate?: ProviderInstanceId) =>
+        resolveComposerProviderSelection({
+          entries,
+          candidateInstanceIds: [candidate],
+          lockedProvider: null,
+          lockedInstanceId: null,
+        }).selectedProviderEntry?.instanceId;
+      expect(pick([api, own])).toBe("claudeAgent");
+      expect(pick([api, own], api.instanceId)).toBe("api-openrouter");
+      expect(pick([api])).toBe("api-openrouter");
+    },
+  );
+
+  it("requires a pick before using a newly added API account as the only provider", () => {
+    const api = entry("codex", "api-openrouter", {
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    });
+    const input = {
+      entries: [api],
+      manualAccountIds: new Set([api.instanceId]),
+      lockedProvider: null,
+      lockedInstanceId: null,
+    };
+    expect(
+      resolveComposerProviderSelection({ ...input, candidateInstanceIds: [] })
+        .selectedProviderEntry,
+    ).toBeUndefined();
+    expect(
+      resolveComposerProviderSelection({ ...input, candidateInstanceIds: [api.instanceId] })
+        .selectedProviderEntry,
+    ).toBe(api);
+  });
 
   it("keeps the session driver authoritative over instance and draft selections", () => {
     const selected = entry("claudeAgent", "claude_work");
@@ -724,6 +766,32 @@ describe("waitForRevertedMessage", () => {
       }
     },
   );
+});
+
+describe("resolveWorktreeSetupProgress", () => {
+  const base = {
+    threadId: ThreadId.make("thread-worktree-progress"),
+    localPreparing: false,
+    runStatus: "preparing" as const,
+    latest: null,
+    held: null,
+  };
+
+  it("only shows worktree setup for a preparing run that makes a worktree", () => {
+    expect(resolveWorktreeSetupProgress({ ...base, preparesWorktree: false })).toMatchObject({
+      isPreparingWorktree: false,
+    });
+    expect(resolveWorktreeSetupProgress({ ...base, preparesWorktree: true })).toMatchObject({
+      isPreparingWorktree: true,
+    });
+    expect(resolveWorktreeSetupProgress(base)).toMatchObject({ isPreparingWorktree: true });
+    expect(
+      resolveWorktreeSetupProgress({ ...base, runStatus: "running", preparesWorktree: false }),
+    ).toMatchObject({ isPreparingWorktree: false });
+    expect(
+      resolveWorktreeSetupProgress({ ...base, localPreparing: true, preparesWorktree: false }),
+    ).toMatchObject({ isPreparingWorktree: true });
+  });
 });
 
 describe("planComposerTurn", () => {
@@ -1288,5 +1356,17 @@ describe("reconcileProjectedSubagent", () => {
     expect(reconciled?.startedAt).toBe("2026-03-29T00:00:12.000Z");
     expect(reconciled?.completedAt).toBe("2026-03-29T00:00:20.000Z");
     expect(reconciled?.result).toBeNull();
+  });
+});
+
+describe("canSwitchEnvironmentOff", () => {
+  it("never behind the gate, which has no way to switch a computer on again", () => {
+    const target = new BearerConnectionTarget({
+      environmentId: EnvironmentId.make("pc"),
+      label: "Workshop",
+      connectionId: "gate:pc",
+    });
+    expect(canSwitchEnvironmentOff(target, false)).toBe(true);
+    expect(canSwitchEnvironmentOff(target, true)).toBe(false);
   });
 });

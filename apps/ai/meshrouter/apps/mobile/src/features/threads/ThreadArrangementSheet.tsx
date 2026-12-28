@@ -19,7 +19,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-inbox";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Modal, Pressable, useWindowDimensions, View } from "react-native";
+import { Animated, Modal, Pressable, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { threadDragGapOffset } from "./threadDragGap";
@@ -57,6 +57,7 @@ import {
 import { useThreadListNow } from "./use-thread-list-now";
 import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { useTextScale } from "../settings/appearance/useScaledTextRole";
 
 const keyOf = (thread: EnvironmentThreadShell) => scopedThreadKey(thread.environmentId, thread.id);
 type Section = "pinned" | "active" | "snoozed" | "settled";
@@ -191,7 +192,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const gt = useGT();
   const m = useMessages();
   const { appearance } = useAppearancePreferences();
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useTextScale();
   const { rowHeight, headerHeight } = deriveThreadArrangementSizing({
     baseFontSize: appearance.baseFontSize,
     fontScale,

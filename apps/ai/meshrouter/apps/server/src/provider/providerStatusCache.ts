@@ -48,6 +48,8 @@ export const orderProviderSnapshots = (
 ): ReadonlyArray<ServerProvider> =>
   [...providers].toSorted(
     (left, right) =>
+      // Lists are read from the top for a default, which must not be an account paid per request.
+      Number(left.apiProvider !== undefined) - Number(right.apiProvider !== undefined) ||
       driverRank(left.driver) - driverRank(right.driver) ||
       left.driver.localeCompare(right.driver) ||
       (left.displayName ?? "").localeCompare(right.displayName ?? "") ||

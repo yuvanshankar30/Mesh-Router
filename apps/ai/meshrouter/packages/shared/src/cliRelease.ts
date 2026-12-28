@@ -1,12 +1,35 @@
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
-export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
+/**
+ * MeshRouter publishes no releases, and the ones in this repository are upstream T3 Code's, which
+ * would replace it. Turn this on only with a repository that holds MeshRouter's own releases.
+ */
+export const CLI_RELEASES_PUBLISHED: boolean = false;
+export const NO_CLI_RELEASES_MESSAGE =
+  "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md";
+export const CLI_RELEASES_PAGE_URL = `https://github.com/${MESHROUTER_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
+
+/**
+ * Whether a release address is T3 Code's own, which a mirror setting must not bring back.
+ * Standalone installers and the npm launcher use the same environment switch and address check.
+ */
+export function isT3CodeReleaseAddress(url: string): boolean {
+  return /pingdotgg|\bt3\.(?:codes|chat|gg|tools)\b|\bt3tools\.com\b/i.test(url);
+}
+
+/** An explicit mirror is the opt-in for standalone installers and SSH. */
+export function cliReleaseMirrorError(baseUrl: string | undefined): string | undefined {
+  if (!baseUrl) return NO_CLI_RELEASES_MESSAGE;
+  return isT3CodeReleaseAddress(baseUrl)
+    ? "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
+    : undefined;
+}
+
+export const cliVersionOutput = (version: string): string => `MeshRouter v${version}`;
 
 // Keep archive keys aligned with the Linux matrix, Windows ARM64 build, and cli_archive rows in release.yml,
 // and with the SSH runner's host check in packages/ssh/src/tunnel.ts.
@@ -42,7 +65,7 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
   return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
-const CLI_RELEASE_DEFAULT_BASE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases/download`;
+const CLI_RELEASE_DEFAULT_BASE_URL = `${CLI_RELEASES_PAGE_URL}/download`;
 
 export function cliReleaseDownloadBaseUrl(
   version: string,
@@ -103,12 +126,6 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
-export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
-}
-
 /**
  * The update feed file a desktop app on this platform reads, which an update mirror publishes at
  * its root beside the release's CLI archives.
@@ -139,7 +156,7 @@ export function acceptsTrackSwitchRelease(
 
 /** Page until the channel matches; nightlies can push preview/stable releases past the first page. */
 export function cliReleaseIndexPageUrl(page: number, pageSize = 100): string {
-  return `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases?per_page=${pageSize}&page=${page}`;
+  return `https://api.github.com/repos/${MESHROUTER_REPOSITORY}/releases?per_page=${pageSize}&page=${page}`;
 }
 
 /** Draft assets are not publicly downloadable; include them only when authenticated. */
@@ -158,15 +175,4 @@ export function newestCliReleaseVersion(
     if (cliReleaseChannelOf(version) === channel) return version;
   }
   return undefined;
-}
-
-const NpmReleaseMigrationManifest = Schema.Struct({
-  t3code: Schema.Struct({ databaseMigration: Schema.Int }),
-});
-const decodeNpmReleaseMigrationManifest = Schema.decodeUnknownOption(NpmReleaseMigrationManifest);
-
-/** Highest database migration a release's server knows, from its npm `t3` manifest. */
-export function npmReleaseDatabaseMigration(manifest: unknown): number | undefined {
-  return Option.getOrUndefined(decodeNpmReleaseMigrationManifest(manifest))?.t3code
-    .databaseMigration;
 }

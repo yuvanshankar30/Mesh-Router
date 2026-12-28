@@ -9,7 +9,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
-import type { PreparedConnection } from "../connection/model.ts";
+import { isGateTarget, type PreparedConnection } from "../connection/model.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import { mintMediaTicket } from "./deviceHubAccess.ts";
 
@@ -33,16 +33,20 @@ export function createPreviewTunnelUrlReader<R, E>(input: {
         const prepared = Option.getOrNull(get(input.preparedConnectionAtom(environmentId)));
         // Mid-reconnect, wait for the connection rather than refuse the page; the read times out.
         if (prepared === null) return Effect.never;
-        // The proxy cannot send cookies, so only ticketed connections tunnel.
+        const url = new URL(
+          environmentEndpointUrl(prepared.httpBaseUrl, "/api/preview/tunnel").replace(
+            /^http/,
+            "ws",
+          ),
+        );
+        // The phone's proxy sends the gate's cookie, and the gate adds the computer's credential.
+        if (isGateTarget(prepared.target)) {
+          return Effect.succeed({ url: url.toString(), expiresAtMillis: Infinity });
+        }
+        // The proxy sends no other cookies, so any other connection needs a ticket to tunnel.
         if (prepared.httpAuthorization === null) return Effect.succeed(null);
         return mintMediaTicket(prepared).pipe(
           Effect.map((ticket) => {
-            const url = new URL(
-              environmentEndpointUrl(prepared.httpBaseUrl, "/api/preview/tunnel").replace(
-                /^http/,
-                "ws",
-              ),
-            );
             url.searchParams.set("wsTicket", Redacted.value(ticket.ticket));
             return {
               url: url.toString(),

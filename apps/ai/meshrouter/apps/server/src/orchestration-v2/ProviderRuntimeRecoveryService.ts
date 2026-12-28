@@ -8,6 +8,8 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import {
   isDelegatedAppThread,
+  canStopNativeSubagentsForRun,
+  subagentStopRunId,
   isProviderNativeSubagentThread,
   isOrchestrationV2WorkActive,
   type OrchestrationV2DomainEvent,
@@ -106,6 +108,33 @@ export class ProviderRuntimeRecoveryService extends Context.Service<
     readonly recover: Effect.Effect<ProviderRuntimeRecoverySummary, ProviderRuntimeRecoveryError>;
   }
 >()("t3/orchestration-v2/ProviderRuntimeRecoveryService") {}
+
+interface StoppedSubagents {
+  readonly nodeIds: ReadonlySet<string>;
+  readonly taskIds: ReadonlySet<string>;
+}
+
+/** What a continuation may wait for: a subagent told to stop, and its shells, must not come back. */
+function withoutStoppedSubagents(
+  projection: ProjectionStore.ProjectionRuntimeRecoveryState,
+  stopped: StoppedSubagents,
+): ProjectionStore.ProjectionRuntimeRecoveryState {
+  if (stopped.nodeIds.size === 0) return projection;
+  return {
+    ...projection,
+    turnItems: projection.turnItems.filter(
+      (item) => item.type !== "subagent" || !stopped.nodeIds.has(item.subagentId),
+    ),
+    providerThreads: projection.providerThreads.map((thread) => ({
+      ...thread,
+      pendingBackgroundTasks: (thread.pendingBackgroundTasks ?? []).filter(
+        (task) =>
+          !stopped.taskIds.has(task.taskId) &&
+          (task.parentTaskId === undefined || !stopped.taskIds.has(task.parentTaskId)),
+      ),
+    })),
+  };
+}
 
 function nonterminalRuns(projection: ProjectionStore.ProjectionRuntimeRecoveryState) {
   return projection.runs.filter((run) => {
@@ -282,6 +311,56 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const loadStoppedSubagents = Effect.fn("ProviderRuntimeRecoveryService.loadStoppedSubagents")(
+    function* (projection: ProjectionStore.ProjectionRuntimeRecoveryState) {
+      const nodeIds = new Set<string>();
+      const taskIds = new Set<string>();
+      const running = (projection.subagents ?? []).filter(
+        (agent) => agent.origin === "provider_native" && isOrchestrationV2WorkActive(agent.status),
+      );
+      if (running.length === 0) return { nodeIds, taskIds } satisfies StoppedSubagents;
+      const stops = yield* outbox.listSubagentStops(projection.thread.id).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ProviderRuntimeRecoveryError({
+              operation: "reconcile",
+              threadId: projection.thread.id,
+              cause,
+            }),
+        ),
+      );
+      const stoppedRuns = new Set<string>();
+      const latestStops = new Map<string, DateTime.Utc>();
+      for (const { request, createdAt } of stops) {
+        if (request.type !== "provider-turn.interrupt" || request.subagent === undefined) continue;
+        const { id, stopAllForRun } = request.subagent;
+        if (stopAllForRun !== undefined) {
+          stoppedRuns.add(stopAllForRun);
+          continue;
+        }
+        const stoppedAt = DateTime.makeUnsafe(createdAt);
+        const latest = latestStops.get(id);
+        if (latest === undefined || DateTime.isGreaterThan(stoppedAt, latest))
+          latestStops.set(id, stoppedAt);
+      }
+      for (const agent of running) {
+        const stoppedAt = latestStops.get(agent.id);
+        const stopRunId = subagentStopRunId(agent);
+        const stopped =
+          (stopRunId !== null &&
+            stoppedRuns.has(stopRunId) &&
+            canStopNativeSubagentsForRun(agent)) ||
+          // An agent resumed after its own stop was asked to work again.
+          (stoppedAt !== undefined &&
+            (agent.startedAt === null || !DateTime.isGreaterThan(agent.startedAt, stoppedAt)));
+        if (!stopped) continue;
+        nodeIds.add(agent.id);
+        if (agent.nativeTaskRef?.nativeId != null) taskIds.add(agent.nativeTaskRef.nativeId);
+      }
+      return { nodeIds, taskIds } satisfies StoppedSubagents;
+    },
+  );
+
   const reconcileProjection = Effect.fn("ProviderRuntimeRecoveryService.reconcileProjection")(
     function* (
       stored: ProjectionStore.ProjectionRuntimeRecoveryState,
@@ -291,6 +370,7 @@ export const make = Effect.gen(function* () {
     ) {
       const now = yield* DateTime.now;
       const projection = yield* rewindUnacceptedRuns(stored);
+      const stoppedSubagents = yield* loadStoppedSubagents(projection);
       let runs = [] as Array<OrchestrationV2ThreadProjection["runs"][number]>;
       for (const run of nonterminalRuns(projection)) {
         if (run.status === "waiting") {
@@ -376,7 +456,8 @@ export const make = Effect.gen(function* () {
         ProviderThreadId,
         Array<OrchestrationV2RestartCancelledBackgroundWork>
       >();
-      const cancelledBackgroundNativeIds = new Set<string>();
+      // Stopped subagents count as recorded, so the roster cannot hand them to a continuation either.
+      const cancelledBackgroundNativeIds = new Set<string>(stoppedSubagents.taskIds);
       const recordCancelledBackgroundWork = (
         providerThreadId: ProviderThreadId | null | undefined,
         work: OrchestrationV2RestartCancelledBackgroundWork,
@@ -390,6 +471,7 @@ export const make = Effect.gen(function* () {
         item: OrchestrationV2ThreadProjection["turnItems"][number],
       ) => {
         if (!isBackgroundCapableTurnItemType(item.type)) return;
+        if (item.type === "subagent" && stoppedSubagents.nodeIds.has(item.subagentId)) return;
         const awaitingId = awaitingProviderThreadId(item, projection.runs);
         const ownProviderThread =
           item.providerThreadId === awaitingId
@@ -1182,7 +1264,10 @@ export const make = Effect.gen(function* () {
       const continuationRun =
         continueAfterRestart && trigger === "startup"
           ? restartContinuationRun(
-              { ...projection, providerSessions: sessionsLiveAtStart(projection, stoppedThisPass) },
+              {
+                ...withoutStoppedSubagents(projection, stoppedSubagents),
+                providerSessions: sessionsLiveAtStart(projection, stoppedThisPass),
+              },
               now,
             )
           : undefined;
@@ -1448,7 +1533,10 @@ export const make = Effect.gen(function* () {
           )
             return;
           const run = restartContinuationRun(
-            yield* rewindUnacceptedRuns(projection),
+            withoutStoppedSubagents(
+              yield* rewindUnacceptedRuns(projection),
+              yield* loadStoppedSubagents(projection),
+            ),
             yield* DateTime.now,
           );
           if (!run) return;

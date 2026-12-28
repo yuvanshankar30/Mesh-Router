@@ -9,6 +9,7 @@ import { EnvironmentId, ProviderSessionId, ThreadId } from "@t3tools/contracts/b
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Deferred from "effect/Deferred";
@@ -140,8 +141,8 @@ it.layer(layerTest)("CodexDriver", (it) => {
         const json = yield* encodeCredentials({
           clientId: "oaiapp_test",
           accessToken: "dummy-owned-access",
-          refreshToken: "dummy-refresh",
-          expiresAt: Number.MAX_SAFE_INTEGER,
+          refreshToken: null,
+          expiresAt: (yield* Clock.currentTimeMillis) + 23 * 60 * 60 * 1000,
           earliestRefreshAt: null,
           scopes: ["chatgpt.tokens.use.direct"],
           subject: "test-user",
@@ -199,6 +200,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
           instanceId,
           displayName: "Restored account",
           enabled: true,
+          usageAccess: Effect.succeed(true),
           environment: [{ name: "OPENAI_API_KEY", value: "ambient-key", sensitive: true }],
           config: { ...CodexDriver.defaultConfig(), setupMode: "managed", homePath: sharedHome },
         }).pipe(
@@ -265,10 +267,12 @@ it.layer(layerTest)("CodexDriver", (it) => {
           expect(restored.models).toEqual([]);
           expect(restored.auth.email).toBe("replacement@example.test");
           expect(restored.auth.profileId).toBe("oaiapp_replacement");
+          expect(restored.auth.signInEnd).toEqual({ reason: "renews" });
           return;
         }
         expect(catalogTokens).toEqual(["Bearer dummy-owned-access"]);
         expect(restored.auth.email).toBe("account@example.test");
+        expect(restored.auth.signInEnd?.reason).toBe("cannotRenew");
         expect(restored.runtimePaths?.homePath).toBe(sharedHome);
         expect(restored.runtimePaths?.shadowHomePath).toContain(
           path.join("providers", "codex", instanceId, "shadow"),
@@ -311,6 +315,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         const after = Option.getOrThrow(yield* Fiber.join(disconnected));
         expect(after.auth.status).toBe("unauthenticated");
         expect(after.auth.email).toBeUndefined();
+        expect(after.auth.signInEnd).toBeUndefined();
         expect(after.installed).toBe(true);
         expect(after.models).toEqual([]);
         expect(Option.isNone(yield* store.get)).toBe(true);

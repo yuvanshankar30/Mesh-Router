@@ -1,4 +1,4 @@
-// The pure rules: the gate's address, PKCE, the sign-in callback, where the web view may go and
+// The pure rules: the site's address, what to open, the connect code, where the web view may go and
 // who may use the microphone. test.sh checks these.
 import CryptoKit
 import Foundation
@@ -36,18 +36,92 @@ struct Origin: Equatable, Sendable {
 }
 
 enum Gate {
-    static let live = "https://meshrouter.example.com"
+    /// release.sh writes your own address into the app's Info.plist.
+    static let key = "MeshRouterGateURL"
 
+    /// The site, or nil for a build without one. The example address is none.
     /// Only a debug build reads MESHROUTER_GATE_URL. A release build does not contain the name.
-    static func origin(environment: [String: String] = ProcessInfo.processInfo.environment)
-        -> Origin {
+    static func site(
+        built: String? = Bundle.main.object(forInfoDictionaryKey: key) as? String,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Origin? {
         #if DEBUG
         if let text = environment["MESHROUTER_GATE_URL"], let url = URL(string: text),
            let origin = Origin(url: url) {
             return origin
         }
         #endif
-        return Origin(url: URL(string: live)!)!
+        guard let built, let url = URL(string: built), let origin = Origin(url: url), origin.scheme == "https",
+              origin.host != "example.com", !origin.host.hasSuffix(".example.com")
+        else { return nil }
+        return origin
+    }
+}
+
+/// The MeshRouter server on this Mac: one that can be opened, one too old for that, or none.
+enum LocalState: Equatable, Sendable { case running, tooOld, none }
+
+enum Launch: Equatable { case site, thisMac, connect, unreachable, notRunning(tooOld: Bool) }
+
+/// What to open, on launch and when the site session ends. `site` is nil without a site address.
+func launch(site: SessionState?, local: LocalState) -> Launch {
+    if site == .signedIn { return .site }
+    if local == .running { return .thisMac }
+    switch site {
+    case .signedOut: return .connect
+    case .unavailable: return .unreachable
+    case .signedIn, nil: return .notRunning(tooOld: local == .tooOld)
+    }
+}
+
+/// The code of a copied `MR-<code>`, or nil for any other text.
+func connectCode(_ text: String) -> String? {
+    let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.wholeMatch(of: /MR-[A-Za-z0-9_-]{43}/) != nil else { return nil }
+    return String(text.dropFirst(3))
+}
+
+/// The same code pasted again sends the same challenge, so a lost answer can be asked for again.
+struct Verifiers {
+    private var last: (code: String, verifier: String)?
+
+    mutating func verifier(for code: String) -> String {
+        if let last, last.code == code { return last.verifier }
+        let verifier = PKCE.verifier()
+        last = (code, verifier)
+        return verifier
+    }
+
+    mutating func clear() { last = nil }
+}
+
+/// This Mac's page asking for a pairing token: its session is over, and the person has no token.
+func asksToPair(_ url: URL?, isSite: Bool) -> Bool { !isSite && url?.path() == "/pair" }
+
+/// Whether the app showed the site last. An older copy kept no note and only ever showed the site.
+func showedSite(lastShown: String?, ranBefore: Bool) -> Bool {
+    lastShown.map { $0 == "site" } ?? ranBefore
+}
+
+enum ConnectText {
+    static let spent = "That code was used or is too old. Get a new one."
+    static let notACode = "That isn't a MeshRouter code."
+    static let offline = "No connection. Try again."
+    static let tooMany = "Too many tries. Wait a minute."
+    static let oldSite = "Update your website first, then try again."
+
+    static func approve(_ number: String) -> String {
+        "Your website should show \(number). Choose Connect there."
+    }
+
+    /// What to say for the gate's status. Nil is no answer.
+    static func problem(status: Int?) -> String {
+        switch status {
+        case 403: spent
+        case 429: tooMany
+        case 401, 404: oldSite
+        default: offline
+        }
     }
 }
 
@@ -69,24 +143,20 @@ enum PKCE {
     }
 }
 
-enum SignInCallback {
-    static let scheme = "meshrouter"
-
-    /// The one-time code of `meshrouter://signin?code=...`, or nil for any other address.
-    static func code(from url: URL) -> String? {
-        guard url.scheme?.lowercased() == scheme, url.host(percentEncoded: true) == "signin",
-              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty
-        else { return nil }
-        return code
-    }
-}
-
 enum NavigationDecision: Equatable { case allow, download, openExternal, refuse }
 
-/// Where a navigation may go. `newWindow` is a request that has no frame yet.
+/// Email, and the editors the web app opens a remote folder in (contracts/src/editor.ts).
+let appLinkSchemes: Set = ["mailto", "cursor", "jetbrains", "vscode", "vscode-insiders", "vscodium", "zed"]
+
+/// The site's sign-in pages. They belong in a browser: Google refuses to run in a web view.
+func isSignInPage(_ url: URL) -> Bool { url.path().hasPrefix("/signin/") }
+
+/// Where a navigation may go. `gate` is what the window shows, the site or this Mac's server.
+/// `newWindow` is a request that has no frame yet, and `fromGatePage` one made by the gate's own page
+/// rather than by something framed in it.
 func navigationDecision(
-    url: URL, gate: Origin, isMainFrame: Bool, newWindow: Bool = false, wantsDownload: Bool = false
+    url: URL, gate: Origin, isMainFrame: Bool, newWindow: Bool = false, wantsDownload: Bool = false,
+    fromGatePage: Bool = false, isSite: Bool = true
 ) -> NavigationDecision {
     let scheme = url.scheme?.lowercased() ?? ""
     let isWeb = scheme == "http" || scheme == "https"
@@ -98,16 +168,33 @@ func navigationDecision(
         if isGate || isGateBlob || scheme == "data" { return .download }
         return isWeb ? .openExternal : .refuse
     }
+    if fromGatePage, isMainFrame || newWindow, appLinkSchemes.contains(scheme) { return .openExternal }
     // A new window is decided where it is created, which has the window's features.
     if newWindow { return isWeb || scheme == "blob" || scheme == "about" ? .allow : .refuse }
     if !isMainFrame {
         return isWeb || ["about", "blob", "data"].contains(scheme) ? .allow : .refuse
     }
+    if isSite, isGate, isSignInPage(url) { return .openExternal }
     if isGate || isGateBlob || url.absoluteString == "about:blank" { return .allow }
     return isWeb ? .openExternal : .refuse
 }
 
-/// The microphone, for the gate's own frames. The camera never.
-func allowsCapture(origin: Origin?, frameOrigin: Origin?, microphoneOnly: Bool, gate: Origin) -> Bool {
-    microphoneOnly && origin == gate && frameOrigin == gate
+/// What to say instead of using a reply that is only an error. Nil for a good one. A `blob:` or
+/// `data:` address has no status.
+func problem(with response: URLResponse, otherwise: String) -> String? {
+    guard let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status)
+    else { return nil }
+    return status == 503 ? "That computer is off." : otherwise
+}
+
+/// The microphone, for the site's own frames: this Mac's page gets none. The camera never.
+func allowsCapture(
+    origin: Origin?, frameOrigin: Origin?, microphoneOnly: Bool, gate: Origin, isSite: Bool = true
+) -> Bool {
+    isSite && microphoneOnly && origin == gate && frameOrigin == gate
+}
+
+/// Only the page the window shows speaks as the app: scheme, host and port must all match.
+func dialogTitle(from origin: Origin?, gate: Origin) -> String {
+    origin == gate ? "MeshRouter" : "A page inside MeshRouter says"
 }

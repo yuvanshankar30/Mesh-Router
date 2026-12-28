@@ -391,6 +391,12 @@ const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reache
 
 const isBearerProfile = Schema.is(BearerConnectionProfile);
 
+const notEditableError = () =>
+  new ConnectionBlockedError({
+    reason: "configuration",
+    ...translatableDetail(msg("Only saved bearer environments can be edited.")),
+  });
+
 const updateBearerConnection = Effect.fn(
   "clientRuntime.connection.onboarding.updateBearerConnection",
 )(function* (input: BearerConnectionUpdateInput) {
@@ -413,7 +419,7 @@ const updateBearerConnection = Effect.fn(
     entry: Option.fromUndefinedOr(entry),
     credential,
   });
-  yield* registry.register(registration);
+  if (!(yield* registry.register(registration))) return yield* notEditableError();
 });
 
 export const prepareBearerConnectionUpdate = Effect.fn(
@@ -431,10 +437,7 @@ export const prepareBearerConnectionUpdate = Effect.fn(
     Option.isNone(entry.profile) ||
     !isBearerProfile(entry.profile.value)
   ) {
-    return yield* new ConnectionBlockedError({
-      reason: "configuration",
-      ...translatableDetail(msg("Only saved bearer environments can be edited.")),
-    });
+    return yield* notEditableError();
   }
 
   const credential = options.credential;

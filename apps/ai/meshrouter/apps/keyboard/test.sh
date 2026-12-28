@@ -1,0 +1,22 @@
+#!/bin/bash
+# Checks what the keyboard does, on this Mac with a fake microphone and writer. Needs no phone, key or network.
+set -euo pipefail
+cd "$(dirname "$0")"
+export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
+engine=../mobile/modules/meshrouter-dictation/ios/Engine
+mkdir -p build/test
+# The same actor isolation as the keyboard. Files with UIKit or WebKit need a phone and stay out.
+sources=()
+while IFS= read -r file; do sources+=("$file"); done < <(grep -L -E '^import (UIKit|WebKit)' Sources/*.swift)
+xcrun swiftc -j 2 -swift-version 6 -default-isolation MainActor -warnings-as-errors \
+  -target arm64-apple-macosx15.0 -o build/test/run "$engine"/*.swift "${sources[@]}" Tests/main.swift
+build/test/run
+node Tests/page.mjs
+# The screen's frames, with UIKit as Mac Catalyst has it. No app, window or simulator.
+sdk=$(xcrun --sdk macosx --show-sdk-path)
+screen=()
+while IFS= read -r file; do screen+=("$file"); done < <(grep -L -E '^import WebKit|UIInputViewController' Sources/*.swift)
+xcrun swiftc -j 2 -swift-version 6 -default-isolation MainActor -warnings-as-errors \
+  -target arm64-apple-ios18.0-macabi -sdk "$sdk" -Fsystem "$sdk/System/iOSSupport/System/Library/Frameworks" \
+  -o build/test/layout "$engine"/*.swift "${screen[@]}" Tests/layout/main.swift
+build/test/layout

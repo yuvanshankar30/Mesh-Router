@@ -217,6 +217,18 @@ function VoiceActionButton(props: {
 }
 
 /**
+ * Plain words were written although the tone asked for clean-up: not a failure, so a quiet line.
+ * VoiceOver is told when the words land, not each time this is drawn.
+ */
+export function PlainWordsNote(props: { readonly text: string; readonly floating?: boolean }) {
+  return (
+    <View className={cn("px-4 py-3", props.floating && "rounded-3xl border border-border bg-card")}>
+      <Text className="text-sm text-foreground-muted">{props.text}</Text>
+    </View>
+  );
+}
+
+/**
  * What a failed dictation has to say. Silence is not a failure: it is a quiet note that clears
  * itself. `floating` gives the row its own surface for use above the composer, so it adds no height.
  */

@@ -135,7 +135,7 @@ export async function run(): Promise<void> {
     connectFirestoreEmulator(db, "127.0.0.1", 8080);
   }
   await auth.authStateReady();
-  if (!auth.currentUser) return;
+  if (!auth.currentUser) return useOfflineRows.setState({ unreadable: true });
 
   const saved = new Map<string, SavedSession>();
   const scheduler = new WriteScheduler(saved, localStorage);

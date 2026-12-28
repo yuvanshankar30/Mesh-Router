@@ -9,7 +9,7 @@ import {
 } from "@t3tools/client-runtime/thread-pull-requests";
 import { useGT, useMessages, select, part, plural } from "gt-react-native";
 import { memo, useMemo } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -19,7 +19,7 @@ import { cn } from "../../lib/cn";
 import { RelativeTime } from "../../components/RelativeTime";
 import type { EnvironmentRuntimeState } from "../../state/remote-runtime-types";
 import { useReconciledThreadPullRequests } from "../../state/pull-request-observations";
-import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
+import { useScaledTextRole, useTextScale } from "../settings/appearance/useScaledTextRole";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import type { LinkedPullRequestActions } from "./useLinkedPullRequestActions";
 import { pullRequestListReviewStatus } from "../pull-requests/pullRequestList";
@@ -88,7 +88,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
     (sourceControlClients.findByChangeRequestUrl(link.url) ?? sourceControlClients.get(undefined))
       .changeRequest,
   );
-  const metaLineHeight = useScaledTextRole("label").lineHeight * useWindowDimensions().fontScale;
+  const metaLineHeight = useScaledTextRole("label").lineHeight * useTextScale();
   const row = (
     <Pressable
       accessibilityRole="button"

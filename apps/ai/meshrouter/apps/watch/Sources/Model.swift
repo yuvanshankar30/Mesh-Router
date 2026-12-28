@@ -1,6 +1,35 @@
 import Foundation
 import Observation
 
+/// Why the iPhone could not vouch for this watch.
+enum PhoneLinkError: Error {
+    case phoneMissing
+    case phoneSignedOut
+}
+
+/// Waits for an answer that comes through a callback, but not for ever: the iPhone can stay silent.
+func answer<Value: Sendable>(
+    within limit: Duration, _ ask: (@escaping @Sendable (Result<Value, any Error>) -> Void) -> Void
+) async throws -> Value {
+    // Only what comes first counts, the answer or the end of the wait.
+    let (answers, first) = AsyncThrowingStream<Value, any Error>.makeStream()
+    let clock = Task {
+        try await Task.sleep(for: limit)
+        first.finish(throwing: PhoneLinkError.phoneMissing)
+    }
+    defer { clock.cancel() }
+    ask { result in
+        switch result {
+        case .success(let value):
+            first.yield(value)
+            first.finish()
+        case .failure(let error): first.finish(throwing: error)
+        }
+    }
+    for try await answer in answers { return answer }
+    throw CancellationError()
+}
+
 /// Everything the screens share: who is signed in, and what the computers last said.
 @MainActor
 @Observable
@@ -13,21 +42,41 @@ final class Model {
     private(set) var home = Home(computers: [])
     private(set) var problem: String?
     private(set) var signInProblem: String?
+    /// Someone asked to sign in and it is on its way. A try by the watch itself does not show.
     private(set) var signingIn = false
-    @ObservationIgnored private let store = UserDefaults.standard
+    @ObservationIgnored private var entering: Task<Void, any Error>?
+    /// Changes when someone signs out, so that what was asked before it is not shown after it.
+    @ObservationIgnored private var visit = 0
+    /// Telling the gate about a sign-out, which can take a while.
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    @ObservationIgnored private let gate: Gate
+    @ObservationIgnored private let store: UserDefaults
+    @ObservationIgnored private let dictation: Dictation?
+    @ObservationIgnored private var promptOpen = false
+    /// The session ended while the voice prompt was open. Its sound is not lost to the sign-in screen.
+    @ObservationIgnored private var signOutHeld = false
 
-    init() {
+    init(gate: Gate = .shared, store: UserDefaults = .standard, dictation: Dictation? = nil) {
+        self.gate = gate
+        self.store = store
+        self.dictation = dictation
         guard let data = store.data(forKey: "home"), let saved = try? JSONDecoder().decode(Home.self, from: data) else { return }
         home = saved
         phase = .ready
     }
 
     func refresh() async {
+        // Signed out, but the app ended before the gate heard of it.
+        if !signingIn, store.bool(forKey: "signedOut") {
+            forget()
+            if gate.hasSession { await endSession() }
+            return
+        }
+        let visit = visit
         do {
-            home = try await Gate.shared.home()
-            store.set(try? JSONEncoder().encode(home), forKey: "home")
-            problem = nil
-            phase = .ready
+            let answer = try await gate.home()
+            if visit == self.visit { show(answer) }
+        } catch _ where visit != self.visit {
         } catch GateError.signedOut {
             await signIn(asked: false)
         } catch let error as GateError {
@@ -38,24 +87,50 @@ final class Model {
         }
     }
 
+    private func show(_ answer: Home) {
+        home = answer.keeping(home)
+        store.set(try? JSONEncoder().encode(home), forKey: "home")
+        problem = nil
+        phase = .ready
+        signOutHeld = false
+        if let dictation { Task { await dictation.signedIn() } }
+    }
+
     /// Signs in through the iPhone. `asked` is false when the watch tries by itself.
     func signIn(asked: Bool) async {
-        guard !signingIn else { return }
-        // Someone who signed out stays signed out until they ask.
-        if !asked, store.bool(forKey: "signedOut") { return forget() }
-        signingIn = true
-        defer { signingIn = false }
-        signInProblem = nil
+        if asked {
+            guard !signingIn else { return }
+            signingIn = true
+            signInProblem = nil
+        } else {
+            guard entering == nil else { return }
+            // Someone who signed out stays signed out until they ask.
+            if store.bool(forKey: "signedOut") { return forget() }
+        }
+        defer { if asked { signingIn = false } }
+        // A sign-out still on its way would remove the new session.
+        await leaving?.value
+        // A tap during the watch's own try waits for that one.
+        let entry = entering ?? Task {
+            defer { entering = nil }
+            try await enter()
+        }
+        entering = entry
         do {
-            try await exchange()
-            store.removeObject(forKey: "signedOut")
-            home = try await Gate.shared.home()
-            store.set(try? JSONEncoder().encode(home), forKey: "home")
-            problem = nil
-            phase = .ready
+            try await withTaskCancellationHandler {
+                try await entry.value
+            } onCancel: {
+                // Not when someone tapped meanwhile and waits for it too.
+                Task { @MainActor in if !signingIn { entry.cancel() } }
+            }
+        } catch is CancellationError where !asked {
+            // The screen turned off. The next refresh tries again.
         } catch {
+            guard asked else {
+                if promptOpen { signOutHeld = true } else { forget() }
+                return
+            }
             forget()
-            guard asked else { return }
             signInProblem = switch error {
             case PhoneLinkError.phoneSignedOut: "Sign in to MeshRouter on your iPhone first."
             case PhoneLinkError.phoneMissing: "Open MeshRouter on your iPhone, then try again."
@@ -65,26 +140,60 @@ final class Model {
         }
     }
 
+    private func enter() async throws {
+        let before = visit
+        try await exchange()
+        // Signed out meanwhile, and nobody has asked again: that session ends too.
+        guard before == visit || signingIn else { return await endSession() }
+        store.removeObject(forKey: "signedOut")
+        let visit = visit
+        let answer = try await gate.home()
+        guard visit == self.visit else { return }
+        show(answer)
+        signInProblem = nil
+    }
+
     private func exchange() async throws {
         #if DEBUG
         // The simulator test signs in without an iPhone.
         let test = ProcessInfo.processInfo.environment
         if let code = test["MR_TEST_CODE"], let verifier = test["MR_TEST_VERIFIER"] {
-            return try await Gate.shared.redeem(code: code, verifier: verifier)
+            return try await gate.redeem(code: code, verifier: verifier)
         }
         #endif
         let secret = SignInSecret()
         let code = try await PhoneLink.shared.code(for: secret.challenge)
-        try await Gate.shared.redeem(code: code, verifier: secret.verifier)
+        try await gate.redeem(code: code, verifier: secret.verifier)
     }
 
     func signOut() async {
         store.set(true, forKey: "signedOut")
-        await Gate.shared.signOut()
         forget()
+        await endSession()
+    }
+
+    private func endSession() async {
+        let task = leaving ?? Task {
+            await gate.signOut()
+            leaving = nil
+        }
+        leaving = task
+        await task.value
+    }
+
+    func promptOpened() { promptOpen = true }
+
+    /// The voice prompt was left: its sound goes, and a sign-out that waited for it happens.
+    func promptClosed() {
+        promptOpen = false
+        dictation?.discard()
+        if signOutHeld { forget() }
     }
 
     private func forget() {
+        signOutHeld = false
+        dictation?.signOut()
+        visit += 1
         home = Home(computers: [])
         store.removeObject(forKey: "home")
         phase = .signedOut
@@ -101,7 +210,7 @@ final class Model {
     }
 
     func accounts(on computer: String) async throws -> [Account] {
-        try await Gate.shared.accounts(on: computer)
+        try await gate.accounts(on: computer)
     }
 
     /// What each account was last asked to use, so the next chat starts the same way.

@@ -1309,7 +1309,8 @@ export const layer = Layer.effect(
               const previous = published.get(instance.instanceId);
               if (
                 previous?.displayName !== provider.displayName ||
-                previous?.accentColor !== provider.accentColor
+                previous?.accentColor !== provider.accentColor ||
+                previous?.apiProvider?.id !== provider.apiProvider?.id
               ) {
                 yield* syncProvider(provider, source);
               }

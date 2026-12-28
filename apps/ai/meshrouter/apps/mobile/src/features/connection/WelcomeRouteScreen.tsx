@@ -1,14 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { Camera, CameraView } from "expo-camera";
+import * as Clipboard from "expo-clipboard";
+import * as Device from "expo-device";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StatusBar, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Pressable, StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { SymbolView, type AppSymbolViewProps } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { preloadWelcomeArt, WelcomeIntro } from "../../components/ui/WelcomeIntro";
@@ -16,7 +19,13 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
-import { gateSessionAtom, readKnownComputers, signInToGate } from "../../gate/session";
+import { CONNECT_PROBLEMS, type ConnectProblem } from "../../gate/connectCode";
+import {
+  connectToGate,
+  gateSessionAtom,
+  HAS_GATE_ADDRESS,
+  readKnownComputers,
+} from "../../gate/session";
 import { accountSheetPresentedAtom } from "../layout/account-presentation";
 
 // Backgrounds match the native splash and the edges of the welcome artwork.
@@ -37,27 +46,132 @@ const palettes = {
   },
 } as const;
 
+type Palette = (typeof palettes)[keyof typeof palettes];
+
+function WelcomeButton(props: {
+  readonly label: string;
+  readonly icon?: AppSymbolViewProps["name"];
+  readonly colors: Palette;
+  readonly primary?: boolean;
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}) {
+  const color = props.primary ? props.colors.background : props.colors.foreground;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.label}
+      accessibilityState={{ disabled: props.disabled === true }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      className="mt-3 min-h-[54px] w-full flex-row items-center justify-center gap-2.5 rounded-[18px] px-4 py-3 active:opacity-75"
+      style={{
+        backgroundColor: props.primary ? props.colors.foreground : props.colors.background,
+        borderColor: props.primary ? props.colors.foreground : props.colors.underline,
+        borderWidth: 1,
+      }}
+    >
+      <Text className="shrink text-center font-t3-bold" style={{ fontSize: 17, color }}>
+        {props.label}
+      </Text>
+      {props.icon ? (
+        <SymbolView name={props.icon} size={17} weight="semibold" tintColor={color} />
+      ) : null}
+    </Pressable>
+  );
+}
+
+type Progress =
+  | { readonly step: "start"; readonly problem?: ConnectProblem }
+  | { readonly step: "connecting" }
+  | { readonly step: "waiting"; readonly number: string };
+
 export function WelcomeRouteScreen() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation<NativeStackNavigationProp<ReactNavigation.RootParamList>>();
   const insets = useSafeAreaInsets();
-  const signIn = gt`Continue with ${{ provider: "Google" }}`;
   const focused = useIsFocused();
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
   const colors = palettes[useControlTheme().colorScheme];
   const isSignedIn = useAtomValue(gateSessionAtom, (session) => session.state === "signed-in");
-  const [progress, setProgress] = useState<"idle" | "busy" | "failed">("idle");
+  const [progress, setProgress] = useState<Progress>({ step: "start" });
+  const attempt = useRef<AbortController | null>(null);
+  const scanner = useRef<{ remove: () => void } | null>(null);
+  const waitingText = (number: string) =>
+    gt`Your website should show ${{ number }}. Choose Connect there.`;
 
-  function continueWithGoogle() {
-    setProgress("busy");
-    signInToGate().then(
-      () => setProgress("idle"),
-      (error: unknown) => {
-        console.warn("[gate] sign-in failed", error);
-        setProgress("failed");
+  function fail(problem: ConnectProblem) {
+    setProgress({ step: "start", problem });
+    AccessibilityInfo.announceForAccessibility(m(CONNECT_PROBLEMS[problem]));
+  }
+
+  function connect(text: string) {
+    attempt.current?.abort();
+    const controller = new AbortController();
+    attempt.current = controller;
+    setProgress({ step: "connecting" });
+    void connectToGate(text, {
+      name: Device.modelName ?? "",
+      signal: controller.signal,
+      onNumber: (number) => {
+        setProgress({ step: "waiting", number });
+        AccessibilityInfo.announceForAccessibility(waitingText(number));
       },
+    })
+      // Never log the error: it could carry the code.
+      .catch((): ConnectProblem => "offline")
+      .then((problem) => {
+        if (controller.signal.aborted) return;
+        if (problem) fail(problem);
+        else setProgress({ step: "start" });
+      });
+  }
+
+  /** False when this phone or the person does not let the scanner open. */
+  async function openScanner(): Promise<boolean> {
+    // Without a scanner `launchScanner` does nothing at all.
+    if (!CameraView.isModernBarcodeScannerAvailable) return false;
+    // The scanner throws on a phone that was never asked for the camera.
+    const permission = await Camera.requestCameraPermissionsAsync();
+    if (!permission.granted) return false;
+    scanner.current?.remove();
+    const subscription = CameraView.onModernBarcodeScanned(({ data }) => {
+      subscription.remove();
+      void CameraView.dismissScanner().catch(() => {});
+      connect(data);
+    });
+    scanner.current = subscription;
+    await CameraView.launchScanner({ barcodeTypes: ["qr"] });
+    return true;
+  }
+
+  function scanCode() {
+    openScanner().then(
+      (opened) => {
+        if (!opened) fail("noCamera");
+      },
+      () => fail("noCamera"),
     );
   }
+
+  function pasteCode() {
+    Clipboard.getStringAsync().then(connect, () => fail("notCode"));
+  }
+
+  function cancel() {
+    attempt.current?.abort();
+    setProgress({ step: "start" });
+  }
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the screen stops the scanner listener and the questions to the gate.
+  useEffect(
+    () => () => {
+      scanner.current?.remove();
+      attempt.current?.abort();
+    },
+    [],
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React mounts Welcome before iOS presents it; hiding the launch splash before then shows what is under it.
   useEffect(
@@ -72,6 +186,8 @@ export function WelcomeRouteScreen() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The gate answers outside this screen. Leave any link or subsequent sheet in control.
   useEffect(() => {
+    // Connected: leaving this screen must no longer count as Cancel.
+    if (isSignedIn) attempt.current = null;
     if (!accountPresented && focused && isSignedIn) navigation.goBack();
   }, [accountPresented, focused, isSignedIn, navigation]);
 
@@ -113,41 +229,55 @@ export function WelcomeRouteScreen() {
             className="mt-3 max-w-[246px] text-center"
             style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}
           >
-            {gt`Sign in once to connect to all your computers.`}
+            {gt`Connect once to reach all your computers.`}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={signIn}
-            accessibilityState={{ busy: progress === "busy", disabled: progress === "busy" }}
-            disabled={progress === "busy"}
-            onPress={continueWithGoogle}
-            className="mt-9 min-h-[54px] w-full flex-row items-center justify-center gap-2.5 rounded-[18px] px-4 py-3 active:opacity-75"
-            style={{ backgroundColor: colors.foreground }}
-          >
-            <Text
-              className="shrink text-center font-t3-bold"
-              style={{ fontSize: 17, color: colors.background }}
-            >
-              {signIn}
-            </Text>
-            {progress === "busy" ? (
-              <AppActivityIndicator color={colors.background} />
+          <View className="mt-6 w-full items-center">
+            {!HAS_GATE_ADDRESS ? (
+              <Text className="text-center" style={{ fontSize: 17, color: colors.foreground }}>
+                {gt`This copy has no web app address.`}
+              </Text>
+            ) : progress.step === "start" ? (
+              <>
+                <WelcomeButton
+                  primary
+                  label={gt`Scan code`}
+                  icon="qrcode.viewfinder"
+                  colors={colors}
+                  onPress={scanCode}
+                />
+                <WelcomeButton
+                  label={gt`Paste code`}
+                  icon="doc.on.doc"
+                  colors={colors}
+                  onPress={pasteCode}
+                />
+                {progress.problem ? (
+                  <Text
+                    className="mt-4 text-center"
+                    style={{ fontSize: 15, color: colors.foreground }}
+                  >
+                    {m(CONNECT_PROBLEMS[progress.problem])}
+                  </Text>
+                ) : null}
+                <Text className="mt-4 text-center" style={{ fontSize: 15, color: colors.muted }}>
+                  {gt`On your website, open Devices and choose Connect a device.`}
+                </Text>
+              </>
             ) : (
-              <SymbolView
-                name="arrow.right"
-                size={17}
-                weight="semibold"
-                tintColor={colors.background}
-              />
+              <>
+                {progress.step === "waiting" ? (
+                  <Text
+                    className="mb-4 text-center"
+                    style={{ fontSize: 17, lineHeight: 24, color: colors.foreground }}
+                  >
+                    {waitingText(progress.number)}
+                  </Text>
+                ) : null}
+                <AppActivityIndicator color={colors.foreground} />
+                <WelcomeButton label={gt`Cancel`} colors={colors} onPress={cancel} />
+              </>
             )}
-          </Pressable>
-          <Text
-            accessibilityLiveRegion="polite"
-            className="mt-4 min-h-[24px] text-center"
-            style={{ fontSize: 15, color: colors.muted }}
-          >
-            {progress === "failed" ? gt`Couldn't sign you in.` : ""}
-          </Text>
+          </View>
         </WelcomeIntro>
       </ScreenScrollView>
     </View>

@@ -1493,6 +1493,270 @@ it.effect("wakes a settled run whose native subagent ran on its own provider thr
   }).pipe(Effect.provide(layerRecoveryTest)),
 );
 
+it.effect.each(["startup", "shutdown"] as const)(
+  "helpers told to stop do not come back after a %s",
+  (trigger) =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
+      const now = yield* DateTime.now;
+      const claude = ProviderDriverKind.make("claudeAgent");
+      const threadId = yield* createThread("stopped-helpers");
+      const providerThreadId = ProviderThreadId.make(`provider-thread:${threadId}`);
+      const providerSessionId = ProviderSessionId.make(`session:${threadId}`);
+      const base = { threadId, driver: claude, providerInstanceId, occurredAt: now };
+      yield* projections.apply({
+        ...base,
+        id: EventId.make(`event:${threadId}:session`),
+        type: "provider-session.attached",
+        payload: {
+          id: providerSessionId,
+          driver: claude,
+          providerInstanceId,
+          status: "ready",
+          cwd: "/workspace",
+          model: modelSelection.model,
+          capabilities: CodexProviderCapabilities,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+      const stoppedRun = yield* createRun(threadId, "completed", { providerThreadId });
+      const laterRun = yield* createRun(threadId, "completed", { ordinal: 2, providerThreadId });
+      const helpers = [
+        // Started after Stop all, so no stop names it.
+        { name: "group", runId: stoppedRun, startedAt: DateTime.add(now, { seconds: 5 }) },
+        // Recorded by a later run, but still its owner's to stop.
+        { name: "adopted", runId: laterRun, stopRunId: stoppedRun, startedAt: now },
+        { name: "single", runId: laterRun, startedAt: now },
+        { name: "resumed", runId: laterRun, startedAt: DateTime.add(now, { seconds: 5 }) },
+        { name: "untouched", runId: laterRun, startedAt: now },
+      ];
+      yield* projections.apply({
+        ...base,
+        id: EventId.make(`event:${threadId}:roster`),
+        type: "provider-thread.updated",
+        payload: {
+          id: providerThreadId,
+          appThreadId: threadId,
+          ownerNodeId: null,
+          driver: claude,
+          providerInstanceId,
+          providerSessionId,
+          nativeThreadRef: { driver: claude, nativeId: "native-thread", strength: "strong" },
+          nativeConversationHeadRef: null,
+          status: "idle",
+          firstRunOrdinal: 1,
+          lastRunOrdinal: 2,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+          pendingBackgroundTasks: [
+            ...helpers.map(({ name }) => ({
+              taskId: name,
+              description: name,
+              kind: "subagent" as const,
+            })),
+            { taskId: "shell", description: "sleep", kind: "command", parentTaskId: "group" },
+          ],
+        },
+      });
+      for (const { name, runId, stopRunId, startedAt } of helpers) {
+        const subagentId = NodeId.make(`node:${threadId}:${name}`);
+        const shared = {
+          threadId,
+          runId,
+          origin: "provider_native",
+          driver: claude,
+          providerInstanceId,
+          providerThreadId: null,
+          childThreadId: null,
+          prompt: name,
+          title: name,
+          status: "running",
+          result: null,
+          startedAt,
+          completedAt: null,
+          updatedAt: now,
+        } as const;
+        const nativeRef = { driver: claude, nativeId: name, strength: "strong" } as const;
+        yield* projections.apply({
+          ...base,
+          id: EventId.make(`event:${subagentId}`),
+          type: "subagent.updated",
+          payload: {
+            ...shared,
+            id: subagentId,
+            parentNodeId: NodeId.make(`node:${threadId}:root`),
+            createdBy: "agent",
+            ...(stopRunId === undefined ? {} : { stopRunId }),
+            nativeTaskRef: nativeRef,
+            model: null,
+          },
+        });
+        yield* projections.apply({
+          ...base,
+          id: EventId.make(`event:${subagentId}:item`),
+          type: "turn-item.updated",
+          payload: {
+            ...shared,
+            id: TurnItemId.make(`item:${subagentId}`),
+            nodeId: subagentId,
+            providerTurnId: null,
+            nativeItemRef: nativeRef,
+            parentItemId: null,
+            ordinal: 1,
+            type: "subagent",
+            subagentId,
+          },
+        });
+      }
+      const stop = (name: string, stopAllForRun?: RunId) => ({
+        id: `effect:stop:${name}`,
+        commandId: CommandId.make(`stop:${name}`),
+        threadId,
+        request: {
+          type: "provider-turn.interrupt" as const,
+          providerSessionId,
+          providerThreadId,
+          providerTurnId: ProviderTurnId.make(`${providerThreadId}:turn:1`),
+          subagent: {
+            id: NodeId.make(`node:${threadId}:${name}`),
+            nativeTaskId: name,
+            ...(stopAllForRun === undefined ? {} : { stopAllForRun }),
+          },
+        },
+      });
+      yield* outbox.enqueue([stop("ended", stoppedRun), stop("single"), stop("resumed")]);
+
+      yield* recovery.reconcile(trigger);
+
+      const { runs } = yield* projections.getThreadProjection(threadId);
+      const lost = runs.flatMap((run) => run.restartCancelledBackgroundWork ?? []);
+      assert.sameMembers(
+        lost.map(({ label }) => label.split(" ")[0]),
+        ["resumed", "untouched"],
+      );
+    }).pipe(Effect.provide(layerRecoveryTest)),
+);
+
+it.effect("a chat whose only open helper was told to stop is not woken after a restart", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
+    const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
+    const sql = yield* SqlClient.SqlClient;
+    const now = yield* DateTime.now;
+    const claude = ProviderDriverKind.make("claudeAgent");
+    const woken: string[] = [];
+    for (const told of [false, true]) {
+      const threadId = yield* createThread(told ? "told-to-stop" : "still-wanted");
+      const providerThreadId = ProviderThreadId.make(`provider-thread:${threadId}`);
+      const providerSessionId = ProviderSessionId.make(`session:${threadId}`);
+      const subagentId = NodeId.make(`node:${threadId}:helper`);
+      const base = { threadId, driver: claude, providerInstanceId, occurredAt: now };
+      yield* projections.apply({
+        ...base,
+        id: EventId.make(`event:${threadId}:session`),
+        type: "provider-session.attached",
+        payload: {
+          id: providerSessionId,
+          driver: claude,
+          providerInstanceId,
+          status: "ready",
+          cwd: "/workspace",
+          model: modelSelection.model,
+          capabilities: CodexProviderCapabilities,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+      const runId = yield* createRun(threadId, "completed", { providerThreadId });
+      yield* projections.apply({
+        ...base,
+        id: EventId.make(`event:${threadId}:provider-thread`),
+        type: "provider-thread.updated",
+        payload: {
+          id: providerThreadId,
+          appThreadId: threadId,
+          ownerNodeId: null,
+          driver: claude,
+          providerInstanceId,
+          providerSessionId,
+          nativeThreadRef: { driver: claude, nativeId: "native-thread", strength: "strong" },
+          nativeConversationHeadRef: null,
+          status: "idle",
+          firstRunOrdinal: 1,
+          lastRunOrdinal: 1,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+          pendingBackgroundTasks: [{ taskId: "helper", description: "audit", kind: "subagent" }],
+        },
+      });
+      yield* projections.apply({
+        ...base,
+        id: EventId.make(`event:${subagentId}`),
+        type: "subagent.updated",
+        payload: {
+          id: subagentId,
+          threadId,
+          runId,
+          parentNodeId: NodeId.make(`node:${threadId}:root`),
+          origin: "provider_native",
+          createdBy: "agent",
+          driver: claude,
+          providerInstanceId,
+          providerThreadId: null,
+          childThreadId: null,
+          nativeTaskRef: { driver: claude, nativeId: "helper", strength: "strong" },
+          prompt: "audit",
+          title: "audit",
+          model: null,
+          status: "running",
+          result: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+        },
+      });
+      if (told) {
+        yield* outbox.enqueue([
+          {
+            id: `effect:stop:${threadId}`,
+            commandId: CommandId.make(`stop:${threadId}`),
+            threadId,
+            request: {
+              type: "provider-turn.interrupt",
+              providerSessionId,
+              providerThreadId,
+              providerTurnId: ProviderTurnId.make(`${providerThreadId}:turn:1`),
+              subagent: { id: subagentId, nativeTaskId: "helper", stopAllForRun: runId },
+            },
+          },
+        ]);
+      } else woken.push(`effect:restart-continuation:${runId}`);
+    }
+    const continuations = Effect.map(
+      sql<{ readonly effect_id: string }>`
+        SELECT effect_id FROM orchestration_v2_effect_outbox
+        WHERE effect_type = 'provider-runtime.continue'
+      `,
+      (rows) => rows.map((row) => row.effect_id),
+    );
+    yield* recovery.prepareForShutdown;
+    assert.deepEqual(yield* continuations, woken);
+    yield* sql`DELETE FROM orchestration_v2_effect_outbox WHERE effect_type = 'provider-runtime.continue'`;
+    yield* recovery.reconcile("startup");
+    assert.deepEqual(yield* continuations, woken);
+  }).pipe(Effect.provide(layerRecoveryTest)),
+);
+
 it.effect("startup ends the provider turn of a native child root it cancels", () =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;

@@ -1,3 +1,10 @@
+import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
+import {
+  apiHarnessLabel,
+  apiProgramMissingText,
+  apiServiceName,
+  isApiProgramMissing,
+} from "@t3tools/client-runtime/api-accounts";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { Toolbar } from "@base-ui/react/toolbar";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -8,7 +15,12 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
-import type { ProviderInstanceEntry } from "../../providerInstances";
+import {
+  isProviderInstancePickerReady,
+  resolveProviderInstanceInitials,
+  shouldShowInstanceBadge,
+  type ProviderInstanceEntry,
+} from "../../providerInstances";
 
 export function describeUnavailableInstance(
   entry: ProviderInstanceEntry,
@@ -22,7 +34,9 @@ export function describeUnavailableInstance(
   if (entry.status === "ready" && entry.isAvailable) {
     return label;
   }
-  const message = entry.snapshot.message?.trim();
+  const message = isApiProgramMissing(entry.snapshot)
+    ? apiProgramMissingText(entry.driverKind, resolve)
+    : entry.snapshot.message?.trim();
   if (message) {
     return resolve(
       entry.status === "error"
@@ -41,6 +55,18 @@ export function describeUnavailableInstance(
   );
 }
 
+function sharesApiProviderLogo(
+  entry: Pick<ProviderInstanceEntry, "apiProviderId">,
+  candidate: Pick<ProviderInstanceEntry, "apiProviderId">,
+): boolean {
+  const logo = apiProviderLogo(entry.apiProviderId);
+  return (
+    entry.apiProviderId !== undefined &&
+    (entry.apiProviderId === candidate.apiProviderId ||
+      (logo !== undefined && logo === apiProviderLogo(candidate.apiProviderId)))
+  );
+}
+
 const PICKER_TOOLTIP_SIDE = "left" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
 const RAIL_BUTTON_CLASS_NAME =
@@ -50,21 +76,30 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   entry: ProviderInstanceEntry;
   selected: boolean;
   isDisabled: boolean;
+  selectable: boolean;
   reason: string | null;
+  showBadge: boolean;
+  badgeText: string | undefined;
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
 }) {
   const { entry, isDisabled } = props;
-  const label =
-    entry.driverKind === "acpRegistry"
+  const m = useMessages();
+  const api = entry.snapshot.apiProvider;
+  const label = api
+    ? `${apiServiceName(api, entry.displayName)}, ${apiHarnessLabel(entry.driverKind, m)}`
+    : entry.driverKind === "acpRegistry"
       ? entry.displayName
       : (PROVIDER_DISPLAY_NAMES[entry.driverKind] ?? entry.displayName);
-  const tooltip = props.reason ?? label;
+  const tooltip =
+    props.reason ?? (api && props.showBadge ? `${label} · ${entry.displayName}` : label);
+  const isDimmed = isDisabled || !props.selectable;
 
   const button = (
     <Toolbar.Button
       className={cn(
         RAIL_BUTTON_CLASS_NAME,
-        isDisabled && "opacity-50 cursor-not-allowed hover:bg-transparent",
+        isDimmed && "opacity-50",
+        isDisabled && "cursor-not-allowed hover:bg-transparent",
       )}
       onClick={() => !isDisabled && props.onSelectInstance(entry.instanceId)}
       disabled={isDisabled}
@@ -75,9 +110,13 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
     >
       <ProviderInstanceIcon
         driverKind={entry.driverKind}
-        displayName={label}
+        displayName={api ? entry.displayName : label}
+        accentColor={entry.accentColor}
         acpRegistryAgentId={entry.acpRegistryAgentId}
         acpRegistryIconUrl={entry.acpRegistryIconUrl}
+        apiProviderId={entry.apiProviderId}
+        showBadge={props.showBadge}
+        badgeText={props.badgeText}
         className="size-6 z-30"
         iconClassName="size-5"
       />
@@ -117,6 +156,19 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   const showFavorites = props.showFavorites ?? true;
   const sidebarContentRef = useRef<HTMLDivElement>(null);
   const [selectedIndicatorTop, setSelectedIndicatorTop] = useState<number | null>(null);
+  const badgeTextByInstanceId = new Map(
+    props.instanceEntries
+      .filter((entry) =>
+        shouldShowInstanceBadge(entry, props.instanceEntries, sharesApiProviderLogo),
+      )
+      .map(
+        (entry) =>
+          [
+            entry.instanceId,
+            resolveProviderInstanceInitials(entry, props.instanceEntries, sharesApiProviderLogo),
+          ] as const,
+      ),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected provider item's DOM offset to position the selection indicator
   useLayoutEffect(() => {
     const content = sidebarContentRef.current;
@@ -131,6 +183,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
       return;
     }
     setSelectedIndicatorTop(selectedItem.offsetTop + selectedItem.offsetHeight / 2 - 10);
+    selectedItem.scrollIntoView({ block: "nearest" });
   }, [
     // Adding, removing or reordering providers moves the selected item, so the indicator re-measures.
     props.instanceEntries,
@@ -197,8 +250,15 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               key={entry.instanceId}
               entry={entry}
               selected={props.selectedInstanceId === entry.instanceId}
-              isDisabled={!props.isSelectable(entry)}
+              // A broken API account stays reachable, since its Manage action is behind it.
+              isDisabled={
+                !props.isSelectable(entry) &&
+                (entry.apiProviderId === undefined || isProviderInstancePickerReady(entry))
+              }
+              selectable={props.isSelectable(entry)}
               reason={props.accountReason(entry)}
+              showBadge={badgeTextByInstanceId.has(entry.instanceId)}
+              badgeText={badgeTextByInstanceId.get(entry.instanceId)}
               onSelectInstance={props.onSelectInstance}
             />
           ))}

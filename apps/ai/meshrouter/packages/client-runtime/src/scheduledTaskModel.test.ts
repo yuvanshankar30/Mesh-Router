@@ -72,6 +72,33 @@ describe("scheduledTaskDefaultModel", () => {
     expect(scheduledTaskDefaultModel(withAlias, null)).toEqual(saved);
   });
 
+  it("starts on an API account only when no own account can run", () => {
+    const api = provider(
+      ProviderInstanceId.make("api-openrouter"),
+      [{ slug: "paid", isDefault: true }],
+      {
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+      },
+    );
+    const own = provider(claude, [{ slug: "opus" }]);
+    const pick = (providers: ReadonlyArray<object>) =>
+      scheduledTaskDefaultModel(
+        {
+          settings: {
+            ...DEFAULT_SERVER_SETTINGS,
+            defaultModelSelection: null,
+            providerInstances: {
+              "api-openrouter": { driver: "claudeAgent", enabled: true },
+            },
+          },
+          providers,
+        } as unknown as ServerConfig,
+        null,
+      )?.instanceId;
+    expect(pick([api, own])).toBe(claude);
+    expect(pick([api])).toBe("api-openrouter");
+  });
+
   // Clients drifted on these: Nitro kept a signed-out default, web offered hidden models.
   it("skips defaults and models a new task could not run or the picker hides", () => {
     const drifted = {

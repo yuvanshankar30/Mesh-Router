@@ -83,6 +83,14 @@ vi.mock("../state/session", () => ({
   },
 }));
 
+vi.mock("expo-constants", () => ({
+  default: { expoConfig: { extra: { gateUrl: "https://gate.test" } } },
+}));
+vi.mock("expo-crypto", () => ({}));
+vi.mock("expo-web-browser", () => ({}));
+vi.mock("react-native", () => ({ AppState: {} }));
+vi.mock("expo-secure-store", () => ({}));
+
 // Cuts the expo-crypto -> react-native import chain out of the test graph.
 vi.mock("./uuid", () => ({
   uuidv4: () => "uuid",
@@ -228,6 +236,20 @@ describe("prepareTurnAttachments", () => {
     );
     mocks.upload.mockResolvedValue({ status: 204, body: "", headers: {} });
   });
+
+  it.effect("names the gate's origin, which refuses an upload without it", () =>
+    Effect.gen(function* () {
+      mocks.readAtom.mockReturnValue(Option.some({ httpBaseUrl: "https://gate.test/env/pc/" }));
+      yield* prepare({ environmentId, attachments: [file], supportsImageUploads: true });
+      expect(mocks.upload).toHaveBeenCalledWith(
+        file.fileUri,
+        "https://gate.test/env/pc/api/attachments/upload/signed",
+        expect.objectContaining({
+          headers: { "Content-Type": "application/pdf", Origin: "https://gate.test" },
+        }),
+      );
+    }),
+  );
 
   it.effect("does not mint or transfer attachments without task operation access", () =>
     Effect.gen(function* () {

@@ -1,7 +1,6 @@
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { createStore } from "zustand";
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
-import type { DetailsCardMeasurement } from "./ChatCanvasContext";
 import {
   DETAILS_CARD_CLEARANCE,
   resolveChatCanvasLayout,
@@ -55,10 +54,8 @@ interface ChatCanvasStoreState {
     readonly open?: ChatCanvasMeasurements;
     readonly closed?: ChatCanvasMeasurements;
   };
-  readonly detailsCardMeasurement: DetailsCardMeasurement | null;
   readonly setMeasurements: (next: ChatCanvasMeasurements, rightPanelOpen: boolean) => void;
   readonly setComposerHeight: (composerHeight: number, rightPanelOpen: boolean) => void;
-  readonly measureDetailsCard: (next: DetailsCardMeasurement) => void;
 }
 
 const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
@@ -68,7 +65,7 @@ const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
   maxChatWidth: 768,
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
-  detailsCardWidth: 280,
+  detailsCardWidth: 308,
   composerHeight: 0,
   timelineGutter: 0,
   findBar: null,
@@ -103,7 +100,6 @@ export const createChatCanvasStore = () =>
   createStore<ChatCanvasStoreState>()((set) => ({
     measurements: INITIAL_MEASUREMENTS,
     measurementsByRightPanel: {},
-    detailsCardMeasurement: null,
     setMeasurements: (next, rightPanelOpen) =>
       set((state) => {
         const key = rightPanelOpen ? "open" : "closed";
@@ -129,16 +125,6 @@ export const createChatCanvasStore = () =>
           measurementsByRightPanel: { ...state.measurementsByRightPanel, [key]: measurements },
         };
       }),
-    measureDetailsCard: (next) =>
-      set((state) => {
-        const current = state.detailsCardMeasurement;
-        return current?.threadRef.environmentId === next.threadRef.environmentId &&
-          current.threadRef.threadId === next.threadRef.threadId &&
-          current.width === next.width &&
-          current.fullContentHeight === next.fullContentHeight
-          ? state
-          : { detailsCardMeasurement: next };
-      }),
   }));
 
 export type ChatCanvasStore = ReturnType<typeof createChatCanvasStore>;
@@ -148,14 +134,12 @@ export const selectCanvasMeasurements = (state: ChatCanvasStoreState, rightPanel
 
 export function resolveChatCanvasModel({
   measurements,
-  detailsCardMeasurement,
   threadRef,
   preview,
   detailsCardInlineOpen,
 }: {
   measurements: ChatCanvasMeasurements;
-  detailsCardMeasurement: DetailsCardMeasurement | null;
-  /** The thread whose details card sits on the canvas; other threads' measurements are stale. */
+  /** The thread whose details card sits on the canvas. */
   threadRef: ScopedThreadRef | null;
   preview: ChatCanvasPreview | null;
   detailsCardInlineOpen: boolean;
@@ -174,25 +158,12 @@ export function resolveChatCanvasModel({
     frame: null,
     topInset: detailsCardTopInset,
   });
-  const measuredHeight =
-    threadRef !== null &&
-    detailsCardMeasurement !== null &&
-    detailsCardMeasurement.threadRef.environmentId === threadRef.environmentId &&
-    detailsCardMeasurement.threadRef.threadId === threadRef.threadId &&
-    detailsCardMeasurement.width === preferredDetailsCard?.width
-      ? detailsCardMeasurement.fullContentHeight
-      : null;
-  // Only the mini player uses detailsCard.bottom; reserve the card's lane immediately on thread
-  // switch when no preview is active so chat width stays steady until the card measures.
   const detailsCard =
-    threadRef !== null &&
-    preferredDetailsCard &&
-    (measuredHeight === null ? preview === null : measuredHeight > 0)
+    threadRef !== null && preferredDetailsCard
       ? {
           left: preferredDetailsCard.x,
           right: preferredDetailsCard.x + preferredDetailsCard.width,
-          bottom:
-            preferredDetailsCard.y + Math.min(measuredHeight ?? 0, preferredDetailsCard.height),
+          bottom: preferredDetailsCard.y + preferredDetailsCard.height,
         }
       : null;
   const resolveLayout = (card: typeof detailsCard) =>
@@ -218,18 +189,8 @@ export function resolveChatCanvasModel({
   );
   // A closed card reports the presentation it would open in; otherwise opening it under a
   // dragged preview lands inline, flips to a closed popover, and the click does nothing.
-  // Before it has measured, it is assumed to fill its column.
-  const openCard =
-    detailsCard ??
-    (threadRef !== null && preferredDetailsCard && measuredHeight === null
-      ? {
-          left: preferredDetailsCard.x,
-          right: preferredDetailsCard.x + preferredDetailsCard.width,
-          bottom: preferredDetailsCard.y + preferredDetailsCard.height,
-        }
-      : null);
   const openLayout =
-    detailsCardInlineOpen || !openCard || !preview ? layout : resolveLayout(openCard);
+    detailsCardInlineOpen || !detailsCard || !preview ? layout : resolveLayout(detailsCard);
   const detailsCardPlacement = resolveThreadDetailsCardLayout({
     container,
     narrowestWidth: measurements.narrowestWidth ?? measurements.width,

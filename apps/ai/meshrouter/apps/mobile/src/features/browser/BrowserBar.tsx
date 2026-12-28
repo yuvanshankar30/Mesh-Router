@@ -15,12 +15,13 @@ import { useGT } from "gt-react-native";
 import { withUniwind } from "uniwind";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { AppText } from "../../components/ui/AppText";
+import { ControlText } from "../../components/ui/AppText";
 import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useBarInset } from "../../components/ui/useBarInset";
 import { WorkspaceColumnMetricsContext } from "../../native/v5-workspace-context";
 import { isDuoDevice } from "../../lib/device-type";
+import { MAX_CONTROL_TEXT_SCALE } from "../../lib/typography";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
@@ -160,6 +161,8 @@ function BrowserBar(
         ]}
       />
       <Animated.View
+        accessibilityElementsHidden={compact}
+        importantForAccessibility={compact ? "no-hide-descendants" : "auto"}
         pointerEvents={compact ? "none" : "auto"}
         style={[
           {
@@ -206,7 +209,7 @@ function BrowserBar(
                   props.onSubmit(value);
                 }}
                 placeholder={gt`Enter a URL`}
-                placeholderTextColor={themeColorWithAlpha(inkColor, 0.45)}
+                placeholderTextColor={inkColor}
                 selectionColor={themeVariables["--color-primary"]}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -215,6 +218,7 @@ function BrowserBar(
                 selectTextOnFocus
                 lineBreakModeIOS="middle"
                 numberOfLines={1}
+                maxFontSizeMultiplier={MAX_CONTROL_TEXT_SCALE}
                 textAlign={draft === null ? "center" : "left"}
                 className="h-11 min-w-0 flex-1 pl-3 font-sans text-[15px]"
                 style={{ color: inkColor }}
@@ -224,7 +228,7 @@ function BrowserBar(
                 accessibilityLabel={gt`Reload page`}
                 disabled={!props.editable}
                 onPress={props.onReload}
-                className="h-11 w-9 items-center justify-center"
+                className="size-11 items-center justify-center"
               >
                 <SymbolView
                   name="arrow.clockwise"
@@ -246,6 +250,8 @@ function BrowserBar(
         </View>
       </Animated.View>
       <Animated.View
+        accessibilityElementsHidden={!compact}
+        importantForAccessibility={compact ? "auto" : "no-hide-descendants"}
         pointerEvents={compact ? "auto" : "none"}
         style={[
           { position: "absolute", top: pillTop, left: 0, right: 0, height: PILL_ROW_HEIGHT },
@@ -256,12 +262,13 @@ function BrowserBar(
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Address ${{ url: props.url }}. Show the browser controls`}
+          hitSlop={8}
           onPress={props.onExpand}
         >
           <Glass ink={ink} className="h-7 justify-center rounded-full px-3.5">
-            <AppText numberOfLines={1} className="text-xs" style={{ color: inkColor }}>
+            <ControlText numberOfLines={1} className="text-xs" style={{ color: inkColor }}>
               {hostOf(props.url)}
-            </AppText>
+            </ControlText>
           </Glass>
         </Pressable>
       </Animated.View>
@@ -347,7 +354,7 @@ function RoundButton(props: {
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={props.label} onPress={props.onPress}>
-      <Glass ink={props.ink} className="size-10 items-center justify-center rounded-full">
+      <Glass ink={props.ink} className="size-11 items-center justify-center rounded-full">
         <SymbolView
           name={props.icon}
           size={17}

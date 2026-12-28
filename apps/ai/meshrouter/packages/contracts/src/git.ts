@@ -246,6 +246,8 @@ const VcsStatusLocalShape = {
         path: GitFilePath,
         insertions: NonNegativeInt,
         deletions: NonNegativeInt,
+        /** A new file Git does not track yet, whose lines are not counted. */
+        untracked: Schema.optional(Schema.Boolean),
       }),
     ),
     filesOmitted: Schema.optional(Schema.Boolean),

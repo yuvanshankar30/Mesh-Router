@@ -58,6 +58,7 @@ import {
   removeInlineContextReference,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { readFileAsDataUrl } from "../../lib/imageCompression";
+import { blockReloadWhile } from "../../lib/reloadSafety";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ComposerSubmissionIntent } from "../../composer-logic";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
@@ -105,6 +106,8 @@ const queuedRunEdits = makeQueuedRunEditStore<EditingQueuedRun>({
   registry: appAtomRegistry,
   label: "web-queued-run-edits",
 });
+// After a reload nothing says which queued message the edited text belongs to.
+blockReloadWhile(() => Object.keys(appAtomRegistry.get(queuedRunEdits.atom)).length > 0);
 
 interface QueuedRunEditContent {
   readonly modelSelection: ModelSelection;

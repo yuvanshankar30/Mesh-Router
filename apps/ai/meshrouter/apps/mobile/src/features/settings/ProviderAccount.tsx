@@ -38,6 +38,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import type { MenuAction } from "@react-native-menu/menu";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -113,7 +114,7 @@ export function ProviderAccount({
     serverEnvironment.removeProviderAuthMethod.permissionAtom(environmentId),
   );
   // Matches ListRowLayout: large text stacks the action below instead of squeezing the status.
-  const stacked = useWindowDimensions().fontScale >= 1.5;
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);

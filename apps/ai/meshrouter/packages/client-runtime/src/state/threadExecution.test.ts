@@ -410,6 +410,16 @@ describe("thread execution presentation", () => {
       deriveThreadActivityRun(projection, [{ instanceId, driver, displayName: undefined }])
         ?.providerStartingLabel,
     ).toBe("Starting ACP Registry");
+    expect(
+      deriveThreadActivityRun(projection, [
+        {
+          instanceId,
+          driver,
+          displayName: "Office",
+          apiProvider: { id: "openrouter", name: "OpenRouter" },
+        },
+      ])?.providerStarting,
+    ).toEqual({ instanceId, driver, apiProviderId: "openrouter", displayName: "Office" });
   });
 });
 

@@ -113,6 +113,13 @@ export function clearIssueCommentDraftsEnvironment(
   if (remaining.size !== drafts.size) registry.set(commentDrafts, remaining);
 }
 
+/** Whether a comment is unsent or being sent. The drafts are in memory only. */
+export function hasUnsentIssueComment(registry: AtomRegistry.AtomRegistry): boolean {
+  return [...registry.get(commentDrafts).values()].some(
+    (draft) => draft.posting || draft.body.trim() !== "",
+  );
+}
+
 type IssueCommentDraftAtom = ReturnType<typeof issueCommentDraftAtom>;
 
 export function editIssueCommentDraft(

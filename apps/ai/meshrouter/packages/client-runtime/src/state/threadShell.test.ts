@@ -827,6 +827,8 @@ describe("v2 thread shell lists", () => {
     });
     // A finished task stays; a provider's own helper and an archived one do not.
     expect(nested()).toEqual([[`${environmentId}:${parent.id}`, [task.id]]]);
+    // A job's tree counts the provider's own helper too.
+    expect(registry.get(threads.jobChildrenAtom).get(helperRow[0] as string)).toHaveLength(1);
 
     // The helper the task started there asks for approval: the parent here hears of it.
     registry.set(snapshotAtom(remoteEnvironmentId), {

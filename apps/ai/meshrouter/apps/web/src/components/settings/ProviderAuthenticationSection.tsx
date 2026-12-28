@@ -1,3 +1,4 @@
+import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import {
@@ -29,7 +30,7 @@ import type {
   ProviderAuthResponse,
 } from "@t3tools/contracts/providerSetup";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, ChevronDownIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 
@@ -101,6 +102,7 @@ export function ProviderAuthenticationSection({
 }) {
   const m = useMessages();
   const gt = useGT();
+  const locale = useLocale();
   const target = { environmentId, input: { instanceId } };
   const query = useEnvironmentQuery(serverEnvironment.providerAuthState(target), useMessages());
   const commands = { reportFailure: false, reportDefect: false };
@@ -174,6 +176,7 @@ export function ProviderAuthenticationSection({
           },
           m,
         );
+  const signInEnd = providerSignInEndMessage(provider.auth.signInEnd, m, locale);
   const problem = error ?? query.error ?? (auth?.phase === "failed" ? auth.message : null);
   const disabled = readOnly || pending !== null || query.error !== null || isDiscovering;
   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
@@ -297,10 +300,15 @@ export function ProviderAuthenticationSection({
         )
       }
       status={
-        problem ? (
-          <p role="alert" className="text-destructive [overflow-wrap:anywhere]">
-            {problem}
-          </p>
+        problem || signInEnd ? (
+          <div className="space-y-1">
+            {signInEnd ? <p>{signInEnd}</p> : null}
+            {problem ? (
+              <p role="alert" className="text-destructive [overflow-wrap:anywhere]">
+                {problem}
+              </p>
+            ) : null}
+          </div>
         ) : undefined
       }
       control={

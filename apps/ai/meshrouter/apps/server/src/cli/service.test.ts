@@ -12,6 +12,7 @@ import * as Command from "effect/cli/Command";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { ReleasesPublished } from "../cloud/releaseSource.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import { serviceCommand } from "./service.ts";
 
@@ -22,6 +23,9 @@ const status = {
   unitPath: "/home/me/.config/systemd/user/t3code.service",
   logPath: "/home/me/.t3/userdata/logs/boot-service.log",
 } as const;
+
+// A mirror says where releases come from, never whether they may be used.
+const MIRROR = { T3CODE_RELEASE_BASE_URL: "https://releases.example.test" };
 
 const newerServiceStatus = { ...status, current: false, installedVersion: "999.0.0" };
 
@@ -50,7 +54,12 @@ function makeTestService(serviceStatus: BootService.BootServiceStatus) {
   return { service, installOptions, uninstalls };
 }
 
-const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer);
+const layerTest = Layer.mergeAll(
+  NodeServices.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+  Layer.succeed(ReleasesPublished, true),
+);
 
 it.layer(layerTest)("service commands", (it) => {
   it.effect.each(
@@ -88,12 +97,40 @@ it.layer(layerTest)("service commands", (it) => {
         ]).pipe(
           Effect.provideService(BootService.BootService, service),
           Effect.provideService(HostProcess.Environment, {}),
-          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: MIRROR }))),
           Effect.flip,
         );
 
         expect(error).toMatchObject(expected);
         expect(installOptions).toEqual([]);
+      }),
+  );
+
+  it.effect.each(["install", "update"] as const)(
+    "%s changes nothing without a release source, so upstream T3 Code never replaces this server",
+    (command) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
+        const { service, installOptions } = makeTestService({
+          ...status,
+          installed: false,
+          current: false,
+        });
+        const error = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+          command,
+          "--base-dir",
+          baseDir,
+        ]).pipe(
+          Effect.provideService(BootService.BootService, service),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: MIRROR }))),
+          Effect.provideService(ReleasesPublished, false),
+          Effect.flip,
+        );
+        expect(error).toMatchObject({ _tag: "NoReleaseSourceError" });
+        expect(installOptions).toEqual([]);
+        expect(yield* fs.exists(`${baseDir}/service.env`)).toBe(false);
       }),
   );
 
@@ -130,7 +167,7 @@ it.layer(layerTest)("service commands", (it) => {
         Effect.provideService(HostProcess.Environment, {}),
         Effect.provide(
           Layer.mergeAll(
-            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: MIRROR })),
             Layer.fresh(TestConsole.layer),
           ),
         ),
@@ -166,7 +203,7 @@ it.layer(layerTest)("service commands", (it) => {
         Effect.provideService(HostProcess.Environment, {}),
         Effect.provide(
           Layer.mergeAll(
-            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: MIRROR })),
             Layer.fresh(TestConsole.layer),
           ),
         ),

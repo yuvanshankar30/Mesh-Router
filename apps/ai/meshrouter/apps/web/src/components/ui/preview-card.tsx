@@ -1,9 +1,36 @@
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
+import { onTooltipCover, tooltipIsCovered } from "./open-popups";
 import { usePortalContainer } from "./portal-container";
 
-const PreviewCard = PreviewCardPrimitive.Root;
+function PreviewCard(props: PreviewCardPrimitive.Root.Props) {
+  const localActionsRef = useRef<PreviewCardPrimitive.Root.Actions | null>(null);
+  const actionsRef = props.actionsRef ?? localActionsRef;
+  const [openTrigger, setOpenTrigger] = useState<Element | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a menu that opens over the page closes an open card from behind it
+  useEffect(() => {
+    if (!openTrigger) return;
+    return onTooltipCover(() => {
+      if (tooltipIsCovered(openTrigger)) actionsRef.current?.close();
+    });
+  }, [actionsRef, openTrigger]);
+  return (
+    <PreviewCardPrimitive.Root
+      {...props}
+      actionsRef={actionsRef}
+      onOpenChange={(open, details) => {
+        if (open && tooltipIsCovered(details.trigger)) {
+          details.cancel();
+          return;
+        }
+        props.onOpenChange?.(open, details);
+        if (!details.isCanceled) setOpenTrigger(open ? (details.trigger ?? null) : null);
+      }}
+    />
+  );
+}
 
 function PreviewCardTrigger(props: PreviewCardPrimitive.Trigger.Props) {
   return <PreviewCardPrimitive.Trigger data-slot="preview-card-trigger" {...props} />;

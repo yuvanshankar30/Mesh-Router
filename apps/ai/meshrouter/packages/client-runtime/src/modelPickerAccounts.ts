@@ -14,10 +14,16 @@ interface Account {
   readonly driverKind: ProviderDriverKind;
   readonly instanceId: ProviderInstanceId;
   readonly acpRegistryAgentId?: string | undefined;
+  /** Set for an API account. */
+  readonly apiProviderId?: string | undefined;
   readonly enabled: boolean;
 }
 
 export function providerGroupKey(entry: Account) {
+  // An API account never joins the person's own Claude or ChatGPT accounts, and each custom
+  // address is a service of its own.
+  if (entry.apiProviderId?.startsWith("custom-")) return `api:instance:${entry.instanceId}`;
+  if (entry.apiProviderId) return `api:${entry.apiProviderId}:${entry.driverKind}`;
   if (entry.driverKind !== "acpRegistry") return entry.driverKind;
   // Local ACP agents have no registry identity and may run unrelated executables.
   return entry.acpRegistryAgentId

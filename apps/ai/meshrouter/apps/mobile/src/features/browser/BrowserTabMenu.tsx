@@ -5,12 +5,22 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
+  PREVIEW_VIEWPORT_MAX_DIMENSION,
+  PREVIEW_VIEWPORT_MIN_DIMENSION,
   PREVIEW_ZOOM_LEVELS,
   type PreviewAdjustInput,
   type PreviewSessionSnapshot,
   type PreviewViewportSetting,
 } from "@t3tools/contracts/preview";
-import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
+import {
+  DESKTOP_VIEWPORTS,
+  DEVICE_VIEWPORTS,
+  parseViewportSize,
+  rotatedViewport,
+  viewportRow,
+  viewportSizeKey,
+  viewportSizeLabel,
+} from "@t3tools/client-runtime/preview/viewport-rows";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";
@@ -31,37 +41,18 @@ const APPEARANCES = [
   { id: "dark", title: msg({ context: "appearance option" })`Dark` },
 ] as const;
 
-const VIEWPORTS = [
-  { id: "fill", title: msg("Fit to screen"), setting: FILL_PREVIEW_VIEWPORT },
-  ...(["Phone", "Tablet", "Desktop"] as const).flatMap((category) => {
-    const preset = PREVIEW_VIEWPORT_PRESETS.find((candidate) => candidate.category === category);
-    if (!preset) return [];
-    const setting: PreviewViewportSetting = {
-      _tag: "preset",
-      presetId: preset.id,
-      width: preset.width,
-      height: preset.height,
-    };
-    const title =
-      category === "Phone"
-        ? msg`Phone (${{ device: preset.label }})`
-        : category === "Tablet"
-          ? msg`Tablet (${{ device: preset.label }})`
-          : msg`Desktop (${{ device: preset.label }})`;
-    return [{ id: `preset:${preset.id}`, title, setting }];
-  }),
-];
-
 export function BrowserTabMenu({
   environmentId,
   tab,
   streaming,
+  onAnnotate,
   onPaste,
   onReleaseControl,
 }: {
   readonly environmentId: EnvironmentId;
   readonly tab: PreviewSessionSnapshot;
   readonly streaming: boolean;
+  readonly onAnnotate?: () => void;
   readonly onPaste?: () => void;
   readonly onReleaseControl?: () => void;
 }) {
@@ -81,12 +72,16 @@ export function BrowserTabMenu({
     PREVIEW_ZOOM_LEVELS[
       Math.min(Math.max((zoomIndex < 0 ? 7 : zoomIndex) + step, 0), PREVIEW_ZOOM_LEVELS.length - 1)
     ]!;
-  const viewportId =
-    tab.viewport === undefined || tab.viewport._tag === "fill"
-      ? "fill"
-      : tab.viewport._tag === "preset"
-        ? `preset:${tab.viewport.presetId}`
-        : "custom";
+  const viewport = tab.viewport ?? FILL_PREVIEW_VIEWPORT;
+  const viewportId = viewportRow(viewport);
+  const sizes = [
+    ...DESKTOP_VIEWPORTS.map((size) => ({ label: null, viewport: size })),
+    ...DEVICE_VIEWPORTS,
+  ].map(({ label, viewport: size }) => {
+    const id = viewportSizeKey(size);
+    const title = viewportSizeLabel(size);
+    return { id, size, title: label ? `${resolveMessage(label)} · ${title}` : title };
+  });
 
   const closeAction: MenuAction = {
     id: "close",
@@ -101,6 +96,7 @@ export function BrowserTabMenu({
     : [];
   const actions: MenuAction[] = [
     ...openOnDevice,
+    ...(onAnnotate ? [{ id: "annotate", title: gt`Annotate preview`, image: "pencil" }] : []),
     ...(onPaste
       ? [{ id: "paste", title: gt({ context: "verb" })`Paste`, image: "doc.on.clipboard" }]
       : []),
@@ -132,11 +128,33 @@ export function BrowserTabMenu({
       id: "viewport",
       title: gt`Viewport`,
       image: "rectangle.and.arrow.up.right.and.arrow.down.left",
-      subactions: VIEWPORTS.map((option) => ({
-        id: `viewport:${option.id}`,
-        title: resolveMessage(option.title),
-        state: option.id === viewportId ? "on" : "off",
-      })),
+      subactions: [
+        {
+          id: "viewport:fill",
+          title: gt`Fit to screen`,
+          state: viewportId === "fill" ? "on" : "off",
+        },
+        ...sizes.map(({ id, title }): MenuAction => ({
+          id: `viewport:${id}`,
+          title,
+          state: id === viewportId ? "on" : "off",
+        })),
+        {
+          id: "viewport:custom",
+          title: gt`Custom size…`,
+          subtitle:
+            viewportId === "custom" && viewport._tag !== "fill"
+              ? viewportSizeLabel(viewport)
+              : undefined,
+          state: viewportId === "custom" ? "on" : "off",
+        },
+        {
+          id: "viewport:rotate",
+          title: gt({ context: "verb, swaps width and height" })`Rotate`,
+          image: "arrow.triangle.2.circlepath",
+          attributes: { disabled: viewport._tag === "fill" },
+        },
+      ],
     },
     {
       id: "site-data",
@@ -156,6 +174,28 @@ export function BrowserTabMenu({
       Dialog.alert(resolveMessage(msg("Could not change this browser tab")));
   };
 
+  const resizeTo = async (next: PreviewViewportSetting) => {
+    const result = await resize({ environmentId, input: { ...target, viewport: next } });
+    if (result._tag === "Failure")
+      Dialog.alert(resolveMessage(msg("Could not change the viewport")));
+  };
+  const askSize = () =>
+    void Dialog.prompt({
+      title: gt`Custom size`,
+      message: gt`Width and height in pixels, such as 1200 × 800.`,
+      initialValue: viewport._tag === "fill" ? "" : viewportSizeLabel(viewport),
+      confirmText: gt({ context: "verb, uses the typed page size" })`Apply`,
+      onConfirm: (text) => {
+        const size = parseViewportSize(text);
+        if (size) void resizeTo(size);
+        else
+          Dialog.alert(
+            gt`This size does not work`,
+            gt`Use a width and height from ${{ min: PREVIEW_VIEWPORT_MIN_DIMENSION }} to ${{ max: PREVIEW_VIEWPORT_MAX_DIMENSION }} pixels, and no more than 3840 × 2160 in total.`,
+          );
+      },
+    });
+
   const onAction = (id: string) => {
     if (id === "close") {
       void close({ environmentId, input: target }).then((result) => {
@@ -167,6 +207,7 @@ export function BrowserTabMenu({
     if (id === "open-on-device" && deviceUrl) {
       return openLocalPreview({ environmentId, threadId: tab.threadId }, deviceUrl);
     }
+    if (id === "annotate") return onAnnotate?.();
     if (id === "paste") return onPaste?.();
     if (id === "release-control") return onReleaseControl?.();
     if (id === "hard-reload") return void run({ hardReload: true });
@@ -181,14 +222,13 @@ export function BrowserTabMenu({
       return;
     }
     if (id.startsWith("viewport:")) {
-      const option = VIEWPORTS.find((candidate) => `viewport:${candidate.id}` === id);
-      if (!option) return;
-      void resize({ environmentId, input: { ...target, viewport: option.setting } }).then(
-        (result) => {
-          if (result._tag === "Failure")
-            Dialog.alert(resolveMessage(msg("Could not change the viewport")));
-        },
-      );
+      const choice = id.slice("viewport:".length);
+      if (choice === "fill") return void resizeTo(FILL_PREVIEW_VIEWPORT);
+      if (choice === "custom") return askSize();
+      if (choice === "rotate")
+        return viewport._tag === "fill" ? undefined : void resizeTo(rotatedViewport(viewport));
+      const size = sizes.find((candidate) => candidate.id === choice)?.size;
+      if (size) void resizeTo(size);
     }
   };
 

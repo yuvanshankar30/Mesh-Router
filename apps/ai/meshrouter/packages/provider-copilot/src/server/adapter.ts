@@ -27,6 +27,7 @@ import * as ProviderContinuationRequests from "@t3tools/provider-core/server/Pro
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+import { SESSION_TYPE_UNSURE, sessionTypeUpdate } from "@t3tools/provider-core/server/sessionTypes";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { AgentScope } from "@t3tools/shared/AgentScope";
@@ -130,7 +131,7 @@ const CONSENT_OPTIONS = [
 
 // Copilot ends this with "update the plan based on this feedback and try again".
 const PLAN_REVIEW_FEEDBACK =
-  "The plan was submitted and the user will review it in T3 Code. It needs no changes now, so do not update or submit it again. Do not start on it. End your turn without calling more tools.";
+  "The plan was submitted and the user will review it in MeshRouter. It needs no changes now, so do not update or submit it again. Do not start on it. End your turn without calling more tools.";
 
 type RequestItem =
   | Pick<
@@ -215,6 +216,8 @@ interface ActiveTurn {
   readonly completed: Deferred.Deferred<void>;
   /** Done once Copilot reads the prompt; earlier output belongs to work it had already begun. */
   prompted: boolean;
+  /** Digest of the session type the prompt names, in force once Copilot reads it. */
+  readonly sessionTypeSent: string | undefined;
   readonly compacting: boolean;
   readonly unreadSteers: Set<ProviderAdapter.ProviderAdapterTurnMessage["messageId"]>;
   /** Copilot's own id for each message sent, the only one it gives for a message it refuses. */
@@ -270,6 +273,10 @@ interface ThreadState {
   session: CopilotSessionHandle | null;
   sessionKey: symbol;
   configKey: string;
+  /** The policy whose instructions the loaded session has in its system message. */
+  openedWith: ProviderAdapter.ProviderAdapterRuntimePolicy;
+  /** Digest of the last session type a message in this conversation named. */
+  toldSessionType: string | undefined;
   rules: CopilotUserSettings["rules"];
   companyModel: CompanyModelSettings | undefined;
   /** The session's Auto tier is the user's choice, which Copilot keeps until told otherwise. */
@@ -322,8 +329,9 @@ const COPILOT_REQUEST_ERROR_CLASS: Partial<
 const REMEDIATION: Partial<
   Record<NonNullable<CopilotEventOf<"session.warning">["data"]["remediation"]>, string>
 > = {
-  sign_in: "Sign in from Settings > Providers.",
-  switch_account: "Sign in with another account from Settings > Providers.",
+  sign_in: "Sign in from the MeshRouter phone app under Settings → Providers.",
+  switch_account:
+    "Sign in with another account from the MeshRouter phone app under Settings → Providers.",
   rewind_conversation: "Rewind the conversation to continue.",
 };
 
@@ -558,6 +566,27 @@ const expandCommands = Effect.fnUntraced(function* (session: CopilotSessionHandl
   return [text, ...prompts.filter((prompt) => prompt !== undefined)].join("\n\n");
 });
 
+/** Records in the thread what a restarted server must know about its messages. */
+const withToldSessionType = (
+  providerThread: OrchestrationV2ProviderThread,
+  nativeThreadId: string,
+  told: string | undefined,
+): OrchestrationV2ProviderThread =>
+  told === undefined
+    ? providerThread
+    : {
+        ...providerThread,
+        nativeMetadata: {
+          ...providerThread.nativeMetadata,
+          deliveredInstructions: { nativeThreadId, runtimeInstructions: told },
+        },
+      };
+
+/** Its messages may no longer be in the conversation, so the next turn names the type again. */
+const forgetToldSessionType = (state: ThreadState) => {
+  if (state.toldSessionType !== undefined) state.toldSessionType = SESSION_TYPE_UNSURE;
+};
+
 // Continuations and manual compactions have a stored event instead of a user prompt.
 const EVENT_TURN_PREFIX = "wake:";
 
@@ -698,7 +727,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
 
       const publishThread = Effect.fnUntraced(function* (state: ThreadState) {
         state.providerThread = {
-          ...state.providerThread,
+          ...withToldSessionType(state.providerThread, state.nativeId, state.toldSessionType),
           pendingBackgroundTasks: [...state.shells].map(([taskId, shell]) => ({
             taskId,
             ...pendingItem(taskId),
@@ -1479,6 +1508,10 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                 yield* interruptAnswer(state.session, turn);
               }
               turn.prompted = true;
+              if (turn.sessionTypeSent !== undefined) {
+                state.toldSessionType = turn.sessionTypeSent;
+                yield* publishThread(state);
+              }
               return;
             }
             const steer = [...turn.unreadSteers].find((messageId) => messageId === clientTurnId);
@@ -1544,6 +1577,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             if (compaction === undefined) return;
             turn.compaction = undefined;
             const { success, outcome } = event.data;
+            if (success) forgetToldSessionType(state);
             return yield* projection.emitCompaction(
               turn.lane,
               compaction,
@@ -2360,6 +2394,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         state.session = session;
         state.choseTier ||= copilotAutoTier(selection) !== undefined;
         state.configKey = configKey;
+        state.openedWith = policy;
         state.applied = {
           model: modelKey(selection, copilotInference(selection, models)),
           permissionMode: "",
@@ -2470,6 +2505,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             };
             return Effect.succeed(existing);
           }
+          const recorded = providerThread.nativeMetadata?.deliveredInstructions;
           const state: ThreadState = {
             nativeId,
             providerThread,
@@ -2478,6 +2514,9 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             session: null,
             sessionKey: Symbol(nativeId),
             configKey: "",
+            openedWith: input.runtimePolicy,
+            toldSessionType:
+              recorded?.nativeThreadId === nativeId ? recorded.runtimeInstructions : undefined,
             rules: undefined,
             companyModel: undefined,
             choseTier: false,
@@ -2530,7 +2569,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
 
       const opened = Effect.fnUntraced(function* (state: ThreadState) {
         state.providerThread = {
-          ...state.providerThread,
+          ...withToldSessionType(state.providerThread, state.nativeId, state.toldSessionType),
           providerSessionId: input.providerSessionId,
           status: "idle",
           updatedAt: yield* DateTime.now,
@@ -2594,13 +2633,29 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         const adopts =
           !compacting && message.createdBy === "agent" && message.creationSource === "provider";
         yield* applySettings(state, session, turnInput.modelSelection, turnInput.runtimePolicy);
-        const prompt =
+        const typeUpdate =
+          adopts || compacting
+            ? undefined
+            : sessionTypeUpdate({
+                policy: turnInput.runtimePolicy,
+                openedWith: state.openedWith,
+                told: state.toldSessionType,
+              });
+        const resolved =
           adopts || compacting
             ? undefined
             : yield* resolveMessage(
                 session,
                 turnInput.resume === true ? { ...message, text: RESUME_PROMPT } : message,
               );
+        const prompt =
+          resolved === undefined || typeUpdate === undefined
+            ? resolved
+            : {
+                ...resolved,
+                prompt: `${typeUpdate.text}\n\n${resolved.prompt}`,
+                displayPrompt: resolved.displayPrompt ?? resolved.prompt,
+              };
         const { wake } = state;
         // Only stored events can be rewound to, so an ephemeral one cannot name the turn.
         const wakeEvent = wake?.held.find(
@@ -2632,6 +2687,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
           },
           startedAt: yield* DateTime.now,
           completed: yield* Deferred.make<void>(),
+          sessionTypeSent: typeUpdate?.digest,
           prompted: false,
           compacting,
           unreadSteers: new Set(),
@@ -2652,6 +2708,8 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         if (turnInput.onPromptOffer !== undefined) yield* turnInput.onPromptOffer;
         state.turn = turn;
         if (prompt !== undefined) {
+          // Until Copilot reads the prompt, the history may or may not name this type.
+          if (typeUpdate !== undefined) state.toldSessionType = SESSION_TYPE_UNSURE;
           yield* copilotCall("session.send", () =>
             // A queued message waits until every background shell and agent has ended.
             session.send({ ...prompt, mode: "immediate", clientTurnId: nativeTurnId }),
@@ -3205,6 +3263,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
                         );
                   if (eventId !== undefined) {
                     yield* copilotCall("history.truncate", () => session.truncate(eventId));
+                    forgetToldSessionType(state);
                   }
                 }
                 return {
@@ -3257,14 +3316,19 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             const nativeId = yield* copilotCall("sessions.fork", () =>
               client.forkSession(state.nativeId, toEventId),
             );
-            const providerThread = yield* makeProviderThread(nativeId, {
-              appThreadId: fork.targetThreadId,
-              ownerNodeId: fork.ownerNodeId ?? null,
-              forkedFrom: {
-                providerThreadId: source.id,
-                ...(providerTurnId === undefined ? {} : { providerTurnId }),
-              },
-            });
+            // The copied messages can name the source's session type, which the fork does not take.
+            const providerThread = withToldSessionType(
+              yield* makeProviderThread(nativeId, {
+                appThreadId: fork.targetThreadId,
+                ownerNodeId: fork.ownerNodeId ?? null,
+                forkedFrom: {
+                  providerThreadId: source.id,
+                  ...(providerTurnId === undefined ? {} : { providerTurnId }),
+                },
+              }),
+              nativeId,
+              state.toldSessionType === undefined ? undefined : SESSION_TYPE_UNSURE,
+            );
             yield* register(providerThread, fork.targetThreadId, true);
             return providerThread;
           },

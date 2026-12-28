@@ -41,16 +41,13 @@ import type {
   RelayConnectionTarget,
   SshConnectionTarget,
 } from "./model.ts";
-import {
-  ConnectionBlockedError,
-  type ConnectionAttemptError,
-  GATE_CONNECTION_ID_PREFIX,
-} from "./model.ts";
+import { ConnectionBlockedError, type ConnectionAttemptError, isGateTarget } from "./model.ts";
 import * as ConnectionProfileStore from "./profileStore.ts";
 import {
   appendOrchestrationProtocol,
   orchestrationProtocolCompatibilityError,
 } from "./compatibility.ts";
+import { describeGateComputer } from "./gateComputers.ts";
 import { credentialConnectionId } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 
@@ -118,6 +115,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const presentation = yield* ClientCapabilities.ClientPresentation;
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
+  const httpClient = yield* HttpClient.HttpClient;
 
   return Effect.fn("clientRuntime.connection.broker.bearer")(function* (
     entry: ConnectionCatalogEntry & { readonly target: BearerConnectionTarget },
@@ -140,7 +138,11 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         actual: profile.environmentId,
       });
     }
-    if (target.connectionId.startsWith(GATE_CONNECTION_ID_PREFIX)) {
+    if (isGateTarget(target)) {
+      const descriptor = yield* describeGateComputer({
+        label: target.label,
+        httpBaseUrl: profile.httpBaseUrl,
+      }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
       const url = rpcSocketUrl(profile.wsBaseUrl);
       yield* appendClientAnalyticsParams(url, presentation.metadata, "direct");
       return {
@@ -150,6 +152,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         socketUrl: url.toString(),
         httpAuthorization: null,
         target,
+        descriptor,
       } satisfies PreparedConnection;
     }
     if (profile.authorization === "t3-connect") {

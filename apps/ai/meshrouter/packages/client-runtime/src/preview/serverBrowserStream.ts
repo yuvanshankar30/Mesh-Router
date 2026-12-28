@@ -59,6 +59,20 @@ const isPreviewStreamDialog = (value: unknown): value is PreviewStreamControl["d
     (!("dialogId" in value) || typeof value.dialogId === "string") &&
     (!("authChallengeId" in value) || typeof value.authChallengeId === "string"));
 
+/**
+ * Asks about the page without changing it, so it needs no control. `anchor` names the element
+ * under a point, and later answers say where the named elements are now.
+ */
+export interface PreviewStreamInspectInput {
+  readonly type: "inspect";
+  readonly id: string;
+  readonly what: "hover" | "anchor" | "pick" | "page" | "picture";
+  readonly x?: number;
+  readonly y?: number;
+  readonly anchor?: string;
+  readonly anchors?: ReadonlyArray<string>;
+}
+
 /** Coordinates are page CSS px. */
 export type PreviewStreamInput =
   | { readonly type: "takeControl" }
@@ -109,6 +123,7 @@ export type PreviewStreamInput =
   | { readonly type: "reload"; readonly ignoreCache?: boolean }
   | { readonly type: "stopLoading" }
   | { readonly type: "probe"; readonly x: number; readonly y: number }
+  | PreviewStreamInspectInput
   | { readonly type: "selectMenu"; readonly id: string; readonly index: number };
 
 export interface PreviewStreamDownload {
@@ -193,6 +208,11 @@ export interface PreviewStreamProbe {
   readonly editable: boolean;
 }
 
+export interface PreviewStreamInspectAnswer {
+  readonly id: string;
+  readonly value: Record<string, unknown> | null;
+}
+
 export interface PreviewStreamPointer {
   readonly phase: "move" | "click";
   readonly x: number;
@@ -228,6 +248,11 @@ export interface PreviewStreamEvents {
   readonly onFrame: (jpeg: ArrayBuffer) => void;
   readonly onViewport: (viewport: PreviewStreamViewport) => void;
   readonly onProbe?: (probe: PreviewStreamProbe) => void;
+  /** The server answers `inspect` messages. Older ones never say so. */
+  readonly onInspectSupported?: () => void;
+  readonly onInspect?: (answer: PreviewStreamInspectAnswer) => void;
+  /** Another document shows, which a frame does not say: a reload can look the same. */
+  readonly onDocumentChanged?: () => void;
   readonly onPointer?: (pointer: PreviewStreamPointer) => void;
   readonly onControl?: (control: PreviewStreamControl) => void;
   readonly onClipboard?: (text: string) => void;
@@ -358,10 +383,17 @@ export function createPreviewStreamClient(
         tabId,
         options,
         selectedIndex,
+        value,
         message: reason,
       } = message as Record<string, unknown>;
       if (type === "frameCapSupported") {
         frameCapSupported = true;
+      } else if (type === "inspectSupported") {
+        events.onInspectSupported?.();
+      } else if (type === "inspect" && typeof id === "string" && typeof value === "object") {
+        events.onInspect?.({ id, value: value as Record<string, unknown> | null });
+      } else if (type === "documentChanged") {
+        events.onDocumentChanged?.();
       } else if (type === "hostSetup") {
         hostSetup = decodeHostSetup(event.data);
       } else if (type === "unavailable" && typeof reason === "string") {
@@ -491,7 +523,8 @@ export function createPreviewStreamClient(
     send: (input) => {
       if (socket?.readyState !== WebSocket.OPEN) return false;
       if (!control?.canOperate) return false;
-      if (input.type !== "takeControl" && control.controller !== "you") return false;
+      if (input.type !== "takeControl" && input.type !== "inspect" && control.controller !== "you")
+        return false;
       socket.send(JSON.stringify(input));
       return true;
     },
@@ -590,7 +623,8 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  return { need: "sandbox", command: "sudo npx t3 browser setup" };
+  // Run in the MeshRouter folder. `npx t3` would run upstream T3 Code as root.
+  return { need: "sandbox", command: "sudo node apps/server/dist/bin.mjs browser setup" };
 };
 
 export const previewStreamHostSetupMessage = (

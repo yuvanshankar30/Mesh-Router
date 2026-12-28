@@ -1,5 +1,6 @@
 import { translatableMessage } from "@t3tools/client-runtime/errors";
 import {
+  checkGateVoice,
   throwIfVoiceTranscriptionAborted,
   transcribeWithGate,
   VoiceTranscriptionError,
@@ -12,6 +13,9 @@ import { GATE_ORIGIN, gateFetch } from "../../gate/session";
 
 /** Sends the recorder's M4A file as it is to the gate, which has Groq transcribe it. */
 export const gateTranscriber: VoiceTranscriber = {
+  check({ signal }) {
+    return checkGateVoice({ fetch: gateFetch, origin: GATE_ORIGIN, signal });
+  },
   async prepare({ signal }) {
     throwIfVoiceTranscriptionAborted(signal);
     return {

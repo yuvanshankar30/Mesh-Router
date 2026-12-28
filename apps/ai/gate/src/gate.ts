@@ -1,18 +1,48 @@
 import { DurableObject } from "cloudflare:workers";
+import { deviceName } from "./claims.ts";
 import { ALLOWED_EMAILS, COMPUTERS, type Env, type GateConfig, LIMITS } from "./config.ts";
 import { json } from "./http.ts";
-import { computer, offline, requestHeaders } from "./proxy.ts";
+import { computer, offline, requestHeaders, startsWithin } from "./proxy.ts";
 import { type WatchInput, type WatchReply, watchCall } from "./watch.ts";
 
+/** `device` was connected with a code, `watch` was vouched for by a phone, `website` is the rest. */
+type Kind = "website" | "device" | "watch";
+
 export type Use =
-  | { state: "ok"; email: string; expiresAt: number }
-  | { state: "none" }
+  | {
+      state: "ok";
+      kind: Kind;
+      email: string;
+      createdAt: number;
+      expiresAt: number;
+      endsAt: number;
+    }
+  | { state: "none"; removed: boolean }
   | { state: "limited" };
 
+/** A new session's token, and the seconds its cookie may last. */
+export type Fresh = { token: string; maxAge: number };
+
+export type CodeState = {
+  state: "none" | "open" | "waiting" | "approved";
+  name: string | null;
+  number: string | null;
+};
+
 type Session = { email: string; created: number; seen: number };
+type Connect = {
+  parent: string;
+  email: string;
+  created: number;
+  challenge: string | null;
+  name: string | null;
+  number: string | null;
+  approved: number;
+};
 type Live = { hash: string; upstream: WebSocket };
 
 const SIGNED_OUT_CODE = 4401;
+const PORT_REFUSED = "x-t3-tunnel-port-refused";
 
 export async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -33,8 +63,8 @@ export async function challengeOf(verifier: string): Promise<string> {
   return base64url(new Uint8Array(digest));
 }
 
-const expiry = (session: Session) =>
-  Math.min(session.created + LIMITS.sessionMs, session.seen + LIMITS.idleMs);
+const fourDigits = () =>
+  String((crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % 10_000).padStart(4, "0");
 
 function close(socket: WebSocket, code?: number, reason?: string): void {
   try {
@@ -66,6 +96,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
          DROP TABLE IF EXISTS app_codes;
          DROP TABLE IF EXISTS sign_in_codes;
          CREATE TABLE IF NOT EXISTS one_time_codes (hash TEXT PRIMARY KEY, challenge TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, parent TEXT);
+         CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, name TEXT NOT NULL, removed INTEGER);
+         CREATE TABLE IF NOT EXISTS connects (parent TEXT PRIMARY KEY, hash TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, challenge TEXT, name TEXT, number TEXT, approved INTEGER NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);`,
       );
     }
@@ -92,6 +124,10 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       );
     }
 
+    connectAllowed(ip: string): boolean {
+      return this.count(`connect:${ip}`, LIMITS.connectPerIp);
+    }
+
     /**
      * `parent` is the phone's session when this one is for its watch. The two are one sign-in: they
      * share its age and idle time, and the watch's ends with the phone's. Null if that has ended.
@@ -100,18 +136,36 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       email: string,
       previous: string | null,
       parent: string | null = null,
-    ): Promise<string | null> {
+    ): Promise<Fresh | null> {
       const token = newToken();
       const hash = await sha256(token);
-      const now = Date.now();
       if (previous) this.end(previous);
       const from = parent === null ? null : this.find(parent);
       if (parent !== null && !from) return null;
-      this.ctx.storage.sql.exec(
-        "DELETE FROM sessions WHERE created <= ? OR seen <= ?",
-        now - LIMITS.sessionMs,
-        now - LIMITS.idleMs,
+      this.insert(hash, email, from ?? undefined);
+      if (parent !== null)
+        this.ctx.storage.sql.exec(
+          "INSERT INTO children (hash, parent) VALUES (?, ?)",
+          hash,
+          parent,
+        );
+      return { token, maxAge: this.secondsLeft(hash) };
+    }
+
+    /** Clears away what is over, each session by its own times. */
+    sweep(): void {
+      const sql = this.ctx.storage.sql;
+      for (const { hash } of sql.exec<{ hash: string }>("SELECT hash FROM sessions").toArray())
+        this.find(hash);
+      sql.exec(
+        "DELETE FROM devices WHERE removed <= ? OR (removed IS NULL AND hash NOT IN (SELECT hash FROM sessions))",
+        Date.now() - LIMITS.removedMs,
       );
+    }
+
+    insert(hash: string, email: string, from?: Session): void {
+      const now = Date.now();
+      this.sweep();
       this.ctx.storage.sql.exec(
         "INSERT INTO sessions (hash, email, created, seen) VALUES (?, ?, ?, ?)",
         hash,
@@ -119,16 +173,6 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         from?.created ?? now,
         from?.seen ?? now,
       );
-      this.ctx.storage.sql.exec(
-        "DELETE FROM children WHERE hash NOT IN (SELECT hash FROM sessions)",
-      );
-      if (parent !== null)
-        this.ctx.storage.sql.exec(
-          "INSERT INTO children (hash, parent) VALUES (?, ?)",
-          hash,
-          parent,
-        );
-      return token;
     }
 
     /**
@@ -172,6 +216,134 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       return ALLOWED_EMAILS.includes(row.email) ? { email: row.email, parent: row.parent } : null;
     }
 
+    /** A code that connects one device. It replaces the older one this browser session made. */
+    async createConnectCode(email: string, parent: string): Promise<string | null> {
+      const code = newToken();
+      const hash = await sha256(code);
+      if (!this.find(parent)) return null;
+      this.ctx.storage.sql.exec(
+        "INSERT OR REPLACE INTO connects (parent, hash, email, created) VALUES (?, ?, ?, ?)",
+        parent,
+        hash,
+        email,
+        Date.now(),
+      );
+      return code;
+    }
+
+    /** The connect code of a browser session, or the one with this hash, if it still counts. */
+    connectCode(by: "parent" | "hash", value: string): Connect | null {
+      const row = this.ctx.storage.sql
+        .exec<Connect>(
+          `SELECT parent, email, created, challenge, name, number, approved FROM connects WHERE ${by} = ?`,
+          value,
+        )
+        .toArray()[0];
+      if (!row || Date.now() - row.created >= LIMITS.connectCodeMs) return null;
+      return this.find(row.parent) && ALLOWED_EMAILS.includes(row.email) ? row : null;
+    }
+
+    codeState(parent: string): CodeState {
+      const row = this.connectCode("parent", parent);
+      if (!row) return { state: "none", name: null, number: null };
+      const state = row.approved ? "approved" : row.challenge === null ? "open" : "waiting";
+      return { state, name: row.name, number: row.number };
+    }
+
+    /** The first device to show a code gets it. Asking again gives the same number. */
+    async claimConnectCode(code: string, challenge: string, name: string): Promise<string | null> {
+      const hash = await sha256(code);
+      const row = this.connectCode("hash", hash);
+      if (!row) return null;
+      if (row.challenge !== null) return row.challenge === challenge ? row.number : null;
+      const number = fourDigits();
+      this.ctx.storage.sql.exec(
+        "UPDATE connects SET challenge = ?, name = ?, number = ? WHERE hash = ?",
+        challenge,
+        deviceName(name),
+        number,
+        hash,
+      );
+      return number;
+    }
+
+    approveConnectCode(parent: string, number: string): boolean {
+      const row = this.connectCode("parent", parent);
+      if (!row || row.number === null || row.number !== number) return false;
+      this.ctx.storage.sql.exec("UPDATE connects SET approved = 1 WHERE parent = ?", parent);
+      return true;
+    }
+
+    /** Swaps an approved code for the device's session. `previous` is the one it had before. */
+    async finishConnect(
+      code: string,
+      verifier: string,
+      previous: string | null,
+    ): Promise<Fresh | "waiting" | null> {
+      const token = newToken();
+      const [hash, challenge, fresh] = await Promise.all([
+        sha256(code),
+        challengeOf(verifier),
+        sha256(token),
+      ]);
+      // No await below: signing out everywhere must fall before all of this or after it.
+      const row = this.connectCode("hash", hash);
+      if (!row || row.challenge !== challenge) return null;
+      if (!row.approved) return "waiting";
+      const sql = this.ctx.storage.sql;
+      sql.exec("DELETE FROM connects WHERE hash = ?", hash);
+      if (previous) this.end(previous);
+      this.insert(fresh, row.email);
+      sql.exec("INSERT INTO devices (hash, name) VALUES (?, ?)", fresh, row.name ?? "Device");
+      return { token, maxAge: this.secondsLeft(fresh) };
+    }
+
+    /** Everything signed in, browsers too. A watch shows as part of its phone. */
+    devices(own: string) {
+      const sql = this.ctx.storage.sql;
+      return sql
+        .exec<{ hash: string }>(
+          "SELECT hash FROM sessions WHERE hash NOT IN (SELECT hash FROM children) ORDER BY seen DESC",
+        )
+        .toArray()
+        .flatMap(({ hash }) => {
+          const session = this.find(hash);
+          if (!session) return [];
+          return {
+            id: hash,
+            name: this.nameOf(hash),
+            email: session.email,
+            createdAt: new Date(session.created).toISOString(),
+            seenAt: new Date(session.seen).toISOString(),
+            current: hash === own,
+            watch: sql.exec("SELECT 1 FROM children WHERE parent = ?", hash).toArray().length > 0,
+          };
+        });
+    }
+
+    /** Ends a session, and remembers that a person did so: the device then deletes its chats. */
+    remove(hash: string): void {
+      if (!this.find(hash)) return;
+      this.ctx.storage.sql.exec(
+        "UPDATE devices SET removed = ? WHERE hash = ? AND removed IS NULL",
+        Date.now(),
+        hash,
+      );
+      this.end(hash);
+    }
+
+    wasRemoved(hash: string): boolean {
+      return (
+        this.ctx.storage.sql
+          .exec(
+            "SELECT 1 FROM devices WHERE hash = ? AND removed > ?",
+            hash,
+            Date.now() - LIMITS.removedMs,
+          )
+          .toArray().length > 0
+      );
+    }
+
     voiceAllowed(): boolean {
       return this.count("voice", LIMITS.voicePerMinute);
     }
@@ -195,7 +367,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", hash)
         .toArray()[0];
       if (!session) return null;
-      if (expiry(session) > Date.now() && ALLOWED_EMAILS.includes(session.email)) {
+      if (this.times(hash).endsAt > Date.now() && ALLOWED_EMAILS.includes(session.email)) {
         const parent = this.parentOf(hash);
         if (parent === null || this.find(parent)) return session;
       }
@@ -208,6 +380,38 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .exec<{ parent: string }>("SELECT parent FROM children WHERE hash = ?", hash)
         .toArray()[0];
       return row?.parent ?? null;
+    }
+
+    /** The name of a device connected with a code; null for any other session. */
+    nameOf(hash: string): string | null {
+      const row = this.ctx.storage.sql
+        .exec<{ name: string }>("SELECT name FROM devices WHERE hash = ? AND removed IS NULL", hash)
+        .toArray()[0];
+      return row?.name ?? null;
+    }
+
+    kindOf(hash: string): Kind {
+      if (this.parentOf(hash) !== null) return "watch";
+      return this.nameOf(hash) === null ? "website" : "device";
+    }
+
+    /** When any session ends. A watch has no times of its own: its phone's count. */
+    times(hash: string): { expiresAt: number; endsAt: number } {
+      let top = hash;
+      for (let up = this.parentOf(top); up !== null; up = this.parentOf(top)) top = up;
+      const session = this.ctx.storage.sql
+        .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", top)
+        .toArray()[0];
+      if (!session) return { expiresAt: 0, endsAt: 0 };
+      const device = this.nameOf(top) !== null;
+      const expiresAt = session.created + (device ? LIMITS.deviceSessionMs : LIMITS.sessionMs);
+      const idleAt = session.seen + (device ? LIMITS.deviceIdleMs : LIMITS.idleMs);
+      return { expiresAt, endsAt: Math.min(expiresAt, idleAt) };
+    }
+
+    /** Rounded up, so that a new session's cookie gets its whole time. */
+    secondsLeft(hash: string): number {
+      return Math.max(0, Math.ceil((this.times(hash).expiresAt - Date.now()) / 1000));
     }
 
     touch(hash: string, session: Session): void {
@@ -232,7 +436,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
           )
         )
           return { state: "limited" };
-        return { state: "none" };
+        return { state: "none", removed: hash !== null && this.wasRemoved(hash) };
       }
       const now = Date.now();
       let window = this.busy.get(hash);
@@ -242,7 +446,13 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       }
       if (++window.n > LIMITS.perSession) return { state: "limited" };
       if (active) this.touch(hash, session);
-      return { state: "ok", email: session.email, expiresAt: session.created + LIMITS.sessionMs };
+      return {
+        state: "ok",
+        kind: this.kindOf(hash),
+        email: session.email,
+        createdAt: session.created,
+        ...this.times(hash),
+      };
     }
 
     /** Ends a session, and those of the watches it vouched for. */
@@ -254,15 +464,21 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       sql.exec("DELETE FROM sessions WHERE hash = ?", hash);
       sql.exec("DELETE FROM children WHERE hash = ? OR parent = ?", hash, hash);
       sql.exec("DELETE FROM one_time_codes WHERE parent = ?", hash);
+      sql.exec("DELETE FROM connects WHERE parent = ?", hash);
+      sql.exec("DELETE FROM devices WHERE hash = ? AND removed IS NULL", hash);
       this.busy.delete(hash);
       this.drop((live) => live.hash === hash);
       for (const child of children) this.end(child.hash);
     }
 
     endAll(): void {
+      // First, so a device whose time was already up does not count as removed.
+      this.sweep();
       this.ctx.storage.sql.exec("DELETE FROM sessions");
       this.ctx.storage.sql.exec("DELETE FROM children");
       this.ctx.storage.sql.exec("DELETE FROM one_time_codes");
+      this.ctx.storage.sql.exec("DELETE FROM connects");
+      this.ctx.storage.sql.exec("UPDATE devices SET removed = ? WHERE removed IS NULL", Date.now());
       this.busy.clear();
       this.drop(() => true);
     }
@@ -280,8 +496,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     async arm(): Promise<void> {
       let next = Number.POSITIVE_INFINITY;
       for (const hash of new Set([...this.sockets.values()].map((live) => live.hash))) {
-        const session = this.find(hash);
-        if (session) next = Math.min(next, expiry(session));
+        if (this.find(hash)) next = Math.min(next, this.times(hash).endsAt);
       }
       if (next !== Number.POSITIVE_INFINITY) await this.ctx.storage.setAlarm(next);
     }
@@ -306,10 +521,12 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       let response: Response;
       this.connecting++;
       try {
-        response = await upstream.send(url.pathname.slice(id.length + 1) + url.search, {
-          headers,
-          redirect: "manual",
-        });
+        const path = url.pathname.slice(id.length + 1) + url.search;
+        const preview = path.split("?", 1)[0] === "/api/preview-stream/ws";
+        const limit = preview ? LIMITS.previewConnectMs : LIMITS.connectMs;
+        response = await startsWithin(limit, (signal) =>
+          upstream.send(path, { headers, redirect: "manual", signal }),
+        );
       } catch {
         return offline();
       } finally {
@@ -318,7 +535,9 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       const far = response.webSocket;
       if (response.status !== 101 || !far) {
         await response.body?.cancel();
-        return json(502, { error: "computer_refused" });
+        // Lets the phone's preview tell a dead port from a computer that is out of reach.
+        const port = response.headers.has(PORT_REFUSED) ? { [PORT_REFUSED]: "1" } : undefined;
+        return json(502, { error: "computer_refused" }, port);
       }
       far.binaryType = "arraybuffer";
       far.accept();

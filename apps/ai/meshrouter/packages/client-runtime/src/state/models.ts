@@ -121,6 +121,9 @@ export interface ThreadRunSummary {
   readonly providerStarting?: {
     readonly instanceId: ProviderInstanceId;
     readonly driver: ProviderDriverKind;
+    readonly apiProviderId?: string;
+    /** An API account's name, for the initials of one without a logo. */
+    readonly displayName?: string | undefined;
   };
   readonly sourcePlanRef?: {
     readonly threadId: ThreadId;
@@ -216,6 +219,8 @@ export interface EnvironmentThreadShell {
   readonly modelSelection: OrchestrationV2ThreadShell["modelSelection"];
   readonly runtimeMode: OrchestrationV2ThreadShell["runtimeMode"];
   readonly interactionMode: OrchestrationV2ThreadShell["interactionMode"];
+  /** What the thread works as. Null is Normal. */
+  readonly sessionType?: string | null;
   readonly branch: string | null;
   readonly worktreePath: string | null;
   readonly lineage: OrchestrationV2ThreadShell["lineage"];
@@ -400,6 +405,7 @@ export function presentThreadShell(
     modelSelection: thread.modelSelection,
     runtimeMode: thread.runtimeMode,
     interactionMode: thread.interactionMode,
+    ...(thread.sessionType == null ? {} : { sessionType: thread.sessionType }),
     branch: thread.branch,
     worktreePath: thread.worktreePath,
     pullRequests,

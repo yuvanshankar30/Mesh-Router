@@ -100,6 +100,7 @@ const mutations = [
   { type: "reload" },
   { type: "stopLoading" },
   { type: "probe", x: 10, y: 10 },
+  { type: "inspect", id: "1", what: "pick", x: 10, y: 10, anchor: "a" },
   { type: "takeControl" },
   { type: "releaseControl" },
   { type: "dialog", accept: true },
@@ -189,6 +190,7 @@ it.effect.each([
     expect(frames).toEqual([frame, frame]);
     expect(viewports).toEqual([
       { type: "frameCapSupported" },
+      ...(canOperate ? [{ type: "inspectSupported" }] : []),
       { type: "viewport", width: 1280, height: 800 },
     ]);
     expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
@@ -504,7 +506,7 @@ it.effect.each([
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
-    command: "sudo npx t3 browser setup",
+    command: "sudo node apps/server/dist/bin.mjs browser setup",
   },
 ])("tells viewers the command that sets up the host ($need)", ({ error, need, command }) =>
   Effect.gen(function* () {

@@ -954,11 +954,14 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     applyPlaceholder()
   }
 
-  // A hinted placeholder is an offer the user can take, so it wraps to show whole, and an empty
-  // draft reports its size. A plain one stays on the first line.
+  // Only plain placeholders at accessibility sizes shrink to fit the compact editor.
   private func applyPlaceholder() {
     if placeholderHint.isEmpty {
-      placeholderLabel.numberOfLines = 0
+      let compact = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+      placeholderLabel.numberOfLines = compact ? 1 : 0
+      placeholderLabel.lineBreakMode = .byTruncatingTail
+      placeholderLabel.adjustsFontSizeToFitWidth = compact
+      placeholderLabel.minimumScaleFactor = 0.5
       placeholderLabel.text = placeholder
       textView.accessibilityLabel = placeholder
     } else {
@@ -971,6 +974,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
         attributedString: composerHintPill(placeholderHint, font: placeholderLabel.font, color: color))
       pill.addAttributes(attributes, range: NSRange(location: 0, length: pill.length))
       text.append(pill)
+      placeholderLabel.adjustsFontSizeToFitWidth = false
       placeholderLabel.numberOfLines = 4
       placeholderLabel.lineBreakMode = .byTruncatingTail
       placeholderLabel.attributedText = text

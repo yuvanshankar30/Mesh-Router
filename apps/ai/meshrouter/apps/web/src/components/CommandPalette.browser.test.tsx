@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -18,7 +19,39 @@ const entities = vi.hoisted(() => ({
   activeThread: undefined as Thread | undefined,
   handleNewThread: vi.fn(async () => undefined),
   preloadThreadPullRequestsPanel: vi.fn(),
+  environments: [] as ReadonlyArray<unknown>,
+  updateSettings: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
 }));
+vi.mock(import("../cloud/publicConfig"), async (original) => ({
+  ...(await original()),
+  hasCloudPublicConfig: () => true,
+}));
+vi.mock(import("../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentsWithScope: (environments) =>
+    new Set(environments.map(({ environmentId }) => environmentId)),
+}));
+vi.mock(import("../state/environments"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useEnvironments: () => ({
+      ...actual.useEnvironments(),
+      environments: entities.environments as never,
+    }),
+  };
+});
+vi.mock(import("../state/use-atom-command"), async (original) => {
+  const actual = await original();
+  const { serverEnvironment } = await import("../state/server");
+  return {
+    ...actual,
+    useAtomCommand: ((command: never, options: never) => {
+      const run = actual.useAtomCommand(command, options);
+      return command === serverEnvironment.updateSettings ? entities.updateSettings : run;
+    }) as never,
+  };
+});
 vi.mock("./CommandPalette.logic", { spy: true });
 vi.mock("./chat/rightPanelSurfacePreload", async (original) => ({
   ...(await original<typeof import("./chat/rightPanelSurfacePreload")>()),
@@ -66,6 +99,8 @@ function setup(state: Partial<typeof entities> = {}) {
   entities.projects = state.projects ?? [];
   entities.threads = state.threads ?? [];
   entities.activeThread = state.activeThread;
+  entities.environments = state.environments ?? [];
+  entities.updateSettings.mockClear();
   entities.handleNewThread.mockClear();
   entities.preloadThreadPullRequestsPanel.mockClear();
 }
@@ -186,6 +221,46 @@ describe("CommandPalette open intents", () => {
     await page.getByRole("option", { name: /Acme/ }).first().click();
 
     await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/local/parent"));
+  });
+
+  it("turns thread groups on for every computer that has them", async () => {
+    const machine = (id: string, threadGroups: boolean) => ({
+      environmentId: EnvironmentId.make(id),
+      label: id,
+      connection: { phase: "connected" },
+      entry: { enabled: true, target: { _tag: "BearerConnectionTarget", connectionId: id } },
+      serverConfig: {
+        environment: {
+          capabilities: { threadGroups },
+          platform: { os: "linux", arch: "x64" },
+        },
+        settings: { ...DEFAULT_SERVER_SETTINGS },
+      },
+    });
+    setup({ environments: [machine("pc", true), machine("mac", true), machine("old", false)] });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    openCommandPalette({ query: ">thread groups" });
+    await userEvent.click(page.getByRole("option", { name: "Turn on thread groups" }));
+    const input = { patch: { threadGroupsEnabled: true } };
+    await vi.waitFor(() =>
+      expect(entities.updateSettings.mock.calls).toEqual([
+        [{ environmentId: "pc", input }],
+        [{ environmentId: "mac", input }],
+      ]),
+    );
+  });
+
+  it("does not offer other apps a connection the gate refuses", async () => {
+    setup();
+    const option = page.getByRole("option", { name: /Use MeshRouter in another app/ });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    openCommandPalette({ query: ">another app" });
+    await expect.element(option).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    vi.stubEnv("VITE_T3_GATE", "1");
+    using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
+    openCommandPalette({ query: ">another app" });
+    await expect.element(page.getByText("No matching actions.")).toBeVisible();
   });
 
   it("numbers filtered New thread in... rows from 1 and jumps to them", async () => {

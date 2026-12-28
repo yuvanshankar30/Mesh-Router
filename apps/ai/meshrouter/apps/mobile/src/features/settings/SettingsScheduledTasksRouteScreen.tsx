@@ -542,6 +542,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
     ownerKey,
     label: editor?.draft.title.trim() || title,
     selection,
+    draftText: prompt,
     readDraftMessage: () => {
       const current = readEditor();
       if (current?.environmentId !== editor?.environmentId) return null;

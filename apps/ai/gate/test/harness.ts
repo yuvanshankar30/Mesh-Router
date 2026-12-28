@@ -32,13 +32,14 @@ export async function fixtureAssets() {
   await mkdir(path.join(app, "assets"), { recursive: true });
   await writeFile(
     path.join(app, "index.html"),
-    `<!doctype html><link rel="manifest" href="/manifest.webmanifest" /><!-- <script>no</script> --><script>${INLINE}</script><script type="module" src="/assets/app-abc.js"></script><p>PRIVATE-APP</p>`,
+    `<!doctype html><head><link rel="manifest" href="/manifest.webmanifest" /><!-- <script>no</script> --><script>${INLINE}</script><script type="module" src="/assets/app-abc.js"></script></head><p>PRIVATE-APP</p>`,
   );
   await writeFile(path.join(app, "assets/app-abc.js"), "console.log('PRIVATE-APP')");
   await writeFile(path.join(app, "assets/app-abc.js.map"), "{}");
+  await writeFile(path.join(app, "build-id.json"), '{"id":"0123456789abcdef"}');
   await writeFile(path.join(app, "assets/inter-latin-wght-normal-x.woff2"), "font");
   await writeFile(path.join(app, "manifest.webmanifest"), "{}");
-  await writeFile(path.join(app, "epub-preview.html"), "<p>epub</p>");
+  await writeFile(path.join(app, "epub-preview.html"), "<head></head><p>epub</p>");
   const out = path.join(dir, "out");
   await buildAssets({ appDist: app, out });
   return { dir, app, out };

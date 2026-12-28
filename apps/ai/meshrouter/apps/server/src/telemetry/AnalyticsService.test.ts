@@ -45,6 +45,8 @@ const decodeSentBatch = Schema.decodeSync(SentBatch);
 
 interface Harness {
   readonly env?: NodeJS.ProcessEnv;
+  /** Leaves out the telemetry endpoint, as on a MeshRouter install. */
+  readonly noHost?: boolean;
   readonly policy?: ManagedPolicyDocument;
   readonly settings?: Partial<Pick<Settings, "telemetryTier" | "telemetryTierUpdatedAt">>;
   /** The status the endpoint answers each send with, in order; the last one repeats. */
@@ -53,12 +55,21 @@ interface Harness {
   readonly holdFirstSend?: Effect.Effect<void>;
 }
 
+const TEST_HOST = "http://localhost";
+
 /** Runs `program` against the service and returns every batch it posted. */
 const sentBy = <E>(
   program: (
     analytics: AnalyticsService.AnalyticsService["Service"],
   ) => Effect.Effect<void, E, never>,
-  { env = {}, policy, settings = {}, statuses = [204], holdFirstSend }: Harness = {},
+  {
+    env = {},
+    noHost = false,
+    policy,
+    settings = {},
+    statuses = [204],
+    holdFirstSend,
+  }: Harness = {},
 ) =>
   Effect.gen(function* () {
     const requests: Array<HttpClientRequest.HttpClientRequest> = [];
@@ -79,17 +90,20 @@ const sentBy = <E>(
               ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),
               ConfigProvider.layer(
                 ConfigProvider.fromUnknown({
-                  T3CODE_TELEMETRY_HOST: "http://localhost",
+                  ...(noHost ? {} : { T3CODE_TELEMETRY_HOST: TEST_HOST }),
                   // A name its user chose; only the family may leave the machine.
                   WSL_DISTRO_NAME: "Acme-Client-Secret-Ubuntu",
                 }),
               ),
-              Layer.succeed(HostProcess.Environment, env),
+              Layer.succeed(
+                HostProcess.Environment,
+                noHost ? env : Object.assign(env, { T3CODE_TELEMETRY_HOST: TEST_HOST }),
+              ),
               Layer.succeed(HostProcess.Platform, "linux"),
               Layer.succeed(HostProcess.Architecture, "arm64"),
               Layer.succeed(HttpClient.HttpClient, client),
               ManagedPolicy.layerTest(policy),
-              ServerSettings.layerTest(settings),
+              ServerSettings.layerTest({ telemetryTier: "minimal", ...settings }),
             ),
           ),
         ),
@@ -451,6 +465,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
     }),
   );
 
+  it.effect("sends nothing without a configured endpoint, even at a saved or set tier", () =>
+    Effect.gen(function* () {
+      const batches = yield* sentBy(
+        (analytics) =>
+          analytics
+            .record("feature.used", { feature: "terminal.open" })
+            .pipe(Effect.andThen(analytics.flush)),
+        {
+          noHost: true,
+          env: { T3CODE_TELEMETRY_ENABLED: "true", T3CODE_TELEMETRY_TIER: "full" },
+          settings: { telemetryTier: "full" },
+        },
+      );
+      assert.deepEqual(batches, []);
+    }),
+  );
+
   it.effect("sends nothing when a managed policy or CI turns it off", () =>
     Effect.gen(function* () {
       const record = (analytics: AnalyticsService.AnalyticsService["Service"]) =>
@@ -493,7 +524,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
           Layer.provide(
             Layer.mergeAll(
               ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),
-              Layer.succeed(HostProcess.Environment, {}),
+              Layer.succeed(HostProcess.Environment, {
+                T3CODE_TELEMETRY_HOST: TEST_HOST,
+                T3CODE_TELEMETRY_TIER: "minimal",
+              }),
               Layer.succeed(
                 HttpClient.HttpClient,
                 HttpClient.make(() => Effect.never),

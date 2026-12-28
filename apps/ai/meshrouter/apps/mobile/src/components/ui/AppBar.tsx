@@ -32,6 +32,9 @@ import { useControlTheme } from "./useControlTheme";
 
 export const listSearchMode = "inline";
 
+/** Every iPhone held upright; the Duo opened and iPads have room. */
+const CROWDED_BAR_WIDTH = 500;
+
 function iosIcon(icon: AppSymbolName) {
   return typeof icon === "string" ? icon : icon.ios;
 }
@@ -139,33 +142,45 @@ export function AppBar(props: AppBarProps) {
     isDuoDevice(deviceType) &&
     props.onClose === undefined &&
     (props.actions?.length ?? 0) + trailingMenus.length > 1;
-  const actions = groupTrailing ? [] : (props.actions ?? []);
-  const visibleMenus: ReadonlyArray<AppBarMenu> = groupTrailing
-    ? [
-        {
-          title: gt`More actions`,
-          icon: "ellipsis",
-          items: [
-            ...(props.actions ?? []).map((action) => ({
-              id: action.accessibilityLabel,
-              title: action.accessibilityLabel,
-              icon: iosIcon(action.icon),
-              subtitle: action.subtitle,
-              disabled: action.disabled || action.loading,
-              selected: action.selected,
-              destructive: action.destructive,
-              onPress: action.onPress,
-            })),
-            ...trailingMenus.map((menu) => ({
-              id: menu.title,
-              title: menu.title,
-              icon: iosIcon(menu.icon),
-              items: menu.items,
-            })),
-          ],
-        },
-      ]
-    : trailingMenus;
+  // Beside a title with a menu, more than two buttons leave a phone's title a letter or two.
+  const crowded =
+    !groupTrailing &&
+    props.titleMenu !== undefined &&
+    props.titleMenu.paneWidth < CROWDED_BAR_WIDTH &&
+    (props.actions?.length ?? 0) + trailingMenus.length > 2;
+  const actions = groupTrailing
+    ? []
+    : (props.actions ?? []).filter((action) => !crowded || action.staysInBar);
+  const visibleMenus: ReadonlyArray<AppBarMenu> =
+    groupTrailing || crowded
+      ? [
+          {
+            title: gt`More actions`,
+            icon: "ellipsis",
+            separateBackground: !crowded,
+            items: [
+              ...(props.actions ?? [])
+                .filter((action) => !actions.includes(action))
+                .map((action) => ({
+                  id: action.accessibilityLabel,
+                  title: action.accessibilityLabel,
+                  icon: iosIcon(action.icon),
+                  subtitle: action.subtitle,
+                  disabled: action.disabled || action.loading,
+                  selected: action.selected,
+                  destructive: action.destructive,
+                  onPress: action.onPress,
+                })),
+              ...trailingMenus.map((menu) => ({
+                id: menu.title,
+                title: menu.title,
+                icon: iosIcon(menu.icon),
+                items: menu.items,
+              })),
+            ],
+          },
+        ]
+      : trailingMenus;
   // Where the mail toolbar isn't used, the Duo keeps search at the bottom of the pane like its
   // workspace lists; elsewhere inline search is a button in the bar.
   const duoBottomSearch =

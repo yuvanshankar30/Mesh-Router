@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { useGT } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { ThemedSwitch } from "../../../components/ui/ThemedSwitch";
 import { cn } from "../../../lib/cn";
+import { lineLimit } from "../../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../../lib/typography";
 import { ConnectionStatusDot } from "../../connection/ConnectionStatusDot";
 
 /**
@@ -29,9 +31,11 @@ export function SettingsProviderRow(props: {
   };
 }) {
   const gt = useGT();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const summary = (
     <View className="min-w-0 flex-1 gap-0.5">
-      <View className="flex-row items-center gap-2 overflow-hidden">
+      <View className={cn("flex-row items-center gap-2", stacked && "flex-wrap")}>
         <View className="size-5 items-center justify-center">
           {props.icon}
           <View className="absolute -top-1 -left-1">
@@ -42,19 +46,19 @@ export function SettingsProviderRow(props: {
             />
           </View>
         </View>
-        <Text className="shrink-0 text-base font-t3-bold leading-snug text-foreground">
+        <Text className="min-w-0 shrink text-base font-t3-bold leading-snug text-foreground">
           {props.label}
         </Text>
         {props.detail ? (
           <Text
             className="min-w-0 shrink font-mono text-xs text-foreground-muted"
-            numberOfLines={1}
+            numberOfLines={lineLimit(1, fontScale)}
           >
             {props.detail}
           </Text>
         ) : null}
       </View>
-      <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+      <Text className="text-xs text-foreground-muted" numberOfLines={lineLimit(2, fontScale)}>
         {props.description}
       </Text>
     </View>

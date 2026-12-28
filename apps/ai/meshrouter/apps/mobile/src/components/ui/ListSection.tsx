@@ -14,6 +14,8 @@ export function ListSection(props: {
   readonly children: ReactNode;
   /** Explains the section, or why its rows are locked. */
   readonly footer?: string;
+  /** What a row's action found, read out when it appears. */
+  readonly status?: string | undefined;
   /** What is wrong with the section's values, above the footer and read out when it appears. */
   readonly problem?: string | undefined;
   /** Draws a hairline between rows, for forms. */
@@ -56,7 +58,8 @@ export function ListSection(props: {
             ))
           : props.children}
       </View>
-      {props.problem ? <SectionProblem message={props.problem} /> : null}
+      {props.problem ? <SectionMessage message={props.problem} problem /> : null}
+      {props.status ? <SectionMessage message={props.status} /> : null}
       {props.footer ? (
         <Text textRole="footnote" className="px-4 text-foreground-muted">
           {props.footer}
@@ -66,7 +69,7 @@ export function ListSection(props: {
   );
 }
 
-function SectionProblem(props: { readonly message: string }) {
+function SectionMessage(props: { readonly message: string; readonly problem?: boolean }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announces the message to VoiceOver through AccessibilityInfo
   useEffect(() => {
     // Live regions reach TalkBack; VoiceOver needs an explicit announcement.
@@ -75,9 +78,9 @@ function SectionProblem(props: { readonly message: string }) {
   return (
     <Text
       textRole="footnote"
-      accessibilityRole="alert"
+      {...(props.problem ? { accessibilityRole: "alert" as const } : {})}
       accessibilityLiveRegion="polite"
-      className="px-4 text-danger-foreground"
+      className={props.problem ? "px-4 text-danger-foreground" : "px-4 text-foreground-muted"}
     >
       {props.message}
     </Text>

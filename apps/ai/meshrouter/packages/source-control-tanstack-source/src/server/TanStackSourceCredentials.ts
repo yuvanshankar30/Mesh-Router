@@ -39,7 +39,7 @@ export class TanStackSourceCliMissingError extends Schema.TaggedError<TanStackSo
   { host: Schema.String },
 ) {
   override get message(): string {
-    return `No TanStack Source credential for ${this.host}: save a token in Settings, set SRC_TOKEN, or install the src CLI and run \`src auth login --web\`.`;
+    return `No TanStack Source credential for ${this.host}: save a token in the MeshRouter phone app under Settings, set SRC_TOKEN, or install the src CLI and run \`src auth login --web\`.`;
   }
 }
 
@@ -50,7 +50,7 @@ export class TanStackSourceNotSignedInError extends Schema.TaggedError<TanStackS
   override get message(): string {
     return this.account === undefined
       ? `No TanStack Source credential for ${this.host}: run \`src auth login --web --hostname ${this.host}\`.`
-      : `No TanStack Source credential for ${this.account} on ${this.host}: run \`src auth login --web --hostname ${this.host}\` for that account or pick another in Settings → Source control & issues.`;
+      : `No TanStack Source credential for ${this.account} on ${this.host}: run \`src auth login --web --hostname ${this.host}\` for that account or save a token in the MeshRouter phone app under Settings → Source control & issues.`;
   }
 }
 
@@ -59,7 +59,7 @@ export class TanStackSourceHostDisabledError extends Schema.TaggedError<TanStack
   { host: Schema.String },
 ) {
   override get message(): string {
-    return `TanStack Source host ${this.host} is turned off in Settings → Source control & issues.`;
+    return `TanStack Source host ${this.host} is turned off in settings.json on this server.`;
   }
 }
 

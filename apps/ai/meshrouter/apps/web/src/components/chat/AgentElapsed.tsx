@@ -42,6 +42,19 @@ function formatCompactElapsedSeconds(totalSeconds: number, resolve: MessageResol
   return formatElapsedSeconds(seconds, resolve);
 }
 
+/** Time left until something starts, in whole minutes, hours or days. */
+export function formatTimeLeft(leftMs: number, resolve: MessageResolver): string {
+  const minutes = Math.max(1, Math.ceil(leftMs / 60_000));
+  if (minutes < 60) return resolve(msg({ context: "elapsed time, minutes" })`${{ minutes }}m`);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return formatElapsedSeconds(minutes * 60, resolve);
+  return resolve(
+    msg({
+      context: "time left, days and hours",
+    })`${{ days: Math.floor(hours / 24) }}d ${{ hours: hours % 24 }}h`,
+  );
+}
+
 type Timing = Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt">;
 
 export function BackgroundWorkStatus({ label, timing }: { label: string; timing: Timing | null }) {

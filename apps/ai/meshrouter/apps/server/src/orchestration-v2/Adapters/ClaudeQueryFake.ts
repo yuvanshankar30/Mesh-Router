@@ -292,6 +292,7 @@ export const ClaudeSdkFrames = {
     readonly toolUseId?: string;
     readonly status?: "completed" | "failed" | "stopped";
     readonly summary?: string;
+    readonly usage?: Record<string, unknown>;
     readonly outputFile?: string;
     readonly ownedBySubagent?: boolean;
     readonly runId?: string;
@@ -307,6 +308,7 @@ export const ClaudeSdkFrames = {
       status: i.status ?? "completed",
       output_file: i.outputFile ?? `/tmp/${i.taskId}.output`,
       summary: i.summary ?? "Task completed",
+      usage: i.usage,
       owned_by_subagent: i.ownedBySubagent,
       uuid: i.uuid ?? nextFrameUuid(),
       session_id: i.sessionId ?? DEFAULT_SESSION_ID,
@@ -316,6 +318,7 @@ export const ClaudeSdkFrames = {
     readonly taskId: string;
     readonly toolUseId?: string;
     readonly description: string;
+    readonly summary?: string;
     readonly usage?: Record<string, unknown>;
     readonly lastToolName?: string;
     readonly workflowProgress?: ReadonlyArray<Record<string, unknown>>;
@@ -329,6 +332,7 @@ export const ClaudeSdkFrames = {
       task_id: i.taskId,
       tool_use_id: i.toolUseId,
       description: i.description,
+      summary: i.summary,
       usage: i.usage,
       last_tool_name: i.lastToolName,
       workflow_progress: i.workflowProgress,

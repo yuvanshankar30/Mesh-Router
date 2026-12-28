@@ -28,6 +28,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { toastManager } from "../components/ui/toast";
 import { isGateApp } from "../env";
+import { blockReloadWhile } from "../lib/reloadSafety";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {
   createAppleSpeechVoiceInputPlatform,
@@ -512,6 +513,13 @@ function retainVoiceInputSession(key: SessionKey): () => void {
     for (const listener of registryListeners) listener();
   };
 }
+
+// "retry" can hold a recording that was not transcribed.
+blockReloadWhile(() =>
+  Array.from(sessions.keys()).some(
+    ({ state }) => voiceInputBlocksSubmission(state) || state.errorAction === "retry",
+  ),
+);
 
 function subscribeRegistry(listener: () => void): () => void {
   registryListeners.add(listener);

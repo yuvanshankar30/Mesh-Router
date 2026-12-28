@@ -1,3 +1,4 @@
+import type { ServerApiProvider } from "@t3tools/contracts/apiProvider";
 import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
@@ -12,6 +13,8 @@ export interface UnavailableProviderSnapshotInput {
   readonly accentColor?: string | undefined;
   readonly reason: string;
   readonly checkedAt?: string;
+  /** Keeps a broken API account's logo. */
+  readonly apiProvider?: ServerApiProvider | undefined;
 }
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
@@ -46,6 +49,7 @@ export const buildUnavailableProviderSnapshot = Effect.fn(
       typeof input.driverKind === "string"
         ? ProviderDriverKind.make(input.driverKind)
         : input.driverKind,
+    ...(input.apiProvider ? { apiProvider: input.apiProvider } : {}),
     availability: "unavailable",
     unavailableReason: input.reason,
   };

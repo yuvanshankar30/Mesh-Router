@@ -21,6 +21,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { chatGptModels } from "../CodexChatGptModels.ts";
 import { makeCodexManagedRuntime } from "../CodexManagedRuntime.ts";
 import { CodexInstallationError, type CodexExecutable } from "../CodexInstallation.ts";
+import { codexSignInEnd, makeSignInEndWatch } from "../signInEnd.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import { makeLazyProviderAdapter } from "@t3tools/provider-core/server/lazyAdapter";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
@@ -69,6 +70,14 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     enabled,
     config,
     environment: yield* mergeProviderInstanceEnvironment(input.environment),
+  });
+  const signInEnd = makeSignInEndWatch({
+    rereads: true,
+    access: input.usageAccess ?? Effect.succeed(false),
+    read: runtime.auth.read.pipe(
+      Effect.map(Option.match({ onNone: () => undefined, onSome: codexSignInEnd })),
+      Effect.orElseSucceed(() => undefined),
+    ),
   });
   const continuationIdentity = codexContinuationIdentity(runtime.homeLayout);
   const stamp = withInstanceIdentity({
@@ -159,43 +168,47 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
   );
   const check = Effect.gen(function* () {
     const base = yield* pending;
-    if (!enabled) return base;
+    if (!enabled) return yield* signInEnd.stamp(base);
     const executable = yield* runtime.installation.resolve().pipe(Effect.option);
     if (Option.isNone(executable))
-      return {
+      return yield* signInEnd.stamp({
         ...base,
         installed: false,
         models: [],
         message: "Set up Codex to get started.",
-        auth: { status: "unauthenticated" as const },
-      };
+        auth: { status: "unauthenticated" },
+      });
     if (executable.value.source === "managed" && (yield* updateChecksEnabled))
       yield* Effect.forkIn(installation.checkForUpdate, providerScope);
     const advise = withVersionAdvisory(executable.value);
     const saved = yield* runtime.auth.read.pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isSome(saved) && !saved.value.scopes.includes("chatgpt.tokens.use.direct"))
-      return yield* advise({
-        ...base,
-        installed: true,
-        version: executable.value.version,
-        models: [],
-        message:
-          "Signed in with ChatGPT, but token sharing is disabled. Sign in again and enable token sharing, or use another provider.",
-        auth: {
-          status: "unauthenticated" as const,
-          label: "ChatGPT",
-          ...(saved.value.email?.trim() ? { email: saved.value.email.trim() } : {}),
-        },
-      });
+      return yield* signInEnd
+        .stamp({
+          ...base,
+          installed: true,
+          version: executable.value.version,
+          models: [],
+          message:
+            "Signed in with ChatGPT, but token sharing is disabled. Sign in again and enable token sharing, or use another provider.",
+          auth: {
+            status: "unauthenticated" as const,
+            label: "ChatGPT",
+            ...(saved.value.email?.trim() ? { email: saved.value.email.trim() } : {}),
+          },
+        })
+        .pipe(Effect.flatMap(advise));
     if (Option.isNone(saved))
-      return yield* advise({
-        ...base,
-        installed: true,
-        version: executable.value.version,
-        models: [],
-        message: "Sign in with ChatGPT to use Codex.",
-        auth: { status: "unauthenticated" as const },
-      });
+      return yield* signInEnd
+        .stamp({
+          ...base,
+          installed: true,
+          version: executable.value.version,
+          models: [],
+          message: "Sign in with ChatGPT to use Codex.",
+          auth: { status: "unauthenticated" as const },
+        })
+        .pipe(Effect.flatMap(advise));
     const usageLimits = {
       checkedAt: base.checkedAt,
       windows: [],
@@ -269,33 +282,40 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
             : {}),
         }),
       ),
+      Effect.flatMap((provider) =>
+        signInEnd.stamp(
+          provider,
+          Effect.sync(() => codexSignInEnd(saved.value)),
+        ),
+      ),
       Effect.catch(() =>
         runtime.auth.read.pipe(
           Effect.orElseSucceed(() => Option.none()),
-          Effect.map((current) => ({
-            ...base,
-            installed: true,
-            version: executable.value.version,
-            models: [],
-            auth: {
-              status:
-                Option.isSome(current) && current.value.scopes.includes("chatgpt.tokens.use.direct")
-                  ? ("authenticated" as const)
-                  : ("unauthenticated" as const),
-              label: "ChatGPT",
-              ...(Option.isSome(current) &&
-              current.value.scopes.includes("chatgpt.tokens.use.direct")
-                ? { subscriptionSharing: true, profileId: current.value.clientId }
-                : {}),
-              ...(Option.isSome(current) && current.value.email?.trim()
-                ? { email: current.value.email.trim() }
-                : {}),
-            },
-            ...(Option.isSome(current) && current.value.scopes.includes("chatgpt.tokens.use.direct")
-              ? { usageLimits }
-              : {}),
-            message: "Could not check Codex right now. Retry, or reconnect in provider settings.",
-          })),
+          Effect.flatMap((current) => {
+            const credentials = Option.getOrUndefined(current);
+            const sharesTokens =
+              credentials !== undefined && credentials.scopes.includes("chatgpt.tokens.use.direct");
+            const provider: ServerProvider = {
+              ...base,
+              installed: true,
+              version: executable.value.version,
+              models: [],
+              auth: {
+                status: sharesTokens ? "authenticated" : "unauthenticated",
+                label: "ChatGPT",
+                ...(sharesTokens
+                  ? { subscriptionSharing: true, profileId: credentials.clientId }
+                  : {}),
+                ...(credentials?.email?.trim() ? { email: credentials.email.trim() } : {}),
+              },
+              ...(sharesTokens ? { usageLimits } : {}),
+              message: "Could not check Codex right now. Retry, or reconnect in provider settings.",
+            };
+            return signInEnd.stamp(
+              provider,
+              Effect.sync(() => credentials && codexSignInEnd(credentials)),
+            );
+          }),
         ),
       ),
       Effect.scoped,
@@ -324,6 +344,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
         }),
     ),
   );
+  if (enabled) yield* signInEnd.watch(snapshot.refresh).pipe(Effect.forkScoped);
   yield* runtime.auth.controller.subscribe("managed-codex-snapshot").pipe(
     Stream.filter((state) => ["idle", "succeeded", "failed", "cancelled"].includes(state.phase)),
     // Sign-out interrupts in-flight probes; keep listening for its subsequent idle refresh.

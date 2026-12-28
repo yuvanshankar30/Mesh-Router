@@ -33,9 +33,12 @@ const CUSTOM_ICONS = {
 function AppSymbolView(props: AppSymbolViewProps) {
   const name = typeof props.name === "string" ? props.name : props.name.ios;
   const CustomIcon = CUSTOM_ICONS[name as keyof typeof CUSTOM_ICONS];
+  const hidden = props.accessibilityLabel === undefined && props.accessible !== true;
   if (CustomIcon) {
     return (
       <CustomIcon
+        accessible={!hidden}
+        accessibilityElementsHidden={hidden}
         accessibilityLabel={props.accessibilityLabel}
         color={props.tintColor}
         size={props.size}
@@ -46,7 +49,14 @@ function AppSymbolView(props: AppSymbolViewProps) {
     );
   }
 
-  return <ExpoSymbolView {...props} name={name as SFSymbol} />;
+  return (
+    <ExpoSymbolView
+      accessible={!hidden}
+      accessibilityElementsHidden={hidden}
+      {...props}
+      name={name as SFSymbol}
+    />
+  );
 }
 
 export const SymbolView = withUniwind(AppSymbolView);

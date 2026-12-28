@@ -36,7 +36,7 @@ import type {
   PersistedConnectionTarget,
   SupervisorConnectionState,
 } from "./model.ts";
-import { ConnectionBlockedError } from "./model.ts";
+import { ConnectionBlockedError, isGateTarget } from "./model.ts";
 import * as Persistence from "../platform/persistence.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionDriver from "./driver.ts";
@@ -259,6 +259,7 @@ export const make = Effect.gen(function* () {
   const wakeups = yield* ConnectionWakeups.ConnectionWakeups;
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const persistedTargets = yield* storage.list;
+  // Read again whenever the gate's list changes, so it follows `setEnabled` for those computers.
   const disabledEnvironmentIds = new Set(yield* storage.listDisabled);
   const initialPinnedEnvironmentIds = new Set(yield* storage.listPinned);
   const initialLastConnectedRoutes = yield* storage.listLastConnectedRoutes;
@@ -792,12 +793,16 @@ export const make = Effect.gen(function* () {
               ? registered
               : entryWithLabel(registered, previous.target.label);
           const pinned = (yield* Ref.get(pinnedEnvironmentIds)).has(target.environmentId);
-          const baseEntry: ConnectionCatalogEntry =
+          const supportedEntry: ConnectionCatalogEntry =
             previous?.unsupportedReason !== undefined &&
             pullRequestRoutingConnectionKey(previous) ===
               pullRequestRoutingConnectionKey(registered)
               ? { ...labelled, ...unsupportedState(previous) }
               : labelled;
+          const baseEntry: ConnectionCatalogEntry =
+            isGateTarget(target) && disabledEnvironmentIds.has(target.environmentId)
+              ? { ...supportedEntry, enabled: false }
+              : supportedEntry;
           const entry: ConnectionCatalogEntry = pinned ? { ...baseEntry, pinned: true } : baseEntry;
           const persisted = (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId);
           if (
@@ -1299,9 +1304,12 @@ export const make = Effect.gen(function* () {
         if (entry.enabled === enabled && !retryUnsupported) {
           return;
         }
-        if (!(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
+        const isGate = isGateTarget(entry.target);
+        if (isGate || !(yield* Ref.get(platformEnvironmentIds)).has(environmentId)) {
           yield* registrations.setEnabled(environmentId, enabled);
         }
+        if (isGate && enabled) disabledEnvironmentIds.delete(environmentId);
+        else if (isGate) disabledEnvironmentIds.add(environmentId);
         // A cached rejection can outlive a server update.
         const { unsupportedReason: _reason, serverUpdateRequired: _update, ...rest } = entry;
         const next: ConnectionCatalogEntry = { ...(retryUnsupported ? rest : entry), enabled };

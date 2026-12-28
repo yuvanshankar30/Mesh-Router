@@ -45,7 +45,7 @@ import { repositoryPathFromRemoteUrl } from "@t3tools/source-control-core/server
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
-import { CLAUDE_COMPACTION_TITLE } from "../orchestration-v2/Adapters/claudePreparedCompaction.ts";
+import { isClaudeCompactionTitle } from "../orchestration-v2/Adapters/claudePreparedCompaction.ts";
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
@@ -103,6 +103,8 @@ const MAX_IMPORT_HISTORY_BYTES = 32 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 4 * 1024 * 1024 * 1024;
 const MAX_IMPORT_TRANSCRIPTS = 100;
 const MAX_IMPORT_RECORDS = 100_000;
+const MAX_IMPORTED_HELPERS = 100;
+const MAX_HELPER_SIDECAR_BYTES = 64 * 1024;
 
 /**
  * open() of a file under macOS privacy protection waits on a consent prompt
@@ -151,6 +153,7 @@ const TranscriptRecord = Schema.Struct({
   isSidechain: Schema.optional(Schema.Boolean),
   isMeta: Schema.optional(Schema.Boolean),
   isCompactSummary: Schema.optional(Schema.Boolean),
+  isApiErrorMessage: Schema.optional(Schema.Boolean),
   message: Schema.optional(TranscriptMessage),
   attachment: Schema.optional(
     Schema.Struct({
@@ -180,6 +183,17 @@ const CodexSessionIndexEntry = Schema.Struct({
   id: Schema.String,
   thread_name: Schema.String,
 });
+
+/** What Claude Code notes beside a helper's transcript. Older versions wrote none. */
+const decodeClaudeHelperSidecar = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      agentType: Schema.optional(Schema.String),
+      description: Schema.optional(Schema.String),
+      parentAgentId: Schema.optional(Schema.String),
+    }),
+  ),
+);
 
 const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 const decodeCodexSettings = Schema.decodeUnknownOption(CodexSettings);
@@ -276,6 +290,23 @@ export interface AgentSessionThreadMessage {
   readonly createdAt: string;
 }
 
+/** An agent the session started, read from its own transcript. */
+export interface AgentSessionHelper {
+  readonly id: string;
+  /** The helper that started it, or null when the session did. */
+  readonly parentId: string | null;
+  readonly title: string | null;
+  readonly agentType: string | null;
+  readonly model: string | null;
+  readonly updatedAt: string;
+  /** Its last words are an API error, not a report. */
+  readonly failed: boolean;
+  /** Its transcript stops at a tool call or a tool's answer, so its last words are no report. */
+  readonly unfinished: boolean;
+  /** Its task first. */
+  readonly messages: ReadonlyArray<AgentSessionThreadMessage>;
+}
+
 export interface AgentSessionThread {
   readonly source: AgentSessionSource;
   readonly providerInstanceId: ProviderInstanceId;
@@ -286,6 +317,7 @@ export interface AgentSessionThread {
   readonly updatedAt: string;
   readonly messages: ReadonlyArray<AgentSessionThreadMessage>;
   readonly omittedMessageCount: number;
+  readonly helpers?: ReadonlyArray<AgentSessionHelper>;
 }
 
 export type AgentSessionRecentThread =
@@ -580,6 +612,16 @@ function claudeRole(record: DecodedTranscriptRecord): "user" | "assistant" | und
     : undefined;
 }
 
+/** Whether a turn record calls a tool or answers one; undefined for a record of no turn. */
+function claudeRecordUsesTool(record: DecodedTranscriptRecord): boolean | undefined {
+  if (isHiddenClaudeRecord(record) || claudeRole(record) === undefined) return undefined;
+  const content = record.message?.content;
+  return (
+    Array.isArray(content) &&
+    content.some((block) => block.type === "tool_use" || block.type === "tool_result")
+  );
+}
+
 function claudeVisibleText(record: DecodedTranscriptRecord) {
   const text = extractText(
     record.type === "attachment" ? record.attachment?.prompt : record.message?.content,
@@ -702,8 +744,9 @@ function parseAgentSessionRecords(
   records: ReadonlyArray<DecodedTranscriptRecord>,
   claudeFields: ClaudeFields,
   droppedMessageCount: number,
+  isHelper = false,
 ): AgentSessionThread | "empty" | null {
-  if (input.source === "claudeAgent" && claudeFields.customTitle === CLAUDE_COMPACTION_TITLE)
+  if (input.source === "claudeAgent" && isClaudeCompactionTitle(claudeFields.customTitle))
     return "empty";
   const fallbackTimestamp = DateTime.formatIso(DateTime.makeUnsafe(input.lastActiveAtMs));
   // Claude filenames are session IDs. Codex rollout filenames include extra
@@ -922,8 +965,9 @@ function parseAgentSessionRecords(
     firstUserMessage === undefined ||
     // A Claude session of bare commands such as `/clear` that no reply followed did nothing.
     (input.source === "claudeAgent" && derivedTitle === undefined && !hasAssistantMessage) ||
-    // Nor did one whose only replies are Claude Code's own errors.
+    // Nor did one whose only replies are Claude Code's own errors. A helper may have worked first.
     (input.source === "claudeAgent" &&
+      !isHelper &&
       droppedMessageCount === 0 &&
       hasClaudeSyntheticReply &&
       !hasClaudeModelReply)
@@ -1664,6 +1708,7 @@ export const make = Effect.gen(function* () {
     source: AgentSessionSource,
     decompressionBudget: { bytesRemaining: number },
     prefix?: { readonly endByteOffset: number; readonly historyBytes: number },
+    isHelper = false,
   ) {
     const compressed = isCompressedTranscript(filePath);
     const readToEnd = compressed && prefix === undefined;
@@ -1688,6 +1733,7 @@ export const make = Effect.gen(function* () {
             const claudeHistory = createClaudeHistoryWindow();
             let cwd = Option.none<string>();
             let claudeFields = emptyClaudeFields;
+            let endsInToolUse = false;
             let historyBytes = prefix?.historyBytes ?? 0;
             let recordBytes = 0;
             let bytesRead = 0;
@@ -1709,7 +1755,10 @@ export const make = Effect.gen(function* () {
               if (source === "pi" && Option.isNone(cwd)) {
                 cwd = Option.fromNullOr(extractCwd(value, source) || null);
               }
-              const decoded = decodeTranscriptValue(value);
+              // Every record of a helper's own transcript is marked as a side chain.
+              const decoded = decodeTranscriptValue(value).pipe(
+                Option.map((record) => (isHelper ? { ...record, isSidechain: false } : record)),
+              );
               if (Option.isNone(decoded) && source === "pi") {
                 // Pi accepts messages this schema rejects, such as null content; keep their tree links.
                 records.push(...Option.toArray(decodePiEntryLinks(value)));
@@ -1719,6 +1768,7 @@ export const make = Effect.gen(function* () {
                 }
                 if (source === "claudeAgent") {
                   claudeFields = foldClaudeFields(claudeFields, decoded.value);
+                  endsInToolUse = claudeRecordUsesTool(decoded.value) ?? endsInToolUse;
                 }
                 if (shouldRetainDecodedRecord(source, decoded.value)) {
                   if (source === "claudeAgent") {
@@ -1794,6 +1844,7 @@ export const make = Effect.gen(function* () {
                   droppedMessageCount: claudeHistory.droppedMessageCount(),
                   cwd,
                   claudeFields,
+                  endsInToolUse,
                   historyBytes,
                 }
               : null;
@@ -2764,6 +2815,89 @@ export const make = Effect.gen(function* () {
       }
       return prefixes.flat();
     });
+    const readClaudeHelpers = Effect.fn("AgentSessionScanner.readClaudeHelpers")(function* (
+      sessionPath: string,
+      providerInstanceId: ProviderInstanceId,
+      historyBytes: number,
+    ) {
+      const directory = path.join(sessionPath.slice(0, -".jsonl".length), "subagents");
+      const files: Array<{ id: string; filePath: string; stats: FileSystem.File.Info }> = [];
+      for (const name of yield* listDirectory(directory)) {
+        const id = /^agent-([\w-]+)\.jsonl$/.exec(name)?.[1];
+        if (id === undefined) continue;
+        const filePath = path.join(directory, name);
+        const stats = yield* statOption(filePath);
+        if (Option.isSome(stats) && stats.value.type === "File") {
+          files.push({ id, filePath, stats: stats.value });
+        }
+      }
+      const mtimeMs = ({ stats }: (typeof files)[number]) =>
+        Option.match(stats.mtime, { onNone: () => 0, onSome: (at) => at.getTime() });
+      files.sort((left, right) => mtimeMs(right) - mtimeMs(left));
+
+      const helpers: Array<AgentSessionHelper> = [];
+      for (const { id, filePath, stats } of files) {
+        if (helpers.length === MAX_IMPORTED_HELPERS) break;
+        const sidecarPath = path.join(directory, `agent-${id}.meta.json`);
+        const sidecarStats = yield* statOption(sidecarPath);
+        const sidecar =
+          Option.isSome(sidecarStats) && Number(sidecarStats.value.size) <= MAX_HELPER_SIDECAR_BYTES
+            ? yield* fileSystem.readFileString(sidecarPath).pipe(
+                Effect.map(decodeClaudeHelperSidecar),
+                Effect.orElseSucceed(() => Option.none()),
+                Effect.map(Option.getOrUndefined),
+              )
+            : undefined;
+        const title = sidecar?.description?.trim() || null;
+        // Claude Code's own side work, such as writing a summary, has a worded id and no task name.
+        if (title === null && !/^a[0-9a-f]+$/.test(id)) continue;
+        const identity = transcriptIdentity(filePath, stats);
+        if (identity.size > bytesRemaining) break;
+        bytesRemaining -= identity.size;
+        const read = yield* readTranscript(
+          filePath,
+          identity,
+          "claudeAgent",
+          decompressionBudget,
+          { endByteOffset: identity.size, historyBytes },
+          true,
+        );
+        if (read === "limit") break;
+        if (read === null) continue;
+        historyBytes = read.historyBytes;
+        const parsed = parseAgentSessionRecords(
+          {
+            source: "claudeAgent",
+            providerInstanceId,
+            fallbackSessionId: id,
+            lastActiveAtMs: mtimeMs({ id, filePath, stats }),
+          },
+          read.records,
+          read.claudeFields,
+          read.droppedMessageCount,
+          true,
+        );
+        if (parsed === null || parsed === "empty") continue;
+        const last = read.records.findLast(
+          (record) =>
+            !isHiddenClaudeRecord(record) &&
+            claudeRole(record) !== undefined &&
+            claudeVisibleText(record).text.length > 0,
+        );
+        helpers.push({
+          id,
+          parentId: sidecar?.parentAgentId?.trim() || null,
+          title,
+          agentType: sidecar?.agentType?.trim() || null,
+          model: parsed.model,
+          updatedAt: parsed.messages.at(-1)?.createdAt ?? parsed.updatedAt,
+          failed: last?.isApiErrorMessage === true,
+          unfinished: read.endsInToolUse,
+          messages: parsed.messages,
+        });
+      }
+      return helpers.reverse();
+    });
     return Stream.fromIteratorSucceed(eligibleTranscripts.values(), 1).pipe(
       Stream.mapEffect(({ candidate, transcript }) =>
         Effect.gen(function* () {
@@ -2904,10 +3038,21 @@ export const make = Effect.gen(function* () {
             return Option.some<AgentSessionRecentThread>({ _tag: "Duplicate", source });
           }
           importedSessions.add(sessionKey);
+          const helpers =
+            candidate.source === "claudeAgent"
+              ? yield* readClaudeHelpers(
+                  transcript.filePath,
+                  candidate.providerInstanceId,
+                  snapshot.historyBytes,
+                )
+              : [];
           return Option.some<AgentSessionRecentThread>({
             _tag: "Importable",
-            thread:
-              savedTitle === undefined ? parsedThread : { ...parsedThread, title: savedTitle },
+            thread: {
+              ...parsedThread,
+              ...(savedTitle === undefined ? {} : { title: savedTitle }),
+              ...(helpers.length === 0 ? {} : { helpers }),
+            },
             source,
             worktree,
           });

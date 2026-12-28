@@ -2,12 +2,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
+  ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
 
-import { hydrateCachedProvider } from "./providerStatusCache.ts";
+import { hydrateCachedProvider, orderProviderSnapshots } from "./providerStatusCache.ts";
 
 const emptyCapabilities = createModelCapabilities({ optionDescriptors: [] });
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
@@ -31,6 +32,22 @@ const makeProvider = (
 });
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
+  it("lists API accounts after every own account, whichever program runs them", () => {
+    const api = (id: string, driver: string) =>
+      makeProvider(ProviderDriverKind.make(driver), {
+        instanceId: ProviderInstanceId.make(id),
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+      });
+    assert.deepStrictEqual(
+      orderProviderSnapshots([
+        api("api-codex", "codex"),
+        api("api-claude", "claudeAgent"),
+        makeProvider(ProviderDriverKind.make("claudeAgent")),
+      ]).map((provider) => provider.instanceId as string),
+      ["claudeAgent", "api-codex", "api-claude"],
+    );
+  });
+
   it("hydrates cached provider status while preserving current settings-derived models", () => {
     const cachedCodex = makeProvider(CODEX_DRIVER, {
       checkedAt: "2026-04-10T12:00:00.000Z",

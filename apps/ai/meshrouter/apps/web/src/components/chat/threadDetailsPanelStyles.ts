@@ -15,7 +15,7 @@ export const THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS = "gap-2.5 px-2.5 text-left"
 export const THREAD_DETAILS_PANEL_LABEL_CLASS =
   "[text-box:trim-both_cap_alphabetic] overflow-x-clip overflow-y-visible";
 
-const THREAD_DETAILS_PANEL_CONTROL_CLASS = `h-8 min-w-0 rounded-lg border-transparent ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} text-[13px] font-medium text-foreground/80`;
+const THREAD_DETAILS_PANEL_CONTROL_CLASS = `h-8 min-w-0 rounded-lg border-transparent ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} text-[13px] font-normal text-foreground/85`;
 
 export const THREAD_DETAILS_PANEL_INLINE_CLASS = `${THREAD_DETAILS_PANEL_CONTROL_CLASS} border-0 px-2 ${THREAD_DETAILS_PANEL_RESTING_BUTTON_SURFACE_CLASS}`;
 
@@ -28,7 +28,7 @@ export const THREAD_DETAILS_PANEL_SELECT_LABEL_CLASS = `flex h-full min-w-0 flex
 
 export const THREAD_DETAILS_PANEL_SELECT_ICON_CLASS = `rounded-e-lg ${THREAD_DETAILS_PANEL_HALF_HOVER_SURFACE_CLASS}`;
 
-export const THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS = `h-8 w-full min-w-0 justify-start rounded-lg border border-transparent ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} text-[13px] font-medium text-foreground/80 sm:h-8 sm:text-[13px]`;
+export const THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS = `h-8 w-full min-w-0 justify-start rounded-lg border border-transparent ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} text-[13px] font-normal text-foreground/85 sm:h-8 sm:text-[13px]`;
 
 export const THREAD_DETAILS_PANEL_ICON_CLASS = "size-4 shrink-0 text-muted-foreground";
 
@@ -47,6 +47,21 @@ export const THREAD_DETAILS_PANEL_SPLIT_SECONDARY_CLASS = `${THREAD_DETAILS_PANE
 // The split hairline shows only while the pair is in use, so resting rows read as plain rows.
 export const THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS =
   "h-4 w-px shrink-0 bg-transparent group-hover/details-split:bg-border/65 group-has-[[data-popup-open]]/details-split:bg-border/65";
+
+export const THREAD_DETAILS_PANEL_HEADING_CLASS =
+  "min-w-0 truncate text-[13px] font-normal text-foreground/70 select-none";
+
+export const THREAD_DETAILS_PANEL_HEADING_ACTION_CLASS =
+  "h-6 -me-1 rounded-md border-transparent px-1 text-[13px] font-normal text-muted-foreground tabular-nums hover:text-foreground";
+
+export const THREAD_DETAILS_PANEL_ROW_TEXT_CLASS = "truncate text-[13px] text-foreground/85";
+
+export const THREAD_DETAILS_PANEL_ROW_META_CLASS =
+  "shrink-0 text-[13px] text-muted-foreground tabular-nums";
+
+/** The thin line above a section; the caller's variant decides when it shows. */
+export const THREAD_DETAILS_PANEL_DIVIDER_CLASS =
+  "relative before:pointer-events-none before:absolute before:inset-x-4.5 before:top-0 before:hidden before:h-px before:bg-border/65";
 
 export const BACKGROUND_WORK_TOOLTIP = {
   side: "top",

@@ -26,8 +26,11 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ApiProviderCheckError } from "@t3tools/contracts/apiProvider";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { NO_PROVIDER_MODEL_SELECTION } from "~/providerInstances";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
@@ -77,14 +80,17 @@ import {
   answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
+  pushSessionType,
   pushThreadEvent,
   rejectPendingCommand,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { openApp } from "../../test/openApp";
 import { trackPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
-import { act, stubGlobal } from "../../test/render";
+import { act, render, stubGlobal } from "../../test/render";
+import { HandoffRow } from "./chat/V2LifecycleRow";
 
 const PNG = Uint8Array.from(
   atob(
@@ -1601,6 +1607,41 @@ function coldClaudeThread(threadId = "thread-claude") {
   return { ...thread, providerThreads: [providerThread] };
 }
 
+it("shows both API account names when a handoff keeps the same model", async () => {
+  const from = ProviderInstanceId.make("api-openrouter-personal");
+  const to = ProviderInstanceId.make("api-openrouter-work");
+  const apiProvider = { id: "openrouter", name: "OpenRouter" };
+  const model = "shared-model";
+  const account: ServerProvider = {
+    ...CLAUDE_PROVIDER,
+    instanceId: from,
+    driver: CLAUDE_DRIVER,
+    status: "ready",
+    auth: { status: "authenticated" },
+    slashCommands: [],
+    skills: [],
+    apiProvider,
+    models: [{ slug: model, name: "Shared Model", isCustom: false, capabilities: null }],
+  };
+  await using _screen = await render(
+    <HandoffRow
+      environmentId={ENVIRONMENT_ID}
+      endpoints={{ from: [{ instanceId: from, model }], to: { instanceId: to, model } }}
+      providers={[
+        { ...account, displayName: "Personal account" },
+        {
+          ...account,
+          driver: ProviderDriverKind.make("codex"),
+          instanceId: to,
+          displayName: "Work account",
+        },
+      ]}
+    />,
+  );
+  await expect.element(page.getByText("Personal account", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Work account", { exact: true })).toBeVisible();
+});
+
 it("sends a Codex follow-up on a cold Claude thread without compacting first", async () => {
   const thread = coldClaudeThread();
   using _environment = installFakeEnvironment([thread], {
@@ -1798,4 +1839,824 @@ it("opening the sidebar sheet with its shortcut closes the composer model picker
     expect(document.querySelector('[data-mobile="true"][data-open]')).not.toBeNull(),
   );
   await expect.element(search).not.toBeInTheDocument();
+});
+
+// No turns yet, so the chat can still move to another account.
+const apiModelSelection = {
+  instanceId: "claudeAgent" as never,
+  model: "claude-opus-4-6",
+};
+const apiThread = threadWithHistory("thread-api", 0, apiModelSelection);
+const failedApiThread: FakeThread = (() => {
+  // The chat is on the saved account whose key the test replaces.
+  const selection = {
+    instanceId: "api-openrouter-saved001" as never,
+    model: "anthropic/claude-sonnet-5.6",
+  };
+  const thread = threadWithHistory("thread-api-failed", 0, selection);
+  const at = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
+  const runId = RunId.make("thread-api-failed-run-1");
+  return {
+    ...thread,
+    runs: [
+      {
+        id: runId,
+        threadId: thread.id,
+        ordinal: 1,
+        providerInstanceId: selection.instanceId,
+        modelSelection: selection,
+        providerThreadId: null,
+        userMessageId: MessageId.make("thread-api-failed-message-1"),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status: "failed",
+        requestedAt: at,
+        startedAt: at,
+        completedAt: at,
+        checkpointId: null,
+        contextHandoffId: null,
+      },
+    ],
+    items: [
+      {
+        id: TurnItemId.make("thread-api-failed-error-1"),
+        threadId: thread.id,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 0,
+        status: "failed",
+        title: null,
+        startedAt: at,
+        completedAt: at,
+        updatedAt: at,
+        type: "error",
+        failure: {
+          class: "provider_error",
+          message: "OpenRouter rejected the API key. Change it under Manage account.",
+          code: null,
+          retryable: false,
+        },
+      },
+    ],
+  };
+})();
+
+interface Mutation {
+  readonly providerInstanceMutation: {
+    readonly operation: string;
+    readonly instanceId: string;
+    readonly instance?: Record<string, any>;
+  };
+}
+
+/** A server that saves account changes and publishes them, as the real one does. */
+function fakeAccountServer(
+  options: {
+    readonly ready?: boolean;
+    readonly accounts?: Record<string, object>;
+    readonly keepOwnAccount?: boolean;
+    readonly firstSaveReply?: Promise<void>;
+    readonly thread?: FakeThread;
+  } = {},
+) {
+  let ready = options.ready ?? true;
+  const mutations: Array<Mutation["providerInstanceMutation"]> = [];
+  const instances: Record<string, Record<string, any>> = { ...options.accounts };
+  const install = () =>
+    installFakeEnvironment([options.thread ?? apiThread], {
+      providers: [
+        ...(options.keepOwnAccount === false && mutations.length > 0
+          ? []
+          : [
+              {
+                ...CLAUDE_PROVIDER,
+                models: [
+                  ...CLAUDE_PROVIDER.models,
+                  {
+                    ...CLAUDE_PROVIDER.models[0]!,
+                    slug: "claude-sonnet-4-6",
+                    name: "Claude Sonnet 4.6",
+                    isDefault: false,
+                  },
+                ],
+              },
+            ]),
+        ...Object.entries(instances).map(([instanceId, instance]) => ({
+          ...CLAUDE_PROVIDER,
+          instanceId,
+          driver: instance.driver,
+          displayName: instance.displayName,
+          ...(ready ? {} : { installed: false, status: "error" as const }),
+          apiProvider: { id: instance.apiProvider.id, name: "OpenRouter" },
+          models: instance.config.customModels.map(
+            (model: { slug: string; name: string }, index: number) => ({
+              ...model,
+              isCustom: true,
+              isDefault: index === 0,
+              capabilities: null,
+            }),
+          ),
+        })),
+      ],
+      settings: { providerInstances: instances },
+    });
+  const environment = install();
+  const answer = answerRpc(WS_METHODS.serverUpdateSettings, ((input: Mutation) =>
+    Effect.gen(function* () {
+      const mutation = input.providerInstanceMutation;
+      mutations.push(mutation);
+      if (mutation.operation === "remove") delete instances[mutation.instanceId];
+      else {
+        instances[mutation.instanceId] = {
+          ...mutation.instance,
+          // Clients only ever see a saved key redacted.
+          environment: [
+            { name: "MESHROUTER_API_KEY", value: "", sensitive: true, valueRedacted: true },
+          ],
+        };
+      }
+      install();
+      const reply = options.firstSaveReply;
+      if (mutations.length === 1 && reply) yield* Effect.promise(() => reply);
+      return { providerInstances: instances };
+    })) as never);
+  return {
+    mutations,
+    becomeReady: () => {
+      ready = true;
+      install();
+    },
+    removeAccounts: () => {
+      for (const id of Object.keys(instances)) delete instances[id];
+      install();
+    },
+    [Symbol.dispose]: () => {
+      answer[Symbol.dispose]();
+      environment[Symbol.dispose]();
+    },
+  };
+}
+
+const apiModels = ["anthropic/claude-sonnet-5.6", "z-ai/glm-5.4", "other/model"].map((id) => ({
+  id,
+  name: id,
+}));
+const apiDialog = () => page.getByRole("dialog");
+const keyField = () => apiDialog().getByRole("textbox", { name: /API key/ });
+const apiPicker = () => document.querySelector<HTMLElement>("[data-chat-provider-model-picker]")!;
+const savedApiAccount = () => ({
+  driver: "claudeAgent",
+  displayName: "OpenRouter",
+  enabled: true,
+  environment: [{ name: "MESHROUTER_API_KEY", value: "", sensitive: true, valueRedacted: true }],
+  config: {
+    customModels: apiModels.slice(0, 2).map(({ id, name }) => ({ slug: id, name })),
+  },
+  apiProvider: { id: "openrouter" },
+});
+
+/** The app's styles for one test: unstyled, a dialog's backdrop covers its own buttons. */
+async function appStyles(): Promise<Disposable> {
+  const style = document.createElement("style");
+  style.textContent = (await import("~/index.css?inline")).default;
+  document.head.append(style);
+  return { [Symbol.dispose]: () => style.remove() };
+}
+
+it("adds an API account from the picker", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer();
+  const slow = Promise.withResolvers<{ models: typeof apiModels; keyChecked: boolean }>();
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, ((input: { apiKey?: string }) =>
+    input.apiKey === "sk-test-slow"
+      ? Effect.promise(() => slow.promise)
+      : input.apiKey === "sk-test-wrong"
+        ? Effect.fail(new ApiProviderCheckError({ reason: "badKey", detail: "Rejected." }))
+        : Effect.succeed({ models: apiModels, keyChecked: true })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.fill(
+    apiDialog().getByRole("searchbox", { name: "Search API providers" }),
+    "openr",
+  );
+  await userEvent.click(apiDialog().getByRole("button", { name: "OpenRouter" }));
+  await expect
+    .element(
+      apiDialog().getByText(
+        "Every model in this account runs with the smallest context size among the models you choose.",
+      ),
+    )
+    .toBeVisible();
+  const add = apiDialog().getByRole("button", { name: "Add account" });
+
+  // Enter checks. A rejected key says so, keeps focus on the field and cannot be added.
+  await userEvent.fill(keyField(), "sk-test-wrong");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(apiDialog().getByText("OpenRouter rejected this key. Check it and try again."))
+    .toBeVisible();
+  await expect.element(keyField()).toHaveFocus();
+  await expect.element(add).toBeDisabled();
+
+  // An edit during a check throws the late answer away.
+  await userEvent.fill(keyField(), "sk-test-slow");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apiDialog().getByText("Checking the key...")).toBeVisible();
+  await userEvent.fill(keyField(), "sk-test-good");
+  slow.resolve({ models: apiModels, keyChecked: true });
+  await expect.element(apiDialog().getByRole("button", { name: "Check key" })).toBeEnabled();
+  await expect.element(add).toBeDisabled();
+
+  await userEvent.click(apiDialog().getByRole("button", { name: "Check key" }));
+  await expect.element(apiDialog().getByText("Key works. 3 models found.")).toBeVisible();
+  await userEvent.click(add);
+
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+  expect(server.mutations[0]).toMatchObject({
+    operation: "create",
+    instanceId: expect.stringMatching(/^api-openrouter-[a-z0-9]{8}$/),
+    instance: {
+      driver: "claudeAgent",
+      environment: [{ name: "MESHROUTER_API_KEY", value: "sk-test-good", sensitive: true }],
+      config: {
+        customModels: [{ slug: "anthropic/claude-sonnet-5.6" }, { slug: "z-ai/glm-5.4" }],
+      },
+    },
+  });
+  // The chat keeps its model and offers the new account; only choosing it switches the chat.
+  const useAccount = page.getByRole("button", { name: "Use in this chat" });
+  await expect.element(useAccount).toBeEnabled();
+  await expect.element(page.getByText("Context handoff pending")).not.toBeInTheDocument();
+  expect(apiPicker().textContent).not.toContain("anthropic/claude-sonnet-5.6");
+
+  await userEvent.click(useAccount);
+  // The new account's default model is selected, and the key stays out of the page.
+  await vi.waitFor(() => expect(apiPicker().textContent).toContain("anthropic/claude-sonnet-5.6"));
+  await expect.element(useAccount).not.toBeInTheDocument();
+  expect(window.location.href + JSON.stringify(localStorage)).not.toContain("sk-test");
+});
+
+async function prepareAccount(name: string) {
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "OpenRouter" }));
+  await userEvent.fill(keyField(), "sk-test-good");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apiDialog().getByText("Key works. 3 models found.")).toBeVisible();
+  await userEvent.fill(apiDialog().getByRole("textbox", { name: "Name", exact: true }), name);
+}
+const addAccount = () => userEvent.click(apiDialog().getByRole("button", { name: "Add account" }));
+
+it("waits for an explicit pick when the first usable account publishes before a closed wizard replies", async () => {
+  using _styles = await appStyles();
+  const firstSave = Promise.withResolvers<void>();
+  using server = fakeAccountServer({ keepOwnAccount: false, firstSaveReply: firstSave.promise });
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, (() =>
+    Effect.succeed({ models: apiModels, keyChecked: true })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  try {
+    await prepareAccount("Older account");
+    await addAccount();
+    await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+    await vi.waitFor(() => expect(apiPicker().textContent).toContain("Choose model"));
+    await userEvent.keyboard("{Escape}");
+    await expect.element(apiDialog()).not.toBeInTheDocument();
+
+    await prepareAccount("Newer account");
+    firstSave.resolve();
+    await expect.element(page.getByText("Older account added", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("New account: Older account")).not.toBeInTheDocument();
+    await expect.element(apiDialog()).toBeVisible();
+
+    await addAccount();
+    const useAccount = page.getByRole("button", { name: "Use in this chat" });
+    await expect.element(useAccount).toBeEnabled();
+    await expect.element(page.getByText("New account: Newer account")).toBeVisible();
+    expect(apiPicker().textContent).toContain("Choose model");
+
+    await userEvent.click(useAccount);
+    await vi.waitFor(() =>
+      expect(apiPicker().textContent).toContain("anthropic/claude-sonnet-5.6"),
+    );
+  } finally {
+    firstSave.resolve();
+  }
+});
+
+it("never picks an added account whose offer was replaced or dismissed, and forgets a removed one", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer({ keepOwnAccount: false });
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, (() =>
+    Effect.succeed({ models: apiModels, keyChecked: true })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  const useAccount = page.getByRole("button", { name: "Use in this chat" });
+  await prepareAccount("First account");
+  await addAccount();
+  await expect.element(page.getByText("New account: First account")).toBeVisible();
+  await expect.element(useAccount).toBeEnabled();
+  await prepareAccount("Second account");
+  await addAccount();
+  await expect.element(page.getByText("New account: Second account")).toBeVisible();
+  expect(apiPicker().textContent).toContain("Choose model");
+
+  await userEvent.click(page.getByRole("button", { name: "Dismiss added account notice" }));
+  await expect.element(useAccount).not.toBeInTheDocument();
+  expect(apiPicker().textContent).toContain("Choose model");
+
+  await prepareAccount("Third account");
+  await addAccount();
+  await expect.element(page.getByText("New account: Third account")).toBeVisible();
+  server.removeAccounts();
+  await expect.element(page.getByRole("button", { name: "Set up a provider" })).toBeVisible();
+  await expect.element(page.getByText("New account: Third account")).not.toBeInTheDocument();
+});
+
+it("explains why a started chat cannot use the newly added account", async () => {
+  using _styles = await appStyles();
+  const thread = threadWithHistory("thread-api-locked", 1, {
+    instanceId: CLAUDE,
+    model: "claude-opus-4-6",
+  });
+  using _server = fakeAccountServer({ thread });
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, (() =>
+    Effect.succeed({ models: apiModels, keyChecked: true })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "OpenRouter" }));
+  await userEvent.click(apiDialog().getByRole("radio", { name: "Codex" }));
+  await userEvent.fill(keyField(), "sk-test-good");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apiDialog().getByText("Key works. 3 models found.")).toBeVisible();
+  await userEvent.click(apiDialog().getByRole("button", { name: "Add account" }));
+
+  await expect
+    .element(
+      page.getByText(/is unavailable in this thread\. Start a new thread to switch providers\./),
+    )
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Use in this chat" })).toBeDisabled();
+  expect(apiPicker().textContent).toContain("Opus 4.6");
+  await userEvent.click(page.getByRole("button", { name: "Dismiss added account notice" }));
+});
+
+it("changes the models of an API account from the picker", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer({
+    accounts: { "api-openrouter-saved001": savedApiAccount() },
+  });
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "OpenRouter, through Claude Code" }));
+  await userEvent.click(page.getByRole("button", { name: /Usage limits unknown/ }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Manage account" }));
+
+  // Changing only the models sends the redacted key back, which keeps it.
+  const save = apiDialog().getByRole("button", { name: "Save", exact: true });
+  await userEvent.click(apiDialog().getByRole("button", { name: "Make z-ai/glm-5.4 the default" }));
+  await userEvent.click(save);
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+  expect(server.mutations[0]?.instance).toMatchObject({
+    environment: [{ name: "MESHROUTER_API_KEY", value: "", valueRedacted: true }],
+    config: { customModels: [{ slug: "z-ai/glm-5.4" }, { slug: "anthropic/claude-sonnet-5.6" }] },
+  });
+});
+
+it("changes the key of an API account from the picker", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer({
+    accounts: { "api-openrouter-saved001": savedApiAccount() },
+  });
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, (() =>
+    Effect.succeed({ models: apiModels, keyChecked: true })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "OpenRouter, through Claude Code" }));
+  await userEvent.click(page.getByRole("button", { name: /Usage limits unknown/ }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Manage account" }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "Change key" }));
+  await userEvent.fill(apiDialog().getByRole("textbox", { name: "New API key" }), "sk-test-new");
+  const save = apiDialog().getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeDisabled();
+  await userEvent.click(apiDialog().getByRole("button", { name: "Check key" }));
+  await expect.element(save).toBeEnabled();
+  await userEvent.click(save);
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+  expect(server.mutations[0]?.instance).toMatchObject({
+    environment: [{ name: "MESHROUTER_API_KEY", value: "sk-test-new" }],
+  });
+});
+
+it("removes an API account from the picker", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer({
+    accounts: { "api-openrouter-saved001": savedApiAccount() },
+  });
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "OpenRouter, through Claude Code" }));
+  await userEvent.click(page.getByRole("button", { name: /Usage limits unknown/ }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Manage account" }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "Remove account" }));
+  await userEvent.click(page.getByRole("button", { name: "Confirm" }));
+  await vi.waitFor(() =>
+    expect(server.mutations[0]).toMatchObject({
+      operation: "remove",
+      instanceId: "api-openrouter-saved001",
+    }),
+  );
+});
+
+it("clears the old key error banner once a new key is saved", async () => {
+  using _styles = await appStyles();
+  const saved = {
+    driver: "claudeAgent",
+    displayName: "OpenRouter",
+    enabled: true,
+    environment: [{ name: "MESHROUTER_API_KEY", value: "", sensitive: true, valueRedacted: true }],
+    config: {
+      customModels: apiModels.slice(0, 2).map(({ id, name }) => ({ slug: id, name })),
+    },
+    apiProvider: { id: "openrouter" },
+  };
+  using server = fakeAccountServer({
+    accounts: { "api-openrouter-saved001": saved },
+    thread: failedApiThread,
+  });
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, (() =>
+    Effect.succeed({ models: apiModels, keyChecked: true })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${failedApiThread.id}`);
+  const banner = () => document.querySelector<HTMLElement>(".chat-banner-lane [role='alert']");
+
+  await vi.waitFor(() =>
+    expect(banner()?.textContent).toContain("OpenRouter rejected the API key."),
+  );
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "OpenRouter, through Claude Code" }));
+  await userEvent.click(page.getByRole("button", { name: /Usage limits unknown/ }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Manage account" }));
+  await expect
+    .element(
+      apiDialog().getByText(
+        "Every model in this account runs with the smallest context size among the models you choose.",
+      ),
+    )
+    .toBeVisible();
+  await userEvent.click(apiDialog().getByRole("button", { name: "Change key" }));
+  await userEvent.fill(apiDialog().getByRole("textbox", { name: "New API key" }), "sk-test-new");
+  await userEvent.click(apiDialog().getByRole("button", { name: "Check key" }));
+  const save = apiDialog().getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeEnabled();
+  await userEvent.click(save);
+
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+  await vi.waitFor(() => expect(banner()).toBeNull());
+});
+
+it("offers an API key where no agent is signed in, and starts no sign-in by itself", async () => {
+  using _styles = await appStyles();
+  // No agent could run when it was made, so it names none.
+  const thread = threadWithHistory("thread-api-none", 0, NO_PROVIDER_MODEL_SELECTION);
+  using _environment = installFakeEnvironment([thread], {
+    providers: [
+      {
+        ...CLAUDE_PROVIDER,
+        status: "error" as const,
+        auth: { status: "unauthenticated" as const },
+        setup: { canAuthenticate: true, canInstall: true },
+      },
+    ],
+  });
+  const startAuth = vi.fn(() => Effect.never);
+  using _auth = answerRpc(WS_METHODS.providerAuthStart, startAuth as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+
+  await userEvent.click(page.getByRole("button", { name: "Set up a provider" }));
+  await userEvent.click(page.getByRole("button", { name: "Add a key" }));
+  await expect
+    .element(apiDialog().getByRole("searchbox", { name: "Search API providers" }))
+    .toHaveFocus();
+  expect(startAuth).not.toHaveBeenCalled();
+});
+
+it("offers to install the program an API account runs on, never a sign-in to the account", async () => {
+  const missing = {
+    ...CODEX_PROVIDER,
+    installed: false,
+    version: null,
+    status: "error" as const,
+    auth: { status: "unknown" as const },
+    message: "Could not start Codex CLI (`codex`).",
+    setup: { canAuthenticate: true, canInstall: true },
+  };
+  const account = {
+    ...missing,
+    instanceId: "api-openrouter" as never,
+    displayName: "Office",
+    apiProvider: { id: "openrouter", name: "OpenRouter" },
+    setup: { canAuthenticate: false, canInstall: false },
+  };
+  const thread = threadWithHistory("thread-api-missing", 1, {
+    instanceId: account.instanceId,
+    model: "gpt-5.4",
+  });
+  using _environment = installFakeEnvironment([thread], {
+    providers: [CLAUDE_PROVIDER, missing, account],
+    settings: {
+      providerInstances: {
+        [account.instanceId]: {
+          driver: "codex",
+          displayName: "Office",
+          enabled: true,
+          apiProvider: { id: "openrouter" },
+          config: { customModels: [] },
+        },
+      },
+    },
+  });
+  using _styles = await appStyles();
+  await page.viewport(1200, 900);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+
+  await expect.element(page.getByText(/^Codex is not installed on /)).toBeVisible();
+  await expect
+    .element(page.getByText("Office runs on it. You don't need to sign in to it for this account."))
+    .toBeVisible();
+  await expect.element(page.getByText(/Office is not set up/)).not.toBeInTheDocument();
+
+  // The model picker says it too, and so does adding another account on Codex.
+  await userEvent.click(apiPicker());
+  await expect
+    .element(page.getByText("This account runs on Codex, which isn't installed.", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByRole("button", {
+        name: "Office: Unavailable. This account runs on Codex, which isn't installed.",
+      }),
+    )
+    .toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "OpenRouter" }));
+  const note = apiDialog().getByText(/^Codex isn't installed on .+ once it is\.$/);
+  await expect.element(note).not.toBeInTheDocument();
+  await userEvent.click(apiDialog().getByRole("radio", { name: "Codex" }));
+  await expect.element(note).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(apiDialog()).not.toBeInTheDocument();
+
+  await userEvent.click(page.getByRole("button", { name: "Install Codex" }));
+  await vi.waitFor(() => expect(app.router.state.location.pathname).toBe("/welcome"));
+  await expect.element(page.getByText(/(Install|Set up) Office/)).not.toBeInTheDocument();
+});
+
+it("says what localhost means and that the program is missing, and keeps focus while checking", async () => {
+  using _styles = await appStyles();
+  using _server = fakeAccountServer();
+  const slow = Promise.withResolvers<{ models: typeof apiModels; keyChecked: boolean }>();
+  let checks = 0;
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, (() => {
+    checks += 1;
+    return Effect.promise(() => slow.promise);
+  }) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "Ollama" }));
+  await expect
+    .element(apiDialog().getByText(/^"localhost" means .+, the computer that runs this account\.$/))
+    .toBeVisible();
+  await expect.element(apiDialog().getByText(/isn't installed on/)).not.toBeInTheDocument();
+
+  const check = apiDialog().getByRole("button", { name: "Check connection" });
+  await userEvent.click(check);
+  await expect.element(apiDialog().getByText("Checking the connection...")).toBeVisible();
+  await expect.element(check).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  slow.resolve({ models: apiModels, keyChecked: false });
+  await expect.element(apiDialog().getByText(/3 models found/)).toBeVisible();
+  expect(checks).toBe(1);
+});
+
+it("checks again for another program, keeps unticked models, and leaves a later pick alone", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer({ ready: false });
+  const checked: Array<string> = [];
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, ((input: { harness: string }) =>
+    Effect.sync(() => {
+      checked.push(input.harness);
+      return { models: apiModels, keyChecked: true };
+    })) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "OpenRouter" }));
+  await userEvent.fill(keyField(), "sk-test-good");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(apiDialog().getByText("Key works. 3 models found.")).toBeVisible();
+
+  await userEvent.click(apiDialog().getByRole("radio", { name: "Codex" }));
+  await vi.waitFor(() => expect(checked).toEqual(["claudeAgent", "codex"]));
+  await expect.element(apiDialog().getByText("Key works. 3 models found.")).toBeVisible();
+
+  // A model typed by hand is in no answer; unticking it must not take its row away.
+  await userEvent.fill(
+    apiDialog().getByRole("textbox", { name: "Add a model by ID" }),
+    "typed/model",
+  );
+  await userEvent.keyboard("{Enter}");
+  const typed = apiDialog().getByRole("checkbox", { name: "typed/model" });
+  await userEvent.click(typed);
+  await expect.element(typed).not.toBeChecked();
+  await expect.element(typed).toHaveFocus();
+
+  await userEvent.click(apiDialog().getByRole("button", { name: "Add account" }));
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+  await expect.element(apiDialog()).not.toBeInTheDocument();
+  const useAccount = page.getByRole("button", { name: "Use in this chat" });
+  await expect.element(useAccount).toBeDisabled();
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("option", { name: /Claude Sonnet 4\.6/ }));
+  await vi.waitFor(() => expect(apiPicker().textContent).toContain("Sonnet 4.6"));
+  // Its models arrive only now, after the person moved on.
+  server.becomeReady();
+  await expect.element(useAccount).toBeEnabled();
+  await userEvent.click(page.getByRole("button", { name: "Dismiss added account notice" }));
+  await expect.element(useAccount).not.toBeInTheDocument();
+  await userEvent.click(apiPicker());
+  await expect
+    .element(page.getByRole("button", { name: "OpenRouter, through Codex" }))
+    .toBeVisible();
+  expect(apiPicker().textContent).toContain("Sonnet 4.6");
+});
+
+it("unticks models that a changed address does not list, when adding and when managing", async () => {
+  using _styles = await appStyles();
+  using server = fakeAccountServer();
+  using _check = answerRpc(WS_METHODS.serverCheckApiProvider, ((input: { baseUrl?: string }) => {
+    const host = new URL(input.baseUrl!).hostname[0]!;
+    return Effect.succeed({
+      models: ["one", "two"].map((name) => ({ id: `${host}/${name}`, name: `${host}/${name}` })),
+      keyChecked: false,
+    });
+  }) as never);
+  await page.viewport(1200, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${apiThread.id}`);
+  const address = apiDialog().getByRole("textbox", { name: "Address" });
+  const box = (name: string) => apiDialog().getByRole("checkbox", { name });
+  const useAddress = async (host: string) => {
+    await userEvent.fill(address, `https://${host}.example/v1`);
+    await userEvent.keyboard("{Enter}");
+    await expect.element(box(`${host}/one`)).toBeVisible();
+  };
+
+  await vi.waitFor(() => expect(apiPicker()).not.toBeNull());
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: "Add provider", exact: true }));
+  await userEvent.click(apiDialog().getByRole("button", { name: "OpenAI-compatible" }));
+  const add = apiDialog().getByRole("button", { name: "Add account" });
+  await useAddress("a");
+  await userEvent.click(box("a/one"));
+  await expect.element(add).toBeEnabled();
+  await useAddress("b");
+  await expect.element(add).toBeDisabled();
+  await expect.element(apiDialog().getByText("Choose at least one model.")).toBeVisible();
+  await userEvent.click(box("b/one"));
+  await userEvent.click(add);
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(1));
+  expect(server.mutations[0]?.instance?.config.customModels).toMatchObject([{ slug: "b/one" }]);
+
+  await expect.element(apiDialog()).not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Use in this chat" }));
+  await userEvent.click(apiPicker());
+  await userEvent.click(page.getByRole("button", { name: /Usage limits unknown/ }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Manage account" }));
+  const save = apiDialog().getByRole("button", { name: "Save", exact: true });
+  await userEvent.fill(address, "https://c.example/v1");
+  await userEvent.fill(apiDialog().getByRole("textbox", { name: "New API key" }), "sk-test-c");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(box("c/one")).toBeVisible();
+  await expect.element(box("b/one")).not.toBeChecked();
+  await expect.element(save).toBeDisabled();
+  await userEvent.click(box("c/two"));
+  await userEvent.click(save);
+  await vi.waitFor(() => expect(server.mutations).toHaveLength(2));
+  expect(server.mutations[1]?.instance?.config.customModels).toMatchObject([{ slug: "c/two" }]);
+});
+
+async function chooseResearch() {
+  await userEvent.click(page.getByRole("button", { name: "GPT-5.4", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Works as: Normal" }));
+  await userEvent.click(page.getByRole("menuitemradio", { name: /^Research/ }));
+  await expect
+    .element(page.getByRole("button", { name: "GPT-5.4, Works as: Research" }))
+    .toBeVisible();
+  await userEvent.keyboard("{Escape}");
+}
+
+it("sets a running thread's type on its server at once", async () => {
+  const thread = threadWithHistory("thread-session-type", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await page.viewport(1400, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await chooseResearch();
+  expect(dispatchedCommands()).toContainEqual(
+    expect.objectContaining({
+      type: "thread.session-type.set",
+      threadId: thread.id,
+      sessionType: "research",
+    }),
+  );
+});
+
+it("keeps a pick to its own thread, and ends it once the server names another type", async () => {
+  const first = threadWithHistory("thread-type-first", 1);
+  const second = threadWithHistory("thread-type-second", 1);
+  using _environment = installFakeEnvironment([first, second], { acceptCommands: true });
+  await page.viewport(1400, 900);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${first.id}`);
+  await chooseResearch();
+  const normal = page.getByRole("button", { name: "GPT-5.4", exact: true });
+
+  // The view stays mounted from one thread to the next.
+  await app.router.navigate({ to: `/${ENVIRONMENT_ID}/${second.id}` });
+  await expect.element(page.getByText("thread-type-second: question 0")).toBeVisible();
+  await expect.element(normal).toBeVisible();
+  await chooseResearch();
+  expect(
+    dispatchedCommands().flatMap((command) =>
+      command.type === "thread.session-type.set" ? [command.threadId] : [],
+    ),
+  ).toEqual([first.id, second.id]);
+
+  // Set back to Normal from another client.
+  pushSessionType(second.id, "research");
+  pushSessionType(second.id, "plan");
+  await expect.element(page.getByRole("button", { name: "GPT-5.4, Works as: Plan" })).toBeVisible();
+  pushSessionType(second.id, null);
+  await expect.element(normal).toBeVisible();
+});
+
+it("keeps a draft's type with the draft and launches the thread with it", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _layoutCommands = answerRpc(WS_METHODS.workspaceLayoutCommands, () =>
+    Effect.succeed({ commands: [] }),
+  );
+  const launches: OrchestrationV2ThreadLaunchInput[] = [];
+  using _launch = answerRpc(
+    ORCHESTRATION_V2_WS_METHODS.launchThread,
+    (input: OrchestrationV2ThreadLaunchInput) => {
+      launches.push(input);
+      return Effect.never;
+    },
+  );
+  const draftId = DraftId.make("draft-session-type");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-session-type-draft"),
+      envMode: "local",
+    });
+  await page.viewport(1400, 900);
+  await using _app = await openApp(`/draft/${draftId}`);
+  await chooseResearch();
+  expect(dispatchedCommands()).toEqual([]);
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await insertText("What changed?");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(launches).toHaveLength(1));
+  expect(launches[0]).toMatchObject({ sessionType: "research" });
 });

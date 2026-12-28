@@ -27,6 +27,7 @@ import {
   SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
 import { isGateApp } from "../../gate/isGateApp";
+import { UnseenComputers } from "../../gate/UnseenComputers";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
@@ -196,6 +197,8 @@ export function SettingsEnvironmentsRouteScreen() {
             />
           </View>
         ) : null}
+
+        {connectedEnvironments.length > 0 ? <UnseenComputers /> : null}
 
         {/* Keep connected relays visible and removable without cloud config or sign-in; this component gates discovery. */}
         <CloudEnvironmentRows

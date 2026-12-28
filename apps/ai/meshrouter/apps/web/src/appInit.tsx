@@ -31,6 +31,8 @@ import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
 import { isElectron, isGateApp } from "./env";
 import { startSavedSessions } from "./gate/savedSessions/store";
+import { startSessionWarning } from "./gate/sessionWarning";
+import { startLinkedMachineLookup } from "./state/threadHandoff";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
@@ -319,7 +321,11 @@ export function startAppServices(): AppRouter {
   });
   startTelemetry();
   startClientErrorReporting();
-  if (isGateApp()) startSavedSessions();
+  if (isGateApp()) {
+    startSavedSessions();
+    startLinkedMachineLookup();
+    void startSessionWarning();
+  }
   startEnvironmentThemeRepaint();
   startThemeBackground();
   startBrowserChromeThemeSync(router);

@@ -122,7 +122,7 @@ for (const operation of [
                   ? {
                       reason: "unauthenticated",
                       detail:
-                        "Bitbucket isn't connected. Add your Bitbucket token in Settings → Source control & issues.",
+                        "Bitbucket isn't connected. Add your Bitbucket token in the MeshRouter phone app under Settings → Source control & issues.",
                     }
                   : { reason: "rate-limited", retryAt: 120_000 },
             });

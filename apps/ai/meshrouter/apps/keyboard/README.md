@@ -1,0 +1,61 @@
+# MeshRouter keyboard (iPhone)
+
+A keyboard with a Dictate button and a few basic keys, no letters.
+
+| File                                         | What it does                                                      |
+| -------------------------------------------- | ----------------------------------------------------------------- |
+| `Sources/KeyboardModel.swift`                | Decides: actions and microphone events in, `KeyboardState` out    |
+| `Sources/KeyboardWords.swift`                | Messages and their buttons (English only)                         |
+| `Sources/WebRecorder.swift`                  | Records through a small web page (iOS 26 and later)               |
+| `Sources/MusicPause.swift`                   | When paused music may go on                                       |
+| `Sources/PageHealth.swift`                   | Whether that page is worth keeping                                |
+| `Sources/FieldID.swift`                      | Reads the field's identifier without crashing when iOS gives none |
+| `Sources/KeyboardView.swift`                 | The screen: sizes, words and motion as decided in `voice-look.md` |
+| `Sources/KeyButton.swift`, `LevelView.swift` | Its colours and buttons, and the level line                       |
+| `Sources/KeyboardViewController.swift`       | The wiring                                                        |
+
+`./test.sh` checks the model and the recorder's page on a Mac, with a fake microphone, and the screen's
+frames with Mac Catalyst. It needs Node and Xcode.
+The web-page method is not documented by Apple. Nothing here has run on a phone yet.
+
+To check on a phone:
+
+- AirPods: sound within 6 seconds, and a second try works after a first one that failed.
+- A field that takes focus by itself and has a bar above the keyboard: go to Apple's keyboard and back, then
+  Dictate, then go to Apple's keyboard while it listens. The orange dot must go out.
+- Music: goes on about half a second after Done or Cancel, and never by itself long after closing.
+- The level line: moves clearly at arm's length, and rests in a quiet room.
+- Key clicks, dark fields in a light app, sideways, the largest text and VoiceOver.
+- The path in the Full Access message.
+
+## Copied work
+
+For `third-party-licenses.config.json` and the licence notices. All MIT.
+
+| Project                                                                         | Copyright                    | What came from it                                                     |
+| ------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| [FreePhoneWisprFlow](https://github.com/anikethmalipeddi/FreePhoneWisprFlow)    | (c) 2026 Aniketh Malipeddi   | The web recorder and its page                                         |
+| [parakeet-keyboard](https://github.com/tgrozier25/parakeet-keyboard)            | (c) 2026 Timothy Grozier     | Recording through a web view                                          |
+| [ios-keyboard-dictation](https://github.com/stephancill/ios-keyboard-dictation) | (c) 2026 Stephan Cilliers    | Turning off an abandoned microphone                                   |
+| [OpenWhispr](https://github.com/OpenWhispr/openwhispr)                          | (c) 2024 OpenWhispr Team     | Letting paused music go on                                            |
+| [Hex](https://github.com/anomalyco/hex)                                         | (c) 2026 Christopher Langton | Waiting for the last block, Lockdown Mode, the input view that clicks |
+
+The MIT License, for each of the above:
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.

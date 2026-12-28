@@ -120,8 +120,8 @@ export function WizardSteps({
             </span>
             <span
               className={cn(
-                "min-w-0 truncate text-sm font-medium max-sm:hidden",
-                index === currentStep ? "text-foreground" : "text-muted-foreground",
+                "min-w-0 truncate text-sm font-medium",
+                index === currentStep ? "text-foreground" : "text-muted-foreground max-sm:hidden",
               )}
             >
               {step}

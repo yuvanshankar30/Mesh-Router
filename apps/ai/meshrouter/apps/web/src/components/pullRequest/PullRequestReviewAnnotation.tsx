@@ -21,6 +21,7 @@ import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 
 import { RelativeTime } from "~/components/RelativeTime";
+import { blockReloadWhile } from "~/lib/reloadSafety";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import {
@@ -59,6 +60,8 @@ const NO_EDITORS: OpenEditors = { open: false };
 // A send that finishes after such a remount clears the reply the new card shows.
 // The reply's text is in the review store, which also survives a reload.
 const openEditors = new Map<string, OpenEditors>();
+// The text of an edit is only here.
+blockReloadWhile(() => [...openEditors.values()].some(({ edit }) => edit));
 const openEditorListeners = new Set<() => void>();
 const subscribeOpenEditors = (listener: () => void) => {
   openEditorListeners.add(listener);

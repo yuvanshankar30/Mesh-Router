@@ -49,7 +49,7 @@ const CAPABILITIES: PullRequestCapabilities = {
 
 const UNAVAILABLE_REQUIREMENT = {
   missing:
-    "Bitbucket needs API credentials on the server. Add them in Settings → Source control & issues.",
+    "Bitbucket needs API credentials on the server. Add them in the MeshRouter phone app under Settings → Source control & issues.",
 };
 
 const COMMIT_READ_CAPACITY = 256;

@@ -45,7 +45,8 @@ import {
   isThreadRouteSnapshotAuthoritative,
   resolveThreadRouteRenderState,
 } from "../../threadRoutes";
-import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
+import { useOpenThreadFamily } from "~/hooks/useOpenThreadFamily";
+import { useThreadLoadFailure } from "../ThreadRouteView";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useThreadPopout } from "../../threadPopoutStore";
 import { textDirection } from "../../textDirection";

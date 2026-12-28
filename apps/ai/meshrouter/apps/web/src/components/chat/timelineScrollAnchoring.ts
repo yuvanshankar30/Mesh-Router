@@ -96,6 +96,8 @@ export interface RememberedTimelinePosition {
   readonly offsetWithinRow: number;
   readonly scrollOffset: number;
   readonly atEnd: boolean;
+  /** Where the row sits in the thread, for a history that no longer or not yet holds it. */
+  readonly ordinal?: number | undefined;
   readonly disclosures?: {
     readonly runs: RunFolds;
     readonly workGroups: ReadonlySet<string>;
@@ -107,7 +109,54 @@ export interface RememberedTimelinePosition {
   };
 }
 
-const rememberedTimelinePositions = new Map<string, RememberedTimelinePosition>();
+const SAVED_POSITIONS_KEY = "meshrouter:timeline-positions";
+// What a restart of the Mac app may take. An older save is from a restart that did not happen.
+const SAVED_POSITIONS_MS = 5 * 60_000;
+
+/** Reads once what saveTimelinePositions left for this load. */
+function takeSavedPositions(): Array<[string, RememberedTimelinePosition]> {
+  for (const name of ["sessionStorage", "localStorage"] as const) {
+    try {
+      const text = window[name].getItem(SAVED_POSITIONS_KEY);
+      if (text === null) continue;
+      window[name].removeItem(SAVED_POSITIONS_KEY);
+      const { at, positions } = JSON.parse(text, (_key, value) =>
+        Array.isArray(value?.set)
+          ? new Set(value.set)
+          : Array.isArray(value?.map)
+            ? new Map(value.map)
+            : value,
+      );
+      if (Date.now() - at < SAVED_POSITIONS_MS) return positions;
+    } catch {
+      // Without storage, threads open at their end as usual.
+    }
+  }
+  return [];
+}
+
+const rememberedTimelinePositions = new Map<string, RememberedTimelinePosition>(
+  takeSavedPositions(),
+);
+
+/** Keeps the reading positions and the opened rows over a reload the app does by itself. */
+export function saveTimelinePositions(storage: Storage): void {
+  const saved = { at: Date.now(), positions: [...rememberedTimelinePositions] };
+  try {
+    storage.setItem(
+      SAVED_POSITIONS_KEY,
+      JSON.stringify(saved, (_key, value) =>
+        value instanceof Set
+          ? { set: [...value] }
+          : value instanceof Map
+            ? { map: [...value] }
+            : value,
+      ),
+    );
+  } catch {
+    // The reload matters more than the position.
+  }
+}
 
 export function readTimelinePosition(threadKey: string) {
   return rememberedTimelinePositions.get(threadKey);

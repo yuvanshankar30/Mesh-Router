@@ -229,29 +229,29 @@ describe("OtelEnvironment", () => {
 });
 
 describe("isRelayTracingEnabled", () => {
+  // Telemetry has no host by default, and relay tracing follows it.
+  const telemetryOn = { T3CODE_TELEMETRY_HOST: "http://localhost", T3CODE_TELEMETRY_ENABLED: "1" };
+  const isRelayTracingEnabled = (env: Record<string, string>) =>
+    OtelEnvironment.isRelayTracingEnabled({ ...telemetryOn, ...env });
+
   it("turns off for DO_NOT_TRACK, even when T3 telemetry is on", () => {
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "1" }));
-    assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
-        DO_NOT_TRACK: "true",
-        T3CODE_TELEMETRY_ENABLED: "1",
-      }),
-    );
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
+    assert.isFalse(isRelayTracingEnabled({ DO_NOT_TRACK: "1" }));
+    assert.isTrue(isRelayTracingEnabled({ DO_NOT_TRACK: "0" }));
+    assert.isTrue(isRelayTracingEnabled({ DO_NOT_TRACK: "" }));
   });
 
-  it("defaults on and respects the T3CODE SDK override of the standard kill switch", () => {
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}));
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
+  it("defaults off, and with telemetry on respects the T3CODE SDK override of the standard kill switch", () => {
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
+    assert.isTrue(isRelayTracingEnabled({}));
+    assert.isFalse(isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
     assert.isTrue(
-      OtelEnvironment.isRelayTracingEnabled({
+      isRelayTracingEnabled({
         OTEL_SDK_DISABLED: "true",
         T3CODE_OTEL_SDK_DISABLED: "false",
       }),
     );
     assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
+      isRelayTracingEnabled({
         OTEL_SDK_DISABLED: "false",
         T3CODE_OTEL_SDK_DISABLED: "true",
       }),
@@ -266,7 +266,7 @@ describe("isRelayTracingEnabled", () => {
         OTEL_SDK_DISABLED: "true",
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://user.example.test/v1/traces",
       };
-      assert.isFalse(OtelEnvironment.isRelayTracingEnabled(env));
+      assert.isFalse(isRelayTracingEnabled(env));
 
       const otel = yield* load(env);
       assert.isFalse(otel.disabled);
@@ -289,14 +289,28 @@ describe("resolveTelemetryStatus", () => {
     configuredTier?: "off" | "minimal" | "full",
     deniedByPolicy?: string,
   ) => {
-    const status = OtelEnvironment.resolveTelemetryStatus({ env, configuredTier, deniedByPolicy });
+    const status = OtelEnvironment.resolveTelemetryStatus({
+      env: { T3CODE_TELEMETRY_HOST: "http://localhost", ...env },
+      configuredTier,
+      deniedByPolicy,
+    });
     return [status.effectiveTier, status.lockDetail ?? null] as const;
   };
 
-  it("uses the saved choice, with Minimal as the default", () => {
-    assert.deepStrictEqual(tierOf({}), ["minimal", null]);
+  it("uses the saved choice, with Off as the default", () => {
+    assert.deepStrictEqual(tierOf({}), ["off", null]);
     assert.deepStrictEqual(tierOf({}, "full"), ["full", null]);
     assert.deepStrictEqual(tierOf({}, "off"), ["off", null]);
+  });
+
+  it("stays off without a telemetry host, whatever was saved or set", () => {
+    const opted = { T3CODE_TELEMETRY_ENABLED: "true", T3CODE_TELEMETRY_TIER: "full" };
+    for (const env of [{}, opted, { ...opted, T3CODE_TELEMETRY_HOST: " " }]) {
+      assert.deepInclude(OtelEnvironment.resolveTelemetryStatus({ env, configuredTier: "full" }), {
+        effectiveTier: "off",
+        lockDetail: "T3CODE_TELEMETRY_HOST",
+      });
+    }
   });
 
   it("lets an opt-out win over every opt-in", () => {

@@ -1,6 +1,7 @@
 {
   "50b334d6f70f8d11": "Originalaudio",
   "e5b62c3f63ffccc9": "Wenn das Modell Audio unterstützt, wird die Aufnahme angehängt statt transkribiert.",
+  "a3326a63bca9847b": "Mikrofone und Vorlesen",
   "a412efdadf33bfca": "Dieses Modell unterstützt Audio. Du kannst Originalaudio in den Spracheinstellungen aktivieren.",
   "86e2b95d33827ca8": "Spracheinstellungen",
   "20bcb51b72f81d18": "Trotzdem laden",
@@ -56,6 +57,7 @@
   "0d58d7191072afa1": "Thread auswählen",
   "79dc52c991659484": "Wähle einen Thread aus der Seitenleiste oder starte einen neuen Thread.",
   "27a6b1d0f7d6626c": "Neuer Thread",
+  "293377eb25ebdf48": "Vorschau-Anmerkung",
   "7fff1526d95995cd": "Workflows",
   "6f8e69a7f5021c9c": "Pull Request auswählen",
   "73c0b71886204b98": "Wähle einen Pull Request aus der Seitenleiste, um ihn zu prüfen.",
@@ -475,29 +477,11 @@
   "18a4c64a0e82dd64": "Hell",
   "9a8b3449e0fcf103": "Dunkel",
   "a603eec21fd47433": "An Bildschirm anpassen",
-  "fd7eb789f771b34b": [
-    "Smartphone (",
-    [
-      "device"
-    ],
-    ")"
-  ],
-  "f6c5e2ca220012a7": [
-    "Tablet (",
-    [
-      "device"
-    ],
-    ")"
-  ],
-  "1ca703499cf01b7f": [
-    "Desktop (",
-    [
-      "device"
-    ],
-    ")"
-  ],
+  "379679b6947faaf8": "Eigene Größe …",
+  "472de502ba2901d8": "Drehen",
   "fde4e843d123ffe2": "Tab schließen",
   "8c3395dd66ff7d44": "Auf diesem Gerät öffnen",
+  "555e4395693d7abe": "Vorschau kommentieren",
   "6e5333e2ae0c75fd": "Darstellung",
   "c445252646fde1d5": [
     "Zoom (",
@@ -516,6 +500,21 @@
   "13db47aa5e216814": "Originalgröße",
   "00e45eebc0b6d35f": "Cookies löschen",
   "00f4913d10205b85": "Cache leeren",
+  "e634415f31ab0857": "Eigene Größe",
+  "b8864d53ddbc789c": "Breite und Höhe in Pixeln, zum Beispiel 1200 × 800.",
+  "866481dd69bb4666": "Anwenden",
+  "71f98099de33a3aa": "Diese Größe geht nicht",
+  "6a67dda57a7691ee": [
+    "Breite und Höhe müssen zwischen ",
+    [
+      "min"
+    ],
+    " und ",
+    [
+      "max"
+    ],
+    " Pixeln liegen, insgesamt höchstens 3840 × 2160."
+  ],
   "04a8f57c0ec439e9": "Dieser Browser-Tab konnte nicht geändert werden",
   "fd54c0a96a65b06e": "Dieser Browser-Tab konnte nicht geschlossen werden",
   "bb53479ab88146fa": "Der Viewport konnte nicht geändert werden",
@@ -614,6 +613,16 @@
   "70ea96f13745580c": "Kopieren",
   "79be67c8885af022": "Neu verbinden",
   "d3525873a1d4f72a": "Neuer Tab",
+  "f3ee9e0454701a5a": "Bild kopiert",
+  "b6c0a2776e0121b4": "Das Bild konnte nicht kopiert werden.",
+  "06694eb14252f881": "Hinzufügen",
+  "05f42b1b85290969": "Die Seite hat sich geändert, deshalb wurden ihre Markierungen gelöscht.",
+  "7083080397f5cc0e": "Die Seitengröße hat sich geändert, deshalb wurden ihre Markierungen gelöscht.",
+  "adae10c87828f143": "Die Seite wurde gescrollt, deshalb wurden ihre Markierungen gelöscht.",
+  "0eeb8d3661196ee2": "Markierungen auf einem Seitenteil von einer anderen Website wurden gelöscht, weil er gescrollt wurde.",
+  "d354d887f44fb515": "Eine Markierung wurde entfernt, weil ihr Element nicht mehr auf der Seite ist.",
+  "2ddcafa7f00d5aa5": "Die Browseransicht wurde neu gestartet, deshalb wurden ihre Markierungen gelöscht.",
+  "ca997ab50a18db37": "Dieser Teil der Seite konnte nicht gelesen werden. Versuche es noch einmal.",
   "25ac3bfd75b701a9": [
     "Neues Gerät bei ",
     [
@@ -1185,6 +1194,49 @@
   "b5c3f1ccd2e94ddb": "Du:",
   "94b8ad6efba40687": "Agent:",
   "3b5b5a99c61ce092": "Aufgeweckt",
+  "70b1946aa87eca2f": [
+    [
+      "tokens"
+    ],
+    " Token verbraucht"
+  ],
+  "3358dbc11cc53902": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " Token"
+  ],
+  "273ba831de8416da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "running"
+          ],
+          " von ",
+          [
+            "count"
+          ],
+          " Agent läuft"
+        ],
+        "other": [
+          [
+            "running"
+          ],
+          " von ",
+          [
+            "count"
+          ],
+          " Agents laufen"
+        ]
+      }
+    ]
+  ],
+  "90a9287acbfc9f3c": "Alle stoppen",
+  "7925d13dd1086b70": "Angepinnt",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "ac0e7f48d9a9bd7e": "Zurückstellen",
@@ -1323,6 +1375,9 @@
   "a8fc51f0b2663813": "Zurückgestellter Thread",
   "01d4c303ea0528cd": "Losgelöster Thread",
   "c9d86f68f5e2e61f": "Rückgängig",
+  "beb5e887d05e6b3a": "Wiederholen",
+  "ca38ab951bea76a0": "Markierungen löschen",
+  "270d4060232e5d3c": "Bild kopieren",
   "dd633616606eb095": "Labels durchsuchen",
   "fc859072a76ba3d6": "Personen suchen",
   "07c70cd83e3aa30c": "Labels konnten nicht geladen werden",
@@ -1597,6 +1652,7 @@
   "688481c7d3782a33": "Neuer Worktree",
   "83a00a8b00f571db": "Aktueller Checkout",
   "5f0a36b3db7db055": "Dateien öffnen",
+  "ceafa756ff30dda3": "Chatdetails",
   "3d7a303d3e2151e2": "Wird gestartet…",
   "c36c23be384f23a0": "Frag irgendwas",
   "4f6f8b15315d1da7": "Ein Fehler ist aufgetreten.",
@@ -3168,7 +3224,7 @@
   "03964e427345c66f": "Diese Vorschau überschreitet die Größenbegrenzung. Die angezeigten Änderungen sind unvollständig. Die Zahlen umfassen alle Änderungen.",
   "c935146ed628e321": "Diese Vorschau überschreitet das Größenlimit. Die angezeigten Änderungen sind unvollständig.",
   "2db0c95613f59c24": "App",
-  "3375e0b082bbf09f": "T3 Code bewerten",
+  "831c64ae94861c58": "MeshRouter bewerten",
   "b6d8055f0ebe5dbc": "Client-Speicher",
   "eca8f0f5e82dca02": "Diagnose",
   "52057c74d550af7f": "Open-Source-Lizenzen",
@@ -3185,6 +3241,7 @@
   "f1717c61ed32a017": "Die Seite konnte nicht geladen werden.",
   "0b069aa27d11360d": "Erneut versuchen",
   "ca49803f0ea85df9": "Verbindungsdiagnose",
+  "ddadb8f4b2d1544c": ["Wenn sich die App über ", ["product"], " mit einem Computer verbindet, sendet sie dem MeshRouter-Team, wie lange jeder Schritt gedauert hat, eine eventuelle Fehlerart, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."],
   "ae81653f020635c8": "Verbindungs-Traces senden",
   "16f7045d6e848fd9": "Abstürze beim Start",
   "02a6498aa557646c": "Keine Abstürze beim Start",
@@ -3205,8 +3262,11 @@
       "product"
     ]
   ],
-  "c6dc5a0c83a29571": "Melde dich einmal an, um dich mit allen deinen Computern zu verbinden.",
-  "e46239b18e71d3f3": "Couldn't sign you in.",
+  "e797abc2a500fe88": "Verbinde dich einmal, um alle deine Computer zu erreichen.",
+  "86a2141e81ebee34": "Diese Kopie hat keine Web-App-Adresse.",
+  "2d3478ae56a1a867": "Code scannen",
+  "3e4c1eee2a039f29": "Code einfügen",
+  "91d295142611a5c8": "Öffne auf deiner Website „Geräte“ und wähle „Gerät verbinden“.",
   "51152091b17b1cf2": "Automatisch mit allen deinen Computern verbinden.",
   "f98291ef4a631feb": [
     "Öffne am Computer „Freigabe & Zugriff“ oder führe ",
@@ -3317,6 +3377,7 @@
     ],
     " einzurichten."
   ],
+  "91bdb18beac5ede1": "Hilft dem MeshRouter-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeitmessungen, Fehlerarten, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über MeshRouter > Diagnose ändern.",
   "ec88a8212d95fe67": "Nicht mehr anzeigen",
   "c9c8ffa71bb76ec4": "Anbietereinstellungen konnten nicht gespeichert werden",
   "f340e3b7ed882d90": [
@@ -3513,7 +3574,7 @@
   ],
   "8a8ff278f0e01f14": "Cloud-Umgebungen aktualisieren",
   "30744965b7824336": "Aus",
-  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
+  "7ec0b13f9ec978d0": "Agenten senden kein Feedback.",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "0c642bfe7530bfda": "Wenn du darum bittest, siehst du einen kurzen Bericht und sendest ihn, wenn du zustimmst.",
   "de0113e4189834d6": "Agenten melden auch selbstständig Probleme mit MeshRouter, auf die sie stoßen.",
@@ -4126,9 +4187,11 @@
   "6422aaf10e826a7a": "Verhindern, dass der Computer in den Ruhezustand wechselt, während Agenten arbeiten. Das Zuklappen eines Laptops versetzt ihn trotzdem in den Ruhezustand.",
   "b35682794f0edef1": "Verbindungen",
   "e629567149ce1724": "T3-Konto",
-  "d24ed5637f46e40e": "Couldn't sign out",
-  "3c7bc43755f39b53": "Check your connection and try again.",
-  "4f1c5a928c603dae": "Sign out everywhere",
+  "d24ed5637f46e40e": "Abmelden fehlgeschlagen",
+  "3c7bc43755f39b53": "Prüfe deine Verbindung und versuche es erneut.",
+  "7d1c2dd8802d86fe": "Überall abmelden?",
+  "414f06c150c4c63e": "Das beendet die Sitzung auf jedem Gerät.",
+  "4f1c5a928c603dae": "Überall abmelden",
   "d29aa6295b2ed960": "anmelden",
   "15368ca423bc9cd5": "abmelden",
   "d84e696bb1658803": "login",
@@ -4592,6 +4655,13 @@
   "245c4473a9c5c88f": "Modelle",
   "bc80ec6e30170e5f": "Transkription auf dem Gerät",
   "5d91deb6e6c5cb88": "Bereit",
+  "14a6736a1ab8e9bc": [
+    "Die Spracheingabe nutzt ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "b4239818d2052662": "Auf diesem Gerät nicht verfügbar",
   "514df1d43762b1f4": "Wähle unter „Transkribieren auf“ eine Umgebung, um ihre Modelle und ihren Cloud-Anbieter zu verwalten.",
   "5e35e364facce359": "Mikrofone",
@@ -5056,12 +5126,12 @@
   "22aa380db6f12f31": "Sicher speichern",
   "3dc0cbed875782b8": "Wert",
   "11635de46626cc0f": "Ablehnen",
-  "40a7e6fe2f6fce24": "Feedback für das T3-Team",
   "840a2c62208b6191": "Unterhaltung mitsenden",
   "3c1b66a2c683daa3": "Senden",
   "931fd6b251190295": "Nicht senden",
   "acb2dde56f6e0bf1": "Ausblenden",
   "ed0e83be5c4c238b": "Anzeigen",
+  "335b054c9d4406dd": "Diesen Feedbackbericht senden?",
   "76039f6be23b0a56": "Zitat",
   "2b9c5e85ef930e1e": "Kommentar",
   "fc064ca26ee7531b": "Optionalen Kommentar hinzufügen…",
@@ -5106,6 +5176,10 @@
   "3625049ca3119da9": "Skills",
   "f7ac5250636f5042": "Erwähnungen",
   "1dababaacd5f2de7": "Pull Requests sind für dieses Projekt nicht verfügbar.",
+  "853123ef32171c0a": "Datei nicht gefunden. Arbeitet wie „Normal“.",
+  "974916f1c47b016b": "Aus diesem Projekt",
+  "cb7086e276a9d2f7": "Von diesem Computer",
+  "662e12cf92efe4c9": "Die Arbeitsweise dieses Threads konnte nicht geändert werden",
   "0da821c9ea7d44c7": "Keine passenden Pull Requests.",
   "134dda79db45a126": "ID kopieren",
   "3511278d5dd9baa7": "über dem Tempo",
@@ -5384,6 +5458,14 @@
     " stoppen?"
   ],
   "dbdf2bf688ab29ef": "Stoppen",
+  "29c6a4518620a3f6": "Hintergrundaufgaben",
+  "de02af2e61c93e17": "Geplante Aufgabe pausieren?",
+  "f5c63577e3b049cb": [
+    [
+      "title"
+    ],
+    " pausieren"
+  ],
   "82da957e7e4f0b27": "Workflow konnte nicht gestoppt werden",
   "00dc6c25d399e444": "Agent konnte nicht gestoppt werden",
   "c0ba1ec68e4e3faf": "Befehl",
@@ -5590,6 +5672,8 @@
   ],
   "7160327ea6c0726c": "Im Browser öffnen",
   "37cf0f199f9afac1": "Beobachtung beenden",
+  "492fdf6ddd46a1dc": "Die Antwort dieses Chats und seine Befehle werden gestoppt.",
+  "d3905cc5c1c5d8a8": "Alle laufenden Agents dieses Auftrags werden gestoppt, ebenso die Antwort dieses Chats und seine Befehle.",
   "7d81dfc4935197f7": "Auf Änderungen beobachten",
   "4b45e056cfaefaf6": "Aus dem Thread entfernen",
   "3891abbe6d922b98": "Verknüpfung mit Thread lösen",
@@ -5643,6 +5727,32 @@
       "editor"
     ],
     " öffnen"
+  ],
+  "b700919b0b439148": "Online",
+  "2972f2817ea47c52": "Verbindet…",
+  "eed8d97ed616160f": [
+    "Speicher ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "total"
+    ]
+  ],
+  "72989e5d5ab0a900": [
+    "CPU ",
+    [
+      "cpu"
+    ],
+    " % · Speicher ",
+    [
+      "used"
+    ],
+    " / ",
+    [
+      "total"
+    ]
   ],
   "3d82cd0e788330e4": [
     [
@@ -5889,8 +5999,32 @@
   "efb476970bebe324": "Unterbrochen",
   "9e54267112d61252": "Sonstige",
   "4c363d865e9f082e": "Projekt auswählen",
+  "21321d5c2a1cb491": "Es konnte nicht alles gestoppt werden",
+  "4038b3c98742416f": "Nicht alle Agents konnten gestoppt werden",
+  "5c87ab7bc5685d1a": "Alle laufenden Agents dieses Auftrags werden gestoppt. Die eigene Antwort dieses Chats läuft weiter.",
+  "8e7c311a711326cd": "Alle Agents stoppen?",
+  "9df59ba7337377cc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Agent kann von hier nicht gestoppt werden."
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Agents können von hier nicht gestoppt werden."
+        ]
+      }
+    ]
+  ],
   "5d3ec9d6b326fe06": "Einordnung konnte nicht gestartet werden",
-  "38f9abb166d8185b": [
+  "869e8f9381631efd": [
     [
       "message"
     ],
@@ -5898,7 +6032,7 @@
     [
       "command"
     ],
-    " in einem Terminal auf diesem Rechner aus."
+    " im MeshRouter-Ordner in einem Terminal auf diesem Rechner aus."
   ],
   "53aa3165c34a2082": "Befehl kopieren",
   "6e01e12de3f3f856": "Dieser Rechner kann keine Threads ohne Projekt starten.",
@@ -6492,6 +6626,17 @@
   "0951cf56cf62050c": "Branch wechseln, Branch erstellen oder in einen Worktree wechseln",
   "bdb94d9f79978c6b": "Branches und Worktrees anzeigen",
   "cd3933c4d1740135": "Worktree",
+  "2baafdd458681dbe": "Git-Aktionen",
+  "9cabf6351248fa9d": "Im Editor öffnen",
+  "5933fca88a9e6e44": "Kontext",
+  "18ef9f65bc172032": [
+    [
+      "percent"
+    ],
+    " % des Kontexts belegt"
+  ],
+  "aca65c58e0097e90": "Konnektoren",
+  "a6f46b3ff310dda8": "Ausgaben",
   "37266f9174b14d46": "Ansehen",
   "0fa16fcdb2476ac4": "Versionskontrollstatus wird aktualisiert",
   "86d82205f1fe5f7b": "Git-Status konnte nicht aktualisiert werden.",
@@ -6841,8 +6986,6 @@
     ],
     "."
   ],
-  "9596ea2497ab3328": "Füge unter Einstellungen → Versionskontrolle & Issues ein Bitbucket-Token hinzu.",
-  "671c73d3ed8f966e": "Füge unter Einstellungen → Versionskontrolle & Issues die URL deines Bitbucket-Servers und ein HTTP-Zugriffstoken hinzu.",
   "6af062189346cfa1": [
     "Installiere die Origin CLI mit ",
     [
@@ -6880,36 +7023,6 @@
       "gtLogin"
     ],
     " für jeden Forgejo- oder Gitea-Server aus."
-  ],
-  "b7670144df114730": [
-    "Installiere die GitCafe CLI mit ",
-    [
-      "install"
-    ],
-    " und führe dann ",
-    [
-      "login"
-    ],
-    " aus, speichere ein Token in den Einstellungen oder setze ",
-    [
-      "variable"
-    ],
-    " auf dem Server."
-  ],
-  "95195e5e89d4070e": [
-    "Installiere die TanStack Source CLI mit ",
-    [
-      "install"
-    ],
-    " und führe dann ",
-    [
-      "login"
-    ],
-    " aus, speichere ein Token in den Einstellungen oder setze ",
-    [
-      "variable"
-    ],
-    " auf dem Server."
   ],
   "abf30d2b57772b3b": "Niedrig",
   "bba997742bff6876": "Mittel",
@@ -7331,11 +7444,11 @@
     " deaktiviert"
   ],
   "bc2cdbf2c9c30484": [
-    "Turn it on for ",
+    "Schalte es für ",
     [
       "via"
     ],
-    " to read threads on the machines it links to."
+    " ein, um Threads auf den damit verknüpften Rechnern zu lesen."
   ],
   "8c390d604223f58f": [
     [
@@ -7348,11 +7461,11 @@
     " verknüpft"
   ],
   "b42b121d64b95141": [
-    "Link it again on ",
+    "Verknüpfe es auf ",
     [
       "via"
     ],
-    " to read its threads from here."
+    " erneut, um seine Threads von hier aus zu lesen."
   ],
   "47719334d5ef34c0": [
     "Die Verknüpfung von ",
@@ -7366,11 +7479,11 @@
     " ist abgelaufen"
   ],
   "ef0b4f1176042637": [
-    "Link it again on ",
+    "Verknüpfe es auf ",
     [
       "via"
     ],
-    " with a new pairing code."
+    " erneut mit einem neuen Kopplungscode."
   ],
   "f77fafdba4d1a4d0": [
     [
@@ -7885,6 +7998,16 @@
     ],
     "."
   ],
+  "b1110547ea1bf4f1": "Normal",
+  "ef301f2149344963": "Nichts wird hinzugefügt. Der Agent arbeitet wie immer.",
+  "95780606b3153dec": "Planen",
+  "a40029b156a8f359": "Sieht sich um und schreibt einen Plan. Noch keine Änderungen.",
+  "3ac543f5db3ae147": "Umsetzen",
+  "27fa2310b1ec81cc": "Kleine Änderungen, getestet, mit ehrlichem Bericht.",
+  "f8ae12f90371d9f4": "Recherchieren",
+  "95d6c20c763ab5b2": "Liest die Quellen, prüft wichtige Aussagen und verlinkt sie.",
+  "47ff7d51bf6ae9dd": "Orchestrieren",
+  "d39ff95d1e960104": "Teilt die Arbeit auf Helfer auf und prüft ihre Ergebnisse.",
   "6e0ac92f285866e9": [
     "Auf diesem Server nicht verfügbar: ",
     [
@@ -13042,6 +13165,13 @@
     ],
     " sind nicht verfügbar."
   ],
+  "734aa85aad0b382c": [
+    "Falscher oder abgelaufener Gate-Schlüssel für ",
+    [
+      "host"
+    ],
+    ". Stelle auf diesem Computer einen neuen aus (siehe „Secrets“ in der README des Gates)."
+  ],
   "59e699fc70b81ab9": [
     "Unter dieser Adresse läuft jetzt eine andere MeshRouter-Installation (",
     [
@@ -13269,12 +13399,12 @@
   "43f8b64a91308514": "Git-URL",
   "6e7f53f8debf9323": "URL",
   "ea08b989910e23f7": "Gib den vollständigen Namen im Format Besitzer/Repository ein.",
-  "1377adced139edb0": "Provider status unavailable. Check source control on that computer.",
+  "1377adced139edb0": "Anbieterstatus nicht verfügbar. Prüfe die Versionskontrolle an diesem Computer.",
   "c4be5878ec9bff86": [
     [
       "provider"
     ],
-    " is not authenticated. Sign in to it on that computer."
+    " ist nicht authentifiziert. Melde dich an diesem Computer an."
   ],
   "34edf13e0fbde802": "Gib einen Projektpfad ein.",
   "4959f93cc44b0b17": "Windows-Pfade werden nur in Windows-Umgebungen unterstützt.",
@@ -13313,7 +13443,7 @@
   ],
   "aefcdc73b5f1d4fe": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei MeshRouter Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
   "29e5d32216f8e90c": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
-  "b41f190eaaa394ab": "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, turn MeshRouter Connect on.",
+  "b41f190eaaa394ab": "Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Schalte an diesem Computer MeshRouter Connect ein.",
   "0185144978496216": [
     "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (",
     [
@@ -15074,6 +15204,14 @@
   "30ddc1e7b6b674a5": "Der Entwurf hat sich während der Spracheingabe geändert. Das Transkript wurde nicht eingefügt.",
   "b41988d3bac56d0c": "Es wurde keine Sprache erkannt.",
   "4250f1bc9600c13a": "Unter diesem Pfad passt keine Datei zu einer unterstützten Modellvariante, die noch nicht installiert ist.",
+  "3d7776964517e82d": "Die Spracheingabe ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "7c75f9e24a0da8e2": "Spracheingabe braucht einen Groq-Schlüssel. Wer das Gate betreibt, kann ihn hinterlegen.",
+  "93be0a0da33e1ba3": "Melde dich erneut an, um die Spracheingabe zu nutzen.",
+  "5bc63d1c776fbe1e": "Diese Aufnahme ist zu lang. Versuche eine kürzere.",
+  "a4262aebe62b1aa0": "Dieses Aufnahmeformat wird nicht unterstützt.",
+  "f2c0bad29d027c4a": "Zu viele Sprachanfragen. Warte einen Moment und versuche es erneut.",
+  "0ac4f40c23714f6e": "Die Spracheingabe ist fehlgeschlagen. Versuche es erneut.",
+  "5379aa1ee3abc3dd": "Die Spracheingabe ist gerade nicht verfügbar.",
   "7f312331e19e4fea": "Die Live-Transkription reagiert nicht mehr.",
   "2dbbedc82a1e6f3b": "Die Sprachtranskription wurde abgebrochen.",
   "3fe7f357b504912f": "Die Einwilligung zur Spracheingabe wurde widerrufen.",
@@ -19136,6 +19274,24 @@
   "28c0be74dd5fad3b": "Archivierte Threads aktualisieren",
   "ef5fd3138f95f318": "Nicht alle Archive konnten geladen werden",
   "26a8e439cedbce61": "Archiv wird geladen...",
+  "e64c93044ac166cc": "Element untersuchen",
+  "96c3e86b433a1516": "Zeichnen",
+  "9115040bb4a6f714": "Rahmen",
+  "68e178d0ad5e4929": "Pfeil",
+  "99d46413c890059f": "Textnotiz",
+  "a907c8bc300025c5": "Rot",
+  "1f72c99a5d039dd0": "Orange",
+  "dac0c1e1a54f2b30": "Grün",
+  "1c40526f303a67dd": "Weiß",
+  "752bb62e866abeed": "Schwarz",
+  "af805522b4db9f06": "Tippe auf ein Element, um es zu markieren. Zum Scrollen ziehen.",
+  "9ef51c8cedb6926b": "Tippe dorthin, wo die Notiz stehen soll.",
+  "f10ba6a6ba739cd7": "Ziehe auf der Seite, um zu zeichnen.",
+  "15fc4076febf82af": "Werkzeuge zum Kommentieren",
+  "4a16ca0da50f9081": "Selektor kopieren",
+  "631f1c6930f0b9e0": "Entfernen",
+  "fd70fd2901ce4695": "An Chat anhängen",
+  "a74945e5a649f8de": "Kommentieren beenden",
   "b95d1b796e53bf8f": "Browser schließen",
   "08155183d8929aa3": "Zurück",
   "31e04598b19a2d2d": "Adresse",
@@ -19188,7 +19344,6 @@
       "t": "s"
     }
   },
-  "bb42e5259b4a0da4": "Hilft dem T3 Code-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeiten, Fehlertypen, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über T3 Code > Diagnose ändern.",
   "303f9e0e53a6ce33": [
     "Aktionen für ",
     [
@@ -19420,12 +19575,7 @@
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
   "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
-  "857c613f1c7bb186": [
-    "Continue with ",
-    [
-      "provider"
-    ]
-  ],
+  "2a141e783d91ca0a": ["Deine Website sollte ", ["number"], " anzeigen. Wähle dort „Verbinden“."],
   "98ea6718b81be04d": [
     "Die Berechtigungen für ",
     [
@@ -19463,16 +19613,9 @@
   "7464b878a45eda77": "Aufzeichnungen über Abstürze beim Start werden nur in Store- und TestFlight-Builds gespeichert.",
   "b769ecfb64585798": "Absturzberichte",
   "dc7bb245682702c3": "Absturzberichte senden",
-  "e98d7b1583b5057c": [
-    "Wenn die App über ",
-    [
-      "product"
-    ],
-    " eine Verbindung zu einem Computer herstellt, sendet sie dem T3 Code-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
-  ],
   "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
   "4429ccae147b2b2f": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
-  "58df920ec2681250": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das T3-Code-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
+  "cc760fe38017afd7": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das MeshRouter-Team. Bei jedem Start werden außerdem Startzeiten gesendet. Berichte enthalten eine zufällige ID für diese Installation.",
   "1dd993097b000338": "Diff konnte nicht angezeigt werden",
   "9f5803fbf9c4c9f2": "Versuch, die Diff-Ansicht erneut zu laden.",
   "6303d25312581389": "Diff erneut laden",
@@ -19614,6 +19757,20 @@
   "52df2c66071357de": "Threads nach Projekt filtern",
   "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
   "f046283284b14165": "Öffnet die Umgebungseinstellungen",
+  "3018d45ab0ed387c": [
+    "Nutzung von ",
+    [
+      "name"
+    ]
+  ],
+  "4eaff0662b7bbe8e": "Öffnet die Nutzung",
+  "bb53d1b4e4d270f5": "Keine Nutzungsdaten",
+  "5e392fe6184a9cfd": [
+    [
+      "percent"
+    ],
+    " % verbraucht"
+  ],
   "c9490daa2b447b64": "Entwurf verwerfen?",
   "002002033d8524aa": [
     "„",
@@ -20640,7 +20797,7 @@
   "e53efea34895f488": "Update bereit",
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "a1407ddfdd42a648": "Inoffizieller Fork auf Basis des T3-Code-Quellcodes",
   "89607fc089432360": [
     "Cache für ",
     [
@@ -21153,6 +21310,7 @@
   "db50ab4a03aab8e2": "MeshRouter meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
+  "1e1bfb8ca680e5d4": "Ein von dir angeforderter Bericht wird dir zuerst in einer Karte angezeigt, mit einer Übersicht der letzten Runden. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "3c65f5fcf5915911": "Gemischt",
   "373a91e6afc23b7b": [
     "Einige Einstellungen werden von ",
@@ -21279,10 +21437,9 @@
   ],
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
-  "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
+  "5a014d5d76e75a76": "Fasst arbeitende und überwachende Threads in einem Abschnitt „In Arbeit“ unter den anderen zusammen. Ist dies ausgeschaltet, bleiben sie oben in der Liste.",
   "f5b1b8a844c0bd76": "Endpunkt-URL",
   "49d25a72875dfca5": "Hub-URL",
-  "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "dd96626316161779": [
     [
       "model"
@@ -21531,7 +21688,7 @@
   ],
   "cd33167e7c49cac0": "Diese Aktion braucht einen gespeicherten Thread.",
   "bd011a70a5d3a000": "Pullen fehlgeschlagen",
-  "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
+  "9a2be6faf8cd85c9": "Feedbackbericht",
   "bddfc683c21e1362": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -21943,6 +22100,7 @@
   ],
   "640735abeed14519": "Plan kopieren",
   "5775e5e751d0b204": "Gib einen Pfad relativ zum Arbeitsbereich des Threads ein. Eine bereits vorhandene Datei unter diesem Pfad wird ersetzt.",
+  "04a68555dbd544b2": "Anmeldewarnung verwerfen",
   "a4c719dc1000e7a4": [
     [
       "modelDescription"
@@ -22107,6 +22265,16 @@
   "3dc87739c7bec663": "Nachricht konnte nicht bearbeitet werden",
   "2d70e3b344c65591": "Die Unterhaltung konnte nicht angezeigt werden",
   "3931dd33281646aa": "Aufgabe wird gestartet…",
+  "80eea8bf570080ab": "Prüfen",
+  "dd2bf8db8f44ab76": "Nicht committet",
+  "5a73088ccb8d2596": [
+    "ggü. ",
+    [
+      "ref"
+    ]
+  ],
+  "a7742007d2b46424": "Pull-Request-Aktionen",
+  "6c8483b9e7c30203": "Konnte nicht als bereit zum Review markiert werden",
   "1e4799a24780496c": "Prompt-Link kopieren",
   "c8b554791f39f200": [
     [
@@ -22360,6 +22528,7 @@
   "645c4ef157beeaf7": "Modelle konnten nicht aktualisiert werden",
   "8f650c2c0ab967fd": "Reasoning wird per Prompt gesteuert",
   "0492d000917ad57f": "Dein Prompt enthält „ultrathink“ im Text. Entferne es, um diese Option zu ändern.",
+  "eebd5ae74ddfc5a7": "Arbeitsweise",
   "cd31d4062208981f": "Alle Anbieter",
   "7e1628e78b2e4870": "Optionen",
   "33b3a991b631fde5": [
@@ -22449,6 +22618,7 @@
   "d34728de093178e2": "Der Server hat nicht gemeldet, ob dieses Projekt im Repository-Stammverzeichnis liegt, daher kann dieser Worktree nicht sicher wiederverwendet werden. Aktualisiere den Server oder wähle einen anderen Branch.",
   "19884bc2089327b0": "Dieses Projekt ist ein Unterverzeichnis eines Repositorys. Wähle einen anderen Branch oder füge das Repository-Stammverzeichnis als Projekt hinzu, um diesen Worktree wiederzuverwenden.",
   "3d99040e64e890ed": "Zeigt den vollständigen Pi-Status",
+  "53da91382000a70c": "Öffnet die Agenten dieses Chats",
   "fb9c21fffbf9a7a4": [
     "Agenten öffnen, ",
     [
@@ -22483,16 +22653,6 @@
   "0670e7f30dbecd48": "Warte auf Gerätegenehmigung",
   "54749e4dbf685fcb": "Verbinde neu…",
   "20973d6691a119af": "Verbindung wird erneut versucht…",
-  "fc316c5cb7f4a88f": [
-    "Verbindung zu ",
-    [
-      "environmentLabel"
-    ],
-    " fehlgeschlagen: ",
-    [
-      "connectionError"
-    ]
-  ],
   "a30f05c0c2a88f23": [
     "Verbindung zu ",
     [
@@ -22764,6 +22924,28 @@
   ],
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
+  "4b4347a583a51a97": "Braucht dich",
+  "05ea8417f28c9689": "Ungelesen",
+  "3c63a2b469ed60dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Subagent läuft"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Subagenten laufen"
+        ]
+      }
+    ]
+  ],
   "2dc9aa6d357cd5bd": "Eingereihte Nachricht entfernen",
   "8354df41546ca2a0": [
     [
@@ -23714,34 +23896,34 @@
     " hat nicht geantwortet"
   ],
   "223de83399806c79": [
-    "On ",
+    "Führe auf ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    " `t3 connect status` aus."
   ],
   "a00e4fd5791e0731": "Verbinde dieses Gerät mit dem Internet. MeshRouter verbindet sich von selbst neu.",
   "807d8ef42718c456": "Warte einen Moment. MeshRouter versucht es von selbst erneut.",
   "83ac59976e71cdae": "Wenn es weiter wartet, lade MeshRouter auf diesem Gerät neu oder starte es neu.",
   "a013ca5f6cb25b03": "Lade MeshRouter auf diesem Gerät neu oder starte es neu.",
-  "2302450bc5dedffe": "If it still does not load, sign in to MeshRouter Connect again.",
+  "2302450bc5dedffe": "Wenn es weiterhin nicht lädt, melde dich erneut bei MeshRouter Connect an.",
   "be141a01f7af56b8": [
-    "On a device already connected to ",
+    "Genehmige auf einem bereits mit ",
     [
       "host"
     ],
-    ", approve the device showing ",
+    " verbundenen Gerät das Gerät, das ",
     [
       "code"
     ],
-    "."
+    " anzeigt."
   ],
   "2618f373e3808ac3": [
-    "On a device already connected to ",
+    "Genehmige dieses Gerät auf einem bereits mit ",
     [
       "host"
     ],
-    ", approve this device."
+    " verbundenen Gerät."
   ],
   "296de0abdaad2844": [
     "Die Sitzung dieses Geräts auf ",
@@ -23797,11 +23979,11 @@
   ],
   "20a8ff645fb9f0aa": "Prüfe, ob dieses Gerät beim selben T3-Connect-Konto angemeldet ist wie der Host.",
   "d9bcb8d10d3669c7": [
-    "On ",
+    "Schalte auf ",
     [
       "host"
     ],
-    ", turn MeshRouter Connect on."
+    " MeshRouter Connect ein."
   ],
   "c051ff93076d07f4": "Warte eine Minute. MeshRouter versucht es von selbst erneut.",
   "deb7810457c51244": "Warte ein paar Minuten. MeshRouter versucht es von selbst erneut.",
@@ -25070,6 +25252,28 @@
   "86542df2932ed704": "Ganzes Wischen löst die erste Taste aus. Bei „Zurückstellen“ wählst du eine Uhrzeit.",
   "a244ed9424fae977": "Wischaktionen zurücksetzen",
   "21b356f469c39669": "Ungelesen",
+  "b6adc67f44d22482": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " Subagent läuft. Agenten öffnen"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " Subagenten laufen. Agenten öffnen"
+        ]
+      }
+    ]
+  ],
+  "e93401d263b449b7": "Unterchats anzeigen",
+  "e3e914c4896a8570": "Unterchats ausblenden",
   "280f5129804c69ed": [
     [
       "label"
@@ -25519,6 +25723,115 @@
     ],
     " keinen Systemschlüsselbund gefunden. Deine Anmeldung kann dort unverschlüsselt in einer Datei gespeichert werden. Jeder, der deine Dateien lesen kann, könnte sie verwenden."
   ],
+  "6103dce6a1fc3eff": "Diese Anmeldung erneuert sich selbst.",
+  "5b125a5a9b590627": "Aktiviere den Nutzungszugriff, um zu prüfen, wann diese Anmeldung endet.",
+  "5da4c15a69d19874": "Es lässt sich nicht feststellen, wann diese Anmeldung endet.",
+  "285de0a242e56390": ["Diese Anmeldung endet spätestens am ", ["date"], "."],
+  "67da4f96a0c07e87": ["Diese Anmeldung endet spätestens am ", ["date"], ". Melde dich auf diesem Computer vorher erneut an."],
+  "b2e1835727863d67": ["Diese Anmeldung kann sich nicht selbst erneuern und endet spätestens am ", ["date"], ". Melde dich auf diesem Computer vorher erneut an."],
+  "42fe0d6135f399f5": ["Diese Anmeldung ist am ", ["date"], " abgelaufen. Melde dich auf diesem Computer erneut an."],
+  "bdf484791af49fef": [["provider"], "-Schlüssel, Stil, Sprache, Wortliste und Verlauf"],
+  "5dd74b3d38c3a606": "Diktat",
+  "557302853a6fc25b": ["Alle ", ["count"], " anzeigen"],
+  "d4f97032f1f664a0": "Förmlich",
+  "dd94ffa51e55c696": "Ganze Sätze. Kein Slang, keine Kurzformen, nichts hinzugefügt.",
+  "a812c1a438f3bb96": "Bereinigt",
+  "aecdc922eba03c4c": "Satzzeichen, kein „ähm“. Verbesserst du dich, gilt nur die letzte Fassung.",
+  "5ae6fc1d3929fce0": "Locker",
+  "254e6985d23b3c59": "Lockere Wortwahl, gleicher Sinn.",
+  "6d2d1f2e59c3e893": "Kurz",
+  "58a5548fd03c5232": "Weniger Wörter, gleicher Sinn.",
+  "76914df62cb02ff0": "Wortgetreu",
+  "0dddb12d465c2455": "Genau das Gesagte, ohne Bereinigung. Am schnellsten.",
+  "2cb2dfd266511e75": "Eigene Anweisungen",
+  "da6b09e68938d0e3": "Du schreibst, wie es klingen soll.",
+  "66462518e6dc9c0d": "Setze Satzzeichen, entferne Füllwörter wie „ähm“ und „äh“ und behalte nur die letzte Fassung, wenn ich mich verbessere.",
+  "9a7c682e1c41f6bd": "Funktioniert. Dein Schlüssel ist gespeichert.",
+  "383532264253e1d0": "Groq hat diesen Schlüssel abgelehnt. Er wurde nicht gespeichert.",
+  "a94f8f5e90997721": "Das ist ein Schlüssel für Grok von xAI. Diese App braucht einen Schlüssel von console.groq.com.",
+  "dad5b41cb6d6982d": "Das ist kein Groq-Schlüssel. Diese App braucht einen Schlüssel von console.groq.com.",
+  "001ae63b8ea9c0c4": "Groq ist nicht erreichbar. Der Schlüssel ist gespeichert, aber nicht geprüft.",
+  "db37fa7d6964f2e1": ["Braucht deinen ", ["provider"], "-Schlüssel."],
+  "c43547340ad1ea3c": ["Deine Aufnahme, ihre Wörter und deine Einstellungen für Stil, Sprache und Wörter gehen direkt an ", ["provider"], ". ", ["provider"], " kann einiges davon bis zu 30 Tage aufbewahren, um Fehler zu beheben oder Missbrauch zu prüfen."],
+  "6f5ed7d47ffcb18d": ["Der kostenlose Tarif von ", ["provider"], " erlaubt 10 Anfragen pro Minute und 100 pro Tag sowie 30 Minuten Ton pro Stunde und 2 Stunden pro Tag, für dein ganzes ", ["provider"], "-Konto."],
+  "30b540ae90d705c1": "Deine Watch erhält diesen Schlüssel von selbst.",
+  "7b5c13452fd14848": ["Solange es keinen Schlüssel gibt, nutzt das Mikrofon der App die eigene Spracheingabe von ", ["product"], ", ohne Stil. „Dictate“ in der Tastatur bleibt aus."],
+  "52ad2406c53b78e2": [["provider"], "-Schlüssel entfernen?"],
+  "253f274cbe018ac7": ["Das Diktat in der Tastatur stoppt, und eine aufbewahrte Aufnahme wird gelöscht. Das Mikrofon der App nutzt wieder die eigene Spracheingabe von ", ["product"], ". Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ", ["product"], " öffnest."],
+  "a1fc60c42b7d9c5b": "Verlauf ausschalten?",
+  "17d1a0a08938f90e": "Wenn du den Verlauf ausschaltest, werden auch gespeicherte Texte, die aufbewahrte Aufnahme und der letzte Text gelöscht.",
+  "9bf264f6cf4cf6fa": "Gesamten Verlauf löschen?",
+  "f01d7a7647768fd0": "Dadurch werden alle gespeicherten Texte, die aufbewahrte Aufnahme und der letzte Text gelöscht.",
+  "cdaab21b8bdf92d7": "Alle löschen",
+  "1b1670e1eecd75a9": "Deine Anweisungen ersetzen?",
+  "60ea79416e5e026b": "Dein Text wird durch die Anweisungen des Stils „Bereinigt“ ersetzt.",
+  "44b35526644a4fe0": "Ersetzen",
+  "dfae63cdbeb30420": ["Heute, ", ["time"]],
+  "737e62481be13763": "Diktat",
+  "35ec87449559ba42": "Einrichtung",
+  "d2153eefca9f01ef": [["done"], " von ", ["total"]],
+  "deb576f27d6311c4": "Musik pausiert, während du diktierst. Manche Apps starten sie nicht von selbst wieder.",
+  "bc0179e1efe87ba8": "Stil",
+  "d4757aec2e341b86": "Wortliste",
+  "aaf39180d27ad66d": "Verlauf",
+  "6dd1c09a3012b93c": "Füge ihn unten ein.",
+  "ffe1523dbf752d92": "Schlüssel",
+  "9b71ef8d48c55e91": "Mikrofon",
+  "fb1ff2b48b43f4c7": "Eine Tastatur kann nicht nach dem Mikrofon fragen, deshalb muss es die App tun.",
+  "ad85fd60d423a590": "Mikrofon erlauben",
+  "c15e549be773e282": ["Öffne die Einstellungen, dann Tastaturen. Aktiviere ", ["product"], " und „Vollen Zugriff erlauben“. Komm dann zurück, halte im Feld unten die Globustaste gedrückt, wähle ", ["product"], " und tippe auf „Dictate“."],
+  "c57cfcb73c9ebdc3": ["iOS warnt dich, dass eine Tastatur mit vollem Zugriff sehen kann, was du tippst. ", ["product"], " braucht ihn für das Internet und deinen Schlüssel."],
+  "915eadba92880875": ["Sie sendet nur deine Aufnahme, ihre Wörter und deine eigenen Einstellungen für Stil, Sprache und Wörter. Nur an ", ["provider"], " und nur für ein Diktat, das du gestartet hast."],
+  "0bdf535fce7e1284": "Sie zeichnet deine Tastenanschläge nicht auf. Den Text neben dem Cursor liest sie nur, um Leerzeichen und Großschreibung richtig zu setzen. Dieser Text verlässt nie das Telefon.",
+  "a341320728bab827": ["Abgelaufen am ", ["date"]],
+  "877d5a3be517a5eb": ["Funktioniert bis ", ["date"]],
+  "9efd81083bfd68cc": "Führe das Installationsskript erneut aus.",
+  "ee8aa2a5f468089d": "Führe vorher das Installationsskript aus.",
+  "54251d9e69ee9c62": "Tippe auf das Mikrofon und sprich, oder probiere hier die Tastatur aus.",
+  "d6f3b36afdf41827": "In einem anderen Feld wartet eine Aufnahme. Sende oder verwirf sie zuerst.",
+  "456942f9a5d34171": ["Wird mit ", ["provider"], " geprüft…"],
+  "aeb26bf6fcbadb8b": "Schlüssel ersetzen",
+  "ed78bc6ece987883": "Verstandener Text",
+  "66fb539d81f4fa86": "Stil",
+  "f59e0d9f6e3775ba": "Wird von der Tastatur, dieser App und der Watch verwendet.",
+  "229e87c9e0c77e2d": "Eigene Anweisungen",
+  "d47a880a8b17c847": "Zum Beispiel: freundlich, kurze Sätze, britische Schreibweise.",
+  "2eee5fc364cb367c": [["count"], " von ", ["max"]],
+  "8b77dbee329744d4": "Mit „Bereinigt“ beginnen",
+  "aadfddda8c4c9c50": "Eine gewählte Sprache ist schneller und genauer.",
+  "fbf9f70a4b76849a": [["provider"], "-Schlüssel"],
+  "223a5f68bb1fd95b": ["Schlüssel holen unter ", ["url"]],
+  "e1daff1d69fdcc49": ["Datenkontrollen von ", ["provider"]],
+  "2949f9da9af3f590": "Wörter",
+  "e1322a3a67d628db": "Eins pro Zeile. Nutze „gehört = richtig“ für ein Wort, das immer falsch erkannt wird.",
+  "297f415036fbc412": "Verlauf",
+  "5dc094d25bbe947f": "Ohne Verlauf wird nur der letzte Text behalten, bis zu einer Stunde lang, für „Insert last“.",
+  "26723948eb32d9f7": "Verlauf speichern",
+  "c969a7952f0f3816": "Die letzten 50 Texte, nur auf diesem iPhone. Kein Ton.",
+  "d5fc1134761d8fc4": "Noch nichts gespeichert.",
+  "7891229d077991a7": "erledigt",
+  "2f8d8cf197124df8": "nicht erledigt",
+  "a333e68f84b7bbf7": "Gespeichert",
+  "f5f637a6b94ea87b": "Gesperrt",
+  "6f35ce6463235127": "Ausprobieren",
+  "a84ff3b2bae52d41": "Alten Schlüssel behalten",
+  "ef9cf294e27cd838": "Füge deinen Groq-Schlüssel im Tab „Diktat“ hinzu.",
+  "78faf5fd7cfb19b0": "Dein Groq-Schlüssel kann gerade nicht gelesen werden. Entsperre dein iPhone und versuche es erneut.",
+  "c78fdd4b0b90d881": "Groq hat deinen Schlüssel abgelehnt. Ersetze ihn im Tab „Diktat“.",
+  "4dec1d83b4a593f3": "Kein Internet. Versuche es erneut.",
+  "fed1c9bc27a9606d": "Groq hat zu lange gebraucht. Versuche es erneut.",
+  "533fa3e6edba5f7f": "Das Limit von Groq ist erreicht. Versuche es später erneut.",
+  "30701ec5aed0b2c1": ["Das Limit von Groq ist erreicht. Versuche es in ", ["seconds"], " s erneut."],
+  "cc9e45ae61f783b7": ["Das Limit von Groq ist erreicht. Versuche es in ", ["minutes"], " Min. erneut."],
+  "226db01318e2fbb5": ["Das Limit von Groq ist erreicht. Versuche es in ", ["hours"], " Std. erneut."],
+  "637e04fc422f1319": "Nichts gehört.",
+  "ae59f3919f9aaaf6": "Diese Aufnahme ist zu lang. Das Limit sind 5 Minuten.",
+  "2a132148e4dd7990": "Das hat nicht geklappt. Versuche es erneut.",
+  "bf38354a2e22cc54": "Unbearbeiteter Text verwendet: Die Bereinigung war zu langsam.",
+  "a4526c7abac112e2": "Unbearbeiteter Text verwendet: Das Limit von Groq ist erreicht.",
+  "a659f8dc734877da": "Unbearbeiteter Text verwendet: Die Bereinigung hat nicht geklappt.",
+  "a497ed02864ad9d0": "Nichts gehört. Tippe erneut auf das Mikrofon, um trotzdem zu senden.",
+  "f1ee4978b74c5e0a": "Eine Aufnahme wartet noch. Löschen und neu beginnen?",
   "d0e96f3fe761fab8": "Eigener API-Endpunkt",
   "8666717172688da8": "Anbieterstatus wird geprüft",
   "e855a298a345f695": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",
@@ -26609,5 +26922,264 @@
     ],
     ". Vor der Zählung gelöschte Chats fehlen."
   ],
-  "0c0f12aae5678e0e": ["Enthält etwa ", ["tokens"], " Tokens, aus Claudes Statistik geschätzt. Aufzeichnungen ab ", ["date"], "."]
+  "0c0f12aae5678e0e": [
+    "Enthält etwa ",
+    [
+      "tokens"
+    ],
+    " Tokens, aus Claudes Statistik geschätzt. Aufzeichnungen ab ",
+    [
+      "date"
+    ],
+    "."
+  ],
+  "909f64ec401a8763": "Der Schlüssel konnte nicht geprüft werden.",
+  "fb22e683edac5fd4": "API-Anbieter",
+  "84ef67eaa820f40d": "API-Anbieter suchen",
+  "f8c02b666db153d2": "Ausgewählte Modelle",
+  "48fe8eac052845f9": "Standard",
+  "cbee7f0a0dfe2540": "Als Standard festlegen",
+  "41503ad7b6c546d7": "Jedes Modell in diesem Konto läuft mit der kleinsten Kontextgröße unter den Modellen, die du auswählst.",
+  "510e10e46d57c49b": "Suche, um mehr Modelle zu sehen.",
+  "595d74bfabd35125": [
+    [
+      "model"
+    ],
+    ", ausgewählt"
+  ],
+  "c7cdd89bd80fbeed": "Modell per ID hinzufügen",
+  "e67fe0f46b00a2a3": "Modell hinzufügen",
+  "a1abb75899cd58d3": [
+    "Auf ",
+    [
+      "computer"
+    ],
+    ", nicht auf diesem Gerät."
+  ],
+  "75e63742115f9013": "Starte es mit --enable-auto-tool-choice und einem Tool-Call-Parser.",
+  "38baa7269d981b0a": "Ältere Versionen verwenden Port 8080.",
+  "ba75ee97316f9789": "Optional",
+  "0a1f119da4853507": "API-Schlüssel holen",
+  "5361d09fdf72c0cd": "diesem Computer",
+  "94b617cace084a2a": "Hinzufügen zu",
+  "14fbfdfe3942490e": "Ausführen mit",
+  "596e5c600e51ba61": "Um beide zu nutzen, füge diesen Anbieter zweimal hinzu.",
+  "44f99acd6f555bca": "Claude Code kann diesen Anbieter nicht verwenden.",
+  "7f66b78bfb51c314": "Codex kann diesen Anbieter nicht verwenden.",
+  "3f43552a14e052fd": [
+    [
+      "program"
+    ],
+    ", ausgewählt"
+  ],
+  "0510709fba1b8e09": "Schlüssel prüfen",
+  "573bf3225a8fffdd": "Trotzdem hinzufügen",
+  "7e892cfbb91ab392": "API-Konto",
+  "3a7b7d7b1d64f66f": "Gespeichert",
+  "86c908a45c51d548": "Nicht festgelegt",
+  "0d64c0175983efad": "Schlüssel ändern",
+  "11e2e51e5caed35f": "Gib den Schlüssel erneut ein, um eine neue Adresse zu verwenden.",
+  "04fd0f19e12bc779": "Laufende Chats mit diesem Konto werden angehalten.",
+  "0c1047117e66fa39": "Modelle suchen",
+  "35950e21f808a253": "Beliebt",
+  "2345a9546994405c": "Offene Modelle",
+  "f39d879d3d5ea5b9": "Auf diesem Computer",
+  "783bc75769839629": "Konto hinzufügen",
+  "d18e214d703e41ab": "Gib eine Adresse ein.",
+  "295f6341cf74e8bf": "Gib eine http- oder https-Adresse ohne Benutzername, Passwort oder Query ein.",
+  "c6074119d7fcd917": "Verwende https für Adressen außerhalb deines eigenen Netzwerks.",
+  "359f9895d273e77b": "Gib einen API-Schlüssel ein.",
+  "eb93f1d5faa093d8": "Keine Modelle mit Tool-Unterstützung gefunden. Füge eines per ID hinzu.",
+  "54ac14353d3b36b2": "Wähle mindestens ein Modell.",
+  "480ab227f65e84a7": "Schlüssel wird geprüft...",
+  "970af9d228d76948": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Schlüssel funktioniert. ",
+          [
+            "count"
+          ],
+          " Modell gefunden."
+        ],
+        "other": [
+          "Schlüssel funktioniert. ",
+          [
+            "count"
+          ],
+          " Modelle gefunden."
+        ]
+      }
+    ]
+  ],
+  "23df5a58b57c7c01": [
+    [
+      "name"
+    ],
+    " hat diesen Schlüssel abgelehnt. Prüfe ihn und versuche es erneut."
+  ],
+  "a5db3784b7da81da": [
+    "Füge einen API-Schlüssel für ",
+    [
+      "name"
+    ],
+    " hinzu."
+  ],
+  "607abd6da6b66168": [
+    [
+      "name"
+    ],
+    " ist nicht erreichbar. Prüfe die Adresse und ob der Dienst läuft."
+  ],
+  "97c5920a5e0d7460": [
+    [
+      "name"
+    ],
+    " hat zu lange nicht geantwortet."
+  ],
+  "823db64facc565f4": [
+    [
+      "name"
+    ],
+    " begrenzt gerade die Anfragen. Warte kurz und versuche es erneut."
+  ],
+  "04bf965ca479ba04": [
+    [
+      "name"
+    ],
+    " hat eine Antwort gesendet, die MeshRouter nicht lesen konnte."
+  ],
+  "33d80585717ab1e2": "Dieses API-Konto existiert nicht mehr.",
+  "455bf606be195889": "Die Anbieterrichtlinie deiner Organisation deaktiviert API-Anbieter.",
+  "a7574c7f0bc44d98": "über Codex",
+  "e11518f8d26fd446": "über Claude Code",
+  "ea5d28d28b6dbe30": "Nutzungslimits unbekannt",
+  "7358fc924eb75c35": "Konto verwalten",
+  "c811b6f132f64883": [
+    "Der API-Schlüssel wird von ",
+    [
+      "computer"
+    ],
+    " gelöscht. Chats bleiben erhalten, brauchen aber ein anderes Konto zum Fortsetzen."
+  ],
+  "dc2179713a3d1c7f": [
+    "Stelle auf ",
+    [
+      "host"
+    ],
+    " ein neues Token für das Gate aus."
+  ],
+  "2fcd4295dd6aef3a": "Speichere es als Secret des Gates für diesen Computer. Versuche es dann erneut.",
+  "7b579d8278ed3943": "Füge in der MeshRouter-Handy-App unter Einstellungen → Versionskontrolle & Issues ein Bitbucket-Token hinzu.",
+  "a5773766ee668663": "Füge in der MeshRouter-Handy-App unter Einstellungen → Versionskontrolle & Issues die URL deines Bitbucket-Servers und ein HTTP-Zugriffstoken hinzu.",
+  "79b63df73f1f5149": [
+    "Installiere die GitCafe CLI mit ",
+    [
+      "install"
+    ],
+    " und führe dann ",
+    [
+      "login"
+    ],
+    " aus, speichere ein Token in der MeshRouter-Handy-App unter „Einstellungen“ oder setze ",
+    [
+      "variable"
+    ],
+    " auf dem Server."
+  ],
+  "3f3b115db40ebe1e": [
+    "Installiere die TanStack Source CLI mit ",
+    [
+      "install"
+    ],
+    " und führe dann ",
+    [
+      "login"
+    ],
+    " aus, speichere ein Token in der MeshRouter-Handy-App unter „Einstellungen“ oder setze ",
+    [
+      "variable"
+    ],
+    " auf dem Server."
+  ],
+  "40ba5418c2d24866": [
+    "Deine Computer sind aus: ",
+    [
+      "computers"
+    ],
+    ". Schalte einen ein, dann erscheint er hier von selbst."
+  ],
+  "e0d9ed481d5d1fbf": "Deine Computer werden gesucht. Wenn keiner erscheint, prüfe deine Internetverbindung.",
+  "03f60bfa49fac05f": [
+    [
+      "environment"
+    ],
+    " ist offline"
+  ],
+  "27788b7ce6c0d4c8": "Dieser Code wurde schon benutzt oder ist zu alt. Hol dir einen neuen.",
+  "abda4ddf53723f4a": "Das ist kein MeshRouter-Code.",
+  "c18d1226fe5045eb": "Keine Verbindung. Versuche es erneut.",
+  "d181a1d2375f328d": "Zu viele Versuche. Warte eine Minute.",
+  "d2f89e540d60ba77": "Aktualisiere zuerst deine Website und versuche es dann erneut.",
+  "95a16b26eabf96a1": "MeshRouter kann die Kamera nicht verwenden. Erlaube sie in den Einstellungen oder füge den Code ein.",
+  "609b49217b8da394": "Der Computer dieses Threads ist aus oder gehört nicht zu deinen. Wenn er aus ist, schalte ihn ein, dann erscheint er hier von selbst.",
+  "26e7c02c501cdbbc": "MeshRouter sendet noch keine Mitteilungen an Smartphones. Öffne die App, um neue Antworten zu sehen.",
+  "d3d0259c784b3963": "Keine passenden Anbieter.",
+  "0b49058a1150824a": [
+    [
+      "computer"
+    ],
+    ", ausgewählt"
+  ],
+  "3ab31a0f85df9efb": "Verbindung prüfen",
+  "1ce69922bcffdd2f": [
+    "Installiere ",
+    [
+      "program"
+    ],
+    " auf ",
+    [
+      "environment"
+    ],
+    " über die eigene Seite unter Einstellungen → Anbieter."
+  ],
+  "d2d721f5816c06ed": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Verbunden. ",
+          [
+            "count"
+          ],
+          " Modell gefunden."
+        ],
+        "other": [
+          "Verbunden. ",
+          [
+            "count"
+          ],
+          " Modelle gefunden."
+        ]
+      }
+    ]
+  ],
+  "cf3a70f97b7f0fea": "Verbindung wird geprüft...",
+  "0fd04488751634c7": "Verbunden. Ob der Schlüssel stimmt, zeigt sich bei deiner ersten Nachricht.",
+  "2a601991632cfb29": [
+    [
+      "name"
+    ],
+    " ist nicht erreichbar. Prüfe die Internetverbindung des Computers oder versuche es später erneut."
+  ],
+  "7efd1d0109531491": [
+    "Dieses Konto läuft über ",
+    [
+      "program"
+    ],
+    ", das nicht installiert ist."
+  ]
 }

@@ -3,7 +3,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, PlayIcon } from "lucide-react";
+import { CalendarClockIcon, PlayIcon, RotateCwIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 import { textDirection } from "~/textDirection";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
@@ -15,7 +15,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 
-import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { formatTimeLeft } from "./AgentElapsed";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { ScheduledRelativeLabel } from "../settings/ScheduledRelativeLabel";
@@ -25,11 +26,12 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { readEnvironmentScope } from "../../state/session";
-import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
+  THREAD_DETAILS_PANEL_ROW_META_CLASS,
+  THREAD_DETAILS_PANEL_ROW_TEXT_CLASS,
 } from "./threadDetailsPanelStyles";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -71,9 +73,23 @@ function taskScheduleLine(
   );
 }
 
+/** How many scheduled tasks a chat has, or that they could not be read. */
+export function useThreadScheduledTaskCount(environmentId: EnvironmentId, threadId: ThreadId) {
+  const query = useEnvironmentQuery(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+    useMessages(),
+  );
+  return {
+    count: (query.data?.tasks ?? []).filter((task) => task.threadId === threadId).length,
+    failed: query.error !== null,
+  };
+}
+
+/** The chat's scheduled tasks, as rows of the background tasks list. */
 export function ThreadAutomationsPanel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly limit?: number;
 }) {
   const canOperate = useAtomValue(
     serverEnvironment.runScheduledTaskNow.permissionAtom(props.environmentId),
@@ -144,17 +160,14 @@ export function ThreadAutomationsPanel(props: {
   };
 
   return (
-    <ThreadDetailsSection
-      headingId="thread-details-automations-heading"
-      title={gt`Automations`}
-      data-thread-automations-panel
-    >
-      <ul className="m-0 max-h-[13.5rem] list-none overflow-y-auto p-0">
-        {boundTasks.map((task) => (
+    <>
+      {boundTasks.slice(0, props.limit).map((task) => {
+        const paused = !task.enabled;
+        return (
           <li
             key={task.id}
             className={cn(
-              "group flex items-center rounded-lg py-1.5",
+              "group relative flex h-8 min-w-0 items-center rounded-lg",
               THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
             )}
           >
@@ -169,7 +182,12 @@ export function ThreadAutomationsPanel(props: {
               />
             </span>
             <SharedTooltipTrigger
-              render={<div className="min-w-0 flex-1" />}
+              render={
+                <span
+                  className={cn("min-w-0 flex-1", THREAD_DETAILS_PANEL_ROW_TEXT_CLASS)}
+                  dir={textDirection(task.title)}
+                />
+              }
               label={
                 <>
                   <p className="font-medium" dir={textDirection(task.title)}>
@@ -182,16 +200,11 @@ export function ThreadAutomationsPanel(props: {
               }
               side="left"
             >
-              <span
-                className="block truncate text-sm font-medium text-foreground/80"
-                dir={textDirection(task.title)}
-              >
-                {task.title}
-              </span>
-              <p className="truncate text-2xs text-muted-foreground">
-                {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
-              </p>
+              {task.title}
             </SharedTooltipTrigger>
+            <span className="sr-only">
+              {taskScheduleLine(task, timestampFormat, tasksQuery.data?.timeZone, m)}
+            </span>
             {/* Webhook tasks need a request from their URL. */}
             {task.schedule.type === "webhook" ? null : (
               <SharedTooltipTrigger
@@ -199,7 +212,7 @@ export function ThreadAutomationsPanel(props: {
                   <ThreadDetailsControl
                     size="icon-xs"
                     variant="ghost"
-                    part="icon"
+                    part="hoverIcon"
                     aria-label={gt`Run ${{ title: task.title }} now`}
                     disabled={
                       !canOperate || busyTaskId !== null || task.lastRunStatus === "running"
@@ -216,27 +229,57 @@ export function ThreadAutomationsPanel(props: {
                 }
               />
             )}
-            <Switch
-              checked={task.enabled}
-              disabled={!canOperate || busyTaskId !== null}
-              aria-label={
-                task.enabled
-                  ? gt`Pause ${{ title: task.title }}`
-                  : gt`Resume ${{ title: task.title }}`
+            <span className={THREAD_DETAILS_PANEL_ROW_META_CLASS}>
+              {paused ? (
+                <T context="automation state">Paused</T>
+              ) : task.blockedByPolicy === undefined && task.nextRunAt !== null ? (
+                <NextRunLabel nextRunAt={task.nextRunAt} />
+              ) : null}
+            </span>
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  size="icon-xs"
+                  variant="ghost"
+                  part="icon"
+                  aria-label={
+                    paused
+                      ? gt`Resume ${{ title: task.title }}`
+                      : gt`Pause ${{ title: task.title }}`
+                  }
+                  disabled={!canOperate || busyTaskId !== null}
+                  onClick={() => void toggleEnabled(task, paused)}
+                >
+                  {paused ? (
+                    <RotateCwIcon aria-hidden className="size-3.5" />
+                  ) : (
+                    <SquareIcon aria-hidden className="size-3 fill-current" />
+                  )}
+                </ThreadDetailsControl>
               }
-              onCheckedChange={(enabled) => void toggleEnabled(task, enabled)}
+              label={paused ? <T>Resume</T> : <T>Pause</T>}
             />
           </li>
-        ))}
-      </ul>
-      {/* Kept last: the details card treats a section whose last child is empty as empty. */}
+        );
+      })}
       {tasksQuery.error !== null ? (
-        <p className="px-2.5 py-1.5 text-2xs text-destructive">
+        <li className="px-2.5 py-1.5 text-2xs text-destructive">
           <T>
             Could not load automations: <Var>{tasksQuery.error}</Var>
           </T>
-        </p>
+        </li>
       ) : null}
-    </ThreadDetailsSection>
+    </>
+  );
+}
+
+// Follows the minute tick: the compiler would cache a render-time clock on the timestamp.
+function NextRunLabel({ nextRunAt }: { readonly nextRunAt: string }) {
+  const m = useMessages();
+  const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
+  return (
+    <T context="time until a scheduled task runs">
+      Next <Var>{formatTimeLeft(Date.parse(nextRunAt) - nowMs, m)}</Var>
+    </T>
   );
 }

@@ -12,8 +12,9 @@ struct NewChatView: View {
     @State private var picks: Picks?
     @State private var problem: String?
     @State private var speaking = false
+    @State private var sending = false
 
-    private var online: [Computer] { model.home.computers.filter(\.online) }
+    private var online: [Computer] { model.home.computers.filter(\.canStart) }
     private var projects: [Computer.Project] { online.first { $0.id == computer }?.projects ?? [] }
     private var chosen: Account? { accounts?.first { $0.id == account } }
 
@@ -23,6 +24,13 @@ struct NewChatView: View {
             // and a screen that holds a closure never does.
             if speaking {
                 PromptView { text, id in try await start(text, id) }
+                    .toolbar {
+                        // In place of the sheet's own X, which would close the choices too.
+                        ToolbarItem(placement: .cancellationAction) {
+                            // Leaving now would forget the message's id, and a repeat would start a second chat.
+                            Button("Back", systemImage: "chevron.left") { speaking = false }.disabled(sending)
+                        }
+                    }
             } else {
                 options
             }
@@ -32,6 +40,8 @@ struct NewChatView: View {
             let last = model.remembered("computer")
             computer = (online.first { $0.id == last } ?? online.first)?.id ?? ""
         }
+        // Back from the prompt. Closing the whole sheet is told by the screen that shows it.
+        .onChange(of: speaking) { if !speaking { model.promptClosed() } }
         .task(id: computer) { await load() }
     }
 
@@ -55,23 +65,36 @@ struct NewChatView: View {
                 Text(problem).font(.footnote).foregroundStyle(.red).listRowBackground(Color.clear)
             }
             Picker("Runner", selection: $computer) {
-                ForEach(online) { Text($0.name).tag($0.id) }
+                Section("Runner") {
+                    ForEach(online) { Text($0.name).tag($0.id) }
+                }
             }
             Picker("Project", selection: $project) {
-                ForEach(projects) { Text($0.title).tag($0.id) }
+                Section("Project") {
+                    ForEach(projects) { Text($0.title).tag($0.id) }
+                }
             }
             if let accounts {
                 Picker("Account", selection: chosenAccount) {
-                    ForEach(accounts) { one in
-                        VStack(alignment: .leading) {
-                            Text(one.service)
-                            Text(one.name).font(.caption2).foregroundStyle(.secondary)
+                    Section("Account") {
+                        ForEach(accounts) { one in
+                            VStack(alignment: .leading) {
+                                if let service = one.serviceName {
+                                    Text(service)
+                                    Text(one.name).font(.caption2).foregroundStyle(.secondary)
+                                } else {
+                                    Text(one.name)
+                                }
+                            }
+                            // Wrapped, an address gets hyphens it does not have.
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .tag(one.id)
                         }
-                        .tag(one.id)
                     }
                 }
             } else if problem == nil {
-                ProgressView()
+                ProgressView().accessibilityLabel("Loading accounts")
             }
             if let chosen, let picks {
                 ModelFields(account: chosen, picks: Binding { picks } set: { self.picks = $0 })
@@ -92,7 +115,7 @@ struct NewChatView: View {
             let found = try await model.accounts(on: computer)
             let before = model.remembered("account.\(computer)")
             accounts = found
-            choose((found.first { $0.id == before } ?? found.first { $0.kind == "claudeAgent" } ?? found.first)?.id ?? "")
+            choose(found.toStartWith(remembered: before)?.id ?? "")
             if found.isEmpty { problem = "No account is signed in on this computer." }
         } catch {
             if let message = model.explain(error) { problem = message }
@@ -109,6 +132,8 @@ struct NewChatView: View {
 
     private func start(_ text: String, _ id: UUID) async throws {
         guard let picks else { return }
+        sending = true
+        defer { sending = false }
         let thread = try await Gate.shared.start(text, id: id, project: project, picks: picks, on: computer)
         started(ChatLink(computer: computer, id: thread, title: text))
         await model.refresh()

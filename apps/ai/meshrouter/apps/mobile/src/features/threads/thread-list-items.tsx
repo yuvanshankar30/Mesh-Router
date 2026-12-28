@@ -88,7 +88,7 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, ControlText } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
@@ -169,7 +169,14 @@ import {
   threadListShowMoreAccessibilityLabel,
 } from "./threadList";
 import { QueuedMessageIcon } from "./queued-message-icon";
-import { threadListDot, PINNED_SECTION_FOLD_KEY } from "./threadListNesting";
+import {
+  threadListDot,
+  threadListDotLabel,
+  threadListRowAccessibilityValue,
+  PINNED_SECTION_FOLD_KEY,
+} from "./threadListNesting";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
+import { lineLimit } from "../../lib/lineLimit";
 import { ThreadListStatusDot } from "./ThreadListStatusDot";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
@@ -177,7 +184,7 @@ import {
   showThreadHostPressureNote,
   useThreadHostPressureNote,
 } from "./ThreadHostPressureIcon";
-import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
+import { useScaledTextRole, useTextScale } from "../settings/appearance/useScaledTextRole";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import {
@@ -348,7 +355,7 @@ export function ThreadRowStatus(props: {
   if (value.kind === "woke") {
     return (
       <Pressable
-        className="-m-2.5 flex-row items-center gap-1 p-2.5"
+        className="-m-3.5 flex-row items-center gap-1 p-3.5"
         accessibilityRole="button"
         accessibilityLabel={gt`Dismiss Woke notification`}
         onPress={value.onDismiss}
@@ -554,6 +561,7 @@ function ThreadListShelfHeader(
   props: ThreadListShelfHeaderProps & { readonly kind: keyof typeof SHELF_COPY },
 ) {
   const m = useMessages();
+  const { fontScale } = useWindowDimensions();
   const copy = SHELF_COPY[props.kind];
   const sidebarPane = props.pane === "sidebar";
   const textToneClassName = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
@@ -568,12 +576,14 @@ function ThreadListShelfHeader(
       }}
       className={cn("min-h-8 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
       disabled={props.disabled}
+      // The row is 32pt tall; this makes the touch area 44pt.
+      hitSlop={{ top: 6, bottom: 6 }}
       onPress={props.onToggle}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       <Text
         className={cn("min-w-0 flex-1 text-xs font-t3-medium", textToneClassName)}
-        numberOfLines={1}
+        numberOfLines={lineLimit(1, fontScale)}
       >
         {m(copy.label)}
       </Text>
@@ -626,6 +636,7 @@ function ThreadListSectionToggle(props: {
   readonly trailing?: ReactNode;
   readonly onPress: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
@@ -633,6 +644,8 @@ function ThreadListSectionToggle(props: {
       accessibilityState={{ disabled: props.disabled, expanded: !props.collapsed }}
       className="min-h-10 flex-1 flex-row items-center gap-1"
       disabled={props.disabled}
+      // The row is 40pt tall; this makes the touch area 44pt.
+      hitSlop={{ top: 2, bottom: 2 }}
       onPress={props.onPress}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -641,7 +654,7 @@ function ThreadListSectionToggle(props: {
           "shrink text-sm font-t3-medium",
           props.sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted",
         )}
-        numberOfLines={1}
+        numberOfLines={lineLimit(1, fontScale)}
       >
         {props.title}
       </Text>
@@ -718,6 +731,7 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
           accessibilityLabel={gt`New thread in ${{ project: scope.title }}`}
           accessibilityRole="button"
           className="h-10 w-10 items-center justify-center"
+          hitSlop={2}
           onPress={() => onNewThreadInProject(targetProject)}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
@@ -985,6 +999,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   };
   const accessibilityLabel = [
     heading.group.name,
+    ...(heading.dot ? [threadListDotLabel(heading.dot, m)] : []),
     gt`${plural(
       { count: heading.count },
       {
@@ -2547,6 +2562,19 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   };
   const nestedLabel = nestedCollapsed ? gt`Show sub-chats` : gt`Hide sub-chats`;
   const hasNested = nestedCollapsed !== undefined;
+  const rowState = selectionMode
+    ? { checked: multiSelected }
+    : { selected, ...(hasNested ? { expanded: !nestedCollapsed } : {}) };
+  const valueText = threadListRowAccessibilityValue(
+    {
+      // A card's label already says its status.
+      dot: variant === "card" ? null : dot,
+      subagents: runningAgents,
+      tokens,
+    },
+    m,
+  );
+  const rowValue = valueText === undefined ? undefined : { text: valueText };
   const indent = (props.depth ?? 0) * 20;
   const metaClassName = cn(
     "text-xs tabular-nums",
@@ -2732,8 +2760,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const rowAccessibility = (swipe?: ThreadSwipeAccessibility) => ({
     accessibilityActions: [
       ...(variant === "card" || props.outline ? rowAccessibilityActions : slimAccessibilityActions),
+      // The slim list holds this one already; a card or grouped row needs it too.
+      ...((variant === "card" || props.outline) && rowItemContent.subagentAction
+        ? [{ name: "openSubagents", label: rowItemContent.subagentAction.label }]
+        : []),
       ...(swipe?.accessibilityActions ?? []),
     ],
+    accessibilityState: rowState,
+    accessibilityValue: rowValue,
     onAccessibilityAction: (event: AccessibilityActionEvent) => {
       if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
       if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
@@ -2763,7 +2797,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
         accessibilityLabel={rowAccessibilityLabel}
         accessibilityRole={selectionMode ? "checkbox" : "button"}
-        accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
+        accessibilityState={rowState}
+        accessibilityValue={rowValue}
         {...accessibility}
         {...rowPress(close)}
         style={cardStyle}
@@ -2801,7 +2836,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
         accessibilityLabel={rowAccessibilityLabel}
         accessibilityRole={selectionMode ? "checkbox" : "button"}
-        accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
+        accessibilityState={rowState}
+        accessibilityValue={rowValue}
         {...accessibility}
         className={rowBackgroundClassName}
         {...rowPress(close)}
@@ -2865,13 +2901,14 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                   inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
                   isRegeneratingTitle && "opacity-55",
                 )}
-                numberOfLines={1}
+                numberOfLines={lineLimit(1, metrics.fontScale)}
               >
                 {thread.title}
               </Text>
               {hasNested ? (
                 <Pressable
-                  className="-m-2.5 p-2.5"
+                  // A 44pt box that takes the arrow's 11pt of layout.
+                  className="-m-[16.5px] size-[44px] items-center justify-center"
                   accessibilityRole="button"
                   accessibilityLabel={nestedLabel}
                   accessibilityState={{ expanded: !nestedCollapsed }}
@@ -2902,7 +2939,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                     : rowAppearance.tertiaryForegroundClassName,
                 )}
                 ellipsizeMode="middle"
-                numberOfLines={1}
+                numberOfLines={lineLimit(1, metrics.fontScale)}
               >
                 {providerNameLabel}
               </Text>
@@ -2997,7 +3034,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               </Text>
             </View>
           ) : (
-            <Text
+            <ControlText
               className={cn(
                 "font-mono text-sm tabular-nums",
                 selected
@@ -3006,7 +3043,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               )}
             >
               {timeLabel}
-            </Text>
+            </ControlText>
           )}
         </View>
       </RowPressable>
@@ -3077,7 +3114,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 export type ThreadRowMetrics = ReturnType<typeof useThreadRowMetrics>;
 
 export function useThreadRowMetrics() {
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useTextScale();
   const titleTypography = useScaledTextRole("body");
   const metadataTypography = useScaledTextRole("label");
   // Android's nonlinear system text scaling can differ from the fontScale estimate.
@@ -3087,6 +3124,7 @@ export function useThreadRowMetrics() {
   const titleLineHeight =
     Platform.OS === "android" ? androidTitleLineHeight : titleTypography.lineHeight * fontScale;
   return {
+    fontScale,
     titleLineHeight,
     metadataLineHeight: metadataTypography.lineHeight * fontScale,
     projectIconSize: titleTypography.fontSize * 1.25 * fontScale,
@@ -3190,7 +3228,7 @@ export function threadRowItemNode(
       return (
         <Text
           className={content.titleClassName}
-          numberOfLines={token.form === "truncate" ? 1 : 2}
+          numberOfLines={lineLimit(token.form === "truncate" ? 1 : 2, metrics.fontScale)}
           onTextLayout={metrics.onTitleTextLayout}
         >
           {content.title}
@@ -3210,7 +3248,7 @@ export function threadRowItemNode(
       ) : null;
     case "projectName":
       return content.projectDisplayName ? (
-        <Text className={cn("text-xs", tone.text)} numberOfLines={1}>
+        <Text className={cn("text-xs", tone.text)} numberOfLines={lineLimit(1, metrics.fontScale)}>
           {content.projectDisplayName}
         </Text>
       ) : null;
@@ -3226,7 +3264,10 @@ export function threadRowItemNode(
           ) : null}
           {/* Icon only needs an icon: a machine of unknown kind shows its name instead. */}
           {token.form === "compact" && content.environmentMachine ? null : (
-            <Text className={cn("shrink text-xs", tone.text)} numberOfLines={1}>
+            <Text
+              className={cn("shrink text-xs", tone.text)}
+              numberOfLines={lineLimit(1, metrics.fontScale)}
+            >
               {content.environmentLabel}
             </Text>
           )}
@@ -3249,7 +3290,7 @@ export function threadRowItemNode(
             <Text
               className={cn("shrink text-xs", tone.text)}
               ellipsizeMode="middle"
-              numberOfLines={1}
+              numberOfLines={lineLimit(1, metrics.fontScale)}
             >
               {branchLabel}
             </Text>
@@ -3340,12 +3381,19 @@ export function threadRowItemNode(
             // Clipped, not covered: the next logo starts 6px in, and a clip holds on any row
             // background, including the hover one.
             <View key={provider.instanceId} className="mr-px w-[5px] overflow-hidden opacity-30">
-              <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={12} />
+              <ProviderIcon
+                provider={provider.driver}
+                iconUrl={provider.iconUrl}
+                apiProviderId={provider.apiProvider?.id}
+                displayName={provider.displayName}
+                size={12}
+              />
             </View>
           ))}
           <ProviderInstanceIcon
             iconUrl={agents.iconUrl}
             provider={agents.instance.driverKind}
+            apiProviderId={agents.instance.apiProviderId}
             size={14}
             displayName={agents.instance.displayName}
             accentColor={agents.instance.accentColor}
@@ -3356,7 +3404,7 @@ export function threadRowItemNode(
             <Text
               className={cn("ml-1.5 text-xs", tone.text)}
               ellipsizeMode="middle"
-              numberOfLines={1}
+              numberOfLines={lineLimit(1, metrics.fontScale)}
               style={{ maxWidth: 140 }}
             >
               {agents.nameLabel}
@@ -3374,7 +3422,7 @@ export function threadRowItemNode(
       );
       return content.subagentAction ? (
         <Pressable
-          className="-m-2.5 flex-row items-center gap-1 p-2.5"
+          className="-m-3.5 flex-row items-center gap-1 p-3.5"
           accessibilityRole="button"
           accessibilityLabel={content.subagentAction.label}
           onPress={content.subagentAction.onPress}
@@ -3389,7 +3437,9 @@ export function threadRowItemNode(
     }
     case "time":
       return content.timeLabel ? (
-        <Text className={cn("text-xs tabular-nums", tone.time)}>{content.timeLabel}</Text>
+        <ControlText className={cn("text-xs tabular-nums", tone.time)}>
+          {content.timeLabel}
+        </ControlText>
       ) : null;
     case "spacer":
       return <View className="flex-1" />;
@@ -3508,6 +3558,7 @@ export function ThreadRowLines(props: {
             <View
               className={cn(
                 "flex-row gap-2",
+                metrics.fontScale >= LARGE_TEXT_SCALE && "flex-wrap",
                 visibleIndex > 0 && "mt-1",
                 isTitleLine ? "items-start" : "items-center",
               )}
@@ -3519,7 +3570,10 @@ export function ThreadRowLines(props: {
             >
               {line === errorLine && props.error ? (
                 <>
-                  <Text className={cn("flex-1 text-xs", props.error.className)} numberOfLines={1}>
+                  <Text
+                    className={cn("flex-1 text-xs", props.error.className)}
+                    numberOfLines={lineLimit(1, metrics.fontScale)}
+                  >
                     {props.error.text}
                   </Text>
                   {renderItems(
@@ -3532,7 +3586,10 @@ export function ThreadRowLines(props: {
               )}
               {line === "top" && showsTopTrailing ? (
                 <View
-                  className="ml-auto flex-row items-center gap-1.5"
+                  className={cn(
+                    "ml-auto flex-row items-center gap-1.5",
+                    metrics.fontScale >= LARGE_TEXT_SCALE && "w-full justify-end",
+                  )}
                   style={{
                     minHeight: isTitleLine ? metrics.titleLineHeight : metrics.metadataLineHeight,
                   }}

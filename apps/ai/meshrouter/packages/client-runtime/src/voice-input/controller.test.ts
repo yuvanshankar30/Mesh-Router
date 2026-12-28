@@ -150,6 +150,29 @@ describe("environment voice input", () => {
     await next.controller.stop();
   });
 
+  it("writes what was said when the app moves to the background while recording", async () => {
+    const harness = createHarness();
+    await harness.controller.start();
+    await harness.controller.appMovedToBackground();
+    expect(harness.commits[0]?.text).toContain("new text");
+    expect(harness.controller.currentState.phase).toBe("idle");
+  });
+
+  it("writes the words without waiting for the microphone to let go", async () => {
+    const releasing = deferred<void>();
+    const committed = deferred<void>();
+    const harness = createHarness({
+      releaseRecording: () => releasing.promise,
+      onDraftCommitted: () => committed.resolve(),
+    });
+    await harness.controller.start();
+    const stopped = harness.controller.stop();
+    await committed.promise;
+    releasing.resolve();
+    await stopped;
+    expect(harness.commits).toHaveLength(1);
+  });
+
   it.each([
     ["batch audio", {}],
     ["audio a live start left to the file", { start: async () => null }],
@@ -177,6 +200,71 @@ describe("environment voice input", () => {
     ]);
     expect(harness.recorder.record).toHaveBeenCalledOnce();
     expect(harness.commits[0]?.text).toBe("updated recovered text");
+    expect(harness.deleted).toEqual(["file:///voice.m4a"]);
+  });
+
+  it("checks voice typing is set up before asking for the microphone", async () => {
+    const requestPermission = vi.fn(async () => ({ granted: true, canAskAgain: true }));
+    const prepare = vi.fn(async () => preparedTranscription());
+    const check = vi.fn(async () => {
+      throw new VoiceTranscriptionError({
+        code: "not-set-up",
+        message: "Voice typing needs a Groq key. Whoever runs the gate can add one.",
+      });
+    });
+    const harness = createHarness({
+      requestPermission,
+      getTranscriber: () => ({ check, prepare }),
+    });
+    await harness.controller.start();
+    expect(check).toHaveBeenCalledOnce();
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(harness.recorder.prepareToRecordAsync).not.toHaveBeenCalled();
+    expect(harness.recorder.record).not.toHaveBeenCalled();
+    expect(harness.controller.currentState).toMatchObject({
+      phase: "error",
+      error: "Voice typing needs a Groq key. Whoever runs the gate can add one.",
+      errorCode: "not-set-up",
+      errorAction: null,
+    });
+  });
+
+  it("offers a retry when the voice typing check fails unexpectedly", async () => {
+    const harness = createHarness({
+      getTranscriber: () => ({
+        check: async () => {
+          throw new Error("offline");
+        },
+        prepare: async () => preparedTranscription(),
+      }),
+    });
+    await harness.controller.start();
+    expect(harness.controller.currentState).toMatchObject({
+      phase: "error",
+      error: "Could not prepare voice transcription.",
+      errorCode: "start-failed",
+      errorAction: "retry",
+    });
+    expect(harness.recorder.record).not.toHaveBeenCalled();
+  });
+
+  it("offers no retry when voice typing isn’t set up", async () => {
+    const harness = createHarness({
+      retryFailedRecording: true,
+      getTranscriber: () => ({
+        prepare: async () =>
+          preparedTranscription(async () => {
+            throw new VoiceTranscriptionError({ code: "not-set-up", message: "Not set up." });
+          }),
+      }),
+    });
+    await harness.controller.start();
+    await harness.controller.stop();
+    expect(harness.controller.currentState).toMatchObject({
+      errorAction: null,
+      errorCode: "not-set-up",
+    });
     expect(harness.deleted).toEqual(["file:///voice.m4a"]);
   });
 

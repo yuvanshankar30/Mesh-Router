@@ -1,12 +1,14 @@
+import { apiHarnessLabel } from "@t3tools/client-runtime/api-accounts";
 import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
 import { tightestUsageWindow } from "@t3tools/client-runtime/model-picker-accounts";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
 import type { ProviderInstanceEntry } from "../../providerInstances";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import {
   MenuItem,
@@ -31,6 +33,8 @@ export interface ModelPickerAccounts {
   accountReason: (entry: ProviderInstanceEntry) => string | null;
   onSelect: (entry: ProviderInstanceEntry) => void;
   onAdd?: (() => void) | undefined;
+  /** Opens the manage dialog of an API account. */
+  onManage?: ((entry: ProviderInstanceEntry) => void) | undefined;
 }
 
 export function ModelPickerAccountMenu(
@@ -46,6 +50,10 @@ export function ModelPickerAccountMenu(
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const now = Date.parse(`${useNowMinute()}:00Z`);
   const usage = (entry: ProviderInstanceEntry) => {
+    // A key has no plan limits to read, so there is never a percentage.
+    if (entry.apiProviderId !== undefined) {
+      return { summary: null, detail: gt`Usage limits unknown` };
+    }
     const limit = tightestUsageWindow(entry.snapshot, props.model, now);
     if (!limit) return { summary: null, detail: gt`No limit data` };
     const percent = usageLimitDisplayPercent(remainingPercent(limit), showUsed);
@@ -57,6 +65,7 @@ export function ModelPickerAccountMenu(
   const label = gt({ context: "which login of a provider to use" })`Account`;
   const name = props.selected.displayName;
   const current = usage(props.selected);
+  const manage = props.selected.apiProviderId === undefined ? undefined : props.onManage;
   return (
     <PickerOptionMenu
       trigger={
@@ -106,6 +115,14 @@ export function ModelPickerAccountMenu(
               closeOnClick
             >
               <span className="flex items-center gap-3">
+                {entry.apiProviderId === undefined ? null : (
+                  <ProviderInstanceIcon
+                    driverKind={entry.driverKind}
+                    displayName={entry.displayName}
+                    apiProviderId={entry.apiProviderId}
+                    iconClassName="size-4"
+                  />
+                )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span dir="auto" className={reason ? "line-clamp-3" : "truncate"}>
                     {reason ?? entry.displayName}
@@ -115,7 +132,9 @@ export function ModelPickerAccountMenu(
                       dir="auto"
                       className="text-xs whitespace-normal break-words text-muted-foreground"
                     >
-                      {detail}
+                      {entry.apiProviderId === undefined
+                        ? detail
+                        : `${apiHarnessLabel(entry.driverKind, m)} · ${detail}`}
                     </span>
                   )}
                 </span>
@@ -130,14 +149,18 @@ export function ModelPickerAccountMenu(
           );
         })}
       </MenuRadioGroup>
+      {props.onAdd || manage ? <MenuSeparator /> : null}
+      {manage ? (
+        <MenuItem onClick={() => manage(props.selected)}>
+          <Settings2Icon aria-hidden />
+          <T>Manage account</T>
+        </MenuItem>
+      ) : null}
       {props.onAdd ? (
-        <>
-          <MenuSeparator />
-          <MenuItem onClick={props.onAdd}>
-            <PlusIcon aria-hidden />
-            <T>Add account</T>
-          </MenuItem>
-        </>
+        <MenuItem onClick={props.onAdd}>
+          <PlusIcon aria-hidden />
+          <T>Add account</T>
+        </MenuItem>
       ) : null}
     </PickerOptionMenu>
   );

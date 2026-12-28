@@ -20,6 +20,7 @@ import type { TaskFolderError } from "@t3tools/contracts/workspaceFolders";
 import type * as Tool from "effect/ai/Tool";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import { sessionTypeProblem } from "../../../sessionTypes.ts";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -667,6 +668,15 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      if (input.sessionType !== undefined && !replaying) {
+        const problem = yield* sessionTypeProblem(
+          input.sessionType,
+          project?.workspaceRoot ?? null,
+        );
+        if (problem !== undefined) {
+          return yield* new OrchestratorMcpFailure({ code: "invalid_request", message: problem });
+        }
+      }
       const launchedFrom = McpInvocationContext.callerThread(scope);
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
@@ -679,6 +689,7 @@ const launchesThread = McpToolAccess.startsThreads(
         modelSelection,
         runtimeMode: startedRuntimeMode,
         interactionMode,
+        ...(input.sessionType === undefined ? {} : { sessionType: input.sessionType }),
         // A worker gets its caller's tools as they are now; later changes stay with the caller.
         ...(caller?.toolOverrides === undefined ? {} : { toolOverrides: caller.toolOverrides }),
         workspaceStrategy: strategy ?? { type: "root" },

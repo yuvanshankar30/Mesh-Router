@@ -28,11 +28,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { useAtomValue } from "@effect/atom-react";
-import {
-  useComposerDraftStore,
-  type ComposerThreadTarget,
-  type DraftId,
-} from "../composerDraftStore";
+import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
 import {
   handleHighlightedPinKeyDown,
   isPinnedSectionBoundary,
@@ -69,6 +65,7 @@ import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
+import { ThreadPanelMachineStatus } from "./chat/ThreadPanelEnvironmentRows";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -165,7 +162,6 @@ interface BranchToolbarProps {
   machineLocked?: boolean;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
-  composerTarget?: ComposerThreadTarget | undefined;
   /** Shown at the end of the composer strip, such as the new thread's permissions. */
   trailing?: ReactNode;
   availableEnvironments?: readonly EnvironmentOption[];
@@ -325,10 +321,21 @@ const RunContextSelector = memo(function RunContextSelector({
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
     </SharedTooltipTrigger>
   );
+  // Without workspace modes the machine row is all that shows, so it names the folder too.
+  const environmentTooltipLabel = badgeWorkspaceMode ? (
+    `${machineLabel} · ${workspaceLabel}`
+  ) : mode === "machine" && !offersWorkspaceModes && workspacePath ? (
+    <>
+      {`${machineLabel} · `}
+      <bdi dir="ltr">{workspacePath}</bdi>
+    </>
+  ) : (
+    machineLabel
+  );
   const environmentIcon = (
     <SharedTooltipTrigger
       render={<span className="relative inline-flex shrink-0" />}
-      label={badgeWorkspaceMode ? `${machineLabel} · ${workspaceLabel}` : machineLabel}
+      label={environmentTooltipLabel}
     >
       {autoEnvironmentLabel ? (
         <ScaleIcon
@@ -366,7 +373,9 @@ const RunContextSelector = memo(function RunContextSelector({
           workspaceLabel
         )}
       </ComposerContextLabel>
-      {mode === "machine" && !offersWorkspaceModes ? workspaceIcon : null}
+      {isPanel && mode === "machine" && !autoEnvironmentLabel ? (
+        <ThreadPanelMachineStatus environmentId={environmentId} />
+      ) : null}
     </>
   );
 
@@ -374,9 +383,10 @@ const RunContextSelector = memo(function RunContextSelector({
     return (
       <span
         className={cn(
-          "inline-flex h-7 min-w-0 max-w-[48%] flex-initial items-center justify-start gap-1 rounded-md border border-transparent px-1.75 font-normal text-foreground/70 text-sm sm:h-6 sm:text-xs dark:text-muted-foreground",
-          isPanel && "max-w-full",
-          isPanel && THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
+          "inline-flex min-w-0 items-center",
+          isPanel
+            ? THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS
+            : "h-7 max-w-[48%] flex-initial justify-start gap-1 rounded-md border border-transparent px-1.75 font-normal text-foreground/70 text-sm sm:h-6 sm:text-xs dark:text-muted-foreground",
         )}
         onContextMenu={handleContextMenu}
         aria-label={panelLabel}
@@ -762,7 +772,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   machineLocked = envLocked,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
-  composerTarget,
   availableEnvironments,
   onEnvironmentChange,
   trailing,
@@ -909,7 +918,6 @@ export const BranchToolbar = memo(function BranchToolbar({
             onStartFromOriginChange={onStartFromOriginChange}
             {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
             {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
-            composerTarget={composerTarget}
           />
         ) : null}
       </div>

@@ -35,15 +35,19 @@ it.effect("a policy with telemetry off stops relay tracing to T3 Connect", () =>
 );
 
 it("reports the server's relay tracing policy to clients", () => {
-  assert.isTrue(allowedFor({}, undefined));
-  assert.isFalse(allowedFor({ T3CODE_TELEMETRY_ENABLED: "false" }, undefined));
-  assert.isFalse(allowedFor({ CI: "true" }, undefined));
-  assert.isTrue(allowedFor({ CI: "true", T3CODE_TELEMETRY_ENABLED: "true" }, undefined));
-  assert.isFalse(allowedFor({}, undefined, "off"));
-  assert.isFalse(allowedFor({ T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" }, undefined, "full"));
+  const host = { T3CODE_TELEMETRY_HOST: "http://localhost" };
+  assert.isFalse(allowedFor({}, undefined, "full"));
+  assert.isTrue(allowedFor(host, undefined, "minimal"));
+  assert.isFalse(allowedFor({ ...host, T3CODE_TELEMETRY_ENABLED: "false" }, undefined, "full"));
+  assert.isFalse(allowedFor({ ...host, CI: "true" }, undefined, "full"));
+  assert.isTrue(allowedFor({ ...host, CI: "true", T3CODE_TELEMETRY_ENABLED: "true" }, undefined));
+  assert.isFalse(allowedFor(host, undefined, "off"));
+  assert.isFalse(
+    allowedFor({ ...host, T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" }, undefined, "full"),
+  );
   assert.isFalse(
     allowedFor(
-      { T3CODE_TELEMETRY_ENABLED: "true" },
+      { ...host, T3CODE_TELEMETRY_ENABLED: "true" },
       { organization: "Example Corp", lockedSettings: [], limits: { telemetry: false } },
     ),
   );

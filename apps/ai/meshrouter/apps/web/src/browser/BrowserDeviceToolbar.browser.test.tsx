@@ -70,6 +70,20 @@ it("keeps another client's resize when an untouched field loses focus", async ()
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it("names a fixed desktop size in the toolbar", async () => {
+  await using screen = await render(<Viewport width={1200} height={800} />);
+  await expect
+    .element(screen.getByRole("combobox", { name: "Browser device preset" }))
+    .toHaveTextContent("1200 × 800");
+});
+
+it("does not name a rotated desktop size by its unrotated row", async () => {
+  await using screen = await render(<Viewport width={800} height={1200} />);
+  await expect
+    .element(screen.getByRole("combobox", { name: "Browser device preset" }))
+    .toHaveTextContent("Responsive");
+});
+
 it("applies a typed size when Enter is pressed", async () => {
   await using screen = await render(<Viewport width={1280} height={720} />);
   const input = screen.getByRole("spinbutton", { name: "Viewport width" });

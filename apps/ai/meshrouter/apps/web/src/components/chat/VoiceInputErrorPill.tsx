@@ -12,6 +12,7 @@ const VOICE_ERROR_LABELS: Readonly<Record<VoiceInputErrorCode, string>> = {
   "draft-unavailable": msg("Draft unavailable"),
   "already-recording": msg("Already recording"),
   unavailable: msg("Voice input unavailable"),
+  "not-set-up": msg("Voice typing needs a Groq key"),
   "still-transcribing": msg("Still transcribing"),
   "language-unsupported": msg("Language unsupported"),
   "start-failed": msg("Couldn’t start"),

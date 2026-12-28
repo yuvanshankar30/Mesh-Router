@@ -2,16 +2,16 @@ import { act, createContext, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-const header = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
+const header = vi.hoisted(() => ({ options: {} as Record<string, unknown>, bar: [] as unknown[] }));
 
 vi.mock("react-native", () => ({
   View: (props: { readonly children?: ReactNode }) => props.children,
 }));
-vi.mock("gt-react-native", () => ({
-  useGT: () => (text: unknown) => String(text),
-  useLocale: () => "en",
-  useMessages: () => (message: string) => message,
-}));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  const sourceGT = await gt.getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource, useLocale: () => "en" };
+});
 vi.mock("@react-navigation/native", () => ({
   NavigationContext: createContext(undefined),
   NavigationRouteContext: createContext(undefined),
@@ -25,12 +25,22 @@ vi.mock("../../native/StackHeader", () => ({
   useScreenOptionsWriter: () => null,
 }));
 vi.mock("./Toolbar", () => {
-  const Toolbar = () => null;
+  const Toolbar = (props: { readonly children?: ReactNode }) => props.children;
   return { Toolbar: Object.assign(Toolbar, { Button: () => null, Custom: () => null }) };
 });
 vi.mock("./AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
-vi.mock("./nativeHeaderMenu.ios", () => ({ createNativeHeaderMenu: () => null }));
-vi.mock("./ScreenHeaderButton", () => ({ ScreenHeaderButton: () => null }));
+vi.mock("./nativeHeaderMenu.ios", () => ({
+  createNativeHeaderMenu: (menu: { title: string; items: { title: string }[] }) => {
+    header.bar.push([menu.title, ...menu.items.map((item) => item.title)]);
+    return null;
+  },
+}));
+vi.mock("./ScreenHeaderButton", () => ({
+  ScreenHeaderButton: (props: { readonly accessibilityLabel: string }) => {
+    header.bar.push(props.accessibilityLabel);
+    return null;
+  },
+}));
 vi.mock("./useControlTheme", () => ({ useControlTheme: () => ({ colors: {} }) }));
 vi.mock("../../native/NativeWorkspaceColumns", () => ({
   useNativeWorkspaceColumnsSupported: () => false,
@@ -78,4 +88,43 @@ it("turns swipe-back on again when a guarded form has nothing left to lose", () 
 
   render(false);
   expect(header.options).toMatchObject({ gestureEnabled: true, headerBackVisible: true });
+});
+
+it.each([
+  {
+    paneWidth: 390,
+    shown: "Prepare the…",
+    bar: ["Details", ["More actions", "Files", "Git", "Terminal"]],
+  },
+  {
+    paneWidth: 700,
+    shown: "Prepare the winter release",
+    bar: ["Files", "Details", ["Git"], ["Terminal"]],
+  },
+])("leaves the chat's title room at $paneWidth points", ({ paneWidth, shown, bar }) => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  header.bar = [];
+  const appBarRoot = createRoot(document.createElement("div"));
+  root = appBarRoot;
+  const action = { icon: "folder", onPress: () => {} } as const;
+  act(() =>
+    appBarRoot.render(
+      <AppBar
+        title="Prepare the winter release"
+        titleMenu={{ paneWidth, items: [{ id: "rename", title: "Rename", onPress: () => {} }] }}
+        actions={[
+          { ...action, accessibilityLabel: "Files" },
+          { ...action, accessibilityLabel: "Details", staysInBar: true },
+        ]}
+        menus={[
+          { title: "Git", icon: "folder", items: [] },
+          { title: "Terminal", icon: "folder", items: [] },
+        ]}
+      />,
+    ),
+  );
+  expect(header.bar).toEqual(expect.arrayContaining(bar));
+  expect(header.bar).toHaveLength(bar.length);
+  // UIKit shows the first line only.
+  expect(String(header.options.title).split("\n")[0]).toBe(shown);
 });

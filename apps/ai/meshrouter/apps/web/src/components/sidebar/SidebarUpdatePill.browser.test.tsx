@@ -7,6 +7,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { getClientSettings } from "../../hooks/useSettings";
+import { ToastProvider } from "../ui/toast";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
 import { SidebarUpdatePill } from "./SidebarUpdatePill";
@@ -215,10 +217,45 @@ describe("SidebarUpdatePill install", () => {
   });
 });
 
+describe("account menu", () => {
+  it("turns notifications on, and says when the browser blocks them", async () => {
+    await page.viewport(1280, 800);
+    setup(null);
+    const requestPermission = vi.fn(async () => "denied");
+    using _notification = stubGlobal("Notification", { permission: "default", requestPermission });
+    await using _screen = await render(
+      <ToastProvider>
+        <SidebarProvider>
+          <Sidebar>
+            <SidebarChromeFooter isElectron={false} />
+          </Sidebar>
+        </SidebarProvider>
+      </ToastProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Account" }));
+    const toggle = page.getByRole("menuitemcheckbox", { name: "Notifications with sound" });
+    await expect.element(toggle).not.toBeChecked();
+    await userEvent.click(toggle);
+    expect(requestPermission).toHaveBeenCalledOnce();
+    await expect.element(page.getByText("This browser blocks notifications")).toBeVisible();
+    expect(getClientSettings()).toMatchObject({
+      notificationMode: "notifications-and-sound",
+      inAppNotificationsEnabled: true,
+    });
+    await userEvent.click(toggle);
+    await vi.waitFor(() =>
+      expect(getClientSettings()).toMatchObject({
+        notificationMode: "off",
+        inAppNotificationsEnabled: false,
+      }),
+    );
+  });
+});
+
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
-    ["one update button", "up-to-date", 6],
-    ["the manual update notice and Update everything", "manual", 7],
+    ["one update button", "up-to-date", 3],
+    ["the manual update notice and Update everything", "manual", 4],
   ] as const)("keeps every button inside with %s", async (_, status, count) => {
     await page.viewport(1280, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });
@@ -229,12 +266,14 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
         </Sidebar>
       </SidebarProvider>,
     );
-    const last = screen.getByRole("button", { name: "Update everything" });
-    await expect.element(last).toBeVisible();
-    const footer = last.element().closest('[data-sidebar="footer"]')!;
-    expect(footer.querySelectorAll("button")).toHaveLength(count);
-    expect(last.element().getBoundingClientRect().right).toBeLessThanOrEqual(
-      footer.getBoundingClientRect().right,
-    );
+    const update = screen.getByRole("button", { name: "Update everything" });
+    await expect.element(update).toBeVisible();
+    const footer = update.element().closest('[data-sidebar="footer"]')!;
+    const buttons = [...footer.querySelectorAll("button")];
+    expect(buttons).toHaveLength(count);
+    // The usage ring comes after the updates.
+    expect(
+      Math.max(...buttons.map((button) => button.getBoundingClientRect().right)),
+    ).toBeLessThanOrEqual(footer.getBoundingClientRect().right);
   });
 });

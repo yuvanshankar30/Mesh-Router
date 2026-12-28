@@ -16,6 +16,7 @@ import {
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
 import { cn } from "../lib/cn";
+import { MAX_CONTROL_TEXT_SCALE } from "../lib/typography";
 import { AppText as Text } from "./ui/AppText";
 import { SymbolView } from "./ui/AppSymbol";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
@@ -66,7 +67,7 @@ export function ComposerInlineControl(props: {
         accessibilityState={
           props.static ? undefined : { disabled: props.disabled, selected: props.selected }
         }
-        className="h-[44px] flex-row items-center gap-2 rounded-xl px-2 active:bg-subtle"
+        className="min-h-[44px] flex-row items-center gap-2 rounded-xl px-2 active:bg-subtle"
         disabled={props.disabled || props.static}
         onPress={props.onPress}
         style={{ opacity: props.disabled ? 0.45 : 1 }}
@@ -99,6 +100,7 @@ export function ComposerInlineControl(props: {
             entering={animatesLabel && !reducedMotion ? INLINE_CONTROL_LABEL_ENTERING : undefined}
           >
             <Text
+              maxFontSizeMultiplier={MAX_CONTROL_TEXT_SCALE}
               className={cn(
                 props.size === "large" ? "text-base font-t3-medium" : "text-sm font-t3-medium",
                 props.tone === "warning"
@@ -381,7 +383,7 @@ export function ComposerToolbarButton(props: {
       disabled={props.disabled}
       onPress={props.onPress}
       className={cn(
-        "h-[44px] max-w-[172px] flex-row items-center justify-center rounded-full border active:opacity-70 android:h-[48px]",
+        "min-h-[44px] max-w-[172px] flex-row items-center justify-center rounded-full border active:opacity-70 android:min-h-[48px]",
         variant === "primary" && "shadow-lg shadow-adaptive-black-a10-a25 disabled:shadow-none",
         isCircle ? "w-[44px] android:w-[48px]" : "gap-2 px-3.5 android:min-w-[48px]",
         variant === "primary"
@@ -428,6 +430,7 @@ export function ComposerToolbarButton(props: {
       ) : null}
       {props.label ? (
         <Text
+          maxFontSizeMultiplier={MAX_CONTROL_TEXT_SCALE}
           className={cn(
             "shrink text-center text-sm font-t3-bold",
             variant === "primary"

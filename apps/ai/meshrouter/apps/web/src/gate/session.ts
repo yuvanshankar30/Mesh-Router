@@ -1,16 +1,23 @@
 // The page's side of the gate sign-in. The session is an HttpOnly cookie the page never reads.
-import { wipeBrowserData, within } from "./wipe";
+import { SESSION_ENDED_KEY, wipeBrowserData, within } from "./wipe";
 
-const RELOADED_AT_KEY = "meshrouter:signed-out-reload";
 const RELOAD_GUARD_MS = 30_000;
 const CHANNEL = "meshrouter:session-end";
-// Which sign-in the stored data belongs to. Cleared with the rest.
-const SESSION_KEY = "meshrouter:gate-session";
+// Which sign-in the stored data belongs to, by its start time. Cleared with the rest.
+const SESSION_KEY = "meshrouter:gate-session:v2";
+// Held a time limit, so an old value cannot be compared with a start time.
+const LEGACY_SESSION_KEY = "meshrouter:gate-session";
 // Together with the wipe's own limit, a sign-out reloads within about three seconds.
 const REQUEST_TIMEOUT_MS = 1_500;
 const FIREBASE_TIMEOUT_MS = 300;
+const ASK_TIMEOUT_MS = 10_000;
 // Well inside the gate's 8 idle hours.
 const ACTIVE_REPORT_MS = 5 * 60_000;
+const WARN_BEFORE_MS = 10 * 60_000;
+const WARN_CHECK_MS = 30_000;
+
+/** For a request whose refusal must not end the session here. Taken before the guard wraps it. */
+export const unguardedFetch: typeof fetch = globalThis.fetch.bind(globalThis);
 
 const socketCloseListeners = new Set<() => void>();
 
@@ -31,6 +38,11 @@ function listenForSessionEnd(): void {
   channel.addEventListener("message", () => {
     if (ending) return;
     ending = true;
+    try {
+      window.sessionStorage.setItem(SESSION_ENDED_KEY, String(Date.now()));
+    } catch {
+      // Without storage the sign-in page only leaves out why it is there.
+    }
     void wipeBrowserData({ keepSignIn: true }).then(() => window.location.reload());
   });
 }
@@ -48,9 +60,9 @@ export async function reloadSignedOut(): Promise<void> {
   if (ending) return;
   try {
     const now = Date.now();
-    const reloadedAt = Number(window.sessionStorage.getItem(RELOADED_AT_KEY) ?? 0);
+    const reloadedAt = Number(window.sessionStorage.getItem(SESSION_ENDED_KEY) ?? 0);
     if (now - reloadedAt < RELOAD_GUARD_MS) return;
-    window.sessionStorage.setItem(RELOADED_AT_KEY, String(now));
+    window.sessionStorage.setItem(SESSION_ENDED_KEY, String(now));
   } catch {
     // Without storage the guard cannot hold, and a reload loop is worse than a stale page.
     return;
@@ -66,26 +78,96 @@ export async function reloadSignedOut(): Promise<void> {
  * data belongs to an earlier sign-in and clears it. A refused request takes the guard's path.
  */
 export async function clearEarlierSession(): Promise<void> {
-  try {
-    const response = await globalThis.fetch("/gate/session");
-    if (!response.ok) return;
-    // Fixed at sign-in, so it differs for every session and names no one.
-    const { expiresAt } = (await response.json()) as { expiresAt?: unknown };
-    if (typeof expiresAt !== "string" || ending) return;
-    const previous = window.localStorage.getItem(SESSION_KEY);
-    if (previous === expiresAt) return;
-    if (previous === null) {
-      window.localStorage.setItem(SESSION_KEY, expiresAt);
-      return;
-    }
+  const clearForNewSession = async () => {
     ending = true;
     tellOtherTabs();
     // The Firebase user is the one who just signed in.
     await wipeBrowserData({ keepSignIn: true });
     window.location.reload();
+  };
+  try {
+    const response = await globalThis.fetch("/gate/session");
+    if (!response.ok) return;
+    const info = (await response.json()) as { createdAt?: unknown; expiresAt?: unknown };
+    if (ending) return;
+    // Fixed at sign-in, so it differs for every session and names no one.
+    const createdAt = typeof info.createdAt === "string" ? info.createdAt : null;
+    const expiresAt = typeof info.expiresAt === "string" ? info.expiresAt : null;
+    if (createdAt !== null) {
+      const previous = window.localStorage.getItem(SESSION_KEY);
+      if (previous === createdAt) {
+        window.localStorage.removeItem(LEGACY_SESSION_KEY);
+        return;
+      }
+      if (previous !== null) return await clearForNewSession();
+      const legacy = window.localStorage.getItem(LEGACY_SESSION_KEY);
+      if (legacy !== null && (expiresAt === null || legacy !== expiresAt))
+        return await clearForNewSession();
+      window.localStorage.setItem(SESSION_KEY, createdAt);
+      window.localStorage.removeItem(LEGACY_SESSION_KEY);
+      return;
+    }
+    // An older gate sends no start time, so compare the old key with the end it sent then.
+    if (expiresAt === null) return;
+    const previous = window.localStorage.getItem(LEGACY_SESSION_KEY);
+    if (previous === expiresAt) return;
+    if (previous === null) {
+      window.localStorage.setItem(LEGACY_SESSION_KEY, expiresAt);
+      return;
+    }
+    return await clearForNewSession();
   } catch {
     // Offline or blocked storage: the next load asks again.
   }
+}
+
+/**
+ * When the gate would end the session if nothing more is done, by either limit. Asking is not use.
+ * Null when the gate gives no answer.
+ */
+export async function readSessionEnd(): Promise<string | null> {
+  try {
+    const response = await globalThis.fetch("/gate/session");
+    if (!response.ok) return null;
+    const { endsAt, expiresAt } = (await response.json()) as {
+      endsAt?: unknown;
+      expiresAt?: unknown;
+    };
+    const end = endsAt ?? expiresAt;
+    return typeof end === "string" ? end : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Calls `warn` ten minutes ahead of the session's end. Input here or elsewhere moves an idle end
+ * later, so it is asked again before warning, and a warning that no longer holds is withdrawn.
+ * Reads the clock at intervals, because one timer that long stops while the computer sleeps.
+ */
+export function warnBeforeSessionEnd(
+  endsAt: string,
+  readEnd: () => Promise<string | null>,
+  warn: (endsAt: string) => () => void,
+): void {
+  let end = endsAt;
+  let warned: { end: string; withdraw: () => void } | undefined;
+  let asking = false;
+  const check = async () => {
+    if (asking || Date.now() < Date.parse(end) - WARN_BEFORE_MS) return;
+    asking = true;
+    end = (await readEnd()) ?? end;
+    asking = false;
+    if (warned && warned.end !== end) {
+      warned.withdraw();
+      warned = undefined;
+    }
+    if (!warned && Date.now() >= Date.parse(end) - WARN_BEFORE_MS) {
+      warned = { end, withdraw: warn(end) };
+    }
+  };
+  setInterval(() => void check(), WARN_CHECK_MS);
+  void check();
 }
 
 export async function isSignedOutResponse(response: Response): Promise<boolean> {
@@ -98,6 +180,31 @@ export async function isSignedOutResponse(response: Response): Promise<boolean> 
     );
   } catch {
     return false;
+  }
+}
+
+let asking = false;
+
+/**
+ * Ends the session here if the gate says so. The gate passes a computer's answers on unchanged, so
+ * a computer could fake one: only an answer from the gate's own address counts, and any other just
+ * makes the page ask there. One question at a time, unguarded, so it never leads to another.
+ */
+async function endIfSignedOut(response: Response, ask: typeof fetch): Promise<void> {
+  if (!(await isSignedOutResponse(response))) return;
+  if (response.url && new URL(response.url).pathname.startsWith("/gate/")) return reloadSignedOut();
+  if (asking || ending) return;
+  asking = true;
+  try {
+    const answer = await ask("/gate/session", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+    });
+    if (await isSignedOutResponse(answer)) await reloadSignedOut();
+  } catch {
+    // No answer is not a no. The next refusal asks again.
+  } finally {
+    asking = false;
   }
 }
 
@@ -118,7 +225,7 @@ export function reportActivity(): void {
 }
 
 /**
- * A request the gate refuses reloads the page. A socket cannot say why it closed, so each close
+ * A request the gate itself refuses reloads the page. A socket cannot say why it closed, so each close
  * asks the computer list, whose refusal does the same.
  */
 export function installGateGuards(): void {
@@ -126,7 +233,7 @@ export function installGateGuards(): void {
   const fetch = globalThis.fetch.bind(globalThis);
   globalThis.fetch = async (input, init) => {
     const response = await fetch(input, init);
-    if (await isSignedOutResponse(response)) void reloadSignedOut();
+    void endIfSignedOut(response, fetch);
     return response;
   };
 

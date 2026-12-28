@@ -21,6 +21,8 @@ export interface TreeRowProps {
   readonly title: string;
   /** The second line: short segments such as status, elapsed time and model. */
   readonly meta?: ReactNode;
+  /** Lets the meta segments wrap onto another line at normal text sizes. */
+  readonly wrapMeta?: boolean;
   /** Below the title and meta lines, outside the band the controls center on. */
   readonly footer?: ReactNode;
   /** Joins the parent row's connector. `last` is the parent's last child. */

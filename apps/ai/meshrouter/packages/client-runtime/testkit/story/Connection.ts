@@ -34,6 +34,7 @@ import {
   PullRequestRoutingPermissions,
   type PullRequestRoutingPermission,
 } from "../../src/connection/pullRequestRoutingPermissions.ts";
+import { gateRegistration } from "../../src/connection/gateComputers.ts";
 import type { EnvironmentNotRegisteredError } from "../../src/connection/registry.ts";
 import { connectionRouteId, connectionRoutes } from "../../src/connection/routes.ts";
 import * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
@@ -273,6 +274,39 @@ export const Connection = {
         ]);
         yield* Effect.yieldNow;
         yield* Effect.yieldNow;
+      }),
+    );
+  },
+
+  /** The sign-in gate's full list of computers, each reached under its own path. */
+  setGateComputers(...boxes: ReadonlyArray<HostRef>): StoryStep {
+    return doStep(`gate lists ${boxes.map((box) => box.environmentId).join(", ")}`, (state) =>
+      Effect.gen(function* () {
+        yield* state.platform.setPlatformRegistrations(
+          boxes.map((box) =>
+            gateRegistration(
+              {
+                id: box.environmentId,
+                environmentId: box.environmentId,
+                label: state.host(box).descriptor.label,
+              },
+              "https://gate.example.test",
+            ),
+          ),
+        );
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+      }),
+    );
+  },
+
+  expectAddressNotEditable(box: HostRef, httpBaseUrl: string): StoryStep {
+    return expectStep(`${box.environmentId} refuses a new address`, (state) =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(
+          state.onboarding().updateBearer({ environmentId: box.environmentId, httpBaseUrl }),
+        );
+        expect(error._tag).toBe("ConnectionBlockedError");
       }),
     );
   },

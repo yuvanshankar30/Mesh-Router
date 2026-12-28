@@ -36,7 +36,7 @@ export function ThreadUndoNotice(props: {
   readonly onOpenThread: OpenThread;
   readonly onClearanceChange: (clearance: number) => void;
   /** Height of what the screen keeps fixed over its tab bar. */
-  readonly bottomOffset?: number;
+  readonly minimumBottom?: number;
   /** Shown in place of the load pill and undo toast while selecting threads. */
   readonly selectionBar?: ReactNode;
 }) {
@@ -101,7 +101,7 @@ export function ThreadUndoNotice(props: {
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
   // Sit above what the screen keeps over its tab bar, unless the keyboard covers both.
-  const bottom = restingBottom + (keyboardHeight === 0 ? (props.bottomOffset ?? 0) : 0);
+  const bottom = Math.max(restingBottom, keyboardHeight === 0 ? (props.minimumBottom ?? 0) : 0);
   const reportClearance = (measuredHeight?: number) => {
     const height = measuredHeight ?? pillHeight.current;
     props.onClearanceChange(height === null ? 0 : bottom + height + 8);

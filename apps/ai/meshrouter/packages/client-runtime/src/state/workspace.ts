@@ -328,7 +328,15 @@ function deriveEmptyState(
           ? resolve(msg("Client not supported"))
           : resolve(msg("Environment unavailable")),
       detail:
-        catalogState.connectionError ??
+        connectionErrorText(
+          {
+            error: catalogState.connectionError,
+            ...(catalogState.i18nConnectionError === undefined
+              ? {}
+              : { i18nError: catalogState.i18nConnectionError }),
+          },
+          resolve,
+        ) ??
         resolve(
           msg(
             "The saved environment is offline. Check the URL or start the environment, then retry.",

@@ -7,6 +7,7 @@ import { act, render } from "../../../test/render";
 
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileDiffIdentityKey } from "~/lib/diffRendering";
+import { canReloadNow } from "~/lib/reloadSafety";
 
 type ViewerProps = Omit<ComponentProps<typeof StyledDiffCodeView<unknown>>, "options"> & {
   options: {
@@ -162,6 +163,7 @@ describe("diff comment drafts", () => {
       ]),
     );
     expect(container.querySelector("textarea")).toBeNull();
+    expect(canReloadNow()).toBe(false);
     await screen.rerender(view([refreshed], "loaded"));
     expect(editor().value).toBe("Keep this draft");
     expect(container.querySelector("mark")?.textContent).toBe("Line 2");
@@ -175,5 +177,6 @@ describe("diff comment drafts", () => {
       }),
     ]);
     expect(container.querySelector("p")?.textContent).toBe("Keep this draft");
+    expect(canReloadNow()).toBe(true);
   });
 });

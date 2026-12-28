@@ -14,6 +14,7 @@ import {
   PI_T3_COMPACTION_POINT_STATUS,
   PI_T3_PREPARED_COMPACTION_COMMAND,
   PI_T3_SERVICE_TIER_COMMAND,
+  PI_T3_SESSION_TYPE_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { loadMcpBridge, mcpExtensionScript } from "./mcpBridge.testkit.ts";
 
@@ -101,20 +102,20 @@ describe("Pi orchestration prompt section", () => {
       assert.isTrue(result!.systemPrompt.startsWith(`${event.systemPrompt}\n\n`));
       assert.include(result!.systemPrompt, "orchestrator_capabilities");
       assert.include(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
-      assert.include(result!.systemPrompt, "## T3 Code browser");
+      assert.include(result!.systemPrompt, "## MeshRouter browser");
       const withoutBrowser = await loadMcpBridge();
       assert.notInclude(
         (await withoutBrowser.handlers.get("before_agent_start")!(event, {
           ui: { notify: assert.fail },
         }))!.systemPrompt,
-        "## T3 Code browser",
+        "## MeshRouter browser",
       );
       const sections = {};
       await hook(
         { systemPrompt: "base", systemPromptOptions: { sections } },
         { ui: { notify: assert.fail } },
       );
-      assert.include(JSON.stringify(sections), "## T3 Code browser");
+      assert.include(JSON.stringify(sections), "## MeshRouter browser");
     }
   });
 
@@ -720,6 +721,36 @@ describe("Pi service tier", () => {
     await hook.setServiceTier("");
     assert.isUndefined(hook({ payload }, { model: sol }));
     assert.isUndefined(hook({ payload }, { model: opus }));
+  });
+});
+
+describe("Pi session type", () => {
+  it("adds the thread's session type to each prompt until T3 clears it", async () => {
+    type Hook = (event: unknown, ctx: unknown) => unknown;
+    const hooks: Array<Hook> = [];
+    const commands = new Map<string, CommandHandler>();
+    await mcpExtensionScript.runInNewContext({
+      Buffer,
+      process: { env: {} },
+      pi: {
+        on: (name: string, handler: Hook) => {
+          if (name === "before_agent_start") hooks.push(handler);
+        },
+        registerCommand: (name: string, options: { handler: CommandHandler }) =>
+          commands.set(name, options.handler),
+      },
+    });
+    const start = (event: unknown) =>
+      hooks.map((hook) => hook(event, { isProjectTrusted: () => true })).find(Boolean);
+    const set = commands.get(PI_T3_SESSION_TYPE_COMMAND)!;
+    assert.isUndefined(start({ systemPrompt: "Pi" }));
+    await set(Buffer.from("Réponds d'abord.").toString("base64"));
+    assert.deepEqual(start({ systemPrompt: "Pi" }), { systemPrompt: "Pi\n\nRéponds d'abord." });
+    const sections: Record<string, string> = {};
+    start({ systemPrompt: "Pi", systemPromptOptions: { sections } });
+    assert.deepEqual(sections, { t3_code_session_type: "Réponds d'abord." });
+    await set("");
+    assert.isUndefined(start({ systemPrompt: "Pi" }));
   });
 });
 

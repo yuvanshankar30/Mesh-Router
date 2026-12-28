@@ -16,12 +16,13 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { msg, T, useMessages, Var } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { useEnvironmentServerConfig, useProject, useQuietThreadShell } from "../../state/entities";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
@@ -30,6 +31,7 @@ type SubagentRowSubagent = Pick<
   OrchestrationV2Subagent,
   | "threadId"
   | "childThreadId"
+  | "agentType"
   | "model"
   | "modelSelection"
   | "providerInstanceId"
@@ -148,6 +150,7 @@ function normalizeServerProviders(config: ServerConfig | null | undefined) {
     return {
       ...candidate,
       driverKind: candidate.driver,
+      apiProviderId: candidate.apiProvider?.id,
       accentColor: normalizeProviderAccentColor(candidate.accentColor),
       acpRegistryAgentId: typeof agentId === "string" ? agentId.trim() || undefined : undefined,
     };
@@ -216,6 +219,7 @@ export function SubagentProviderMark(props: {
     <ProviderInstanceIcon
       provider={provider.driver}
       iconUrl={provider.iconUrl}
+      apiProviderId={provider.apiProviderId}
       size={props.size}
       displayName={resolveProviderInstanceDisplayName(provider)}
       accentColor={provider.accentColor}
@@ -224,7 +228,13 @@ export function SubagentProviderMark(props: {
   ) : driver === undefined ? (
     <SymbolView name="robot" size={props.size - 1} tintColorClassName="accent-icon-muted" />
   ) : (
-    <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={props.size} />
+    <ProviderIcon
+      provider={driver}
+      iconUrl={provider?.iconUrl}
+      apiProviderId={provider?.apiProviderId}
+      displayName={provider?.displayName}
+      size={props.size}
+    />
   );
 }
 
@@ -233,12 +243,16 @@ export function SubagentProviderSegment(props: {
   readonly provider: SubagentProvider;
   readonly labels: ReadonlyArray<string>;
 }) {
+  const { fontScale } = useWindowDimensions();
   const { provider } = props.provider;
   const name = provider ? resolveProviderInstanceDisplayName(provider) : null;
   return (
     <View className="min-w-0 shrink flex-row items-center gap-1.5">
       <SubagentProviderMark provider={props.provider} size={12} />
-      <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
+      <Text
+        className="min-w-0 shrink text-xs text-foreground-muted"
+        numberOfLines={lineLimit(1, fontScale)}
+      >
         {[...(name === null ? [] : [name]), ...props.labels].join(" · ")}
       </Text>
     </View>
@@ -334,6 +348,7 @@ function ResolvedSubagentMetadataSegments(props: {
   readonly parentProject: OrchestrationProjectShell | null;
   readonly childProject: OrchestrationProjectShell | null;
 }) {
+  const { fontScale } = useWindowDimensions();
   const { subagent, subagentProvider, parent, child, parentProject, childProject } = props;
   const messages = useMessages();
   const { provider } = subagentProvider;
@@ -356,7 +371,11 @@ function ResolvedSubagentMetadataSegments(props: {
     <>
       <SubagentProviderSegment
         provider={subagentProvider}
-        labels={[modelLabel, ...(effort ? [effort] : [])]}
+        labels={[
+          ...(subagent.agentType ? [subagent.agentType] : []),
+          modelLabel,
+          ...(effort ? [effort] : []),
+        ]}
       />
       {workspace.map(({ label, value }) => (
         // Preserve the label against flattening without making it a separate accessibility stop.
@@ -372,7 +391,10 @@ function ResolvedSubagentMetadataSegments(props: {
             size={11}
             tintColorClassName="accent-icon-muted"
           />
-          <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
+          <Text
+            className="min-w-0 shrink text-xs text-foreground-muted"
+            numberOfLines={lineLimit(1, fontScale)}
+          >
             {value}
           </Text>
         </View>

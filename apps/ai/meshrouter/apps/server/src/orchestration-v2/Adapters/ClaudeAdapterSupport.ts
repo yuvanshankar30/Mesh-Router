@@ -8,7 +8,7 @@ import type {
   SDKMessage,
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ProviderSession,
@@ -48,6 +48,27 @@ export const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
 export const CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL =
   "Claude provider query ended before the turn could start.";
 export const CLAUDE_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(CLAUDE_PROVIDER);
+
+/** Where a task of a Claude session is shown. */
+export const deriveClaudeSubagentIds = (
+  derive: IdAllocator.IdAllocatorV2["Service"]["derive"],
+  providerThreadId: ProviderThreadId,
+  taskId: string,
+) => ({
+  nodeId: derive.nodeFromProviderItem({ driver: CLAUDE_PROVIDER, nativeItemId: `task:${taskId}` }),
+  childRootNodeId: derive.nodeFromProviderItem({
+    driver: CLAUDE_PROVIDER,
+    nativeItemId: `task:${taskId}:thread-root`,
+  }),
+  childThreadId: derive.subagentThread({
+    driver: CLAUDE_PROVIDER,
+    nativeThreadId: `${providerThreadId}:${taskId}`,
+  }),
+  turnItemId: derive.turnItemFromProviderItem({
+    driver: CLAUDE_PROVIDER,
+    nativeItemId: `task:${taskId}:subagent`,
+  }),
+});
 
 export const ClaudeProviderCapabilities = {
   sessions: {

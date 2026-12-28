@@ -195,6 +195,55 @@ export function resolveSubagentPillSegment(
   };
 }
 
+/** The chat's agents pill, counting the whole job as the agents sheet does. */
+export function resolveJobSubagentPillSegment(
+  totals: { readonly running: number; readonly total: number },
+  resolve: M = mSource,
+): SubagentPillSegment | null {
+  const { running, total } = totals;
+  if (total === 0) return null;
+  if (running > 0) {
+    return {
+      live: true,
+      label: `${running}/${total}`,
+      accessibilityLabel: resolve(
+        msg`${plural(
+          { total },
+          {
+            one: part`${{ live: running }} of ${{ total }} agent working`,
+            other: part`${{ live: running }} of ${{ total }} agents working`,
+          },
+        )}`,
+      ),
+    };
+  }
+  return {
+    live: false,
+    label: resolve(msg`${{ count: total }} done`),
+    accessibilityLabel: resolve(
+      msg`${plural(
+        { count: total },
+        {
+          one: part`${{ count: total }} agent done`,
+          other: part`${{ count: total }} agents done`,
+        },
+      )}`,
+    ),
+  };
+}
+
+/** The chat's agents pill: the whole job's counts when they exist, else this turn's. */
+export function resolveThreadAgentsPillSegment(
+  turn: ThreadTurnSubagents | null,
+  jobTotals: { readonly running: number; readonly total: number } | null,
+  resolve: M = mSource,
+): SubagentPillSegment | null {
+  const turnSegment = resolveSubagentPillSegment(turn, resolve);
+  if (turnSegment === null && (jobTotals === null || jobTotals.running === 0)) return null;
+  if (jobTotals === null) return turnSegment;
+  return resolveJobSubagentPillSegment(jobTotals, resolve) ?? turnSegment;
+}
+
 export interface SubagentThreadTarget {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
@@ -471,7 +520,7 @@ interface OverviewTreeNode {
   readonly children: ReadonlyArray<OverviewTreeNode>;
 }
 
-const workflowMembers = (group: SubagentWorkflowGroup) => [
+export const workflowMembers = (group: SubagentWorkflowGroup) => [
   ...group.phases.flatMap((phase) => phase.members),
   ...group.unphasedMembers,
 ];

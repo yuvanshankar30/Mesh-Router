@@ -1,3 +1,4 @@
+import { ProviderSignInBanner } from "./ProviderSignInBanner";
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -41,7 +42,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { Keyboard, Platform, View } from "react-native";
+import { AccessibilityInfo, Keyboard, Platform, View } from "react-native";
 import { composerImageGallery } from "../../lib/composerImageGallery";
 import { filePreviewGallery } from "../../lib/filePreviewGallery";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -149,6 +150,7 @@ import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
   ComposerDictationButton,
   ComposerDictationError,
+  PlainWordsNote,
   ComposerDictationLevelPill,
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
@@ -158,6 +160,7 @@ import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
+import { useSessionTypeOptions } from "./use-session-type";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useThreadSettingsSheetPresentation,
@@ -385,6 +388,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       states: uploadStates,
     });
   const currentModelSelection = props.selectedThread.modelSelection;
+  const sessionTypes = useSessionTypeOptions({
+    environmentId: props.selectedThread.environmentId,
+    projectId: props.selectedThread.projectId,
+    sessionType: props.selectedThread.sessionType ?? null,
+    listing: false,
+  });
   const workspaceConfig = serverConfigForCwd(props.serverConfig, props.projectCwd);
   const modelUnavailable =
     props.connectionState === "connected" &&
@@ -396,6 +405,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const selectedProviderStatus =
     workspaceConfig?.providers.find((p) => p.instanceId === currentModelSelection.instanceId) ??
     null;
+  const providerAdvisory = selectedProviderStatus?.compatibilityAdvisory;
+  const brokenVersion = providerAdvisory?.status === "broken";
+  const providerBanner =
+    brokenVersion || providerAdvisory?.status === "unsupported" ? providerAdvisory?.message : null;
   const openDraftDocument = (attachment: ComposerDocumentAttachment) => {
     Keyboard.dismiss();
     navigation.navigate("ThreadAttachment", {
@@ -586,6 +599,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             })
         : null,
     label: props.selectedThread.title || gt`Untitled thread`,
+    draftText: draftMessage,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
     readResetGeneration,
@@ -669,6 +683,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         code={voiceInput.state.errorCode}
         onDismiss={voiceInput.cancel}
       />
+    ) : voiceInput.plainWordsNotice && !showsCommandMenu ? (
+      <PlainWordsNote floating text={voiceInput.plainWordsNotice} />
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
@@ -706,6 +722,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
     messages,
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- VoiceOver does not announce live regions
+  useEffect(() => {
+    if (Platform.OS === "ios" && navigation.isFocused() && providerBanner)
+      AccessibilityInfo.announceForAccessibilityWithOptions(providerBanner, { queue: true });
+  }, [providerBanner, navigation]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- VoiceOver does not announce live regions
+  useEffect(() => {
+    if (Platform.OS === "ios" && navigation.isFocused() && attachmentBlockReason !== null)
+      AccessibilityInfo.announceForAccessibilityWithOptions(attachmentBlockReason, { queue: true });
+  }, [attachmentBlockReason, navigation]);
   const contextImports = useAtomValue(composerContextImportsAtom);
   const sendBlockedReason =
     (queuedEdit?.saving === true ? gt`Saving…` : null) ??
@@ -940,6 +966,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     </>
   ) : null;
 
+  const sessionTypeName = props.selectedThread.sessionType
+    ? sessionTypes?.find((option) => option.selected)?.label
+    : undefined;
   const modelControl = (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
     <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
@@ -950,6 +979,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         provider={selectedProviderStatus?.driver}
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
+        sessionType={sessionTypeName}
         surfaceColor={composerPanel}
         iconOnly={!compactEditor.isExpanded}
         onPress={openSettings}
@@ -1052,30 +1082,30 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           </ComposerPopoverAnchor>
         ) : null}
 
-        {selectedProviderStatus?.compatibilityAdvisory?.message &&
-        (selectedProviderStatus.compatibilityAdvisory.status === "unsupported" ||
-          selectedProviderStatus.compatibilityAdvisory.status === "broken") ? (
+        {providerBanner ? (
           <Text
-            accessibilityRole={
-              selectedProviderStatus.compatibilityAdvisory.status === "broken" ? "alert" : undefined
-            }
-            accessibilityLiveRegion={
-              selectedProviderStatus.compatibilityAdvisory.status === "broken"
-                ? "assertive"
-                : "polite"
-            }
+            accessibilityRole={brokenVersion ? "alert" : undefined}
+            accessibilityLiveRegion={brokenVersion ? "assertive" : "polite"}
             className={
-              selectedProviderStatus.compatibilityAdvisory.status === "broken"
+              brokenVersion
                 ? "bg-danger px-3 py-2 text-xs text-danger-foreground"
                 : "px-3 py-2 text-xs text-foreground"
             }
           >
-            {selectedProviderStatus.compatibilityAdvisory.message}
+            {providerBanner}
           </Text>
         ) : null}
+        <ProviderSignInBanner
+          provider={selectedProviderStatus}
+          environmentId={props.environmentId}
+        />
         {/* The menu owns the popover. Let silence wait, but keep other errors dismissible. */}
         {dictationError && !showsCommandMenu ? (
-          <ComposerPopoverAnchor passthrough={voiceInput.state.errorCode === "no-speech"}>
+          <ComposerPopoverAnchor
+            passthrough={
+              voiceInput.state.phase !== "error" || voiceInput.state.errorCode === "no-speech"
+            }
+          >
             {dictationError}
           </ComposerPopoverAnchor>
         ) : null}
@@ -1108,6 +1138,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               />
               <Text
                 accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
                 className="min-w-0 flex-1 text-xs text-warning-foreground"
               >
                 {attachmentBlockReason}

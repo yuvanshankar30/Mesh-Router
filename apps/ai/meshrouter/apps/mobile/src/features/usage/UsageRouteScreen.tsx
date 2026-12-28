@@ -45,17 +45,18 @@ import {
   type Msg,
 } from "gt-react-native";
 import { use, useRef, useState, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
-import { useReduceMotionEnabled } from "../../lib/appState";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -167,6 +168,7 @@ function UsageScreen(props: {
   // A workspace pane knows its width in the render that resizes it; measuring lags a frame.
   const width = useWorkspaceSettledContentWidth() ?? measuredWidth;
   const wide = width >= WIDE_WIDTH;
+  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const [windowSelection, setWindowSelection] = useState(() => ({
     days: 30 as (typeof WINDOW_OPTIONS)[number]["value"],
     window: makeWindow(30),
@@ -493,7 +495,7 @@ function UsageScreen(props: {
                         <TotalsSection
                           merged={merged}
                           isPast24Hours={isPast24Hours}
-                          columns={width >= 900 ? 6 : wide ? 3 : 2}
+                          columns={largeText ? 1 : width >= 900 ? 6 : wide ? 3 : 2}
                         />
                         <BreakdownSection merged={merged} metric={metric} wide={wide} />
                         {merged.models.length > 0 ? (
@@ -529,33 +531,23 @@ function UsageUpdating({
   readonly label: string | null;
   readonly children: ReactNode;
 }) {
-  const reduceMotion = useReduceMotionEnabled();
-  // The delay keeps a quick refresh from flashing the content.
-  const dimStyle = {
-    opacity: dimmed ? 0.5 : 1,
-    transitionProperty: "opacity",
-    transitionDuration: reduceMotion ? 0 : 150,
-    transitionDelay: dimmed ? 150 : 0,
-  } as const;
-
   return (
-    <View>
-      <Animated.View style={dimStyle} className="gap-6" accessibilityState={{ busy: dimmed }}>
-        {children}
-      </Animated.View>
+    <View className="gap-2" accessibilityState={{ busy: dimmed }}>
       {label !== null ? (
         <Animated.View
           entering={FadeIn.delay(150).duration(150).reduceMotion(ReduceMotion.System)}
-          accessibilityLiveRegion="polite"
-          pointerEvents="none"
-          className="absolute right-4 top-4 h-5 max-w-[55%] flex-row items-center gap-1.5"
+          className="flex-row items-center gap-1.5 px-4"
         >
-          <AppActivityIndicator size="small" colorClassName="accent-adaptive-sky-600-400" />
-          <Text className="shrink text-sm text-adaptive-sky-600-400" numberOfLines={1}>
+          <AppActivityIndicator size="small" colorClassName="accent-adaptive-sky-700-300" />
+          <Text
+            className="shrink text-sm text-adaptive-sky-700-300"
+            accessibilityLiveRegion="polite"
+          >
             {label}
           </Text>
         </Animated.View>
       ) : null}
+      <View className="gap-6">{children}</View>
     </View>
   );
 }
@@ -713,6 +705,8 @@ function UsageRows({
   readonly metric: UsageChartMetric;
   readonly columns?: 1 | 2;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const colors = useProviderColors();
   const gt = useGT();
   const m = useMessages();
@@ -760,13 +754,16 @@ function UsageRows({
               .filter(Boolean)
               .join(", ")}
             className={cn(
-              "flex-row items-center gap-3",
-              columns === 1 ? "w-full" : index % 2 === 0 ? "w-1/2 pr-4" : "w-1/2 pl-4",
+              stacked ? "flex-col gap-2" : "flex-row items-center gap-3",
+              stacked || columns === 1 ? "w-full" : index % 2 === 0 ? "w-1/2 pr-4" : "w-1/2 pl-4",
             )}
           >
             <ProviderIcon provider={provider === "claude" ? "claudeAgent" : provider} size={20} />
-            <View className="min-w-0 flex-1 gap-0.5">
-              <Text className="text-base font-t3-medium text-foreground" numberOfLines={2}>
+            <View className={cn("min-w-0 gap-0.5", !stacked && "flex-1")}>
+              <Text
+                className="text-base font-t3-medium text-foreground"
+                numberOfLines={lineLimit(2, fontScale)}
+              >
                 {name}
               </Text>
               <View className="flex-row items-center gap-1.5">
@@ -781,7 +778,7 @@ function UsageRows({
                 </Text>
               </View>
             </View>
-            <View className="max-w-[46%] items-end gap-0.5">
+            <View className={cn("gap-0.5", !stacked && "max-w-[46%] items-end")}>
               <Text className="text-base font-t3-medium tabular-nums text-foreground">
                 {cost ? amount : tokens}
               </Text>
