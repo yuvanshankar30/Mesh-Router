@@ -1482,3 +1482,60 @@ describe("Apple Watch", () => {
     expect(await failed.text()).not.toContain("secret");
   });
 });
+
+describe("scheduled computer checks", () => {
+  it("reports a stopped test computer and recovery once", async () => {
+    const alerts: string[] = [];
+    const other = await startGate({
+      assetsDir: assets.out,
+      alerts,
+      bindings: {
+        GATE_SETTINGS: {
+          ...SETTINGS,
+          computers: [SETTINGS.computers[0]],
+          monitoring: { format: "ntfy", webhookSecret: "MONITOR_WEBHOOK" },
+        },
+        MONITOR_WEBHOOK: "https://ntfy.sh/example-topic",
+        T3_TOKEN_PC: "token-pc",
+      },
+    });
+    try {
+      const signedIn = await other.dispatchFetch(ORIGIN + "/gate/signin", {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+      let time = Date.parse("2026-01-01T00:00:00Z");
+      const poll = async () => {
+        time += 300_000;
+        return (await other.dispatchFetch(ORIGIN + `/__test/monitor?value=${time}`)).text();
+      };
+      const setDown = async (down: boolean) =>
+        (
+          await other.dispatchFetch(ORIGIN + "/env/pc/monitor-down?" + (down ? "on" : "off"), {
+            headers: { cookie },
+          })
+        ).text();
+      await poll();
+      await other.dispatchFetch(ORIGIN + "/__test/drop-alarm");
+      await setDown(true);
+      for (let i = 0; i < 3; i++) await other.dispatchFetch(ORIGIN + "/__scheduled");
+      expect(alerts).toHaveLength(0);
+      await poll();
+      expect(alerts).toHaveLength(0);
+      await poll();
+      await poll();
+      expect(alerts).toEqual([expect.stringMatching(/: pc can't be reached since /)]);
+      await setDown(false);
+      await poll();
+      await poll();
+      expect(alerts).toEqual([
+        expect.stringMatching(/: pc can't be reached since /),
+        expect.stringMatching(/: pc can be reached again since /),
+      ]);
+    } finally {
+      await other.dispose();
+    }
+  });
+});

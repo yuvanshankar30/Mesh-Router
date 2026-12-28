@@ -51,6 +51,7 @@ export interface Env {
   /** apps/ai/settings.json. Unchecked: read it with `settingsOf`. */
   GATE_SETTINGS?: unknown;
   [voice: `GROQ_API_KEY${string}`]: string | undefined;
+  [webhook: `MONITOR_WEBHOOK${string}`]: string | undefined;
   /** One pair per computer, named by `bindingName`. Without either the computer is offline. */
   [service: `COMPUTER_${string}`]: Fetcher | undefined;
   [token: `T3_TOKEN_${string}`]: string | undefined;

@@ -108,9 +108,10 @@ export interface Options {
   bindings?: Record<string, unknown>;
   durable?: boolean;
   assetsDir: string;
+  alerts?: string[];
 }
 
-export async function startGate({ assetsDir, bindings, durable = true }: Options) {
+export async function startGate({ assetsDir, bindings, durable = true, alerts }: Options) {
   const flags = ["no_websocket_standard_binary_type"];
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -152,6 +153,10 @@ export async function startGate({ assetsDir, bindings, durable = true }: Options
               return MiniResponse.json({ keys: [jwk] });
             if (request.url === "https://api.groq.com/openai/v1/audio/transcriptions")
               return groq(request as unknown as Request);
+            if (alerts && request.url === "https://ntfy.sh/example-topic") {
+              alerts.push(await request.text());
+              return new MiniResponse(null, { status: 204 });
+            }
             return new MiniResponse("no network", { status: 500 });
           },
         },

@@ -1,7 +1,17 @@
 import { DurableObject } from "cloudflare:workers";
 import { deviceName } from "./claims.ts";
 import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
+import { computerStatus } from "./health.ts";
 import { json } from "./http.ts";
+import {
+  flushMonitor,
+  monitorBatch,
+  monitorDue,
+  observeMonitor,
+  sendAlert,
+  webhookAddress,
+  type MonitorState,
+} from "./monitor.ts";
 import { computer, offline, requestHeaders, startsWithin } from "./proxy.ts";
 import type { Settings } from "./settings.ts";
 import { type WatchInput, type WatchReply, watchCall } from "./watch.ts";
@@ -88,6 +98,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     readonly sockets = new Map<WebSocket, Live>();
     readonly busy = new Map<string, { start: number; n: number }>();
     connecting = 0;
+    private monitorRunning = false;
     readonly settings: Settings;
 
     constructor(ctx: DurableObjectState, env: E) {
@@ -105,6 +116,70 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
          CREATE TABLE IF NOT EXISTS connects (parent TEXT PRIMARY KEY, hash TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, challenge TEXT, name TEXT, number TEXT, approved INTEGER NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);`,
       );
+    }
+
+    /** Cron calls this RPC directly. It is not a browser route. */
+    async monitorComputers(scheduledTime: number): Promise<void> {
+      const monitoring = this.settings.monitoring;
+      if (!monitoring || this.monitorRunning) return;
+      const address = webhookAddress(monitoring.format, this.env[monitoring.webhookSecret]);
+      if (!address) return;
+      this.monitorRunning = true;
+      try {
+        // At most 20 probes and 20 notifications in one invocation, even in a large copy.
+        // Rotate through larger lists without any limit on the number of configured computers.
+        const storage = this.ctx.storage;
+        const computers = this.settings.computers;
+        const tickKey = "monitor:tick";
+        const previous = await storage.get<{ slot: number; cursor: number }>(tickKey);
+        const legacyCursor = previous ? 0 : ((await storage.get<number>("monitor:cursor")) ?? 0);
+        const tick = monitorBatch(
+          previous ?? { slot: -1, cursor: legacyCursor },
+          scheduledTime,
+          computers.length,
+        );
+        if (!tick) return;
+        await storage.put(tickKey, tick.next);
+        const probes = [];
+        for (let start = 0; start < tick.indices.length; start += 4) {
+          probes.push(
+            ...(await Promise.all(
+              tick.indices.slice(start, start + 4).map(async (index) => {
+                const entry = computers[index]!;
+                const status = await computerStatus(config, this.env, entry);
+                const key = `monitor:computer:${entry.id}:${entry.vpcServiceId}`;
+                const save = (state: MonitorState) => storage.put(key, state);
+                const previousState = await storage.get<MonitorState>(key);
+                const state = observeMonitor(
+                  previousState,
+                  status.online && !("problem" in status),
+                  scheduledTime,
+                );
+                if (state !== previousState) await save(state);
+                return { state, save, label: `${this.settings.workerName}: ${entry.label}` };
+              }),
+            )),
+          );
+        }
+        // Complete the checks and save all transitions before contacting the receiver.
+        const due = probes
+          .filter(({ state }) => monitorDue(state, scheduledTime))
+          .sort(
+            (a, b) =>
+              (a.state.pending?.[0]?.since ?? a.state.since) -
+              (b.state.pending?.[0]?.since ?? b.state.since),
+          )
+          .slice(0, 4);
+        await Promise.all(
+          due.map(({ state, save, label }) =>
+            flushMonitor(state, scheduledTime, label, save, (message) =>
+              sendAlert(monitoring.format, address, message),
+            ),
+          ),
+        );
+      } finally {
+        this.monitorRunning = false;
+      }
     }
 
     /** Counts one hit in a one-minute window; false once the window is full. */

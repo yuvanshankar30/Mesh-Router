@@ -10,6 +10,11 @@ export interface Computer {
   tokenSecret?: `T3_TOKEN_${string}`;
 }
 
+export interface Monitoring {
+  format: "ntfy" | "slack" | "discord";
+  webhookSecret: `MONITOR_WEBHOOK${string}`;
+}
+
 export interface Settings {
   origin: string;
   workerName: string;
@@ -20,6 +25,7 @@ export interface Settings {
   /** What the Mac, iPhone and Watch apps are called to Apple. Only their builds need it. */
   appBundleId?: string;
   voiceSecret?: `GROQ_API_KEY${string}`;
+  monitoring?: Monitoring;
 }
 
 export type Checked = { settings: Settings } | { problems: string[] };
@@ -79,6 +85,8 @@ export function checkSettings(value: unknown): Checked {
   function text(found: unknown, where: string, [test, must]: Rule) {
     if (found === undefined || found === "") problems.push(`${where} is missing`);
     else if (typeof found !== "string") problems.push(`${where} must be text`);
+    else if (/https?:\/\/(?:ntfy\.sh|hooks\.slack\.com|discord\.com\/api\/webhooks)\b/i.test(found))
+      problems.push(`${where} must not contain a webhook address`);
     else if (isExample(found)) problems.push(`${where} is still the example value`);
     else if (!test(found)) problems.push(`${where} ${must}`);
   }
@@ -94,7 +102,11 @@ export function checkSettings(value: unknown): Checked {
     // A mistyped name would otherwise be ignored without a word.
     for (const name of Object.keys(fields)) {
       if (!Object.hasOwn(required, name) && !others.includes(name))
-        problems.push(`${at(name)} is not a setting`);
+        problems.push(
+          /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+            ? `${at(name)} is not a setting`
+            : `${where || "the file"} contains an unknown setting`,
+        );
     }
     return fields;
   }
@@ -113,6 +125,7 @@ export function checkSettings(value: unknown): Checked {
     "computers",
     "appBundleId",
     "voiceSecret",
+    "monitoring",
   ]);
   if (site) {
     list(site.allowedEmails, "allowedEmails").forEach((email, index) => {
@@ -154,6 +167,14 @@ export function checkSettings(value: unknown): Checked {
         matches(/^GROQ_API_KEY(?:_[A-Z0-9_]+)?$/),
         "must start with GROQ_API_KEY",
       ]);
+    if (site.monitoring !== undefined)
+      object(site.monitoring, "monitoring", {
+        format: [matches(/^(ntfy|slack|discord)$/), "must be ntfy, slack or discord"],
+        webhookSecret: [
+          matches(/^MONITOR_WEBHOOK(?:_[A-Z0-9_]+)?$/),
+          "must start with MONITOR_WEBHOOK",
+        ],
+      });
     if (site.appBundleId !== undefined) text(site.appBundleId, "appBundleId", APP_ID);
   }
   return problems.length > 0 ? { problems } : { settings: value as Settings };

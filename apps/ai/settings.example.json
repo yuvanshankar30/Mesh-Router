@@ -1,7 +1,9 @@
 {
   "origin": "https://ai.example.com",
   "workerName": "meshrouter-gate",
-  "allowedEmails": ["you@example.com"],
+  "allowedEmails": [
+    "you@example.com"
+  ],
   "firebase": {
     "projectId": "YOUR_FIREBASE_PROJECT_ID",
     "apiKey": "YOUR_FIREBASE_WEB_API_KEY",
@@ -9,8 +11,20 @@
     "appId": "YOUR_FIREBASE_APP_ID"
   },
   "computers": [
-    { "id": "pc", "label": "PC", "vpcServiceId": "YOUR_VPC_SERVICE_ID" },
-    { "id": "mac", "label": "MacBook", "vpcServiceId": "YOUR_VPC_SERVICE_ID" }
+    {
+      "id": "pc",
+      "label": "PC",
+      "vpcServiceId": "YOUR_VPC_SERVICE_ID"
+    },
+    {
+      "id": "mac",
+      "label": "MacBook",
+      "vpcServiceId": "YOUR_VPC_SERVICE_ID"
+    }
   ],
-  "appBundleId": "com.example.meshrouter"
+  "appBundleId": "com.example.meshrouter",
+  "monitoring": {
+    "format": "ntfy",
+    "webhookSecret": "MONITOR_WEBHOOK"
+  }
 }

@@ -109,6 +109,8 @@ const answers = {
 const reply = (body, type, extra = {}) =>
   new Response(body, { headers: { "content-type": type, ...extra } });
 
+let monitorDown = false;
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -120,7 +122,14 @@ export default {
     // Answers later than most requests may take, like a server that installs its browser first.
     if (url.searchParams.has("slow")) await new Promise((resolve) => setTimeout(resolve, 3000));
     const expired = headers.authorization === "Bearer expired";
-    if (path === "/api/auth/session") return Response.json({ authenticated: !expired });
+    if (path === "/monitor-down") {
+      monitorDown = url.search === "?on";
+      return new Response("");
+    }
+    if (path === "/api/auth/session") {
+      if (monitorDown) return new Response("private detail", { status: 503 });
+      return Response.json({ authenticated: !expired });
+    }
     if (expired && (path.startsWith("/api/") || path === "/ws"))
       return Response.json({ code: "auth_invalid" }, { status: 401 });
     if (request.headers.get("upgrade") === "websocket") {
@@ -263,7 +272,11 @@ export default {
           messages: [],
           turnItems: [
             { type: "error", runId: "run:0", failure: { message: "An older problem" } },
-            { type: "error", runId: "run:1", failure: { message: `Not found. ${"x".repeat(500)}` } },
+            {
+              type: "error",
+              runId: "run:1",
+              failure: { message: `Not found. ${"x".repeat(500)}` },
+            },
             { type: "user_message", runId: "run:1" },
           ],
         },

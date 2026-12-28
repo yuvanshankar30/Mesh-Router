@@ -173,3 +173,46 @@ sign-ins it can check with [usage access](../meshrouter/docs/user/usage.md) allo
   `python3 apps/ai/ops/install-iphone.test.py`.
 - `testflight.sh check|archive|upload`: puts the same apps on TestFlight. Needs a paid membership.
   `archive` runs `check-gate.sh` before building. See [the release guide](../../../docs/guides/apple-release.md).
+
+## Site monitor
+
+The gate checks its computers, but a separate computer must check the website in case
+the gate itself stops. Configure [offline alerts](../gate/README.md#offline-alerts) first.
+On one normally awake computer, save the same webhook address in an owner-only file
+outside the repository. The check reads the selected hosting settings, fetches the public
+sign-in page, and saves its last state in a local file. It sends once after two misses and
+once when the page recovers. After a failed site probe it checks independent HTTPS connectivity.
+If the checker appears offline, the miss does not count. A failed notification backs off and is
+retried on a later run. Without monitoring settings or the webhook, the check exits before doing
+network or state-file work.
+
+Run once from within the repo using your own absolute paths (the arguments are file
+paths, never the webhook address):
+
+```sh
+node apps/ai/ops/check-site.mjs /path/to/private/site-state.json /path/to/private/webhook.txt
+```
+
+Set `MESHROUTER_SETTINGS` to an absolute settings path if checking the test site or using
+a different location. Use separate state files and receiver secrets for live and test. State
+written by this version is tied to its configured site. The optional last
+argument can be omitted if the configured webhook secret is already in the process
+environment.
+
+Schedule that exact command every five minutes on one computer. For macOS/Linux use
+`crontab -e` and add a line like the following (use full paths to Node and the checkout,
+and quote paths containing spaces). Protect the webhook file with mode 600.
+
+```cron
+*/5 * * * * /path/to/node /path/to/repo/apps/ai/ops/check-site.mjs /path/to/private/site-state.json /path/to/private/webhook.txt
+```
+
+For Windows use Task Scheduler, an ordinary user task repeating every five minutes
+indefinitely, with the full path to `node.exe` as Program and the quoted script, state
+file and secret file paths as Arguments. Grant only the task's user access to the
+secret file. Choose “Do not start a new instance” if the task is already running.
+No server restart or public listener is required.
+
+Use the computer's normal network connection and keep it awake. If the checking
+computer itself loses power or internet it cannot send a site alert. The gate's computer
+alerts still work if the gate and its receiver are available.

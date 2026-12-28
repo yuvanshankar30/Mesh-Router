@@ -19,5 +19,9 @@
     }
   ],
   "appBundleId": "com.example.meshrouter.test",
-  "voiceSecret": "GROQ_API_KEY_TEST"
+  "voiceSecret": "GROQ_API_KEY_TEST",
+  "monitoring": {
+    "format": "ntfy",
+    "webhookSecret": "MONITOR_WEBHOOK_TEST"
+  }
 }

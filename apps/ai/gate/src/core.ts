@@ -1,7 +1,8 @@
 import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
 import { type Fresh, gateClass, sha256 } from "./gate.ts";
+import { computerStatus } from "./health.ts";
 import { appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
-import { computer, proxy, requestHeaders, target } from "./proxy.ts";
+import { proxy, target } from "./proxy.ts";
 import { voiceName, type Settings } from "./settings.ts";
 import { transcribe } from "./voice.ts";
 import type { WatchInput } from "./watch.ts";
@@ -157,27 +158,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
   /** `problem: "token"` means the computer answers but refuses the gate's own token. */
   async function computers(env: E, settings: Settings): Promise<Response> {
     const list = await Promise.all(
-      settings.computers.map(async ({ id, label }) => {
-        const upstream = computer(config, env, id);
-        const off = { id, label, online: false };
-        if (!upstream) return off;
-        try {
-          const response = await upstream.send("/api/auth/session", {
-            headers: requestHeaders(new Headers(), upstream.token),
-            redirect: "manual",
-            signal: AbortSignal.timeout(LIMITS.statusMs),
-          });
-          if (!response.ok) {
-            await response.body?.cancel();
-            return off;
-          }
-          const session = (await response.json()) as { authenticated?: boolean } | null;
-          const refused = session?.authenticated === false;
-          return { ...off, online: true, ...(refused ? { problem: "token" } : {}) };
-        } catch {
-          return off;
-        }
-      }),
+      settings.computers.map((entry) => computerStatus(config, env, entry)),
     );
     return json(200, { computers: list });
   }

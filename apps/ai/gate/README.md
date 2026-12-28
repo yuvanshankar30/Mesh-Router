@@ -230,3 +230,55 @@ pnpm emulators                   # Google sign-in stand-in; leave it running
 
 Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`. Nothing runs at
 `DEV_FIRESTORE_EMULATOR_URL`, so the list of saved sign-ins does not work locally.
+
+## Offline alerts
+
+Add the optional `monitoring` object in the checked settings file:
+
+```json
+"monitoring": {
+  "format": "ntfy",
+  "webhookSecret": "MONITOR_WEBHOOK"
+}
+```
+
+Choose `ntfy`, `slack` or `discord`. For ntfy.sh choose a long, unguessable topic and
+subscribe to it in the ntfy app. For Slack or Discord create an incoming webhook in your
+chosen channel. Keep the complete HTTPS address secret. From `apps/ai/gate`, generate
+the configuration and provision its secret without placing the address on a command line:
+
+```sh
+pnpm settings
+pnpm exec wrangler secret put MONITOR_WEBHOOK
+```
+
+For the test Worker use `MONITOR_WEBHOOK_TEST` (or its configured secret name) and
+`-c wrangler.test.jsonc` after generating the test config. Release the configured Worker
+after owner approval. Use a separate receiver or topic for test. To turn monitoring off, remove the
+`monitoring` settings and release again. This clears the cron schedule. A missing or invalid secret
+makes an already configured schedule skip all monitoring work.
+
+Every five minutes the gate checks the same authenticated computer endpoint as the
+computer list. After two consecutive misses it sends one “can't be reached” alert.
+This covers a stopped tunnel, unreachable computer or refused token. After the first
+successful check it sends one recovery. Messages contain the configured Worker name, display label,
+state and time (UTC). Use non-private display labels. The receiver's address, computer responses and chat data never appear in messages or application logs.
+Pending alerts and their retry deadlines survive restarts. The cron checks computers independently
+of session alarms. Each tick records its claims before probing and drops delayed ticks from earlier
+intervals. The gate saves the observations before contacting the receiver. Failed deliveries back
+off, and persistent flapping while the receiver is unavailable keeps the oldest pending transition
+and the latest state. A receiver that accepts a request but loses its acknowledgment can see a retry.
+
+The gate cannot report its own outage. Schedule the [independent site check](../ops/README.md#site-monitor)
+on a computer separate from the gate.
+
+Budget per configured copy: 288 cron invocations and Durable Object calls/day. Each tick makes at
+most 20 probes and four delivery attempts. Lists longer than 20 rotate between ticks. These checks
+use the existing Worker and Durable Object, with no additional paid services. The independent
+monitor adds up to 288 site probes/day. Its fallback connectivity checks run only on a failed site
+probe.
+
+To verify before going live, provision the test copy, run the site check on a separate
+computer, stop the test tunnel or test server for two polls, then restart it. Expect
+one unreachable and one recovery. Repeat by taking the test site itself offline and
+bringing it back. Keep the live service running.

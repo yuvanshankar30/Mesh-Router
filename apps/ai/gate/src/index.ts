@@ -1,7 +1,8 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { checkClaims } from "./claims.ts";
-import type { GateConfig } from "./config.ts";
+import { type Env, type GateConfig, settingsOf } from "./config.ts";
 import { createGate } from "./core.ts";
+import { runScheduledMonitor } from "./monitor.ts";
 import { bindingName } from "./settings.ts";
 
 const JWKS = createRemoteJWKSet(
@@ -32,4 +33,25 @@ const config: GateConfig = {
 const { Gate, handler } = createGate(config);
 
 export { Gate };
-export default handler;
+export default {
+  ...handler,
+  async scheduled(controller: ScheduledController, env: Env) {
+    const monitoring = settingsOf(env)?.monitoring;
+    try {
+      await runScheduledMonitor(
+        monitoring,
+        monitoring ? env[monitoring.webhookSecret] : undefined,
+        controller.scheduledTime,
+        Date.now(),
+        async (time) => {
+          const stub = env.GATE.get(env.GATE.idFromName("gate")) as DurableObjectStub &
+            InstanceType<typeof Gate>;
+          await stub.monitorComputers(time);
+        },
+      );
+    } catch {
+      // An exception may contain credentials or computer response details.
+      console.error("monitor_failed");
+    }
+  },
+};

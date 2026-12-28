@@ -172,3 +172,59 @@ describe("test copy isolation", () => {
     expect(() => checkIsolation(SETTINGS, settings)).toThrow(problem);
   });
 });
+
+describe("monitoring settings", () => {
+  const monitoring = { format: "ntfy", webhookSecret: "MONITOR_WEBHOOK" } as const;
+  it("adds a schedule only for configured monitoring and keeps the address out of the config", () => {
+    expect(wranglerConfig(SETTINGS)).toHaveProperty("triggers.crons", []);
+    const configured = { ...SETTINGS, monitoring };
+    expect(checkSettings(configured)).toEqual({ settings: configured });
+    expect(wranglerConfig(configured)).toHaveProperty("triggers.crons", ["*/5 * * * *"]);
+    expect(
+      problems({
+        ...configured,
+        monitoring: { ...monitoring, address: "https://example.com/private" },
+      }),
+    ).toContain("monitoring.address is not a setting");
+    const address = "https://example.net/private-example";
+    expect(
+      problems({ ...configured, monitoring: { ...monitoring, [address]: true } }).join(" "),
+    ).not.toContain(address);
+    expect(problems({ ...configured, monitoring: { ...monitoring, format: "email" } })).toContain(
+      "monitoring.format must be ntfy, slack or discord",
+    );
+    expect(problems({ ...configured, monitoring: { ...monitoring, webhookSecret: "" } })).toContain(
+      "monitoring.webhookSecret is missing",
+    );
+  });
+});
+
+it("rejects a monitoring secret name shared by live and test", () => {
+  const monitoring = { format: "discord", webhookSecret: "MONITOR_WEBHOOK" } as const;
+  const test = {
+    ...SETTINGS,
+    origin: "https://test.example.net",
+    workerName: "meshrouter-gate-test",
+    firebase: { projectId: "test-example", apiKey: "test-key", authDomain: "test.example.net" },
+    computers: [
+      {
+        id: "pc",
+        label: "Test",
+        vpcServiceId: "test-service",
+        tokenSecret: "T3_TOKEN_TEST_PC" as const,
+      },
+    ],
+    voiceSecret: "GROQ_API_KEY_TEST" as const,
+    monitoring,
+  };
+  expect(() => checkIsolation({ ...SETTINGS, monitoring }, test)).toThrow("secret name");
+  expect(() =>
+    checkIsolation(
+      { ...SETTINGS, monitoring },
+      {
+        ...test,
+        monitoring: { ...monitoring, webhookSecret: "MONITOR_WEBHOOK_TEST" },
+      },
+    ),
+  ).not.toThrow();
+});

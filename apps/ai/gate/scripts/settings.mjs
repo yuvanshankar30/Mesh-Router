@@ -65,8 +65,16 @@ export function checkIsolation(live, test) {
   );
   shared(
     "secret name",
-    [...test.computers.map(tokenName), voiceName(test)],
-    [...live.computers.map(tokenName), voiceName(live)],
+    [
+      ...test.computers.map(tokenName),
+      voiceName(test),
+      ...(test.monitoring ? [test.monitoring.webhookSecret] : []),
+    ],
+    [
+      ...live.computers.map(tokenName),
+      voiceName(live),
+      ...(live.monitoring ? [live.monitoring.webhookSecret] : []),
+    ],
   );
   if (test.appBundleId && test.appBundleId === live.appBundleId)
     problems.push("Test appBundleId overlaps live settings.");
@@ -95,6 +103,8 @@ export function wranglerConfig(settings, environment = "live") {
     routes: [{ pattern: new URL(settings.origin).hostname, custom_domain: true }],
     workers_dev: false,
     preview_urls: false,
+    // Send an empty list to remove any schedule from a previous release.
+    triggers: { crons: settings.monitoring ? ["*/5 * * * *"] : [] },
     assets: {
       directory: "./assets-dist",
       binding: "ASSETS",
@@ -106,7 +116,7 @@ export function wranglerConfig(settings, environment = "live") {
     durable_objects: { bindings: [{ name: "GATE", class_name: "Gate" }] },
     migrations: [{ tag: "v1", new_sqlite_classes: ["Gate"] }],
     // Invocation logs would record request headers.
-    observability: { enabled: true, logs: { invocation_logs: false } },
+    observability: { enabled: true, logs: { invocation_logs: false }, traces: { enabled: false } },
     // Nothing in the settings is a secret. The Worker checks them again.
     vars: { GATE_SETTINGS: settings },
     // Private links (no public host name) to T3 on each computer, through its own tunnel. A
