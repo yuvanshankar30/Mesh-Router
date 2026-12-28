@@ -13,6 +13,7 @@ import {
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 import {
   commandDescription,
+  commandFolder,
   dynamicToolTitle,
   formatReadToolLabel,
   formatSearchToolLabel,
@@ -9507,6 +9508,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   type: "command_execution",
                   input: commandInputFromClaudeTool(input.toolName, input.toolInput, input.status),
                   ...commandDescription(nativeToolInput),
+                  ...commandFolder(nativeToolInput, input.context?.input.runtimePolicy.cwd),
                   ...claudeSavedOutput(input.output),
                   ...(outputText.length === 0 ? {} : { output: outputText }),
                   ...(exitCode === undefined ? {} : { exitCode }),

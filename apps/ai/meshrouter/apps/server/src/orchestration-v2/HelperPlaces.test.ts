@@ -6,6 +6,7 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -24,6 +25,7 @@ import * as McpSchema from "effect/ai/McpSchema";
 import * as McpServer from "effect/ai/McpServer";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+import { makeTurnItem } from "../../testkit/PersistenceFixtures.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
@@ -32,6 +34,7 @@ import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMoc
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
+import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -124,6 +127,7 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
     const eventSink = yield* EventSink.EventSinkV2;
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
     const server = yield* McpServer.McpServer;
     const schedules = yield* ScheduledTaskService.ScheduledTaskService;
     const projects = yield* ProjectStore.ProjectStoreV2;
@@ -225,11 +229,16 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
           runOrdinal: started.turn.runOrdinal,
           threadDisposition: "reusable",
           ...(status === "completed"
-            ? { status }
+            ? { status, failure: null }
             : {
                 status,
                 failureItemOrdinal: 1,
-                failure: { class: "provider_error", message: "Stopped.", code: null },
+                failure: {
+                  class: "provider_error",
+                  message: "Stopped.",
+                  code: null,
+                  retryable: null,
+                },
               }),
         },
       ];
@@ -241,6 +250,27 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
         Effect.forEach(events, (event) => Queue.offer(started.events, event)),
       );
       yield* worker.drain();
+    });
+
+    /** Reports a shell command in the thread's running turn, as the provider would. */
+    const ran = Effect.fn("ran")(function* (threadId: ThreadId, input: string, exitCode: number) {
+      const started = turns.findLast(({ turn }) => turn.threadId === threadId);
+      assert.isDefined(started);
+      const itemId = TurnItemId.make(`command:${threadId}`);
+      yield* Queue.offer(started.events, {
+        type: "turn_item.updated",
+        driver,
+        turnItem: makeTurnItem(threadId, itemId, yield* DateTime.now, {
+          type: "command_execution",
+          runId: started.turn.runId,
+          nodeId: started.turn.rootNodeId,
+          providerThreadId: started.turn.providerThread.id,
+          ordinal: 100,
+          input,
+          cwd,
+          exitCode,
+        }),
+      });
     });
 
     const call = (
@@ -258,7 +288,6 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
       call(...args).pipe(
         Effect.map((result) => {
           assert.notStrictEqual(result.isError, true, JSON.stringify(result.content));
-          // oxlint-disable-next-line typescript/no-explicit-any -- each test reads its tool's fields.
           return result.structuredContent as any;
         }),
       );
@@ -286,11 +315,15 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
     yield* startChat(lead);
     return {
       orchestrator,
+      outbox,
       worker,
       schedules,
       cwd,
       startChat,
       endTurn,
+      ran,
+      /** Lets a queued turn of the thread start. */
+      started: (threadId: ThreadId) => until(providerRuns(threadId), worker.drain()),
       say,
       call,
       ok,
@@ -307,6 +340,26 @@ const makeServer = Effect.fn("makeServer")(function* (limits: {
 
 const RUNNING = /Running helper limit reached \(maxRunningHelpers is (\d+)\)/;
 const DEPTH = /Helper depth limit reached \(maxHelperDepth is (\d+)\)/;
+
+describe("delegated task checks", () => {
+  it.effect("reads verified once the helper has run the check it was given", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({});
+      const started = yield* server.ok("delegate_task", {
+        ...server.task("checked"),
+        checks: ["pnpm test"],
+      });
+      const threadId = ThreadId.make(started.childThreadId);
+      yield* server.started(threadId);
+      yield* server.ran(threadId, "pnpm test", 0);
+      yield* server.endTurn(threadId);
+      const { status, verification } = yield* server.ok("task_status", { taskId: started.taskId });
+      assert.strictEqual(status, "completed");
+      assert.strictEqual(verification.state, "verified");
+      assert.strictEqual(verification.checks[0].outcome, "passed");
+    }).pipe(Effect.scoped),
+  );
+});
 
 describe("helper limits", () => {
   it("defaults to three levels and eight running helpers, within bounds", () => {
@@ -358,6 +411,25 @@ describe("helper limits", () => {
       yield* server.ok("task_cancel", { taskId: queued.taskId });
       yield* server.worker.drain();
       yield* server.ok("delegate_task", server.task("next"));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps a helper's place while its turn waits to continue after a restart", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 1 });
+      const helper = yield* server.delegate(lead, "cut");
+      const run = (yield* server.orchestrator.getThreadProjection(helper.threadId)).runs[0]!;
+      yield* server.endTurn(helper.threadId, "failed");
+      // As recovery leaves it: the run is over and its continuation is still to run.
+      yield* server.outbox.enqueue([
+        {
+          id: `effect:restart-continuation:${run.id}`,
+          commandId: CommandId.make("restart"),
+          threadId: helper.threadId,
+          request: { type: "provider-runtime.continue", sourceRunId: run.id, processLossCount: 1 },
+        },
+      ]);
+      assert.match(yield* server.refusal("delegate_task", server.task("next")), RUNNING);
     }).pipe(Effect.scoped),
   );
 
@@ -483,7 +555,7 @@ describe("helper limits", () => {
         runtimeMode: "full-access",
         interactionMode: "default",
         workspaceStrategy: { type: "root" },
-        schedule: { type: "interval", every: 1, unit: "days" },
+        schedule: { type: "interval", everyMs: 86_400_000 },
         threadMode: "new_thread",
         enabled: true,
       });
@@ -571,7 +643,7 @@ describe("helper limits", () => {
       assert.match(failsThere, RUNNING);
       // It did not start after all, so the place is free again.
       yield* server.delegate(lead, "after");
-      const error = yield* helperPlaces.hold("another", lead).pipe(Effect.flip);
+      const error = yield* helperPlaces.hold("another", lead).pipe(Effect.asVoid, Effect.flip);
       assert.match(error.message, RUNNING);
     }).pipe(Effect.scoped),
   );

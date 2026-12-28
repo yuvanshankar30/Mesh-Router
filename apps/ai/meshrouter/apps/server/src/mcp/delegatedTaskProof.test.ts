@@ -20,15 +20,20 @@ const command = (
     readonly exitCode?: number;
     readonly status?: OrchestrationV2TurnItem["status"];
     readonly toolNonExecutionKind?: string;
+    /** Null: the provider did not say where it ran. */
+    readonly cwd?: string | null;
   },
-) =>
-  makeTurnItem(threadId, TurnItemId.make(`item:${ordinal}`), now, {
+) => {
+  const { cwd = "/repo", ...rest } = result;
+  return makeTurnItem(threadId, TurnItemId.make(`item:${ordinal}`), now, {
     type: "command_execution",
     runId,
     ordinal,
     input,
-    ...result,
+    ...(cwd === null ? {} : { cwd }),
+    ...rest,
   });
+};
 const edit = (ordinal: number, status: OrchestrationV2TurnItem["status"] = "completed") =>
   makeTurnItem(threadId, TurnItemId.make(`item:${ordinal}`), now, {
     type: "file_change",
@@ -40,19 +45,34 @@ const edit = (ordinal: number, status: OrchestrationV2TurnItem["status"] = "comp
 
 const verify = (
   turnItems: ReadonlyArray<OrchestrationV2TurnItem>,
-  options: { readonly status?: "completed" | "failed" | "cancelled" } = {},
+  options: {
+    readonly status?: "completed" | "failed" | "cancelled";
+    readonly folder?: string | null;
+    /** Items of a run the child started after the answer. */
+    readonly later?: ReadonlyArray<OrchestrationV2TurnItem>;
+  } = {},
 ) =>
   taskVerification({
     status: options.status ?? "completed",
     checks: ["pnpm test"],
-    evidence: { runs: [run], turnItems, checkpoints: [], checkpointScopes: [] },
+    evidence: {
+      runs: [run],
+      turnItems: [...turnItems, ...(options.later ?? [])],
+      checkpoints: [],
+      checkpointScopes: [],
+      folder: options.folder === undefined ? "/repo/" : options.folder,
+      laterRuns: options.later === undefined ? [] : [laterRun],
+    },
   });
 
 const passed = { exitCode: 0 };
+const laterRunId = RunId.make("run:proof-child-later");
+const laterRun = makeRun(threadId, laterRunId, now);
+const laterEdit = { ...edit(9), runId: laterRunId };
 
 describe("taskVerification", () => {
   it.each<
-    readonly [
+    [
       name: string,
       state: OrchestratorMcpTaskVerification["state"],
       items: ReadonlyArray<OrchestrationV2TurnItem>,
@@ -67,6 +87,11 @@ describe("taskVerification", () => {
       [command(1, "pnpm test", { exitCode: 1, status: "failed" }), command(2, "pnpm test", passed)],
     ],
     ["a later edit was refused", "verified", [command(1, "pnpm test", passed), edit(2, "failed")]],
+    [
+      "only reading followed it",
+      "verified",
+      [command(1, "pnpm test", passed), command(2, "git diff --stat", passed)],
+    ],
     ["the check exited 1", "failed", [command(1, "pnpm test", { exitCode: 1, status: "failed" })]],
     [
       "it failed after a pass",
@@ -92,9 +117,48 @@ describe("taskVerification", () => {
     ],
     ["it still runs", "unverified", [command(1, "pnpm test", { status: "running" })]],
     ["files changed after it", "unverified", [command(1, "pnpm test", passed), edit(2)]],
+    [
+      "a command that may write followed it",
+      "unverified",
+      [command(1, "pnpm test", passed), command(2, "sed -i s/a/b/ src/a.ts", passed)],
+    ],
+    [
+      "a redirect followed it",
+      "unverified",
+      [command(1, "pnpm test", passed), command(2, "cat a > src/a.ts", passed)],
+    ],
     ["the task was cancelled", "unverified", [command(1, "pnpm test", passed)], "cancelled"],
   ])("%s: %s", (_name, state, items, status) => {
     assert.equal(verify(items, status === undefined ? {} : { status }).state, state);
+  });
+
+  it.each([
+    ["it ran in another folder", { folder: "/elsewhere" }, {}],
+    ["the task's folder is unknown", { folder: null }, {}],
+    ["the child edited in a later run", { later: [laterEdit] }, {}],
+    ["the command's folder was not recorded", {}, { cwd: null }],
+  ])("%s: unverified", (_name, options, ran) => {
+    assert.equal(
+      verify([command(1, "pnpm test", { ...passed, ...ran })], options).state,
+      "unverified",
+    );
+  });
+
+  it.each<[before: string, state: OrchestratorMcpTaskVerification["state"]]>([
+    ["cd /repo && git status", "verified"],
+    ["cd /elsewhere", "unverified"],
+    ["bash -lc 'pushd packages/web'", "unverified"],
+  ])("in the chat's work folder after `%s`: %s", (before, state) => {
+    const assumed = makeTurnItem(threadId, TurnItemId.make("item:2"), now, {
+      type: "command_execution",
+      runId,
+      ordinal: 2,
+      input: "pnpm test",
+      cwd: "/repo",
+      cwdAssumed: true,
+      exitCode: 0,
+    });
+    assert.equal(verify([command(1, before, passed), assumed]).state, state);
   });
 
   it("says what each check did and which ones nobody ran", () => {
@@ -106,6 +170,8 @@ describe("taskVerification", () => {
         turnItems: [command(1, "pnpm test", passed)],
         checkpoints: [],
         checkpointScopes: [],
+        folder: "/repo",
+        laterRuns: [],
       },
     });
     assert.equal(result.state, "unverified");
@@ -132,6 +198,8 @@ describe("taskVerification", () => {
       evidence: {
         runs: [run],
         turnItems: [],
+        folder: null,
+        laterRuns: [],
         checkpointScopes: [
           makeCheckpointScope(threadId, root, now),
           makeCheckpointScope(threadId, nested, now, {

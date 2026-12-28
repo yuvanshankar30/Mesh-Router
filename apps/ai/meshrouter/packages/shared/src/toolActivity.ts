@@ -44,6 +44,26 @@ export function commandDescription(input: unknown) {
   return typeof description === "string" && description.trim() ? { description } : {};
 }
 
+/**
+ * The folder to record for a command: the one its tool call names, else the chat's work folder.
+ * The latter is marked as assumed, since an earlier `cd` may have moved the shell.
+ */
+export function commandFolder(input: unknown, workFolder: string | null | undefined) {
+  const record = asRecord(input);
+  const named = ["cwd", "workdir", "working_directory", "workingDirectory", "dir_path", "directory"]
+    .map((key) => asTrimmedString(record?.[key]))
+    .find((value) => value !== undefined);
+  if (named === undefined) return workFolder ? { cwd: workFolder, cwdAssumed: true } : {};
+  if (/^(?:\/|[A-Za-z]:[\\/])/u.test(named)) return { cwd: named };
+  if (!workFolder) return {};
+  const parts = workFolder.replace(/\/+$/u, "").split("/");
+  for (const part of named.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return { cwd: parts.join("/") || "/" };
+}
+
 function asTrimmedString(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;

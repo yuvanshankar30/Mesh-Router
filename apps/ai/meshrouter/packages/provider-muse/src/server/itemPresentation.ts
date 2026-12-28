@@ -2,7 +2,7 @@ import type {
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemStatus,
 } from "@t3tools/contracts/orchestrationV2";
-import { commandDescription } from "@t3tools/shared/toolActivity";
+import { commandDescription, commandFolder } from "@t3tools/shared/toolActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -33,7 +33,10 @@ type MuseToolPresentation = {
   readonly status: OrchestrationV2TurnItemStatus;
   readonly title: string | null;
 } & (
-  | Fields<"command_execution", "type" | "input" | "output" | "exitCode" | "description">
+  | Fields<
+      "command_execution",
+      "type" | "input" | "output" | "exitCode" | "description" | "cwd" | "cwdAssumed"
+    >
   | Fields<"file_change", "type" | "fileName" | "oldStr" | "newStr" | "diffStr">
   | Fields<"web_search", "type" | "patterns" | "results">
   | Fields<"dynamic_tool", "type" | "toolName" | "input" | "output">
@@ -57,6 +60,7 @@ export function isMuseCommand(item: MuseItem) {
 export function museToolPresentation(
   item: MuseItem,
   status = museItemStatus(item),
+  workFolder?: string | null,
 ): MuseToolPresentation {
   let args: Record<string, unknown> | undefined;
   if (item.args) {
@@ -99,6 +103,7 @@ export function museToolPresentation(
       ...shared,
       type: "command_execution",
       ...commandDescription(args),
+      ...commandFolder(args, workFolder),
       input: item.commandText ?? stringArg("command", "cmd") ?? item.args ?? "",
       output,
       ...(item.exitCode === undefined ? {} : { exitCode: item.exitCode }),

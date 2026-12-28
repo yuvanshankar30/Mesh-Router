@@ -8,7 +8,7 @@ import {
   exitSignalFromCause,
 } from "@t3tools/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
-import { commandDescription } from "@t3tools/shared/toolActivity";
+import { commandDescription, commandFolder } from "@t3tools/shared/toolActivity";
 import { readToolOutputImage } from "@t3tools/shared/toolOutput";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
@@ -1561,6 +1561,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               type: "command_execution",
               input: recordString(args, "command") ?? "",
               ...commandDescription(args),
+              ...commandFolder(args, input.runtimePolicy.cwd),
               ...(outputText.length > 0 ? { output: outputText } : {}),
               ...(exitCode === undefined ? {} : { exitCode }),
             },

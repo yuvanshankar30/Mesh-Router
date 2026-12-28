@@ -9,6 +9,7 @@ import type {
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { commandFolder } from "@t3tools/shared/toolActivity";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
@@ -126,6 +127,7 @@ export const nativeRef = (nativeId: string, strength: "strong" | "weak" = "stron
 export function makeCopilotProjection(options: {
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
   readonly emit: (event: ProviderAdapter.ProviderAdapterEvent) => Effect.Effect<void>;
+  readonly workFolder?: (threadId: ThreadId) => string | null | undefined;
 }) {
   const { emit, idAllocator } = options;
   const derived = (nativeItemId: string) => ({ driver: COPILOT_PROVIDER, nativeItemId });
@@ -334,13 +336,19 @@ export function makeCopilotProjection(options: {
       startedAt: tool.startedAt,
       completedAt: status === "running" ? null : now,
     });
+    const item = copilotToolItem(itemBase({ ...tool, lane, nodeId, status, now }), {
+      start: tool.start,
+      complete,
+      proposedDiff: tool.proposedDiff,
+      streamedOutput: tool.streamedOutput,
+    });
     yield* emitItem(
-      copilotToolItem(itemBase({ ...tool, lane, nodeId, status, now }), {
-        start: tool.start,
-        complete,
-        proposedDiff: tool.proposedDiff,
-        streamedOutput: tool.streamedOutput,
-      }),
+      item.type === "command_execution"
+        ? {
+            ...item,
+            ...commandFolder(tool.start.arguments, options.workFolder?.(item.threadId)),
+          }
+        : item,
     );
   });
 

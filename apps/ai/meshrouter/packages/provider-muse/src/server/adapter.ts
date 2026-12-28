@@ -769,7 +769,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             summary: text || item.reason,
           };
         } else {
-          turnItem = { ...base, ...museToolPresentation(item, status) };
+          turnItem = { ...base, ...museToolPresentation(item, status, input.runtimePolicy.cwd) };
         }
         yield* emit({
           type: "node.updated",

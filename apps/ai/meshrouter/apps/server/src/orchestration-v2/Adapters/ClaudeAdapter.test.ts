@@ -5747,6 +5747,28 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("records the chat's work folder for a Claude command", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Run the tests");
+      const id = "bash-folder";
+      yield* h.claude.emitAndWait(
+        F.assistantToolUse({ id, name: "Bash", input: { command: "pnpm test" } }),
+      );
+      yield* h.claude.emitAndWait(F.toolResult({ toolUseId: id, content: "ok" }));
+      yield* h.finishTurn("Ran");
+      const item = h.harness
+        .eventsOf("turn_item.updated")
+        .map((e) => e.turnItem)
+        .findLast((i) => i.nativeItemRef?.nativeId === id);
+      assert.deepInclude(item, {
+        type: "command_execution",
+        cwd: "/workspace",
+        cwdAssumed: true,
+      });
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("keeps Claude's inline command preview and the path to the saved output", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();
@@ -12925,7 +12947,10 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
           F.taskNotification({ taskId: "agent", toolUseId: "toolu-agent" }),
         );
         yield* h.awaitContinuation(1);
-        assert.isTrue(h.publishedRoster().some((t) => t.endedSubagent));
+        // The roster is published after the continuation is offered, so wait for that event.
+        yield* h.harness.awaitEventOf("provider_thread.updated", (e) =>
+          (e.providerThread.pendingBackgroundTasks ?? []).some((t) => t.endedSubagent === true),
+        );
         const reply = yield* h.startTurn("Intervening reply.");
         const { providerTurn } = yield* h.harness.awaitEventOf(
           "provider_turn.updated",

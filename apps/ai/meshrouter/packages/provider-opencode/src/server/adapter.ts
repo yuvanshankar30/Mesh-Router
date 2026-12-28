@@ -2348,6 +2348,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 files,
                 completedMetadata:
                   part.state.status === "completed" ? part.state.metadata : undefined,
+                workFolder: cwd,
               });
           yield* emitProviderEvent({
             type: "node.updated",

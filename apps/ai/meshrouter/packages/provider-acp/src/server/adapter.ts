@@ -93,6 +93,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 
 import {
   commandDescription,
+  commandFolder,
   formatReadToolLabel,
   formatSearchToolLabel,
   searchToolLabelParts,
@@ -2382,8 +2383,9 @@ function buildAcpStandardToolTurnItem(input: {
   };
   readonly toolCall: AcpToolCallState;
   readonly searchedFile: boolean;
+  readonly workFolder: string | null;
 }): OrchestrationV2TurnItem {
-  const { base, toolCall, searchedFile } = input;
+  const { base, toolCall, searchedFile, workFolder } = input;
   const { status, title } = base;
   const rawInput = toolCall.data.rawInput;
   const rawOutput = toolCall.data.rawOutput ?? toolCall.data.content;
@@ -2486,6 +2488,7 @@ function buildAcpStandardToolTurnItem(input: {
         type: "command_execution",
         input: toolCall.command ?? monitorCommand,
         ...commandDescription(rawInputRecord),
+        ...commandFolder(rawInputRecord, workFolder),
         ...(output === undefined ? {} : { output }),
         ...(exitCode === undefined ? {} : { exitCode }),
       };
@@ -2546,6 +2549,7 @@ function buildAcpStandardToolTurnItem(input: {
           type: "command_execution",
           input: toolCall.command ?? monitorCommand,
           ...commandDescription(rawInputRecord),
+          ...commandFolder(rawInputRecord, workFolder),
           ...(output === undefined ? {} : { output }),
           ...(exitCode === undefined ? {} : { exitCode }),
           ...(inputVariant === "monitor" ? { monitor: true } : {}),
@@ -5205,6 +5209,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       base,
                       toolCall,
                       searchedFile: yield* isSearchedFile(toolCall),
+                      workFolder: input.runtimePolicy.cwd,
                     });
               yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
               return true;
@@ -7038,6 +7043,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 toolCall,
                 context.input.runtimePolicy.cwd ?? process.cwd(),
               ),
+              workFolder: context.input.runtimePolicy.cwd,
             });
           }
           yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
