@@ -16,7 +16,7 @@ No serious finding is open. The tests ran on local copies with made-up computers
 ## Not covered
 
 - The live site, a real Cloudflare tunnel, real accounts and real devices.
-- All of the original [T3 Code](../apps/ai/meshrouter/README.md). The parts named above were read first.
+- All of the code from the [original project](../README.md). The parts named above were read first.
 - Two real people on one site: [test 10](guides/people-design.md#tests-that-prove-it) is still to be done by hand.
 - One relay object serves everyone on a site, so one heavy user can slow the others down. Invite only people you trust.
 

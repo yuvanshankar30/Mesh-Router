@@ -102,7 +102,7 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   `/env` 60 per address and 300 overall; `/gate/saved` 120 for each person; signed in 3000 per
   session. An IPv6 address counts as its whole `/64` network.
 - Each person has at most 100 sessions. One more ends the one that was unused the longest.
-- A computer's status over 64 KB, or an answer for the watch over 16 MB, counts as no answer.
+- A computer's status over 64 KB, or an answer for the watch over 16 MB, counts as no answer. The 16 MB limit is for plain requests, not for live connections.
 - Anything that goes wrong inside answers `503` or `401`.
 
 ### Blocked computer routes (`src/proxy.ts`)
