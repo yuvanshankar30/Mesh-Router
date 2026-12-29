@@ -10,24 +10,33 @@ import {
 } from "@t3tools/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Option from "effect/Option";
-import { Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
-import { T, useMessages } from "gt-react";
+import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { useComposerDraftStore } from "../composerDraftStore";
+import { environmentCatalog } from "../connection/catalog";
 import { isElectron } from "../env";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { useThreadPopout } from "../threadPopoutStore";
+import { useEnvironmentLabel } from "../state/environments";
 import { useAnyEnvironmentHiding, useQuietThreadShell } from "../state/entities";
 import { environmentUnreachableAtom, useEnvironmentConnection } from "../state/presentation";
 import { useEnvironmentShellStatus } from "../state/shell";
-import { environmentThreadShells, useEnvironmentThread } from "../state/threads";
+import {
+  environmentThreadShells,
+  environmentThreadStateAtom,
+  useEnvironmentThread,
+} from "../state/threads";
+import { useAtomCommand } from "../state/use-atom-command";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   buildThreadRouteParams,
   isThreadRouteSnapshotAuthoritative,
@@ -84,6 +93,8 @@ export function ThreadRouteView({
     draftId === null ? null : store.getPromotedDraftRedirect(draftId),
   );
   const serverThreadRef = target.kind === "server" ? target.threadRef : null;
+  const environmentLabel = useEnvironmentLabel(serverThreadRef?.environmentId ?? null);
+  const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const serverThreadShell = useQuietThreadShell(serverThreadRef);
   // One view per thread: its own window has the chat, so this one offers the way back.
   const poppedOut = useThreadPopout(serverThreadRef) !== undefined;
@@ -164,6 +175,15 @@ export function ThreadRouteView({
     renderState,
     unlistedThreadDetail.error,
   );
+  const retryThread = () => {
+    if (serverThreadRef === null) return;
+    if (renderState === "unreachable" || offShellBlocked || connection?.phase === "error") {
+      void retryEnvironment(serverThreadRef.environmentId);
+    }
+    appAtomRegistry.refresh(
+      environmentThreadStateAtom(serverThreadRef.environmentId, serverThreadRef.threadId),
+    );
+  };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears pending file drops and navigates the router home once a server thread is confirmed missing
   useEffect(() => {
@@ -235,13 +255,27 @@ export function ThreadRouteView({
       redirect = <Navigate to="/" replace />;
     }
   } else if (renderState === "unreachable" || (offShellBlocked && environmentUnreachable)) {
-    view = <UnreachableEnvironmentState />;
+    view = (
+      <UnreachableEnvironmentState environmentLabel={environmentLabel} onRetry={retryThread} />
+    );
   } else if (hiddenByTagFilter) {
     redirect = <Navigate to="/" replace />;
   } else if (loadFailure !== null) {
-    view = <ThreadLoadFailedState message={threadErrorText(loadFailure, messages)} />;
+    view = (
+      <ThreadLoadFailedState
+        message={threadErrorText(loadFailure, messages)}
+        environmentLabel={environmentLabel}
+        onRetry={retryThread}
+      />
+    );
   } else if (renderState === "blocked" && connection !== null) {
-    view = <ThreadLoadFailedState message={connectionErrorText(connection, messages)} />;
+    view = (
+      <ThreadLoadFailedState
+        message={connectionErrorText(connection, messages)}
+        environmentLabel={environmentLabel}
+        onRetry={retryThread}
+      />
+    );
   } else if (offShellBlocked) {
     // Before the shell bootstraps, a listed visible thread can still look off-shell.
     if (bootstrapComplete && unlistedThread !== null) redirect = <Navigate to="/" replace />;
@@ -276,30 +310,72 @@ export function ThreadRouteView({
   );
 }
 
-function ThreadLoadFailedState({ message }: { message: string | null }) {
+function ThreadLoadFailedState({
+  message,
+  environmentLabel,
+  onRetry,
+}: {
+  message: string | null;
+  environmentLabel: string | null;
+  onRetry: () => void;
+}) {
+  const gt = useGT();
   return (
     <Empty className="flex-1">
       <EmptyHeader>
         <EmptyTitle>
           <T>Could not load this thread</T>
         </EmptyTitle>
-        <EmptyDescription>{message}</EmptyDescription>
+        {environmentLabel === null ? null : (
+          <EmptyDescription>
+            {gt`${{ environment: environmentLabel }} is offline`}
+          </EmptyDescription>
+        )}
+        {message === null ? null : <EmptyDescription>{message}</EmptyDescription>}
+        <ThreadUnavailableActions onRetry={onRetry} />
       </EmptyHeader>
     </Empty>
   );
 }
 
-function UnreachableEnvironmentState() {
+function UnreachableEnvironmentState({
+  environmentLabel,
+  onRetry,
+}: {
+  environmentLabel: string | null;
+  onRetry: () => void;
+}) {
+  const gt = useGT();
   return (
     <Empty className="flex-1">
       <EmptyHeader>
         <EmptyTitle>
           <T>Thread unavailable</T>
         </EmptyTitle>
-        <EmptyDescription>
-          <T>This thread is on an environment this app is not connected to.</T>
-        </EmptyDescription>
+        {environmentLabel === null ? (
+          <EmptyDescription>
+            <T>This thread is on an environment this app is not connected to.</T>
+          </EmptyDescription>
+        ) : (
+          <EmptyDescription>
+            {gt`${{ environment: environmentLabel }} is offline`}
+          </EmptyDescription>
+        )}
+        <ThreadUnavailableActions onRetry={onRetry} />
       </EmptyHeader>
     </Empty>
+  );
+}
+
+function ThreadUnavailableActions({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="mt-6 flex flex-wrap justify-center gap-2">
+      <Button size="sm" onClick={onRetry}>
+        <T>Retry now</T>
+      </Button>
+      <Button size="sm" variant="outline" render={<Link to="/" replace />}>
+        <T>Go home</T>
+      </Button>
+    </div>
   );
 }

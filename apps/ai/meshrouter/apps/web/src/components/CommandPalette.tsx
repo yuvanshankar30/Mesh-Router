@@ -1410,10 +1410,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: environment
             ? gt`${{ environment: environment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -2486,10 +2486,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: environment
             ? gt`${{ environment: environment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -2764,10 +2764,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: browseEnvironment
             ? gt`${{ environment: browseEnvironment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
