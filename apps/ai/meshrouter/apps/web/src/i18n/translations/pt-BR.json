@@ -10506,7 +10506,7 @@
   "720cf69900566969": "Ativar grupos de threads",
   "3b5b439831ae69d4": "Este navegador bloqueia as notificações",
   "f178743aa38e1d61": "Você continuará a vê-las e ouvi-las enquanto o MeshRouter estiver aberto. Para recebê-las em segundo plano, permita as notificações deste site no navegador.",
-  "ef4766f4da22b6a6": ["Os chats salvos de ", ["computers"], " não aparecem aqui. Para vê-los, entre no MeshRouter em um navegador."],
+  "6c89c8d69869847e": ["Os chats salvos de ", ["computers"], " não estão disponíveis no momento."],
   "639b72f5fbf2bd3b": [["program"], " não está instalado em ", ["computer"]],
   "fe69466076be83c4": [["provider"], " funciona com ele. Para esta conta, não é preciso entrar nele."],
   "d2d721f5816c06ed": [["count", "plural", { "one": ["Conectado. ", ["count"], " modelo encontrado."], "other": ["Conectado. ", ["count"], " modelos encontrados."] }]],

@@ -135,6 +135,7 @@ func reached(_ path: String) async throws {
 /// Settings kept in memory, so a test leaves nothing on this Mac.
 nonisolated final class Memory: UserDefaults, @unchecked Sendable {
     private var values: [String: Any] = [:]
+    override func dictionaryRepresentation() -> [String: Any] { values }
     override func object(forKey key: String) -> Any? { values[key] }
     override func data(forKey key: String) -> Data? { values[key] as? Data }
     override func string(forKey key: String) -> String? { values[key] as? String }
@@ -474,12 +475,12 @@ check(traded["code"] as? String == "one-time-code", "code sent")
 check(verifier.count == 43 && !PhoneLink.shared.challenges.contains(verifier), "the iPhone never sees the verifier")
 check(PhoneLink.shared.challenges.last == challenge(of: verifier), "the challenge is the verifier's hash")
 
-// What was last seen shows at once, and stays when the connection is lost.
+// A saved list stays hidden until the gate confirms the session.
 model = Model(gate: gate, store: store)
-check(model.phase == .ready && model.home == home, "saved home")
+check(model.phase == .loading && model.home.computers.isEmpty, "saved titles hidden before the first answer")
 expect(["watch/home": .lost(.notConnectedToInternet)])
 await model.refresh()
-check(model.phase == .ready && model.home == home, "kept while offline")
+check(model.home.computers.isEmpty, "offline cannot confirm who signed in")
 check(model.problem == "No connection. Try again.", "says it is offline")
 check(model.explain(GateError.offline) == "No connection. Try again.", "screens say it too")
 check(model.explain(CancellationError()) == nil, "cancelling says nothing")
@@ -493,8 +494,10 @@ cookies.setCookie(HTTPCookie(properties: [
     .domain: gate.origin.host()!, .path: "/", .name: "session", .value: "test", .secure: "TRUE",
 ])!)
 check(cookies.cookies(for: gate.origin)?.isEmpty == false, "session cookie kept")
+model.remember("mac", as: "computer")
 expect(["signout": .answer(200, "{}")])
 await model.signOut()
+check(model.remembered("computer") == nil, "sign-out clears the previous computer")
 check(posted("signout"), "sign out is a POST with its origin")
 check(cookies.cookies(for: gate.origin)?.isEmpty != false, "session cookie removed")
 check(model.phase == .signedOut && model.home.computers.isEmpty, "signed out")
@@ -509,9 +512,13 @@ check(model.phase == .signedOut && PhoneLink.shared.challenges.count == asked, "
 expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
 await model.signIn(asked: true)
 check(model.phase == .ready && store.object(forKey: "signedOut") == nil, "signed in again")
-expect(["watch/home": signedOut, "app/session": .answer(200, "{}")])
+model.remember("p1", as: "project.mac")
+let slow = #"{"computers":[{"id":"mac","online":false,"problem":"slow","threads":[],"projects":[]}]}"#
+expect(["watch/home": .first(signedOut, then: .answer(200, slow)), "app/session": .answer(200, "{}")])
 let before = PhoneLink.shared.challenges.count
 await model.refresh()
+check(model.phase == .ready && model.home.computers.first?.threads.isEmpty == true, "a new session cannot inherit a title")
+check(model.remembered("project.mac") == nil, "a new session cannot inherit a project")
 check(PhoneLink.shared.challenges.count == before + 1, "tries by itself again")
 
 // What was asked before signing out never shows after it.
@@ -593,7 +600,7 @@ late = Task { await model.refresh() }
 try await reached("app/session")
 late.cancel()
 await late.value
-check(model.phase == .ready && model.home == home, "a cancelled sign-in forgets nothing")
+check(model.phase == .signedOut && model.home.computers.isEmpty, "cancelling renewal cannot restore expired titles")
 
 // An iPhone that never answers
 got = await thrown { try await answer(within: .milliseconds(20)) { (_: @escaping @Sendable (Result<Int, any Error>) -> Void) in } }
@@ -947,19 +954,18 @@ dictation.keepRecording()
 check(!started(signedOut: true).hasLeftOver && !isThere(), "signed out: it goes too")
 dictation.receive(keyed)
 
-// A session that ends while the prompt is open holds the sign-in screen until the prompt closes
+// A session ending while the prompt is open clears its draft before another sign-in.
 let held = Model(gate: gate, store: Memory(), dictation: dictation)
 dictation.receive(keyed)
 PhoneLink.shared.answer = .failure(.phoneMissing)
 record()
-held.promptOpened()
 expect(["watch/home": signedOut])
 let tries = PhoneLink.shared.challenges.count
 await held.refresh()
 check(PhoneLink.shared.challenges.count == tries + 1, "the session ended and could not be renewed")
-check(held.phase != .signedOut && kept() && vault.read() != .none, "the prompt keeps its sound and key")
+check(held.phase == .signedOut && !kept() && vault.read() == .none, "the prompt loses its sound and key")
 held.promptClosed()
-check(held.phase == .signedOut && !kept() && vault.read() == .none, "closing the prompt then signs out")
+check(!kept(), "closing the prompt cannot restore its sound")
 // With no prompt open it signs out at once
 let noPrompt = Model(gate: gate, store: Memory(), dictation: dictation)
 await dictation.signedIn()

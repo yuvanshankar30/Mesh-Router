@@ -201,6 +201,10 @@ nothing to set up. Each person sees only their own.
 Older versions kept this list in Firestore. Once your site runs a version that keeps it in the gate, delete the
 `ai_mesh_sessions` collection in Firebase and let your Firestore rules refuse everything.
 
+The list has each chat's title, a one-line summary, its status, computer, AI provider, account name and times, never
+its messages. The gate keeps up to 5,000 chats per person and the apps show the newest 1,000. Connected computers fill
+it again by themselves. When someone else signs in, the apps first clear the chats and drafts they had saved.
+
 ## 7. Build and connect your apps
 
 You need a Mac with Xcode. The builds take your site address and app id from `apps/ai/settings.json` (not

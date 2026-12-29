@@ -4,7 +4,7 @@ import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-stat
 export type Computer = string;
 export type SessionStatus = "working" | "waiting" | "ready" | "failed";
 
-/** The whole of one `ai_mesh_sessions` document; the Firestore rules allow no other field. */
+/** The whole of one row in the gate's saved list; the gate refuses any other field. */
 export interface SavedSession {
   readonly sessionId: string;
   readonly title: string;
@@ -22,15 +22,28 @@ export const PER_THREAD_MS = 30_000;
 export const RETRY_MS = 60_000;
 export const DAILY_WRITE_CAP = 2_000;
 
+// The ids the gate accepts. They have no `_`, so a row's key splits at its first one.
+const COMPUTER_ID = /^[a-z][a-z0-9-]{0,31}$/;
+const SESSION_ID = /^[A-Za-z0-9_.:%~!*'()-]{1,300}$/;
+
 export function computerFromUrl(url: string | null): Computer | null {
-  // The ids the gate accepts.
   const found = url && /^https?:\/\/[^/]+\/env\/([a-z][a-z0-9-]{0,31})(?:[/?#]|$)/.exec(url);
   return found ? found[1]! : null;
 }
 
-/** Null for a thread id the rules would refuse, which is then never saved. */
+/** Null for a thread id the gate would refuse, which is then never saved. */
 export function documentId(computer: Computer, sessionId: string): string | null {
-  return /^[A-Za-z0-9_.:%~!*'()-]{1,300}$/.test(sessionId) ? `${computer}_${sessionId}` : null;
+  return SESSION_ID.test(sessionId) ? `${computer}_${sessionId}` : null;
+}
+
+/** The computer and thread of a key made by `documentId`, or null for any other text. */
+export function keyOf(id: string): { computer: Computer; sessionId: string } | null {
+  const at = id.indexOf("_");
+  const computer = id.slice(0, at);
+  const sessionId = id.slice(at + 1);
+  return at > 0 && COMPUTER_ID.test(computer) && SESSION_ID.test(sessionId)
+    ? { computer, sessionId }
+    : null;
 }
 
 const SECRET_PATTERNS = [
@@ -54,7 +67,7 @@ const SECRET_PATTERNS = [
 
 export const looksSecret = (text: string) => SECRET_PATTERNS.some((pattern) => pattern.test(text));
 
-// The rules count UTF-16 units. A surrogate pair split by the cut is dropped whole.
+// The gate counts UTF-16 units. A surrogate pair split by the cut is dropped whole.
 const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 
 export function safeText(text: string, max: number): string {
@@ -118,7 +131,7 @@ export class WriteScheduler {
   private readonly attemptedAt = new Map<string, number>();
 
   constructor(
-    /** What Firestore holds, by document id. */
+    /** What the gate holds, by `documentId`. */
     readonly saved: Map<string, SavedSession>,
     private readonly storage: CapStorage,
   ) {}
@@ -133,7 +146,7 @@ export class WriteScheduler {
     const unchanged = queued?.session && changeKey(queued.session) === changeKey(session);
     this.pending.set(id, {
       id,
-      // createdAt is fixed by the rules once written.
+      // The first createdAt stays once written.
       session: stored ? { ...session, createdAt: stored.createdAt } : session,
       since: unchanged ? queued.since : now,
       retryAt: queued?.retryAt ?? 0,

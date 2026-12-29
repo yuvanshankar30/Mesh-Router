@@ -1,5 +1,3 @@
-// First, so every later request and socket goes through the signed-out guard.
-import "./gate/installGuards";
 import "./i18n/initializeI18n";
 import React from "react";
 import ReactDOM from "react-dom/client";

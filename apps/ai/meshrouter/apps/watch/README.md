@@ -22,8 +22,8 @@ dictation engine when it has the person's Groq key.
   Write down again adds to it.
 - A recording stops after 295 seconds, or when something cuts it off, and is written down. The audio
   background mode is there so a lowered wrist does not cut it; that still has to be proven on a Watch.
-- Signing out removes the key, settings, last text and sound. Nothing is asked of the iPhone until the
-  next sign-in. A session that ends while the prompt is open waits until the prompt is closed.
+- Signing out or losing the session clears chats, saved choices, the key, settings, last text
+  and sound. The watch checks the session before showing cached chats at launch.
 - The iPhone build includes this app (`apps/mobile/plugins/withWatchApp.cjs`), so installing the
   iPhone app installs it too. `MeshRouterWatch.xcodeproj` builds it alone, for the simulator.
 - The site address is set at build time: the iPhone build passes `MESHROUTER_GATE_URL` to the watch

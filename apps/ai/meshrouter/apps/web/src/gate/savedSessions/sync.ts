@@ -2,26 +2,11 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { getApps, initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth } from "firebase/auth";
-import {
-  collection,
-  connectFirestoreEmulator,
-  deleteDoc,
-  doc,
-  getDocs,
-  getFirestore,
-  limit,
-  orderBy,
-  query,
-  setDoc,
-  Timestamp,
-} from "firebase/firestore/lite";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { offlineComputersAtom } from "../computers";
+import { listedComputersAtom, offlineComputersAtom } from "../computers";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentShell } from "../../state/shell";
 import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
@@ -29,6 +14,7 @@ import {
   computerFromUrl,
   deletedIds,
   documentId,
+  keyOf,
   offlineSessions,
   rereadDelay,
   safeText,
@@ -40,9 +26,8 @@ import {
   type SavedSession,
   type WriteOp,
 } from "./logic";
+import { batchesOf, readSaved, writeSaved } from "./remote";
 import { useOfflineRows } from "./store";
-
-const COLLECTION = "ai_mesh_sessions";
 
 const clientStateAtom = Atom.make((get) => {
   const providers = get(environmentPresentations.providersByEnvironmentAtom);
@@ -117,73 +102,57 @@ function readLive(state: ClientState, saved: ReadonlyMap<string, SavedSession>) 
   return { sessions, live };
 }
 
-const warn = (error: unknown) =>
+const warn = (code: unknown) =>
   // The code alone: an error object can carry request details.
-  console.warn("Saved sessions:", (error as { code?: string })?.code ?? "failed");
+  console.warn("Saved sessions:", typeof code === "string" ? code : "failed");
 
 export async function run(): Promise<void> {
-  const response = await fetch("/gate/session");
-  if (!response.ok) return;
-  const { firebase } = (await response.json()) as { firebase: Record<string, string> };
-  const app = getApps()[0] ?? initializeApp(firebase);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-  // Statically false in a production build, which drops the emulator addresses.
-  if (import.meta.env.MODE === "emulator") {
-    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-    connectFirestoreEmulator(db, "127.0.0.1", 8080);
-  }
-  await auth.authStateReady();
-  if (!auth.currentUser) return useOfflineRows.setState({ unreadable: true });
-
   const saved = new Map<string, SavedSession>();
   const scheduler = new WriteScheduler(saved, localStorage);
   let leader = false;
   let loadedAt: number | null = null;
-  let loadFailedAt = 0;
+  let loadFailedAt = Number.NEGATIVE_INFINITY;
+  // The gate refused this session. The page is then cleared and reloaded, so nothing starts again.
+  let signedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let timerAt = Infinity;
   let busy = false;
   let offlineBefore = "";
   let offlineSince = 0;
 
-  const load = async (now: number) => {
-    try {
-      const found = await getDocs(
-        query(collection(db, COLLECTION), orderBy("updatedAt", "desc"), limit(500)),
-      );
+  let previousList: string | null = null;
+  const refused = new Set<Computer>();
+  const load = async (now: number, known: ReadonlySet<Computer>) => {
+    const answer = await readSaved(fetch, known);
+    if (answer.kind === "signed-out") signedOut = true;
+    else if (answer.kind === "failed") {
+      loadFailedAt = now;
+      if (loadedAt === null) useOfflineRows.setState({ unreadable: true });
+      schedule(60_000);
+      warn(answer.code);
+    } else {
+      useOfflineRows.setState({ unreadable: false });
       saved.clear();
-      for (const entry of found.docs) {
-        const data = entry.data();
-        saved.set(entry.id, {
-          ...(data as SavedSession),
-          createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
-          updatedAt: (data.updatedAt as Timestamp).toDate().toISOString(),
-        });
+      for (const row of answer.rows) {
+        const id = documentId(row.computer, row.sessionId);
+        if (id !== null) saved.set(id, row);
       }
       loadedAt = now;
-    } catch (error) {
-      loadFailedAt = now;
-      warn(error);
     }
   };
 
-  const write = async (op: WriteOp) => {
-    try {
-      const reference = doc(db, COLLECTION, op.id);
-      if (op.session === null) await deleteDoc(reference);
-      else {
-        await setDoc(reference, {
-          ...op.session,
-          createdAt: Timestamp.fromDate(new Date(op.session.createdAt)),
-          updatedAt: Timestamp.fromDate(new Date(op.session.updatedAt)),
-        });
-      }
-      scheduler.settle(op, true, Date.now());
-    } catch (error) {
-      scheduler.settle(op, false, Date.now());
-      warn(error);
+  const write = async (ops: WriteOp[]) => {
+    const answer = await writeSaved(fetch, ops);
+    if (answer === "signed-out") signedOut = true;
+    if (answer === "unknown-computer") {
+      const computer = keyOf(ops[0]!.id)!.computer;
+      refused.add(computer);
+      for (const [id, row] of saved) if (row.computer === computer) saved.delete(id);
     }
+    if (answer === "written" || answer === "failed") {
+      for (const op of ops) scheduler.settle(op, answer === "written", Date.now());
+    }
+    if (answer !== "written") warn(answer);
   };
 
   const schedule = (delay: number) => {
@@ -199,11 +168,18 @@ export async function run(): Promise<void> {
     if (busy) return schedule(1_000);
     busy = true;
     try {
-      if (!auth.currentUser) return useOfflineRows.setState({ rows: [] });
-      const state = readState();
+      if (signedOut) return useOfflineRows.setState({ rows: [] });
+      const listedIds = appAtomRegistry.get(listedComputersAtom);
+      if (listedIds === null) return;
+      if (listedIds !== previousList) {
+        previousList = listedIds;
+        refused.clear();
+        loadedAt = null;
+      }
+      const known = new Set(listedIds.split(",").filter((id) => id && !refused.has(id)));
+      const state = readState().filter(({ computer }) => computer !== null && known.has(computer));
       // For a browser that has no environment for a computer yet.
       const gateOffline = appAtomRegistry.get(offlineComputersAtom).split(",").filter(Boolean);
-      const known = new Set([...gateOffline, ...state.flatMap((entry) => entry.computer ?? [])]);
       const offline = new Set(
         [...known].sort().filter((computer) => {
           const own = state.filter((entry) => entry.computer === computer);
@@ -222,19 +198,25 @@ export async function run(): Promise<void> {
         const stale = offline.size > 0 && loadedAt < offlineSince;
         wait = stale ? rereadDelay(now, offlineSince, loadedAt) : Infinity;
       } else if (!leader && offline.size === 0) wait = Infinity;
-      if (wait === 0 && now - loadFailedAt < 60_000) wait = 60_000;
-      if (wait === 0) await load(now);
+      if (wait === 0) wait = Math.max(0, loadFailedAt + 60_000 - now);
+      if (wait === 0) await load(now, known);
       else if (wait !== Infinity) schedule(wait);
 
-      if (leader && loadedAt !== null) {
+      if (appAtomRegistry.get(listedComputersAtom) !== listedIds) return schedule(0);
+      if (leader && loadedAt !== null && !signedOut) {
         const { sessions, live } = readLive(state, saved);
         for (const [id, session] of sessions) scheduler.upsert(id, session, now);
         for (const id of deletedIds(saved, live)) scheduler.remove(id, now);
-        for (const op of scheduler.take(now)) await write(op);
+        for (const batch of batchesOf(scheduler.take(now), known)) {
+          if (signedOut || appAtomRegistry.get(listedComputersAtom) !== listedIds) break;
+          if (!refused.has(keyOf(batch[0]!.id)!.computer)) await write(batch);
+        }
         const delay = scheduler.nextDelay(Date.now());
         if (delay !== null) schedule(Math.max(delay, 1_000));
       }
+      if (signedOut) return useOfflineRows.setState({ rows: [] });
 
+      if (appAtomRegistry.get(listedComputersAtom) !== listedIds) return schedule(0);
       const listed = new Set<string>();
       for (const { shell } of state) {
         for (const thread of Option.getOrNull(shell.snapshot)?.threads ?? []) listed.add(thread.id);
@@ -252,8 +234,11 @@ export async function run(): Promise<void> {
   };
 
   // Streaming turns change the shell many times a second; one pass a second is enough.
-  appAtomRegistry.subscribe(clientStateAtom, () => schedule(1_000), { immediate: true });
-  auth.onAuthStateChanged(() => schedule(0));
+  appAtomRegistry.subscribe(clientStateAtom, () => schedule(1_000));
+  appAtomRegistry.subscribe(listedComputersAtom, () => {
+    useOfflineRows.setState({ rows: [] });
+    schedule(0);
+  });
   appAtomRegistry.subscribe(offlineComputersAtom, () => schedule(1_000));
   // One tab writes, so open tabs do not multiply writes. The lock passes on when it closes.
   void navigator.locks?.request("meshrouter-saved-sessions", () => {
@@ -262,4 +247,5 @@ export async function run(): Promise<void> {
     schedule(1_000);
     return new Promise<never>(() => {});
   });
+  await pass();
 }

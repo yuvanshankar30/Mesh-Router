@@ -16,6 +16,7 @@ export const GATE_ORIGIN: string = new URL(
 /** False in a build nobody gave a web app, which only has the example address. */
 export const HAS_GATE_ADDRESS = !/(^|\.)example\.com$/.test(new URL(GATE_ORIGIN).hostname);
 
+const OWNER_KEY = "meshrouter.session-owner";
 const COMPUTERS_KEY = "meshrouter.computers";
 // Well inside the gate's idle limit: 14 days, or 8 hours for a sign-in from an older app.
 const ACTIVE_REPORT_MS = 5 * 60_000;
@@ -27,7 +28,7 @@ export type GateSession =
 
 export const gateSessionAtom = Atom.make<GateSession>({ state: "unknown" }).pipe(Atom.keepAlive);
 
-/** Counts explicit sign-outs. Each one forgets this phone's computers and their threads. */
+/** Counts changes of session. Each one forgets this phone's computers and their threads. */
 export const gateSignOutsAtom = Atom.make(0).pipe(Atom.keepAlive);
 
 export function readKnownComputers(): string | null {
@@ -39,6 +40,7 @@ export function readKnownComputers(): string | null {
   }
 }
 export function writeKnownComputers(known: string): void {
+  if (appAtomRegistry.get(gateSessionAtom).state !== "signed-in") return;
   try {
     if (readKnownComputers() !== known) SecureStore.setItem(COMPUTERS_KEY, known);
   } catch {
@@ -53,13 +55,43 @@ const listedComputers = new Promise<void>((resolve) => {
 /** Called once the saved computers are on their way to the connection registry. */
 export const noteComputersListed = () => computersListed();
 
+export const removalAtom = Atom.make<{
+  generation: number;
+  done: Promise<void>;
+  resolve: () => void;
+} | null>(null).pipe(Atom.keepAlive);
+
+/** The registry has finished clearing the removed computers, including drafts. */
+export function noteComputersRemoved(generation: number) {
+  const removal = appAtomRegistry.get(removalAtom);
+  if (removal?.generation === generation) {
+    removal.resolve();
+    appAtomRegistry.set(removalAtom, null);
+  }
+}
+
 /** A sign-out on this phone: the saved computers go, and their chats and drafts with them. */
 async function forgetComputers(): Promise<void> {
   // The registry deletes the chats of the computers it was given. A phone removed while the app
   // was closed hears it at launch, maybe before the saved computers were read.
-  await listedComputers;
-  await SecureStore.deleteItemAsync(COMPUTERS_KEY);
-  appAtomRegistry.update(gateSignOutsAtom, (count) => count + 1);
+  if (appAtomRegistry.get(removalAtom)) return;
+  appAtomRegistry.set(gateSessionAtom, { state: "unknown" });
+
+  const generation = appAtomRegistry.get(gateSignOutsAtom) + 1;
+  let resolve!: () => void;
+  const done = new Promise<void>((finish) => {
+    resolve = finish;
+  });
+  appAtomRegistry.set(removalAtom, { generation, done, resolve });
+  try {
+    await listedComputers;
+    await SecureStore.deleteItemAsync(COMPUTERS_KEY);
+  } catch (error) {
+    checkNumber++;
+    noteComputersRemoved(generation);
+    throw error;
+  }
+  appAtomRegistry.set(gateSignOutsAtom, generation);
   appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
 }
 
@@ -109,14 +141,36 @@ export const gateRequest = (path: string, body?: Record<string, string>) =>
       : {}),
   });
 
-/** Asks the gate who is signed in. Offline, a phone that has computers keeps showing them. */
+let checkNumber = 0;
+
+/** A new session must wait until the registry has dropped the previous phone's data. */
 export async function checkGateSession(): Promise<void> {
+  const check = ++checkNumber;
   try {
     const response = await gateRequest("session");
     if (!response.ok) return;
-    const { email } = (await response.json()) as { email: string };
+    const { email, createdAt } = (await response.json()) as {
+      email?: unknown;
+      createdAt?: unknown;
+    };
+    if (check !== checkNumber || typeof email !== "string" || !email) return;
+    const owner = JSON.stringify([GATE_ORIGIN, email, createdAt]);
     const previous = appAtomRegistry.get(gateSessionAtom);
-    if (previous.state !== "signed-in" || previous.email !== email) {
+    const stored = SecureStore.getItem(OWNER_KEY);
+    const activeChanged =
+      previous.state === "signed-in" &&
+      (previous.email !== email || (stored !== null && stored !== owner));
+    const cachedChanged =
+      (stored !== owner || previous.state === "signed-out") &&
+      SecureStore.getItem(COMPUTERS_KEY) !== null;
+    if (activeChanged || cachedChanged) {
+      await forgetComputers();
+    }
+    await appAtomRegistry.get(removalAtom)?.done;
+    if (check !== checkNumber) return;
+    if (stored !== owner) SecureStore.setItem(OWNER_KEY, owner);
+    const current = appAtomRegistry.get(gateSessionAtom);
+    if (current.state !== "signed-in" || current.email !== email) {
       appAtomRegistry.set(gateSessionAtom, { state: "signed-in", email });
     }
   } catch {
@@ -157,13 +211,14 @@ export const connectToGate = (
     },
   });
 
-/** `everywhere` ends every session on every device, for both allowed accounts. */
+/** `everywhere` ends this person's sessions on all devices. */
 export async function signOutOfGate(everywhere: boolean): Promise<void> {
   const response = await gateRequest(everywhere ? "signout-all" : "signout", {});
   // 401: the session had already ended.
   if (!response.ok && response.status !== 401) {
     throw new Error(`Sign out failed with status ${response.status}.`);
   }
+  checkNumber++;
   await forgetComputers();
 }
 

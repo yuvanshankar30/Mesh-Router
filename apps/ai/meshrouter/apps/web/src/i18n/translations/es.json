@@ -10537,7 +10537,7 @@
   "720cf69900566969": "Activar grupos de hilos",
   "3b5b439831ae69d4": "Este navegador bloquea las notificaciones",
   "f178743aa38e1d61": "Seguirás viéndolas y oyéndolas mientras MeshRouter esté abierto. Para recibirlas en segundo plano, permite las notificaciones de este sitio en tu navegador.",
-  "ef4766f4da22b6a6": ["Los chats guardados de ", ["computers"], " no se muestran aquí. Para verlos, inicia sesión en MeshRouter en un navegador."],
+  "6c89c8d69869847e": ["Los chats guardados de ", ["computers"], " no están disponibles en este momento."],
   "639b72f5fbf2bd3b": [["program"], " no está instalado en ", ["computer"]],
   "fe69466076be83c4": [["provider"], " funciona con él. Para esta cuenta no hace falta iniciar sesión en él."],
   "d2d721f5816c06ed": [["count", "plural", { "one": ["Conectado. ", ["count"], " modelo encontrado."], "other": ["Conectado. ", ["count"], " modelos encontrados."] }]],

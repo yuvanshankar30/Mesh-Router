@@ -10241,7 +10241,7 @@
   "720cf69900566969": "Slå på trådgrupper",
   "3b5b439831ae69d4": "Den här webbläsaren blockerar aviseringar",
   "f178743aa38e1d61": "Du ser och hör dem fortfarande medan MeshRouter är öppet. Tillåt aviseringar för den här webbplatsen i webbläsaren för att få dem i bakgrunden.",
-  "ef4766f4da22b6a6": ["Sparade chattar från ", ["computers"], " visas inte här. Logga in på MeshRouter i en webbläsare för att se dem."],
+  "6c89c8d69869847e": ["Sparade chattar från ", ["computers"], " är inte tillgängliga just nu."],
   "639b72f5fbf2bd3b": [["program"], " är inte installerat på ", ["computer"]],
   "fe69466076be83c4": [["provider"], " körs med det. Du behöver inte logga in i det för det här kontot."],
   "d2d721f5816c06ed": [["count", "plural", { "one": ["Ansluten. ", ["count"], " modell hittades."], "other": ["Ansluten. ", ["count"], " modeller hittades."] }]],

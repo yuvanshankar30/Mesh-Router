@@ -117,6 +117,7 @@ export interface GateComputersInput {
     known: number,
     unseen: ReadonlyArray<string>,
     offlineNames: ReadonlyArray<string>,
+    listed: ReadonlyArray<string>,
   ) => void;
   readonly onCameOnline: () => void;
 }
@@ -193,7 +194,13 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
       const offlineNames = computers.flatMap(({ id, label, online }) =>
         online ? [] : [known.find((computer) => computer.id === id)?.label ?? label],
       );
-      input.onPolled(off, known.length, unseen, offlineNames);
+      input.onPolled(
+        off,
+        known.length,
+        unseen,
+        offlineNames,
+        computers.map(({ id }) => id),
+      );
       return registrations();
     });
 

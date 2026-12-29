@@ -18,7 +18,7 @@ struct MeshRouterWatchApp: App {
                 switch model.phase {
                 case .loading: ProgressView()
                 case .signedOut: SignInView()
-                case .ready: HomeView()
+                case .ready: HomeView().id(model.visit)
                 }
             }
             .environment(model)

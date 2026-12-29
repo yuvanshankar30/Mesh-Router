@@ -81,5 +81,5 @@ paid Apple Developer Program membership. `./release.sh --dry-run` needs none. Se
 - The website's sign-in pages open in your default browser.
 - The microphone is for the website only.
 - Threads cannot be moved into their own window: there is one window.
-- A connected app has no Google (Firebase) user of its own. The web app's saved-sessions sync, which
-  reads Firestore as that user, does not run here. The sidebar says so while a computer is off.
+- A connected app uses its gate session to read and save the chat list. It needs no separate
+  Google sign-in.

@@ -81,6 +81,7 @@ import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import {
   gateSessionAtom,
+  removalAtom,
   installGateSession,
   readKnownComputers,
   reportGateActivity,
@@ -408,7 +409,7 @@ export default function App() {
       <CloudAuthProvider>
         <AppearancePreferencesProvider>
           <I18nProvider>
-            <AppContent />
+            <GateContent />
           </I18nProvider>
         </AppearancePreferencesProvider>
       </CloudAuthProvider>
@@ -416,7 +417,20 @@ export default function App() {
   );
 }
 
-function AppContent() {
+function GateContent() {
+  const session = useAtomValue(gateSessionAtom);
+  const removal = useAtomValue(removalAtom);
+  if (session.state === "unknown" || removal) return null;
+  // Unmount the old navigation stack, sheets and composer state at a session boundary.
+  return (
+    <AppContent
+      key={session.state === "signed-in" ? session.email : "signed-out"}
+      hidePrevious={session.state === "signed-out" && readKnownComputers() !== null}
+    />
+  );
+}
+
+function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
 
@@ -451,6 +465,7 @@ function AppContent() {
               <NativeLayoutMetricsProvider>
                 <Navigation
                   ref={attachRootNavigation}
+                  initialState={hidePrevious ? { routes: [{ name: "Welcome" }] } : undefined}
                   linking={appLinking}
                   onReady={handleNavigationReady}
                   theme={navigationTheme}
@@ -463,7 +478,7 @@ function AppContent() {
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
             <OverlayPortalHost />
-            <WelcomeAfterSignOut />
+            {hidePrevious ? null : <WelcomeAfterSignOut />}
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

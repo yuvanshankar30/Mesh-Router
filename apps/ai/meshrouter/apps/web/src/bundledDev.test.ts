@@ -25,6 +25,11 @@ it("initializes React refresh before a shared UI chunk runs in bundled dev", asy
 
   try {
     await NodeFSP.mkdir(NodePath.join(root, "src/lib"), { recursive: true });
+    await NodeFSP.mkdir(NodePath.join(root, "src/gate"));
+    await NodeFSP.writeFile(
+      NodePath.join(root, "src/gate/installGuards.ts"),
+      "export const gateReady = Promise.resolve(true);",
+    );
     await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{"type":"module"}');
     for (const file of [
       "index.html",
