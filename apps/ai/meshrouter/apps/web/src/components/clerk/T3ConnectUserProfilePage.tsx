@@ -286,7 +286,6 @@ export function T3ConnectUserProfilePage() {
 
   return (
     <ClerkUserProfilePage
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
       title="MeshRouter Connect"
       description={gt`Environments registered to your account.`}
       action={

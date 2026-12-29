@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- draws a native button in node: the button is the real one */
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

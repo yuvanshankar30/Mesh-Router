@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- the hook in node: its commands and dialogs are native, the hook is the real one */
 import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { JobStopTarget } from "@t3tools/client-runtime/state/job-tree";
 import { act } from "react";
@@ -71,15 +72,20 @@ const target: JobStopTarget = {
 };
 
 let root: Root;
-let result: ReturnType<typeof useJobStop> | null;
+const latest: { current: ReturnType<typeof useJobStop> | null } = { current: null };
+const keep = (stop: ReturnType<typeof useJobStop>) => {
+  latest.current = stop;
+};
 
 function Probe() {
-  result = useJobStop({
-    environmentId,
-    targets: [target],
-    unstoppable: 0,
-    wholeJob: true,
-  });
+  keep(
+    useJobStop({
+      environmentId,
+      targets: [target],
+      unstoppable: 0,
+      wholeJob: true,
+    }),
+  );
   return null;
 }
 
@@ -87,10 +93,10 @@ function renderStop() {
   act(() => root.render(<Probe />));
   return {
     get onPress() {
-      return result!.onPress;
+      return latest.current!.onPress;
     },
     get stopping() {
-      return result!.stopping;
+      return latest.current!.stopping;
     },
   };
 }
@@ -113,7 +119,7 @@ beforeEach(() => {
   mocks.stopWorkflow.mockReset().mockResolvedValue({ _tag: "Success" });
   mocks.interruptTurn.mockReset().mockResolvedValue({ _tag: "Success" });
   root = createRoot(document.createElement("div"));
-  result = null;
+  latest.current = null;
 });
 
 afterEach(() => {
@@ -136,8 +142,7 @@ it("asks before stopping the whole job", () => {
 it("stops nothing when the confirmation is cancelled", () => {
   const stop = renderStop();
   act(() => stop.onPress());
-  const request = confirmation();
-  if (request.onCancel) act(() => request.onCancel());
+  act(() => confirmation().onCancel?.());
   expect(mocks.stopWorkflow).not.toHaveBeenCalled();
   expect(mocks.interruptTurn).not.toHaveBeenCalled();
   expect(mocks.alert).not.toHaveBeenCalled();
