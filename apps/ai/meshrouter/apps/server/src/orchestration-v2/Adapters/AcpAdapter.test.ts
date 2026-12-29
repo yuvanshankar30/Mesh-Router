@@ -817,7 +817,7 @@ describe("AcpAdapter", () => {
       assert.deepEqual(promptTexts.slice(3), ["continue"], "a turn resumes only once");
       assert.deepEqual(turnStarts, [undefined, watchedChecks[0], undefined, watchedChecks[2]]);
 
-      // A blank reply keeps the runtime, and may follow a T3 tool that worked.
+      // A blank reply keeps the runtime, and may follow a MeshRouter tool that worked.
       blankReply = { blankReply: true };
       yield* acp.thread.turn("turn 3");
       const spawned = acp.spawnCount();
@@ -3108,7 +3108,7 @@ describe("AcpAdapter", () => {
         initialNativeThreadId: "persisted-session",
         runtime: {
           sessionId: "persisted-session",
-          // agy 1.6 replays T3's whole prompt envelope as one user_message_chunk on session/load.
+          // agy 1.6 replays MeshRouter's whole prompt envelope as one user_message_chunk on session/load.
           onStart: Effect.fn("longReplay.onStart")(function* (ctrl) {
             const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
             const envelope = t3AcpPromptWithInstructions({

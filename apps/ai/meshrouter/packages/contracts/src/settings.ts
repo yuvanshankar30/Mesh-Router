@@ -1714,7 +1714,7 @@ export const ServerSettings = Schema.Struct({
   usageLimitHandoverPaidAccounts: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
-  /** Beta: durable workflows from the workflows folder of the T3 home. Off runs none of them. */
+  /** Beta: durable workflows from the workflows folder of the MeshRouter home. Off runs none of them. */
   workflowsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Skipped top-level runs kept per workflow; older ones are deleted. */
   workflowSkippedRunsKept: WorkflowSkippedRunsKept.pipe(
@@ -1732,7 +1732,7 @@ export const ServerSettings = Schema.Struct({
   dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
-  /** MCP servers from the agents' own configs that T3's agent sessions skip, by name. */
+  /** MCP servers from the agents' own configs that MeshRouter's agent sessions skip, by name. */
   disabledAgentMcpServers: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -1864,7 +1864,7 @@ export const ServerSettings = Schema.Struct({
 
   /** Sent by the Usage tab with each summary request to this environment; edit in settings.json. Invalid values are ignored. */
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
-  /** MCP servers T3 adds to every provider session, keyed by server name. */
+  /** MCP servers MeshRouter adds to every provider session, keyed by server name. */
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   codexMcpToolApprovals: Schema.Array(CodexMcpToolApproval).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -2661,7 +2661,7 @@ export function requiredScopesForServerSettingsPatch(
       key === "textGenerators" ||
       key === "secretProviders" ||
       key === "autoUpdateProviders" ||
-      // A server is a command T3 runs for every agent, like a provider binary.
+      // A server is a command MeshRouter runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {
       changesProviders = true;

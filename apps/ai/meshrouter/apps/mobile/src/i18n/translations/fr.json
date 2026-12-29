@@ -3439,7 +3439,7 @@
   "be53fcb88a74fd09": "Modifier",
   "a68b246164e32833": "Nom, ex. Travail",
   "a7ddc2e3231f2462": "Actualiser les environnements",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Connectez-vous à votre compte T3 pour configurer ",
     [
       "product"
@@ -4261,7 +4261,7 @@
   "ed2b58aa84b4ca1c": "Empêcher la mise en veille pendant que les agents travaillent",
   "6422aaf10e826a7a": "Empêche l’ordinateur de se mettre en veille pendant que les agents travaillent. Fermer le capot d’un portable le met quand même en veille.",
   "b35682794f0edef1": "Connexions",
-  "e629567149ce1724": "Compte T3",
+  "c495d95d3a80f076": "Compte T3",
   "d24ed5637f46e40e": "Impossible de se déconnecter",
   "3c7bc43755f39b53": "Vérifiez votre connexion et réessayez.",
   "7d1c2dd8802d86fe": "Se déconnecter partout ?",
@@ -20874,7 +20874,7 @@
   "e53efea34895f488": "Mise à jour prête",
   "e0f68c2e11d6a0a1": "Redémarrage…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Fork non officiel basé sur le code source de T3 Code",
+  "b0b302e59a8b27cd": "Licences open source",
   "89607fc089432360": [
     "Vider le cache de ",
     [
@@ -25013,7 +25013,7 @@
   "ef47854ab3206640": "Association…",
   "38d7dab5d4d934bd": "Associer directement",
   "e5b172ccc7d67441": "Associé directement",
-  "58e50732a57c3e94": "Supprimé lorsque vous vous déconnectez de MeshRouter Connect ou changez de compte.",
+  "f5b1685973aa6942": "Supprimé lorsque vous vous déconnectez de MeshRouter Connect ou changez de compte.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26847,7 +26847,7 @@
   "a8e582922e9a7ff3": "Autorisé",
   "874596678e6f3e2c": "Non accordé",
   "0a570a74e01a6da5": "Tunnel hors service",
-  "19bceaa4b0a695ee": "MeshRouter Connect non vérifié",
+  "7e80b1e254f06d1e": "MeshRouter Connect non vérifié",
   "6c350cb3d31f0b1f": "Impossible de lire l’état de l’association cloud de l’environnement.",
   "e7ed649228ac3e85": [
     "Impossible de lire l’état de l’association cloud de l’environnement : ",

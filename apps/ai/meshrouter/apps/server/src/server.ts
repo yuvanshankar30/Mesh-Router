@@ -1321,7 +1321,9 @@ export const layerApplication = Layer.unwrap(
             ) =>
               runManagedTunnelRecovery(request.config, request).pipe(
                 Effect.tap((recovered) =>
-                  recovered ? Effect.logInfo("MeshRouter Connect managed tunnel recovered") : Effect.void,
+                  recovered
+                    ? Effect.logInfo("MeshRouter Connect managed tunnel recovered")
+                    : Effect.void,
                 ),
                 Effect.catchCause((cause) =>
                   Cause.hasInterrupts(cause)
@@ -1360,9 +1362,9 @@ export const layerApplication = Layer.unwrap(
             const wantsCliLink = hasCloudPublicConfig
               ? yield* CloudCliState.readCliDesiredCloudLink.pipe(
                   Effect.catch((cause) =>
-                    Effect.logWarning("Failed to read the desired MeshRouter Connect link", { cause }).pipe(
-                      Effect.as(false),
-                    ),
+                    Effect.logWarning("Failed to read the desired MeshRouter Connect link", {
+                      cause,
+                    }).pipe(Effect.as(false)),
                   ),
                 )
               : false;
@@ -1407,9 +1409,12 @@ export const layerApplication = Layer.unwrap(
               Effect.catchCause((cause) =>
                 Cause.hasInterrupts(cause)
                   ? Effect.interrupt
-                  : Effect.logWarning("Failed to register MeshRouter Connect managed tunnel recovery", {
-                      cause,
-                    }).pipe(Effect.as({ status: "unavailable" as const })),
+                  : Effect.logWarning(
+                      "Failed to register MeshRouter Connect managed tunnel recovery",
+                      {
+                        cause,
+                      },
+                    ).pipe(Effect.as({ status: "unavailable" as const })),
               ),
             );
             const registerAfterLink = registerManagedTunnel.pipe(
@@ -1476,9 +1481,12 @@ export const layerApplication = Layer.unwrap(
                       : Effect.logInfo("MeshRouter Connect desired link reconciled on startup"),
                   ),
                   Effect.catch((cause) =>
-                    Effect.logWarning("Failed to reconcile MeshRouter Connect desired link on startup", {
-                      cause,
-                    }).pipe(Effect.as(null)),
+                    Effect.logWarning(
+                      "Failed to reconcile MeshRouter Connect desired link on startup",
+                      {
+                        cause,
+                      },
+                    ).pipe(Effect.as(null)),
                   ),
                 );
               if (reconciledMode === "managed") {

@@ -582,9 +582,9 @@ export class ProviderAdapterEventStreamError extends Schema.TaggedError<Provider
   {
     driver: ProviderDriverKind,
     providerSessionId: ProviderSessionId,
-    /** Set when T3 closed the session because this thread detached from it, not the provider. */
+    /** Set when MeshRouter closed the session because this thread detached from it, not the provider. */
     detachedThreadId: Schema.optional(ThreadId),
-    /** Set when T3 raised this itself; unset when the adapter reported its runtime failing. */
+    /** Set when MeshRouter raised this itself; unset when the adapter reported its runtime failing. */
     raisedByT3: Schema.optional(Schema.Boolean),
     cause: Schema.optional(Schema.Defect()),
   },
@@ -664,7 +664,7 @@ export interface ProviderAdapterOpenSessionInput {
   readonly initialNativeThreadId?: string;
   /**
    * Fail when `initialNativeThreadId` cannot be loaded instead of opening another session. For a
-   * caller with nothing to carry into a replacement: a history read, or an import T3 holds no copy of.
+   * caller with nothing to carry into a replacement: a history read, or an import MeshRouter holds no copy of.
    */
   readonly requireExistingSession?: boolean;
   readonly initialProviderItemIdentityVersion?: 2;
@@ -889,7 +889,7 @@ export interface ProviderAdapterMcpSignIn {
     readonly callbackUrl: string;
   }) => Effect.Effect<void, ProviderMcpSignInError | ProviderAdapterError>;
   /**
-   * Connects a server again in the live session, after T3 signed it in for the gateway. A
+   * Connects a server again in the live session, after MeshRouter signed it in for the gateway. A
    * provider without it reopens the session instead.
    */
   readonly reconnect?: (input: {
@@ -948,10 +948,10 @@ export interface ProviderAdapterSessionRuntime {
   /**
    * Whether a network change may now end an idle session before its timeout, or unload the idle
    * thread of a shared one. Set it only if that closes the connection to the model, the agent can
-   * resume the conversation, and T3 sees the background work and dev servers it started.
+   * resume the conversation, and MeshRouter sees the background work and dev servers it started.
    */
   readonly releaseOnNetworkChange?: Effect.Effect<boolean>;
-  /** Whether something outside T3 deleted or replaced the program this process runs. */
+  /** Whether something outside MeshRouter deleted or replaced the program this process runs. */
   readonly programReplaced?: Effect.Effect<boolean>;
   /**
    * Called before Force stop closes the session. Set it when the process can outlive its session,

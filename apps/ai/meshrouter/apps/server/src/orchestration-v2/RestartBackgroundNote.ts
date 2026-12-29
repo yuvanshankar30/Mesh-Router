@@ -148,7 +148,7 @@ export function cancelledRosterTaskWork(task: OrchestrationV2PendingBackgroundTa
 
 const MAX_NOTE_ENTRIES = 10;
 
-/** Why background work stopped: a T3 server restart, or the provider process exiting under a live server. */
+/** Why background work stopped: a MeshRouter server restart, or the provider process exiting under a live server. */
 export type BackgroundWorkLossCause = "server_restart" | "provider_exit";
 
 /** Bounds entries and labels to protect the context budget. */
@@ -313,7 +313,7 @@ export function stoppedPullRequestWatchesNote(links: ReadonlyArray<ThreadPullReq
 }
 
 /**
- * Whether the run before this one on its provider thread failed and T3 interrupted its turn.
+ * Whether the run before this one on its provider thread failed and MeshRouter interrupted its turn.
  * Claude records that interrupt as the user rejecting the running tool, so the next turn corrects it.
  */
 export function previousTurnInterruptedOnFailure(input: {

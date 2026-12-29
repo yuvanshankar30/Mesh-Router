@@ -7502,7 +7502,7 @@ describe("CodexAdapter native goals", () => {
             ),
         );
 
-        // If Codex blocks the goal while the first turn starts, T3 must not overwrite it back to active.
+        // If Codex blocks the goal while the first turn starts, MeshRouter must not overwrite it back to active.
         const blocked = yield* openCodexHarness({
           scenario: "goal-blocked-during-start",
           client: {

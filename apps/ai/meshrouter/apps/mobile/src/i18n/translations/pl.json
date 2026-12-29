@@ -3973,7 +3973,7 @@
   "be53fcb88a74fd09": "Edytuj",
   "a68b246164e32833": "Nazwa, np. Praca",
   "a7ddc2e3231f2462": "Odśwież środowiska",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Zaloguj się do swojego konta T3, aby skonfigurować ",
     [
       "product"
@@ -4807,7 +4807,7 @@
   "ed2b58aa84b4ca1c": "Nie usypiaj, gdy pracują agenci",
   "6422aaf10e826a7a": "Powstrzymuj komputer przed usypianiem, gdy pracują agenci. Zamknięcie pokrywy laptopa nadal go usypia.",
   "b35682794f0edef1": "Połączenia",
-  "e629567149ce1724": "Konto T3",
+  "c495d95d3a80f076": "Konto T3",
   "d24ed5637f46e40e": "Nie udało się wylogować",
   "3c7bc43755f39b53": "Sprawdź połączenie i spróbuj ponownie.",
   "7d1c2dd8802d86fe": "Wylogować się wszędzie?",
@@ -26048,7 +26048,7 @@
   "e53efea34895f488": "Aktualizacja gotowa",
   "e0f68c2e11d6a0a1": "Ponowne uruchamianie…",
   "18040c4f55f3b533": "Wersja",
-  "a1407ddfdd42a648": "Nieoficjalny fork oparty na kodzie źródłowym T3 Code",
+  "b0b302e59a8b27cd": "Licencje open source",
   "89607fc089432360": [
     "Wyczyścić pamięć podręczną ",
     [
@@ -30671,7 +30671,7 @@
   "ef47854ab3206640": "Parowanie…",
   "38d7dab5d4d934bd": "Sparuj bezpośrednio",
   "e5b172ccc7d67441": "Sparowano bezpośrednio",
-  "58e50732a57c3e94": "Usuwane po wylogowaniu z MeshRouter Connect lub zmianie konta.",
+  "f5b1685973aa6942": "Usuwane po wylogowaniu z MeshRouter Connect lub zmianie konta.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -32811,7 +32811,7 @@
   "a8e582922e9a7ff3": "Dozwolone",
   "874596678e6f3e2c": "Nieprzyznane",
   "0a570a74e01a6da5": "Tunel nie działa",
-  "19bceaa4b0a695ee": "Nie sprawdzono MeshRouter Connect",
+  "7e80b1e254f06d1e": "Nie sprawdzono MeshRouter Connect",
   "6c350cb3d31f0b1f": "Nie udało się odczytać stanu linku chmury środowiska.",
   "e7ed649228ac3e85": [
     "Nie udało się odczytać stanu linku chmury środowiska: ",

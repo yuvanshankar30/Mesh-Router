@@ -1197,7 +1197,7 @@ export interface DesktopBridge {
   getLocalEnvironmentBootstraps: () => readonly DesktopEnvironmentBootstrap[];
   getLocalEnvironmentEnabled: () => boolean;
   setLocalEnvironmentEnabled: (enabled: boolean) => Promise<void>;
-  /** The environment ID recorded in this app's T3 home, such as its own machine's background service. */
+  /** The environment ID recorded in this app's MeshRouter home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
   /** `rejectedToken` is one the local server refused: it is replaced, never returned again. */
   getLocalEnvironmentBearerToken: (rejectedToken?: string) => Promise<string>;

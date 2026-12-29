@@ -742,7 +742,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       // Pi rejects every prompt while it compacts, including compaction an
       // extension starts after the turn settled. Hold prompts until it ends.
       let nativeCompacting = false;
-      // Whether T3's extension may hold a prepared summary. Extension commands run even
+      // Whether MeshRouter's extension may hold a prepared summary. Extension commands run even
       // mid-compaction, so clears wait for compaction_end, which clears any summary: the
       // scheduler forgets its copy on every compaction, and a failed one leaves it installed.
       let preparedMayBeInstalled = false;
@@ -3605,7 +3605,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         "orchestration-v2.pi-prompt-suggestion-failed",
       );
 
-      // Pi's own compaction on a copy of the session, handed to T3's extension in the live Pi,
+      // Pi's own compaction on a copy of the session, handed to MeshRouter's extension in the live Pi,
       // which uses it the next time Pi compacts. The live session keeps working meanwhile.
       const prepareCompaction = Effect.fn("PiAdapter.prepareCompaction")(
         function* (prepareInput: {
@@ -4232,7 +4232,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           );
           return;
         }
-        // Turned off since: nothing T3 handed over may outlive the setting.
+        // Turned off since: nothing MeshRouter handed over may outlive the setting.
         yield* clearPreparedCompaction;
         if (!compactionPointReporting) return;
         yield* request({ type: "prompt", message: `/${PI_T3_COMPACTION_POINT_COMMAND} off` }).pipe(
@@ -5563,7 +5563,7 @@ function piForkEntry<E>(
 }
 
 /**
- * Pi shares the server clock. An adopted wake can precede its T3 turn, so search from the target
+ * Pi shares the server clock. An adopted wake can precede its MeshRouter turn, so search from the target
  * turn's end through the boundary turn's end. A boundary turn still running has no end yet, so
  * the window stays open through the tree read. At thread start, use the earlier of thread
  * creation and turn start to include adopted wakes while preserving inherited session history.

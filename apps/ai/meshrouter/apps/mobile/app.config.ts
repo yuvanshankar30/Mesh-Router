@@ -246,7 +246,7 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: ASSETS.appIcon,
   userInterfaceStyle: "automatic",
-  // This fork must never download T3's over-the-air updates.
+  // This fork must never download MeshRouter's over-the-air updates.
   updates: {
     enabled: false,
   },

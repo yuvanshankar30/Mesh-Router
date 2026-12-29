@@ -35,7 +35,7 @@ export type McpSignInTarget =
       readonly providerThreadId: ProviderThreadId;
       readonly server: string;
     }
-  /** A server of the environment's or a project's, signed in from Settings → Tools; T3 keeps it. */
+  /** A server of the environment's or a project's, signed in from Settings → Tools; MeshRouter keeps it. */
   | { readonly gateway: true; readonly server: string; readonly projectId?: ProjectId };
 
 /**
@@ -82,7 +82,7 @@ export function McpSignInSheet(props: {
   const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const dismissedServers = settings?.dismissedMcpSignIns;
-  // A server T3 gives agents is switched in Settings; the agent's own one is turned off.
+  // A server MeshRouter gives agents is switched in Settings; the agent's own one is turned off.
   // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
   const ownServer =
     !gateway && settings != null && !isT3McpServer(settings, server) && !server.includes(".");

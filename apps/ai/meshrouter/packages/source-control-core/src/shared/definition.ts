@@ -350,7 +350,7 @@ export interface SourceControlDefinition {
   readonly checkoutCommand: (changeRequest: ChangeRequestCheckoutInput) => string | null;
   /**
    * Matches a shell command that merges or closes a change request with this host's CLI, which
-   * sends T3 no notification of its own. Absent for a host with no such CLI.
+   * sends MeshRouter no notification of its own. Absent for a host with no such CLI.
    */
   readonly changeRequestCloseCommand?: RegExp;
   /**
@@ -365,7 +365,7 @@ export interface SourceControlDefinition {
   /**
    * The references this host's own renderer links in plain text, such as `#12` or a commit SHA,
    * resolved against `repositoryUrl`, in the order they appear. Absent for a host whose grammar
-   * T3 does not apply.
+   * MeshRouter does not apply.
    */
   readonly referenceAutolinks?: {
     (text: string, repositoryUrl: string): ReadonlyArray<ReferenceAutolink>;

@@ -110,7 +110,9 @@ const layerCapabilities = Layer.effectContext(
           if (token === null) {
             return yield* new ConnectionBlockedError({
               reason: "authentication",
-              ...translatableDetail(msg`The ${{ product: "MeshRouter Connect" }} session is unavailable.`),
+              ...translatableDetail(
+                msg`The ${{ product: "MeshRouter Connect" }} session is unavailable.`,
+              ),
             });
           }
           return token;

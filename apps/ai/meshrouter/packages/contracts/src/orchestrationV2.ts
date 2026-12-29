@@ -796,7 +796,7 @@ export const isDelegatedAppThread = (
   // MCP-launched threads store `delegatedFrom: null` at runtime, so check both absent shapes.
   thread.lineage.relationshipToParent === "subagent" || thread.delegatedFrom != null;
 
-/** Provider-native children cannot receive messages; T3 delegate_task children can. */
+/** Provider-native children cannot receive messages; MeshRouter delegate_task children can. */
 export function isProviderNativeSubagentThread(thread: {
   readonly lineage: Pick<OrchestrationV2AppThreadLineage, "relationshipToParent">;
   readonly creationSource: OrchestrationV2AppThread["creationSource"];
@@ -1514,7 +1514,7 @@ export const OrchestrationV2ProviderThreadNativeMetadata = Schema.Struct({
   ),
   /** MCP app notes and the session type in the Claude session's messages: key to a digest of the text. */
   claudeDeliveredAppContext: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  /** Digests of the T3 instructions already in this native conversation's history. */
+  /** Digests of the MeshRouter instructions already in this native conversation's history. */
   deliveredInstructions: Schema.optional(
     Schema.Struct({
       nativeThreadId: TrimmedNonEmptyString,
@@ -2356,7 +2356,7 @@ const OrchestrationV2HandoffRequestFields = {
 } as const;
 
 /**
- * A report the user asked the agent to send to the T3 team, shown for approval. Send stores and
+ * A report the user asked the agent to send to the MeshRouter team, shown for approval. Send stores and
  * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
  * conversation. Once answered, the card keeps only what was sent.
  */

@@ -1010,7 +1010,7 @@ function codexTurnTrigger(
   if (createdBy === "agent" && (senderThreadId !== undefined || creationSource === "mcp")) {
     return "agent";
   }
-  // T3's own notifications, such as pull request watch updates and delegated task results.
+  // MeshRouter's own notifications, such as pull request watch updates and delegated task results.
   if (createdBy === "agent" && creationSource === "server") return "automation";
   if (createdBy === "user" && (creationSource === "web" || creationSource === "mobile")) {
     return "user";
@@ -1881,10 +1881,10 @@ const CODEX_LATE_BACKGROUND_COMPACTION_CONFIG = {
 // request_secret can wait an hour; keep Codex's MCP timeout above that.
 const CODEX_T3_MCP_TOOL_TIMEOUT_SEC = 65 * 60;
 const CODEX_T3_MCP_SERVER = "t3-code";
-// Holds T3 tools Codex must call directly, never from Code Mode. Calls arrive as
+// Holds MeshRouter tools Codex must call directly, never from Code Mode. Calls arrive as
 // `t3-code-direct.<tool>`; t3McpToolPresentation.ts must keep resolving that form.
 const CODEX_T3_DIRECT_MCP_SERVER = "t3-code-direct";
-// The names this adapter registers T3's MCP server under, and so the ones Codex gives for it.
+// The names this adapter registers MeshRouter's MCP server under, and so the ones Codex gives for it.
 const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
   CODEX_T3_MCP_SERVER,
   CODEX_T3_DIRECT_MCP_SERVER,
@@ -2004,7 +2004,7 @@ function codexThreadRuntimeParams(input: {
     t3Server === undefined
       ? {}
       : {
-          // Override only T3's servers so launch-argument MCP servers survive;
+          // Override only MeshRouter's servers so launch-argument MCP servers survive;
           // the user's servers go in the same way, one key each.
           ...codexUserMcpServers(tools.servers, threadId, input.mcpServerNames),
           [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
@@ -3229,7 +3229,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // The projected goal records this pause across provider process restarts.
         const goalsPausedForWake = new Set<string>();
         // Threads loaded to continue a run a server restart cut off, until that run's turn starts.
-        // Codex continues an active goal on load in a turn no run owns. T3 stops that turn and keeps
+        // Codex continues an active goal on load in a turn no run owns. MeshRouter stops that turn and keeps
         // the goal active for the run's turn. Until Codex accepts the load, another writer can own
         // the thread, so a load that ends before then pauses the goal once such a turn shows up.
         const restartLoads = new Map<
@@ -7512,7 +7512,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 payload,
               );
             }
-            // T3's Full access policy is granular, under which Codex still asks before commands it
+            // MeshRouter's Full access policy is granular, under which Codex still asks before commands it
             // deems dangerous. Managed-network asks enforce the user's allowlist, so they still ask.
             if (
               context.input.runtimePolicy.runtimeMode === "full-access" &&
@@ -7747,8 +7747,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               } satisfies CodexSchema.McpServerElicitationRequestResponse;
             }
 
-            // T3's own tools leave what they ask with the thread's MCP session while they wait.
-            // A request is T3's when it is one of those, whatever a server calls itself.
+            // MeshRouter's own tools leave what they ask with the thread's MCP session while they wait.
+            // A request is MeshRouter's when it is one of those, whatever a server calls itself.
             const ownRequest = CODEX_T3_MCP_SERVERS.has(payload.serverName)
               ? yield* mcpSessions.findApprovalRequest(context.input.threadId, payload.message)
               : undefined;
@@ -7863,7 +7863,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   }),
                 );
             }
-            // Built-in servers have no entry in Codex's config.toml. T3 checks its own grant
+            // Built-in servers have no entry in Codex's config.toml. MeshRouter checks its own grant
             // on every call so revoking one also takes effect in threads that are still open.
             const response =
               resolved === "acceptAlways" && CODEX_T3_MCP_SERVERS.has(server)
@@ -9831,7 +9831,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           const owned = () => restartLoads.get(threadId) === load;
           if (!owned()) return;
           if (!load.loaded) {
-            // No answer yet: the goal is not T3's to pause, and Stop does not wait for Codex.
+            // No answer yet: the goal is not MeshRouter's to pause, and Stop does not wait for Codex.
             if (runEnded) load.ended = true;
             else restartLoads.delete(threadId);
             return;
@@ -10703,7 +10703,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             function* (unloadInput) {
               const nativeThreadId = yield* getNativeThreadId(unloadInput.providerThread);
               sessionApprovals.delete(nativeThreadId);
-              // Another writer can take an unloaded thread, so its goal is no longer T3's to pause.
+              // Another writer can take an unloaded thread, so its goal is no longer MeshRouter's to pause.
               restartLoads.delete(nativeThreadId);
               // Archive also unloads, inline and without thread/closed; resumeNativeThread
               // unarchives it on the next turn.

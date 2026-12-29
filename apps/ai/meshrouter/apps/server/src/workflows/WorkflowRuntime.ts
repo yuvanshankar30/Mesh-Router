@@ -40,7 +40,7 @@ import * as WorkflowAgentThreads from "./WorkflowAgentThreads.ts";
 import * as WorkflowForge from "./WorkflowForge.ts";
 import * as Workflows from "./Workflows.ts";
 
-/** A folder of definition files, or one file, in place of the folder in the T3 home. */
+/** A folder of definition files, or one file, in place of the folder in the MeshRouter home. */
 const definitionsOverride = Config.String("T3CODE_WORKFLOWS").pipe(Config.option);
 
 // An editor saves in several writes, and a save from here is followed by its own file event.

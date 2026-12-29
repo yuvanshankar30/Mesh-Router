@@ -222,11 +222,11 @@ const gatewayOffPolicy = {
 const withHarness = <A, E>(
   options: {
     readonly enabled: boolean;
-    /** T3's discovery finds no OAuth sign-in for the server. */
+    /** MeshRouter's discovery finds no OAuth sign-in for the server. */
     readonly t3CantSignIn?: boolean;
-    /** T3 refused where the server sends its sign-in. */
+    /** MeshRouter refused where the server sends its sign-in. */
     readonly untrusted?: boolean;
-    /** Fails the second T3 start attempt as untrusted to exercise retry overlap. */
+    /** Fails the second MeshRouter start attempt as untrusted to exercise retry overlap. */
     readonly untrustedAfterFirst?: boolean;
     /** Settings no longer have the server the route was recorded for. */
     readonly removed?: boolean;
@@ -447,7 +447,7 @@ it.effect(
 );
 
 it.effect("finishes a sign-in only with the owner that started it", () =>
-  // Without an active start, a pasted address goes to neither T3's OAuth nor the agent.
+  // Without an active start, a pasted address goes to neither MeshRouter's OAuth nor the agent.
   withHarness({ enabled: true }, ({ service, calls }) =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(service.complete({ ...input, callbackUrl }));
@@ -483,7 +483,7 @@ it.effect("never falls back to the agent when T3 refused to trust the sign-in se
 
 it.effect("checks the server against current settings, and spares a session already routed", () =>
   Effect.gen(function* () {
-    // Removed since the route was recorded: T3 no longer signs it in; the agent's own card does.
+    // Removed since the route was recorded: MeshRouter no longer signs it in; the agent's own card does.
     yield* withHarness({ enabled: true, removed: true }, ({ service }) =>
       Effect.gen(function* () {
         const started = yield* service.start(input);

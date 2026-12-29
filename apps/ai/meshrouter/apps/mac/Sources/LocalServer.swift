@@ -1,4 +1,4 @@
-// This Mac's own MeshRouter server: finding it, and T3's one-use pairing to get in. Being able to run
+// This Mac's own MeshRouter server: finding it, and MeshRouter's one-use pairing to get in. Being able to run
 // its program on its own data, as the same macOS user, is the proof.
 import Foundation
 

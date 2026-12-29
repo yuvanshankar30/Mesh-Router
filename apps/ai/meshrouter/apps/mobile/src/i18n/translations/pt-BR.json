@@ -3429,7 +3429,7 @@
   "be53fcb88a74fd09": "Editar",
   "a68b246164e32833": "Nome, ex.: Trabalho",
   "a7ddc2e3231f2462": "Atualizar ambientes",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Entre na sua conta T3 para configurar o ",
     [
       "product"
@@ -4251,7 +4251,7 @@
   "ed2b58aa84b4ca1c": "Manter ativo enquanto os agentes trabalham",
   "6422aaf10e826a7a": "Impede que o computador entre em repouso enquanto os agentes trabalham. Fechar a tampa do notebook ainda o coloca em repouso.",
   "b35682794f0edef1": "Conexões",
-  "e629567149ce1724": "Conta T3",
+  "c495d95d3a80f076": "Conta T3",
   "d24ed5637f46e40e": "Não foi possível sair",
   "3c7bc43755f39b53": "Verifique sua conexão e tente de novo.",
   "7d1c2dd8802d86fe": "Sair de todos os lugares?",
@@ -20970,7 +20970,7 @@
   "e53efea34895f488": "Atualização pronta",
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "18040c4f55f3b533": "Versão",
-  "a1407ddfdd42a648": "Fork não oficial baseado no código-fonte do T3 Code",
+  "b0b302e59a8b27cd": "Licenças de código aberto",
   "89607fc089432360": [
     "Limpar o cache de ",
     [
@@ -25110,7 +25110,7 @@
   "ef47854ab3206640": "Pareando…",
   "38d7dab5d4d934bd": "Parear diretamente",
   "e5b172ccc7d67441": "Pareado diretamente",
-  "58e50732a57c3e94": "Removido quando você sai do MeshRouter Connect ou troca de conta.",
+  "f5b1685973aa6942": "Removido quando você sai do MeshRouter Connect ou troca de conta.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26944,7 +26944,7 @@
   "a8e582922e9a7ff3": "Permitido",
   "874596678e6f3e2c": "Não concedido",
   "0a570a74e01a6da5": "Túnel não funciona",
-  "19bceaa4b0a695ee": "Não foi possível verificar o MeshRouter Connect",
+  "7e80b1e254f06d1e": "Não foi possível verificar o MeshRouter Connect",
   "6c350cb3d31f0b1f": "Não foi possível ler o estado do vínculo do ambiente com a nuvem.",
   "e7ed649228ac3e85": [
     "Não foi possível ler o estado do vínculo do ambiente com a nuvem: ",

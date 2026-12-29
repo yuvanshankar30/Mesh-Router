@@ -2443,7 +2443,7 @@ describe("PiAdapter", () => {
       );
       assert.deepEqual(forkedEntries(), ["u3"]);
 
-      // An adopted wake precedes its T3 turn, but follows turn 1 and its steer.
+      // An adopted wake precedes its MeshRouter turn, but follows turn 1 and its steer.
       fake.queueEntries(UNCAPTURED_TREE);
       yield* rollBackToFirst(uncapturedTurns(id));
       assert.deepEqual(forkedEntries(), ["u3", "u2"]);

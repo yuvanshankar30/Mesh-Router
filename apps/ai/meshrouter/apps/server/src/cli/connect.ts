@@ -129,7 +129,9 @@ const authorizeCli = Effect.fn("cloud.cli.authorize")(function* (options: {
   const existing = yield* tokens.getExisting.pipe(
     Effect.catchTags({
       CloudCliCredentialRefreshError: () =>
-        Console.log("MeshRouter Connect sign-in expired. Sign in again.").pipe(Effect.as(Option.none())),
+        Console.log("MeshRouter Connect sign-in expired. Sign in again.").pipe(
+          Effect.as(Option.none()),
+        ),
     }),
   );
   if (Option.isSome(existing)) {
@@ -746,7 +748,8 @@ const mcpUrlCommand = Command.make("url", {
       if (!connect && local.protocol !== "https:" && !loopback) {
         return yield* new CliError.UserError({
           cause: "no-mcp-url",
-          userMessage: "MCP sign-in requires HTTPS or localhost. Turn on MeshRouter Connect and retry.",
+          userMessage:
+            "MCP sign-in requires HTTPS or localhost. Turn on MeshRouter Connect and retry.",
         });
       }
       if (!connect && loopback) {
@@ -754,7 +757,9 @@ const mcpUrlCommand = Command.make("url", {
           "Only agents on this machine can reach this URL. Turn on MeshRouter Connect for hosted agents.",
         );
       } else if (connect && connectTunnel.unreachable) {
-        yield* Console.error("MeshRouter Connect is unreachable. This URL will work when it recovers.");
+        yield* Console.error(
+          "MeshRouter Connect is unreachable. This URL will work when it recovers.",
+        );
       }
       const url = connect ? `https://${connectTunnel.hostname}/mcp` : `${local.origin}/mcp`;
       yield* flags.json ? printJson({ url, connect }) : Console.log(url);

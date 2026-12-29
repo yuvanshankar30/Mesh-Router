@@ -3427,7 +3427,7 @@
   "be53fcb88a74fd09": "Redigera",
   "a68b246164e32833": "Namn, t.ex. Jobb",
   "a7ddc2e3231f2462": "Uppdatera miljöer",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Logga in på ditt T3-konto för att konfigurera ",
     [
       "product"
@@ -4250,7 +4250,7 @@
   "ed2b58aa84b4ca1c": "Håll vaken medan agenter arbetar",
   "6422aaf10e826a7a": "Hindra datorn från att gå i viloläge medan agenter arbetar. Att stänga locket på en bärbar dator försätter den ändå i viloläge.",
   "b35682794f0edef1": "Anslutningar",
-  "e629567149ce1724": "T3-konto",
+  "c495d95d3a80f076": "T3-konto",
   "d24ed5637f46e40e": "Det gick inte att logga ut",
   "3c7bc43755f39b53": "Kontrollera anslutningen och försök igen.",
   "7d1c2dd8802d86fe": "Logga ut överallt?",
@@ -20917,7 +20917,7 @@
   "e53efea34895f488": "Uppdatering klar",
   "e0f68c2e11d6a0a1": "Startar om…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Inofficiell fork baserad på källkoden till T3 Code",
+  "b0b302e59a8b27cd": "Licenser för öppen källkod",
   "89607fc089432360": [
     "Rensa cache för ",
     [
@@ -25073,7 +25073,7 @@
   "ef47854ab3206640": "Parkopplar…",
   "38d7dab5d4d934bd": "Parkoppla direkt",
   "e5b172ccc7d67441": "Parkopplad direkt",
-  "58e50732a57c3e94": "Tas bort när du loggar ut från MeshRouter Connect eller byter konto.",
+  "f5b1685973aa6942": "Tas bort när du loggar ut från MeshRouter Connect eller byter konto.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26906,7 +26906,7 @@
   "a8e582922e9a7ff3": "Tillåtet",
   "874596678e6f3e2c": "Inte beviljat",
   "0a570a74e01a6da5": "Tunneln fungerar inte",
-  "19bceaa4b0a695ee": "Kunde inte kontrollera MeshRouter Connect",
+  "7e80b1e254f06d1e": "Kunde inte kontrollera MeshRouter Connect",
   "6c350cb3d31f0b1f": "Kunde inte läsa miljöns molnlänkstatus.",
   "e7ed649228ac3e85": [
     "Kunde inte läsa miljöns molnlänkstatus: ",

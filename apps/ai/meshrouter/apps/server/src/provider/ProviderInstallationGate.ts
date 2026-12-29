@@ -37,7 +37,7 @@ export interface Installation {
 /** An installation an update replaces, which always has a location. */
 export type LocatedInstallation = Installation & { readonly location: string };
 
-/** Tells other T3 servers on this machine that an installation is being replaced. */
+/** Tells other MeshRouter servers on this machine that an installation is being replaced. */
 export interface InstallingMarker {
   readonly isInstalling: (installation: Installation) => Effect.Effect<boolean>;
   readonly hold: (installation: LocatedInstallation) => Effect.Effect<void, never, Scope.Scope>;

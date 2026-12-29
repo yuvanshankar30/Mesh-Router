@@ -781,7 +781,7 @@ describe("Pi background compaction", () => {
         model: big,
         ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) },
       };
-      // Silent until T3 asks, so a session with background compaction off sees nothing new.
+      // Silent until MeshRouter asks, so a session with background compaction off sees nothing new.
       handlers.get("agent_start")!({}, ctx);
       assert.deepEqual(statuses, []);
       await (

@@ -212,7 +212,7 @@ async function main() {
   const ipc = process.send !== undefined;
   const child = spawn(executable(dir), process.argv.slice(2), {
     stdio: ipc ? ["inherit", "inherit", "inherit", "ipc"] : "inherit",
-    // The executable lives in the T3 home, so this is how it knows npm launched it.
+    // The executable lives in the MeshRouter home, so this is how it knows npm launched it.
     env: { ...process.env, T3CODE_NPM_LAUNCHER_PATH: import.meta.filename },
   });
   if (ipc) {

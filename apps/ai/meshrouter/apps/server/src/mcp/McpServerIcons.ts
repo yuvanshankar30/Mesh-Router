@@ -103,7 +103,7 @@ export class McpServerIcons extends Context.Service<
   {
     /**
      * A data URL for the server at this address, or undefined when it shows none. `headers` are
-     * the ones an MCP request to it carries once signed in, T3's token included: with them, the
+     * the ones an MCP request to it carries once signed in, MeshRouter's token included: with them, the
      * icon it advertises comes first.
      */
     readonly iconFor: (
@@ -190,7 +190,7 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * An advertised icon T3 may fetch: inline data, or an address on the server's own origin. One
+   * An advertised icon MeshRouter may fetch: inline data, or an address on the server's own origin. One
    * elsewhere could name a private address behind a public host, so it isn't followed.
    */
   const advertisedImage = (
@@ -240,7 +240,7 @@ const make = Effect.gen(function* () {
     ) {
       return cached.icon;
     }
-    // Only addresses T3 would contact for the server itself.
+    // Only addresses MeshRouter would contact for the server itself.
     const destination = parseCredentialDestination(url);
     if (destination === undefined) return undefined;
     const icon = yield* lookUp(destination, headers);

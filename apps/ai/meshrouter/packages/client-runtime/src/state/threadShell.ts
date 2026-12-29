@@ -1312,8 +1312,8 @@ export function createEnvironmentThreadShellAtoms(input: {
 
   /**
    * Chats that a chat started, by the parent's scoped key and oldest first, for lists that nest
-   * them: tasks on a linked computer, and T3's own on this one. A provider's built-in subagents
-   * are left to the agents panel. T3 settles a finished one by itself, so settled ones stay in.
+   * them: tasks on a linked computer, and MeshRouter's own on this one. A provider's built-in subagents
+   * are left to the agents panel. MeshRouter settles a finished one by itself, so settled ones stay in.
    */
   const childrenByParentAtom = (withProviderOwn: boolean, label: string) =>
     Atom.make((get): ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>> => {

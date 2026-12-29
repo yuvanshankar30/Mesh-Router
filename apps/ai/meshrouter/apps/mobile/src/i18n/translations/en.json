@@ -3461,7 +3461,7 @@
   "be53fcb88a74fd09": "Edit",
   "a68b246164e32833": "Name, e.g. Work",
   "a7ddc2e3231f2462": "Refresh environments",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Sign in to your MeshRouter account to set up ",
     [
       "product"
@@ -4285,7 +4285,7 @@
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
   "b35682794f0edef1": "Connections",
-  "e629567149ce1724": "MeshRouter Account",
+  "c495d95d3a80f076": "MeshRouter Account",
   "d24ed5637f46e40e": "Couldn't sign out",
   "3c7bc43755f39b53": "Check your connection and try again.",
   "7d1c2dd8802d86fe": "Sign out everywhere?",
@@ -21002,7 +21002,7 @@
   "e53efea34895f488": "Update ready",
   "e0f68c2e11d6a0a1": "Restarting…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "b0b302e59a8b27cd": "Open source licenses",
   "89607fc089432360": [
     "Clear cache for ",
     [
@@ -25118,7 +25118,7 @@
   "ef47854ab3206640": "Pairing…",
   "38d7dab5d4d934bd": "Pair directly",
   "e5b172ccc7d67441": "Paired directly",
-  "58e50732a57c3e94": "Removed when you sign out of MeshRouter Connect or switch accounts.",
+  "f5b1685973aa6942": "Removed when you sign out of MeshRouter Connect or switch accounts.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26801,7 +26801,7 @@
   "a8e582922e9a7ff3": "Allowed",
   "874596678e6f3e2c": "Not granted",
   "0a570a74e01a6da5": "Tunnel not working",
-  "19bceaa4b0a695ee": "Couldn't check MeshRouter Connect",
+  "7e80b1e254f06d1e": "Couldn't check MeshRouter Connect",
   "6c350cb3d31f0b1f": "Could not read environment cloud link state.",
   "e7ed649228ac3e85": [
     "Could not read environment cloud link state: ",

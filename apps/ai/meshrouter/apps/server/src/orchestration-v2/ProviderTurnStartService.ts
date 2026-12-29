@@ -1769,7 +1769,7 @@ export const layer: Layer.Layer<
               providerInstanceId: providerThread.providerInstanceId,
               nativeThreadId: initialNativeThreadId,
             });
-      // An imported session whose history was never copied and that ran no turn here: T3 holds
+      // An imported session whose history was never copied and that ran no turn here: MeshRouter holds
       // nothing to carry into a fresh session, so a reply there would start an unrelated conversation.
       const requireExistingSession =
         importedProviderThreadId !== undefined &&

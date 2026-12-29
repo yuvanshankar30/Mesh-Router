@@ -3392,7 +3392,7 @@
   "be53fcb88a74fd09": "Bearbeiten",
   "a68b246164e32833": "Name, z. B. Arbeit",
   "a7ddc2e3231f2462": "Umgebungen aktualisieren",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Melde dich bei deinem T3-Konto an, um ",
     [
       "product"
@@ -4215,7 +4215,7 @@
   "ed2b58aa84b4ca1c": "Wach halten, während Agenten arbeiten",
   "6422aaf10e826a7a": "Verhindern, dass der Computer in den Ruhezustand wechselt, während Agenten arbeiten. Das Zuklappen eines Laptops versetzt ihn trotzdem in den Ruhezustand.",
   "b35682794f0edef1": "Verbindungen",
-  "e629567149ce1724": "T3-Konto",
+  "c495d95d3a80f076": "T3-Konto",
   "d24ed5637f46e40e": "Abmelden fehlgeschlagen",
   "3c7bc43755f39b53": "Prüfe deine Verbindung und versuche es erneut.",
   "7d1c2dd8802d86fe": "Überall abmelden?",
@@ -20841,7 +20841,7 @@
   "e53efea34895f488": "Update bereit",
   "e0f68c2e11d6a0a1": "Wird neu gestartet…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Inoffizieller Fork auf Basis des T3-Code-Quellcodes",
+  "b0b302e59a8b27cd": "Open-Source-Lizenzen",
   "89607fc089432360": [
     "Cache für ",
     [
@@ -25002,7 +25002,7 @@
   "ef47854ab3206640": "Wird gekoppelt…",
   "38d7dab5d4d934bd": "Direkt koppeln",
   "e5b172ccc7d67441": "Direkt gekoppelt",
-  "58e50732a57c3e94": "Wird entfernt, wenn du dich von MeshRouter Connect abmeldest oder das Konto wechselst.",
+  "f5b1685973aa6942": "Wird entfernt, wenn du dich von MeshRouter Connect abmeldest oder das Konto wechselst.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26846,7 +26846,7 @@
   "a8e582922e9a7ff3": "Erlaubt",
   "874596678e6f3e2c": "Nicht erteilt",
   "0a570a74e01a6da5": "Tunnel funktioniert nicht",
-  "19bceaa4b0a695ee": "MeshRouter Connect nicht geprüft",
+  "7e80b1e254f06d1e": "MeshRouter Connect nicht geprüft",
   "6c350cb3d31f0b1f": "Der Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden.",
   "e7ed649228ac3e85": [
     "Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden: ",

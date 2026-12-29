@@ -3429,7 +3429,7 @@
   "be53fcb88a74fd09": "Editar",
   "a68b246164e32833": "Nombre, p. ej., Trabajo",
   "a7ddc2e3231f2462": "Actualizar entornos",
-  "b7a9f45c51f95881": [
+  "dfe492774dbf530f": [
     "Inicia sesión en tu cuenta de T3 para configurar ",
     [
       "product"
@@ -4251,7 +4251,7 @@
   "ed2b58aa84b4ca1c": "Mantener activo mientras trabajan los agentes",
   "6422aaf10e826a7a": "Evita que el equipo entre en reposo mientras los agentes trabajan. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
   "b35682794f0edef1": "Conexiones",
-  "e629567149ce1724": "Cuenta de T3",
+  "c495d95d3a80f076": "Cuenta de T3",
   "d24ed5637f46e40e": "No se pudo cerrar la sesión",
   "3c7bc43755f39b53": "Comprueba tu conexión e inténtalo de nuevo.",
   "7d1c2dd8802d86fe": "¿Cerrar sesión en todas partes?",
@@ -20994,7 +20994,7 @@
   "e53efea34895f488": "Actualización lista",
   "e0f68c2e11d6a0a1": "Reiniciando…",
   "18040c4f55f3b533": "Versión",
-  "a1407ddfdd42a648": "Fork no oficial basado en el código fuente de T3 Code",
+  "b0b302e59a8b27cd": "Licencias de código abierto",
   "89607fc089432360": [
     "¿Borrar la caché de ",
     [
@@ -25142,7 +25142,7 @@
   "ef47854ab3206640": "Emparejando…",
   "38d7dab5d4d934bd": "Emparejar directamente",
   "e5b172ccc7d67441": "Emparejado directamente",
-  "58e50732a57c3e94": "Se elimina cuando cierras sesión en MeshRouter Connect o cambias de cuenta.",
+  "f5b1685973aa6942": "Se elimina cuando cierras sesión en MeshRouter Connect o cambias de cuenta.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26982,7 +26982,7 @@
   "a8e582922e9a7ff3": "Permitido",
   "874596678e6f3e2c": "No concedido",
   "0a570a74e01a6da5": "El túnel no funciona",
-  "19bceaa4b0a695ee": "No se pudo comprobar MeshRouter Connect",
+  "7e80b1e254f06d1e": "No se pudo comprobar MeshRouter Connect",
   "6c350cb3d31f0b1f": "No se pudo leer el estado del vínculo del entorno con la nube.",
   "e7ed649228ac3e85": [
     "No se pudo leer el estado del vínculo del entorno con la nube: ",

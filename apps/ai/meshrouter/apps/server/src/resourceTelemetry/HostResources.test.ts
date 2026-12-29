@@ -303,7 +303,7 @@ describe("HostResources.layer", () => {
       yield* TestClock.adjust("3 seconds");
       const snapshot = yield* Fiber.join(first);
       expect(snapshot.cpuCount).toBe(8);
-      // Primary T3 paths (2) + optional discovery (1) stay strictly below libuv's 4-worker default.
+      // Primary MeshRouter paths (2) + optional discovery (1) stay strictly below libuv's 4-worker default.
       expect(probes.statfsCalls()).toBe(3);
       expect(probes.realpathCalls() + probes.statfsCalls()).toBeLessThanOrEqual(3);
       yield* TestClock.adjust("6 seconds");
@@ -895,7 +895,7 @@ describe("HostResources pressure on Linux", () => {
   );
 
   // WSL2 without systemd: no agents slice, the server in the root cgroup, and host PSI rising
-  // for a job outside T3 while most memory is available.
+  // for a job outside MeshRouter while most memory is available.
   it.effect("does not report low memory from host PSI while most memory is available", () =>
     Effect.gen(function* () {
       expect((yield* (yield* HostResources.HostResources).readPressure).memory).toBe("none");
