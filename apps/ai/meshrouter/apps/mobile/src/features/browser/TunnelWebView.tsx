@@ -10,6 +10,8 @@ import {
 } from "react-native";
 
 import { readPreviewTunnelUrl } from "../../state/previewTunnel";
+import { isComputerConnected, isLocalPortAllowed } from "./localServerAccess";
+import { answerAccessRequest } from "./localServers";
 
 export interface TunnelNavigation {
   readonly url: string;
@@ -21,7 +23,7 @@ export interface TunnelNavigation {
   readonly pageColor?: string;
 }
 
-const TUNNEL_FAILURE_CAUSES = ["environment", "port", "outdated"] as const;
+const TUNNEL_FAILURE_CAUSES = ["environment", "port", "outdated", "blocked"] as const;
 type TunnelFailureCause = (typeof TUNNEL_FAILURE_CAUSES)[number];
 
 export interface TunnelWebViewRef {
@@ -41,7 +43,10 @@ const NativeTunnelWebView = requireNativeView<
     readonly environmentId: string;
     readonly url: string;
     readonly topInset?: number;
-    readonly onAccessRequest: (event: NativeSyntheticEvent<{ requestId: string }>) => void;
+    /** `port` is the loopback port being opened. iOS only. */
+    readonly onAccessRequest: (
+      event: NativeSyntheticEvent<{ requestId: string; port?: number }>,
+    ) => void;
     readonly onNavigationChange: (event: NativeSyntheticEvent<TunnelNavigation>) => void;
     readonly onLoadError: (
       event: NativeSyntheticEvent<{
@@ -65,6 +70,7 @@ export function TunnelWebView({
   onLoadError,
   onScrollDirection,
   onAccess,
+  onBlocked,
   topInset,
   ...props
 }: ViewProps & {
@@ -84,12 +90,15 @@ export function TunnelWebView({
     readonly debug?: string;
     /**
      * Whether the environment itself was out of reach (`environment`), answered that nothing
-     * listens on the port (`port`), or runs a MeshRouter server without the tunnel (`outdated`).
+     * listens on the port (`port`), or runs a MeshRouter server without the tunnel (`outdated`);
+     * `blocked` when this device refused the port.
      */
     readonly cause?: TunnelFailureCause;
   }) => void;
   /** Whether the last connection could get into the environment's tunnel at all. */
   readonly onAccess?: (available: boolean) => void;
+  /** iOS only: the page asked for a port that is not a listed server and was not allowed. */
+  readonly onBlocked?: (port: number) => void;
   /** iOS only: room at the top the page scrolls under, for a bar laid over it. */
   readonly topInset?: number;
   /** Reported every few dozen points the page scrolls; "up" also at the top. */
@@ -105,11 +114,15 @@ export function TunnelWebView({
         environmentId={environmentId}
         url={url}
         {...(Platform.OS === "ios" ? { topInset: topInset ?? 0 } : {})}
-        onAccessRequest={({ nativeEvent }) => {
-          void readPreviewTunnelUrl(environmentId).then((tunnelUrl) => {
-            onAccess?.(tunnelUrl !== null);
-            PreviewTunnel.resolveAccess(nativeEvent.requestId, tunnelUrl);
-          });
+        onAccessRequest={({ nativeEvent: { requestId, port } }) => {
+          void answerAccessRequest({
+            port,
+            isAllowed: (asked) => isLocalPortAllowed(environmentId, asked),
+            isConnected: () => isComputerConnected(environmentId),
+            readTunnelUrl: () => readPreviewTunnelUrl(environmentId),
+            onBlocked,
+            onAccess,
+          }).then((answer) => PreviewTunnel.resolveAccess(requestId, answer));
         }}
         onNavigationChange={({ nativeEvent }) => onNavigationChange(nativeEvent)}
         onPageScroll={({ nativeEvent }) => {

@@ -18,6 +18,7 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 | I want to | Read |
 |---|---|
 | Sign in to an agent | [Agents and accounts](../apps/ai/meshrouter/docs/user/install.md#providers) |
+| Open a dev server from a computer on my iPhone | [Localhost on iPhone](../apps/ai/meshrouter/docs/user/browser.md#localhost-on-iphone) |
 | Talk instead of type | [Voice input](../apps/ai/meshrouter/docs/user/voice-input.md) |
 | Choose what an agent may do without asking | [Permission modes](../apps/ai/meshrouter/docs/user/permission-modes.md) |
 | Let agents share a big job | [Subagents](../apps/ai/meshrouter/docs/user/subagents.md), then the [rules for agent teams](guides/orchestration.md) |

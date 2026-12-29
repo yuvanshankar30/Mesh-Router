@@ -60,6 +60,7 @@ import { mcpSignInNotices, threadOutputs, type McpSignInNotice } from "./threadD
 import { ThreadDetailsChanges } from "./ThreadDetailsChanges";
 import { DetailRow, DetailSection, DetailSectionAction, DetailText } from "./ThreadDetailsRow";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadLocalServers } from "./ThreadLocalServers";
 import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
 import { useRunProjectScript } from "./useRunProjectScript";
 
@@ -174,6 +175,12 @@ function ThreadDetailsSections({
           )
         }
       />
+      <ThreadLocalServers
+        {...target}
+        onOpen={(url) =>
+          openPage("ThreadLocalPreview", { environmentId: String(target.environmentId), url })
+        }
+      />
       <ContextSection projection={projection} />
       <ConnectorsSection projection={projection} />
       <OutputsSection projection={projection} openPage={openPage} />
@@ -247,7 +254,8 @@ function EnvironmentSection(props: {
           driverKind: entry.driver,
           apiProviderId: entry.apiProvider?.id,
           accentColor: normalizeProviderAccentColor(
-            entry.accentColor ?? serverConfig?.settings.providerInstances[entry.instanceId]?.accentColor,
+            entry.accentColor ??
+              serverConfig?.settings.providerInstances[entry.instanceId]?.accentColor,
           ),
           enabled: entry.enabled,
         })),

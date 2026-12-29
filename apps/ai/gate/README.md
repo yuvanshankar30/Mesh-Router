@@ -82,6 +82,9 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   cookies, `Origin` and credentials dropped and the computer's own bearer token added.
 - WebSockets are relayed by the Durable Object, so sign-out and expiry close them (code 4401).
   At most 32 at once for each person.
+- [Localhost on iPhone](../meshrouter/docs/user/browser.md#localhost-on-iphone) uses
+  `/env/<id>/api/preview/tunnel`: one WebSocket for each open connection of the page, and each counts
+  toward the 32.
 - Writes and upgrades need the configured origin exactly.
 - Every reply from a computer (except PDF) gets `Content-Security-Policy: sandbox` without
   `allow-same-origin`, on top of the computer's own.
