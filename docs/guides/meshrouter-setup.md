@@ -1,7 +1,7 @@
 # Set up on one computer
 
 You run MeshRouter on your own computer, with your own AI accounts. You don't need a website, a Google
-sign-in or an Apple account for this.
+sign-in or an Apple account for this, also not to [use your phone](#connect-a-phone) with it.
 
 ## What you need
 
@@ -101,6 +101,45 @@ Windows account, then try again:
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
+## Connect a phone
+
+No website is needed: the phone talks straight to your computer. The computer must be awake, MeshRouter
+must be running, and the phone must be able to reach it.
+
+1. **Let other devices reach this computer.** This is off until you turn it on. Pick one, and run it in the
+   `Mesh-Router` folder:
+   - Same Wi-Fi, with MeshRouter kept running in the background on a Mac by the
+     [one command](../../apps/ai/ops/README.md#install-and-update): `apps/ai/ops/mac/meshrouter.sh lan on`.
+     `lan off` turns it off again.
+   - Same Wi-Fi, when you start MeshRouter yourself: stop it, then
+     `node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan`.
+   - Anywhere, with [Tailscale](https://tailscale.com) on both devices: leave MeshRouter running and run
+     `node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale`. It prints its own QR code to
+     scan, so skip step 2.
+
+   If you use your own folder (`T3CODE_HOME`), add `--base-dir` and that folder to these commands.
+2. In the web app on the computer, open the account menu at the bottom left and choose **Connect a phone**.
+3. On your phone, open MeshRouter, choose **Add a computer** and scan the code. The code and **Copy link**
+   work once, for 5 minutes. Anyone who has the link can use your computer, so don't share it.
+
+To end a phone's access, open **Connect a phone** again and click **Remove** next to it under
+**Connected devices**.
+
+> **Important:** The same Wi-Fi way is not encrypted. Others on that network could read your chats and
+> take over the connection. Use it only on a network you trust. Tailscale is the safer choice.
+
+If the computer's address on your Wi-Fi changes, connect the phone again.
+
+## Use another computer from this one
+
+1. On the other computer, let other devices reach it (step 1 above), open **Connect a phone** and click
+   **Copy link**.
+2. On this computer, open the account menu, choose **Computers**, paste the link and click
+   **Add a computer**.
+
+The computer is saved in this browser. **Remove** forgets it here. To end this browser's access too, remove
+it under **Connected devices** on the other computer.
+
 ## Update it
 
 Stop MeshRouter, then in `apps/ai/meshrouter` run `git pull`, `pnpm install`, `pnpm build` and
@@ -116,8 +155,9 @@ If you used the install command for [Mac or Windows](../../apps/ai/ops/README.md
 | I want to | Read |
 |---|---|
 | Use the Mac app | [Build it](../../apps/ai/meshrouter/apps/mac/README.md#build). It opens this Mac's own server by itself |
-| Reach my computers from anywhere | [Set up your own website](web-app.md) |
-| Use the iPhone and Watch apps | [Set up your own website](web-app.md) first, then [install the apps](install-iphone.md) |
+| Reach my computers from any browser | [Set up your own website](web-app.md) |
+| Use the iPhone app | [Install it](install-iphone.md), then [connect it](#connect-a-phone). No website needed |
+| Use the Apple Watch app | [Set up your own website](web-app.md) first, then [install the apps](install-iphone.md) |
 | Keep the server running in the background | [One command for Mac or Windows](../../apps/ai/ops/README.md#install-and-update) |
 | Change the code | [CONTRIBUTING.md](../../CONTRIBUTING.md) |
 

@@ -4,25 +4,29 @@ Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another
 
 ## Name your environments
 
-Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `t3 environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
+Environments use their machine's name. To rename one on every device, run `node apps/server/dist/bin.mjs environment name "Big Box"` on the host from `apps/ai/meshrouter`, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
 
 ## Pair over a LAN or private network
 
-- **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
-- **CLI host**: Run `t3 up --lan` (background service) or `t3 serve --lan` (foreground), then run `t3 pair` to generate a QR code / pairing URL (`t3code://pair` opens directly in the desktop app).
-- **Hosted web app (`meshrouter.example.com`)**: Requires an HTTPS endpoint (Tailscale HTTPS). For plain HTTP on a LAN, open the direct pairing URL in a local browser or pair from the desktop/mobile app. For custom CAs on Android, install the CA certificate in Android security settings.
+No website is needed. Run these commands on the host, from `apps/ai/meshrouter`.
+
+1. **Let other devices reach the host.** This is off until you turn it on. Stop a running server and start `node apps/server/dist/bin.mjs serve --lan`, or for the background server on a Mac run `apps/ai/ops/mac/meshrouter.sh lan on` from the repository root. For Tailscale, see below.
+2. **Pair.** In the host's web app, open the account menu and choose **Connect a phone** for a QR code and **Copy link**, or run `node apps/server/dist/bin.mjs pair` for one in the terminal.
+
+- **From another computer**: in its web app, open the account menu, choose **Computers** and paste the link. A page served over HTTPS cannot reach a plain HTTP address.
+- **Your website (`meshrouter.example.com`)**: takes no pairing links. It reaches computers through [their tunnels](../../../../../docs/guides/web-app.md).
+- **Plain HTTP on a LAN is not encrypted.** Use it only on a network you trust. Tailscale HTTPS is safer.
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). MeshRouter learns LAN and Tailscale routes from any host that has network access on. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session. Reorder or add routes in **Settings → Environments** (**Add route**).
+A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
 
 ### Tailscale HTTPS
 
 Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) enabled (on Linux, grant [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)).
 
-- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**. In WSL-only mode, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
-- **CLI**: Run `t3 serve --tailscale-serve` or `t3 pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
+Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a phone** shows the Tailscale address. Or leave a running server as it is and run `node apps/server/dist/bin.mjs pair --tailscale`, which prints its own QR code (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
 
 ### Balance new threads across machines
 
@@ -70,8 +74,8 @@ This installs an AppArmor profile for Chrome's sandbox plus missing libraries an
 
 Link two MeshRouter machines so agents on one can launch, message, delegate to, and manage threads on the other.
 
-1. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking. Update both machines first: older versions refuse links unless **Settings → Labs → Linked environments** is on (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
-2. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
+1. On the source machine, from `apps/ai/meshrouter`, run `node apps/server/dist/bin.mjs environment link <address> --pairing-code <code> --access <mode>`. Use `--from <file>` to link several. Update both machines first: older versions refuse links unless `"linkedEnvironmentsEnabled": true` is in `userdata/settings.json`.
+2. Links are one-way and do not chain. Link from the other machine too for two-way. Links expire after 30 days of inactivity. End one with `node apps/server/dist/bin.mjs environment unlink <environment-id>` (ids are in `environment list`).
 
 - **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
@@ -110,15 +114,11 @@ Over a link with less than full access, the thread arrives limited the way that 
 
 ## Manage or revoke access
 
-Manage pairing links and active client sessions in **Settings → Sharing & access** or via `t3 auth --help`.
+On the host, open the account menu, choose **Connect a phone** and click **Remove** next to a device under **Connected devices**. It is signed out right away. Under **Computers**, **Remove** only forgets a computer in that browser.
 
-The page covers every environment at once. It lists each client once, with when it last connected to each environment, followed by the pairing links still open. Pick one environment at the top on web and desktop, or in the filter on mobile, to see only that one; on web and desktop this also shows what belongs to that computer, such as network access and its MCP address.
+From `apps/ai/meshrouter`, `node apps/server/dist/bin.mjs auth session list` shows every session and `node apps/server/dist/bin.mjs auth session revoke <session-id>` ends one. See `node apps/server/dist/bin.mjs auth --help` for pairing links.
 
-The switches below, such as **Require approval** and the managed tunnel, change every environment shown that allows it. A switch is off and says "Mixed" while environments differ; turning it on turns it on everywhere. Most phones can turn a tunnel off but not on again, so the app asks first.
-
-Open a device to revoke it on every environment shown that lists it and that you can manage. **Sign out all other clients** signs out every client except this one, ends unused pairing links, and breaks the links other machines have to these environments. The app names any environment where a client may still have access, so you can try again there. Clients that only look alike stay separate sessions, because MeshRouter can't tell whether they are the same device. If a device you revoke is also listed as a separate client, revoke that one too.
-
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `t3 pair`, `t3 auth pairing create`, or `t3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
+- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `node apps/server/dist/bin.mjs pair`, `auth pairing create`, or `auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
 ## Desktop app as a remote only

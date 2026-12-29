@@ -25,10 +25,12 @@ pnpm start
 Then open the `pairingUrl:` link that appears in the terminal. Set up your agent, add a project folder and send
 a message ([full steps](docs/guides/meshrouter-setup.md#run-it)).
 
+To use your phone, [connect it straight to your computer](docs/guides/meshrouter-setup.md#connect-a-phone). No website is needed.
+
 ## Guides
 
 - [Set up on one computer](docs/guides/meshrouter-setup.md): start here
-- [Your own website](docs/guides/web-app.md): reach your computers from anywhere. Needs Cloudflare, Firebase and your own domain. The iPhone and Watch apps need it
+- [Your own website](docs/guides/web-app.md), optional: reach your computers from any browser. Needs Cloudflare, Firebase and your own domain. The Apple Watch app needs it
 - [iPhone and Apple Watch](docs/guides/install-iphone.md): install with a free Apple ID
 - [Mac app](apps/ai/meshrouter/apps/mac/README.md): build it yourself
 - [All guides](docs/README.md), including dictation and help
