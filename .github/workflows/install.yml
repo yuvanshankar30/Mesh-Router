@@ -1,0 +1,79 @@
+name: Install and restore
+
+# Disposable GitHub machines only. The installers register real services for the current user.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/install.yml
+      - .github/scripts/check-install.mjs
+      - apps/ai/ops/**
+      - apps/ai/meshrouter/apps/server/src/backup/**
+      - apps/ai/meshrouter/apps/server/src/cli/backup*.ts
+      - apps/ai/meshrouter/apps/server/src/binCli.ts
+      - apps/ai/meshrouter/scripts/metrics/gate/seed.ts
+      - apps/ai/meshrouter/scripts/metrics/gate/fixture.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            shell: powershell
+          - os: macos-26
+            shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+
+      - name: Install pnpm
+        shell: ${{ matrix.shell }}
+        run: npm install -g pnpm@12.26.0
+
+      # Both installers check for cloudflared even when the tunnel is skipped.
+      - name: Check administrator PowerShell 5.1 and install cloudflared
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.ToString(2) -ne '5.1') { throw 'Expected Windows PowerShell 5.1' }
+          $user = [Security.Principal.WindowsIdentity]::GetCurrent()
+          if (-not ([Security.Principal.WindowsPrincipal]$user).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'Run as administrator'
+          }
+          choco install cloudflared -y --no-progress
+
+      - name: Install cloudflared
+        if: runner.os == 'macOS'
+        run: brew install cloudflared
+
+      - name: Install twice, update, undo, back up, restore and uninstall
+        shell: ${{ matrix.shell }}
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: node .github/scripts/check-install.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: install-${{ matrix.os }}
+          path: install.log
+          retention-days: 7
+          if-no-files-found: ignore
