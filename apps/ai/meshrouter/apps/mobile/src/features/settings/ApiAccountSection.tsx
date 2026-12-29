@@ -26,7 +26,12 @@ import { accountUsesSmallestContextWindow, getApiProvider } from "@t3tools/share
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
-import { ProviderIcon } from "../../components/ProviderIcon";
+import {
+  normalizeProviderAccentColor,
+  resolveProviderInstanceDisplayName,
+  shouldShowInstanceBadge,
+} from "@t3tools/client-runtime/state/provider-instance-display";
+import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -71,6 +76,21 @@ export function ApiAccountSection(props: ApiAccountProps) {
   const piInstallText = usePiInstallText();
   const piMissing =
     instance.driver === "pi" && props.provider !== undefined && isApiProgramMissing(props.provider);
+  const displayName = resolveProviderInstanceDisplayName({
+    instanceId: props.instanceId,
+    driver: instance.driver,
+    displayName: instance.displayName ?? provider?.name ?? providerId,
+  });
+  const accentColor = normalizeProviderAccentColor(instance.accentColor);
+  const showBadge = shouldShowInstanceBadge(
+    {
+      driverKind: instance.driver,
+      apiProviderId: providerId || undefined,
+      accentColor,
+      enabled: instance.enabled ?? true,
+    },
+    [],
+  );
   return (
     <>
       <SettingsSection
@@ -82,10 +102,13 @@ export function ApiAccountSection(props: ApiAccountProps) {
       >
         <ListRowLayout
           leading={
-            <ProviderIcon
+            <ProviderInstanceIcon
               provider={instance.driver}
               apiProviderId={providerId}
-              displayName={instance.displayName}
+              displayName={displayName}
+              accentColor={accentColor}
+              showBadge={showBadge}
+              surfaceClassName="border-grouped-card"
               size={22}
             />
           }

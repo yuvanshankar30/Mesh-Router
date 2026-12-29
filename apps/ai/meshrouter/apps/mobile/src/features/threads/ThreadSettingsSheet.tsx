@@ -61,7 +61,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import {
+  resolveProviderInstanceBadges,
+  resolveProviderInstanceInitials,
+  sharesApiProviderLogo,
+  shouldShowInstanceBadge,
+} from "@t3tools/client-runtime/state/provider-instance-display";
+import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { withUniwind } from "uniwind";
@@ -385,10 +391,15 @@ function AccountMenu(props: {
       choices={choices}
       leading={
         selected?.apiProviderId === undefined ? undefined : (
-          <ProviderIcon
+          <ProviderInstanceIcon
             provider={selected.driverKind}
+            iconUrl={selected.snapshot.iconUrl}
             apiProviderId={selected.apiProviderId}
             displayName={selected.displayName}
+            accentColor={selected.accentColor}
+            showBadge={shouldShowInstanceBadge(selected, accounts, sharesApiProviderLogo)}
+            badgeText={resolveProviderInstanceInitials(selected, accounts, sharesApiProviderLogo)}
+            surfaceClassName="border-grouped-card"
             size={16}
           />
         )
@@ -1225,11 +1236,13 @@ function ModelRail() {
   const gt = useGT();
   const m = useMessages();
   const session = useThreadSettingsSession();
+  const railTargets = session.catalog.providers.map(({ target }) => target);
+  const badgeTextByInstanceId = resolveProviderInstanceBadges(railTargets);
   const choices = [
     {
       key: FAVORITES_SECTION_KEY,
       label: gt({ context: "section heading for favorite models" })`Favorites`,
-      provider: undefined,
+      target: undefined,
     },
     ...session.catalog.providers.map(({ key, target }) => ({
       key,
@@ -1238,7 +1251,7 @@ function ModelRail() {
         : target.driverKind === "acpRegistry"
           ? target.displayName
           : (PROVIDER_DISPLAY_NAMES[target.driverKind] ?? target.displayName),
-      provider: target.snapshot,
+      target,
     })),
   ];
   return (
@@ -1251,8 +1264,9 @@ function ModelRail() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {choices.map(({ key, label, provider }) => {
+        {choices.map(({ key, label, target }) => {
           const selected = session.rail === key;
+          const badgeText = target ? badgeTextByInstanceId.get(target.instanceId) : undefined;
           return (
             <Pressable
               key={key}
@@ -1265,14 +1279,18 @@ function ModelRail() {
               )}
               onPress={() => session.selectRail(key)}
             >
-              {provider ? (
+              {target ? (
                 <View style={{ opacity: selected ? 1 : 0.72 }}>
-                  <ProviderIcon
-                    provider={provider.driver}
-                    iconUrl={provider.iconUrl}
-                    apiProviderId={provider.apiProvider?.id}
-                    displayName={provider.displayName}
-                    size={24}
+                  <ProviderInstanceIcon
+                    provider={target.driverKind}
+                    iconUrl={target.snapshot.iconUrl}
+                    apiProviderId={target.apiProviderId}
+                    displayName={target.displayName}
+                    accentColor={target.accentColor}
+                    showBadge={badgeText !== undefined}
+                    badgeText={badgeText}
+                    surfaceClassName={selected ? "border-grouped-card" : "border-screen"}
+                    size={22}
                   />
                 </View>
               ) : (
@@ -1398,13 +1416,27 @@ function ThreadSettingsMainContent(props: {
           className="flex-row items-center gap-[6px] px-[14px] pt-[5px] pb-[6px]"
         >
           {model ? (
-            <ProviderIcon
-              provider={model.providerDriver}
-              iconUrl={model.providerIconUrl}
-              apiProviderId={model.providerApiId}
-              displayName={model.providerLabel}
-              size={15}
-            />
+            model.providerBadge?.showBadge ? (
+              <ProviderInstanceIcon
+                provider={model.providerDriver}
+                iconUrl={model.providerIconUrl}
+                apiProviderId={model.providerApiId}
+                displayName={model.providerBadge.displayName}
+                accentColor={model.providerBadge.accentColor}
+                badgeText={model.providerBadge.initials}
+                showBadge
+                surfaceClassName="border-screen"
+                size={15}
+              />
+            ) : (
+              <ProviderIcon
+                provider={model.providerDriver}
+                iconUrl={model.providerIconUrl}
+                apiProviderId={model.providerApiId}
+                displayName={model.providerLabel}
+                size={15}
+              />
+            )
           ) : (
             <SymbolView
               name="star.fill"

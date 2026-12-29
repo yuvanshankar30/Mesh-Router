@@ -24,7 +24,8 @@ import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/share
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import * as Atom from "effect/reactivity/Atom";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
+import { lineLimit } from "../../lib/lineLimit";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -160,10 +161,14 @@ function WindowRow(props: {
 
 function AccountInstanceLabel({ value }: { readonly value: string }) {
   const [revealed, setRevealed] = useState(false);
+  const { fontScale } = useWindowDimensions();
   const gt = useGT();
   if (!value.includes("@")) {
     return (
-      <Text className="shrink text-xs text-foreground-tertiary" numberOfLines={1}>
+      <Text
+        className="shrink text-xs text-foreground-tertiary"
+        numberOfLines={lineLimit(1, fontScale)}
+      >
         · {value}
       </Text>
     );
@@ -173,9 +178,13 @@ function AccountInstanceLabel({ value }: { readonly value: string }) {
       className="shrink active:opacity-60"
       accessibilityRole="button"
       accessibilityLabel={revealed ? gt`Hide account label` : gt`Reveal account label`}
+      hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
       onPress={() => setRevealed((current) => !current)}
     >
-      <Text className="text-xs text-foreground-tertiary" numberOfLines={1}>
+      <Text
+        className="text-xs text-foreground-tertiary"
+        numberOfLines={lineLimit(1, fontScale)}
+      >
         · {revealed ? value : "••••••@••••••"}
       </Text>
     </Pressable>
@@ -305,6 +314,7 @@ export function ResetCredits(props: {
               accessibilityRole="button"
               accessibilityState={{ disabled: busyKey !== null || !canManageProviders }}
               disabled={busyKey !== null || !canManageProviders}
+              hitSlop={dense ? 10 : undefined}
               onPress={() => confirm(choice)}
               className={
                 dense

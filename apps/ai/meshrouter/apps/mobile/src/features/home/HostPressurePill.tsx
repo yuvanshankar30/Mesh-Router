@@ -190,9 +190,9 @@ function HideOption(props: { readonly label: string; readonly onPress: () => voi
   return (
     <Pressable
       accessibilityRole="button"
-      hitSlop={12}
+      hitSlop={6}
       onPress={props.onPress}
-      className="active:opacity-70"
+      className="min-h-[44px] justify-center active:opacity-70"
     >
       <AppText textRole="footnote" className="font-t3-medium text-primary-text">
         {props.label}

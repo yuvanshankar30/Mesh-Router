@@ -746,7 +746,11 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
         </Pressable>
       ) : null}
       {props.collapsed && props.dot ? (
-        <View className="pl-1 pr-2">
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="pl-1 pr-2"
+        >
           <ThreadListStatusDot dot={props.dot} />
         </View>
       ) : null}
@@ -867,7 +871,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
   const m = useMessages();
   const { heading } = props;
   const navigation = useNavigation();
-  const { projectIconSize } = useThreadRowMetrics();
+  const { fontScale, projectIconSize } = useThreadRowMetrics();
   const [customSnoozeOpen, setCustomSnoozeOpen] = useState(false);
   const sidebarPane = props.pane === "sidebar";
   const mutedText = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-muted";
@@ -1063,12 +1067,16 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
               heading.active && (sidebarPane ? "text-drawer-foreground" : "text-foreground"),
             )}
             style={heading.active ? undefined : { color: inactiveNameColor }}
-            numberOfLines={1}
+            numberOfLines={lineLimit(1, fontScale)}
           >
             {heading.group.name}
           </Text>
           {heading.dot ? (
-            <View className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[heading.dot])} />
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              className={cn("h-1.5 w-1.5 rounded-full", FOLDER_DOT_CLASS_NAME[heading.dot])}
+            />
           ) : null}
           {props.sharedWakeLabelText ? (
             <View className="shrink-0 flex-row items-center gap-1">
@@ -1078,7 +1086,10 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
                 tintColorClassName="accent-adaptive-sky-600-400"
                 type="monochrome"
               />
-              <Text className="text-xs text-adaptive-sky-600-400" numberOfLines={1}>
+              <Text
+                className="text-xs text-adaptive-sky-600-400"
+                numberOfLines={lineLimit(1, fontScale)}
+              >
                 {props.sharedWakeLabelText}
               </Text>
             </View>
@@ -1141,7 +1152,7 @@ const ThreadListProjectFolderMoreRow = memo(function ThreadListProjectFolderMore
       accessibilityLabel={label}
       accessibilityRole="button"
       onPress={() => props.onPress(props.folderKey)}
-      className={cn("min-h-9 flex-row items-center gap-2", sidebarPane ? "px-3" : "px-5")}
+      className={cn("min-h-[44px] flex-row items-center gap-2 py-2", sidebarPane ? "px-3" : "px-5")}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
       <SymbolView
@@ -3398,6 +3409,7 @@ export function threadRowItemNode(
             displayName={agents.instance.displayName}
             accentColor={agents.instance.accentColor}
             showBadge={agents.instance.showBadge}
+            badgeText={agents.instance.initials}
             surfaceColor={tone.providerSurfaceColor}
           />
           {agents.nameLabel ? (

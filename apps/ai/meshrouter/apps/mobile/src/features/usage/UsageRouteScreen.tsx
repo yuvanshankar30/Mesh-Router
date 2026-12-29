@@ -348,7 +348,13 @@ function UsageScreen(props: {
                   <Text className="text-xs font-t3-semibold text-primary">
                     <T>Wrapped 2026</T>
                   </Text>
-                  {isWrappedUnopened ? <View className="size-2 rounded-full bg-primary" /> : null}
+                  {isWrappedUnopened ? (
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      className="size-2 rounded-full bg-primary"
+                    />
+                  ) : null}
                 </View>
                 <Text className="text-base font-t3-medium text-foreground">
                   <T>See your year across connected machines</T>
@@ -610,7 +616,7 @@ function ChartCard(props: {
         chart
       )}
 
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-2">
         <Text className="text-xs text-foreground-tertiary">
           {props.isPast24Hours
             ? usageAxisHourLabel(props.days[0] ?? "", locale, props.timeZone)

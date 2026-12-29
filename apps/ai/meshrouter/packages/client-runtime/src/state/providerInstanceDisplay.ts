@@ -6,6 +6,8 @@ import {
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { graphemeCutIndex } from "@t3tools/shared/String";
 
+import { apiProviderLogo } from "../apiProviderLogos.ts";
+
 function humanizeSlug(slug: string): string {
   return slug
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -182,6 +184,22 @@ const sharesProviderLogo: SharesProviderLogo = (entry, candidate) =>
   (entry.driverKind === "pi" || candidate.apiProviderId === entry.apiProviderId) &&
   (entry.driverKind !== "acpRegistry" || candidate.acpRegistryAgentId === entry.acpRegistryAgentId);
 
+/** Two non-Pi API accounts that draw the same provider logo share a badge sibling group. */
+export function sharesApiProviderLogo(
+  entry: Pick<ProviderInstanceBadgeEntry, "apiProviderId" | "driverKind">,
+  candidate: Pick<ProviderInstanceBadgeEntry, "apiProviderId" | "driverKind">,
+): boolean {
+  const logo = apiProviderLogo(entry.apiProviderId);
+  return (
+    // An account on Pi draws Pi's logo, so only its driver decides who looks like it.
+    entry.driverKind !== "pi" &&
+    candidate.driverKind !== "pi" &&
+    entry.apiProviderId !== undefined &&
+    (entry.apiProviderId === candidate.apiProviderId ||
+      (logo !== undefined && logo === apiProviderLogo(candidate.apiProviderId)))
+  );
+}
+
 function isBadgeSibling(
   entry: ProviderInstanceBadgeEntry,
   candidate: ProviderInstanceBadgeEntry,
@@ -207,6 +225,25 @@ export function shouldShowInstanceBadge(
     if (isBadgeSibling(entry, candidate, shareLogo) && ++sharedProviderCount > 1) return true;
   }
   return false;
+}
+
+/**
+ * Initials for every account that needs a badge, keyed by instance id. Accounts that need no badge
+ * are omitted. Shared by web and mobile so two API accounts on Pi (or any logo siblings) always get
+ * the same distinguishing initials.
+ */
+export function resolveProviderInstanceBadges(
+  entries: ReadonlyArray<
+    ProviderInstanceInitialsEntry & { readonly accentColor?: string | undefined }
+  >,
+  shareLogo: SharesProviderLogo = sharesApiProviderLogo,
+): ReadonlyMap<string, string> {
+  const badges = new Map<string, string>();
+  for (const entry of entries) {
+    if (!shouldShowInstanceBadge(entry, entries, shareLogo)) continue;
+    badges.set(entry.instanceId, resolveProviderInstanceInitials(entry, entries, shareLogo));
+  }
+  return badges;
 }
 
 type ProviderReadinessSnapshot = Pick<

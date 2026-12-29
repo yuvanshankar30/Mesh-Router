@@ -18,7 +18,7 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachine
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { usePreventHeaderMinimization } from "../../components/ui/useBarInset";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
@@ -200,13 +200,27 @@ const CommandRow = memo(function CommandRow(props: {
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
       ) : props.item.type === "model" ? (
-        <ProviderIcon
-          iconUrl={props.item.option.providerIconUrl}
-          apiProviderId={props.item.option.providerApiId}
-          displayName={props.item.option.providerLabel}
-          provider={props.item.option.providerDriver}
-          size={16}
-        />
+        props.item.option.providerBadge?.showBadge ? (
+          <ProviderInstanceIcon
+            iconUrl={props.item.option.providerIconUrl}
+            apiProviderId={props.item.option.providerApiId}
+            displayName={props.item.option.providerBadge.displayName}
+            accentColor={props.item.option.providerBadge.accentColor}
+            badgeText={props.item.option.providerBadge.initials}
+            showBadge
+            provider={props.item.option.providerDriver}
+            surfaceClassName="border-card"
+            size={16}
+          />
+        ) : (
+          <ProviderIcon
+            iconUrl={props.item.option.providerIconUrl}
+            apiProviderId={props.item.option.providerApiId}
+            displayName={props.item.option.providerLabel}
+            provider={props.item.option.providerDriver}
+            size={16}
+          />
+        )
       ) : iconName ? (
         <SymbolView
           name={iconName}

@@ -6,6 +6,8 @@ import type { EnvironmentThreadShell } from "./models.ts";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
+  resolveProviderInstanceInitials,
+  sharesApiProviderLogo,
   shouldShowInstanceBadge,
 } from "./providerInstanceDisplay.ts";
 import type { ThreadListProvider } from "./threadListEnvironments.ts";
@@ -18,6 +20,7 @@ export interface ThreadRowProviderInstance {
   /** Set for an API account: draw its provider's logo. */
   readonly apiProviderId?: string | undefined;
   readonly showBadge: boolean;
+  readonly initials?: string | undefined;
 }
 
 /** Scope by environment; default instance ids name different accounts on different servers. */
@@ -35,17 +38,29 @@ export function resolveThreadProviderInstance(
     accentColor: normalizeProviderAccentColor(snapshot.accentColor),
     ...(snapshot.apiProvider ? { apiProviderId: snapshot.apiProvider.id } : {}),
   };
+  const badgeEntries = providers.map((provider) => ({
+    instanceId: provider.instanceId,
+    displayName: resolveProviderInstanceDisplayName(provider),
+    driverKind: provider.driver,
+    enabled: provider.enabled,
+    acpRegistryAgentId: provider.acpRegistryAgentId,
+    apiProviderId: provider.apiProvider?.id,
+  }));
+  const current = {
+    ...entry,
+    instanceId: snapshot.instanceId,
+    enabled: snapshot.enabled,
+    acpRegistryAgentId: snapshot.acpRegistryAgentId,
+  };
+  const showBadge = shouldShowInstanceBadge(current, badgeEntries, sharesApiProviderLogo);
   return {
     ...entry,
-    showBadge: shouldShowInstanceBadge(
-      { ...entry, enabled: snapshot.enabled, acpRegistryAgentId: snapshot.acpRegistryAgentId },
-      providers.map((provider) => ({
-        driverKind: provider.driver,
-        enabled: provider.enabled,
-        acpRegistryAgentId: provider.acpRegistryAgentId,
-        apiProviderId: provider.apiProvider?.id,
-      })),
-    ),
+    showBadge,
+    ...(showBadge
+      ? {
+          initials: resolveProviderInstanceInitials(current, badgeEntries, sharesApiProviderLogo),
+        }
+      : {}),
   };
 }
 

@@ -12,6 +12,7 @@ import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -60,6 +61,7 @@ export function ThreadWorkflowGroup(props: {
   const { group } = props;
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   // Members run on the workflow's provider instance.
   const provider = useSubagentProvider(props.environmentId, props.subagent);
   const [localSelected, setLocalSelected] = useState<string | null>(null);
@@ -74,6 +76,10 @@ export function ThreadWorkflowGroup(props: {
   const label = group.workflow.workflowName ?? group.workflow.title;
   const { statusLabel, tone } = resolveSubagentRowPresentation(props.subagent, false, m);
   const stop = useSubagentStop({ environmentId: props.environmentId, subagent: props.subagent });
+  const workflowTokens =
+    group.workflow.usage?.totalTokens == null
+      ? null
+      : formatTokens(group.workflow.usage.totalTokens, locale);
 
   return (
     <ListSection>
@@ -97,6 +103,11 @@ export function ThreadWorkflowGroup(props: {
               {statusLabel}
             </Text>
             <WorkflowElapsed timing={group.workflow} />
+            {workflowTokens !== null ? (
+              <Text textRole="label" className="shrink-0 tabular-nums text-foreground-muted">
+                {gt`· ${{ tokens: workflowTokens }} tokens`}
+              </Text>
+            ) : null}
           </>
         }
         onPress={
@@ -209,6 +220,7 @@ function WorkflowMemberRow(props: {
   const { member } = props;
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   const threadId = member.childThreadId === null ? null : ThreadId.make(member.childThreadId);
   const shell = useThreadShell(
     threadId === null ? null : scopeThreadRef(props.environmentId, threadId),
@@ -231,6 +243,8 @@ function WorkflowMemberRow(props: {
     ? resolveProviderInstanceDisplayName(props.provider.provider)
     : null;
   const cached = member.cached ? workflowMemberCachedLabel(m) : null;
+  const memberTokens =
+    member.usage?.totalTokens == null ? null : formatTokens(member.usage.totalTokens, locale);
   return (
     <TreeRow
       level={0}
@@ -256,6 +270,11 @@ function WorkflowMemberRow(props: {
               </Text>
             </>
           )}
+          {memberTokens !== null ? (
+            <Text textRole="label" className="shrink-0 tabular-nums text-foreground-muted">
+              {gt`· ${{ tokens: memberTokens }} tokens`}
+            </Text>
+          ) : null}
           {providerName !== null || labels.length > 0 ? (
             <>
               <MetaSeparator />
@@ -310,6 +329,7 @@ function WorkflowMemberRow(props: {
         presentation.title,
         presentation.statusLabel,
         ...(cached === null ? [] : [cached]),
+        ...(memberTokens === null ? [] : [gt`· ${{ tokens: memberTokens }} tokens`]),
         ...(providerName === null ? [] : [providerName]),
         ...labels,
         ...(metadata.speed === null ? [] : [metadata.speed]),

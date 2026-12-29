@@ -97,7 +97,7 @@ struct ChatView: View {
                 if let message = model.explain(error) { problem = message }
             }
             soon -= 1
-            let quick = chat?.state == .working || (turn > 0 && soon > 0) || chat == nil
+            let quick = chat?.needsQuickPoll == true || (turn > 0 && soon > 0) || chat == nil
             try? await Task.sleep(for: .seconds(quick ? 2 : 10))
         }
     }

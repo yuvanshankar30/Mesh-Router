@@ -16,7 +16,7 @@ struct MeshRouterWatchApp: App {
         WindowGroup {
             Group {
                 switch model.phase {
-                case .loading: ProgressView()
+                case .loading: ProgressView().accessibilityLabel("Loading")
                 case .signedOut: SignInView()
                 case .ready: HomeView().id(model.visit)
                 }
@@ -54,7 +54,7 @@ struct SignInView: View {
                 Button {
                     Task { await model.signIn(asked: true) }
                 } label: {
-                    if model.signingIn { ProgressView() } else { Text("Sign in with iPhone") }
+                    if model.signingIn { ProgressView().accessibilityLabel("Signing in") } else { Text("Sign in with iPhone") }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.white)

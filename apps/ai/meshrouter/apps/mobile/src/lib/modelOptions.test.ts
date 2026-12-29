@@ -148,6 +148,45 @@ describe("mobile model options", () => {
     ]);
   });
 
+  it("distinguishes two API accounts on Pi with initials and accent color", () => {
+    const config = {
+      providers: [
+        {
+          instanceId: "api-deepseek",
+          driver: "pi",
+          displayName: "DeepSeek",
+          accentColor: "#2563eb",
+          apiProvider: { id: "deepseek", name: "DeepSeek" },
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: [{ slug: "deepseek-r1", name: "DeepSeek R1", capabilities: null }],
+        },
+        {
+          instanceId: "api-sandbox",
+          driver: "pi",
+          displayName: "Demo Sandbox",
+          apiProvider: { id: "custom-openai", name: "Demo Sandbox" },
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: [{ slug: "gpt-mini", name: "GPT Mini", capabilities: null }],
+        },
+      ],
+    } as unknown as ServerConfig;
+
+    const options = buildModelOptions(config, null, undefined, null);
+    const accounts = pickerAccounts(config, null);
+
+    expect(accounts.map((entry) => entry.accentColor)).toEqual(["#2563eb", undefined]);
+    expect(options.map((option) => option.providerBadge?.showBadge)).toEqual([true, true]);
+    expect(options.map((option) => option.providerBadge?.accentColor)).toEqual([
+      "#2563eb",
+      undefined,
+    ]);
+    expect(new Set(options.map((option) => option.providerBadge?.initials)).size).toBe(2);
+  });
+
   it("names two accounts of one provider apart when the server gives both the driver's name", () => {
     const config = {
       providers: ["antigravity", "antigravity_2"].map((instanceId) => ({

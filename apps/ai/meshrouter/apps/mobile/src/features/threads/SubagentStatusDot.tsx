@@ -1,5 +1,6 @@
 import { View } from "react-native";
 
+import { statusDotAccessibilityProps } from "../../lib/accessibility";
 import { cn } from "../../lib/cn";
 import type { SubagentRowTone } from "./threadAgentsPresentation";
 
@@ -21,14 +22,18 @@ export function SubagentStatusDot({
   tone,
   placement = "inline",
   halo = false,
+  accessibilityLabel,
 }: {
   readonly tone: SubagentRowTone;
   readonly placement?: "inline" | "sheet";
   /** A still, translucent ring that marks a running agent in a list. */
   readonly halo?: boolean;
+  readonly accessibilityLabel?: string;
 }) {
+  const a11yProps = statusDotAccessibilityProps(accessibilityLabel);
   const dot = (
     <View
+      {...(halo && tone === "working" ? {} : a11yProps)}
       className={cn(
         "shrink-0 rounded-full",
         placement === "sheet" ? "h-2 w-2" : "h-1.5 w-1.5",
@@ -37,7 +42,10 @@ export function SubagentStatusDot({
     />
   );
   return halo && tone === "working" ? (
-    <View className="size-3.5 items-center justify-center rounded-full bg-adaptive-sky-500-a25-400-a25">
+    <View
+      {...a11yProps}
+      className="size-3.5 items-center justify-center rounded-full bg-adaptive-sky-500-a25-400-a25"
+    >
       {dot}
     </View>
   ) : (

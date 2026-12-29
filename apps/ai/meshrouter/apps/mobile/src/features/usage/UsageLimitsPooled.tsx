@@ -23,8 +23,10 @@ import {
 } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
 import { type ReactNode, use, useId, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { useNowMinuteMs } from "../../lib/clock";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { Defs, Path, Pattern, Rect, Svg } from "react-native-svg";
@@ -76,7 +78,11 @@ function AccountChip({ email }: { readonly email: string }) {
       className="size-5 items-center justify-center rounded-full"
       style={{ backgroundColor: `hsl(${hue}, 45%, 82%)` }}
     >
-      <Text className="text-[9px] font-t3-bold" style={{ color: `hsl(${hue}, 45%, 28%)` }}>
+      <Text
+        maxFontSizeMultiplier={1.2}
+        className="text-[9px] font-t3-bold"
+        style={{ color: `hsl(${hue}, 45%, 28%)` }}
+      >
         {emailInitials(email)}
       </Text>
     </View>
@@ -233,6 +239,8 @@ function PoolWindowRow({
   const m = useMessages();
   const [barWidth, setBarWidth] = useState(0);
   // Each segment needs room for its account, percent and reset to label itself.
+  const { fontScale } = useWindowDimensions();
+  const largeText = fontScale >= LARGE_TEXT_SCALE;
   const segmentWidth = barWidth / Math.max(pool.columns.length, 1);
   const inlineLabels = wide && segmentWidth >= 96;
   const inlineReset = wide && segmentWidth >= 150;
@@ -256,7 +264,11 @@ function PoolWindowRow({
     : gt`${{ remaining: pool.remainingPercent }}% left`;
   const summary = (
     <View className="gap-1.5">
-      <View className="flex-row items-center gap-2">
+      <View
+        className={
+          largeText ? "flex-row flex-wrap items-center gap-2" : "flex-row items-center gap-2"
+        }
+      >
         {heading ??
           (label !== null ? (
             <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
@@ -357,6 +369,7 @@ function PoolWindowRow({
                   : gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining }}% left, ${{ timeLeft }}% of the window left`
             }
             accessibilityHint={gt`Show account details`}
+            hitSlop={{ top: 8, bottom: 8 }}
             onPress={() => openAccount(account)}
             className={wide ? "h-9 min-w-0 flex-1 rounded-md" : "h-7 min-w-0 flex-1 rounded-md"}
           >
@@ -492,7 +505,11 @@ function PoolWindowRow({
             }
             accessibilityHint={gt`Show account details`}
             onPress={() => openAccount(account)}
-            className="min-h-[44px] flex-row items-center gap-2 active:opacity-60"
+            className={
+              largeText
+                ? "min-h-[44px] flex-row flex-wrap items-center gap-x-2 gap-y-1 py-1 active:opacity-60"
+                : "min-h-[44px] flex-row items-center gap-2 active:opacity-60"
+            }
           >
             <View className="relative size-5 items-center justify-center overflow-hidden rounded-md bg-subtle-strong">
               <View
@@ -500,12 +517,15 @@ function PoolWindowRow({
                 className="absolute inset-0"
                 style={{ backgroundColor: segmentColor, opacity: 0.35 }}
               />
-              <Text className="text-xs font-t3-medium tabular-nums text-foreground">
+              <Text
+                maxFontSizeMultiplier={1.2}
+                className="text-xs font-t3-medium tabular-nums text-foreground"
+              >
                 {index + 1}
               </Text>
             </View>
             <Text
-              numberOfLines={1}
+              numberOfLines={lineLimit(1, fontScale)}
               className="min-w-0 flex-1 text-sm font-t3-medium text-foreground"
             >
               {accountName(account, m)}
@@ -589,6 +609,7 @@ export function UsageLimitsSection({
   const withoutLimits = collectAccountsWithoutLimits(selected);
   const colors = useProviderColors();
   const gt = useGT();
+  const { fontScale } = useWindowDimensions();
   return (
     <View className="gap-4">
       {pools.length === 0 &&
@@ -647,7 +668,7 @@ export function UsageLimitsSection({
             <View className="min-w-0 flex-1">
               <Text className="text-base font-t3-medium text-foreground">{provider}</Text>
               {account && account !== provider ? (
-                <Text numberOfLines={1} className="text-sm text-foreground-muted">
+                <Text numberOfLines={lineLimit(1, fontScale)} className="text-sm text-foreground-muted">
                   {account}
                 </Text>
               ) : null}
