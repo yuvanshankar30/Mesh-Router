@@ -1,7 +1,8 @@
 # Set up your own website
 
-A website lets you reach your computers from any browser, and the iPhone and Watch apps need it. You don't
-need it to use MeshRouter on one computer, or for the Mac app with that Mac's own server.
+A website is optional. It lets you reach your computers from any browser, anywhere, and the Apple Watch app
+needs it. You don't need it to use MeshRouter on one computer, for the Mac app with that Mac's own server, or
+to [connect a phone](meshrouter-setup.md#connect-a-phone) straight to a computer.
 
 How it fits together:
 
@@ -251,7 +252,10 @@ To see or end sessions on a computer's own server, see [the Mac steps](../../app
 3. Click **Remove** next to the lost device and confirm.
 
 The device is signed out right away (along with its Apple Watch). It deletes its saved chats and
-computers the next time it is online.
+computers from the website the next time it is online.
+
+This does not end a connection the device made straight to a computer. End that on each computer: open the
+account menu, choose **Connect a phone** and click **Remove** next to the device under **Connected devices**.
 
 An iPhone keeps the Groq key you typed in its **Dictation** tab and its saved dictations: removing it
 or signing it out does not delete them. If you don't get it back, also do step 3 below.
