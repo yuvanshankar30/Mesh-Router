@@ -644,7 +644,7 @@
     [
       "environment"
     ],
-    " uruchamia wersję MeshRouter, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj ją tam, a następnie spróbuj ponownie."
+    " używa wersji MeshRouter, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj go tam, a następnie spróbuj ponownie."
   ],
   "e0024a2eaf9b5531": [
     "Strony na localhoście ",
@@ -6238,7 +6238,7 @@
     [
       "minutes"
     ],
-    " min. Działające agenty zatrzymują się przy restarcie."
+    " min. Działający agenci zatrzymują się przy restarcie."
   ],
   "92aea06216a52d30": "Uruchom ponownie i odzyskaj",
   "891e6a0042a5823d": [
@@ -6401,7 +6401,7 @@
   "7160327ea6c0726c": "Otwórz w przeglądarce",
   "37cf0f199f9afac1": "Przestań obserwować",
   "492fdf6ddd46a1dc": "Odpowiedź tego czatu i jego polecenia zostaną zatrzymane.",
-  "d3905cc5c1c5d8a8": "Wszystkie działające agenty w tym zadaniu, odpowiedź tego czatu i jego polecenia zostaną zatrzymane.",
+  "d3905cc5c1c5d8a8": "Wszyscy działający agenci w tym zadaniu zostaną zatrzymani, podobnie jak odpowiedź tego czatu i jego polecenia.",
   "970ac29d814e0e68": "Zatrzymać całe zadanie?",
   "7d81dfc4935197f7": "Obserwuj zmiany",
   "4b45e056cfaefaf6": "Odrzuć z wątku",
@@ -6747,8 +6747,8 @@
   "28c7ae29469953d5": "Na tym komputerze działa starsza wersja, więc niektórzy pomocnicy mogą nadal działać. Zatrzymaj ich po kolei.",
   "4f9a8420f75d5d34": "Nie udało się połączyć z niektórymi agentami, aby ich zatrzymać.",
   "45bb49ee6a364def": "Lider i jego pomocnicy zostaną poproszeni o zatrzymanie.",
-  "5c87ab7bc5685d1a": "Wszystkie działające agenty w tym zadaniu zostaną zatrzymane. Własna odpowiedź tego czatu będzie trwać.",
-  "8e7c311a711326cd": "Zatrzymać wszystkie agenty?",
+  "5c87ab7bc5685d1a": "Wszyscy działający agenci w tym zadaniu zostaną zatrzymani. Własna odpowiedź tego czatu będzie trwać.",
+  "8e7c311a711326cd": "Zatrzymać wszystkich agentów?",
   "9df59ba7337377cc": [
     [
       "count",
@@ -7762,7 +7762,7 @@
   "173fdc5b4643db9d": "Nie zainstalowano na tej maszynie.",
   "844111bf06abda7b": "Potrzebuje dostępu do Keychain, aby odczytać swoje pliki cookie.",
   "5200d1e06ba2b6af": "Brak klucza szyfrowania w Twoim Keychain. Zaloguj się raz w tej przeglądarce, a potem spróbuj ponownie.",
-  "cff316a00feabb4f": "Nadaj MeshRouter pełny dostęp do dysku w Ustawieniach systemowych → Poufność i bezpieczeństwo, a potem spróbuj ponownie.",
+  "cff316a00feabb4f": "Nadaj MeshRouter pełny dostęp do dysku w Ustawieniach systemowych → Prywatność i ochrona, a potem spróbuj ponownie.",
   "0014fd338f658c7e": "Najpierw zamknij przeglądarkę, aby można było odczytać jej bazę plików cookie.",
   "a9c9b92f663fa340": "Import z tej przeglądarki nie jest możliwy na tej platformie.",
   "d8429a8868b599d8": "Nie udało się uzyskać dostępu do systemowego magazynu kluczy. Upewnij się, że magazyn kluczy pulpitu działa i jest odblokowany, a potem spróbuj ponownie.",
@@ -17117,7 +17117,7 @@
   "29996e99c60908c9": "Skompaktowano kontekst przed wysłaniem",
   "afa771bcc5635cad": "Połącz to środowisko z MeshRouter Connect, aby uzyskać publiczny URL.",
   "771e4a1d7057327f": "Tylko ten komputer może wywołać ten adres. Połącz MeshRouter Connect, aby uzyskać publiczny URL.",
-  "b48f3ca5528903c7": "Działa wszędzie tam, gdzie adres tego środowiska jest osiągalny, na przykład przez Tailscale lub własny proxy. Połącz MeshRouter Connect, aby uzyskać publiczny URL.",
+  "b48f3ca5528903c7": "Działa wszędzie tam, gdzie adres tego środowiska jest osiągalny, na przykład przez Tailscale lub własne proxy. Połącz MeshRouter Connect, aby uzyskać publiczny URL.",
   "8f12754030c723ca": "Pracuje",
   "4e534d11043e22f2": "Śpi",
   "02f1544098540869": "W kolejce",
@@ -17264,7 +17264,7 @@
     [
       "host"
     ],
-    " uruchamia starszy MeshRouter"
+    " ma starszą wersję MeshRouter"
   ],
   "1264a8595d7f54c0": "Zegar tego urządzenia się rozjechał",
   "9cb566bb725d2984": [
@@ -17787,7 +17787,7 @@
     ],
     ")."
   ],
-  "aefcdc73b5f1d4fe": "Relay nie ma aktywnego linku dla tego środowiska. Jeśli został wyrejestrowany z MeshRouter Connect, połącz go ponownie na tej maszynie.",
+  "aefcdc73b5f1d4fe": "Relay nie ma aktywnego połączenia dla tego środowiska. Jeśli zostało wyrejestrowane z MeshRouter Connect, połącz je ponownie na tej maszynie.",
   "29e5d32216f8e90c": "Tunel MeshRouter Connect tego środowiska jest nadal konfigurowany.",
   "b41f190eaaa394ab": "To środowisko jest połączone tylko po to, by publikować aktywność agentów, więc nie przyjmuje połączeń. Włącz MeshRouter Connect na tamtym komputerze.",
   "0185144978496216": [
@@ -17876,10 +17876,10 @@
     ],
     "."
   ],
-  "359c1fa2e651a0e0": "Był offline przez jakiś czas, więc jego tunel MeshRouter Connect został usunięty. Uruchom MeshRouter na tym komputerze i zaktualizuj go do najnowszej wersji, aby połączyć ponownie.",
+  "359c1fa2e651a0e0": "Był offline przez jakiś czas, więc jego tunel MeshRouter Connect został usunięty. Uruchom MeshRouter na tym komputerze i zaktualizuj go do najnowszej wersji, aby połączyć się ponownie.",
   "419fd97773fbc497": "Upłynął limit czasu MeshRouter Connect. Spróbuj ponownie.",
   "7cf003e3d50917d5": "Nie udało się uzyskać połączenia z MeshRouter Connect. Sprawdź sieć.",
-  "b43217f48e89de0c": "MeshRouter Connect jest niedostępne. Spróbuj ponownie.",
+  "b43217f48e89de0c": "MeshRouter Connect jest niedostępny. Spróbuj ponownie.",
   "2047a3b7ca77f365": "Nie udało się wczytać klucza dowodu DPoP relaya.",
   "9516251633488486": "Przekroczono limit czasu wymiany tokena dostępu DPoP relaya.",
   "1860144bdea16f13": "Przekroczono limit czasu wypisywania środowisk relaya.",
@@ -19821,7 +19821,7 @@
   "b41988d3bac56d0c": "Nie wykryto mowy.",
   "4250f1bc9600c13a": "Żaden plik pod tą ścieżką nie pasuje do obsługiwanego wariantu modelu, który nie jest jeszcze zainstalowany.",
   "3d7776964517e82d": "Nie udało się połączyć z pisaniem głosowym. Sprawdź połączenie i spróbuj ponownie.",
-  "7c75f9e24a0da8e2": "Pisanie głosem wymaga klucza Groq. Może go dodać osoba prowadząca bramę.",
+  "7c75f9e24a0da8e2": "Pisanie głosowe wymaga klucza Groq. Może go dodać osoba prowadząca bramę.",
   "93be0a0da33e1ba3": "Zaloguj się ponownie, aby korzystać z pisania głosowego.",
   "5bc63d1c776fbe1e": "To nagranie jest za długie. Spróbuj krótszego.",
   "a4262aebe62b1aa0": "Ten format nagrania nie jest obsługiwany.",
@@ -20997,7 +20997,7 @@
       {
         "completed": "Oczekiwano na wątek MeshRouter",
         "declined": "Odrzucono oczekiwanie na wątek MeshRouter",
-        "failed": "Nie udało się doczekać na wątek MeshRouter",
+        "failed": "Nie udało się poczekać na wątek MeshRouter",
         "inProgress": "Oczekiwanie na wątek MeshRouter",
         "other": "Oczekiwanie na wątek MeshRouter",
         "stopped": "Zatrzymano oczekiwanie na wątek MeshRouter"
@@ -22532,9 +22532,9 @@
     [
       "maxLength"
     ],
-    " znaków, więc MeshRouter go nie otworzyło."
+    " znaków, więc MeshRouter go nie otworzył."
   ],
-  "548c2adad228372b": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. MeshRouter go nie otworzyło.",
+  "548c2adad228372b": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. MeshRouter go nie otworzył.",
   "8d5bf2780ca13218": "Ten link wskazuje pull request, którego MeshRouter nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
   "7b2914179e8f76a7": "Ten link wskazuje repozytorium, którego MeshRouter nie może odczytać.",
@@ -24365,7 +24365,7 @@
   "4a16ca0da50f9081": "Kopiuj selektor",
   "631f1c6930f0b9e0": "Usuń",
   "fd70fd2901ce4695": "Załącz do czatu",
-  "a74945e5a649f8de": "Zakończ dodawanie adnotacji",
+  "a74945e5a649f8de": "Zakończ adnotacje",
   "b95d1b796e53bf8f": "Zamknij przeglądarkę",
   "08155183d8929aa3": "Wstecz",
   "31e04598b19a2d2d": "Adres",
@@ -28691,7 +28691,7 @@
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
-  "54ce583005f0645b": "Zaktualizuj MeshRouter, aby transkrybować na środowisku.",
+  "54ce583005f0645b": "Zaktualizuj MeshRouter, aby transkrybować w środowisku.",
   "60fbd9ca94b40a70": [
     "Powód dla ",
     [
@@ -29336,7 +29336,7 @@
     ],
     " nie otrzymał logowania tego urządzenia"
   ],
-  "74aadd5731e6c3b5": "MeshRouter Connect odrzuciło dowód logowania tego urządzenia",
+  "74aadd5731e6c3b5": "MeshRouter Connect odrzucił dowód logowania tego urządzenia",
   "99a0702cc2a8c818": [
     "MeshRouter na ",
     [
@@ -30971,7 +30971,7 @@
     ],
     " nie jest online w MeshRouter."
   ],
-  "87b13a4586295e45": "Uruchom tam MeshRouter, a następnie połącz się ponownie, aby połączyć bez kodu parowania.",
+  "87b13a4586295e45": "Uruchom tam MeshRouter, a następnie połącz się ponownie, aby go powiązać bez kodu parowania.",
   "652e3e4292197762": "Tylko gdy wątek Cię potrzebuje",
   "c484a6192b725afd": "Zatwierdzenia, pytania i niepowodzenia. Zakończone tury nie wysyłają powiadomień.",
   "733b1f24386eec96": "Nie udało się zaktualizować powiadomień",
@@ -32849,7 +32849,7 @@
       "detail"
     ]
   ],
-  "a1d9c6d9097256b4": "Rozłączono lokalnie, ale MeshRouter Connect nie potwierdziło usunięcia tego środowiska",
+  "a1d9c6d9097256b4": "Rozłączono lokalnie, ale MeshRouter Connect nie potwierdził usunięcia tego środowiska",
   "49976d69bc531856": [
     "Nie skonfigurowano ",
     [
