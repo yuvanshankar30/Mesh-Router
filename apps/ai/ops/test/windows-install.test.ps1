@@ -38,3 +38,23 @@ Check-Preflight 'installer' 'Directory' 'Read the version file'
 Check-Preflight 'S-1-5-18' 'Directory' 'Read the version file'
 Check-Preflight 'S-1-5-32-544' 'Directory' 'Read the version file'
 'Windows install preflight passed.'
+
+# The server's address: this PC only, unless the install folder holds a file named lan.
+# The real Get-Content, past the stand-in above.
+$source = & (Get-Command Get-Content -CommandType Cmdlet) "$windows/supervise.ps1" -Raw
+$start = $source.IndexOf("if (`$Name -eq 'server') {")
+$end = $source.IndexOf('# A supervisor')
+if ($start -lt 0 -or $end -le $start) { throw 'Could not find the server settings' }
+$settings = [scriptblock]::Create($source.Substring($start, $end - $start))
+function Test-Path($Path) { $lan -and $Path -eq "$root\lan" }
+$Name = 'server'
+$root = 'C:\example'
+foreach ($lan in $false, $true) {
+  $env:T3CODE_HOST = $env:T3CODE_LAN = $null
+  & $settings
+  $expected = if ($lan) { '/true' } else { '127.0.0.1/' }
+  if ("$env:T3CODE_HOST/$env:T3CODE_LAN" -ne $expected) {
+    throw "lan $lan gave host '$env:T3CODE_HOST', lan '$env:T3CODE_LAN'"
+  }
+}
+'Windows server address passed.'

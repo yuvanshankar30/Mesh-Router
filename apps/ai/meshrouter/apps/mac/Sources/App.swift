@@ -62,7 +62,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         web.onSignedOut = { [weak self] in self?.siteSignedOut() }
         web.onRestart = { [weak self] in self?.restartToUpdate() }
         web.onLocalReload = { [weak self] in self?.reopenThisMac() }
-        web.onConnectDevice = { [weak self] in self?.connectDevice() }
         watchColours()
         start()
         updater.isReady = { [weak self] in await self?.canRestart() ?? false }
@@ -272,20 +271,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let site { NSWorkspace.shared.open(site.url("/")) }
     }
 
-    @objc private func connectDevice() {
-        switch ConnectDevice(site: site) {
-        case .website(let url): NSWorkspace.shared.open(url)
-        case .guide(let url):
+    @objc private func connectPhone() {
+        switch ConnectDevice(showing: shown == .web ? web.isSite : nil, site: site) {
+        case .thisMac:
             showWindow()
-            guard window.attachedSheet == nil else { return }
-            let alert = NSAlert()
-            alert.messageText = ConnectDevice.noSite
-            alert.informativeText = ConnectDevice.noSiteAdvice
-            alert.addButton(withTitle: "Open Guide")
-            alert.addButton(withTitle: "Cancel")
-            alert.beginSheetModal(for: window) { response in
-                if response == .alertFirstButtonReturn { NSWorkspace.shared.open(url) }
-            }
+            web.connectPhone()
+        case .website(let url): NSWorkspace.shared.open(url)
+        case .startFirst:
+            if window.attachedSheet == nil { tell(ConnectDevice.startFirstWords, "") }
         }
     }
 
@@ -542,7 +535,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("About MeshRouter", #selector(showAbout), target: self),
             restartItem,
             .separator(),
-            item("Connect a Device…", #selector(connectDevice), target: self),
+            item("Connect a Phone…", #selector(connectPhone), target: self),
             .separator(),
             item("Hide MeshRouter", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

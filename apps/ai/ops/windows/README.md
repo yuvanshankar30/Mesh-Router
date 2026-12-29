@@ -22,6 +22,8 @@ Scripts that `meshrouter.ps1` runs (by hand: in an administrator PowerShell with
 
 The tasks start with the PC, run hidden as the existing user with limited rights (S4U: no stored password), and restart after a crash. The server listens on `127.0.0.1:47820` only.
 
+To let phones on your network reach it, make an empty file named `lan` in `C:\meshrouter`, then restart the task `MeshRouter Server` (or the PC). Windows Firewall may also have to allow `C:\meshrouter\node\node.exe` on private networks. Delete the file and restart the task to stop. See [phones on your network](../README.md#phones-on-your-network) first: the connection is not encrypted.
+
 ## Install
 
 These steps are only for a PC that has no MeshRouter yet. Over an installed one they replace the app

@@ -6,7 +6,14 @@ $log = "$root\logs\$Name.log"
 $env:PATH = "$root\node;$root\bin;" + (Get-Content "$root\bin\tool-path.txt" -Raw).Trim() + ";$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot\System32\OpenSSH"
 if ($Name -eq 'server') {
   $env:T3CODE_HOME = "$root\t3"
-  $env:T3CODE_HOST = '127.0.0.1'
+  # A file named lan in the install folder lets phones on your network in. A set host would win
+  # over T3CODE_LAN, so there is then none.
+  if (Test-Path "$root\lan") {
+    $env:T3CODE_LAN = 'true'
+    $env:T3CODE_HOST = $null
+  } else {
+    $env:T3CODE_HOST = '127.0.0.1'
+  }
   $env:T3CODE_PORT = '47820'
   $env:T3CODE_NO_BROWSER = '1'
   $env:T3CODE_TELEMETRY_ENABLED = 'false'

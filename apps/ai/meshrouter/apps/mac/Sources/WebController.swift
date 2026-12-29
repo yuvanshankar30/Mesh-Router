@@ -15,8 +15,6 @@ final class WebController: NSObject {
     var onLoadFailed: () -> Void = {}
     /// The person pressed "Restart now" in the page.
     var onRestart: () -> Void = {}
-    /// The person chose "Connect a device" on this Mac's own page.
-    var onConnectDevice: () -> Void = {}
     /// The site answered with its sign-in page.
     var onSignedOut: () -> Void = {}
     /// This Mac's page has to be opened again, which starts with checking who is listening.
@@ -56,7 +54,7 @@ final class WebController: NSObject {
         webView.navigationDelegate = self
         webView.uiDelegate = self
         configuration.userContentController.add(self, name: Self.restartMessage)
-        configuration.userContentController.add(self, name: Self.connectDeviceMessage)
+        configuration.userContentController.add(self, name: Self.badgeMessage)
         configuration.userContentController.addScriptMessageHandler(
             self, contentWorld: .page, name: Self.pickFolderMessage)
         webView.allowsMagnification = false
@@ -88,8 +86,8 @@ final class WebController: NSObject {
     // MARK: Restarting (apps/web/src/lib/siteUpdate.ts is the page's side)
 
     private static let restartMessage = "meshrouterRestart"
-    /// apps/web/src/gate/devices.ts is the page's side.
-    private static let connectDeviceMessage = "meshrouterConnectDevice"
+    /// apps/web/src/threadNotifications.ts is the page's side.
+    private static let badgeMessage = "meshrouterBadge"
     /// apps/web/src/lib/macFolder.ts is the page's side.
     private static let pickFolderMessage = "meshrouterPickFolder"
 
@@ -113,9 +111,16 @@ final class WebController: NSObject {
         webView.evaluateJavaScript("window.meshrouterMac?.offerRestart(); null") { _, _ in }
     }
 
+    /// "Connect a Phone" from the menu. The page's sidebar listens for it.
+    func connectPhone() {
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('meshrouter:connect-phone')); null") { _, _ in }
+    }
+
     /// Stops the signed-out page and its sockets.
     func unload() {
         popups.removeAll()
+        // The next page counts again.
+        NSApp.dockTile.badgeLabel = nil
         webView.load(URLRequest(url: URL(string: "about:blank")!))
     }
 
@@ -252,7 +257,9 @@ extension WebController: WKScriptMessageHandler {
         guard isFromGatePage(message) else { return }
         switch message.name {
         case Self.restartMessage: onRestart()
-        case Self.connectDeviceMessage: onConnectDevice()
+        case Self.badgeMessage:
+            // How many chats need the person.
+            NSApp.dockTile.badgeLabel = (message.body as? Int).flatMap { $0 > 0 ? String($0) : nil }
         default: break
         }
     }
@@ -353,7 +360,7 @@ extension WebController: WKUIDelegate {
             frameOrigin: Origin(
                 scheme: frame.securityOrigin.protocol, host: frame.securityOrigin.host,
                 port: frame.securityOrigin.port),
-            microphoneOnly: type == .microphone, gate: gate, isSite: isSite)
+            microphoneOnly: type == .microphone, gate: gate)
         return allowed ? .grant : .deny
     }
 
