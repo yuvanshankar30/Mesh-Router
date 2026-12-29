@@ -11281,7 +11281,7 @@
   "720cf69900566969": "Włącz grupy wątków",
   "3b5b439831ae69d4": "Ta przeglądarka blokuje powiadomienia",
   "f178743aa38e1d61": "Nadal będą widoczne i słyszalne, gdy MeshRouter jest otwarty. Aby otrzymywać je w tle, zezwól w przeglądarce na powiadomienia z tej witryny.",
-  "ef4766f4da22b6a6": ["Zapisane czaty z: ", ["computers"], " nie są tu widoczne. Aby je zobaczyć, zaloguj się do MeshRouter w przeglądarce."],
+  "6c89c8d69869847e": ["Zapisane czaty z ", ["computers"], " są teraz niedostępne."],
   "639b72f5fbf2bd3b": [["program"], " nie jest zainstalowany w: ", ["computer"]],
   "fe69466076be83c4": [["provider"], " działa przez ten program. To konto nie wymaga logowania się w nim."],
   "d2d721f5816c06ed": [["count", "plural", { "one": ["Połączono. Znaleziono ", ["count"], " model."], "few": ["Połączono. Znaleziono ", ["count"], " modele."], "many": ["Połączono. Znaleziono ", ["count"], " modeli."], "other": ["Połączono. Znaleziono ", ["count"], " modelu."] }]],

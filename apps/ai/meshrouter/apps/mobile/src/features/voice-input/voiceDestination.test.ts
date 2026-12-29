@@ -6,7 +6,14 @@ import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { it } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
-import { gateFetchWith, gateSessionAtom, gateSignOutsAtom } from "../../gate/session";
+import {
+  checkGateSession,
+  gateFetchWith,
+  gateSessionAtom,
+  gateSignOutsAtom,
+  signOutOfGate,
+  writeKnownComputers,
+} from "../../gate/session";
 import { gateRegistrations, installGatePolling, unseenComputersAtom } from "../../gate/computers";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
@@ -163,6 +170,76 @@ it.effect("forgets the computers only when the gate itself says the phone was re
     ),
   );
 });
+
+it.effect.each(["explicit", "expired", "changed email", "new session"])(
+  "clears phone titles and drafts before sign-in after %s",
+  (change) =>
+    Effect.gen(function* () {
+      const saved = new Map<string, string>();
+      mocks.savedComputers.mockImplementation((key) => saved.get(key) ?? null);
+      mocks.write.mockImplementation((key: string, value: string) => saved.set(key, value));
+      mocks.forgetComputers.mockImplementation(async (key) => {
+        saved.delete(key);
+      });
+      let email = "a@example.com";
+      let createdAt = "first";
+      let expired = false;
+      vi.stubGlobal("fetch", async () =>
+        expired
+          ? Response.json({ error: "signed_out" }, { status: 401 })
+          : Response.json({ email, createdAt }),
+      );
+      yield* Effect.promise(checkGateSession);
+      writeKnownComputers(JSON.stringify([{ id: "a-mac", label: "Office", environmentId: "a" }]));
+      appAtomRegistry.set(unseenComputersAtom, "Office");
+      const listed = Promise.withResolvers<void>();
+      const content = new Map([["a", { title: "Old title", draft: "Old draft" }]]);
+      // The registry clears the environment's shell and drafts when it processes a removal.
+      yield* gateRegistrations.pipe(
+        Stream.runForEach((entries) =>
+          Effect.promise(async () => {
+            if (entries.length > 0) listed.resolve();
+            else content.clear();
+          }),
+        ),
+        Effect.provide(FetchHttpClient.layer),
+        Effect.forkScoped,
+      );
+      yield* Effect.promise(() => listed.promise);
+      const visible: unknown[] = [];
+      const unsubscribe = appAtomRegistry.subscribe(gateSessionAtom, (session) => {
+        if (session.state === "signed-in") visible.push(...content.values());
+      });
+      try {
+        if (change === "explicit") yield* Effect.promise(() => signOutOfGate(false));
+        if (change === "expired") {
+          expired = true;
+          yield* Effect.promise(checkGateSession);
+          expired = false;
+        }
+        if (change !== "new session") email = "b@example.com";
+        if (change !== "changed email") createdAt = "next";
+        yield* Effect.promise(checkGateSession);
+        expect(appAtomRegistry.get(gateSessionAtom)).toEqual({ state: "signed-in", email });
+        expect(visible).toEqual([]);
+        expect(saved.has("meshrouter.computers")).toBe(false);
+        expect(appAtomRegistry.get(unseenComputersAtom)).toBeNull();
+      } finally {
+        unsubscribe();
+      }
+    }).pipe(
+      Effect.scoped,
+      Effect.ensuring(
+        Effect.sync(() => {
+          mocks.savedComputers.mockReset();
+          mocks.write.mockReset();
+          mocks.forgetComputers.mockReset();
+          appAtomRegistry.reset();
+          vi.unstubAllGlobals();
+        }),
+      ),
+    ),
+);
 
 it.each(["secure store", "marker"])(
   "revokes across restarts when writing the %s fails",
@@ -428,7 +505,8 @@ it("asks the gate who is signed in again after a failed first check", async () =
     const asked = mocks.fetch.mock.calls.length;
     await vi.advanceTimersByTimeAsync(15_000);
     expect(mocks.fetch).toHaveBeenCalledTimes(asked);
-    expect(tick).toHaveBeenCalledTimes(5);
+    // Computer polls start only once the gate has confirmed the session.
+    expect(tick).toHaveBeenCalledTimes(2);
   } finally {
     stop();
     vi.unstubAllGlobals();

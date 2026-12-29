@@ -12,7 +12,7 @@ export function SavedChatsNote() {
   if (!unreadable || computers === "") return null;
   return (
     <p className="px-2 py-1 text-sm text-muted-foreground">
-      {gt`Saved chats from ${{ computers }} don't show here. To see them, sign in to MeshRouter in a browser.`}
+      {gt`Saved chats from ${{ computers }} are unavailable right now.`}
     </p>
   );
 }

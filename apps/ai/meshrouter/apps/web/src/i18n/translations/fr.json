@@ -10558,7 +10558,7 @@
   "720cf69900566969": "Activer les groupes de fils",
   "3b5b439831ae69d4": "Ce navigateur bloque les notifications",
   "f178743aa38e1d61": "Vous les verrez et les entendrez tant que MeshRouter est ouvert. Pour les recevoir en arrière-plan, autorisez les notifications de ce site dans votre navigateur.",
-  "ef4766f4da22b6a6": ["Les discussions enregistrées de ", ["computers"], " ne s’affichent pas ici. Pour les voir, connectez-vous à MeshRouter dans un navigateur."],
+  "6c89c8d69869847e": ["Les discussions enregistrées de ", ["computers"], " sont indisponibles pour le moment."],
   "639b72f5fbf2bd3b": [["program"], " n’est pas installé sur ", ["computer"]],
   "fe69466076be83c4": [["provider"], " s’exécute avec lui. Ce compte ne demande pas de s’y connecter."],
   "d2d721f5816c06ed": [["count", "plural", { "one": ["Connecté. ", ["count"], " modèle trouvé."], "other": ["Connecté. ", ["count"], " modèles trouvés."] }]],

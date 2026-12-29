@@ -14,6 +14,9 @@ const STORAGE_KEY = "meshrouter:computers";
 /** How many computers can be registered; null until the gate has first answered. */
 export const knownComputerCountAtom = Atom.make<number | null>(null).pipe(Atom.keepAlive);
 
+/** All ids from the last successful poll, including never-connected computers. */
+export const listedComputersAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
+
 /** Ids of the listed computers that are off, joined by commas; one string, so equal lists compare equal. */
 export const offlineComputersAtom = Atom.make("").pipe(Atom.keepAlive);
 
@@ -71,7 +74,8 @@ export const gateRegistrations = Stream.suspend(() =>
         // Storage can be blocked. Offline computers are then forgotten on reload.
       }
     },
-    onPolled: (offline, known, unseen, offlineNames) => {
+    onPolled: (offline, known, unseen, offlineNames, listed) => {
+      appAtomRegistry.set(listedComputersAtom, listed.join());
       appAtomRegistry.set(offlineComputerNamesAtom, offlineNames.join("\n"));
       appAtomRegistry.set(unseenComputersAtom, unseen.join("\n"));
       appAtomRegistry.set(offlineComputersAtom, offline.join());

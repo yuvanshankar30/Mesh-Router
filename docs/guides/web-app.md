@@ -192,23 +192,18 @@ and paste the key when asked.
 
 Without `GROQ_API_KEY`, voice typing shows as unavailable.
 
-### Saved chat list (Firestore)
+### Saved chat list
 
-In a browser, MeshRouter can save a short list of your chats in Firestore so you still see them when
-a computer is offline. Apps connected with a code do not have a Google user in the page, so this list
-runs only in a browser.
+The web and Mac apps save a list in the gate so you can see chats when a computer is off.
+Each person sees only their own computers’ chats. The list includes the chat ID, title, status,
+computer, AI provider, account label, times and a one-line summary. The gate keeps up to 5,000
+entries per person and returns the 1,000 most recently updated.
 
-This repo does not include a Firestore rules file. In Firebase, create rules for the
-`ai_mesh_sessions` collection that allow read and write only when:
+No migration is needed. Connected computers fill the list again. After updating the gate and apps,
+you can delete the old Firestore collection named `ai_mesh_sessions` and its rules by hand in Firebase.
 
-- `request.auth != null`
-- `request.auth.token.email_verified == true`
-- `request.auth.token.email` is one of your own email addresses
-
-Each document in `ai_mesh_sessions` uses only these fields: `sessionId`, `title`, `status`,
-`computer`, `provider`, `accountLabel`, `createdAt`, `updatedAt` and `summary`.
-
-You should see the rules published in Firebase. Keep real email lists out of public commits.
+When someone else signs in or a new session replaces an expired one, the apps clear local copies
+of chats and drafts before showing the new session. Send or copy any unsent drafts before signing out.
 
 ## 7. Build and connect your apps
 
@@ -275,7 +270,7 @@ Removing the device is not enough: a connected device can use a terminal on your
    - Run `status` in place of `renew` to see that the old one is gone.
 5. Look over both computers for unexpected files, running programs, or changed settings.
 6. If a **browser** was stolen, also revoke that Google account's refresh tokens in Firebase
-   Authentication, so it cannot keep reading the saved chat list in Firestore.
+   Authentication, so it cannot sign in again with them.
 
 If you cannot sign in to the website at all, remove both tokens from Cloudflare first:
 `pnpm exec wrangler secret delete T3_TOKEN_PC` and `pnpm exec wrangler secret delete T3_TOKEN_MAC`,

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { batchesOf, readSaved, writeSaved } from "./remote";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   computerFromUrl,
@@ -180,5 +181,51 @@ describe("reread", () => {
     expect(rereadDelay(now, now, 0)).toBe(30_000);
     expect(rereadDelay(now, now - 30_000, 0)).toBe(0);
     expect(rereadDelay(now, now - 30_000, now - 60_000)).toBe(540_000);
+  });
+});
+
+describe("saved chats at the gate", () => {
+  const own = session({ computer: "lab-2", sessionId: "one_two" });
+  const known = new Set(["lab-2"]);
+  const op = { id: "lab-2_one_two", session: own };
+
+  it("ignores unknown computers on read and sends only listed computers", async () => {
+    const send = vi.fn(async () => Response.json({ rows: [own, session()] }));
+    expect(await readSaved(send, known)).toEqual({ kind: "rows", rows: [own] });
+    expect(batchesOf([op, { id: "pc_t1", session: session() }], known)).toEqual([[op]]);
+  });
+
+  it("keeps each computer separate when a 404 rejects the whole batch", async () => {
+    const other = { id: "pc_t1", session: session() };
+    const batches = batchesOf([op, other], new Set(["lab-2", "pc"]));
+    expect(batches).toEqual([[op], [other]]);
+    const refused = async () => Response.json({ error: "unknown_computer" }, { status: 404 });
+    expect(await writeSaved(refused, [op])).toBe("unknown-computer");
+  });
+
+  it("posts removals and upserts within both limits, including escaped characters", async () => {
+    const rows = Array.from({ length: 100 }, (_, index) => ({
+      id: "lab-2_" + index,
+      session: {
+        ...own,
+        sessionId: String(index),
+        title: "\u0001".repeat(200),
+        summary: "\u0001".repeat(280),
+      },
+    }));
+    const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
+    const batches = batchesOf([...rows, { ...op, session: null }], known);
+    for (const batch of batches) expect(await writeSaved(send, batch)).toBe("written");
+    expect(batches.flat()).toHaveLength(101);
+    for (const [url, init] of send.mock.calls) {
+      expect(url).toBe("/gate/saved");
+      expect(init?.method).toBe("POST");
+      expect(new TextEncoder().encode(String(init?.body)).length).toBeLessThanOrEqual(128 * 1024);
+      const body = JSON.parse(String(init?.body));
+      expect(body.upsert.length + body.remove.length).toBeLessThanOrEqual(50);
+    }
+    expect(JSON.parse(String(send.mock.calls.at(-1)?.[1]?.body)).remove).toEqual([
+      { computer: "lab-2", sessionId: "one_two" },
+    ]);
   });
 });

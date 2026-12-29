@@ -47,7 +47,6 @@ struct PromptView: View {
             problem = nil
         }
         .onAppear {
-            model.promptOpened()
             if work == nil {
                 if dictation.offersLeftOver() { step = .leftOver } else { listen() }
             }

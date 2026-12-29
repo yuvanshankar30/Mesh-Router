@@ -27,7 +27,7 @@ const KEPT_LOCAL_KEYS = new Set([
   "t3code:sidebar:settled-expanded",
   "t3code:sidebar:snoozed-expanded",
   "t3code:sidebar:working-expanded",
-  // A count of Firestore writes, no content.
+  // A count of saved-list writes, no content.
   "meshrouter.savedSessions.writes",
 ]);
 
@@ -161,11 +161,16 @@ function clearStorage(
 }
 
 /** Empties every store first: a delete stays blocked while another tab holds the database. */
-function removeDatabase(name: string, originals: Originals): Promise<void> {
+async function removeDatabase(name: string, originals: Originals): Promise<void> {
+  let cleared = false;
   const remove = () =>
     new Promise<void>((resolve) => {
       const request = window.indexedDB.deleteDatabase(name);
-      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+      request.onerror = request.onblocked = () => resolve();
+      request.onsuccess = () => {
+        cleared = true;
+        resolve();
+      };
     });
   const empty = new Promise<void>((resolve) => {
     const request = originals.open!(name);
@@ -173,21 +178,25 @@ function removeDatabase(name: string, originals: Originals): Promise<void> {
     request.onsuccess = () => {
       const database = request.result;
       const stores = Array.from(database.objectStoreNames);
-      const close = () => {
+      const close = (success = false) => {
+        if (success) cleared = true;
         database.close();
         resolve();
       };
-      if (stores.length === 0) return close();
+      if (stores.length === 0) return close(true);
       try {
         const write = originals.transaction!.call(database, stores, "readwrite");
         for (const store of stores) write.objectStore(store).clear();
-        write.oncomplete = write.onerror = write.onabort = close;
+        write.oncomplete = () => close(true);
+        write.onerror = write.onabort = () => close();
       } catch {
         close();
       }
     };
   });
-  return within(empty, DATABASE_TIMEOUT_MS).then(() => within(remove(), DATABASE_TIMEOUT_MS));
+  await within(empty, DATABASE_TIMEOUT_MS);
+  await within(remove(), DATABASE_TIMEOUT_MS);
+  if (!cleared) throw new Error("Could not clear a previous session.");
 }
 
 async function removeDatabases(keepSignIn: boolean, originals: Originals): Promise<void> {
@@ -225,7 +234,7 @@ export function wipeBrowserData({ keepSignIn }: { keepSignIn: boolean }): Promis
  * For the sign-in page, which the gate serves only without a session: clears what a session that
  * ended with no tab open left behind. Firebase's own keys stay, a sign-in may be under way.
  */
-export function wipeLeftovers(): Promise<void> {
+export async function wipeLeftovers(verify = false): Promise<void> {
   const factory = window.indexedDB;
   const { setItem: set, removeItem: remove } = globalThis.Storage.prototype;
   const originals: Originals = {
@@ -238,8 +247,9 @@ export function wipeLeftovers(): Promise<void> {
   });
   clearStorage("localStorage", keeping(KEPT_LOCAL_KEYS), originals);
   clearStorage("sessionStorage", keeping(KEPT_SESSION_KEYS), originals);
-  return within(
-    Promise.allSettled([removeDatabases(true, originals), removeCaches()]),
-    WIPE_TIMEOUT_MS,
-  );
+  const work = Promise.all([removeDatabases(true, originals), removeCaches()]);
+  // The sign-in page can continue after a timeout. The app must verify every store
+  // was cleared before it records the next owner and starts reading cached data.
+  if (verify) await work;
+  else await within(work, WIPE_TIMEOUT_MS);
 }

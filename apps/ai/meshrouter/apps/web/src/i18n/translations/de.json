@@ -10792,7 +10792,7 @@
   "720cf69900566969": "Thread-Gruppen aktivieren",
   "3b5b439831ae69d4": "Dieser Browser blockiert Benachrichtigungen",
   "f178743aa38e1d61": "Du siehst und hörst sie weiterhin, solange MeshRouter geöffnet ist. Um sie im Hintergrund zu erhalten, erlaube in deinem Browser Benachrichtigungen für diese Website.",
-  "ef4766f4da22b6a6": ["Gespeicherte Chats von ", ["computers"], " werden hier nicht angezeigt. Melde dich in einem Browser bei MeshRouter an, um sie zu sehen."],
+  "6c89c8d69869847e": ["Gespeicherte Chats von ", ["computers"], " sind gerade nicht verfügbar."],
   "639b72f5fbf2bd3b": [["program"], " ist auf ", ["computer"], " nicht installiert"],
   "fe69466076be83c4": [["provider"], " läuft darüber. Für dieses Konto musst du dich dort nicht anmelden."],
   "d2d721f5816c06ed": [["count", "plural", { "one": ["Verbunden. ", ["count"], " Modell gefunden."], "other": ["Verbunden. ", ["count"], " Modelle gefunden."] }]],
