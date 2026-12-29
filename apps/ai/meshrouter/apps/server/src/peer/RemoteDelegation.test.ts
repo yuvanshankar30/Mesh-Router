@@ -1391,6 +1391,52 @@ it.effect("refuses to launch when an older peer cannot check the project", () =>
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("launches on a peer whose project check does not take the account yet", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const checks: Array<Record<string, unknown>> = [];
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        if (init?.body instanceof Uint8Array) {
+          const body = new TextDecoder().decode(init.body);
+          if (body.includes('"t3_delegated_project_check"')) {
+            const rpc: { id: number; params: { arguments: Record<string, unknown> } } =
+              JSON.parse(body);
+            checks.push(rpc.params.arguments);
+            if ("providerInstanceId" in rpc.params.arguments) {
+              return Promise.resolve(
+                Response.json({
+                  jsonrpc: "2.0",
+                  id: rpc.id,
+                  error: {
+                    code: -32602,
+                    message:
+                      "Invalid parameters for tool 't3_delegated_project_check': Unknown argument \"providerInstanceId\". Accepted arguments: projectId, worktree.",
+                  },
+                }),
+              );
+            }
+          }
+        }
+        return nativeFetch(input, init);
+      };
+      const { a, thread } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const accepted = yield* a.call("delegate_task", {
+        task: "Check the project.",
+        target: { environmentId: box.environmentId },
+      });
+      expect(accepted.isError, JSON.stringify(accepted.content)).toBe(false);
+      expect(yield* Ref.get(thread.launched)).not.toBeNull();
+      expect(checks).toEqual([
+        { projectId: boxProject, providerInstanceId: instanceId, worktree: false },
+        { projectId: boxProject, worktree: false },
+      ]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("a silent peer cannot hold a status read open", () =>
   Effect.scoped(
     Effect.gen(function* () {

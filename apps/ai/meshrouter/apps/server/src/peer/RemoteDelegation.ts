@@ -113,11 +113,15 @@ export const worktreeRecovery = (remote: OrchestrationV2RemoteTaskChild) =>
 
 const lacksProjectCheck = (error: OrchestratorMcpFailure) =>
   error.code === "invalid_request" &&
-  (/^(?:Tool ['"]t3_delegated_project_check['"] not found|Unknown tool:? ['"]?t3_delegated_project_check['"]?)[.]?$/i.test(
+  /^(?:Tool ['"]t3_delegated_project_check['"] not found|Unknown tool:? ['"]?t3_delegated_project_check['"]?)[.]?$/i.test(
     error.message,
-  ) ||
-    (error.message.startsWith("Invalid parameters for tool 't3_delegated_project_check':") &&
-      error.message.includes('"providerInstanceId"')));
+  );
+
+/** A peer whose project check is from before it took the account. */
+const refusesCheckedAccount = (error: OrchestratorMcpFailure) =>
+  error.code === "invalid_request" &&
+  error.message.startsWith("Invalid parameters for tool 't3_delegated_project_check':") &&
+  error.message.includes('"providerInstanceId"');
 
 const recordedTaskUnavailable = new OrchestratorMcpFailure({
   code: "orchestration_error",
@@ -506,13 +510,20 @@ const make = Effect.gen(function* () {
       if (typeof project !== "string") {
         problems.push(`Project: ${project.message}`);
       } else {
-        const checked = yield* forwarding
-          .call(scope, ProjectToolkit.tools.t3_delegated_project_check, target.environmentId, {
-            projectId: project,
-            ...(Result.isSuccess(account) ? { providerInstanceId: account.success } : {}),
-            worktree: input.isolation === "worktree",
-          })
-          .pipe(Effect.catchIf(lacksProjectCheck, () => Effect.succeed(null)));
+        const checkProject = (named: { readonly providerInstanceId?: ProviderInstanceId }) =>
+          forwarding.call(
+            scope,
+            ProjectToolkit.tools.t3_delegated_project_check,
+            target.environmentId,
+            { projectId: project, ...named, worktree: input.isolation === "worktree" },
+          );
+        const checked = yield* checkProject(
+          Result.isSuccess(account) ? { providerInstanceId: account.success } : {},
+        ).pipe(
+          // Its launch still refuses an account that is off for the project.
+          Effect.catchIf(refusesCheckedAccount, () => checkProject({})),
+          Effect.catchIf(lacksProjectCheck, () => Effect.succeed(null)),
+        );
         if (checked === null) {
           problems.push(legacyPreflightWarning + " Update the linked computer.");
         } else {
