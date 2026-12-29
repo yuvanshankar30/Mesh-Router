@@ -27,11 +27,14 @@ final class WebController: NSObject {
     var tell: ((String) -> Void)?
     /// Where to save a download of this name. Nil asks with a save panel.
     var chooseDestination: ((String) -> URL?)?
+    /// The folder to open, given where to start. Nil asks with an open panel.
+    var chooseFolder: ((URL?) -> URL?)?
 
     /// Windows a page opened blank and will point somewhere. They are never shown.
     private var popups: [WKWebView] = []
     private var downloads: [ObjectIdentifier: (temporary: URL, destination: URL)] = [:]
     private var crashes: [Date] = []
+    private var isPickingFolder = false
 
     /// The web app asks for a "popup" to move a thread into its own window. There is one window, so
     /// it is told no. WebKit does not pass this word on to the app, so the page has to hear it.
@@ -54,6 +57,8 @@ final class WebController: NSObject {
         webView.uiDelegate = self
         configuration.userContentController.add(self, name: Self.restartMessage)
         configuration.userContentController.add(self, name: Self.connectDeviceMessage)
+        configuration.userContentController.addScriptMessageHandler(
+            self, contentWorld: .page, name: Self.pickFolderMessage)
         webView.allowsMagnification = false
         #if DEBUG
         webView.isInspectable = true
@@ -85,6 +90,8 @@ final class WebController: NSObject {
     private static let restartMessage = "meshrouterRestart"
     /// apps/web/src/gate/devices.ts is the page's side.
     private static let connectDeviceMessage = "meshrouterConnectDevice"
+    /// apps/web/src/lib/macFolder.ts is the page's side.
+    private static let pickFolderMessage = "meshrouterPickFolder"
 
     /// Asks the page to save, and whether a restart would lose or interrupt anything. A page from
     /// before this question cannot tell, so the answer is no.
@@ -242,14 +249,50 @@ extension WebController: WKNavigationDelegate {
 
 extension WebController: WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        let frame = message.frameInfo.securityOrigin
-        guard message.webView === webView, message.frameInfo.isMainFrame,
-              Origin(scheme: frame.protocol, host: frame.host, port: frame.port) == gate else { return }
+        guard isFromGatePage(message) else { return }
         switch message.name {
         case Self.restartMessage: onRestart()
         case Self.connectDeviceMessage: onConnectDevice()
         default: break
         }
+    }
+
+    /// Whether the window's own page sent it, not a page framed in it or one from elsewhere.
+    private func isFromGatePage(_ message: WKScriptMessage) -> Bool {
+        let frame = message.frameInfo.securityOrigin
+        return message.webView === webView && message.frameInfo.isMainFrame
+            && Origin(scheme: frame.protocol, host: frame.host, port: frame.port) == gate
+    }
+}
+
+extension WebController: WKScriptMessageHandlerWithReply {
+    /// Answers with the chosen folder's path, or null. Only this Mac's own server gets one: a path
+    /// here means nothing to the website, whose computers are elsewhere.
+    func userContentController(
+        _ controller: WKUserContentController, didReceive message: WKScriptMessage
+    ) async -> (Any?, String?) {
+        guard message.name == Self.pickFolderMessage, !isSite, isFromGatePage(message) else {
+            return (nil, "Not available here.")
+        }
+        guard !isPickingFolder else { return (NSNull(), nil) }
+        isPickingFolder = true
+        defer { isPickingFolder = false }
+        let start = (message.body as? String).map {
+            URL(filePath: ($0 as NSString).expandingTildeInPath, directoryHint: .isDirectory)
+        }
+        let folder = if let chooseFolder { chooseFolder(start) } else { await askForFolder(start) }
+        // Without the slash a folder URL ends in, which would hide a space at the end of its name.
+        return (folder?.path ?? NSNull(), nil)
+    }
+
+    private func askForFolder(_ start: URL?) async -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = "Open"
+        panel.directoryURL = start
+        return await present(panel) == .OK ? panel.url : nil
     }
 }
 

@@ -300,8 +300,8 @@ describe("account menu in the Mac app", () => {
 
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
-    ["one update button", "up-to-date", 3],
-    ["the manual update notice and Update everything", "manual", 4],
+    ["one update button", "up-to-date", 4],
+    ["the manual update notice and Update everything", "manual", 5],
   ] as const)("keeps every button inside with %s", async (_, status, count) => {
     await page.viewport(1280, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });
@@ -317,7 +317,7 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     const footer = update.element().closest('[data-sidebar="footer"]')!;
     const buttons = [...footer.querySelectorAll("button")];
     expect(buttons).toHaveLength(count);
-    // The usage ring comes after the updates.
+    // Settings and the usage ring come after the updates.
     expect(
       Math.max(...buttons.map((button) => button.getBoundingClientRect().right)),
     ).toBeLessThanOrEqual(footer.getBoundingClientRect().right);

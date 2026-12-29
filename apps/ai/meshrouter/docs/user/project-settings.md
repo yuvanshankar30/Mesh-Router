@@ -2,6 +2,12 @@
 
 MeshRouter separates **device preferences** (saved locally per browser/device, like Appearance and Confirmations) from **server settings** (stored on each environment, like Threads, Worktrees, and Source control).
 
+## Settings in the browser and Mac app
+
+Select the gear at the bottom of the sidebar, or run **Open settings** from the command palette. It lists the providers and accounts on one computer; choose another computer at the top. **Manage** renames an account, sets its color, signs it in or out, turns it off or removes it. The other settings on this page are on the phone.
+
+Removing an account keeps its chats, but they need another account to continue. Claude and Codex come with MeshRouter: removing one resets it and moves it to **Turned off**, where you can turn it on again.
+
 ## Scope and inheritance
 
 Use the **"Applying settings for …"** selector at the top of Settings (web/desktop) or the header filter (mobile) to choose which **environment(s)** and **project** you are editing:

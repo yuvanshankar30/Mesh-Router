@@ -33,7 +33,7 @@ export interface ModelPickerAccounts {
   accountReason: (entry: ProviderInstanceEntry) => string | null;
   onSelect: (entry: ProviderInstanceEntry) => void;
   onAdd?: (() => void) | undefined;
-  /** Opens the manage dialog of an API account, or the sign-in of an agent account. */
+  /** Opens the account's name, color, sign-in and removal. */
   onManage?: ((entry: ProviderInstanceEntry) => void) | undefined;
 }
 
@@ -65,12 +65,7 @@ export function ModelPickerAccountMenu(
   const label = gt({ context: "which login of a provider to use" })`Account`;
   const name = props.selected.displayName;
   const current = usage(props.selected);
-  // A signed-in account has no setup prompt, so this is the way back to its sign-in.
-  const manage =
-    props.selected.apiProviderId !== undefined ||
-    props.selected.snapshot.setup?.canAuthenticate === true
-      ? props.onManage
-      : undefined;
+  const manage = props.onManage;
   return (
     <PickerOptionMenu
       trigger={

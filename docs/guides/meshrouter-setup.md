@@ -50,7 +50,7 @@ Then:
 
 1. Set up your agents on the first page (press **Set up** next to your agent and sign in with your own
    account), or press **Set up a provider** in the message box. Check that yours shows as signed in.
-2. Add a project: pick a folder with your code.
+2. Select **Open folder** and pick a folder with your code.
 3. Press **New**, choose a model, and send a message.
 
 ### Add another account

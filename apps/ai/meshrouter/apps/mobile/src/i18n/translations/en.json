@@ -25723,6 +25723,9 @@
   "bdd4f321d5e8a584": "The settings update failed.",
   "d6cd96276e3373fc": "Its saved settings, including any custom command, will be removed.",
   "429e90816617ff74": "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
+  "65b2bd09ed92bcab": ["Remove ", ["provider"], "?"],
+  "047c13a2f1e27fd7": "Its saved settings are reset and it is turned off. You can turn it on again in Settings. Chats stay, but need another account to continue.",
+  "4f412d4561cea094": "Its saved settings, including any custom command, will be removed. Chats stay, but need another account to continue.",
   "2d27e987622232bd": [
     "Remove the ",
     [

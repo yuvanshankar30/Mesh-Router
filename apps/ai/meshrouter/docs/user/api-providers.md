@@ -53,12 +53,13 @@ Pi does less than Claude Code and Codex:
 
 ## Change, turn off, or remove an account
 
-Open the account in the model picker and choose **Manage account**. On a phone, select the account in **Settings → Providers**.
+Open the account in the model picker and choose **Manage account**, or open **Settings** and select **Manage** beside it. On a phone, select the account in **Settings → Providers**.
 
+- **Name** and **Accent color** change how the account looks in lists. An empty name goes back to the provider's own.
 - **Change key** replaces the key. Chats carry on with the new one.
 - **Address** can be changed for local servers and your own address. If the account has a key, enter it again when you change the address. After **Check key**, models the new address does not list are unticked, so choose again.
 - **Models** adds or removes models and sets the default.
-- **Account on** turns the account off without deleting it. Turn it back on from **Add provider → Your API accounts**.
+- **Account on** turns the account off without deleting it. Turn it back on in **Settings**.
 - **Remove account** deletes the key. Chats stay, but need another account to continue.
 
 ## Your key

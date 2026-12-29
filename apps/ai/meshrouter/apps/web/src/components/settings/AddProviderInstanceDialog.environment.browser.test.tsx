@@ -1,6 +1,6 @@
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Atom from "effect/reactivity/Atom";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -111,6 +111,8 @@ vi.mock(import("../../state/server"), async (original) => {
       accounts.on ? accounts.providers : actual.providersIgnoringCheckedAtAtom(id)) as never,
     serverEnvironment: {
       ...actual.serverEnvironment,
+      providersValueAtom: ((id: EnvironmentId) =>
+        accounts.on ? accounts.providers : actual.serverEnvironment.providersValueAtom(id)) as never,
       configValueAtom: ((id: EnvironmentId) =>
         accounts.on ? accounts.config : actual.serverEnvironment.configValueAtom(id)) as never,
       providerAuthState: ((target: never) =>
@@ -146,6 +148,7 @@ vi.mock(import("../../state/environments"), async (original) => {
 });
 
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
+import { ManageAccountDialog } from "./ManageAccountDialog";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
 
@@ -436,6 +439,25 @@ async function add(name: string) {
   await click("Next");
   await click("Add provider");
 }
+
+it("keeps an unsaved account name when returning from sign-in", async () => {
+  setupAccounts({ providers: [snapshot("codex", "codex", signedOut)] });
+  await using _screen = await render(
+    <ManageAccountDialog
+      environmentId={remoteEnvironmentId}
+      environmentLabel="Remote device"
+      instanceId={ProviderInstanceId.make("codex")}
+      onClose={actions.onOpenChange}
+    />,
+  );
+  const name = page.getByRole("textbox", { name: "Name" });
+  await name.fill("Work");
+  await page.getByRole("button", { name: "Sign-in", exact: true }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect.element(name).toHaveValue("Work");
+  expect(settingsHooks.mutate).not.toHaveBeenCalled();
+  expect(actions.onOpenChange).not.toHaveBeenCalled();
+});
 
 describe("AddProviderInstanceDialog accounts", () => {
   it("says on a tile how many accounts there are and that another can be added", async () => {

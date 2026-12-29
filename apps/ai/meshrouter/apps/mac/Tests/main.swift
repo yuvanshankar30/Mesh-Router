@@ -321,6 +321,24 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     await wait { connects == 1 }
     check(connects == 1 && restarts == 1, "page asks to connect a device: \(connects) \(restarts)")
 
+    // The web app's "Open folder" (macFolder.ts). The website must not get a path of this Mac.
+    let pickFolder = """
+        try {
+            return await window.webkit.messageHandlers.meshrouterPickFolder.postMessage("~/Code") ?? "none";
+        } catch { return "refused"; }
+        """
+    var startedAt: String?
+    controller.chooseFolder = { startedAt = $0?.path; return URL(filePath: "/tmp/My app", directoryHint: .isDirectory) }
+    var folder = await run(pickFolder)
+    check(folder == "refused" && startedAt == nil, "no folder for the website: \(folder)")
+    controller.point(at: gate, isSite: false)
+    folder = await run(pickFolder)
+    check(folder == "/tmp/My app" && startedAt == NSHomeDirectory() + "/Code", "folder: \(folder) \(startedAt ?? "")")
+    controller.chooseFolder = { _ in nil }
+    folder = await run(pickFolder)
+    check(folder == "none", "folder window cancelled: \(folder)")
+    controller.point(at: gate, isSite: true)
+
     // The web app's thread pop-out: it must be told there is no second window.
     let popout = await run("return window.open('about:blank', 'p', 'popup') === null ? 'none' : 'window'")
     check(popout == "none", "pop-out refused: \(popout)")
