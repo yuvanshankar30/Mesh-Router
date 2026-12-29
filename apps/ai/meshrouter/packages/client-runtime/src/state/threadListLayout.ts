@@ -558,11 +558,17 @@ function buildProjectFolderSections(input: {
     const tail = threads.slice(previewCount);
     const isSelected = (thread: EnvironmentThreadShell) =>
       `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
-    const hidden = tail.filter((thread) => !isSelected(thread));
+    const keptInFolder = (thread: EnvironmentThreadShell) => {
+      if (isSelected(thread)) return true;
+      if (collapsed) return false;
+      const dot = resolveProjectFolderDot([thread]);
+      return dot === "attention" || dot === "failed";
+    };
+    const hidden = tail.filter((thread) => !keptInFolder(thread));
     const listsAll = showAll || hidden.length === 0;
     const shown = listsAll
       ? threads
-      : [...threads.slice(0, previewCount), ...tail.filter(isSelected)];
+      : [...threads.slice(0, previewCount), ...tail.filter(keptInFolder)];
     const hiddenThreads = listsAll ? [] : hidden;
     folders.push({
       key: group.key,
