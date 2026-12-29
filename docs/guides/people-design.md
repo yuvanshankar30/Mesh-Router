@@ -206,9 +206,10 @@ these ways in still work.
 
 1. **Built:** people, owners and the check in the gate, with tests 1 to 8 except the saved list
    (`apps/ai/gate/test/people.test.ts` and `settings.test.ts`).
-2. **Built in the gate:** the saved chat list behind `/gate/saved`, with its tests. Left: the web app uses it, then the
-   owner deletes the old Firestore list.
-3. **Left:** the web, phone, Mac and watch apps: switching person, and "sign out everywhere" says it means you, not both accounts. Test 9.
+2. **Built:** the saved chat list behind `/gate/saved`, which the web and Mac apps now use. Left: the owner deletes the
+   old Firestore list.
+3. **Built:** the web, phone, Mac and watch apps clear one person's chats and drafts before they show the next
+   person's. Test 9.
 4. **Built:** steps for [adding and removing someone](../../apps/ai/gate/README.md#people) in the gate's README. Left: test 10, by hand.
 
 Nobody new is added before the security review (#15) is done and test 10 has passed.
