@@ -50,7 +50,6 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
 
-import { run } from "../../scenarios/shell.ts";
 import { serveFakeGitHub, type FakeGitHub } from "../core/forge.ts";
 import { describeFailure, loadWarnings, round } from "../core/report.ts";
 import {
@@ -64,6 +63,7 @@ import {
   powershell,
   runAbRounds,
   watchMachine,
+  run,
 } from "../core/run.ts";
 import {
   compareMetrics,

@@ -22,4 +22,11 @@ Repository and package scripts are written in TypeScript with Effect and `effect
 
 ## Exceptions
 
-Workflow helpers in `.github/scripts/*.cjs` and thin bootstrap shims that run before dependencies exist (such as `scripts/install.sh` / `scripts/install.ps1` and the zero-dependency `scripts/npm-launcher/t3.mjs`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.
+Bootstrap scripts that run before dependencies exist (`scripts/install.sh`, `scripts/install.ps1`
+and `scripts/npm-launcher/t3.mjs`) do not use `effect/cli`.
+
+## Checks
+
+Run `./checks.sh scripts` from the repository root. It also runs as part of `./checks.sh all`.
+Keep the CLI archive builder independent of the omitted Electron app. Performance reports and
+the fake GitHub server share the process helper in [metrics/core/run.ts](../../scripts/metrics/core/run.ts).

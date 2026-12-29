@@ -76,7 +76,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 ## Checks
 
-- [`./checks.sh`](../../../../../checks.sh), at the root of the repo — every check, by part or all. GitHub runs them too, on every pull request. T3 Code's `vp run check:changed` does not work here, because it needs files this repo leaves out.
+- [`./checks.sh`](../../../../../checks.sh), at the root of the repo — every check, by part or all. GitHub runs them too, on every pull request.
 - Focused iteration: `vp test run <files>`, `vp run check <paths>`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - `vp run check` is the one static check: format, lint, type errors and the Effect rules in Oxlint's type-aware pass, plus `astro check` for `apps/marketing`. Pass paths to check part of the workspace. It runs `effect-tsgo vp check`, the Effect build of Oxlint; stock `vp lint` and `vp check` reject the config's `effecttsgo` plugin. On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.

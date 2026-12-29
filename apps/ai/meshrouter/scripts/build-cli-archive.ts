@@ -23,16 +23,6 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import rootPackageJson from "../package.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
 
-import {
-  assertStagedPathWithinStageDir,
-  createStagePatchedDependencies,
-  createStageWorkspaceConfig,
-  pruneCursorSdkBuilds,
-  pruneOnnxBindings,
-  resolveFffNativeDependencies,
-  STAGE_INSTALL_ARGS,
-  wslRuntimeArchiveStem,
-} from "./build-desktop-artifact.ts";
 import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
 import { signWithJsign } from "./lib/windows-jsign.ts";
@@ -50,7 +40,7 @@ const WorkspaceConfig = Schema.Struct({
   patchedDependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   allowBuilds: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
 });
-const decodeWorkspaceConfig = Schema.decodeEffect(fromYaml(WorkspaceConfig));
+export const decodeWorkspaceConfig = Schema.decodeEffect(fromYaml(WorkspaceConfig));
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const StageWorkspaceConfig = Schema.Struct({
   enableGlobalVirtualStore: Schema.optional(Schema.Boolean),
@@ -65,6 +55,176 @@ const StageWorkspaceConfig = Schema.Struct({
   nodeLinker: Schema.optional(Schema.Literals(["hoisted"])),
 });
 const encodeStageWorkspaceConfig = Schema.encodeEffect(fromYaml(StageWorkspaceConfig));
+
+export class StagePackageMutationOutsideStageError extends Schema.TaggedError<StagePackageMutationOutsideStageError>()(
+  "StagePackageMutationOutsideStageError",
+  {
+    stageDir: Schema.String,
+    targetPath: Schema.String,
+    resolvedPath: Schema.String,
+    operation: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Refusing to ${this.operation} outside stage directory (${this.stageDir}): ${this.targetPath} resolves to ${this.resolvedPath}`;
+  }
+}
+
+const STAGE_INSTALL_ARGS = ["install", "--prod"] as const;
+
+function resolveFffNativeDependencies(
+  platform: BuildPlatform,
+  arch: BuildArch,
+  version: string,
+): Record<string, string> {
+  if (platform === "mac") {
+    return { [`@ff-labs/fff-bin-darwin-${arch}`]: version };
+  }
+
+  if (platform === "win") {
+    return { [`@ff-labs/fff-bin-win32-${arch}`]: version };
+  }
+
+  // Linux builds link glibc, so a musl host cannot start them and never loads fff's musl binary.
+  return { [`@ff-labs/fff-bin-linux-${arch}-gnu`]: version };
+}
+
+const assertStagedPathWithinStageDir = Effect.fn("assertStagedPathWithinStageDir")(
+  function* (stageDir: string, targetPath: string, operation: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const resolvedStageDir = yield* fs.realPath(stageDir);
+    const resolvedPath = yield* fs.realPath(targetPath);
+    const relativePath = path.relative(resolvedStageDir, resolvedPath);
+    if (
+      relativePath === "" ||
+      relativePath === ".." ||
+      relativePath.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativePath)
+    ) {
+      return yield* new StagePackageMutationOutsideStageError({
+        stageDir: resolvedStageDir,
+        targetPath,
+        resolvedPath,
+        operation,
+      });
+    }
+    return resolvedPath;
+  },
+);
+
+export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
+  stageDir: string,
+  platform: BuildPlatform,
+  arch: BuildArch,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bin = yield* assertStagedPathWithinStageDir(
+    stageDir,
+    path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6"),
+    "prune onnxruntime-node bindings",
+  );
+  const { os, cpu } = createStageWorkspaceConfig({ platform, arch }).supportedArchitectures;
+  for (const system of yield* fs.readDirectory(bin)) {
+    const dir = path.join(bin, system);
+    if (!os.includes(system)) {
+      yield* fs.remove(dir, { recursive: true });
+      continue;
+    }
+    for (const machine of yield* fs.readDirectory(dir)) {
+      const machineDir = path.join(dir, machine);
+      if (!cpu.includes(machine)) {
+        yield* fs.remove(machineDir, { recursive: true });
+      } else if (system === "darwin") {
+        // The binding loads @rpath/libonnxruntime.1.dylib. The npm package ships the same bytes
+        // under the full version too, and signing both turns them into distinct binaries.
+        const staged = yield* assertStagedPathWithinStageDir(
+          stageDir,
+          machineDir,
+          "prune ONNX dylib",
+        );
+        const library = path.join(staged, "libonnxruntime.1.dylib");
+        if ((yield* fs.exists(library)) && (yield* fs.realPath(library)) === library) {
+          for (const file of yield* fs.readDirectory(staged)) {
+            if (/^libonnxruntime\.1\.\d+\.\d+\.dylib$/.test(file)) {
+              yield* fs.remove(path.join(staged, file));
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+// The server loads the Cursor SDK with require(), which resolves to dist/cjs. The npm package
+// repeats the same code as ES modules and as a Bun bundle.
+const pruneCursorSdkBuilds = Effect.fn("pruneCursorSdkBuilds")(function* (stageDir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dist = yield* assertStagedPathWithinStageDir(
+    stageDir,
+    path.join(stageDir, "node_modules/@cursor/sdk/dist"),
+    "prune Cursor SDK builds",
+  );
+  if (!(yield* fs.exists(path.join(dist, "cjs/index.js")))) return;
+  for (const build of ["esm", "bundled"]) {
+    yield* fs.remove(path.join(dist, build), { recursive: true, force: true });
+  }
+});
+
+function createStageWorkspaceConfig(input: {
+  readonly platform: BuildPlatform;
+  readonly arch: BuildArch;
+  readonly allowBuilds?: Record<string, boolean>;
+  readonly patchedDependencies?: Record<string, string>;
+  readonly overrides?: Record<string, string>;
+}): typeof StageWorkspaceConfig.Type {
+  const { platform, arch, allowBuilds, patchedDependencies, overrides } = input;
+  const hostOs = platform === "mac" ? "darwin" : platform === "win" ? "win32" : "linux";
+  const hostCpu = [arch];
+  // Linux archives require glibc native optional dependencies; tell pnpm explicitly.
+  const supportedArchitectures =
+    platform === "linux"
+      ? {
+          os: [hostOs],
+          cpu: hostCpu,
+          libc: ["glibc"],
+        }
+      : {
+          os: [hostOs],
+          cpu: hostCpu,
+        };
+
+  return {
+    // Staging mutates installed packages in place; never link into a shared global virtual store.
+    enableGlobalVirtualStore: false,
+    supportedArchitectures,
+    ...(allowBuilds && Object.keys(allowBuilds).length > 0 ? { allowBuilds } : {}),
+    ...(patchedDependencies && Object.keys(patchedDependencies).length > 0
+      ? { patchedDependencies }
+      : {}),
+    ...(overrides && Object.keys(overrides).length > 0 ? { overrides } : {}),
+  };
+}
+
+function createStagePatchedDependencies(
+  patchedDependencies: Record<string, string>,
+  dependencies: Record<string, unknown>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(patchedDependencies).filter(([patchKey]) =>
+      Object.hasOwn(dependencies, getPatchedDependencyPackageName(patchKey)),
+    ),
+  );
+}
+
+function getPatchedDependencyPackageName(patchKey: string): string {
+  const versionSeparator = patchKey.lastIndexOf("@");
+  return versionSeparator > 0 ? patchKey.slice(0, versionSeparator) : patchKey;
+}
+
+const wslRuntimeArchiveStem = (arch: BuildArch): string => `t3-linux-${arch}`;
 
 const RepoRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("..", import.meta.url))),

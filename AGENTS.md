@@ -47,12 +47,11 @@ it from the repo root:
 ./checks.sh types web    # only the parts your change touches
 ./checks.sh gate         # the gate package
 ./checks.sh apple        # dictation, watch, mac, iphone. Needs a Mac with Xcode
-./checks.sh all          # everything except scripts
+./checks.sh all          # every part
 ```
 
 It prints one PASS or FAIL line per part. A part that could not run counts as FAIL.
-`scripts` is T3 Code's and fails today; on GitHub it does not block. In the pull request, name
-the parts of `./checks.sh` you ran and their result. Fix every red GitHub check.
+In the pull request, name the parts of `./checks.sh` you ran and their result. Fix every red GitHub check.
 
 ## Change it
 

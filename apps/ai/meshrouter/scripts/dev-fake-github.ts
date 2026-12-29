@@ -12,7 +12,7 @@ import * as Command from "effect/cli/Command";
 
 import { DIFF_FILES, pullRequestDetail, sourceFile } from "./metrics/core/fixture.ts";
 import { serveFakeGitHub } from "./metrics/core/forge.ts";
-import { run, ScenarioError } from "./scenarios/shell.ts";
+import { run, MetricsError } from "./metrics/core/run.ts";
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -23,7 +23,7 @@ export const serveFakeGitHubProject = Effect.fn("devFakeGitHub.serve")(function*
   const path = yield* Path.Path;
   const project = path.resolve(input.projectDirectory);
   if (yield* fs.exists(project)) {
-    return yield* new ScenarioError({ message: `${project} already exists; pass a new directory` });
+    return yield* new MetricsError({ message: `${project} already exists; pass a new directory` });
   }
   const forge = yield* serveFakeGitHub({ detail: pullRequestDetail() });
   const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: project });

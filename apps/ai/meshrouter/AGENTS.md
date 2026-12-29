@@ -92,7 +92,6 @@ parts of `checks.sh` your change touches, from the repo root:
 `iphone`) need a Mac with Xcode. Do not run `./checks.sh all` unless asked. Name
 in the pull request which parts you ran and their result.
 
-- `vp run check:changed` does not work here: it needs T3 Code files this repo leaves out.
 - Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin. Use `pnpm check` or
   `pnpm run check --no-fmt <paths>`; only `effect-tsgo vp check` loads the Effect build of Oxlint.
 - For a faster loop, run tests in the owning package: `cd apps/server`, `apps/web` or

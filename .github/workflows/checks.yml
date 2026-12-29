@@ -173,16 +173,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  # Fails today, in the open, and does not block a merge: scripts/ still imports T3 Code folders that
-  # were left out of this repo (apps/desktop, scripts/scenarios, .github/scripts and its release.yml).
-  # Once it passes, remove `continue-on-error` and add it to `needs` below.
   scripts:
-    name: T3 Code scripts (known failures, does not block)
+    name: App scripts
     needs: changes
     if: needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -199,7 +195,7 @@ jobs:
   checks-passed:
     name: Checks passed
     if: always()
-    needs: [changes, types-lint, translations, web, server, shared, phone, gate]
+    needs: [changes, types-lint, translations, web, server, shared, phone, gate, scripts]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
