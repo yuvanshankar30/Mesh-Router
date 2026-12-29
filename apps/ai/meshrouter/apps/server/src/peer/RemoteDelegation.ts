@@ -1884,7 +1884,9 @@ const make = Effect.gen(function* () {
    * A crash can end a launch before its task was recorded. Ask that computer for the helper
    * again, under the same request id, and record and follow it.
    */
-  const recoverLaunch = (intent: LaunchIntent) => {
+  const recoverLaunch = Effect.fn("RemoteDelegation.recoverLaunch")(function* (
+    intent: LaunchIntent,
+  ) {
     const { commandId } = intent;
     const parentThreadId = intent.scope.thread.threadId;
     const scope: ThreadScope = {
@@ -1952,12 +1954,10 @@ const make = Effect.gen(function* () {
       Effect.ignoreCause({ log: true }),
     );
     // Every ask that hears nothing starts this, and one loop is enough.
-    return Effect.suspend(() => {
-      if (recovering.has(commandId)) return Effect.void;
-      recovering.add(commandId);
-      return recovery.pipe(Effect.ensuring(Effect.sync(() => recovering.delete(commandId))));
-    });
-  };
+    if (recovering.has(commandId)) return;
+    recovering.add(commandId);
+    yield* recovery.pipe(Effect.ensuring(Effect.sync(() => recovering.delete(commandId))));
+  });
 
   const start: RemoteDelegation["Service"]["start"] = () =>
     forkParked(
