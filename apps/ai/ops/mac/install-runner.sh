@@ -65,12 +65,19 @@ if [ -d "$runner/app" ] && ! cmp -s "$runner/app/meshrouter-version" "$runner/ap
 fi
 rm -rf "$runner/app"
 mv "$runner/app.new" "$runner/app"
-RUNNER=$runner PORT=$port AGENT_PATH=$path "$node" -e '
+# "meshrouter.sh lan on" leaves this file. Without it only this Mac can reach the server.
+lan=
+[ ! -f "$runner/lan" ] || lan=1
+RUNNER=$runner PORT=$port AGENT_PATH=$path LAN=$lan "$node" -e '
   const { readFileSync, writeFileSync } = require("node:fs");
   const xml = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-  const { RUNNER, PORT, AGENT_PATH } = process.env;
+  const { RUNNER, PORT, AGENT_PATH, LAN } = process.env;
   const [template, plist] = process.argv.slice(1);
-  writeFileSync(plist, readFileSync(template, "utf8").replaceAll("__RUNNER__", xml(RUNNER))
+  let text = readFileSync(template, "utf8");
+  // A set host would win over T3CODE_LAN, so it has to go.
+  if (LAN) text = text.replace(/<key>T3CODE_HOST<\/key>(\s*)<string>127\.0\.0\.1<\/string>/,
+    "<key>T3CODE_LAN</key>$1<string>true</string>");
+  writeFileSync(plist, text.replaceAll("__RUNNER__", xml(RUNNER))
     .replaceAll("__PORT__", PORT).replaceAll("__PATH__", xml(AGENT_PATH)));
 ' "$here/$label.plist.template" "$plist"
 plutil -lint -s "$plist"

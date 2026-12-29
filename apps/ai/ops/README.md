@@ -21,16 +21,18 @@ git clone https://github.com/yuvanshankar30/Mesh-Router.git "$HOME\Mesh-Router";
 ```
 
 For your own website, first run only the `git clone` part, copy your `apps/ai/settings.json` into that folder, then
-run `install`. The server is built with your site's address, and adding the file later does not rebuild it.
+run `install` (on a Mac, `install --website`). The server is built with your site's address, and adding the file
+later does not rebuild it.
 
 Keep that folder: the other commands are the same line with another word in place of `install`, without the `git clone`.
 
 | Word | What it does |
 |---|---|
-| `install` | Builds, installs and starts MeshRouter. Safe to run again |
+| `install` | Builds, installs and starts MeshRouter. Safe to run again. On a Mac, `--website` also asks for the tunnel token |
 | `update` | Gets the newest version of `main` and installs it. The copy must be on `main`, with no changes of its own |
 | `undo` | Goes back to the version before. Run it again to go forward |
-| `status` | Shows the version, the server, the tunnel and how long the gate token works |
+| `status` | Shows the version, the server and the tunnel, and how long the gate token works if there is one |
+| `lan on`, `lan off` | Mac only. Lets phones on your network reach this computer, or stops that. See [below](#phones-on-your-network) |
 | `renew` | Gives the gate a new token for this computer |
 | `uninstall` | Removes the program. Installing again picks up the same chats |
 
@@ -43,18 +45,39 @@ Keep that folder: the other commands are the same line with another word in plac
 - A MeshRouter service that these scripts did not set up is left alone: the command stops and names it.
   To stop it and use this install instead, add `--replace` (Windows: `-Replace`).
   On a Mac this includes a service set up by an earlier copy of these scripts, which has no marker.
-- `install`, `update` and `undo` restart the server, so agents that are working then stop.
+- `install`, `update`, `undo` and `lan` restart the server, so agents that are working then stop.
 - An older version can't open chats that a newer one has upgraded. Then `undo` puts the newer version
   back and says so.
 - On a Mac, use Node from nodejs.org. Homebrew's Node can't be copied into the app; the installer checks.
 - The Windows command has not been run on a real PC yet.
 
+### Phones on your network
+
+No website is needed to use your phone. At first only the computer itself can reach its server. To let
+phones on the same network in, on a Mac:
+
+```sh
+~/Mesh-Router/apps/ai/ops/mac/meshrouter.sh lan on     # lan off takes it back
+```
+
+The choice is kept after an update. On a Mac, `uninstall` forgets it. On Windows there is no command yet:
+make an empty file named `lan` in `C:\meshrouter`, then restart the task "MeshRouter Server". Delete the
+file and restart it to stop.
+
+The connection is plain HTTP, so others on that network can read what is sent, the sign-in included.
+Turn it on only on a network you trust. Tailscale is the safer way:
+[remote access](../meshrouter/docs/user/remote-access.md). Removing a phone on your website does not end
+its own pairing with the computer: remove it on the computer.
+
 ### The two tokens
+
+Only a website needs them.
 
 **Tunnel token.** Connects the computer to Cloudflare, and does not run out. Once per computer, make a
 tunnel in the [Workers VPC dashboard](https://dash.cloudflare.com/?to=/:account/workers/vpc/tunnels) and a
-VPC service for its port (47821 on a Mac, 47820 on Windows). `install` asks for the token and saves it
-in a file only you can read. Without one, only the computer itself can reach its server.
+VPC service for its port (47821 on a Mac, 47820 on Windows). `install --website` on a Mac, or `install`
+on Windows, asks for the token and saves it in a file only you can read. A saved token keeps working
+with a plain `install` or `update`.
 
 **Gate token.** Lets the gate use the computer's server, and works for 90 days. When it runs out, the
 site can't reach the computer until you run `renew`; its chats are safe. In the last 7 days `status`

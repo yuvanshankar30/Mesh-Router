@@ -516,5 +516,83 @@ run uninstall
 check "a job loaded from another file is left running" loaded $server
 check "and uninstall says so" says "$server"
 
+# Phones on your network: off at first, and the choice outlasts an update.
+rm -f "$agents/$server.plist" "$fake/loaded/$server"
+run uninstall
+env_of() { plutil -extract "EnvironmentVariables.$1" raw -o - "$agents/$server.plist" 2>/dev/null; }
+this_mac_only() { [ "$(env_of T3CODE_HOST)" = 127.0.0.1 ] && ! env_of T3CODE_LAN >/dev/null; }
+on_the_network() { [ "$(env_of T3CODE_LAN)" = true ] && ! env_of T3CODE_HOST >/dev/null; }
+run lan on
+check "lan needs an install" failed
+run install
+check "a new install is for this Mac only" this_mac_only
+check "and says how to reach it from a phone" says "For a phone: meshrouter.sh lan on"
+run lan
+check "lan needs on or off" failed
+run lan on
+check "lan on works" ok
+check "lan on lets the network in" on_the_network
+check "with the server running" loaded $server
+run status
+check "status says lan is on" says "lan:        on"
+echo "v7 (2026-01-07)" >"$fake/head"
+run install
+check "an update works with lan on" installed "v7 (2026-01-07)"
+check "and keeps it on" on_the_network
+run lan off
+check "lan off works" ok
+check "lan off is for this Mac only again" this_mac_only
+run lan on
+run uninstall
+run install
+check "uninstall forgets lan" this_mac_only
+
+# The tunnel token is for a website only: asked with --website, and an existing one keeps working.
+# Runs the script in a terminal of its own, and presses Return when asked for the token.
+in_terminal() {
+  status=0
+  python3 - env -i HOME="$home" PATH="$bin:/usr/bin:/bin" TMPDIR="$tmp" FAKE_DIR="$fake" \
+    "$script" "$@" >"$tmp/out" 2>&1 <<'END' || status=$?
+import os, pty, select, sys
+
+pid, terminal = pty.fork()
+if pid == 0:
+    os.execv("/usr/bin/env", ["env", *sys.argv[2:]])
+seen, answered = b"", False
+while True:
+    if not select.select([terminal], [], [], 120)[0]:
+        os.kill(pid, 9)
+        break
+    try:
+        data = os.read(terminal, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    seen += data
+    if not answered and b"Paste it here" in seen:
+        os.write(terminal, b"\n")
+        answered = True
+sys.stdout.buffer.write(seen)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) & 255)
+END
+}
+silent() { ! says "$1"; }
+in_terminal install
+check "install without --website works" ok
+check "and asks for no tunnel token" silent "Tunnel token:"
+check "and checks no gate token" silent "gate token"
+run status
+check "status without a tunnel checks no gate token" silent "gate token"
+in_terminal install --website
+check "install --website works" ok
+check "and asks for the tunnel token" says "Tunnel token:"
+(umask 077 && echo "made-up" >"$app/tunnel-token")
+in_terminal install
+check "an existing token keeps working" loaded com.example.meshrouter.tunnel
+check "without asking again" silent "Tunnel token:"
+check "and the gate token is checked" says "gate token"
+run uninstall --remove-token
+
 if [ $failures != 0 ]; then echo "$failures failed."; exit 1; fi
 echo "All install checks passed."

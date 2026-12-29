@@ -447,6 +447,46 @@ it.each(["hasPendingApprovals", "hasPendingUserInput"] as const)(
   },
 );
 
+it("counts the chats that need the person for the Mac app's Dock badge", async () => {
+  await using app = setup();
+  const postMessage = vi.fn();
+  using _webkit = stubGlobal("webkit", { messageHandlers: { meshrouterBadge: { postMessage } } });
+  // Counted whatever the notification settings.
+  state.mode = "off";
+  app.start();
+  expect(postMessage).toHaveBeenLastCalledWith(0);
+
+  state.shells.set("one", shell({ hasPendingApprovals: true }, { id: "working" }));
+  state.shells.set("two", shell({ hasPendingUserInput: true }));
+  expect(postMessage).toHaveBeenLastCalledWith(2);
+
+  app.setEnvironmentIds(["one"]);
+  expect(postMessage).toHaveBeenLastCalledWith(1);
+
+  const failed = (lastVisitedAt: string | null) => ({
+    status: "live",
+    snapshot: Option.some({
+      threads: [
+        {
+          ...toV2ThreadShell({
+            ...thread,
+            latestTurn: { turnId: "turn", state: "error", completedAt: "2026-09-13T07:05:00.000Z" },
+          }),
+          lastVisitedAt: lastVisitedAt === null ? null : DateTime.makeUnsafe(lastVisitedAt),
+        },
+      ],
+    }),
+  });
+  state.shells.set("one", shell());
+  expect(postMessage).toHaveBeenLastCalledWith(0);
+  state.shells.set("one", failed(null));
+  expect(postMessage).toHaveBeenLastCalledWith(1);
+  // Opening a failed chat is all there is to do about it.
+  state.shells.set("one", failed("2026-09-13T07:06:00.000Z"));
+  expect(postMessage).toHaveBeenLastCalledWith(0);
+  expect(TestNotification.sent).toHaveLength(0);
+});
+
 it("closes a completion notification once the thread is read on another client", async () => {
   await using app = setup();
   app.start();

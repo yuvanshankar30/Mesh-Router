@@ -32,6 +32,8 @@ declare global {
         readonly meshrouterPickFolder?: {
           readonly postMessage: (initialPath: string | null) => Promise<string | null>;
         };
+        /** The Dock badge: how many chats need the person. */
+        readonly meshrouterBadge?: { readonly postMessage: (count: number) => void };
       };
     };
   }

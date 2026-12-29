@@ -81,6 +81,18 @@ export function setNotificationBadge(count: number) {
   void bridge?.setNotificationBadge({ count, image }).catch(() => undefined);
 }
 
+/**
+ * In the Mac app, sets the Dock badge to the number of chats that need the person. Undefined
+ * anywhere else.
+ */
+export function macDockBadge(): ((count: number) => void) | undefined {
+  const app =
+    typeof window === "undefined" ? undefined : window.webkit?.messageHandlers?.meshrouterBadge;
+  if (!app) return undefined;
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- WebKit's own handler, not a window
+  return (count) => app.postMessage(count);
+}
+
 let audioContext: AudioContext | undefined;
 const buffers = new Map<string, Promise<AudioBuffer>>();
 /** When each sound's current playback ends, on the audio context's clock. */
