@@ -12,6 +12,7 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  isGateTarget,
   isLearned,
   isPairedOverConnect,
   isRelayLearnedRoute,
@@ -43,7 +44,6 @@ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActi
 import { SessionPermissions } from "./access/SessionPermissions";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsSection } from "./components/SettingsSection";
-import { isGateApp } from "../../gate/isGateApp";
 
 const ICON_SIZE = Platform.OS === "android" ? 24 : 22;
 const REMOVE_SIZE = 20;
@@ -221,7 +221,7 @@ export function EnvironmentRoutesSection({
           />
         );
       })}
-      {isGateApp ? null : (
+      {isGateTarget(entry.target) ? null : (
         <SettingsActionRow icon="plus" label={gt`Add route`} onPress={onAddRoute} />
       )}
     </SettingsSection>

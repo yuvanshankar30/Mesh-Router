@@ -7,7 +7,7 @@ import { getMessages, msg } from "gt-react-native";
 import * as Dialog from "../components/ui/Dialog";
 import { environmentCatalog } from "../connection/catalog";
 import { appAtomRegistry } from "../state/atom-registry";
-import { setOwnerChangedHook } from "./session";
+import { setOwnComputersList, setOwnerChangedHook, signOutOfGate } from "./session";
 
 /** The computers the person added themselves, by address: everything the website did not list. */
 const directIds = (): ReadonlyArray<EnvironmentId> =>
@@ -41,13 +41,16 @@ function catalogReady(): Promise<void> {
   });
 }
 
-let removing: Promise<number> | null = null;
+let removing: Promise<unknown> = Promise.resolve();
 
-/** Removes them, with their chats and unsent messages. Resolves with how many there were. */
-export function removeDirectComputers(): Promise<number> {
-  removing ??= (async () => {
+/**
+ * Removes them, or only those in `only`, with their chats and unsent messages. Resolves with how
+ * many there were.
+ */
+export function removeDirectComputers(only?: ReadonlyArray<string>): Promise<number> {
+  const next = removing.then(async () => {
     await catalogReady();
-    const ids = directIds();
+    const ids = directIds().filter((id) => only?.includes(id) ?? true);
     for (const environmentId of ids) {
       const result = await runAtomCommand(
         appAtomRegistry,
@@ -58,15 +61,28 @@ export function removeDirectComputers(): Promise<number> {
       if (result._tag === "Failure") throw new Error("Could not remove a computer.");
     }
     return ids.length;
-  })().finally(() => {
-    removing = null;
   });
-  return removing;
+  removing = next.catch(() => {});
+  return next;
 }
 
+/**
+ * Signs out of the website and removes these too. They go before the app reopens signed out, so it
+ * opens on Welcome. Failing to remove one does not undo the sign-out.
+ */
+export const signOutRemovingDirect = (
+  everywhere: boolean,
+  onRemoveFailed: (error: unknown) => void,
+): Promise<void> => signOutOfGate(everywhere, () => removeDirectComputers().catch(onRemoveFailed));
+
+setOwnComputersList(async () => {
+  await catalogReady();
+  return directIds();
+});
+
 // One person's chats never show for the next one.
-setOwnerChangedHook(async () => {
-  if ((await removeDirectComputers()) === 0) return;
+setOwnerChangedHook(async (only) => {
+  if ((await removeDirectComputers(only)) === 0) return;
   const m = await getMessages();
   Dialog.alert(m(msg("Computers added by the last account were removed from this iPhone.")));
 });

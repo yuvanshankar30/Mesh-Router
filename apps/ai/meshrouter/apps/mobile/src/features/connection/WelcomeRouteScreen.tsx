@@ -293,7 +293,7 @@ export function WelcomeRouteScreen() {
                     </Text>
                   </>
                 ) : null}
-                {isSignedOut && hasDirectComputer && hasWebsiteComputers() ? (
+                {isSignedOut && hasWebsiteComputers() ? (
                   <WelcomeButton
                     label={gt`Use only my own computers`}
                     colors={colors}

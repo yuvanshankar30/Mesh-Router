@@ -34,6 +34,8 @@ export const gateSessionAtom = Atom.make<GateSession>({ state: "unknown" }).pipe
 export const gateSignOutsAtom = Atom.make(0).pipe(Atom.keepAlive);
 
 export function readKnownComputers(): string | null {
+  // Without a website address, computers an earlier build saved would be asked for at the example.
+  if (!HAS_GATE_ADDRESS) return null;
   try {
     return SecureStore.getItem(COMPUTERS_KEY);
   } catch {
@@ -77,8 +79,16 @@ export function noteComputersRemoved(generation: number) {
   }
 }
 
-/** Whose computers this phone keeps. `ended` once the gate has said that sign-in is over. */
-type Owner = { readonly origin: string; readonly email: string; readonly ended?: boolean };
+/**
+ * Whose computers this phone keeps. `ended` once the gate has said that sign-in is over; `own` are
+ * the computers the person had added themselves by then.
+ */
+type Owner = {
+  readonly origin: string;
+  readonly email: string;
+  readonly ended?: boolean;
+  readonly own?: ReadonlyArray<string>;
+};
 
 /** The last record of a sign-in here, whichever website it was. */
 function readOwnerRecord(): Owner | null {
@@ -98,11 +108,27 @@ function readOwner(): Owner | null {
 
 const writeOwner = (owner: Owner) => SecureStore.setItem(OWNER_KEY, JSON.stringify(owner));
 
+let listOwnComputers: (() => Promise<ReadonlyArray<string>>) | undefined;
+/** Registered from outside for the same reason as the hook below. */
+export const setOwnComputersList = (list: () => Promise<ReadonlyArray<string>>) => {
+  listOwnComputers = list;
+};
+
+/** Computers added after this are not the ended sign-in's, and stay for the next one. */
+async function noteOwnComputers(): Promise<void> {
+  const own = await listOwnComputers?.();
+  const owner = readOwner();
+  if (own && owner?.ended && !owner.own) writeOwner({ ...owner, own });
+}
+
 /** From here on only the gate's answer opens this phone's chats. */
 function endOwner(): void {
   try {
     const owner = readOwner();
-    if (owner && !owner.ended) writeOwner({ ...owner, ended: true });
+    if (!owner || owner.ended) return;
+    writeOwner({ ...owner, ended: true });
+    // Without the list, the next account finds all of them removed.
+    noteOwnComputers().catch(() => {});
   } catch {
     // The Keychain can refuse. The gate's next refusal tries again.
   }
@@ -152,12 +178,12 @@ export function refreshGateSession(): void {
   }
 }
 
-let onOwnerChanged: (() => Promise<void>) | undefined;
+let onOwnerChanged: ((only?: ReadonlyArray<string>) => Promise<void>) | undefined;
 /**
  * Runs before another person is signed in, to drop what the last one added. Registered from
  * outside, since what it drops lives in the connection registry, which imports this module.
  */
-export const setOwnerChangedHook = (hook: () => Promise<void>) => {
+export const setOwnerChangedHook = (hook: (only?: ReadonlyArray<string>) => Promise<void>) => {
   onOwnerChanged = hook;
 };
 
@@ -270,13 +296,14 @@ export async function checkGateSession(): Promise<void> {
     }
     await appAtomRegistry.get(removalAtom)?.done;
     if (check !== checkNumber) return;
-    const lastEmail = readOwnerRecord()?.email;
+    const last = readOwnerRecord();
+    const lastEmail = last?.email;
     if (
       (previous.state === "signed-in" && previous.email !== email) ||
       (lastEmail !== undefined && lastEmail !== email)
     ) {
       // A failure keeps this person out, and the last one on record for the next try.
-      await onOwnerChanged?.();
+      await onOwnerChanged?.(last?.ended ? last.own : undefined);
       if (check !== checkNumber) return;
     }
     const owner = readOwner();
@@ -329,14 +356,21 @@ export async function leaveWebsite(): Promise<void> {
   await forgetComputers();
 }
 
-/** `everywhere` ends this person's sessions on all devices. */
-export async function signOutOfGate(everywhere: boolean): Promise<void> {
+/**
+ * `everywhere` ends this person's sessions on all devices. `beforeForget` runs once the website
+ * has accepted, while the app still shows as signed in. It must not throw.
+ */
+export async function signOutOfGate(
+  everywhere: boolean,
+  beforeForget?: () => Promise<unknown>,
+): Promise<void> {
   const response = await gateRequest(everywhere ? "signout-all" : "signout", {});
   // 401: the session had already ended.
   if (!response.ok && response.status !== 401) {
     throw new Error(`Sign out failed with status ${response.status}.`);
   }
   checkNumber++;
+  await beforeForget?.();
   await forgetComputers();
 }
 

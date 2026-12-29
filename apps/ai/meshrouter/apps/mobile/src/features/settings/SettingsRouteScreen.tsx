@@ -38,7 +38,7 @@ import { openAccount } from "../layout/account-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import { gateSessionAtom, HAS_GATE_ADDRESS, signOutOfGate } from "../../gate/session";
-import { hasDirectComputerAtom, removeDirectComputers } from "../../gate/directComputers";
+import { hasDirectComputerAtom, signOutRemovingDirect } from "../../gate/directComputers";
 import { isGateApp } from "../../gate/isGateApp";
 
 export function SettingsRouteScreen() {
@@ -154,19 +154,16 @@ function LocalSettingsRouteScreen() {
   const navigation = useNavigation();
 
   function signOut(everywhere: boolean, removeOwnToo = false) {
-    signOutOfGate(everywhere).then(
-      () => {
-        if (!removeOwnToo) return;
-        removeDirectComputers().catch((error: unknown) => {
+    const signingOut = removeOwnToo
+      ? signOutRemovingDirect(everywhere, (error) => {
           console.warn("[gate] could not remove your own computers", error);
           Dialog.alert(gt`Couldn't remove a computer`);
-        });
-      },
-      (error: unknown) => {
-        console.warn("[gate] sign-out failed", error);
-        Dialog.alert(gt`Couldn't sign out`, gt`Check your connection and try again.`);
-      },
-    );
+        })
+      : signOutOfGate(everywhere);
+    signingOut.catch((error: unknown) => {
+      console.warn("[gate] sign-out failed", error);
+      Dialog.alert(gt`Couldn't sign out`, gt`Check your connection and try again.`);
+    });
   }
 
   function confirmSignOutKeepingOwn(everywhere: boolean) {
