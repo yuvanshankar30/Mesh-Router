@@ -26,7 +26,7 @@ import { accountUsesSmallestContextWindow, getApiProvider } from "@t3tools/share
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
-import { ProviderIcon } from "../../components/ProviderIcon";
+import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -82,10 +82,12 @@ export function ApiAccountSection(props: ApiAccountProps) {
       >
         <ListRowLayout
           leading={
-            <ProviderIcon
+            <ProviderInstanceIcon
               provider={instance.driver}
               apiProviderId={providerId}
-              displayName={instance.displayName}
+              displayName={instance.displayName ?? provider?.name ?? providerId}
+              {...(instance.accentColor ? { accentColor: instance.accentColor } : {})}
+              showBadge={instance.driver === "pi" || Boolean(instance.accentColor)}
               size={22}
             />
           }

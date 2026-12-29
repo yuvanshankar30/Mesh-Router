@@ -579,6 +579,8 @@ export function buildLocalDraftThread(
 
 export function resolveComposerProviderSelection(input: {
   entries: ReadonlyArray<ProviderInstanceEntry>;
+  /** A started chat moves to another account only when a person picks one. */
+  threadStarted?: boolean;
   manualAccountIds?: ReadonlySet<ProviderInstanceId> | undefined;
   candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
   lockedProvider: ProviderDriverKind | null;
@@ -618,12 +620,15 @@ export function resolveComposerProviderSelection(input: {
         ),
       )
       .find((entry) => entry !== undefined) ??
-    resolveAutomaticProviderInstanceEntry(
-      input.manualAccountIds
-        ? compatibleEntries.filter((entry) => !input.manualAccountIds?.has(entry.instanceId))
-        : compatibleEntries,
-      requestedDriverKind,
-    );
+    // Its account was removed or turned off: another one may bill somebody else.
+    (input.threadStarted && requestedInstanceId !== undefined
+      ? undefined
+      : resolveAutomaticProviderInstanceEntry(
+          input.manualAccountIds
+            ? compatibleEntries.filter((entry) => !input.manualAccountIds?.has(entry.instanceId))
+            : compatibleEntries,
+          requestedDriverKind,
+        ));
   const unavailableProviderInstanceId = selectedProviderEntry
     ? undefined
     : input.lockedProvider
@@ -631,6 +636,7 @@ export function resolveComposerProviderSelection(input: {
       : requestedInstanceId;
   return {
     selectedProviderEntry,
+    compatibleEntries,
     requestedInstanceId,
     requestedDriverKind,
     lockedContinuationGroupKey,
@@ -992,12 +998,18 @@ export function deriveLockedProvider(input: {
   thread: Thread | null | undefined;
   selectedProvider: string | null;
   threadProvider: string | null;
-  providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "driver">>;
+  providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "driver" | "apiProvider">>;
 }): ProviderDriverKind | null {
   if (!threadHasStarted(input.thread)) {
     return null;
   }
-  const sessionProvider = input.thread?.runtime?.providerName ?? null;
+  const runtime = input.thread?.runtime;
+  const account = input.providers.find(
+    (provider) => provider.instanceId === runtime?.providerInstanceId,
+  );
+  // An API account can change programs, and then the session still names the last one.
+  if (account?.apiProvider) return account.driver;
+  const sessionProvider = runtime?.providerName ?? null;
   if (sessionProvider && isProviderDriverKind(sessionProvider)) {
     return sessionProvider;
   }

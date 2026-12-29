@@ -15,9 +15,13 @@ function humanizeSlug(slug: string): string {
 }
 
 export function resolveProviderInstanceDisplayName(
-  snapshot: Pick<ServerProvider, "instanceId" | "driver" | "displayName">,
+  snapshot: Pick<ServerProvider, "instanceId" | "driver" | "displayName"> & {
+    readonly apiProvider?: { readonly id: string; readonly name?: string } | undefined;
+  },
 ): string {
   const trimmedSnapshotName = snapshot.displayName?.trim();
+  if (snapshot.apiProvider)
+    return trimmedSnapshotName || snapshot.apiProvider.name || snapshot.apiProvider.id;
   const kindLabel = PROVIDER_DISPLAY_NAMES[snapshot.driver] ?? humanizeSlug(snapshot.driver);
   if (trimmedSnapshotName && trimmedSnapshotName !== kindLabel) return trimmedSnapshotName;
   if (snapshot.instanceId !== defaultInstanceIdForDriver(snapshot.driver)) {

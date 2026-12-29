@@ -1305,9 +1305,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     supportsAttachmentUploads,
   ]);
 
+  const threadStarted = threadHasStarted(activeThread);
   const {
     providerInstanceEntries,
     selectedProviderEntry,
+    compatibleEntries,
     lockedContinuationGroupKey,
     unavailableProviderInstanceId,
     selectedInstanceId,
@@ -1324,11 +1326,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     threadModelSelection: activeThreadModelSelection,
     projectModelSelection: activeProjectDefaultModelSelection,
     promptInjectionState: getComposerPromptInjectionState(prompt),
-    threadStarted: threadHasStarted(activeThread),
+    threadStarted,
     candidateInstanceIds: [
       activeThreadModelSelection?.instanceId,
       activeThread?.runtime?.providerInstanceId,
-      activeProjectDefaultModelSelection?.instanceId,
+      threadStarted ? null : activeProjectDefaultModelSelection?.instanceId,
     ],
     lockedProvider,
     manualAccountIds: props.manualAccountIds,
@@ -1342,7 +1344,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     noProviderAvailable &&
     providerInstanceEntries.some(
       (entry) =>
-        props.manualAccountIds?.has(entry.instanceId) && isProviderInstancePickerReady(entry),
+        ((threadStarted && compatibleEntries.includes(entry)) ||
+          props.manualAccountIds?.has(entry.instanceId)) &&
+        isProviderInstancePickerReady(entry),
     );
   const showProviderUnavailable =
     noProviderAvailable && !providerCatalogPending && !waitingForProviderChoice;

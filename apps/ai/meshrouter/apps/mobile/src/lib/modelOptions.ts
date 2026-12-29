@@ -454,6 +454,7 @@ function computeModelOptions(
         instanceId,
         driver,
         displayName: snapshot?.displayName ?? instance?.displayName,
+        apiProvider: snapshot?.apiProvider ?? instance?.apiProvider,
       }),
       driverKind: driver,
       acpRegistryAgentId: registryAgentId(config, instanceId),

@@ -466,7 +466,10 @@ export const apiProgramInstaller = (
       )
     : undefined;
 
-export const apiHarnessLabel = (driver: ProviderDriverKind, resolve: M = mSource): string =>
+export const apiHarnessLabel = (
+  driver: ProviderDriverKind | ApiHarness,
+  resolve: M = mSource,
+): string =>
   resolve(
     driver === "codex"
       ? msg("through Codex")
