@@ -5,7 +5,9 @@ Status: open. Terms and prices read on 2026-12-26. This is not legal advice.
 **Recommendation: one person per install.** Each person uses their own computer, their own gate, their own AI
 accounts, and pays their own bills.
 
-## How it works today
+## How it worked when this was written
+
+Since then the gate can hold [more than one person](../guides/people-design.md), each with their own computers.
 
 - The gate admits a fixed list of addresses, `allowedEmails` in the [hosting settings](../../apps/ai/gate/README.md#hosting-settings).
 - There is no separation between them. Anyone signed in reaches the same computers with the same token

@@ -169,7 +169,7 @@ Run it in a terminal, because it asks before it changes anything. Then do [step 
 
 - Everything in that version comes back: the Worker, the web app, the `FIREBASE_*` values, the links to the
   computers, and **the secrets as they were then**.
-- The old list of allowed emails comes back too. Someone you removed since then can get in again. Check the old list
+- The old list of people and their computers comes back too. Someone you removed since then can get in again. Check the old list
   before you go back.
 - Sign-in sessions, and settings and rules kept in Firebase, stay as they are now. If the release changed one of
   those, change it back by hand.

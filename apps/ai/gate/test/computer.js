@@ -110,12 +110,16 @@ const reply = (body, type, extra = {}) =>
   new Response(body, { headers: { "content-type": type, ...extra } });
 
 let monitorDown = false;
+/** Everything this computer was asked since the last look. */
+const asked = [];
 
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     const headers = Object.fromEntries(request.headers);
     const path = url.pathname;
+    if (path === "/asked") return Response.json(asked.splice(0));
+    asked.push(`${request.method} ${path}${url.search}`);
     // Accepts the request and never answers, like a frozen server.
     if (headers.authorization === "Bearer frozen")
       await new Promise((resolve) => setTimeout(resolve, 60_000));
@@ -143,6 +147,7 @@ export default {
       server.binaryType = "arraybuffer";
       server.accept();
       server.addEventListener("message", (event) => {
+        asked.push(`message ${event.data}`);
         if (event.data === "headers")
           server.send(JSON.stringify({ path: path + url.search, headers }));
         else if (event.data === "close-me") server.close(4001, "bye");
@@ -167,6 +172,16 @@ export default {
       linked = url.search.slice(1);
       return new Response("");
     }
+    // A chat and a signed file link that only the computer with this token has made.
+    const mine = headers.authorization?.slice("Bearer ".length);
+    if (path === `/api/orchestration/threads/chat-${mine}/bounded`)
+      return Response.json({
+        projection: { thread: thread(`chat-${mine}`), runs: [], runtimeRequests: [], messages: [] },
+      });
+    if (path.startsWith("/api/assets/"))
+      return path === `/api/assets/signed-${mine}/note.txt`
+        ? reply(`note of ${mine}`, "text/plain")
+        : new Response("", { status: 403 });
     if (path === "/closes") return Response.json(closes);
     if (path === "/calls") return Response.json(calls.splice(0));
     if (path === "/api/orchestration/shell") {

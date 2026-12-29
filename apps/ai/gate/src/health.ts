@@ -6,9 +6,10 @@ import type { Computer } from "./settings.ts";
 export async function computerStatus<E extends Env>(
   config: GateConfig<E>,
   env: E,
-  { id, label }: Computer,
+  entry: Computer,
 ) {
-  const upstream = computer(config, env, id);
+  const upstream = computer(config, env, entry);
+  const { id, label } = entry;
   const off = { id, label, online: false };
   if (!upstream) return off;
   try {

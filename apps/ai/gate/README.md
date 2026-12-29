@@ -1,7 +1,7 @@
 # The gate
 
-A Cloudflare Worker, `meshrouter-gate`, that signs the owner in and then serves the MeshRouter web app
-and proxies to the MeshRouter servers on the owner's computers. You only need it for your own website.
+A Cloudflare Worker, `meshrouter-gate`, that signs people in and then serves the MeshRouter web app
+and proxies to the MeshRouter servers on each person's own computers. You only need it for your own website.
 
 **To set one up, follow [Set up your own website](../../../docs/guides/web-app.md).** This page explains how
 the gate works and how to run it locally. `meshrouter.example.com` stands for your own site.
@@ -15,7 +15,11 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   everywhere**) gets `401 {"error":"signed_out","removed":true}`; an expired cookie does not.
 - Sign-in: Firebase Google sign-in (the project in the hosting settings). `POST /gate/signin`
   verifies the ID token (RS256, Google's keys, issuer, audience, verified email, `google.com`,
-  signed in within 5 minutes) and the allowed emails in the hosting settings. Every refusal is the same `403`.
+  signed in within 5 minutes) and that the email belongs to someone in the hosting settings. Every refusal is the
+  same `403`.
+- One function, `computersOf` in `src/settings.ts`, says which computers a signed-in email owns. It is the only code
+  that reads the full list for a request, so another person's computer answers exactly like one that does not exist.
+  The Worker asks it first, and the `Gate` object again for live connections, on every message from the browser.
 - Sessions: `__Host-mr_session`. Only its SHA-256 is stored, in the one Durable Object (`Gate`). A
   browser session lasts **24 h at most and 8 h idle**. A connected device session (and its Apple
   Watch) lasts **30 days at most and 14 days idle**. Only `POST /gate/active` counts as use: the page
@@ -25,7 +29,14 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   end) and `endsAt` (the earlier of that and the idle end). Asking is not use. The web app names
   stored data by `createdAt`, so changing a limit does not wipe a signed-in person's drafts.
 - Website routes: `GET /gate/session`, `GET /gate/computers`,
-  `POST /gate/signin|active|signout|signout-all`.
+  `POST /gate/signin|active|signout|signout-all`. `signout-all` ends the caller's own sessions, not other people's.
+- The saved chat list (`src/saved.ts`), which the apps show for a computer that is offline:
+  - `GET /gate/saved` gives `{rows}`: the caller's rows for their own computers, the newest first, at most 1000.
+  - `POST /gate/saved` `{upsert: [row], remove: [{computer, sessionId}]}` saves and removes, at most 50 together and
+    128 KB, and answers `204`. A row has exactly `sessionId`, `computer`, `title`, `status`, `provider`,
+    `accountLabel`, `createdAt`, `updatedAt` and `summary`; anything else is `400`. One row for a computer that is
+    not the caller's makes it `404 {"error":"unknown_computer"}`, and nothing is written.
+  - Each person keeps at most 5000 rows, and the oldest go first.
 - Connecting an iPhone or Mac app with a code (only a website session may call `/gate/devices…`;
   devices and watches get `403 {"error":"website_only"}`):
   - The website opens `/signin/connect`, a separate gate page with the sign-in page's rules so the
@@ -39,7 +50,7 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   - `POST /gate/devices/approve` `{number}` marks that request approved.
   - `POST /gate/app/connect/finish` `{code, verifier}` (refuses `sec-fetch-site`) returns `202`
     while waiting, `204` with the session cookie once approved, or `403 refused`.
-  - `GET /gate/devices` lists sessions (`id`, `name`, `email`, `createdAt`, `seenAt`, `current`,
+  - `GET /gate/devices` lists the caller's own sessions (`id`, `name`, `email`, `createdAt`, `seenAt`, `current`,
     `watch`). `POST /gate/devices/remove` `{id}` ends that session, closes its sockets and ends its
     watch.
   - Run `apps/ai/ops/check-gate.sh <site-url>` before installing new app builds: it sends `{}` to
@@ -63,14 +74,14 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
 - `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser and the Mac app,
   and for the iPhone app and Watch when no owner Groq key is saved. The iPhone app, its keyboard and
   the Watch use the owner's own key straight to Groq when they have one, and do not call this route.
-  It takes one recording (at most 16 MB, 30 a minute) and sends it to Groq
+  It takes one recording (at most 16 MB, 30 a minute for each person) and sends it to Groq
   (`whisper-large-v3-turbo`) with the voice secret (`GROQ_API_KEY` by default). The gate keeps neither the recording nor the text.
   `GET /gate/voice` says `{ available }`; the browser, Mac and phone apps ask it before the microphone
   opens when they would use this route, so a missing key is known before speaking.
-- `/env/<id>/...` (a computer in the settings, such as `pc` or `mac`) goes to that computer with the prefix removed, the browser's
+- `/env/<id>/...` (one of the caller's own computers, such as `pc` or `mac`) goes to that computer with the prefix removed, the browser's
   cookies, `Origin` and credentials dropped and the computer's own bearer token added.
 - WebSockets are relayed by the Durable Object, so sign-out and expiry close them (code 4401).
-  At most 32 at once.
+  At most 32 at once for each person.
 - Writes and upgrades need the configured origin exactly.
 - Every reply from a computer (except PDF) gets `Content-Security-Policy: sandbox` without
   `allow-same-origin`, on top of the computer's own.
@@ -129,13 +140,58 @@ showing it, checks it with Groq, and saves it as this Worker secret and in this 
 ## Hosting settings
 
 Copy `apps/ai/settings.example.json` to the ignored `apps/ai/settings.json`. Fill in the
-HTTPS origin, Worker name, allowed emails, public Firebase project/web app configuration, each
-computer's ID, display label and VPC service ID, and the Apple app bundle ID if building apps.
+HTTPS origin, Worker name, [people](#people), public Firebase project/web app configuration, each
+computer's ID, display label, owner and VPC service ID, and the Apple app bundle ID if building apps.
 Use your existing computer IDs, Worker name and origin when migrating an existing site. The default
 secret name stays `T3_TOKEN_<ID>` (uppercase, dashes become underscores); override it with
 `tokenSecret` if necessary. The optional `voiceSecret` defaults to `GROQ_API_KEY`.
 Existing Worker secrets and sessions can stay in place. An email removed from the list loses access.
 The gate shows a setup page with HTTP 503 when the `GATE_SETTINGS` binding is missing or invalid.
+
+### People
+
+```json
+"people": [
+  { "id": "owner", "emails": ["you@example.com"] },
+  { "id": "person-b", "emails": ["b@example.com"] }
+],
+"computers": [
+  { "id": "mac", "label": "MacBook", "owner": "owner", "vpcServiceId": "YOUR_VPC_SERVICE_ID" }
+]
+```
+
+Every computer has one owner, and only that person can see or use it. To anyone else it is the same as a computer that
+does not exist. One person may have more than one email. The check refuses a computer whose owner is missing or not in
+`people`, and an email that is there twice.
+
+An older file with only `allowedEmails` still works and means what it always did: one person, with all those emails, who
+owns every computer. Its computers name no `owner`. A file with both `people` and `allowedEmails` is refused. When you
+change an older file, give yourself the id `owner`, and your saved chat list stays.
+
+The reasons, and the tests, are in the [design](../../../docs/guides/people-design.md).
+
+**Before you add anyone:** test 10 of that design must have passed on your test copy. Tell the person that the gate
+holds a token for their computer, so you could use that computer as them. Someone who does not want that should
+[run their own copy](../../../docs/guides/meshrouter-setup.md).
+
+To add someone:
+
+1. Add them to `people`, and their computer to `computers` with their id as `owner`. Use a computer id that was never
+   someone else's. Make its tunnel and private link as in [step 4 of the website guide](../../../docs/guides/web-app.md#4-connect-each-computer).
+   Send them the tunnel token privately.
+2. They install the server on their computer and send you its gate token privately.
+3. Save that token as the Worker secret that `pnpm settings` names, then run `pnpm release`. They sign in with Google.
+
+To remove someone:
+
+1. Take them and their computers out of the settings and run `pnpm release`. When the gate starts with the new settings
+   it ends their sign-ins, unused codes and live connections, and deletes their saved chat list. A download that is
+   already running can still finish.
+2. Delete their computers' Worker secrets (`pnpm exec wrangler secret delete T3_TOKEN_...`), private links and tunnels,
+   and their account in Firebase Authentication.
+3. They end the gate's session on their own computer. Their chats and files stay there.
+
+Do not go back to an older version with a plain Cloudflare rollback after that: it brings the old list of people back too.
 
 ### Upgrade an existing Worker
 
@@ -163,8 +219,7 @@ From `apps/ai/gate`, run `pnpm release`. This generates the configuration, build
 app and sign-in assets, typechecks, tests, then deploys. The new code works at once, in the
 `Gate` Durable Object too (`--durable-objects-code-update-mode immediate`). Provision the computer and optional
 voice secrets on that Worker. A new computer without a token is offline.
-The Firestore rules for the saved chat list live outside this repo. Update them to permit the
-configured computer IDs and only the intended verified emails.
+The saved chat list is in the gate's own storage and needs no setup.
 
 For the full step-by-step setup, see [`docs/guides/web-app.md`](../../../docs/guides/web-app.md).
 Check the deployed site with `apps/ai/ops/check-gate.sh <your site>`.
@@ -172,7 +227,7 @@ Check the deployed site with `apps/ai/ops/check-gate.sh <your site>`.
 ## Separate test site and rollback
 
 Copy `apps/ai/settings.test.example.json` to the ignored `apps/ai/settings.test.json`.
-Use a separate HTTPS domain, Worker, Firebase project and web app, list of allowed emails,
+Use a separate HTTPS domain, Worker, Firebase project and web app, list of people,
 Apple bundle ID, secret names and VPC service for a test computer. The test computer must use
 its own data, token and tunnel, with no peer links or credentials granting access to live computers.
 Release and rollback look up the actual Cloudflare tunnel IDs for both sets of VPC services and
@@ -197,14 +252,14 @@ secret names, VPC service IDs and Apple bundle IDs. They require a complete live
 
 For an emergency live rollback, including the first release with checked settings, run
 `pnpm exec wrangler rollback <id> -c wrangler.jsonc --durable-objects-code-update-mode immediate` after confirming the Worker name and version ID.
-Cloudflare can restore an older allowlist, including emails you have since removed. Check the
-old allowlist before restoring. Use a forward fix if you cannot safely restore the version.
+Cloudflare can restore an older list of people, including anyone you have since removed. Check the
+old list before restoring. Use a forward fix if you cannot safely restore the version.
 
 ## End all sessions
 
-In the account menu, open **Devices** and choose **Sign out everywhere**. It ends every session, clears
-pending connect codes and closes their sockets. It does not end the Google sign-in stored in another
-device's browser, which can still read the saved session list in Firestore. For a lost or stolen device, or
+In the account menu, open **Devices** and choose **Sign out everywhere**. It ends every session of yours, clears
+your pending codes and closes your sockets. Other people stay signed in. It does not end the Google sign-in stored in
+another device's browser. To cut everyone off, delete the computers' token secrets. For a lost or stolen device, or
 if nobody can sign in, see [step 8 of the website guide](../../../docs/guides/web-app.md#8-lost-or-stolen-device).
 
 ## Local run
@@ -226,10 +281,9 @@ pnpm emulators                   # Google sign-in stand-in; leave it running
 ```
 
 4. In a second terminal, in `apps/ai/gate`: `pnpm dev`, then open `http://127.0.0.1:8790`. In the
-   sign-in window choose **Add new account** and use an email from the local `GATE_SETTINGS.allowedEmails` in `wrangler.dev.jsonc`.
+   sign-in window choose **Add new account** and use an email from `GATE_SETTINGS.allowedEmails` in `wrangler.dev.jsonc`.
 
-Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`. Nothing runs at
-`DEV_FIRESTORE_EMULATOR_URL`, so the list of saved sign-ins does not work locally.
+Use `127.0.0.1`, not `localhost`. The local cookie is `mr_session`, without `Secure`.
 
 ## Offline alerts
 

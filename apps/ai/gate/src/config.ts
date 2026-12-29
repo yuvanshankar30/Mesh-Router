@@ -16,7 +16,13 @@ export const LIMITS = {
   connectCodeMs: 5 * 60 * 1000,
   authAgeSeconds: 5 * 60,
   clockSkewSeconds: 60,
+  /** Live connections at once, for each person. */
   sockets: 32,
+  /** The saved chat list: the entries and bytes of one save, and the rows of one answer and person. */
+  savedEntries: 50,
+  savedBytes: 128 * 1024,
+  savedListed: 1000,
+  savedPerPerson: 5000,
   /**
    * How long a computer may take to start answering before it counts as offline: the computer
    * list, the watch's chat list, a WebSocket, and a read. Writes have no limit, because one that
@@ -32,7 +38,7 @@ export const LIMITS = {
   previewConnectMs: 90_000,
   readMs: 30_000,
   windowMs: 60 * 1000,
-  /** Voice typing: recordings a minute, for everyone together, and the largest one in bytes. */
+  /** Voice typing: recordings a minute for each person, and the largest one in bytes. */
   voicePerMinute: 30,
   voiceBytes: 16 * 1024 * 1024,
   signInPerIp: 10,

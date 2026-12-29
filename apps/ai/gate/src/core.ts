@@ -3,7 +3,8 @@ import { type Fresh, gateClass, sha256 } from "./gate.ts";
 import { computerStatus } from "./health.ts";
 import { appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
 import { proxy, target } from "./proxy.ts";
-import { voiceName, type Settings } from "./settings.ts";
+import { savedChange } from "./saved.ts";
+import { type Computer, computersOf, type Settings, voiceName } from "./settings.ts";
 import { transcribe } from "./voice.ts";
 import type { WatchInput } from "./watch.ts";
 
@@ -43,13 +44,9 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     return null;
   }
 
-  /** The named strings of a small JSON body, or null if any is missing. Other fields stay unchecked. */
-  async function readBody<K extends string>(
-    request: Request,
-    ...names: K[]
-  ): Promise<Record<K, string> | null> {
+  /** A JSON body of at most `max` bytes, or null for anything else. */
+  async function readJson(request: Request, max: number): Promise<unknown> {
     if (!request.body) return null;
-    const max = new URL(request.url).pathname === WATCH_SEND ? MAX_PROMPT : MAX_BODY;
     const reader = request.body.getReader();
     const decoder = new TextDecoder();
     let text = "";
@@ -65,13 +62,22 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       text += decoder.decode(value, { stream: true });
     }
     try {
-      const body = JSON.parse(text) as Record<string, unknown> | null;
-      return names.every((name) => typeof body?.[name] === "string")
-        ? (body as Record<K, string>)
-        : null;
+      return JSON.parse(text) as unknown;
     } catch {
       return null;
     }
+  }
+
+  /** The named strings of a small JSON body, or null if any is missing. Other fields stay unchecked. */
+  async function readBody<K extends string>(
+    request: Request,
+    ...names: K[]
+  ): Promise<Record<K, string> | null> {
+    const max = new URL(request.url).pathname === WATCH_SEND ? MAX_PROMPT : MAX_BODY;
+    const body = (await readJson(request, max)) as Record<string, unknown> | null;
+    return names.every((name) => typeof body?.[name] === "string")
+      ? (body as Record<K, string>)
+      : null;
   }
 
   const asset = (env: E, request: Request, path: string) => {
@@ -156,11 +162,23 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
   }
 
   /** `problem: "token"` means the computer answers but refuses the gate's own token. */
-  async function computers(env: E, settings: Settings): Promise<Response> {
-    const list = await Promise.all(
-      settings.computers.map((entry) => computerStatus(config, env, entry)),
-    );
+  async function computers(env: E, own: readonly Computer[]): Promise<Response> {
+    const list = await Promise.all(own.map((entry) => computerStatus(config, env, entry)));
     return json(200, { computers: list });
+  }
+
+  /** The caller's saved chat list. The object checks whose rows and computers they are. */
+  async function savedCall(stub: Stub, request: Request, hash: string): Promise<Response> {
+    if (request.method === "GET") {
+      const rows = await stub.savedRows(hash);
+      return rows ? json(200, { rows }) : signedOut();
+    }
+    if (request.method !== "POST") return notFound();
+    const change = savedChange(await readJson(request, LIMITS.savedBytes), LIMITS.savedEntries);
+    if (!change) return json(400, { error: "bad_request" });
+    const done = await stub.saveRows(hash, change);
+    if (done === "signed_out") return signedOut();
+    return done === "saved" ? empty(204) : json(404, { error: "unknown_computer" });
   }
 
   /** http://meshrouter.example.com/x typed into a browser goes to https. Anything else stays refused. */
@@ -199,7 +217,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       case "POST /gate/devices/remove": {
         const body = await readBody(request, "id");
         if (!body) return json(400, { error: "bad_request" });
-        await stub.remove(body.id);
+        await stub.remove(hash, body.id);
         return empty(204);
       }
       default:
@@ -302,6 +320,9 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
         : signedOut(session.removed);
     }
 
+    // From here on a request has only these, never the whole list.
+    const own = computersOf(settings, session.email);
+
     if (isGate) {
       if (path === "/gate/session" && method === "GET") {
         return json(200, {
@@ -316,7 +337,8 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       if (path === "/gate/voice" && method === "GET")
         return json(200, { available: Boolean(env[voiceName(settings)]) });
       if (active) return empty(204);
-      if (path === "/gate/computers" && method === "GET") return computers(env, settings);
+      if (path === "/gate/computers" && method === "GET") return computers(env, own);
+      if (path === "/gate/saved" && hash) return savedCall(stub, request, hash);
       if ((path === "/gate/devices" || path.startsWith("/gate/devices/")) && hash) {
         if (session.kind !== "website") return json(403, { error: "website_only" });
         return deviceCall(stub, request, `${method} ${path}`, hash, settings);
@@ -329,10 +351,10 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
         if (!body || !TOKEN.test(body.challenge)) return refused();
         return json(200, { code: await stub.createAppCode(session.email, body.challenge, hash) });
       }
-      if (path === "/gate/transcribe" && method === "POST") {
+      if (path === "/gate/transcribe" && method === "POST" && hash) {
         const voiceKey = env[voiceName(settings)];
         if (!voiceKey) return json(503, { error: "voice_unavailable" });
-        if (!(await stub.voiceAllowed())) return json(429, { error: "slow_down" });
+        if (!(await stub.voiceAllowed(hash))) return json(429, { error: "slow_down" });
         return transcribe(request, voiceKey);
       }
       if (path.startsWith("/gate/watch/") && hash) {
@@ -344,15 +366,15 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
         const reply = await stub.watch(hash, action, input);
         return json(reply.status, reply.body);
       }
-      if (path === "/gate/signout-all" && method === "POST") {
-        await stub.endAll();
+      if (path === "/gate/signout-all" && method === "POST" && hash) {
+        await stub.endAll(hash);
         return empty(204, { "set-cookie": cookie("", 0) });
       }
       return notFound();
     }
 
     if (isEnv) {
-      const to = target(path, url.search, settings.computers);
+      const to = target(path, url.search, own);
       if (!to.ok) return json(to.status, { error: to.error });
       if (!upgrade) return proxy(config, env, request, to);
       if (method !== "GET" || !hash) return json(400, { error: "bad_request" });
@@ -360,7 +382,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       const headers = new Headers(request.headers);
       headers.delete("cookie");
       headers.set("x-gate-session", hash);
-      return stub.fetch(`https://gate.internal/${to.id}${to.path}`, { headers });
+      return stub.fetch(`https://gate.internal/${to.computer.id}${to.path}`, { headers });
     }
 
     if (!read || upgrade) return json(405, { error: "method_not_allowed" });

@@ -908,12 +908,32 @@ describe("signed-in files", () => {
 });
 
 describe("fail closed", () => {
+  const { allowedEmails, computers, ...rest } = SETTINGS;
+  const ME = { id: "me", emails: [OWNER] };
+  const PEOPLE = {
+    ...rest,
+    people: [ME],
+    computers: computers.map((one) => ({ ...one, owner: "me" })),
+  };
+
   it.each([
     ["no Durable Object", { durable: false }],
     ["no settings", { bindings: {} }],
     ["no allowed emails", { bindings: { GATE_SETTINGS: { ...SETTINGS, allowedEmails: [] } } }],
     ["no Firebase settings", { bindings: { GATE_SETTINGS: { ...SETTINGS, firebase: {} } } }],
     ["settings that are not JSON", { bindings: { GATE_SETTINGS: "{" } }],
+    // Test 8 of docs/guides/people-design.md.
+    ["no people", { bindings: { GATE_SETTINGS: { ...PEOPLE, people: [] } } }],
+    ["a computer without an owner", { bindings: { GATE_SETTINGS: { ...PEOPLE, computers } } }],
+    [
+      "an unknown owner",
+      { bindings: { GATE_SETTINGS: { ...PEOPLE, computers: [{ ...computers[0]!, owner: "x" }] } } },
+    ],
+    [
+      "an email of two people",
+      { bindings: { GATE_SETTINGS: { ...PEOPLE, people: [ME, { ...ME, id: "other" }] } } },
+    ],
+    ["people and allowed emails", { bindings: { GATE_SETTINGS: { ...PEOPLE, allowedEmails } } }],
   ])("%s", async (_name, options) => {
     const broken = await startGate({ assetsDir: assets.out, ...options });
     try {

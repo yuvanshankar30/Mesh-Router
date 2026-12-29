@@ -52,15 +52,16 @@ Voice typing has its own note in step 6, and section 7 needs a Mac.
    - `origin`: your full site address with `https://` and no slash at the end (for example
      `https://meshrouter.example.com`).
    - `workerName`: a name for the Cloudflare Worker.
-   - `allowedEmails`: your own email addresses (for example `you@example.com`).
-     > **Important:** Every email in this list has full power over all computers and devices. Any
-     > listed email can see and remove every connected device.
+   - `people`: you, with a short id and your own email addresses (for example `you@example.com`).
+     > **Important:** Every email here has full power over that person's computers and devices. To add
+     > someone else, read [People](../../apps/ai/gate/README.md#people) first.
    - `firebase`: the four values from step 2.
-   - `computers`: one entry for each computer, with the name you want to see. Leave `vpcServiceId` for
-     step 4, and remove a computer you don't have.
+   - `computers`: one entry for each computer, with the name you want to see and, as `owner`, the id of the
+     person it belongs to. Leave `vpcServiceId` for step 4, and remove a computer you don't have.
    - `appBundleId`: your own reverse-DNS app id, for the iPhone and Mac apps.
 
-The commands below stop and say what is wrong while a value is missing. You get each `vpcServiceId` in step 4.
+An older file with `allowedEmails` in place of `people` still works: it means one person who owns every
+computer. The commands below stop and say what is wrong while a value is missing. You get each `vpcServiceId` in step 4.
 
 ## 4. Connect each computer
 
@@ -159,7 +160,7 @@ Each block starts from the root of the repo.
 
    The token works for 90 days. Then run `renew` again: see [the two tokens](../../apps/ai/ops/README.md#the-two-tokens).
 4. Open your site in a browser (for example `https://meshrouter.example.com`). Choose **Sign in with
-   Google** and use an email from `allowedEmails`. You should see MeshRouter, with your computers online.
+   Google** and use an email from `people`. You should see MeshRouter, with your computers online.
 5. Check that the site is ready for the Mac and iPhone apps:
 
    ```bash
@@ -192,23 +193,13 @@ and paste the key when asked.
 
 Without `GROQ_API_KEY`, voice typing shows as unavailable.
 
-### Saved chat list (Firestore)
+### Saved chat list
 
-In a browser, MeshRouter can save a short list of your chats in Firestore so you still see them when
-a computer is offline. Apps connected with a code do not have a Google user in the page, so this list
-runs only in a browser.
+The gate keeps a short list of your chats, so you still see them when a computer is offline. There is
+nothing to set up. Each person sees only their own.
 
-This repo does not include a Firestore rules file. In Firebase, create rules for the
-`ai_mesh_sessions` collection that allow read and write only when:
-
-- `request.auth != null`
-- `request.auth.token.email_verified == true`
-- `request.auth.token.email` is one of your own email addresses
-
-Each document in `ai_mesh_sessions` uses only these fields: `sessionId`, `title`, `status`,
-`computer`, `provider`, `accountLabel`, `createdAt`, `updatedAt` and `summary`.
-
-You should see the rules published in Firebase. Keep real email lists out of public commits.
+Older versions kept this list in Firestore. Once your site runs a version that keeps it in the gate, delete the
+`ai_mesh_sessions` collection in Firebase and let your Firestore rules refuse everything.
 
 ## 7. Build and connect your apps
 
@@ -263,7 +254,7 @@ or signing it out does not delete them. If you don't get it back, also do step 3
 Removing the device is not enough: a connected device can use a terminal on your computers.
 
 1. Open **Devices** on your website and choose **Sign out everywhere**.
-   Every browser, phone, Mac app and Watch is signed out right away.
+   Every browser, phone, Mac app and Watch of yours is signed out right away. Other people on your site stay signed in.
 2. Make a new Groq API key and replace `GROQ_API_KEY`: run `python3 apps/ai/ops/set-voice-key.py`.
 3. If it was an iPhone, delete the key you typed in its **Dictation** tab at
    <https://console.groq.com/keys>. Then type a new one in the **Dictation** tab on your own iPhone.
@@ -274,8 +265,8 @@ Removing the device is not enough: a connected device can use a terminal on your
      your site while `renew` waits: the old token ends once the site uses the new one.
    - Run `status` in place of `renew` to see that the old one is gone.
 5. Look over both computers for unexpected files, running programs, or changed settings.
-6. If a **browser** was stolen, also revoke that Google account's refresh tokens in Firebase
-   Authentication, so it cannot keep reading the saved chat list in Firestore.
+6. If a **browser** was stolen and you still have the old saved chat list in Firestore, also revoke that Google
+   account's refresh tokens in Firebase Authentication, so it cannot keep reading that list.
 
 If you cannot sign in to the website at all, remove both tokens from Cloudflare first:
 `pnpm exec wrangler secret delete T3_TOKEN_PC` and `pnpm exec wrangler secret delete T3_TOKEN_MAC`,

@@ -211,10 +211,11 @@ async function home<E extends Env>(
   computers: readonly Computer[],
 ): Promise<WatchReply> {
   // One that was never set up is left out, not called off. With none, the watch says none is on.
-  const setUp = computers.filter(({ id }) => computer(config, env, id));
+  const setUp = computers.filter((entry) => computer(config, env, entry));
   const list = await Promise.all(
-    (setUp.length ? setUp : computers).map(async ({ id, label }) => {
-      const upstream = computer(config, env, id);
+    (setUp.length ? setUp : computers).map(async (entry) => {
+      const { id, label } = entry;
+      const upstream = computer(config, env, entry);
       const off = { id, label, online: false, projects: [], threads: [] };
       if (!upstream) return off;
       try {
@@ -270,8 +271,9 @@ async function runningAgents<E extends Env>(
   const lists = new Map<string, Thread[]>();
   let unreached = 0;
   await Promise.all(
-    computers.map(async ({ id }) => {
-      const upstream = computer(config, env, id);
+    computers.map(async (entry) => {
+      const { id } = entry;
+      const upstream = computer(config, env, entry);
       if (!upstream) return;
       const own = id === root.computer;
       if (skipSilent && !own && Date.now() < (silentUntil.get(id) ?? 0)) {
@@ -550,7 +552,11 @@ async function stopAgents<E extends Env>(
   const threadStop = new Map<string, boolean>();
   let failed = targets.length > STOPS;
   for (const { computer: at, thread } of targets.slice(0, STOPS)) {
-    const upstream = computer(config, env, at)!;
+    const upstream = computer(
+      config,
+      env,
+      computers.find(({ id }) => id === at)!,
+    )!;
     try {
       let whole = threadStop.get(at);
       if (whole === undefined) {
@@ -574,6 +580,7 @@ async function stopAgents<E extends Env>(
   return { status: 200, body: job.unreached > 0 ? { unreached: String(job.unreached) } : {} };
 }
 
+/** `computers` are the caller's own, and the only ones a call can reach or name. */
 export async function watchCall<E extends Env>(
   config: GateConfig<E>,
   env: E,
@@ -583,9 +590,10 @@ export async function watchCall<E extends Env>(
 ): Promise<WatchReply> {
   try {
     if (action === "GET home") return await home(config, env, computers);
-    const id = computers.find((known) => known.id === input.computer)?.id;
-    if (!id) throw new Refused(404, "unknown_computer");
-    const upstream = computer(config, env, id);
+    const entry = computers.find((known) => known.id === input.computer);
+    if (!entry) throw new Refused(404, "unknown_computer");
+    const { id } = entry;
+    const upstream = computer(config, env, entry);
     if (!upstream) throw new Refused(503, "computer_offline");
     if (action === "GET thread")
       return await thread(config, env, computers, id, upstream, field(input, "thread", ID));
