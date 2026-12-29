@@ -419,14 +419,11 @@ describe("project folder previews", () => {
         ? `${input.selected.environmentId}:${input.selected.id}`
         : null,
     });
-  const ids = (layout: ReturnType<typeof layoutFor>) =>
-    layout.items.map((item) => item.thread.id);
+  const ids = (layout: ReturnType<typeof layoutFor>) => layout.items.map((item) => item.thread.id);
 
   it("keeps an approval or failed chat past the preview shown", () => {
     const layout = layoutFor({ count: 8, tail: { 6: approval, 7: failed } });
-    expect(ids(layout)).toEqual(
-      Array.from({ length: 8 }, (_, index) => `folder-thread-${index}`),
-    );
+    expect(ids(layout)).toEqual(Array.from({ length: 8 }, (_, index) => `folder-thread-${index}`));
     expect(layout.projectFolders).toEqual([
       {
         key: folderKey,
@@ -442,9 +439,7 @@ describe("project folder previews", () => {
 
   it("still hides a plain chat past the preview behind Show more", () => {
     const layout = layoutFor({ count: 8, tail: { 6: approval } });
-    expect(ids(layout)).toEqual(
-      Array.from({ length: 7 }, (_, index) => `folder-thread-${index}`),
-    );
+    expect(ids(layout)).toEqual(Array.from({ length: 7 }, (_, index) => `folder-thread-${index}`));
     expect(layout.projectFolders?.[0]).toMatchObject({
       rowCount: 7,
       hiddenCount: 1,

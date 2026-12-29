@@ -154,7 +154,7 @@ export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
                         />
                       </span>
                       {resetsIn === null && summary.out === 0 ? null : (
-                        <span className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                        <span className="flex justify-between gap-2 text-2xs text-muted-foreground">
                           {resetsIn === null ? null : <span>{resetsIn}</span>}
                           {summary.out > 0 ? (
                             <span>

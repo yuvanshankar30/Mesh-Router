@@ -738,7 +738,9 @@ export function restartContinuationBlockReason(
   // could repeat an edit it already made. A turn a person started later has no lead to retry it,
   // and a turn that never started or only lost background work cannot repeat an edit.
   if (thread.delegatedFrom != null && !settled && source.startedAt !== null) {
-    const sourceMessage = projection.messages.find((message) => message.id === source.userMessageId);
+    const sourceMessage = projection.messages.find(
+      (message) => message.id === source.userMessageId,
+    );
     if (
       sourceMessage === undefined ||
       (sourceMessage.linkedSender?.environmentId === thread.delegatedFrom.environmentId &&

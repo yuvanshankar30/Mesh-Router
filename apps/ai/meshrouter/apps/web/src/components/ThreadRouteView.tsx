@@ -327,9 +327,7 @@ function ThreadLoadFailedState({
           <T>Could not load this thread</T>
         </EmptyTitle>
         {environmentLabel === null ? null : (
-          <EmptyDescription>
-            {gt`${{ environment: environmentLabel }} is offline`}
-          </EmptyDescription>
+          <EmptyDescription>{gt`${{ environment: environmentLabel }} is offline`}</EmptyDescription>
         )}
         {message === null ? null : <EmptyDescription>{message}</EmptyDescription>}
         <ThreadUnavailableActions onRetry={onRetry} />
@@ -357,9 +355,7 @@ function UnreachableEnvironmentState({
             <T>This thread is on an environment this app is not connected to.</T>
           </EmptyDescription>
         ) : (
-          <EmptyDescription>
-            {gt`${{ environment: environmentLabel }} is offline`}
-          </EmptyDescription>
+          <EmptyDescription>{gt`${{ environment: environmentLabel }} is offline`}</EmptyDescription>
         )}
         <ThreadUnavailableActions onRetry={onRetry} />
       </EmptyHeader>

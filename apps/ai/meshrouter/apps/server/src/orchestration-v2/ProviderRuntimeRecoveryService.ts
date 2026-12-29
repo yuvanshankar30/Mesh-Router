@@ -649,7 +649,12 @@ export const make = Effect.gen(function* () {
       const resends: Array<EffectOutbox.PendingOrchestrationEffectV2> = [];
       for (const run of resendCandidates) {
         if (
-          restartContinuationBlocked({ ...projection, messages: queuedMessages }, run, now, false) ||
+          restartContinuationBlocked(
+            { ...projection, messages: queuedMessages },
+            run,
+            now,
+            false,
+          ) ||
           (yield* restartStopRequested(projections.getThreadRecords, projection.thread, run).pipe(
             Effect.mapError(
               (cause) =>

@@ -467,9 +467,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const listedThreads = needsYouFiltering ? needsYouThreads : props.threads;
   const listedProjectScopes = useMemo(
     () =>
-      needsYouFiltering
-        ? homeNeedsYouProjectScopes(projectScopes, needsYouThreads)
-        : projectScopes,
+      needsYouFiltering ? homeNeedsYouProjectScopes(projectScopes, needsYouThreads) : projectScopes,
     [needsYouFiltering, projectScopes, needsYouThreads],
   );
   const projectDisplayNameByKey = useMemo(

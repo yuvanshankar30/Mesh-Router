@@ -151,10 +151,7 @@ describe("home needs you", () => {
     const children = new Map<string, ReadonlyArray<EnvironmentThreadShell>>([
       [
         "parent-a",
-        [
-          makeThread("child-approval", { hasPendingApprovals: true }),
-          makeThread("child-ready"),
-        ],
+        [makeThread("child-approval", { hasPendingApprovals: true }), makeThread("child-ready")],
       ],
       ["parent-b", [makeThread("child-ready-2")]],
       ["parent-c", [makeThread("child-failed", { runtime: runtimeWithStatus("failed") })]],

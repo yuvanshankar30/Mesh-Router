@@ -2197,12 +2197,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       return layoutThreadListRowMenuActions(
         {
           ...shared,
-          direct: [
-            ...stopActions,
-            localized(SLIM_MENU_ACTIONS[0]!),
-            ...pinMenuItems,
-            ...quickTail,
-          ],
+          direct: [...stopActions, localized(SLIM_MENU_ACTIONS[0]!), ...pinMenuItems, ...quickTail],
           organize: [
             ...organizeBase,
             ...reorderMenuItems.filter(

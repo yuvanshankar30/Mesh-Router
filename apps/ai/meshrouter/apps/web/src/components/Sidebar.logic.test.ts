@@ -1160,9 +1160,9 @@ describe("selectThreadsNeedingYou", () => {
   });
 
   it("is empty when no thread needs the user", () => {
-    expect(
-      selectThreadsNeedingYou({ pinnedThreads: [ready], activeThreads: [running] }),
-    ).toEqual([]);
+    expect(selectThreadsNeedingYou({ pinnedThreads: [ready], activeThreads: [running] })).toEqual(
+      [],
+    );
   });
 });
 
@@ -1179,21 +1179,21 @@ describe("resolveNextThreadNeedingYou", () => {
   const threads = [first, second, third];
 
   it("picks the next thread after the open one and wraps around", () => {
-    expect(
-      resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:first" })?.id,
-    ).toBe(ThreadId.make("second"));
-    expect(
-      resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-b:second" })?.id,
-    ).toBe(ThreadId.make("third"));
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:first" })?.id).toBe(
+      ThreadId.make("second"),
+    );
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-b:second" })?.id).toBe(
+      ThreadId.make("third"),
+    );
     expect(
       resolveNextThreadNeedingYou({ threads, currentThreadKey: "environment-local:third" })?.id,
     ).toBe(ThreadId.make("first"));
   });
 
   it("starts at the first needing thread when the open thread is not among them", () => {
-    expect(
-      resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:other" })?.id,
-    ).toBe(ThreadId.make("first"));
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:other" })?.id).toBe(
+      ThreadId.make("first"),
+    );
     expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: null })?.id).toBe(
       ThreadId.make("first"),
     );

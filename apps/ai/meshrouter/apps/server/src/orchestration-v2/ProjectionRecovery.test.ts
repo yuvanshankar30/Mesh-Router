@@ -2417,9 +2417,13 @@ it.effect(
 
         // Shutdown preparation and startup recovery both keep the lead's cut turn blocked.
         yield* recovery.prepareForShutdown;
-        assert.isTrue(Option.isNone(yield* outbox.get(`effect:restart-continuation:${leadRun.id}`)));
+        assert.isTrue(
+          Option.isNone(yield* outbox.get(`effect:restart-continuation:${leadRun.id}`)),
+        );
         yield* recovery.recover;
-        assert.isTrue(Option.isNone(yield* outbox.get(`effect:restart-continuation:${leadRun.id}`)));
+        assert.isTrue(
+          Option.isNone(yield* outbox.get(`effect:restart-continuation:${leadRun.id}`)),
+        );
 
         // Direct RestartContinuation (via EffectWorker) and Orchestrator checks also stay blocked.
         yield* outbox.enqueue([

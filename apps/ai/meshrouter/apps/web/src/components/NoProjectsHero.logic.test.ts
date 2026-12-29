@@ -68,9 +68,6 @@ it("warns when providers loaded and none can start a thread, but not while they 
     ),
   ).toBe(false);
   expect(
-    noUsableAgent(
-      [{ ...signedOut, setup: { canInstall: false, canAuthenticate: false } }],
-      null,
-    ),
+    noUsableAgent([{ ...signedOut, setup: { canInstall: false, canAuthenticate: false } }], null),
   ).toBe(false);
 });

@@ -564,10 +564,7 @@ export function UsagePage() {
                       : gt`Select a computer to see usage.`}
                 </p>
                 {environments.length === 0 ? (
-                  <Button
-                    size="sm"
-                    render={<Link to="/settings/$" params={{ _splat: "" }} />}
-                  >
+                  <Button size="sm" render={<Link to="/settings/$" params={{ _splat: "" }} />}>
                     {gt`Connect a computer`}
                   </Button>
                 ) : null}

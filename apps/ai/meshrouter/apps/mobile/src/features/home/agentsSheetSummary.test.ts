@@ -43,11 +43,7 @@ describe("agents sheet summary", () => {
     expect(
       agentsSheetFailureCount(
         [node("one", "running"), node("two", "done")],
-        [
-          row("one", "failed", false),
-          row("two", "completed", false),
-          row("three", "failed", true),
-        ],
+        [row("one", "failed", false), row("two", "completed", false), row("three", "failed", true)],
       ),
     ).toBe(1);
     expect(agentsSheetFailureCount([node("one", "done")], [row("one", "completed", false)])).toBe(

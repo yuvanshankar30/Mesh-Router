@@ -1,5 +1,5 @@
 import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
-import { msg, type Msg } from "gt-react-native";
+import { msg } from "gt-react-native";
 
 export const THREAD_ROW_STATUS_WORDS = {
   approval: msg({ context: "thread status, waiting for approval" })`Approval`,
@@ -8,7 +8,7 @@ export const THREAD_ROW_STATUS_WORDS = {
   failed: msg({ context: "thread status" })`Failed`,
 } as const;
 
-export function threadRowStatusWord(status: ThreadListStatus): Msg | null {
+export function threadRowStatusWord(status: ThreadListStatus) {
   switch (status) {
     case "approval":
     case "input":

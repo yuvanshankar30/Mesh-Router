@@ -5,9 +5,7 @@ type MemberWindow = LimitPoolWindow["members"][number]["window"];
 /**
  * The soonest reset of a window and how many of its accounts are out of allowance.
  */
-export function windowUsageSummary(
-  window: Pick<LimitPoolWindow, "members" | "resets">,
-): {
+export function windowUsageSummary(window: Pick<LimitPoolWindow, "members" | "resets">): {
   readonly out: number;
   readonly total: number;
   readonly resetWindow: MemberWindow | null;

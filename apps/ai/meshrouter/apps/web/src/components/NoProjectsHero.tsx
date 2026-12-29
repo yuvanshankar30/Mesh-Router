@@ -49,8 +49,7 @@ export function NoProjectsHero() {
       ? NO_SETTINGS_ATOM
       : serverEnvironment.settingsValueAtom(primaryEnvironmentId),
   );
-  const showNoAgent =
-    !allFailed && primaryLabel !== null && noUsableAgent(providers, settings);
+  const showNoAgent = !allFailed && primaryLabel !== null && noUsableAgent(providers, settings);
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
 
