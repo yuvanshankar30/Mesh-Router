@@ -762,6 +762,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
 
       const headers = requestHeaders(request.headers, upstream.token);
       headers.set("upgrade", "websocket");
+      // Asked for by the gate itself, never copied from the browser. A list of 500 chats is 300 KB without it.
+      headers.set("sec-websocket-extensions", "permessage-deflate");
       let response: Response;
       try {
         const path = url.pathname.slice(id.length + 1) + url.search;

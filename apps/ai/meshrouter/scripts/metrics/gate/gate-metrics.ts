@@ -243,6 +243,10 @@ async function startGate(computerPort: number, token: string) {
     external: ["cloudflare:workers"],
     logLevel: "warning",
   });
+  // The made-up settings of the dev gate. Only whole-line comments in that file.
+  const dev = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(gate, "wrangler.dev.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""),
+  ) as { vars: { GATE_SETTINGS: unknown } };
   const port = await freePort();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -256,7 +260,11 @@ async function startGate(computerPort: number, token: string) {
           compatibilityDate: "2026-12-01",
           compatibilityFlags: ["no_websocket_standard_binary_type"],
           durableObjects: { GATE: { className: "Gate", useSQLite: true } },
-          bindings: { DEV_COMPUTER_PC: `http://127.0.0.1:${computerPort}`, T3_TOKEN_PC: token },
+          bindings: {
+            GATE_SETTINGS: dev.vars.GATE_SETTINGS,
+            DEV_COMPUTER_PC: `http://127.0.0.1:${computerPort}`,
+            T3_TOKEN_PC: token,
+          },
           assets: {
             directory: assets,
             binding: "ASSETS",
@@ -349,6 +357,8 @@ async function measure(browser: Browser, origin: string, cookie: string, working
   const far = await meters.computer.read();
   const context: BrowserContext = await browser.newContext({
     viewport: { width: 1512, height: 900 },
+    // Playwright's waits use eval in the page, which the gate's policy refuses.
+    bypassCSP: true,
   });
   try {
     await context.addCookies([
