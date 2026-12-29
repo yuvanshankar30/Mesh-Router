@@ -205,6 +205,9 @@ The list has each chat's title, a one-line summary, its status, computer, AI pro
 its messages. The gate keeps up to 5,000 chats per person and the apps show the newest 1,000. Connected computers fill
 it again by themselves. When someone else signs in, the apps first clear the chats and drafts they had saved.
 
+A browser, the Mac app and the Watch also clear them when your own sign-in ends, so send or copy unsent text first.
+The iPhone keeps yours if your sign-in only ran out and you connect it again with the same Google account.
+
 ## 7. Build and connect your apps
 
 You need a Mac with Xcode. The builds take your site address and app id from `apps/ai/settings.json` (not
