@@ -25606,6 +25606,9 @@
   "bdd4f321d5e8a584": "Die Aktualisierung der Einstellungen ist fehlgeschlagen.",
   "d6cd96276e3373fc": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt.",
   "429e90816617ff74": "Die Anmeldung bleibt auf dem Computer. Um sie zu entfernen, melde dich ab, bevor du das Konto entfernst.",
+  "65b2bd09ed92bcab": [["provider"], " entfernen?"],
+  "047c13a2f1e27fd7": "Seine gespeicherten Einstellungen werden zurückgesetzt und er wird ausgeschaltet. Du kannst ihn in den Einstellungen wieder einschalten. Chats bleiben erhalten, brauchen aber ein anderes Konto, um fortzufahren.",
+  "4f412d4561cea094": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt. Chats bleiben erhalten, brauchen aber ein anderes Konto, um fortzufahren.",
   "2d27e987622232bd": [
     "Den Anbieter ",
     [

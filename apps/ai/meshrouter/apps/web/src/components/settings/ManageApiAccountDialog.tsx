@@ -9,6 +9,7 @@ import {
   withFoundModels,
 } from "@t3tools/client-runtime/api-accounts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { withProviderAccentColor } from "@t3tools/client-runtime/provider-instance-settings";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
@@ -41,10 +42,11 @@ import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { AddressHint, ApiProviderMark, CheckButton, CheckStatus, Field } from "./ApiAccountForm";
 import { ApiModelPicker } from "./ApiModelPicker";
+import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { SecretInput } from "./SecretInput";
 import { useApiProviderCheck } from "./useApiProviderCheck";
 
-interface ManageProps {
+export interface ManageProps {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
@@ -114,6 +116,7 @@ function ManageForm({
   const savedModels = apiAccountModelsOf(instance);
 
   const [name, setName] = useState(savedName);
+  const [accentColor, setAccentColor] = useState(instance.accentColor ?? "");
   const [enabled, setEnabled] = useState(instance.enabled !== false);
   const [choice, setChoice] = useState(() => savedApiModelChoice(instance));
   const { models } = choice;
@@ -134,9 +137,13 @@ function ManageForm({
   const modelsChanged =
     models.length !== savedModels.length ||
     models.some((model, index) => model.id !== savedModels[index]?.id);
-  const nameChanged = name.trim() !== "" && name.trim() !== savedName;
+  // An empty name goes back to the provider's own.
+  const nextName = name.trim() || providerName;
+  const nameChanged = nextName !== savedName;
+  const colorChanged = accentColor !== (instance.accentColor ?? "");
   const enabledChanged = enabled !== (instance.enabled !== false);
-  const changed = nameChanged || enabledChanged || modelsChanged || addressChanged || keyChanged;
+  const changed =
+    nameChanged || colorChanged || enabledChanged || modelsChanged || addressChanged || keyChanged;
   // A new key or address is saved only after it was checked.
   const needsCheck = addressChanged || keyChanged;
   const unreachable =
@@ -177,8 +184,9 @@ function ManageForm({
     let next: ProviderInstanceConfig = {
       ...instance,
       enabled,
-      ...(nameChanged ? { displayName: name.trim() } : {}),
+      ...(nameChanged ? { displayName: nextName } : {}),
     };
+    if (colorChanged) next = withProviderAccentColor(next, accentColor);
     if (modelsChanged) next = withApiAccountModels(next, models);
     if (addressChanged) next = withApiAccountAddress(next, address, apiKey);
     else if (keyChanged) next = withApiAccountKey(next, apiKey);
@@ -189,7 +197,7 @@ function ManageForm({
     if (result._tag === "Failure") return fail(squashAtomCommandFailure(result));
     toastManager.add({
       type: "success",
-      title: gt`${{ provider: name.trim() || savedName }} saved`,
+      title: gt`${{ provider: nextName }} saved`,
     });
     if (keyChanged) onKeySaved?.(instanceId);
     onClose();
@@ -246,9 +254,16 @@ function ManageForm({
               id={`${id}-name`}
               size="sm"
               value={name}
+              placeholder={providerName}
               onChange={(event) => setName(event.target.value)}
             />
           </Field>
+
+          <ProviderAccentColorPicker
+            displayName={savedName}
+            value={accentColor}
+            onCommit={setAccentColor}
+          />
 
           {editableAddress ? (
             <Field label={gt`Address`} htmlFor={`${id}-address`}>

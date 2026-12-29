@@ -2,7 +2,7 @@ import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,7 +11,10 @@ import {
   canWriteProviderOverride,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
+  planProviderInstanceRemoval,
   providerInstanceRemovalPrompt,
+  withProviderAccentColor,
+  withProviderDisplayName,
 } from "./providerInstanceSettings.ts";
 
 describe("buildProviderInstanceOverridePatch", () => {
@@ -197,5 +200,54 @@ describe("providerInstanceRemovalPrompt", () => {
       "sign-in",
     );
     expect(asked("kiro", {})).not.toContain("sign-in");
+  });
+});
+
+describe("planProviderInstanceRemoval", () => {
+  const plan = (driver: string, id: string, isDefault: boolean) =>
+    planProviderInstanceRemoval({
+      settings: DEFAULT_SERVER_SETTINGS,
+      providers: [],
+      canWriteSettings: true,
+      row: {
+        instanceId: ProviderInstanceId.make(id),
+        driver: ProviderDriverKind.make(driver),
+        explicitInstance: { driver: ProviderDriverKind.make(driver), displayName: "Work" },
+        isDefault,
+      },
+    }).providerInstanceMutation;
+
+  it("turns off a built-in provider that a plain removal would bring straight back", () => {
+    expect(plan("codex", "codex", true)).toEqual({
+      operation: "upsert",
+      instanceId: "codex",
+      instance: { driver: "codex", enabled: false },
+    });
+  });
+
+  it("deletes added accounts and built-in providers that are off by default", () => {
+    expect(plan("codex", "codex_work", false)).toEqual({
+      operation: "remove",
+      instanceId: "codex_work",
+    });
+    expect(plan("opencode", "opencode", true)).toEqual({
+      operation: "remove",
+      instanceId: "opencode",
+    });
+  });
+});
+
+it("goes back to the provider's own name and no color, and leaves the other settings", () => {
+  const saved = {
+    driver: ProviderDriverKind.make("claudeAgent"),
+    displayName: "Work",
+    accentColor: "#2563eb",
+    config: { homePath: "~/.claude-work" },
+  };
+  const { driver, config } = saved;
+  expect(withProviderDisplayName(saved, " Office ")).toEqual({ ...saved, displayName: "Office" });
+  expect(withProviderAccentColor(withProviderDisplayName(saved, " "), "")).toEqual({
+    driver,
+    config,
   });
 });

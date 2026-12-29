@@ -1,12 +1,13 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import { T, useGT, useMessages } from "gt-react";
-import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
+import { FolderOpenIcon, MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 
 import { openCommandPalette } from "../commandPaletteBus";
 import { environmentCatalog } from "../connection/catalog";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
+import { openFolder } from "../lib/openFolder";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
 import { connectionFailures } from "./NoProjectsHero.logic";
@@ -54,7 +55,7 @@ export function NoProjectsHero() {
                     : gt`Add a project, or start without one.`}
                 </EmptyDescription>
               )}
-              <div className="mt-6 flex justify-center gap-2">
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {allFailed ? (
                   <Button
                     size="sm"
@@ -65,10 +66,20 @@ export function NoProjectsHero() {
                     <T>Retry now</T>
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
-                    <PlusIcon className="size-4" />
-                    <T>Add project</T>
-                  </Button>
+                  <>
+                    <Button size="sm" onClick={() => void openFolder()}>
+                      <FolderOpenIcon className="size-4" />
+                      <T>Open folder</T>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openCommandPalette({ open: "add-project" })}
+                    >
+                      <PlusIcon className="size-4" />
+                      <T>Add project</T>
+                    </Button>
+                  </>
                 )}
                 {scratchTargetEnvironmentId === null ? null : (
                   <Button

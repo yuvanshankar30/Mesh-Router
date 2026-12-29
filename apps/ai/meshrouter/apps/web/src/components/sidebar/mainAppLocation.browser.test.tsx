@@ -1,9 +1,11 @@
-import type { AnyRouter } from "@tanstack/react-router";
+import { createMemoryHistory, createRouter, type AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
+import { routeTree } from "../../routeTree.gen";
 import {
+  isAppModalPage,
   startMainAppLocationTracking,
   useCloseAppModal,
   useNavigateToMainApp,
@@ -33,6 +35,16 @@ async function settled(router: AnyRouter, navigation: Promise<void>) {
     expect(router.state.resolvedLocation?.href).toBe(router.state.location.href),
   );
 }
+
+// An old topic page that redirected to /settings matched /settings too, and froze the app.
+it.each(["/settings", "/settings/providers"])("opens Settings as a modal at %s", (path) => {
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  expect(router.matchRoutes(router.latestLocation).at(-1)?.routeId).toBe("/_chat/settings/$");
+  expect(isAppModalPage(path)).toBe(true);
+});
 
 describe("main app return location", () => {
   it("closes Usage without leaving the current document when the app started with history", async () => {

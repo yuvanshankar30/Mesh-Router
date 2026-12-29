@@ -4,9 +4,9 @@ import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
-/** Usage opens as a modal over the last main-app view. */
+/** Settings and Usage open as a modal over the last main-app view. */
 export function isAppModalPage(pathname: string) {
-  return pathname === "/usage" || pathname === "/usage/";
+  return /^\/(settings(\/.*)?|usage\/?)$/.test(pathname);
 }
 
 export function isSidebarUtilityPage(pathname: string) {
