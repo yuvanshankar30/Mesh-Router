@@ -484,7 +484,8 @@ it("keeps the open account when the primary computer connects and discards a key
     await using screen = await render(<SettingsPage />);
     await page.getByRole("button", { name: "Manage Example" }).click();
     const form = document.querySelector<HTMLFormElement>('form:has(input[type="url"])')!;
-    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    // Rounding can add one pixel with other fonts.
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth + 1);
     expect(form.querySelector('[data-provider-accent-color="#ff5555"]')).not.toBeNull();
     const address = page.getByRole("textbox", { name: "Address", exact: true });
     await address.fill("https://other.example.com/v1");

@@ -28,6 +28,7 @@ import { createContext, type ReactNode, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import * as Dialog from "../../components/ui/Dialog";
 import { Toast } from "../../components/ui/Toast";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -73,6 +74,7 @@ export function HostPressurePill(props: {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const now = useNowMinuteMs();
   const [expanded, setExpanded] = useState(false);
+  const { fontScale } = useWindowDimensions();
   // Until preferences load it is unknown what was hidden, so nothing shows rather than flashing.
   const dismissals = AsyncResult.isSuccess(preferences)
     ? (preferences.value.hostPressureDismissals ?? [])
@@ -124,7 +126,8 @@ export function HostPressurePill(props: {
       key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
       message={title}
       tone="warning"
-      singleLine
+      // At the largest text one line would cut off what is wrong.
+      singleLine={fontScale < LARGE_TEXT_SCALE}
       dismissMode="swipe"
       onDismiss={() => hide(canHideUntilClear ? "untilClear" : "hour")}
       expanded={expanded}

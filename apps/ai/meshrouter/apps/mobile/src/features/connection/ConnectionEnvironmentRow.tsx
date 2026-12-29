@@ -11,7 +11,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
@@ -19,6 +19,7 @@ import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
@@ -67,6 +68,7 @@ export function ConnectionEnvironmentRow(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { fontScale } = useWindowDimensions();
   const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
   const url = props.draftUrl ?? localUrl;
   const setUrl = (nextUrl: string) => {
@@ -143,13 +145,13 @@ export function ConnectionEnvironmentRow(props: {
             />
             <Text
               className="min-w-0 flex-shrink text-base font-t3-bold leading-snug text-foreground"
-              numberOfLines={1}
+              numberOfLines={lineLimit(1, fontScale)}
             >
               {props.environment.environmentLabel}
             </Text>
           </View>
           {!props.environment.isRelayManaged && props.environment.displayUrl.trim() ? (
-            <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+            <Text className="text-xs text-foreground-muted" numberOfLines={lineLimit(1, fontScale)}>
               {props.environment.displayUrl}
             </Text>
           ) : null}
@@ -168,7 +170,7 @@ export function ConnectionEnvironmentRow(props: {
                 "text-xs",
                 hasConnectionFailure ? "text-danger-foreground" : "text-foreground-muted",
               )}
-              numberOfLines={props.expanded ? undefined : 1}
+              numberOfLines={props.expanded ? undefined : lineLimit(1, fontScale)}
               selectable={props.expanded}
             >
               {statusLabel}
@@ -184,7 +186,7 @@ export function ConnectionEnvironmentRow(props: {
           {freeze ? (
             <Text
               className="text-xs text-warning-foreground"
-              numberOfLines={props.expanded ? undefined : 1}
+              numberOfLines={props.expanded ? undefined : lineLimit(1, fontScale)}
             >
               {`${freeze.title}. ${freeze.description}`}
             </Text>
