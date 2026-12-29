@@ -24,7 +24,7 @@ export function appCsp(origin: string, scriptHashes: string[], extraConnect = ""
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: blob:",
     "media-src 'self' data: blob:",
-    `connect-src 'self' ${socket} data: blob: https://firestore.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://open-vsx.org ${extraConnect}`.trim(),
+    `connect-src 'self' ${socket} data: blob: https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://open-vsx.org ${extraConnect}`.trim(),
     "worker-src 'self' blob:",
     "frame-src 'self' blob:",
     // The preview browser shows a computer's PDF in an <embed>.

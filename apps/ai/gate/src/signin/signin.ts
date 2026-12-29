@@ -31,7 +31,7 @@ const { emulatorUrl, ...options } = JSON.parse(meta?.content ?? "{}") as Firebas
 const button = document.querySelector<HTMLButtonElement>("#google");
 const failure = document.querySelector<HTMLElement>("#error");
 
-// IndexedDB under the default app name: the app picks up this same user for Firestore.
+// IndexedDB under the default app name: the app finds this same user to sign them out.
 const auth = initializeAuth(initializeApp(options), {
   persistence: plain ? indexedDBLocalPersistence : inMemoryPersistence,
   popupRedirectResolver: browserPopupRedirectResolver,
