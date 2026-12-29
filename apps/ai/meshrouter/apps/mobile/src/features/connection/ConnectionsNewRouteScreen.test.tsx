@@ -36,6 +36,7 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   Linking: { openSettings: vi.fn() },
   StyleSheet: { absoluteFill: {} },
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
 }));
 vi.mock("react-native-svg", () => ({
   default: Children,

@@ -177,6 +177,8 @@ it.effect.each([
   { change: "changed email", keeps: false },
   // The same person again, after their sign-in ran out: their unsent drafts are still theirs.
   { change: "same person", keeps: true },
+  // An older app saved computers without saying whose they were.
+  { change: "app update", keeps: true },
 ])(
   "clears phone titles and drafts before another person's sign-in ($change)",
   ({ change, keeps }) =>
@@ -218,7 +220,11 @@ it.effect.each([
       });
       try {
         if (change === "explicit") yield* Effect.promise(() => signOutOfGate(false));
-        if (change === "expired" || keeps) {
+        if (change === "app update") {
+          saved.delete("meshrouter.session-owner");
+          appAtomRegistry.set(gateSessionAtom, { state: "unknown" });
+        }
+        if (change === "expired" || change === "same person") {
           expired = true;
           yield* Effect.promise(checkGateSession);
           expired = false;

@@ -358,7 +358,8 @@ function ManageForm({
                 <PiInstallHint
                   environmentId={environmentId}
                   environmentLabel={environmentLabel}
-                  instanceId={instanceId}
+                  // Not saved on Pi yet: the other Pi accounts say whether it is installed.
+                  instanceId={savedHarness === "pi" ? instanceId : undefined}
                 />
               ) : null}
             </ApiHarnessChoice>

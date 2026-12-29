@@ -38,7 +38,8 @@ export function SettingsPage() {
   const [chosenId, setChosenId] = useState<EnvironmentId | null>(null);
   const { online, environment } = settingsEnvironment(environments, chosenId, primaryEnvironmentId);
   // Stays on the first one shown: another coming online must not close an account being edited.
-  if (environment && chosenId === null) setChosenId(environment.environmentId);
+  // So must the first one coming back, once this page has moved on from it.
+  if (environment && chosenId !== environment.environmentId) setChosenId(environment.environmentId);
   return (
     <AppRouteModal label={gt`Settings`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

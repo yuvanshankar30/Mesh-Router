@@ -21,7 +21,7 @@ const COMPUTERS_KEY = "meshrouter.computers";
 // Well inside the gate's idle limit: 14 days, or 8 hours for a sign-in from an older app.
 const ACTIVE_REPORT_MS = 5 * 60_000;
 /** How long a launch waits for the gate before it opens with the chats this phone has. */
-const LAUNCH_WAIT_MS = 3_000;
+export const LAUNCH_WAIT_MS = 3_000;
 
 export type GateSession =
   | { readonly state: "unknown" }
@@ -214,7 +214,10 @@ export async function checkGateSession(): Promise<void> {
     const previous = appAtomRegistry.get(gateSessionAtom);
     if (
       (previous.state === "signed-in" && previous.email !== email) ||
-      (readOwner()?.email !== email && SecureStore.getItem(COMPUTERS_KEY) !== null)
+      // No record at all: an older app, which wrote none, saved these computers. They are kept.
+      (SecureStore.getItem(OWNER_KEY) !== null &&
+        readOwner()?.email !== email &&
+        SecureStore.getItem(COMPUTERS_KEY) !== null)
     ) {
       await forgetComputers();
     }

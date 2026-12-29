@@ -186,8 +186,28 @@ To add someone:
 1. Add them to `people`, and their computer to `computers` with their id as `owner`. Use a computer id that was never
    someone else's. Make its tunnel and private link as in [step 4 of the website guide](../../../docs/guides/web-app.md#4-connect-each-computer).
    Send them the tunnel token privately.
-2. They install the server on their computer and send you its gate token privately.
-3. Save that token as the Worker secret that `pnpm settings` names, then run `pnpm release`. They sign in with Google.
+2. They install the server on their computer, make a gate token there with the command below and send it to you
+   privately. The command copies the token and does not show it. `renew` is only for your own computers: it saves the
+   token with your Cloudflare sign-in.
+3. Save that token as the Worker secret that `pnpm settings` names (`pnpm exec wrangler secret put T3_TOKEN_...` asks
+   for it), then run `pnpm release`. They sign in with Google.
+
+On their Mac, in Terminal:
+
+```sh
+R="$HOME/Library/Application Support/MeshRouter/runner"
+T3CODE_HOME="$R/t3" "$R/MeshRouter" "$R/app/dist/bin.mjs" auth session issue --label gate --ttl 90d --token-only | pbcopy
+```
+
+On their Windows PC, in PowerShell opened with "Run as administrator":
+
+```powershell
+$env:T3CODE_HOME = 'C:\meshrouter\t3'
+& C:\meshrouter\node\node.exe (Get-Content C:\meshrouter\bin\server-path.txt -Raw).Trim() auth session issue --label gate --ttl 90d --token-only | Set-Clipboard
+```
+
+The token works for 90 days. In its last week their computer shows a message that says to run `renew`: they run the
+command above again instead, and you save the new token.
 
 To remove someone:
 

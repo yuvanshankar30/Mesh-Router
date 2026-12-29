@@ -83,6 +83,7 @@ import {
   gateSessionAtom,
   removalAtom,
   installGateSession,
+  LAUNCH_WAIT_MS,
   readKnownComputers,
   reportGateActivity,
 } from "./gate/session";
@@ -420,12 +421,21 @@ export default function App() {
 function GateContent() {
   const session = useAtomValue(gateSessionAtom);
   const removal = useAtomValue(removalAtom);
-  if (session.state === "unknown" || removal) return null;
+  const [waited, setWaited] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a gate that stays unwell must not keep the splash up: Welcome opens a little after the chats would have
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), LAUNCH_WAIT_MS + 500);
+    return () => clearTimeout(timer);
+  }, []);
+  if (removal || (session.state === "unknown" && !waited)) return null;
   // Unmount the old navigation stack, sheets and composer state at a session boundary.
   return (
     <AppContent
       key={session.state === "signed-in" ? session.email : "signed-out"}
-      hidePrevious={session.state === "signed-out" && readKnownComputers() !== null}
+      hidePrevious={
+        session.state === "unknown" ||
+        (session.state === "signed-out" && readKnownComputers() !== null)
+      }
     />
   );
 }
