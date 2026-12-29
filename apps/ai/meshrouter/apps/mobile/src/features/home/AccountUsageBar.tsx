@@ -19,7 +19,11 @@ import { useAtomValueWhileVisible } from "./home-route-visibility";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useRefreshLimits } from "../usage/UsageLimitsSection";
 import { useScaledTextRole, useTextScale } from "../settings/appearance/useScaledTextRole";
-import { accountUsageAccessibility, accountUsageBarHeight } from "./accountUsageBarPresentation";
+import {
+  accountUsageAccessibility,
+  accountUsageBarHeight,
+  accountUsagePercentText,
+} from "./accountUsageBarPresentation";
 
 export function useAccountUsageBarHeight(): number {
   return accountUsageBarHeight(useScaledTextRole("body").lineHeight, useTextScale());
@@ -35,6 +39,22 @@ export function useAccountEmail(): string | null {
   return useAtomValue(gateSessionAtom, (session) =>
     session.state === "signed-in" ? session.email : null,
   );
+}
+
+/** The account's used percent, or null when there is no data to show. */
+export function useAccountUsage(active: boolean): number | null {
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  // Reads limits, and refreshes them, as the Usage tab does.
+  const { now } = useRefreshLimits(null, active);
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsWithProvidersAtom,
+    active && tabActive,
+  );
+  if (!active) return null;
+  const ring = usageRing(
+    collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
+  );
+  return ring?.usedPercent ?? null;
 }
 
 /** "jordan123@example.com" shows as "Jordan". */
@@ -83,19 +103,14 @@ function UsageRing(props: { readonly usedPercent: number }) {
 }
 
 /** The account and its usage, fixed above the tab bar; opens the Usage tab. */
-export function AccountUsageBar(props: { readonly email: string; readonly bottom: number }) {
+export function AccountUsageBar(props: {
+  readonly email: string;
+  readonly usedPercent: number | null;
+  readonly bottom: number;
+}) {
   const m = useMessages();
   const height = useAccountUsageBarHeight();
   const selectTab = useSelectWorkspaceTab();
-  // Reads limits, and refreshes them, as the Usage tab does.
-  const { now } = useRefreshLimits(null, true);
-  const presentations = useAtomValueWhileVisible(
-    environmentPresentations.presentationsWithProvidersAtom,
-    use(NativeWorkspaceTabActivityContext)?.active ?? true,
-  );
-  const ring = usageRing(
-    collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
-  );
   const name = accountName(props.email);
   return (
     // Down to the screen's edge, so no chat shows between this row and the tab bar.
@@ -104,7 +119,7 @@ export function AccountUsageBar(props: { readonly email: string; readonly bottom
       style={{ paddingBottom: props.bottom }}
     >
       <Pressable
-        {...accountUsageAccessibility(name, ring?.usedPercent ?? null, m)}
+        {...accountUsageAccessibility(name, props.usedPercent, m)}
         accessibilityRole="button"
         className="flex-row items-center gap-3 px-5"
         onPress={() => selectTab("usage")}
@@ -126,7 +141,14 @@ export function AccountUsageBar(props: { readonly email: string; readonly bottom
         >
           {name}
         </Text>
-        <UsageRing usedPercent={ring?.usedPercent ?? 0} />
+        {props.usedPercent === null ? null : (
+          <View className="flex-row items-center gap-1.5">
+            <Text textRole="label" className="shrink-0 tabular-nums text-foreground-muted">
+              {accountUsagePercentText(props.usedPercent)}
+            </Text>
+            <UsageRing usedPercent={props.usedPercent} />
+          </View>
+        )}
       </Pressable>
     </View>
   );

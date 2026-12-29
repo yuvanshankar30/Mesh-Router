@@ -69,6 +69,7 @@ import {
   environmentThreadShells,
   threadFamilies,
 } from "../../state/threads";
+import { agentsSheetFailureCount } from "../home/agentsSheetSummary";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import {
@@ -505,8 +506,18 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const gt = useGT();
   const { confirmDeleteThread } = useThreadListActions();
 
-  const { descendantShells, overview, job, totals, jobStop, target, leadShell, leadUnreachable } =
-    useThreadJob(requested, { wholeJob: true });
+  const {
+    descendantShells,
+    overview,
+    job,
+    jobRows,
+    totals,
+    jobStop,
+    target,
+    leadShell,
+    leadUnreachable,
+  } = useThreadJob(requested, { wholeJob: true });
+  const failedAgentCount = agentsSheetFailureCount(job.nodes, jobRows);
   const parentShell = leadShell?.source ?? null;
   const serverConfig = useEnvironmentServerConfig(target.environmentId);
   const allProjects = useProjects();
@@ -627,7 +638,9 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
               <T>The lead's computer is not connected.</T>
             </Text>
           ) : null}
-          {scopedRows.length > 0 ? <JobSummary totals={totals} stop={jobStop} /> : null}
+          {scopedRows.length > 0 ? (
+            <JobSummary totals={totals} stop={jobStop} failed={failedAgentCount} />
+          ) : null}
         </>
       }
       ListEmptyComponent={
@@ -1045,6 +1058,7 @@ function AgentTokens(props: {
 function JobSummary(props: {
   readonly totals: JobTotals;
   readonly stop: ReturnType<typeof useJobStop>;
+  readonly failed: number;
 }) {
   const gt = useGT();
   const { running, total: count } = props.totals;
@@ -1068,6 +1082,14 @@ function JobSummary(props: {
               textRole="label"
               className="text-foreground-muted"
             >{gt`${{ count: formatTokens(props.totals.tokens, locale) }} reported tokens`}</Text>
+          </>
+        ) : null}
+        {props.failed > 0 ? (
+          <>
+            <MetaSeparator />
+            <Text textRole="label" className="shrink-0 tabular-nums text-danger-foreground">
+              {gt`${{ count: props.failed }} failed`}
+            </Text>
           </>
         ) : null}
       </View>
