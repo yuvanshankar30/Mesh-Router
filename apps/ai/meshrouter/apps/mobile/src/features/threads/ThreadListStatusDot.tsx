@@ -9,14 +9,8 @@ import Animated, {
 
 import { statusDotAccessibilityProps } from "../../lib/accessibility";
 import { cn } from "../../lib/cn";
+import { threadListStatusDotClassName } from "./threadListDotShape";
 import type { ThreadListDot } from "./threadListNesting";
-
-const DOT_CLASS_NAME: Record<ThreadListDot, string> = {
-  attention: "bg-warning-foreground",
-  failed: "bg-danger-foreground",
-  unread: "bg-adaptive-sky-600-400",
-  working: "bg-adaptive-sky-600-400",
-};
 
 /** A gentle pulse, so work in progress differs from a finished, unread thread. */
 function PulsingDot(props: { readonly className: string }) {
@@ -37,7 +31,7 @@ export function ThreadListStatusDot(props: {
   readonly dot: ThreadListDot;
   readonly accessibilityLabel?: string;
 }) {
-  const className = cn("h-2 w-2 rounded-full", DOT_CLASS_NAME[props.dot]);
+  const className = cn("h-2 w-2 rounded-full", threadListStatusDotClassName(props.dot));
   const content =
     props.dot === "working" ? <PulsingDot className={className} /> : <View className={className} />;
   return <View {...statusDotAccessibilityProps(props.accessibilityLabel)}>{content}</View>;

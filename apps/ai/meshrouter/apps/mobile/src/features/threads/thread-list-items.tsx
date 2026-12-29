@@ -178,6 +178,9 @@ import {
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { lineLimit } from "../../lib/lineLimit";
 import { ThreadListStatusDot } from "./ThreadListStatusDot";
+import { threadListStatusDotClassName } from "./threadListDotShape";
+import { THREAD_ROW_STATUS_WORDS, threadRowStatusWord } from "./threadRowStatusWords";
+import { canStopThreadFromList } from "./threadRowStop";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
   ThreadHostPressureIcon,
@@ -220,13 +223,13 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
     iconTintClassName: "accent-foreground-muted",
   },
   approval: {
-    label: msg({ context: "thread status, waiting for approval" })`Approval`,
+    label: THREAD_ROW_STATUS_WORDS.approval,
     icon: "exclamationmark.shield.fill",
     className: "text-warning-foreground",
     iconTintClassName: "accent-warning-foreground",
   },
   input: {
-    label: msg({ context: "thread status, waiting for user input" })`Input`,
+    label: THREAD_ROW_STATUS_WORDS.input,
     icon: "questionmark.circle.fill",
     className: "text-adaptive-indigo-600-300",
     iconTintClassName: "accent-adaptive-indigo-600-300",
@@ -264,13 +267,13 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
     iconTintClassName: "accent-foreground-muted",
   },
   failed: {
-    label: msg({ context: "thread status" })`Failed`,
+    label: THREAD_ROW_STATUS_WORDS.failed,
     icon: "exclamationmark.circle.fill",
     className: "text-danger-foreground",
     iconTintClassName: "accent-danger-foreground",
   },
   limited: {
-    label: msg({ context: "thread status, usage limit reached" })`Limited`,
+    label: THREAD_ROW_STATUS_WORDS.limited,
     icon: "exclamationmark.circle.fill",
     className: "text-warning-foreground",
     iconTintClassName: "accent-warning-foreground",
@@ -620,10 +623,10 @@ export const ThreadListSettledShelfHeader = memo(function ThreadListSettledShelf
 });
 
 const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
-  attention: "bg-warning-foreground",
-  failed: "bg-danger-foreground",
-  unread: "bg-adaptive-emerald-600-400",
-  working: "bg-adaptive-sky-600-400",
+  attention: threadListStatusDotClassName("attention"),
+  failed: threadListStatusDotClassName("failed"),
+  unread: threadListStatusDotClassName("unread", "bg-adaptive-emerald-600-400"),
+  working: threadListStatusDotClassName("working"),
 };
 
 /** A muted section name with its chevron, over a project folder or the pinned threads. */
@@ -1704,6 +1707,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const rawStatus = resolveThreadListStatus(thread);
   const status = resolveThreadListRowStatus(thread);
+  const canStop = canStopThreadFromList(status, props.canOperateThread);
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
   const liveSyncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
@@ -1774,6 +1778,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
+  const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
   const handleAcknowledgeWoke = useCallback(() => {
     if (selectionMode) {
       onToggleMultiSelect?.(thread);
@@ -1785,9 +1790,33 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       input: { threadId: thread.id, visitedAt: props.wokeAt },
     });
   }, [onToggleMultiSelect, props.preview, props.wokeAt, selectionMode, thread, visitThread]);
+  const handleStop = useCallback(() => {
+    if (!canStop) return;
+    Dialog.confirm({
+      title: gt`Stop agent?`,
+      message: gt`This chat's reply and its commands stop.`,
+      confirmText: gt({ context: "verb, confirm button" })`Stop`,
+      destructive: true,
+      onConfirm: () => {
+        void interruptTurn({
+          environmentId: thread.environmentId,
+          input: { threadId: thread.id },
+        }).then((result) => {
+          if (result._tag === "Success") return;
+          const error = squashAtomCommandFailure(result);
+          const message = error instanceof Error ? errorDisplayMessage(error, m) : null;
+          if (message) Dialog.alert(gt`Could not stop agent`, message);
+          else Dialog.alert(gt`Could not stop agent`);
+        });
+      },
+    });
+  }, [canStop, gt, interruptTurn, m, thread.environmentId, thread.id]);
   // VoiceOver cannot focus buttons inside the accessible row.
   const rowAccessibilityActions = useMemo(
     () => [
+      ...(canStop && !props.preview
+        ? [{ name: "stopThread", label: gt({ context: "verb, confirm button" })`Stop` }]
+        : []),
       ...(prBadgeLabel && !props.preview
         ? [{ name: "openPullRequests", label: prBadgeLabel }]
         : []),
@@ -1799,7 +1828,16 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         : []),
       ...(hostPressure ? [{ name: "hostPressure", label: hostPressure.title }] : []),
     ],
-    [gt, hostPressure, issueBadgeLabel, pendingSync, prBadgeLabel, props.preview, showsWoke],
+    [
+      canStop,
+      gt,
+      hostPressure,
+      issueBadgeLabel,
+      pendingSync,
+      prBadgeLabel,
+      props.preview,
+      showsWoke,
+    ],
   );
 
   const handleDelete = useCallback(() => onDeleteThread(thread), [onDeleteThread, thread]);
@@ -2045,6 +2083,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ...action,
       title: m(action.title),
     });
+    const stopActions: MenuAction[] = canStop
+      ? [
+          {
+            id: "stop",
+            title: gt({ context: "verb, confirm button" })`Stop`,
+            image: "stop.fill",
+          },
+        ]
+      : [];
     const quickTail: MenuAction[] = [
       ...(onStartMultiSelect
         ? [
@@ -2126,7 +2173,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       return layoutThreadListRowMenuActions(
         {
           ...shared,
-          direct: [localized(SNOOZED_MENU_ACTIONS[0]!), ...quickTail],
+          direct: [...stopActions, localized(SNOOZED_MENU_ACTIONS[0]!), ...quickTail],
           organize: organizeBase,
           trailing: trailingWithArchive,
           destructive: [localized(SNOOZED_MENU_ACTIONS[1]!)],
@@ -2138,7 +2185,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       return layoutThreadListRowMenuActions(
         {
           ...shared,
-          direct: [archiveAction, ...pinMenuItems, ...quickTail],
+          direct: [...stopActions, archiveAction, ...pinMenuItems, ...quickTail],
           organize: [...organizeBase, ...reorderMenuItems],
           trailing: copyActions,
           destructive: [localized(LEGACY_MENU_ACTIONS[1]!)],
@@ -2150,7 +2197,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       return layoutThreadListRowMenuActions(
         {
           ...shared,
-          direct: [localized(SLIM_MENU_ACTIONS[0]!), ...pinMenuItems, ...quickTail],
+          direct: [
+            ...stopActions,
+            localized(SLIM_MENU_ACTIONS[0]!),
+            ...pinMenuItems,
+            ...quickTail,
+          ],
           organize: [
             ...organizeBase,
             ...reorderMenuItems.filter(
@@ -2167,6 +2219,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       {
         ...shared,
         direct: [
+          ...stopActions,
           localized(CARD_MENU_ACTIONS[0]!),
           ...(swipeActions.secondary === "snooze"
             ? [
@@ -2190,6 +2243,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   }, [
     autoSettleMenuItems,
     canShareWithGuest,
+    canStop,
     canContinueElsewhere,
     canMoveWorkspace,
     canTurnIntoProject,
@@ -2224,6 +2278,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         const id = nativeEvent.event.slice("group:join:".length);
         joinThreadGroup(thread, id, m);
       }
+      if (nativeEvent.event === "stop") handleStop();
       if (nativeEvent.event === "settle") handleSettle();
       if (nativeEvent.event === "unsettle") handleUnsettle();
       if (nativeEvent.event === "unsnooze") handleUnsnooze();
@@ -2317,6 +2372,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       handleDelete,
       handleRegenerateTitle,
       handleRename,
+      handleStop,
       handleMoveDown,
       handleMoveUp,
       handlePin,
@@ -2566,6 +2622,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     woke: showsWoke,
     pendingSync,
   });
+  const statusWord = inFolder && dot !== null ? threadRowStatusWord(status) : null;
   const tokens = tokensUsed ? formatTokens(tokensUsed, locale) : null;
   const { nestedCollapsed, nestedFoldKey, onToggleNested } = props;
   const toggleNested = () => {
@@ -2719,6 +2776,9 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const showsSlimIssues =
     Boolean(firstIssue) && !rowLayout.hidden.some((token) => token.id === "issues");
   const slimAccessibilityActions = [
+    ...(canStop && !props.preview
+      ? [{ name: "stopThread", label: gt({ context: "verb, confirm button" })`Stop` }]
+      : []),
     ...(showsSlimIssues && issueBadgeLabel && !props.preview
       ? [{ name: "openIssues", label: issueBadgeLabel }]
       : []),
@@ -2780,6 +2840,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     accessibilityState: rowState,
     accessibilityValue: rowValue,
     onAccessibilityAction: (event: AccessibilityActionEvent) => {
+      if (event.nativeEvent.actionName === "stopThread") handleStop();
       if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
       if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
       if (event.nativeEvent.actionName === "openSubagents") {
@@ -3017,6 +3078,19 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                   )}
                   {timerStartedAt !== null && tokens !== null ? " · " : null}
                   {tokens}
+                </Text>
+              ) : null}
+              {statusWord ? (
+                <Text
+                  className={cn(
+                    "shrink-0 text-xs",
+                    selected
+                      ? selectedThreadRowColors.mutedForegroundClassName
+                      : statusEntry?.className,
+                  )}
+                  numberOfLines={lineLimit(1, metrics.fontScale)}
+                >
+                  {m(statusWord)}
                 </Text>
               ) : null}
               {dot ? <ThreadListStatusDot dot={dot} /> : null}

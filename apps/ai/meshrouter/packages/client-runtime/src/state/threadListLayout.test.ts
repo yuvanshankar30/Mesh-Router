@@ -368,6 +368,123 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
   });
 });
 
+describe("project folder previews", () => {
+  const samples = previewThreads({
+    environmentId: EnvironmentId.make("environment-folder"),
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    now: Date.parse(NOW),
+    random: null,
+  }).map((sample) => sample.thread);
+  const idle = samples[7]!;
+  const approval = samples[3]!;
+  const failed = samples[6]!;
+  const folderKey = "folder-a";
+  const folderThread = (index: number, base = idle) => ({
+    ...base,
+    id: ThreadId.make(`folder-thread-${index}`),
+    projectId: idle.projectId,
+    title: `Folder thread ${index}`,
+    // Newest first, so the last indexes fall past the preview.
+    latestUserAuthoredMessageAt: `2026-06-01T00:${String(59 - index).padStart(2, "0")}:00.000Z`,
+    createdAt: "2026-05-01T00:00:00.000Z",
+    pinnedAt: null,
+    settledOverride: null,
+    archivedAt: null,
+  });
+  const layoutFor = (input: {
+    readonly count: number;
+    readonly tail?: Readonly<Record<number, typeof idle>>;
+    readonly collapsed?: boolean;
+    readonly showAll?: boolean;
+    readonly selected?: typeof idle;
+  }) =>
+    buildThreadListItems({
+      threads: Array.from({ length: input.count }, (_, index) =>
+        folderThread(index, input.tail?.[index]),
+      ),
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders: {
+        groups: [
+          {
+            key: folderKey,
+            memberProjectRefs: [{ environmentId: idle.environmentId, projectId: idle.projectId }],
+          },
+        ],
+        collapsedKeys: input.collapsed ? new Set([folderKey]) : new Set(),
+        showAllKeys: input.showAll ? new Set([folderKey]) : new Set(),
+      },
+      selectedThreadKey: input.selected
+        ? `${input.selected.environmentId}:${input.selected.id}`
+        : null,
+    });
+  const ids = (layout: ReturnType<typeof layoutFor>) =>
+    layout.items.map((item) => item.thread.id);
+
+  it("keeps an approval or failed chat past the preview shown", () => {
+    const layout = layoutFor({ count: 8, tail: { 6: approval, 7: failed } });
+    expect(ids(layout)).toEqual(
+      Array.from({ length: 8 }, (_, index) => `folder-thread-${index}`),
+    );
+    expect(layout.projectFolders).toEqual([
+      {
+        key: folderKey,
+        collapsed: false,
+        startIndex: 0,
+        rowCount: 8,
+        hiddenCount: 0,
+        dot: null,
+        canShowLess: false,
+      },
+    ]);
+  });
+
+  it("still hides a plain chat past the preview behind Show more", () => {
+    const layout = layoutFor({ count: 8, tail: { 6: approval } });
+    expect(ids(layout)).toEqual(
+      Array.from({ length: 7 }, (_, index) => `folder-thread-${index}`),
+    );
+    expect(layout.projectFolders?.[0]).toMatchObject({
+      rowCount: 7,
+      hiddenCount: 1,
+      dot: null,
+      canShowLess: false,
+    });
+  });
+
+  it("keeps the selected chat past the preview", () => {
+    const selected = folderThread(7);
+    const layout = layoutFor({ count: 8, selected });
+    expect(ids(layout)).toEqual([
+      ...Array.from({ length: 6 }, (_, index) => `folder-thread-${index}`),
+      "folder-thread-7",
+    ]);
+    expect(layout.projectFolders?.[0]).toMatchObject({ rowCount: 7, hiddenCount: 1 });
+  });
+
+  it("leaves a collapsed folder folding every chat and dots it", () => {
+    const layout = layoutFor({ count: 8, tail: { 6: approval, 7: failed }, collapsed: true });
+    expect(ids(layout)).toEqual([]);
+    expect(layout.projectFolders?.[0]).toEqual({
+      key: folderKey,
+      collapsed: true,
+      startIndex: 0,
+      rowCount: 0,
+      hiddenCount: 8,
+      dot: "attention",
+      canShowLess: false,
+    });
+  });
+
+  it("offers Show less only while chats stay hidden", () => {
+    const plain = layoutFor({ count: 8, showAll: true });
+    expect(plain.projectFolders?.[0]).toMatchObject({ hiddenCount: 0, canShowLess: true });
+    const allKept = layoutFor({ count: 8, tail: { 6: approval, 7: failed }, showAll: true });
+    expect(allKept.projectFolders?.[0]).toMatchObject({ hiddenCount: 0, canShowLess: false });
+  });
+});
+
 describe("buildThreadListRowItems time labels", () => {
   afterEach(() => {
     vi.useRealTimers();
