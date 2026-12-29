@@ -1,13 +1,13 @@
 #!/bin/bash
 # Runs MeshRouter's checks on this computer. GitHub runs the same ones for every pull request (.github/workflows).
 #
-#   ./checks.sh all            every part below, except scripts
+#   ./checks.sh all            every part below
 #   ./checks.sh web gate       only these parts
 #   ./checks.sh types          types-server, types-web, types-phone and types-shared
 #   ./checks.sh translations   translations-phone and translations-web
 #   ./checks.sh install        the Mac install script, with stand-in tools. Needs a Mac
 #   ./checks.sh apple          dictation, watch, mac and iphone. Needs a Mac with Xcode; iphone also needs CocoaPods
-#   ./checks.sh scripts        T3 Code's scripts. Known to fail: they import folders this repo leaves out
+#   ./checks.sh scripts        type check, lint and test the app scripts
 #
 # Prints one PASS or FAIL line per part and exits with 1 if any part failed or could not run.
 # Parts run side by side while their memory fits, at most CHECKS_MAX_PARTS (4) at once.
@@ -21,7 +21,7 @@ app=$root/apps/ai/meshrouter
 types='types-server types-web types-phone types-shared'
 translations='translations-phone translations-web'
 apple='dictation watch mac iphone'
-all="$types $translations gate install shared phone web server $apple"
+all="$types $translations gate install scripts shared phone web server $apple"
 
 part_app-packages() { pnpm install --frozen-lockfile; }
 
@@ -159,9 +159,9 @@ for name; do
     translations) add $translations ;;
     apple) add $apple ;;
     *)
-      case " $all scripts " in
+      case " $all " in
         *" $name "*) add "$name" ;;
-        *) echo "Unknown part: $name. Parts: all types translations apple $all scripts" >&2; exit 2 ;;
+        *) echo "Unknown part: $name. Parts: all types translations apple $all" >&2; exit 2 ;;
       esac
       ;;
   esac

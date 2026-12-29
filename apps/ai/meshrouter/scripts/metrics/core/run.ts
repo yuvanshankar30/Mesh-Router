@@ -5,6 +5,7 @@ import * as NodeHttp from "node:http";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -15,15 +16,57 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as HttpServer from "effect/http/HttpServer";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { run } from "../../scenarios/shell.ts";
 import { competingBetween, round, type MachineState } from "./report.ts";
 
 export class MetricsError extends Schema.TaggedError<MetricsError>()("MetricsError", {
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {}
+
+export const run = Effect.fn("metrics.run")(function* (
+  program: string,
+  args: ReadonlyArray<string>,
+  options: {
+    cwd?: string;
+    env?: Record<string, string>;
+    allowExit?: ReadonlyArray<number>;
+  } = {},
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const { command, args: resolvedArgs, shell } = yield* resolveSpawnCommand(program, args);
+  const child = yield* spawner.spawn(
+    ChildProcess.make(command, resolvedArgs, {
+      shell,
+      cwd: options.cwd,
+      env: options.env,
+      extendEnv: options.env === undefined,
+      stdin: "ignore",
+    }),
+  );
+  const collect = <E>(stream: Stream.Stream<Uint8Array, E>) =>
+    stream.pipe(
+      Stream.decodeText(),
+      Stream.runFold(
+        () => "",
+        (text, chunk) => text + chunk,
+      ),
+    );
+  const [stdout, stderr, exitCode] = yield* Effect.all(
+    [collect(child.stdout), collect(child.stderr), child.exitCode],
+    { concurrency: "unbounded" },
+  );
+  if (!(options.allowExit ?? [0]).includes(exitCode)) {
+    return yield* new MetricsError({
+      message: `${program} exited with ${exitCode}: ${stderr.trim()}`,
+    });
+  }
+  return { stdout, stderr, exitCode };
+}, Effect.scoped);
 
 /** What a command printed, or none when it is missing or failed. */
 export const output = (program: string, args: ReadonlyArray<string>, cwd?: string) =>

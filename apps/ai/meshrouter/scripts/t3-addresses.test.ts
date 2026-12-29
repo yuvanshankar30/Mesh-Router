@@ -8,7 +8,6 @@ const T3_CODE_ADDRESS =
   /\bt3\.(?:codes|chat|gg|tools)\b|\bt3tools\.com\b|\bpingdotgg\/|registry\.npmjs\.org\/t3\b|\bnpx t3\b|\bnpm install -g t3\b|\bt3@(?:latest|nightly)\b|apps\.apple\.com\/[^"'`]*t3-code|\b6787819824\b|[?&]id=com\.t3tools|discord\.gg\/jn4EGJjrvv/i;
 // Each entry says why it is not opened by a clean start or an update.
 const ALLOWED = new Map([
-  ["scripts/build-desktop-artifact.ts", "upstream packaging script for the excluded Electron app"],
   ["packages/contracts/src/t3ProjectFile.ts", "the t3.json format's schema id"],
   ["apps/web/src/components/cloud/TunnelUsage.tsx", "T3 Connect plans, left out of this build"],
   [

@@ -43,7 +43,6 @@ change touches them (`.github/workflows/apple.yml`). A red check is a real failu
 
 - It prints one PASS or FAIL line per part. A part that could not run counts as FAIL.
 - `iphone` also needs CocoaPods. It creates or updates `apps/ai/meshrouter/apps/mobile/ios`, which Git ignores.
-- `scripts` is T3 Code's and fails today; on GitHub it does not block.
 
 5. Open a pull request and fill in the template. Say what you did not test.
 

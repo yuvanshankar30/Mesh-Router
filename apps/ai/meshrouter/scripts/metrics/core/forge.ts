@@ -26,7 +26,7 @@ import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { run, ScenarioError } from "../../scenarios/shell.ts";
+import { run, MetricsError } from "./run.ts";
 
 const OWNER = "bench";
 const REPO = "project";
@@ -536,10 +536,10 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
     }
   });
   const proxyPort = yield* Effect.acquireRelease(
-    Effect.callback<number, ScenarioError>((resume) => {
+    Effect.callback<number, MetricsError>((resume) => {
       proxy.once("error", (error) =>
         resume(
-          Effect.fail(new ScenarioError({ message: `the fake GitHub proxy: ${error.message}` })),
+          Effect.fail(new MetricsError({ message: `the fake GitHub proxy: ${error.message}` })),
         ),
       );
       proxy.listen(0, "127.0.0.1", () => {
@@ -736,7 +736,7 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
       if (pushes > 0 && !fetchedPush) missing.push("a fetch that brought in a pushed commit");
       if (completedPolls === 0) missing.push("one full client poll (list, summary, checks)");
       if (missing.length > 0) {
-        return yield* new ScenarioError({
+        return yield* new MetricsError({
           message: `the soak never reached the fake GitHub for ${missing.join(", ")}`,
         });
       }

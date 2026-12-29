@@ -67,8 +67,6 @@ import {
   Trace,
   type CallSite,
 } from "./trace.ts";
-import { prepareHome, SCENARIO_MACHINE_ENV } from "../../scenarios/start-app.ts";
-import { run } from "../../scenarios/shell.ts";
 import { DIFF_FILES, pullRequestDetail, sourceFile } from "../core/fixture.ts";
 import { serveFakeGitHub } from "../core/forge.ts";
 import { describeFailure, Floors, loadWarnings } from "../core/report.ts";
@@ -81,6 +79,7 @@ import {
   output,
   runAbRounds,
   watchMachine,
+  run,
 } from "../core/run.ts";
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
@@ -88,9 +87,6 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeJson = <S extends Schema.Top>(schema: S) =>
   Schema.decodeUnknownEffect(Schema.fromJsonString(schema));
 const encodeMetrics = Schema.encodeEffect(fromJsonStringPretty(ClientMetrics));
-const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
-const decodeObject = Schema.decodeUnknownEffect(JsonObject);
-const decodeSettings = decodeJson(JsonObject);
 const decodeLaunched = decodeJson(Schema.Struct({ threadId: Schema.String }));
 const decodeThreadShown = decodeJson(
   Schema.Struct({ thread: Schema.Struct({ status: Schema.String }) }),
@@ -198,19 +194,15 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   const serverDir = path.join(checkout, "apps/server");
   const home = yield* fs.makeTempDirectoryScoped({ directory: root, prefix: "run-" });
   const baseDir = path.join(home, "base");
-  yield* prepareHome(baseDir);
+  yield* fs.makeDirectory(path.join(baseDir, "userdata"), { recursive: true });
   // Every run shares one headless-shell install, so only the first run downloads it.
   yield* fs.makeDirectory(path.join(root, "tools"), { recursive: true });
   yield* fs.symlink(path.join(root, "tools"), path.join(baseDir, "tools"));
   const settingsFile = path.join(baseDir, "userdata/settings.json");
-  const settings = yield* fs.readFileString(settingsFile).pipe(Effect.flatMap(decodeSettings));
-  const providerInstances = yield* decodeObject(settings.providerInstances);
   yield* fs.writeFileString(
     settingsFile,
     encodeJson({
-      ...settings,
       providerInstances: {
-        ...providerInstances,
         devReplay: {
           displayName: "Replay (dev)",
           driver: "acpRegistry",
@@ -261,7 +253,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     OTEL_SDK_DISABLED: "true",
     T3CODE_DEV_SEED: "0",
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
-    ...SCENARIO_MACHINE_ENV,
+    T3CODE_ENVIRONMENT_MACHINE_KIND: "desktop",
     ...forge.env,
     // The fake GitHub's proxy only tunnels its host; the Browser case's headless shell downloads direct.
     NO_PROXY: `${forge.env.NO_PROXY},storage.googleapis.com`,
@@ -962,10 +954,10 @@ const INTERACTIONS: Record<InteractionCase, { readonly thread: ThreadName; reado
             await loadEarlier.click({ timeout: 1_000 }).catch(() => undefined);
             const grew = await h.page
               .waitForFunction(
-                (before) => {
+                `(before) => {
                   const element = document.querySelector(".messages-timeline-scroll");
                   return element !== null && element.scrollHeight - element.clientHeight > before;
-                },
+                }`,
                 loaded,
                 { timeout: 10_000 },
               )
