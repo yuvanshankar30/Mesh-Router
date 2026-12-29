@@ -1,8 +1,13 @@
 {
   "origin": "https://ai.example.com",
   "workerName": "meshrouter-gate",
-  "allowedEmails": [
-    "you@example.com"
+  "people": [
+    {
+      "id": "owner",
+      "emails": [
+        "you@example.com"
+      ]
+    }
   ],
   "firebase": {
     "projectId": "YOUR_FIREBASE_PROJECT_ID",
@@ -14,11 +19,13 @@
     {
       "id": "pc",
       "label": "PC",
+      "owner": "owner",
       "vpcServiceId": "YOUR_VPC_SERVICE_ID"
     },
     {
       "id": "mac",
       "label": "MacBook",
+      "owner": "owner",
       "vpcServiceId": "YOUR_VPC_SERVICE_ID"
     }
   ],

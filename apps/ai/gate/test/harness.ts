@@ -6,7 +6,7 @@ import { build } from "esbuild";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as MiniResponse } from "miniflare";
 import { buildAssets } from "../scripts/build-assets.mjs";
-import type { Settings } from "../src/settings.ts";
+import { bindingName, type Settings } from "../src/settings.ts";
 
 export const ORIGIN = "https://meshrouter.example.net";
 export const OWNER = "owner@kite.example";
@@ -109,67 +109,80 @@ export interface Options {
   durable?: boolean;
   assetsDir: string;
   alerts?: string[];
+  /** Ids of computers that each get a stand-in of their own. The others share one. */
+  apart?: string[];
 }
 
-export async function startGate({ assetsDir, bindings, durable = true, alerts }: Options) {
-  const flags = ["no_websocket_standard_binary_type"];
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({
-      workers: [
-        {
-          name: "gate",
-          modules: true,
-          script: await bundle("test/worker.ts"),
-          compatibilityDate: "2026-12-01",
-          compatibilityFlags: flags,
-          durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},
-          bindings: Object.fromEntries(
-            Object.entries(
-              bindings ?? {
-                GATE_SETTINGS: SETTINGS,
-                T3_TOKEN_PC: "token-pc",
-                GROQ_API_KEY: "groq-key",
-              },
-            ).map(([name, value]) => [
-              name,
-              typeof value === "string" ? value : JSON.stringify(value),
-            ]),
-          ),
-          // mac has a service but no token, so it is offline.
-          serviceBindings: {
-            COMPUTER_PC: "computer",
-            COMPUTER_MAC: "computer",
-            COMPUTER_LAB_2: "computer",
-          },
-          assets: {
-            directory: assetsDir,
-            binding: "ASSETS",
-            run_worker_first: true,
-            routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
-            assetConfig: { html_handling: "none", not_found_handling: "none" },
-          },
-          outboundService: async (request) => {
-            if (request.url.startsWith("https://www.googleapis.com/service_accounts/v1/jwk/"))
-              return MiniResponse.json({ keys: [jwk] });
-            if (request.url === "https://api.groq.com/openai/v1/audio/transcriptions")
-              return groq(request as unknown as Request);
-            if (alerts && request.url === "https://ntfy.sh/example-topic") {
-              alerts.push(await request.text());
-              return new MiniResponse(null, { status: 204 });
-            }
-            return new MiniResponse("no network", { status: 500 });
-          },
-        },
-        {
-          name: "computer",
-          modules: true,
-          script: await readFile(path.join(root, "test/computer.js"), "utf8"),
-          compatibilityDate: "2026-12-01",
-          compatibilityFlags: flags,
-        },
-      ],
-    }),
-  );
+export async function startGate(options: Options) {
+  const mf = new Miniflare(await gateOptions(options));
   await mf.ready;
   return mf;
+}
+
+/** With `mf.setOptions` these start the gate again, on what it had stored. */
+export async function gateOptions({
+  assetsDir,
+  bindings,
+  durable = true,
+  alerts,
+  apart = [],
+}: Options) {
+  const flags = ["no_websocket_standard_binary_type"];
+  const standIn = await readFile(path.join(root, "test/computer.js"), "utf8");
+  return convertV4MiniflareOptions({
+    workers: [
+      {
+        name: "gate",
+        modules: true,
+        script: await bundle("test/worker.ts"),
+        compatibilityDate: "2026-12-01",
+        compatibilityFlags: flags,
+        durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},
+        bindings: Object.fromEntries(
+          Object.entries(
+            bindings ?? {
+              GATE_SETTINGS: SETTINGS,
+              T3_TOKEN_PC: "token-pc",
+              GROQ_API_KEY: "groq-key",
+            },
+          ).map(([name, value]) => [
+            name,
+            typeof value === "string" ? value : JSON.stringify(value),
+          ]),
+        ),
+        // mac has a service but no token, so it is offline.
+        serviceBindings: {
+          COMPUTER_PC: "computer",
+          COMPUTER_MAC: "computer",
+          COMPUTER_LAB_2: "computer",
+          ...Object.fromEntries(apart.map((id) => [`COMPUTER_${bindingName(id)}`, `own-${id}`])),
+        },
+        assets: {
+          directory: assetsDir,
+          binding: "ASSETS",
+          run_worker_first: true,
+          routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
+          assetConfig: { html_handling: "none", not_found_handling: "none" },
+        },
+        outboundService: async (request) => {
+          if (request.url.startsWith("https://www.googleapis.com/service_accounts/v1/jwk/"))
+            return MiniResponse.json({ keys: [jwk] });
+          if (request.url === "https://api.groq.com/openai/v1/audio/transcriptions")
+            return groq(request as unknown as Request);
+          if (alerts && request.url === "https://ntfy.sh/example-topic") {
+            alerts.push(await request.text());
+            return new MiniResponse(null, { status: 204 });
+          }
+          return new MiniResponse("no network", { status: 500 });
+        },
+      },
+      ...["computer", ...apart.map((id) => `own-${id}`)].map((name) => ({
+        name,
+        modules: true,
+        script: standIn,
+        compatibilityDate: "2026-12-01",
+        compatibilityFlags: flags,
+      })),
+    ],
+  });
 }

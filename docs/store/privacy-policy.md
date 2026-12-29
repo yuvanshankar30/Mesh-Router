@@ -65,7 +65,7 @@ and your last choices. **Sign out** ends the session and removes the computer li
 
 - Do not use voice typing, and no recording is sent. You can refuse microphone access in iOS Settings.
 - **Devices** on the website shows every signed-in browser and connected device, and **Remove** ends one.
-- **Sign out everywhere** ends all sessions.
+- **Sign out everywhere** ends all your sessions.
 - To get a copy of your data, or to delete your sign-in account and saved chat list, email the contact above.
   We answer within `[BLANK: number]` days.
 

@@ -1,12 +1,12 @@
 import type { JWTPayload } from "jose";
 import { LIMITS } from "./config.ts";
-import type { Settings } from "./settings.ts";
+import { personOf, type Settings } from "./settings.ts";
 
-export function allowedEmail(email: unknown, allowed: readonly string[]): string | null {
+export function allowedEmail(email: unknown, settings: Settings): string | null {
   // ASCII first: some non-ASCII letters lowercase into ASCII ones.
   if (typeof email !== "string" || !/^[\x21-\x7e]+$/.test(email)) return null;
   const lower = email.toLowerCase();
-  return allowed.includes(lower) ? lower : null;
+  return personOf(settings, lower) === null ? null : lower;
 }
 
 /** What a device calls itself, safe to show as plain text: no control or invisible characters. */
@@ -33,5 +33,5 @@ export function checkClaims(payload: JWTPayload, settings: Settings): string | n
   if (email_verified !== true) return null;
   const provider = (firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
   if (provider !== "google.com") return null;
-  return allowedEmail(email, settings.allowedEmails);
+  return allowedEmail(email, settings);
 }

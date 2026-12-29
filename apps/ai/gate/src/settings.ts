@@ -1,1 +1,1 @@
-export * from "../../meshrouter/scripts/lib/hosting-settings-schema.ts";
+export * from "../../meshrouter/scripts/lib/hosting-people.ts";

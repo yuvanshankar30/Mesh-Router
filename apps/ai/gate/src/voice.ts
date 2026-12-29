@@ -1,5 +1,5 @@
 import { LIMITS } from "./config.ts";
-import { json } from "./http.ts";
+import { json, readUpTo } from "./http.ts";
 
 const GROQ = "https://api.groq.com/openai/v1/audio/transcriptions";
 const MODEL = "whisper-large-v3-turbo";
@@ -17,25 +17,6 @@ const FORMATS: Record<string, string> = {
 
 type Segment = { text?: string; no_speech_prob?: number; avg_logprob?: number };
 
-/** The body, or null once it is larger than `max`. */
-async function readUpTo(request: Request, max: number): Promise<Blob | null> {
-  if (Number(request.headers.get("content-length") ?? 0) > max) return null;
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value as Uint8Array<ArrayBuffer>);
-  }
-  return new Blob(parts);
-}
-
 /** Silence makes Whisper invent words ("Thank you."). Its own doubts about them are the sign. */
 export function spokenText(result: { text?: string; segments?: Segment[] }): string {
   if (!result.segments?.length) return (result.text ?? "").trim();
@@ -51,7 +32,8 @@ export async function transcribe(request: Request, key: string): Promise<Respons
   const type = (request.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase();
   const extension = FORMATS[type ?? ""];
   if (!type || !extension) return json(415, { error: "unsupported_audio" });
-  const audio = await readUpTo(request, LIMITS.voiceBytes);
+  const large = Number(request.headers.get("content-length") ?? 0) > LIMITS.voiceBytes;
+  const audio = large ? null : await readUpTo(request.body, LIMITS.voiceBytes);
   if (!audio) return json(413, { error: "too_large" });
   if (audio.size === 0) return json(200, { text: "" });
 

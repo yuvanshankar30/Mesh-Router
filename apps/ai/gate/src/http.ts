@@ -65,6 +65,41 @@ export function secure(
   return headers;
 }
 
+/** What the limits count by. One line or server has a whole IPv6 /64, so that is one address. */
+export function addressOf(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const [start = "", end] = ip.split("::");
+  const first = start.split(":").filter(Boolean);
+  const last = end?.split(":").filter(Boolean) ?? [];
+  while (end !== undefined && first.length + last.length < 8) first.push("0");
+  return [...first, ...last].slice(0, 4).join(":");
+}
+
+/** All of a body, or null once it is larger than `max`. */
+export async function readUpTo(body: ReadableStream | null, max: number): Promise<Blob | null> {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  const reader = body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value as Uint8Array<ArrayBuffer>);
+  }
+  return new Blob(parts);
+}
+
+/** A computer's JSON. Throws once it is larger than `max`, counted as unpacked. */
+export async function jsonUpTo(response: Response, max: number): Promise<unknown> {
+  const body = await readUpTo(response.body, max);
+  if (!body) throw new Error("The answer is too large");
+  return JSON.parse(await body.text());
+}
+
 export function json(status: number, body: unknown, extra?: Record<string, string>): Response {
   const headers = secure(new Headers(extra), { csp: NO_CONTENT_CSP });
   headers.set("content-type", "application/json");
