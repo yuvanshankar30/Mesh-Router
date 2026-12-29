@@ -41,3 +41,25 @@ Limits and labels live in `scripts/metrics/gate/report.ts`. The numbers are mach
 - The real MeshRouter home is never opened: nothing here uses `~/.t3` or `$T3CODE_HOME`. The seed refuses a directory inside either, and the gate's assets are built into the temp dir, not `apps/ai/gate/assets-dist`.
 - The only files outside the temp dir are in `--out`, if given.
 - Success, failure and SIGINT/SIGTERM all stop the server and its agents, Miniflare, Chrome and the relays, then delete the temp dir unless `--keep` was passed.
+
+## Results
+
+December 28, 2026, MacBook with an Apple M5 and 16 GB, 500 chats, 400 turns in the long chat, 20 working agents, 3 rounds. The Mac was also doing other work, so compare the times loosely. The KB numbers barely change between runs.
+
+| What | Before | After | Limit |
+| :-- | --: | --: | --: |
+| First load until the chats show (ms) | 1999 | 1591 | 5000 |
+| First load: computer to gate, socket (KB) | **355** | 31 | 200 |
+| Open the very long chat (ms) | 660 | 240 | 1000 |
+| Open it: computer to gate, socket (KB) | **108** | 13 | 100 |
+| Typing: key to screen, median (ms) | 32 | 24 | 50 |
+| Watching the list, agents at work (KB a minute) | 159 | 18 | 500 |
+| Watching one working chat (KB a minute) | 352 | 27 | 500 |
+| Page memory (MB) | 78 | 77 | 200 |
+| Server memory (MB) | 327 | 388 | 1000 |
+
+**What was wrong:** the gate dropped the browser's request for a compressed live connection and made none of its own, so a computer sent every chat list and answer uncompressed over its home internet line. Now the gate asks for it. The test is "forwards text and binary in order with only the computer's token" in `apps/ai/gate/test/gate.test.ts`.
+
+**Not measured:** the same through a real Cloudflare tunnel. After the first deploy with this change, check that chats open and update on the site.
+
+**Next, if it is ever needed:** the first load sends 3.7 MB from the gate to the browser. Most of it is the app itself, which the browser keeps after the first visit.

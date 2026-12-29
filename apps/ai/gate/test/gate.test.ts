@@ -392,6 +392,8 @@ describe("relay", () => {
     const seen = JSON.parse(live.messages[0] as string);
     expect(seen.path).toBe("/ws?wsTicket=t");
     expect(seen.headers.authorization).toBe("Bearer token-pc");
+    // Without it a list of 500 chats is eleven times larger on its way from the computer.
+    expect(seen.headers["sec-websocket-extensions"]).toBe("permessage-deflate");
     for (const name of [
       "cookie",
       "origin",
