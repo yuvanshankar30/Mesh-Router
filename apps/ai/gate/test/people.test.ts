@@ -541,6 +541,16 @@ describe("what everyone shares", () => {
     expect(devices).toHaveLength(100);
   });
 
+  it("never ends the phone that signs in its watch", async () => {
+    const aPhone = await phone(await browser(A), A);
+    await control("age", "60000");
+    // With these the person has 100, and the phone is the one unused the longest.
+    for (let i = 0; i < 99; i++) await browser(A);
+    expect(await status(aPhone)).toBe(200);
+    const aWatch = await watch(aPhone);
+    expect([await status(aPhone), await status(aWatch)]).toEqual([200, 200]);
+  });
+
   it("takes no huge answer from a computer", async () => {
     const a = await browser(A);
     const online = async (url: string) => {
