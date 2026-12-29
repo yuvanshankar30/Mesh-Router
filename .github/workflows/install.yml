@@ -34,6 +34,9 @@ jobs:
             shell: powershell
           - os: macos-26
             shell: bash
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,7 +48,6 @@ jobs:
           package-manager-cache: false
 
       - name: Install pnpm
-        shell: ${{ matrix.shell }}
         run: npm install -g pnpm@12.26.0
 
       # Both installers check for cloudflared even when the tunnel is skipped.
@@ -65,7 +67,6 @@ jobs:
         run: brew install cloudflared
 
       - name: Install twice, update, undo, back up, restore and uninstall
-        shell: ${{ matrix.shell }}
         env:
           RUNNER_KIND: ${{ runner.environment }}
         run: node .github/scripts/check-install.mjs
