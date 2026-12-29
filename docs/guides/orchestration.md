@@ -65,10 +65,11 @@ the shared checkout is dirty, the response warns that those changes are excluded
 needed changes first or tell the helper to work from the last commit. If the folder has no Git
 repository available, start a read-only helper or start the writing task in a separate Git checkout.
 
-On a linked computer, request `isolation: "worktree"` explicitly. The peer prepares the worktree
-from that project's default branch and returns the work as a branch, so the project there must have
-the lead's repository. If the lead lacks the commit the helper started from, the task still ends
-with the helper's answer and says how to fetch the work ([`RemoteDelegation.ts`][remote]).
+On a linked computer, request `isolation: "worktree"` explicitly. Fetch the base on both
+computers first. The lead checks the linked project, account, model and tools, then asks for a
+worktree at the exact base commit it checked. Both computers need that commit. The result
+names a branch on the lead computer or explains how to recover the work
+([two-computer guide](../../apps/ai/meshrouter/docs/user/remote-access.md#check-a-delegated-job-on-two-computers)).
 
 ### Bring a helper's edits back
 
@@ -182,7 +183,8 @@ A stronger model must still be on an account the person allowed.
 - **Only advice:** the server tells the lead that the task failed. It doesn't retry the work, with one exception below, and nothing counts the lead's retries.
 - **The exception is a usage limit.** If **Resume after usage limits** is on, or a person chose **Resume at reset** in the helper's chat, the same helper continues after the reset ([`UsageLimitRecoveryWorker.ts`][recovery]). The setting is off by default. Cancel the task with `task_cancel` before you start a replacement, or both may do the same work.
 - The server can repeat its own steps, such as starting a turn ([`EffectWorker.ts`][worker]), and can continue a turn that a restart cut off ([`RestartContinuation.ts`][restart]). Neither is a retry of a failed task.
-- If you don't know whether a `delegate_task` call went through, repeat it with the same `clientRequestId`. You get the same task back, not a second one.
+- If you don't know whether a `delegate_task` call went through, repeat it in the same provider session with the same `clientRequestId`. For a linked task the lead can look up its recorded task while the other computer is offline.
+- A linked helper that loses its server mid-turn does not automatically continue after restart. An offline `task_status` summary alone cannot tell you that the helper stopped. Wait for the final status and inspect partial work before retrying with a new request ID.
 
 ### 8. A person approves
 

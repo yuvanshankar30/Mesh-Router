@@ -9,49 +9,11 @@ import * as NodeURL from "node:url";
 import { chromium } from "playwright-core";
 import { expect, it, onTestFinished } from "vite-plus/test";
 
+import { LOOPBACK, RECORDER } from "../testkit/LoopbackOnly.ts";
+
 const serverDir = NodePath.resolve(import.meta.dirname, "..");
 const webDir = NodePath.resolve(serverDir, "../web");
 const T3_CODE = /\bt3\.(?:codes|chat|gg|tools)\b|t3tools|pingdotgg|\/t3(?:@|\/|$)/i;
-const LOOPBACK = /^(?:localhost|127\.0\.0\.1|::1|\[::1\]|0\.0\.0\.0|::)$/;
-
-// Loaded into every Node process of the start: writes down each address outside this computer and
-// refuses the connection.
-const RECORDER = `
-import NodeDns from "node:dns";
-import * as NodeFS from "node:fs";
-import * as NodeNet from "node:net";
-const loopback = ${LOOPBACK};
-const record = (address) => NodeFS.appendFileSync(process.env.OUTGOING_LOG, address + "\\n");
-const refuse = (address) => {
-  record(address);
-  return Object.assign(new Error("No network in this test: " + address), { code: "ENETUNREACH" });
-};
-const fetch = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  const url = new URL(input instanceof Request ? input.url : input);
-  if (/^https?:$/.test(url.protocol) && !loopback.test(url.hostname)) throw refuse(url.href);
-  return fetch(input, init);
-};
-const connect = NodeNet.Socket.prototype.connect;
-NodeNet.Socket.prototype.connect = function (...args) {
-  const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-  const options = typeof first === "object" ? first : { port: first, host: args[1] };
-  const host = typeof options.host === "string" ? options.host : "localhost";
-  if (!options.path && !loopback.test(host)) {
-    const error = refuse(host + ":" + options.port);
-    process.nextTick(() => this.destroy(error));
-    return this;
-  }
-  return connect.apply(this, args);
-};
-for (const api of [NodeDns, NodeDns.promises]) {
-  const lookup = api.lookup;
-  api.lookup = (host, ...rest) => {
-    if (!loopback.test(host) && !NodeNet.isIP(host)) record(host);
-    return lookup(host, ...rest);
-  };
-}
-`;
 
 const freePort = () =>
   new Promise<number>((resolve) => {

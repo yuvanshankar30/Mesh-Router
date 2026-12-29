@@ -50,6 +50,7 @@ import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
+import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as McpSchema from "effect/ai/McpSchema";
@@ -1316,14 +1317,23 @@ const setupDelegation = (options?: {
     return { thread, b, offers, database, a };
   });
 
-it.effect.each(["project", "account", "both"] as const)(
+it.effect.each(["project", "account", "both", "project access"] as const)(
   "refuses a linked task before launch when the peer lacks %s",
   (missing) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const { a, thread } = yield* setupDelegation();
-        const projectId = missing === "account" ? boxProject : "project:missing";
-        const providerInstanceId = missing === "project" ? instanceId : "missing-account";
+        const { a, b, thread } = yield* setupDelegation();
+        if (missing === "project access") {
+          yield* b.settings.updateSettings({
+            projectSettingsOverrides: {
+              [boxProject]: { providerInstances: { [instanceId]: { enabled: false } } },
+            },
+          });
+        }
+        const projectId =
+          missing === "project" || missing === "both" ? "project:missing" : boxProject;
+        const providerInstanceId =
+          missing === "account" || missing === "both" ? "missing-account" : instanceId;
         const result = yield* a.call("delegate_task", {
           task: "Check the repository.",
           target: {
@@ -1336,14 +1346,16 @@ it.effect.each(["project", "account", "both"] as const)(
         expect(result.isError).toBe(true);
         const detail = JSON.stringify(result);
         expect(detail).toContain("Nothing was started");
-        if (missing !== "account") expect(detail).toContain("Project project:missing");
-        if (missing !== "project") expect(detail).toContain("Account missing-account");
+        if (projectId !== boxProject) expect(detail).toContain("Project project:missing");
+        if (providerInstanceId !== instanceId) expect(detail).toContain("Account missing-account");
+        if (missing === "project access")
+          expect(detail).toContain("Account codex is disabled for project app");
         expect(yield* Ref.get(thread.launched)).toBeNull();
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("launches on an older peer and reports that project preflight was skipped", () =>
+it.effect("refuses to launch when an older peer cannot check the project", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const nativeFetch = yield* FetchHttpClient.Fetch;
@@ -1368,15 +1380,49 @@ it.effect("launches on an older peer and reports that project preflight was skip
       const { a, thread } = yield* setupDelegation().pipe(
         Effect.provideService(FetchHttpClient.Fetch, fetch),
       );
-      const accepted = yield* a.call("delegate_task", {
+      const refused = yield* a.call("delegate_task", {
         task: "Check the project.",
         target: { environmentId: box.environmentId },
       });
-      expect(accepted.isError, JSON.stringify(accepted.content)).toBe(false);
-      expect(accepted.structuredContent).toMatchObject({
-        summary: expect.stringContaining("too old"),
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain("too old");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a silent peer cannot hold a status read open", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const nativeFetch = yield* FetchHttpClient.Fetch;
+      const pending = Promise.withResolvers<void>();
+      const stalled = Promise.withResolvers<Response>();
+      let silent = false;
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        if (
+          silent &&
+          init?.body instanceof Uint8Array &&
+          new TextDecoder().decode(init.body).includes('"t3_thread_read"')
+        ) {
+          pending.resolve();
+          return stalled.promise;
+        }
+        return nativeFetch(input, init);
+      };
+      const { a } = yield* setupDelegation().pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      );
+      const { taskId } = yield* delegateToBox(a);
+      silent = true;
+      const status = yield* a.call("task_status", { taskId }).pipe(Effect.forkChild);
+      yield* Effect.promise(() => pending.promise);
+      yield* TestClock.adjust("10 seconds");
+      const result = yield* Fiber.join(status);
+      expect(result.structuredContent).toMatchObject({
+        workState: "working",
+        summary: expect.stringContaining("offline"),
       });
-      expect(yield* Ref.get(thread.launched)).not.toBeNull();
+      stalled.resolve(new Response(null, { status: 503 }));
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
@@ -1713,6 +1759,21 @@ it.effect.each([
       >([]);
       const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
       const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const git = (...args: string[]) =>
+        spawner.string(ChildProcess.make("git", args, { cwd: home }));
+      yield* git("init", "-b", "main");
+      yield* git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "Base",
+      );
+      const baseCommit = (yield* git("rev-parse", "HEAD")).trim();
       const launches = yield* Ref.make<ReadonlyArray<string>>([]);
       const asked = yield* Deferred.make<void>();
       const followed = yield* Deferred.make<void>();
@@ -1743,7 +1804,11 @@ it.effect.each([
               });
             }
             if (tool.name === "t3_delegated_project_check") {
-              return Effect.succeed({ problems: [], repositoryKey: "github.com/acme/app" });
+              return Effect.succeed({
+                problems: [],
+                repositoryKey: "github.com/acme/app",
+                baseCommit,
+              });
             }
             return Ref.update(launches, (seen) => [
               ...seen,
@@ -1773,10 +1838,17 @@ it.effect.each([
 
       yield* Effect.scoped(
         Effect.gen(function* () {
-          const before = yield* makeLaptop(database, offers, undefined, undefined, {
-            forwarding: boxStandIn(false),
+          const before = yield* makeLaptop(
+            database,
+            offers,
+            undefined,
+            undefined,
+            {
+              forwarding: boxStandIn(false),
+              home,
+            },
             home,
-          });
+          );
           yield* seedParent(before);
           const delegating = yield* before
             .call("delegate_task", {
@@ -1850,8 +1922,7 @@ it.effect.each([
 
       const tasks = (yield* after.orchestrator.getThreadProjection(parentThreadId)).subagents;
       expect(tasks.map((task) => task.remoteChild?.threadId)).toEqual([helper]);
-      // The box named no base commit to check, and the work still has to come back as a branch.
-      expect(tasks[0]?.remoteChild).toMatchObject({ preflightSkipped: true, returnWorktree: true });
+      expect(tasks[0]?.remoteChild).toMatchObject({ returnWorktree: true });
       const [first, second] = yield* Ref.get(launches);
       expect(second).toBe(first);
     }),
@@ -3264,7 +3335,10 @@ it.effect("delegations stay in the peer project root unless worktree isolation i
       expect(worktree.isError, JSON.stringify(worktree.content)).toBe(false);
       expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toMatchObject({
         type: "worktree",
-        startFromOrigin: true,
+        startFromOrigin: false,
+        baseRef: (yield* spawner.string(
+          ChildProcess.make("git", ["rev-parse", "HEAD"], { cwd: repo }),
+        )).trim(),
       });
     }),
   ).pipe(Effect.provide(Layer.merge(NodeHttpServer.layerTest, NodeServices.layer))),

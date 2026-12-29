@@ -32,6 +32,7 @@ import {
   ProjectUpdatePayload,
 } from "@t3tools/contracts/project";
 import { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { RuntimeMode, ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import {
   SourceControlCloneRepositoryInput,
@@ -304,7 +305,11 @@ export const MAX_DELEGATED_BUNDLE_BYTES = 4 * 1024 * 1024;
 
 const DelegatedProjectCheckTool = Tool.make("t3_delegated_project_check", {
   ...shared,
-  parameters: Schema.Struct({ projectId: ProjectId, worktree: Schema.Boolean }),
+  parameters: Schema.Struct({
+    projectId: ProjectId,
+    worktree: Schema.Boolean,
+    providerInstanceId: Schema.optional(ProviderInstanceId),
+  }),
   success: Schema.Struct({
     problems: Schema.Array(Schema.String),
     repositoryKey: Schema.optional(Schema.String),

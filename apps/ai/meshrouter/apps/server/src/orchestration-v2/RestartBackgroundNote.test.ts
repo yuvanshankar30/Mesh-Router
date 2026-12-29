@@ -1,10 +1,12 @@
 import { assert, it } from "@effect/vitest";
 import {
+  EnvironmentId,
   MessageId,
   NodeId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
+  ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type {
@@ -28,6 +30,7 @@ import {
   pendingStoppedDelegatedTasks,
   pendingStoppedPullRequestWatches,
   previousTurnInterruptedOnFailure,
+  restartContinuationBlockReason,
   restartContinuationNote,
   stoppedDelegatedTasksNote,
   stoppedPullRequestWatchesNote,
@@ -57,6 +60,32 @@ const turnFor = (source: OrchestrationV2Run) => ({
   runAttemptId: source.activeAttemptId,
   providerThreadId: source.providerThreadId!,
   status: "completed" as const,
+});
+
+it("leaves a linked helper stopped for the lead to retry after restart", () => {
+  const projection = {
+    thread: { archivedAt: null, deletedAt: null, settledOverride: null },
+    runtimeRequests: [],
+    providerTurns: [],
+    turnItems: [],
+  };
+  const source = run(1, claudeThread, { status: "cancelled" });
+  const now = DateTime.makeUnsafe(1000);
+  assert.isUndefined(restartContinuationBlockReason(projection, source, now, false));
+  const delegatedFrom = {
+    environmentId: EnvironmentId.make("lead"),
+    threadId: ThreadId.make("parent"),
+    title: "Lead",
+  };
+  assert.equal(
+    restartContinuationBlockReason(
+      { ...projection, thread: { ...projection.thread, delegatedFrom } },
+      source,
+      now,
+      false,
+    ),
+    "linked-delegation",
+  );
 });
 
 it("keeps the note for the provider thread that lost the work across a provider switch", () => {

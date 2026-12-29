@@ -220,7 +220,7 @@ function permissionRejectedToolCallId(request: LogicalFrame, answer: unknown): s
   return rejected ? params.toolCall?.toolCallId : undefined;
 }
 
-function runAgent(): void {
+export function runAgent(beforeTurn?: (cwd: string, prompt: unknown) => Promise<void>): void {
   const scenarios: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
@@ -416,6 +416,7 @@ function runAgent(): void {
         const sessionId = String(params.sessionId);
         const session = sessions.get(sessionId);
         if (session === undefined) throw new Error(`Unknown session ${sessionId}`);
+        if (beforeTurn !== undefined) await beforeTurn(session.cwd, params.prompt);
         const turns = loadTurns(session.model);
         const turn = turns[session.promptCount % Math.max(turns.length, 1)];
         session.promptCount += 1;
