@@ -188,12 +188,14 @@ function checkVersion(version) {
   const status = installer("status");
   assert.equal(/^version:\s+(.+)$/m.exec(status)?.[1], version);
   assert(status.includes(`answers on port ${port}`));
-  assert.match(status, /gate token:\s+none found/);
   if (windows) {
+    assert.match(status, /gate token:\s+none found/);
     assert.match(status, /MeshRouter Server\s+Running/);
     assert.doesNotMatch(status, /MeshRouter Tunnel/);
   } else {
     assert.match(status, /tunnel:\s+not installed/);
+    // Only a website uses the gate token, and only with a tunnel.
+    assert.doesNotMatch(status, /gate token/);
   }
 }
 
