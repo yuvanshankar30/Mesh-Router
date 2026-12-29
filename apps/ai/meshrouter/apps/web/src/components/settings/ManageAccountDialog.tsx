@@ -67,17 +67,6 @@ export function ManageAccountDialog(props: ManageProps) {
           m,
         )
       : null;
-  if (signingIn && description) {
-    return (
-      <ProviderSignInDialog
-        environmentId={environmentId}
-        environmentLabel={props.environmentLabel}
-        instanceId={instanceId}
-        name={description.name}
-        onClose={() => setSigningIn(false)}
-      />
-    );
-  }
   return (
     <Dialog
       open
@@ -107,6 +96,15 @@ export function ManageAccountDialog(props: ManageProps) {
           </>
         )}
       </WizardPopup>
+      {signingIn && description ? (
+        <ProviderSignInDialog
+          environmentId={environmentId}
+          environmentLabel={props.environmentLabel}
+          instanceId={instanceId}
+          name={description.name}
+          onClose={() => setSigningIn(false)}
+        />
+      ) : null}
     </Dialog>
   );
 }
