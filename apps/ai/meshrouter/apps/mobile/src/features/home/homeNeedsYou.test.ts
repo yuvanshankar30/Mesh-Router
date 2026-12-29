@@ -3,9 +3,11 @@ import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/ba
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import {
   homeNeedsYouDelegatedChildren,
+  homeNeedsYouFolds,
   homeNeedsYouProjectScopes,
   homeNeedsYouThreads,
   homeThreadNeedsYou,
@@ -16,6 +18,7 @@ const localEnvironmentId = EnvironmentId.make("local");
 const remoteEnvironmentId = EnvironmentId.make("remote");
 const projectA = ProjectId.make("project-a");
 const projectB = ProjectId.make("project-b");
+const shelves = { now: "2026-06-02T00:00:00.000Z", queuedThreadKeys: new Set<string>() };
 
 function makeThread(
   id: string,
@@ -86,7 +89,7 @@ describe("home needs you", () => {
       false,
     ]);
     expect(
-      homeNeedsYouThreads(threads, { environmentId: null, projectRefs: null }).map(
+      homeNeedsYouThreads(threads, { environmentId: null, projectRefs: null }, shelves).map(
         (thread) => thread.id,
       ),
     ).toEqual(["approval", "input", "action", "limited", "request", "failed"]);
@@ -108,7 +111,7 @@ describe("home needs you", () => {
     });
     const threads = [localA, localB, remoteA, archived];
     const ids = (scope: HomeNeedsYouScope) =>
-      homeNeedsYouThreads(threads, scope).map((thread) => thread.id);
+      homeNeedsYouThreads(threads, scope, shelves).map((thread) => thread.id);
 
     expect(ids({ environmentId: null, projectRefs: null })).toEqual([
       "local-a",
@@ -157,13 +160,61 @@ describe("home needs you", () => {
       ["parent-c", [makeThread("child-failed", { runtime: runtimeWithStatus("failed") })]],
     ]);
 
-    const filtered = homeNeedsYouDelegatedChildren(children, {
-      environmentId: null,
-      projectRefs: null,
-    });
+    const filtered = homeNeedsYouDelegatedChildren(
+      children,
+      { environmentId: null, projectRefs: null },
+      shelves,
+    );
     expect([...filtered].map(([key, rows]) => [key, rows.map((row) => row.id)])).toEqual([
       ["parent-a", ["child-approval"]],
       ["parent-c", ["child-failed"]],
     ]);
+  });
+
+  const everything = { environmentId: null, projectRefs: null };
+  const ids = (threads: ReadonlyArray<EnvironmentThreadShell>, queued: string[] = []) =>
+    homeNeedsYouThreads(threads, everything, {
+      ...shelves,
+      queuedThreadKeys: new Set(queued),
+    }).map((thread) => thread.id);
+
+  it("leaves out settled chats unless a message is queued", () => {
+    const settled = makeThread("settled", {
+      runtime: runtimeWithStatus("failed", "usage_limit"),
+      settledOverride: "settled",
+    });
+
+    expect(ids([settled])).toEqual([]);
+    expect(ids([settled], [scopedThreadKey(localEnvironmentId, settled.id)])).toEqual(["settled"]);
+  });
+
+  it("leaves out snoozed chats", () => {
+    const snoozed = makeThread("snoozed", {
+      runtime: runtimeWithStatus("failed", "usage_limit"),
+      snoozedUntil: "2026-07-01T00:00:00.000Z",
+      snoozedAt: "2026-06-01T12:00:00.000Z",
+    });
+
+    expect(ids([snoozed])).toEqual([]);
+  });
+
+  it("opens collapsed folders, Pinned and groups only while filtering", () => {
+    const toggles: string[] = [];
+    const saved = {
+      collapsedKeys: new Set(["project:a", "section:pinned"]),
+      toggledGroupKeys: new Set(["group"]),
+      toggleFolder: (key: string) => void toggles.push(key),
+      toggleGroup: (key: string) => void toggles.push(key),
+    };
+
+    const filtering = homeNeedsYouFolds(true, saved);
+    expect([...filtering.collapsedKeys]).toEqual([]);
+    expect(filtering.toggledGroupKeys).toBeUndefined();
+    expect(homeNeedsYouFolds(true, saved).collapsedKeys).toBe(filtering.collapsedKeys);
+    // The saved folds stay as they were: a tap would change them without showing it.
+    filtering.toggleFolder("project:a");
+    filtering.toggleGroup("group");
+    expect(toggles).toEqual([]);
+    expect(homeNeedsYouFolds(false, saved)).toBe(saved);
   });
 });

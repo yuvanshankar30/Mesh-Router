@@ -10,20 +10,15 @@ describe("threadRowStatusWord", () => {
   };
 
   it("names the statuses that share an orange or red dot", () => {
-    expect((["approval", "input", "limited", "failed"] as const).map(word)).toEqual([
-      "Approval",
-      "Input",
-      "Limited",
-      "Failed",
-    ]);
+    expect(
+      (["approval", "input", "action", "request", "limited", "failed"] as const).map(word),
+    ).toEqual(["Approval", "Input", "Needs you", "Request", "Limited", "Failed"]);
   });
 
   it("leaves idle, working and other rows with only their dot", () => {
     expect(
       (
         [
-          "action",
-          "request",
           "preparing",
           "working",
           "waiting",
@@ -33,6 +28,6 @@ describe("threadRowStatusWord", () => {
           "offline",
         ] as const
       ).map(word),
-    ).toEqual(Array.from({ length: 9 }, () => null));
+    ).toEqual(Array.from({ length: 7 }, () => null));
   });
 });

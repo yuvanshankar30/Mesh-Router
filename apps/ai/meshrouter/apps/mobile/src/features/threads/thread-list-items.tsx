@@ -180,7 +180,7 @@ import { lineLimit } from "../../lib/lineLimit";
 import { ThreadListStatusDot } from "./ThreadListStatusDot";
 import { threadListStatusDotClassName } from "./threadListDotShape";
 import { THREAD_ROW_STATUS_WORDS, threadRowStatusWord } from "./threadRowStatusWords";
-import { canStopThreadFromList } from "./threadRowStop";
+import { canStopThreadFromList, THREAD_ROW_STOP_MESSAGE } from "./threadRowStop";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
   ThreadHostPressureIcon,
@@ -235,15 +235,13 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
     iconTintClassName: "accent-adaptive-indigo-600-300",
   },
   action: {
-    label: msg({
-      context: "thread status, the agent waits until the user does something outside the thread",
-    })`Needs you`,
+    label: THREAD_ROW_STATUS_WORDS.action,
     icon: "person.crop.circle.badge.exclamationmark.fill",
     className: "text-adaptive-indigo-600-300",
     iconTintClassName: "accent-adaptive-indigo-600-300",
   },
   request: {
-    label: msg({ context: "thread status, a guest request is waiting" })`Request`,
+    label: THREAD_ROW_STATUS_WORDS.request,
     icon: "person.fill",
     className: "text-adaptive-fuchsia-600-300",
     iconTintClassName: "accent-adaptive-fuchsia-600-300",
@@ -1707,7 +1705,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const rawStatus = resolveThreadListStatus(thread);
   const status = resolveThreadListRowStatus(thread);
-  const canStop = canStopThreadFromList(status, props.canOperateThread);
+  // `=== true` tells React Compiler this is a plain boolean, so callbacks stay memoized.
+  const canStop = canStopThreadFromList(thread, status, props.canOperateThread) === true;
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
   const liveSyncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
@@ -1794,7 +1793,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     if (!canStop) return;
     Dialog.confirm({
       title: gt`Stop agent?`,
-      message: gt`This chat's reply and its commands stop.`,
+      message: m(THREAD_ROW_STOP_MESSAGE),
       confirmText: gt({ context: "verb, confirm button" })`Stop`,
       destructive: true,
       onConfirm: () => {

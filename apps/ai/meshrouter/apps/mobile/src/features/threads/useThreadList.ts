@@ -196,6 +196,8 @@ export function useThreadList(input: {
   readonly selectedThreadKey: string | null;
   /** Sub-chats by their parent's thread key, listed under it in project folders. */
   readonly delegatedChildren?: ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>>;
+  /** `threads` is filtered, so older settled threads are neither paged in nor counted. */
+  readonly hidesOlderSettled?: boolean;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
@@ -291,7 +293,9 @@ export function useThreadList(input: {
     scopes,
     expanded: input.settledShelfExpanded,
     // A search lists only matches, so the shelf would page forever; loaded pages stay.
-    visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
+    // A filtered list would page forever for the same reason.
+    visibleCount:
+      input.searchQuery.trim().length === 0 && !input.hidesOlderSettled ? input.settledLimit : 0,
   });
   const { isListed, unloadedCount } = olderSettledShelf;
   const layout = useMemo(
@@ -323,17 +327,19 @@ export function useThreadList(input: {
         selectedThreadKey: input.selectedThreadKey,
         toggledGroupKeys: input.toggledGroupKeys,
         isListedSettled: isListed,
-        unloadedSettledCount: unloadedCount(
-          threads.filter(
-            (thread) =>
-              thread.archivedAt === null &&
-              scopes.some(
-                (scope) =>
-                  scope.environmentId === thread.environmentId &&
-                  (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
+        unloadedSettledCount: input.hidesOlderSettled
+          ? 0
+          : unloadedCount(
+              threads.filter(
+                (thread) =>
+                  thread.archivedAt === null &&
+                  scopes.some(
+                    (scope) =>
+                      scope.environmentId === thread.environmentId &&
+                      (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
+                  ),
               ),
-          ),
-        ),
+            ),
       }),
     [
       input.pendingOrder,
@@ -360,6 +366,7 @@ export function useThreadList(input: {
       isListed,
       unloadedCount,
       scopes,
+      input.hidesOlderSettled,
     ],
   );
   const olderSettledFailed = useOlderSettledShelfGrowth(
