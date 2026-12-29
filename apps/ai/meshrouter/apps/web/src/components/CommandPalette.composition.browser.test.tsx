@@ -12,6 +12,7 @@ import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId } from "../composerDraftStore";
+import { openFolder } from "../lib/openFolder";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
@@ -266,6 +267,35 @@ it("rejects a picked POSIX folder whose name ends in a space instead of adding i
   );
   expect(scopes.addProject).not.toHaveBeenCalled();
   expect(scopes.openDraft).not.toHaveBeenCalled();
+});
+
+it("opens the folder picked on this Mac as a project", async () => {
+  setup();
+  const postMessage = vi.fn<() => Promise<string | null>>().mockResolvedValueOnce(null);
+  using _webkit = stubGlobal("webkit", {
+    messageHandlers: { meshrouterPickFolder: { postMessage } },
+  });
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
+
+  postMessage.mockResolvedValueOnce("/workspace/picked");
+  await act(() => openFolder());
+  await vi.waitFor(() => expect(scopes.openDraft).toHaveBeenCalledTimes(1));
+  expect(scopes.addProject).toHaveBeenCalledTimes(1);
+  expect(scopes.addProject.mock.calls[0]?.[0]).toMatchObject({
+    environmentId,
+    input: { workspaceRoot: "/workspace/picked" },
+  });
+});
+
+it("asks which computer, then lists its folders, where this device has no folder window", async () => {
+  setup();
+  scopes.hasRemote = true;
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openFolder());
+  await page.getByText("Build machine", { exact: true }).click();
+  await expect.element(page.getByRole("combobox")).toHaveValue("/remote/");
 });
 
 it.each([

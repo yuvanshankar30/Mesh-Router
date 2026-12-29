@@ -8,7 +8,7 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 2. Open **Settings → Providers**, enable **Pi**, and refresh. Set **Command** if `pi` isn't on `PATH`.
 3. Choose **Sign in**. Pi opens in a terminal inside MeshRouter: type `/login`, then `/quit`. Or set your model provider's API key in the Pi instance's environment variables.
 
-To add another account, choose **Pi** again in **Add provider**. It gets its own sign-in and shares your Pi settings, skills, prompts, extensions, themes and installed packages. A package you added from a folder on your computer is not shared. Removing the account (in its settings on a phone) leaves its folder and sign-in on the server, so to remove the sign-in, choose **Sign in** and type `/logout` first.
+To add another account, choose **Pi** again in **Add provider**. It gets its own sign-in and shares your Pi settings, skills, prompts, extensions, themes and installed packages. A package you added from a folder on your computer is not shared. Removing the account (in **Manage account**) leaves its folder and sign-in on the server, so to remove the sign-in, choose **Sign in** and type `/logout` first.
 
 - In **Launch arguments**, `--provider` must be paired with `--model`. Flags that alter Pi's execution mode or session selection are rejected because MeshRouter manages them.
 - Update installer-managed Pi with `pi update`, or via your package manager (e.g. `nix profile upgrade pi`).

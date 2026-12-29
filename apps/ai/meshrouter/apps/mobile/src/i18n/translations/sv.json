@@ -25672,6 +25672,9 @@
   "bdd4f321d5e8a584": "Uppdateringen av inställningarna misslyckades.",
   "d6cd96276e3373fc": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort.",
   "429e90816617ff74": "Inloggningen finns kvar på datorn. Logga ut innan du tar bort kontot om du vill ta bort den.",
+  "65b2bd09ed92bcab": ["Ta bort ", ["provider"], "?"],
+  "047c13a2f1e27fd7": "Dess sparade inställningar återställs och den stängs av. Du kan slå på den igen i Inställningar. Chattarna finns kvar men behöver ett annat konto för att fortsätta.",
+  "4f412d4561cea094": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort. Chattarna finns kvar men behöver ett annat konto för att fortsätta.",
   "2d27e987622232bd": [
     "Ta bort leverantören ",
     [

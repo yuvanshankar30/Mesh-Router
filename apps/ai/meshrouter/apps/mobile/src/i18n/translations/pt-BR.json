@@ -25715,6 +25715,9 @@
   "bdd4f321d5e8a584": "Falha ao atualizar as configurações.",
   "d6cd96276e3373fc": "As configurações salvas dele, incluindo qualquer comando personalizado, serão removidas.",
   "429e90816617ff74": "O login continua no computador. Para removê-lo, saia antes de remover a conta.",
+  "65b2bd09ed92bcab": ["Remover ", ["provider"], "?"],
+  "047c13a2f1e27fd7": "As configurações salvas dele são redefinidas e ele é desativado. Você pode ativá-lo de novo em Configurações. Os chats permanecem, mas precisam de outra conta para continuar.",
+  "4f412d4561cea094": "As configurações salvas dele, incluindo qualquer comando personalizado, serão removidas. Os chats permanecem, mas precisam de outra conta para continuar.",
   "2d27e987622232bd": [
     "Remover o provedor ",
     [

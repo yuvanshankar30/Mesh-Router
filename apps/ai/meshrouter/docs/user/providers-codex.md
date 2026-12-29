@@ -16,7 +16,7 @@ If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_
 
 ## Use multiple accounts
 
-Open the model picker in a chat, select Codex, then **Account → Add account** (or **+**) and choose **Codex** again. On a phone, open **Settings → Providers → Add provider**. Then sign in there. MeshRouter gives the new account an **account folder** of its own, so both accounts share settings, skills and history and can continue the same threads. You can remove an account in its settings on a phone; its folder and saved sign-in stay on the server, so **Sign out** first if you don't want the sign-in there.
+Open the model picker in a chat, select Codex, then **Account → Add account** (or **+**) and choose **Codex** again. On a phone, open **Settings → Providers → Add provider**. Then sign in there. MeshRouter gives the new account an **account folder** of its own, so both accounts share settings, skills and history and can continue the same threads. **Account → Manage account** renames an account, sets its color or removes it. After a removal its folder and saved sign-in stay on the server, so **Sign out** first if you don't want the sign-in there.
 
 To set up the folder yourself:
 

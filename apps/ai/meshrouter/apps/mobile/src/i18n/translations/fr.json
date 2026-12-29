@@ -25599,6 +25599,9 @@
   "bdd4f321d5e8a584": "La mise à jour des paramètres a échoué.",
   "d6cd96276e3373fc": "Ses paramètres enregistrés, y compris une éventuelle commande personnalisée, seront supprimés.",
   "429e90816617ff74": "Sa connexion reste sur l’ordinateur. Pour la supprimer, déconnectez-vous avant de supprimer le compte.",
+  "65b2bd09ed92bcab": ["Supprimer ", ["provider"], " ?"],
+  "047c13a2f1e27fd7": "Ses paramètres enregistrés sont réinitialisés et il est désactivé. Vous pouvez le réactiver dans les paramètres. Les discussions sont conservées, mais il leur faut un autre compte pour continuer.",
+  "4f412d4561cea094": "Ses paramètres enregistrés, y compris une éventuelle commande personnalisée, seront supprimés. Les discussions sont conservées, mais il leur faut un autre compte pour continuer.",
   "2d27e987622232bd": [
     "Supprimer le fournisseur ",
     [

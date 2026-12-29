@@ -18,7 +18,7 @@ To add another Claude account, open the model picker in a chat, select Claude, t
 
 To use an account that is already signed in elsewhere, such as one in `~/.claude_personal`, set **Config folder** to that folder. To make a new one share your first account's folder instead, clear **Config folder** in its settings on a phone; both then use one sign-in. Always use `CLAUDE_CONFIG_DIR` rather than `HOME` in a terminal so system keychain paths stay intact.
 
-To sign out or switch the sign-in of an account, choose **Account → Manage account**. You can remove an account in its settings on a phone; its folder and saved sign-in stay on the server, so **Sign out** first if you don't want the sign-in there.
+To sign out or switch the sign-in of an account, choose **Account → Manage account**. The same window renames the account, sets its color or removes it. After a removal its folder and saved sign-in stay on the server, so **Sign out** first if you don't want the sign-in there.
 
 - Existing threads can only switch between Claude instances sharing the same config directory.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).

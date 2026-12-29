@@ -25741,6 +25741,9 @@
   "bdd4f321d5e8a584": "Falló la actualización de los ajustes.",
   "d6cd96276e3373fc": "Se quitarán sus ajustes guardados, incluido cualquier comando personalizado.",
   "429e90816617ff74": "Su inicio de sesión permanece en el ordenador. Para eliminarlo, cierra sesión antes de quitar la cuenta.",
+  "65b2bd09ed92bcab": ["¿Eliminar ", ["provider"], "?"],
+  "047c13a2f1e27fd7": "Sus ajustes guardados se restablecen y se desactiva. Puedes volver a activarlo en Ajustes. Los chats se conservan, pero necesitan otra cuenta para continuar.",
+  "4f412d4561cea094": "Se quitarán sus ajustes guardados, incluido cualquier comando personalizado. Los chats se conservan, pero necesitan otra cuenta para continuar.",
   "2d27e987622232bd": [
     "¿Quitar el proveedor ",
     [

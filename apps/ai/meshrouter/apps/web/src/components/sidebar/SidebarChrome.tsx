@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
@@ -420,6 +420,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
 });
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+  const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -459,6 +460,23 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           <SidebarHostPressureWarning />
           <SidebarUpdatePill />
         </ul>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              aria-label={gt`Settings`}
+              size="icon-sm"
+              variant="ghost-muted"
+              onClick={() => {
+                closeMobileSidebar();
+                void navigate({ to: "/settings/$", params: { _splat: "" } });
+              }}
+            />
+          }
+          label={gt`Settings`}
+          side="top"
+        >
+          <SettingsIcon className="size-4" />
+        </SharedTooltipTrigger>
         <SidebarUsageRing
           onOpenUsage={() => {
             closeMobileSidebar();

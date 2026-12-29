@@ -31418,6 +31418,9 @@
   "bdd4f321d5e8a584": "Aktualizacja ustawień nie powiodła się.",
   "d6cd96276e3373fc": "Zapisane ustawienia tego dostawcy, w tym niestandardowe polecenie, zostaną usunięte.",
   "429e90816617ff74": "Dane logowania zostają na komputerze. Aby je usunąć, wyloguj się przed usunięciem konta.",
+  "65b2bd09ed92bcab": ["Usunąć ", ["provider"], "?"],
+  "047c13a2f1e27fd7": "Zapisane ustawienia tego dostawcy zostaną zresetowane, a dostawca wyłączony. Możesz włączyć go ponownie w Ustawieniach. Czaty zostaną, ale do kontynuacji potrzebne będzie inne konto.",
+  "4f412d4561cea094": "Zapisane ustawienia tego dostawcy, w tym niestandardowe polecenie, zostaną usunięte. Czaty zostaną, ale do kontynuacji potrzebne będzie inne konto.",
   "2d27e987622232bd": [
     "Usunąć dostawcę ",
     [
