@@ -1190,7 +1190,7 @@ export function HomeScreen(props: HomeScreenProps) {
           onToggleNeedsYou={() => setNeedsYouFilterActive((active) => !active)}
         />
       ) : null}
-      {pressureInList ? (
+      {pressureInList && props.visible ? (
         <HostPressurePill inline onOpenThread={props.onOpenThread} fallback={null} />
       ) : null}
     </>

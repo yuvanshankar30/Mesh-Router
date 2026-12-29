@@ -197,6 +197,7 @@ function ThemeCard(props: {
       <Text
         className="min-w-0 flex-1 px-1 text-lg font-t3-medium"
         adjustsFontSizeToFit
+        minimumFontScale={0.6}
         numberOfLines={1}
         pointerEvents="none"
       >
@@ -302,6 +303,7 @@ function ModeCard(props: {
             : "text-center text-base text-foreground-muted"
         }
         adjustsFontSizeToFit
+        minimumFontScale={0.6}
         numberOfLines={1}
       >
         {props.label}

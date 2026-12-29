@@ -486,6 +486,7 @@ function DictationPage({
   const [history, setHistory] = useState<readonly SavedDictation[]>([]);
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [checklistExpanded, setChecklistExpanded] = useState(false);
+  const [privacyExpanded, setPrivacyExpanded] = useState(false);
   const [replacingKey, setReplacingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState("");
   const [savingKey, setSavingKey] = useState(false);
@@ -835,12 +836,47 @@ function DictationPage({
                   onPhone
                     ? gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the microphone, the model and your settings.`
                     : gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
-                  onPhone
-                    ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
-                    : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
-                  gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
+                  ...(privacyExpanded
+                    ? [
+                        onPhone
+                          ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
+                          : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
+                        gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
+                      ]
+                    : []),
                 ]}
               />,
+            )
+          : null}
+        {showSteps
+          ? setupRow(
+              "privacy",
+              <RowPressable
+                accessibilityLabel={gt`Details`}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: privacyExpanded }}
+                onPress={() => setPrivacyExpanded((open) => !open)}
+              >
+                <ListRowLayout
+                  label={gt`Details`}
+                  leading={
+                    <SymbolView
+                      name="info.circle"
+                      size={20}
+                      tintColorClassName="accent-icon"
+                      type="monochrome"
+                    />
+                  }
+                  accessory={
+                    <SymbolView
+                      name={privacyExpanded ? "chevron.up" : "chevron.down"}
+                      size={14}
+                      tintColorClassName="accent-chevron"
+                      type="monochrome"
+                    />
+                  }
+                />
+              </RowPressable>,
             )
           : null}
         {showSteps && !checklist.keyboardDone
