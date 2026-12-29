@@ -27,16 +27,22 @@ if (!["check", "remind", "renew"].includes(action) || !home) {
 const endFile = path.join(home, "gate-token-ends");
 const day = (time) => new Date(time).toISOString().slice(0, 10);
 
-function session(...args) {
-  return execFileSync(process.execPath, [server, "auth", "session", ...args], {
-    encoding: "utf8",
-    env: { ...process.env, T3CODE_HOME: home },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+function session(action, ...args) {
+  // Both command errors and JSON parse errors can quote the server's private output.
+  try {
+    const output = execFileSync(process.execPath, [server, "auth", "session", action, ...args], {
+      encoding: "utf8",
+      env: { ...process.env, T3CODE_HOME: home },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    if (args.includes("--json")) return JSON.parse(output);
+  } catch {
+    throw new Error(`The server's session ${action} command failed. Check the server and try again.`);
+  }
 }
 
 const gateSessions = () =>
-  JSON.parse(session("list", "--json")).filter(
+  session("list", "--json").filter(
     ({ client }) => client.label === LABEL || client.label?.startsWith(`${LABEL}:`),
   );
 
@@ -163,7 +169,6 @@ async function renew() {
   // Asked for a Worker that does not exist, "secret put" makes an empty one and reports success.
   const found = wrangler(gate, ["secret", "list"]);
   if (found.status !== 0) {
-    console.error(`${found.stdout ?? ""}${found.stderr ?? ""}${found.error?.message ?? ""}`.trim());
     console.error(
       "\nThe gate's Worker was not found, so nothing was changed. If Cloudflare asks you to sign in, run\n" +
         "`npx wrangler login` in apps/ai/gate. Also check the Worker's name in wrangler.jsonc there.",
@@ -171,15 +176,15 @@ async function renew() {
     process.exit(1);
   }
   const label = `${LABEL}:${computer}@${gateName(gate)}`;
-  const issued = JSON.parse(
-    session("issue", "--label", label, "--ttl", `${LIFETIME_DAYS}d`, "--json"),
-  );
+  const issued = session("issue", "--label", label, "--ttl", `${LIFETIME_DAYS}d`, "--json");
+  if (typeof issued?.token !== "string" || !issued.token.trim()) {
+    throw new Error("The server did not return a token. Nothing was sent to the gate.");
+  }
   console.log(`Saving the new token as the gate's secret ${secret}...`);
   // Through stdin, so the token is never in a process list.
   const saved = wrangler(gate, ["secret", "put", secret], issued.token);
   if (saved.status !== 0) {
-    const reason = `${saved.stdout ?? ""}${saved.stderr ?? ""}${saved.error?.message ?? ""}`;
-    console.error(reason.replaceAll(issued.token, "[hidden]").trim());
+    // Don't echo the uploader's output. It can include part of the secret.
     // The answer can be lost after the secret was saved, so ending this token could cut the gate off.
     console.error(
       "\nCould not tell whether the gate took the new token, so no token was ended.\n" +
