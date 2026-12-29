@@ -48,9 +48,12 @@ check_needs() {
     need "Node 26 or newer from https://nodejs.org/en/download (found: ${found:-none})"
   fi
   pnpm --version >/dev/null 2>&1 || need "pnpm. Run: npm install -g pnpm@12.26.0 (put sudo in front if it says permission denied)"
-  found=$(cloudflared --version 2>/dev/null | awk '{ print $3; exit }') || true
-  [ "$(printf '%s\n' 2025.7.0 "${found:-0}" | sort -V | head -1)" = 2025.7.0 ] ||
-    need "cloudflared 2025.7.0 or newer (found: ${found:-none}). Run: brew install cloudflared, or get it from https://developers.cloudflare.com/tunnel/downloads/"
+  # Only a website has a tunnel.
+  if [ -n "$website" ] || [ -f "$app/tunnel-token" ]; then
+    found=$(cloudflared --version 2>/dev/null | awk '{ print $3; exit }') || true
+    [ "$(printf '%s\n' 2025.7.0 "${found:-0}" | sort -V | head -1)" = 2025.7.0 ] ||
+      need "cloudflared 2025.7.0 or newer (found: ${found:-none}). Run: brew install cloudflared, or get it from https://developers.cloudflare.com/tunnel/downloads/"
+  fi
   free=$(df -g "$HOME" | awk 'NR == 2 { print $4 }')
   [ "$free" -ge 8 ] || need "8 GB of free disk space (found: $free GB)"
   launchctl print "$domain" >/dev/null 2>&1 || need "You to be signed in at its own screen, so background programs can start"

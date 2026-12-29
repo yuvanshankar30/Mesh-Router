@@ -91,8 +91,10 @@ pages and commands can change.
    install command. Don't run it: MeshRouter's scripts start the tunnel for you.
 3. **Copy the tunnel token.** Open the tunnel and find **Tunnel token** on its **Overview** tab. This token
    is a password for the tunnel. The next step asks for it.
-4. **Set up the server and the tunnel on that computer.** Run the [install command](../../apps/ai/ops/README.md#install-and-update)
-   for Mac or Windows there. Paste the token when it asks.
+4. **Set up the server and the tunnel on that computer.** For a Mac, run
+   `apps/ai/ops/mac/meshrouter.sh install --website` from the root of the repo. For Windows, run the
+   [install command](../../apps/ai/ops/README.md#install-and-update). Paste the token when it asks.
+   Both are safe to run again if MeshRouter is already installed.
    You should then see the tunnel as **Healthy** in the dashboard. If it doesn't, check that your
    network allows outgoing UDP on port 7844.
 5. **Find the tunnel's id.** Back in `apps/ai/gate`:
@@ -225,14 +227,14 @@ You need a Mac with Xcode. The builds take your site address and app id from `ap
    `apps/ai/meshrouter/apps/mac/build/release/MeshRouter.app`, for this Mac only. It opens this Mac's own
    server; use **View > Show All Computers** to reach your website. More in the
    [Mac app's README](../../apps/ai/meshrouter/apps/mac/README.md#install).
-3. Connect each device from your website in a browser. In the Mac app, **MeshRouter > Connect a
-   Device…** opens that page for you (if the browser asks you to sign in, sign in and then follow the
-   steps below):
+3. Connect each device from your website in a browser. In the Mac app, choose **View > Show All
+   Computers** first. Once you are signed in there, **MeshRouter > Connect a Phone…** opens your
+   website for you (if the browser asks you to sign in, sign in and then follow the steps below):
    1. Open the account menu and choose **Devices**.
    2. Choose **Connect a device**. Sign in with Google again if asked.
       You should see a QR code and a copyable code starting with `MR-`. It works once for 5 minutes.
-   3. On your iPhone, open MeshRouter and tap **Scan code** (or **Paste code**). On a Mac, click
-      **Copy code** and paste it into the Mac app.
+   3. On your iPhone, open MeshRouter and tap **Scan website code** (or **Paste website code**). On a Mac,
+      click **Copy code** and paste it into the Mac app.
       Both screens should show the same 4-digit number.
    4. Only if the number matches your device, click **Connect** on the website.
       You should see `Approved`, and your device connects in a moment.

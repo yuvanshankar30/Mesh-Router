@@ -26,6 +26,8 @@ import { Spinner } from "../ui/spinner";
 const MAC_SERVICE_COMMAND = "apps/ai/ops/mac/meshrouter.sh lan on";
 const SERVE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan";
 const TAILSCALE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale";
+// The background Mac server keeps its data in its own folder, so `pair` has to be told.
+const MAC_TAILSCALE_COMMAND = `${TAILSCALE_COMMAND} --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`;
 
 function Command({ children }: { children: string }) {
   return (
@@ -54,6 +56,13 @@ function Unreachable() {
       <Command>{SERVE_COMMAND}</Command>
       <p>
         <T>With Tailscale. This shows its own code to scan:</T>
+      </p>
+      <p>
+        <T>With MeshRouter running in the background on a Mac:</T>
+      </p>
+      <Command>{MAC_TAILSCALE_COMMAND}</Command>
+      <p>
+        <T>When you start MeshRouter yourself:</T>
       </p>
       <Command>{TAILSCALE_COMMAND}</Command>
     </div>
@@ -177,9 +186,12 @@ function ConnectedDevices({
   // This browser cannot sign itself out here.
   const others = sessions?.filter((session) => !session.current) ?? null;
 
-  const remove = async (session: AuthClientSession, name: string) => {
+  const remove = async (session: AuthClientSession, name: string, isWebsite: boolean) => {
     const question = gt`Remove ${{ name }}? It is signed out now.`;
-    const consequence = revokeClientConsequence(session, deviceKey, undefined, m);
+    // The website's token is kept by the website: a pairing link cannot bring it back.
+    const consequence = isWebsite
+      ? gt`Your website can't reach this computer until you run renew on it.`
+      : revokeClientConsequence(session, deviceKey, undefined, m);
     const confirmed = await requestConfirmDialog(`${question} ${consequence}`, {
       variant: "destructive",
     });
@@ -211,18 +223,28 @@ function ConnectedDevices({
       ) : (
         <SettingsGroup>
           {others.map((session) => {
-            const name = clientSessionName(session);
+            const label = clientSessionName(session);
+            // How gate-token.mjs labels it. A device picks its own label, so the row stays.
+            const isWebsite = label === "gate" || label.startsWith("gate:");
+            const name = isWebsite ? gt`Your website` : label;
             return (
               <div key={session.sessionId} className="flex items-center gap-3 px-3.5 py-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-medium break-words">{name}</span>
+                  {isWebsite ? (
+                    <span className="text-xs break-all text-muted-foreground">{label}</span>
+                  ) : null}
                   {session.connected ? (
                     <span className="text-xs text-muted-foreground">
                       <T>Connected now</T>
                     </span>
                   ) : null}
                 </div>
-                <Button size="sm" variant="outline" onClick={() => void remove(session, name)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void remove(session, name, isWebsite)}
+                >
                   <T>Remove</T>
                 </Button>
               </div>

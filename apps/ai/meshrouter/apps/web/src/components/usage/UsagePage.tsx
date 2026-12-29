@@ -3,7 +3,6 @@ import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Link } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -71,6 +70,7 @@ import {
   usageSourceMessages,
 } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
+import { ConnectComputerButton } from "../connect/ConnectComputerButton";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -563,11 +563,7 @@ export function UsagePage() {
                       ? gt`Select a computer to see limits.`
                       : gt`Select a computer to see usage.`}
                 </p>
-                {environments.length === 0 ? (
-                  <Button size="sm" render={<Link to="/settings/$" params={{ _splat: "" }} />}>
-                    {gt`Connect a computer`}
-                  </Button>
-                ) : null}
+                {environments.length === 0 ? <ConnectComputerButton /> : null}
               </div>
             ) : showingLimits ? (
               <UsageLimitsSection

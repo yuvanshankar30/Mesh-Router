@@ -10,6 +10,7 @@ import "~/index.css";
 import { act, render } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ComputersView, pairingLinkProblem } from "./AddComputerDialog";
+import { ConnectComputerButton } from "./ConnectComputerButton";
 import { ConnectDialogsHost } from "./ConnectDialogsHost";
 import { openComputers, openConnectPhone } from "./connectEvents";
 import { ConnectPhoneView } from "./ConnectPhoneDialog";
@@ -79,8 +80,15 @@ describe("Connect a phone", () => {
     await using _screen = await render(phoneView({ endpoints: [], createCredential }));
 
     await expect.element(page.getByText("Phones can't reach this computer yet.")).toBeVisible();
-    for (const command of ["meshrouter.sh lan on", "serve --lan", "pair --tailscale"]) {
+    for (const command of ["meshrouter.sh lan on", "serve --lan"]) {
       await expect.element(page.getByText(command, { exact: false })).toBeVisible();
+    }
+    // With the background server's data folder, and without for one started by hand.
+    for (const end of [
+      'pair --tailscale --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"',
+      "pair --tailscale",
+    ]) {
+      await expect.element(page.getByText(new RegExp(`${end.replace("$", "\\$")}$`))).toBeVisible();
     }
     expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
     expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();
@@ -119,6 +127,47 @@ describe("Connect a phone", () => {
     await userEvent.click(page.getByRole("button", { name: "Confirm" }));
     await expect.element(page.getByText("No other devices are connected.")).toBeVisible();
     expect(removed).toHaveBeenCalledExactlyOnceWith("phone");
+  });
+});
+
+describe("the website's own token", () => {
+  it("is named, and removing it says how to get it back", async () => {
+    await using _screen = await render(
+      <>
+        {phoneView({ endpoints: [], sessions: [session("gate", "gate:mac@example", false)] })}
+        <ConfirmDialogHost />
+      </>,
+    );
+    await expect.element(page.getByText("Your website", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("gate:mac@example")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Remove" }));
+    await expect.element(page.getByText(/until you run renew on it/)).toBeVisible();
+    expect(page.getByText(/new pairing link/).query()).toBeNull();
+  });
+});
+
+describe("the Connect a computer button", () => {
+  it("opens the Computers window on this computer's own page", async () => {
+    await using _screen = await render(
+      <>
+        <ConnectComputerButton />
+        <ConnectDialogsHost />
+      </>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Connect a computer" }));
+    await expect.element(page.getByRole("dialog", { name: "Computers" })).toBeVisible();
+  });
+
+  it("goes to the website's connect page on the website", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "meshrouter-gate";
+    meta.content = "1";
+    document.head.append(meta);
+    using _gate = { [Symbol.dispose]: () => meta.remove() };
+    await using _screen = await render(<ConnectComputerButton />);
+    await expect
+      .element(page.getByRole("link", { name: "Connect a computer" }))
+      .toHaveAttribute("href", "/signin/connect");
   });
 });
 

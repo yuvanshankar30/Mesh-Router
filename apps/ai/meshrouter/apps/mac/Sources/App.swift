@@ -179,7 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard current == generation else { return }
                 return await follow(state, .none, nil, current)
             }
-            if current == generation, site != nil, showedSite(lastShown: lastShown, ranBefore: ranBefore) {
+            guard current == generation else { return }
+            let usedSite = showedSite(lastShown: lastShown, ranBefore: ranBefore)
+            note(lastShownAfterThisMac(site: state, showedSite: usedSite))
+            if site != nil, usedSite {
                 tell("Showing this Mac only.", "To see all your computers, choose View > Show All Computers.")
             }
         case .connect: showConnect()
@@ -196,8 +199,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Only a choice is noted, not a reload or a fallback.
+    private func note(_ shown: String) { UserDefaults.standard.set(shown, forKey: Self.lastShownKey) }
+
     private func showSite() {
         guard let site else { return }
+        note("site")
         showWeb(site, isSite: true)
     }
 
@@ -246,6 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showThisMacOnly() {
+        note("mac")
         guard !(shown == .web && !web.isSite) || asksToPair(web.webView.url, isSite: web.isSite) else { return }
         showWindow()
         reopenThisMac()
@@ -278,7 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             web.connectPhone()
         case .website(let url): NSWorkspace.shared.open(url)
         case .startFirst:
-            if window.attachedSheet == nil { tell(ConnectDevice.startFirstWords, "") }
+            if window.attachedSheet == nil { tell(ConnectDevice.startFirstWords(site: site), "") }
         }
     }
 
@@ -353,7 +361,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showWeb(_ origin: Origin, isSite: Bool, at url: URL? = nil, page: URL? = nil) {
         web.point(at: origin, isSite: isSite)
-        UserDefaults.standard.set(isSite ? "site" : "mac", forKey: Self.lastShownKey)
         show(.web)
         waits = 2
         if let url, url.path() == "/pair" {

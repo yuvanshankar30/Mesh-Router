@@ -30,8 +30,12 @@ export function settingsEnvironment<E extends SettingsEnvironment>(
     ) ??
     online.find(({ environmentId }) => environmentId === primaryId) ??
     online[0];
-  const offline = known.filter(
-    (candidate) => candidate.connection.phase !== "connected" && candidate !== environment,
+  // Only those trying to connect can be retried: not one switched off here or one that can't
+  // connect. One never connected from here has no settings yet and still counts.
+  const offline = environments.filter(
+    (candidate) =>
+      candidate !== environment &&
+      ["offline", "error", "reconnecting"].includes(candidate.connection.phase),
   );
   return { online, offline, environment };
 }
