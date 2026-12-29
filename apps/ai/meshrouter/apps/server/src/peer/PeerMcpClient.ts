@@ -112,6 +112,25 @@ export const transportFailure = {
     }),
 };
 
+/** The peer answered the tool request, but not in a way that says what it did. */
+const UNREADABLE_ANSWER: Readonly<Record<"shape" | "empty" | "mismatch", string>> = {
+  shape: "The linked environment answered in an unexpected shape.",
+  empty: "The linked environment returned no result.",
+  mismatch:
+    "The linked environment's answer did not match this version. Update both environments.",
+};
+
+/** One of `transportFailure`: MeshRouter there never answered. */
+export const couldNotReach = (error: OrchestratorMcpFailure) =>
+  error.code === "orchestration_error" &&
+  (/the call did not run there/i.test(error.message) || error.message.includes(OUTCOME_UNKNOWN));
+
+/** The tool request left, and nothing says whether it ran there. */
+export const outcomeUnknown = (error: OrchestratorMcpFailure) =>
+  error.code === "orchestration_error" &&
+  (error.message.includes(OUTCOME_UNKNOWN) ||
+    Object.values(UNREADABLE_ANSWER).includes(error.message));
+
 /** The handshake's own transport failure, kept apart from one after the tool request left. */
 class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(
   "PeerSessionNotStarted",
@@ -348,7 +367,7 @@ const make = Effect.gen(function* () {
             // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
-              message: "The linked environment answered in an unexpected shape.",
+              message: UNREADABLE_ANSWER.shape,
             }),
         ),
       );
@@ -360,7 +379,7 @@ const make = Effect.gen(function* () {
       if (body.result === undefined) {
         return yield* new OrchestratorMcpFailure({
           code: "orchestration_error",
-          message: "The linked environment returned no result.",
+          message: UNREADABLE_ANSWER.empty,
         });
       }
       const text = body.result.content.map((part) => part.text ?? "").join("");
@@ -387,8 +406,7 @@ const make = Effect.gen(function* () {
             // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
-              message:
-                "The linked environment's answer did not match this version. Update both environments.",
+              message: UNREADABLE_ANSWER.mismatch,
             }),
         ),
       );

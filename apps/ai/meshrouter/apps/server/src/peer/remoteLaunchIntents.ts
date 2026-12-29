@@ -68,6 +68,13 @@ export const makeLaunchIntents = Effect.gen(function* () {
         Effect.provideService(Path.Path, path),
       );
     }),
+    /** The launch an earlier ask with this command left unconfirmed, if any. */
+    get: (commandId: CommandId) =>
+      fileOf(commandId).pipe(
+        Effect.flatMap((file) => fileSystem.readFileString(file)),
+        Effect.flatMap(decodeIntent),
+        Effect.orElseSucceed(() => undefined),
+      ),
     remove: (commandId: CommandId) =>
       fileOf(commandId).pipe(
         Effect.flatMap((file) => fileSystem.remove(file, { force: true })),

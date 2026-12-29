@@ -151,6 +151,12 @@ A gives B up to 10 seconds to answer a status check. An offline summary with
 following the same thread. In the same lead session, repeating the same request ID looks up
 the recorded task even while B is offline.
 
+If B stops answering while the task is being sent, A says that the outcome is unknown and keeps
+asking B in the background. Repeat the **same** request ID to look up the task. A new request ID
+could start it twice.
+
+Updating B stops linked turns that are running there.
+
 If B slept, wake it and let the original task finish. If its server crashed during the task,
 B leaves the interrupted turn stopped after restart. Check the final status and B's worktree
 before starting a replacement with a **new** request ID. A disconnected computer cannot
