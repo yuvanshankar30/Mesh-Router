@@ -11,7 +11,7 @@ struct LocalServer: Equatable, Sendable {
 
     struct Folder {
         let base: URL
-        /// False for T3 Code's folder, where a server without `cli` is T3 Code and not an old MeshRouter.
+        /// False for the shared `~/.t3` folder, where a server without `cli` is another app and not an old MeshRouter.
         let meshRouter: Bool
     }
 

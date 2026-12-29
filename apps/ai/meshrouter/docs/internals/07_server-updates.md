@@ -1,12 +1,12 @@
 # Server updates
 
 **MeshRouter turns all of this off.** It publishes no releases, and the server package is still named
-`t3`, so every published build and every runtime cached in a shared `~/.t3` is T3 Code.
+`t3`, so every published build and every runtime cached in a shared `~/.t3` is MeshRouter.
 [`requireReleaseSource`](../../apps/server/src/cloud/releaseSource.ts) refuses outside tests, a
 mirror included. `t3 update`, `t3 service install` and remote updates ask it first, and
 `ensurePinnedRuntimeInstalled` asks again, so no other path can download. Turn
-on only when MeshRouter has its own releases, under a name that T3 Code does not publish. The rest of
-this page describes the updater as T3 Code uses it.
+on only when MeshRouter has its own releases, under a name that the original project does not publish. The rest of
+this page describes the updater as MeshRouter uses it.
 
 ## Launcher ownership and compatibility
 
@@ -30,7 +30,7 @@ after a timeout, since they have already run the migrations that are too slow. A
 the way out. Only the server's own request runs the preflight with the launcher's context and no
 agent thread id. A local update clears the context, but older CLIs pass on what their shell
 inherited. T3 terminals and most agents set the thread id, which covers those; an agent shell that
-does not can still be refused, so the message says to use a terminal outside T3 Code.
+does not can still be refused, so the message says to use a terminal outside MeshRouter.
 
 Installations use exact versions and stage/preflight before publishing an immutable runtime so
 restarts never depend on npm cache eviction or a moving tag.

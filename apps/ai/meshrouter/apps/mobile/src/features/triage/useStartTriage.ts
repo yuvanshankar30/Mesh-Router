@@ -20,7 +20,7 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { usePrepareTriage } from "./usePrepareTriage";
 
-// Run in the MeshRouter folder. It publishes no packages, so `npx t3` would start upstream T3 Code.
+// Run in the MeshRouter folder. It publishes no packages, so `npx t3` would start the upstream project.
 const CLI_COMMAND = "node apps/server/dist/bin.mjs triage";
 
 /**

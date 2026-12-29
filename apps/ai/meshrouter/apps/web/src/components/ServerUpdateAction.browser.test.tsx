@@ -122,7 +122,7 @@ function renderAction(props: Partial<Parameters<typeof ServerUpdateAction>[0]> =
 }
 
 describe("ServerUpdateAction", () => {
-  it("offers a rebuild, never an upstream T3 Code command, for a server it cannot update", async () => {
+  it("offers a rebuild, never an the upstream project command, for a server it cannot update", async () => {
     using _state = setup();
     await using screen = await renderAction({ selfUpdate: null });
     expect(button(screen)).toBeUndefined();

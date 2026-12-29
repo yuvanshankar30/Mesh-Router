@@ -150,7 +150,7 @@ export function tunnelUse(
   const routes = connectionRoutes(entry);
   const activeId = connectionRouteId(prepared.target);
   const active = routes.find(({ target }) => connectionRouteId(target) === activeId);
-  // Addresses learned from T3 Connect sign in through it, so they stop working too.
+  // Addresses learned from MeshRouter Connect sign in through it, so they stop working too.
   return {
     throughTunnel: false,
     needsTunnel: signsInThroughConnect(active) && routes.every(signsInThroughConnect),
@@ -176,7 +176,7 @@ export function createAccessSettingsAtom(input: {
       }
     >;
   }>;
-  /** False in a build without T3 Connect. */
+  /** False in a build without MeshRouter Connect. */
   readonly cloudConfigured: () => boolean;
 }): Atom.Atom<ReadonlyArray<AccessSettingsEnvironment>> {
   return Atom.make((get) => {

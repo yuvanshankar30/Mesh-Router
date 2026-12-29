@@ -1,18 +1,14 @@
 # Security
 
-This policy and address are [T3 Code's](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.github/SECURITY.md)
-(it covers disclosure and safe harbor). For a problem that is also in T3 Code, write to
-[security@t3.codes](mailto:security@t3.codes).
-
-MeshRouter has no private address yet. For a problem only in MeshRouter, open an
+MeshRouter has no private address yet. Open an
 [issue](https://github.com/yuvanshankar30/Mesh-Router/issues) that says you found a security problem,
 without the details.
 
-The rest of this file is for agents and maintainers auditing T3 Code or triaging
+The rest of this file is for agents and maintainers auditing MeshRouter or triaging
 reports. It defines who is trusted with what, which boundaries a real finding
 crosses, and what is intended. The reasoning behind each boundary lives in
 [environment auth](docs/internals/04_environment-auth.md),
-[T3 Connect](docs/internals/06_t3-connect.md), and
+[MeshRouter Connect](docs/internals/06_t3-connect.md), and
 [remote environments](docs/internals/05_remote.md); read those before reporting
 in their area.
 
@@ -138,7 +134,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   Loading a frontend without that choice, or accepting a different server
   identity at a saved address without approval, crosses that boundary.
 - An attacker already running code as the same OS user. That includes one whose
-  only move is to rewrite files that user owns outside a workspace: T3 Code's
+  only move is to rewrite files that user owns outside a workspace: MeshRouter's
   data directory, its installed helpers, the user's own config. Another OS
   account on the same machine is not this attacker; neither is repository
   content or an agent below full access, which write inside a workspace without

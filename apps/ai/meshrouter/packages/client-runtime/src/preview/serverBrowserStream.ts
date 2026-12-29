@@ -623,7 +623,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  // Run in the MeshRouter folder. `npx t3` would run upstream T3 Code as root.
+  // Run in the MeshRouter folder. `npx t3` would run the upstream project as root.
   return { need: "sandbox", command: "sudo node apps/server/dist/bin.mjs browser setup" };
 };
 

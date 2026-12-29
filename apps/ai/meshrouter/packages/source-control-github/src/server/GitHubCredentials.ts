@@ -55,7 +55,7 @@ const SETTINGS = "the MeshRouter phone app under Settings → Source control & i
 
 /**
  * Follows the access hint in errors an agent reads. Without it an agent that gets the work done
- * through gh in a shell says nothing, and the repository stays unreachable from T3 Code.
+ * through gh in a shell says nothing, and the repository stays unreachable from MeshRouter.
  */
 export const ACCESS_HINT_STAKES =
   "Until then MeshRouter's own features stay broken for this repository, even if gh in a shell works, so the user needs to know.";

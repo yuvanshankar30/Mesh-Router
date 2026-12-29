@@ -338,7 +338,7 @@ const isBrowserUnavailable = Schema.is(
 const encodeHostSetup = Schema.encodeSync(Schema.fromJsonString(PreviewStreamHostSetup));
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 // ws throws on a close reason over 123 bytes; the full command goes ahead as a message.
-// Never `npx t3` here: MeshRouter publishes no packages, so that runs upstream T3 Code, as root.
+// Never `npx t3` here: MeshRouter publishes no packages, so that runs the upstream project, as root.
 const closeReason = (setup: PreviewStreamHostSetup) => {
   const reason = encodeHostSetup(setup);
   return Buffer.byteLength(reason) <= 123

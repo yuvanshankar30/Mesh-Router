@@ -63,7 +63,7 @@ export function providerPageStatus(
           : `${line} ${resolve(msg`Install ${{ program }} on ${{ environment }} from its own page in Settings → Providers.`)}`,
     };
   }
-  // The Account section offers the sign-in, and the install where T3 Code can do it.
+  // The Account section offers the sign-in, and the install where MeshRouter can do it.
   if (
     state.kind !== "failed" ||
     provider === undefined ||

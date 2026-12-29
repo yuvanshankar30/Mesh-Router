@@ -2112,7 +2112,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             onElicitationRequest: async (
               request: CopilotElicitation,
             ): Promise<CopilotElicitationResult> => {
-              // T3 Code's own tools ask for approval this way, and only the user can give it.
+              // MeshRouter's own tools ask for approval this way, and only the user can give it.
               const own = await runPromise(
                 mcpSessions.findApprovalRequest(state.appThreadId, request.message),
               );

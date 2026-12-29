@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs (or updates) this Mac's own MeshRouter server as a LaunchAgent, so the Mac can be chosen
-# as a runner whenever it is awake. T3 Code, its data and its port are not touched.
+# as a runner whenever it is awake. MeshRouter, its data and its port are not touched.
 #   install-runner.sh <folder made by: pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts DIR>
 # meshrouter.sh builds that folder and runs this. The version it replaces is kept in runner/app.old.
 set -eu

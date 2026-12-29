@@ -37,4 +37,4 @@ There is no App Store version and no Android app. To change the code, read [CONT
 
 ## Credit and licence
 
-MeshRouter is an unofficial fork (a changed copy) of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc., under the [MIT licence](apps/ai/meshrouter/LICENSE). It is not made, endorsed or supported by the T3 Code team. Their [name and logos](apps/ai/meshrouter/TRADEMARK.md) are not covered by that licence. The [skills](skills/README.md) come from other people and keep their own licences.
+MeshRouter is an unofficial fork (a changed copy) of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc., under the [MIT licence](apps/ai/meshrouter/LICENSE). It is not made, endorsed or supported by the T3 Code team. Their name and logos are not covered by that licence, so MeshRouter does not use them. The [skills](skills/README.md) come from other people and keep their own licences.

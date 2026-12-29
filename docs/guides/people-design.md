@@ -124,7 +124,7 @@ contacted. The email comes from the session, never from the request.
 Chats and files need no check of their own: an id or a signed file link only works on the server that made it, and
 the check above decides who reaches that server.
 
-**Doors beside the gate.** T3 Connect, guest links, paired devices and linked computers are set up by an owner on
+**Doors beside the gate.** MeshRouter Connect, guest links, paired devices and linked computers are set up by an owner on
 their own computer. The gate blocks their web addresses, but a signed-in person can still create some of them through
 the app, if the computer's token allows it. Removing someone from the gate doesn't end them.
 Copying AI accounts between computers, jobs across two computers (#27) and phone alerts (#38) must stay between
@@ -183,12 +183,12 @@ out. The table below the list names that rule.
 ### Sharing a machine
 
 This is only for the answer "Share the owner's, an account per person". The machine stays with the owner when someone leaves,
-and their server there starts again by itself. T3 Connect, paired devices, linked computers, guest links and
+and their server there starts again by itself. MeshRouter Connect, paired devices, linked computers, guest links and
 scheduled tasks set up on it would keep working. So after the steps under "Removing", the owner also does this on the machine:
 
 1. Stops that person's server and tunnel, and removes them so that they don't start again.
 2. Closes their account on the machine, so that no password, key or running program of theirs still works.
-3. Unlinks that server from T3 Connect. Its sessions, paired devices, linked computers, guest links and scheduled tasks
+3. Unlinks that server from MeshRouter Connect. Its sessions, paired devices, linked computers, guest links and scheduled tasks
    stop with it, but they are saved in its data. If that data is kept, they must be ended before the server is ever
    started again.
 

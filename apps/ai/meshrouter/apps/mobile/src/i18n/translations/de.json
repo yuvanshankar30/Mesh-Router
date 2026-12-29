@@ -25002,7 +25002,7 @@
   "ef47854ab3206640": "Wird gekoppelt…",
   "38d7dab5d4d934bd": "Direkt koppeln",
   "e5b172ccc7d67441": "Direkt gekoppelt",
-  "58e50732a57c3e94": "Wird entfernt, wenn du dich von T3 Connect abmeldest oder das Konto wechselst.",
+  "58e50732a57c3e94": "Wird entfernt, wenn du dich von MeshRouter Connect abmeldest oder das Konto wechselst.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26846,7 +26846,7 @@
   "a8e582922e9a7ff3": "Erlaubt",
   "874596678e6f3e2c": "Nicht erteilt",
   "0a570a74e01a6da5": "Tunnel funktioniert nicht",
-  "19bceaa4b0a695ee": "T3 Connect nicht geprüft",
+  "19bceaa4b0a695ee": "MeshRouter Connect nicht geprüft",
   "6c350cb3d31f0b1f": "Der Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden.",
   "e7ed649228ac3e85": [
     "Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden: ",

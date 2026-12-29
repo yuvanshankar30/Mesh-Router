@@ -24,7 +24,7 @@ const freePort = () =>
     });
   });
 
-it("a clean start of server and web contacts no T3 Code service", async () => {
+it("a clean start of server and web contacts no MeshRouter service", async () => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-clean-start-"));
   const log = NodePath.join(dir, "outgoing.log");
   const recorder = NodePath.join(dir, "recorder.mjs");

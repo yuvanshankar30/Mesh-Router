@@ -775,7 +775,7 @@ export function describeProviderInstance(
       isManagedSettingPath(managedPolicy, `providerInstances.${instanceId}`)
         ? resolve(msg`Managed by ${{ organization: managedPolicy.organization }}.`)
         : undefined,
-    /** A managed Codex runtime takes its path and home from T3 Code, so it has no fields. */
+    /** A managed Codex runtime takes its path and home from MeshRouter, so it has no fields. */
     configFields:
       definition === undefined ||
       (driver === "codex" && readCodexSetupMode(instance.config) === "managed")

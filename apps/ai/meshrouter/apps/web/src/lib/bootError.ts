@@ -1,6 +1,6 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 
-// MeshRouter publishes no packages: `npx t3` would start upstream T3 Code instead.
+// MeshRouter publishes no packages: `npx t3` would start the upstream project instead.
 const FALLBACK_TRIAGE_COMMAND = "node apps/server/dist/bin.mjs triage";
 // A copy of MESHROUTER_SETUP_GUIDE_URL: this screen loads before the app, so it imports nothing.
 export const SETUP_GUIDE_URL =

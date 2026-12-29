@@ -8,9 +8,9 @@ answer" straight to Apple's push service. It needs a paid Apple account. Size: *
 ## How alerts work in the code today
 
 This is the original design ([user guide](../../apps/ai/meshrouter/docs/user/mobile-notifications.md),
-[T3 Connect](../../apps/ai/meshrouter/docs/internals/06_t3-connect.md)):
+[MeshRouter Connect](../../apps/ai/meshrouter/docs/internals/06_t3-connect.md)):
 
-1. The phone signs in to T3 Connect and registers its push token with a hosted relay
+1. The phone signs in to MeshRouter Connect and registers its push token with a hosted relay
    ([remoteRegistration.ts](../../apps/ai/meshrouter/apps/mobile/src/features/agent-awareness/remoteRegistration.ts)).
 2. The computer is linked to the relay and "Publish agent activity" is on.
 3. The computer turns each thread into a phase: waiting, completed, failed and so on
@@ -30,7 +30,7 @@ This is the original design ([user guide](../../apps/ai/meshrouter/docs/user/mob
 - The gate has no push code and stores no push token ([gate.ts](../../apps/ai/gate/src/gate.ts)).
 - A free-account build removes the push permission
   ([plugin](../../apps/ai/meshrouter/apps/mobile/plugins/withoutIosPersonalTeamCapabilities.cjs)).
-- Settings still tells the user that notifications need T3 Connect
+- Settings still tells the user that notifications need MeshRouter Connect
   ([SettingsNotificationsRouteScreen.tsx](../../apps/ai/meshrouter/apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx)).
 
 ## Smallest design
@@ -126,7 +126,7 @@ The web app has a manifest but no push code; that route was not designed here.
 | [`session.ts`](../../apps/ai/meshrouter/apps/mobile/src/gate/session.ts) | Unregister before sign-out |
 | `apps/ai/meshrouter/apps/mobile/src/features/agent-awareness/gateRegistration.ts` (new) | Get the token and register |
 | [`App.tsx`](../../apps/ai/meshrouter/apps/mobile/src/App.tsx) | Start registration |
-| [`SettingsNotificationsRouteScreen.tsx`](../../apps/ai/meshrouter/apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx) | One on/off switch for the gate build, no T3 Connect text |
+| [`SettingsNotificationsRouteScreen.tsx`](../../apps/ai/meshrouter/apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx) | One on/off switch for the gate build, no MeshRouter Connect text |
 | [`translations`](../../apps/ai/meshrouter/apps/mobile/src/i18n) | New text |
 
 Also update [privacy-policy.md](../store/privacy-policy.md) and [privacy-answers.md](../store/privacy-answers.md): a push

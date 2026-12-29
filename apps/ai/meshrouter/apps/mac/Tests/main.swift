@@ -571,7 +571,7 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
     }
     try write(cli: nil)
     check(find() == (.tooOld, nil), "old MeshRouter")
-    check(find(meshRouter: false) == (.none, nil), "T3 Code is never opened")
+    check(find(meshRouter: false) == (.none, nil), "another app's server is never opened")
     try write(cli: ["node", "bin.mjs"])
     check(find() == (.none, nil), "a program by name")
     for outside in [

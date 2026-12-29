@@ -19,7 +19,7 @@ release it is built from, so an app can be older than the site.
 | 1.`4`.2 | There is something new, or the chat database changes |
 | 1.4.`2` | Only fixes. The database never changes here, so undo never needs a backup |
 
-Until 1.0 the numbers differ across the seven files: `0.1.18` (T3 Code's number) in
+Until 1.0 the numbers differ across the seven files: `0.1.18` (MeshRouter's number) in
 `apps/server/package.json`, `apps/web/package.json` and `packages/contracts/package.json`; `0.1.0` in
 `apps/ai/gate/package.json`, `apps/mobile/app.config.ts` and `apps/watch/MeshRouterWatch.xcodeproj/project.pbxproj`;
 and `1.0` in `apps/mac/build.sh`. `apps/mobile/package.json` keeps `0.0.0` because Expo reads `app.config.ts`.

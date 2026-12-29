@@ -1,7 +1,7 @@
 # Contributing
 
-MeshRouter is an unofficial fork based on the T3 Code source (MIT). It is not made, endorsed or
-supported by the T3 Code team. Keep the credit, the licence and `apps/ai/meshrouter/TRADEMARK.md`.
+MeshRouter is an unofficial fork of an MIT project. Keep the credit in [README.md](README.md) and the
+copyright lines in `apps/ai/meshrouter/LICENSE`. Don't use the original project's name or logos anywhere else.
 
 It is for the browser, Mac, iPhone and Apple Watch. There is no Android app and no App Store
 release.

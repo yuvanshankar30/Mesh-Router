@@ -321,7 +321,7 @@ export const TcpConnector = Context.Reference<
 
 const isRuntimeConnectTunnel = Schema.is(RuntimeConnectTunnel);
 
-/** Turning T3 Connect off and on stores the same config again but starts a new connector. */
+/** Turning MeshRouter Connect off and on stores the same config again but starts a new connector. */
 export interface CheckedTunnel {
   readonly configured: boolean;
   readonly connectorPid: number | null;
@@ -666,7 +666,7 @@ const make = Effect.gen(function* () {
     if (result.status === "reachable") {
       yield* Ref.update(lastHealthyOrder, (healthy) => Math.max(healthy, order));
     }
-    // Without T3 Connect nothing measures reachability, so a running server counts. A machine
+    // Without MeshRouter Connect nothing measures reachability, so a running server counts. A machine
     // that sleeps runs no check, and that leaves the gap.
     if (result.status === "reachable" || result.cause === "not_linked") {
       yield* saveUptime(secrets);

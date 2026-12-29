@@ -3,7 +3,7 @@ import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 import { compareSemverVersions } from "./semver.ts";
 
 /**
- * MeshRouter publishes no releases, and the ones in this repository are upstream T3 Code's, which
+ * MeshRouter publishes no releases, and the ones in this repository are the upstream project's, which
  * would replace it. Turn this on only with a repository that holds MeshRouter's own releases.
  */
 export const CLI_RELEASES_PUBLISHED: boolean = false;
@@ -14,7 +14,7 @@ export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 
 /**
- * Whether a release address is T3 Code's own, which a mirror setting must not bring back.
+ * Whether a release address is MeshRouter's own, which a mirror setting must not bring back.
  * Standalone installers and the npm launcher use the same environment switch and address check.
  */
 export function isT3CodeReleaseAddress(url: string): boolean {

@@ -7,7 +7,7 @@ import * as ManagedRelay from "./managedRelay.ts";
 const isRequestFailed = Schema.is(ManagedRelay.ManagedRelayRequestFailedError);
 const isRequestTimeout = Schema.is(ManagedRelay.ManagedRelayRequestTimeoutError);
 
-/** One short line for an error toast saying why a T3 Connect request failed. */
+/** One short line for an error toast saying why a MeshRouter Connect request failed. */
 export function relayFailureReason(cause: unknown, m: M): string | null {
   for (let current = cause, depth = 0; current instanceof Error && depth < 4; depth += 1) {
     if (isRequestTimeout(current)) return m(msg("MeshRouter Connect timed out. Try again."));
