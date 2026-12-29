@@ -54,6 +54,7 @@ function fixture() {
     "meshrouter/apps/mac/build.sh",
     "meshrouter/apps/mac/release.sh",
     "meshrouter/scripts/lib/hosting-settings-schema.ts",
+    "meshrouter/scripts/lib/hosting-people.ts",
   ]) {
     mkdirSync(path.dirname(path.join(ai, f)), { recursive: true });
     cpSync(path.join(source, f), path.join(ai, f));
