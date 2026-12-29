@@ -1552,7 +1552,7 @@
   ],
   "ff6c7578d7672602": [["status", "select", { "completed": "Pidió un secreto", "declined": "Se rechazó pedir un secreto", "failed": "No se pudo pedir un secreto", "inProgress": "Pidiendo un secreto", "other": "Pidiendo un secreto", "stopped": "Se dejó de pedir un secreto" }]],
   "2cf49a2b145e3634": [
-    ["status", "select", { "completed": "Creó hilos de MeshRouter", "declined": "Se rechazó crear hilos de MeshRouter", "failed": "No se pudo crear hilos de MeshRouter", "inProgress": "Creando hilos de MeshRouter", "other": "Creando hilos de MeshRouter", "stopped": "Se dejó de crear hilos de MeshRouter" }]
+    ["status", "select", { "completed": "Creó hilos de MeshRouter", "declined": "Se rechazó crear hilos de MeshRouter", "failed": "No se pudieron crear hilos de MeshRouter", "inProgress": "Creando hilos de MeshRouter", "other": "Creando hilos de MeshRouter", "stopped": "Se dejó de crear hilos de MeshRouter" }]
   ],
   "277387ebe1027716": [
     [
@@ -1562,7 +1562,7 @@
     ]
   ],
   "7ad32011f027950f": [
-    ["status", "select", { "completed": "Listó hilos de MeshRouter", "declined": "Se rechazó listar hilos de MeshRouter", "failed": "No se pudo listar hilos de MeshRouter", "inProgress": "Listando hilos de MeshRouter", "other": "Listando hilos de MeshRouter", "stopped": "Se dejó de listar hilos de MeshRouter" }]
+    ["status", "select", { "completed": "Listó hilos de MeshRouter", "declined": "Se rechazó listar hilos de MeshRouter", "failed": "No se pudieron listar hilos de MeshRouter", "inProgress": "Listando hilos de MeshRouter", "other": "Listando hilos de MeshRouter", "stopped": "Se dejó de listar hilos de MeshRouter" }]
   ],
   "327a35b6fba2f038": [
     ["status", "select", { "completed": "Leyó un hilo de MeshRouter", "declined": "Se rechazó leer un hilo de MeshRouter", "failed": "No se pudo leer un hilo de MeshRouter", "inProgress": "Leyendo un hilo de MeshRouter", "other": "Leyendo un hilo de MeshRouter", "stopped": "Se dejó de leer un hilo de MeshRouter" }]
@@ -2144,7 +2144,7 @@
       {
         "completed": "Actualizó los metadatos del hilo de MeshRouter",
         "declined": "Se rechazó actualizar los metadatos del hilo de MeshRouter",
-        "failed": "No se pudo actualizar los metadatos del hilo de MeshRouter",
+        "failed": "No se pudieron actualizar los metadatos del hilo de MeshRouter",
         "inProgress": "Actualizando los metadatos del hilo de MeshRouter",
         "other": "Actualizando los metadatos del hilo de MeshRouter",
         "stopped": "Se dejó de actualizar los metadatos del hilo de MeshRouter"
@@ -2404,7 +2404,7 @@
   "db5c97ba37b447fc": "Ver relay",
   "ab1791be94df42b5": "Inspeccionar la conectividad del relay gestionado.",
   "c4753af3e09f2b90": "Gestionar relay",
-  "51e4cad2a43f5716": "Cambia las preferencias del relé o desvincula MeshRouter Connect.",
+  "51e4cad2a43f5716": "Cambia las preferencias del relay o desvincula MeshRouter Connect.",
   "131302c65dab486f": "Configurar relé (administrador)",
   "641a1b4cf34a3c05": "Configura o reemplaza MeshRouter Connect, incluido el emisor de confianza de credenciales de emparejamiento.",
   "b71c623f6b725126": "Conéctate a este entorno para ver los permisos de esta sesión.",
@@ -2438,7 +2438,7 @@
   "8d5bf2780ca13218": "Este enlace apunta a una pull request que MeshRouter no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "7b2914179e8f76a7": "Este enlace apunta a un repositorio que MeshRouter no puede leer.",
-  "bde680b3a07faefe": ["Cuando te detengas, ", ["environment"], " envía la grabación a OpenRouter. OpenRouter elige quién ejecuta tu modelo. MeshRouter solicita retención de datos cero; tu cuenta de OpenRouter puede permitir la retención por seguridad."],
+  "bde680b3a07faefe": ["Cuando pares, ", ["environment"], " envía la grabación a OpenRouter. OpenRouter elige quién ejecuta tu modelo. MeshRouter solicita retención de datos cero; tu cuenta de OpenRouter puede permitir la retención por seguridad."],
   "3dddfb8a85fbfab9": ["Cuando te detengas, ", ["environment"], " envía tu grabación y las pistas de vocabulario, incluidos los nombres de proyecto, a ", ["provider"], "."],
   "dd12e4956281f080": "Vincular una pull request",
   "ed7f90b692b42cde": "Vincular pull requests",
@@ -2932,7 +2932,7 @@
   "81481f3478ff0943": "Esta conexión necesita permiso para ver y gestionar los ajustes de MeshRouter Connect.",
   "c3fce040ee3b2e0d": "Desconectado aquí, pero MeshRouter Connect aún lo muestra. Quítalo en Cuenta.",
   "3ba135a112a20342": "Inicia sesión en MeshRouter Connect antes de activar esto.",
-  "63314438b36afaf0": "Esta conexión necesita permiso para configurar el relé antes de configurar MeshRouter Connect.",
+  "63314438b36afaf0": "Esta conexión necesita el permiso de configuración del relay para configurar MeshRouter Connect.",
   "13f2a3fc9fae7465": "Tu cuenta de MeshRouter Connect se quedó sin túneles.",
   "ea72f92837824943": "No se pudo actualizar el acceso a MeshRouter Connect.",
   "385a9f8ad88f5675": [["message"], " ID de traza: ", ["traceId"]],
@@ -4672,7 +4672,7 @@
   "5f99025eb98f010d": "Compactar",
   "662e12cf92efe4c9": "No se pudo cambiar el modo de trabajo de este hilo",
   "eebd5ae74ddfc5a7": "Modo de trabajo",
-  "853123ef32171c0a": "No se encontró el archivo. Trabaja como Normal.",
+  "853123ef32171c0a": "No se encontró el archivo. Modo de trabajo: Normal.",
   "9d955162aa203e8e": "Modo de trabajo",
   "65a69bf2304196c2": "De este proyecto",
   "84cad9619dd64b0d": "De este equipo",
@@ -8285,7 +8285,7 @@
   "30b696434167411f": "Vinculado",
   "80bbda74ee500b82": "Máquina",
   "c9d33243857fd2a7": ["No recomendamos gestionar varias cuentas de", " ", { "i": 1, "v": "v" }, " en MeshRouter.", " ", { "t": "InlineButton", "i": 2, "c": ["Más información", { "t": "ExternalLinkIcon", "i": 3 }] }],
-  "4763a5ccbc74e89d": ["Pi no está instalado en ", ["computer"], ". Ejecuta esto allí en un terminal:"],
+  "4763a5ccbc74e89d": ["Pi no está instalado en ", ["computer"], ". Ejecuta esto allí en una terminal:"],
   "b0fa7077d63b1b71": "Abrir terminal",
   "c876a52d35e9bda6": "Entorno local",
   "a8f1086a51ee475d": "Quitar variable",
@@ -10425,7 +10425,7 @@
   "20c926c1fb1d93c4": "Conéctate desde cualquier red",
   "5f6b022c19233280": "No se pudo descargar el agente. Inténtalo de nuevo.",
   "0513507264b264c3": "Requerir aprobación",
-  "e497317b7e700dbc": "Los dispositivos nuevos esperan",
+  "e497317b7e700dbc": "Los dispositivos nuevos de MeshRouter Connect esperan",
   "bea57df90163628b": "Abre servidores locales fuera",
   "1d8d992f311ad550": "Actividad de agentes",
   "13c99e288a2f97be": "Enviarla a tus teléfonos",

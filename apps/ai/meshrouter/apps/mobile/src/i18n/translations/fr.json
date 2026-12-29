@@ -560,7 +560,7 @@
     [
       "environment"
     ],
-    " exécute une version de MeshRouter qui ne peut pas ouvrir ses pages localhost sur cet appareil. Mettez-la à jour là-bas, puis réessayez."
+    " exécute une version de MeshRouter qui ne peut pas ouvrir ses pages localhost sur cet appareil. Mettez-le à jour sur cette machine, puis réessayez."
   ],
   "e0024a2eaf9b5531": [
     "Les pages du localhost de ",
@@ -1217,24 +1217,24 @@
       "plural",
       {
         "one": [
+          "Agent en cours : ",
           [
             "running"
           ],
           " sur ",
           [
             "count"
-          ],
-          " agent en cours"
+          ]
         ],
         "other": [
+          "Agents en cours : ",
           [
             "running"
           ],
           " sur ",
           [
             "count"
-          ],
-          " agents en cours"
+          ]
         ]
       }
     ]
@@ -1980,9 +1980,28 @@
   "1299458a2953903b": "Fonctionne sans Internet ni clé. Votre enregistrement reste sur cet iPhone.",
   "aa34d49abf333555": ["Fonctionne sans Internet ni clé. Votre enregistrement reste sur cet iPhone. Nécessite un téléchargement de ", ["size"], " Mo."],
   "c988e503bd305685": "En attente du Wi-Fi.",
-  "725a79333575ceea": ["Téléchargement… ", ["done"], " sur ", ["total"], " Mo"],
+  "725a79333575ceea": [
+    "Téléchargement… ",
+    [
+      "done"
+    ],
+    " Mo sur ",
+    [
+      "total"
+    ]
+  ],
   "d7d74ac6a9f96f6a": "Arrêter",
-  "f2330c78b477a2ea": ["Téléchargement arrêté à ", ["done"], " sur ", ["total"], " Mo."],
+  "f2330c78b477a2ea": [
+    "Téléchargement arrêté à ",
+    [
+      "done"
+    ],
+    " Mo sur ",
+    [
+      "total"
+    ],
+    "."
+  ],
   "bac7725617e0f96f": "Modifier le commentaire de revue",
   "b0c86e4e8675d6f6": "Rédigez un retour sur cette ligne…",
   "cd67e5a8864abc63": "Enregistrer le brouillon",
@@ -5226,7 +5245,7 @@
   "3625049ca3119da9": "Skills",
   "f7ac5250636f5042": "Mentions",
   "1dababaacd5f2de7": "Les pull requests ne sont pas disponibles pour ce projet.",
-  "853123ef32171c0a": "Fichier introuvable. Fonctionne comme Normal.",
+  "853123ef32171c0a": "Fichier introuvable. Mode de travail : Normal.",
   "974916f1c47b016b": "De ce projet",
   "cb7086e276a9d2f7": "De cet ordinateur",
   "662e12cf92efe4c9": "Impossible de changer le mode de travail de ce fil",
@@ -5722,7 +5741,7 @@
   "7160327ea6c0726c": "Ouvrir dans le navigateur",
   "37cf0f199f9afac1": "Arrêter la surveillance",
   "492fdf6ddd46a1dc": "La réponse de cette discussion et ses commandes s’arrêtent.",
-  "d3905cc5c1c5d8a8": "Tous les agents en cours dans cette tâche s’arrêtent, ainsi que la réponse de cette discussion et ses commandes.",
+  "d3905cc5c1c5d8a8": "Tous les agents en cours dans ce travail s’arrêtent, ainsi que la réponse de cette discussion et ses commandes.",
   "970ac29d814e0e68": "Arrêter tout le travail ?",
   "7d81dfc4935197f7": "Surveiller les changements",
   "4b45e056cfaefaf6": "Écarter du fil",
@@ -6070,7 +6089,7 @@
   "28c7ae29469953d5": "Cet ordinateur utilise une version plus ancienne : certains assistants tournent peut-être encore. Arrêtez-les un par un.",
   "4f9a8420f75d5d34": "Certains agents n’ont pas pu être joints pour être arrêtés.",
   "45bb49ee6a364def": "Le responsable et ses assistants seront priés de s’arrêter.",
-  "5c87ab7bc5685d1a": "Tous les agents en cours dans cette tâche s’arrêtent. La réponse propre à cette discussion continue.",
+  "5c87ab7bc5685d1a": "Tous les agents en cours dans ce travail s’arrêtent. La réponse propre à cette discussion continue.",
   "8e7c311a711326cd": "Arrêter tous les agents ?",
   "9df59ba7337377cc": [
     [
@@ -6705,7 +6724,7 @@
     " % du contexte utilisé"
   ],
   "aca65c58e0097e90": "Connecteurs",
-  "a6f46b3ff310dda8": "Productions",
+  "a6f46b3ff310dda8": "Fichiers produits",
   "37266f9174b14d46": "Voir",
   "0fa16fcdb2476ac4": "Actualisation du statut de la gestion de versions",
   "86d82205f1fe5f7b": "Échec de l’actualisation du statut git.",
@@ -7653,9 +7672,9 @@
     " n’est pas installé. Vous pourrez l’installer en vous connectant."
   ],
   "6f09460a39aa7994": "Les informations utilisent un secret d’un autre environnement. Ajoutez le fournisseur ici séparément.",
-  "7b08634723170a91": "A sa propre connexion. Les réglages, les compétences et l’historique des discussions sont partagés.",
+  "7b08634723170a91": "A sa propre connexion. Les paramètres, les compétences et l’historique des discussions sont partagés.",
   "f2a79858eea07d70": "A sa propre connexion. Les compétences, les commandes, les agents et CLAUDE.md sont partagés, pas l’historique des discussions.",
-  "06320ee34aacdf95": "A sa propre connexion et son propre historique des discussions. Les réglages sont partagés.",
+  "06320ee34aacdf95": "A sa propre connexion et son propre historique des discussions. Les paramètres sont partagés.",
   "0b33780fb95282b0": "A sa propre connexion. Les paramètres, les compétences, les prompts, les extensions, les thèmes et les paquets installés sont partagés. Les paquets ajoutés depuis un dossier local ne le sont pas.",
   "c38c5e8dc68201c8": "A sa propre connexion.",
   "f566d91daa23259b": [["provider"], " ne garde qu’une connexion par ordinateur. Un deuxième compte a besoin de sa propre clé ou de son propre jeton."],
@@ -13608,7 +13627,7 @@
     " inattendu."
   ],
   "359c1fa2e651a0e0": "Hors ligne depuis un moment, son tunnel MeshRouter Connect a donc été supprimé. Lancez MeshRouter sur cet ordinateur et mettez-le à jour vers la dernière version pour vous reconnecter.",
-  "419fd97773fbc497": "MeshRouter Connect a expiré. Réessayez.",
+  "419fd97773fbc497": "Délai dépassé pour MeshRouter Connect. Réessayez.",
   "7cf003e3d50917d5": "Impossible de joindre MeshRouter Connect. Vérifiez votre réseau.",
   "b43217f48e89de0c": "MeshRouter Connect est indisponible. Réessayez.",
   "2047a3b7ca77f365": "Impossible de charger la clé de preuve DPoP du relais.",
@@ -15282,7 +15301,7 @@
   "b41988d3bac56d0c": "Aucune parole détectée.",
   "4250f1bc9600c13a": "Aucun fichier à cet emplacement ne correspond à une variante de modèle prise en charge qui n’est pas encore installée.",
   "3d7776964517e82d": "Impossible de joindre la saisie vocale. Vérifiez votre connexion et réessayez.",
-  "7c75f9e24a0da8e2": "La dictée nécessite une clé Groq. La personne qui gère la passerelle peut l’ajouter.",
+  "7c75f9e24a0da8e2": "La saisie vocale nécessite une clé Groq. La personne qui gère la passerelle peut l’ajouter.",
   "93be0a0da33e1ba3": "Reconnectez-vous pour utiliser la saisie vocale.",
   "5bc63d1c776fbe1e": "Cet enregistrement est trop long. Essayez-en un plus court.",
   "a4262aebe62b1aa0": "Ce format d’enregistrement n’est pas pris en charge.",
@@ -16296,9 +16315,9 @@
         "completed": "Fils MeshRouter listés",
         "declined": "Refus de lister les fils MeshRouter",
         "failed": "Impossible de lister les fils MeshRouter",
-        "inProgress": "Liste des fils MeshRouter",
-        "other": "Liste des fils MeshRouter",
-        "stopped": "Arrêt de la liste des fils MeshRouter"
+        "inProgress": "Listage des fils MeshRouter",
+        "other": "Listage des fils MeshRouter",
+        "stopped": "Arrêt du listage des fils MeshRouter"
       }
     ]
   ],
@@ -18361,7 +18380,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Preview",
   "72204cfcf2944f48": "Surface de contrôle mobile pour vos environnements de développement actifs",
-  "60263b7f4e5c8095": "MeshRouter, Conversations",
+  "60263b7f4e5c8095": "MeshRouter, Fils",
   "fef8fba3d31d6e90": [
     "Relancer l’envoi de ",
     [
@@ -19360,7 +19379,7 @@
   "15fc4076febf82af": "Outils d’annotation",
   "4a16ca0da50f9081": "Copier le sélecteur",
   "631f1c6930f0b9e0": "Supprimer",
-  "fd70fd2901ce4695": "Joindre au chat",
+  "fd70fd2901ce4695": "Joindre à la discussion",
   "a74945e5a649f8de": "Arrêter d’annoter",
   "b95d1b796e53bf8f": "Fermer le navigateur",
   "08155183d8929aa3": "Précédent",
@@ -21494,7 +21513,7 @@
   ],
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
-  "5a014d5d76e75a76": "Regroupe les conversations en cours et surveillées dans une section En cours sous les autres. Tant que cette option est désactivée, elles restent en haut de la liste.",
+  "5a014d5d76e75a76": "Regroupe les fils en cours et en surveillance dans une section En cours sous les autres. Tant que cette option est désactivée, ils restent en haut de la liste.",
   "f5b1b8a844c0bd76": "URL du point de terminaison",
   "49d25a72875dfca5": "URL du hub",
   "dd96626316161779": [
@@ -26917,7 +26936,7 @@
     ]
   ],
   "0513507264b264c3": "Exiger une approbation",
-  "e497317b7e700dbc": "Les nouveaux appareils attendent",
+  "e497317b7e700dbc": "Les nouveaux appareils MeshRouter Connect attendent",
   "20c926c1fb1d93c4": "Connexion depuis tout réseau",
   "918229b38ab2c831": "Tunnel d’aperçu",
   "bea57df90163628b": "Serveurs locaux à distance",

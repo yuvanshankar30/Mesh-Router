@@ -564,7 +564,7 @@
     [
       "environment"
     ],
-    " läuft eine T3-Code-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
+    " läuft eine MeshRouter-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
   ],
   "e0024a2eaf9b5531": [
     "Seiten auf dem localhost von ",
@@ -1070,7 +1070,7 @@
     [
       "free"
     ],
-    " frei, wo MeshRouter seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+    " frei, wo MeshRouter seine Daten und Worktrees speichert. Agenten schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
   ],
   "a2ef71d438eccb33": "Einige Aufgaben warten auf eine freie CPU.",
   "17fa2f20e4ca5c3f": "Einige Aufgaben warten auf Lese- oder Schreibvorgänge.",
@@ -1227,7 +1227,7 @@
           [
             "count"
           ],
-          " Agent läuft"
+          " Agenten läuft"
         ],
         "other": [
           [
@@ -1237,7 +1237,7 @@
           [
             "count"
           ],
-          " Agents laufen"
+          " Agenten laufen"
         ]
       }
     ]
@@ -1479,7 +1479,7 @@
   "ae0851d12d2bdf5d": "Issues aus den Projekten deiner Umgebungen erscheinen hier.",
   "06f372b474ad4cc7": "Umgebung offline",
   "d499607681259951": "Verbinde dich erneut, um Issues zu laden.",
-  "d09cb732c07bf199": "Aktualisiere den T3-Code-Server der Umgebung, um Issues zu durchsuchen.",
+  "d09cb732c07bf199": "Aktualisiere den MeshRouter-Server der Umgebung, um Issues zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
   "a20baba0c6f9c47f": "Umgebung verbinden",
   "6302509a41c43566": "Füge in den Einstellungen eine Umgebung hinzu, um ihre Issues zu durchsuchen.",
@@ -1754,11 +1754,11 @@
       "detail"
     ]
   ],
-  "81481f3478ff0943": "Diese Verbindung braucht die Berechtigung, T3-Connect-Einstellungen anzuzeigen und zu verwalten.",
+  "81481f3478ff0943": "Diese Verbindung braucht die Berechtigung, MeshRouter-Connect-Einstellungen anzuzeigen und zu verwalten.",
   "c3fce040ee3b2e0d": "Hier getrennt, aber MeshRouter Connect führt sie noch. Entferne sie unter Konto.",
   "3ba135a112a20342": "Melde dich bei MeshRouter Connect an, bevor du dies aktivierst.",
   "63314438b36afaf0": "Diese Verbindung benötigt die Berechtigung zur Relay-Konfiguration, um MeshRouter Connect einzurichten.",
-  "13f2a3fc9fae7465": "Dein T3-Connect-Konto hat keine Tunnel mehr.",
+  "13f2a3fc9fae7465": "Dein MeshRouter-Connect-Konto hat keine Tunnel mehr.",
   "ea72f92837824943": "Der Zugriff auf MeshRouter Connect konnte nicht aktualisiert werden.",
   "69da2e5010a95425": "Agentenarbeit läuft",
   "9d9c18268cdf1faf": "Verbindet",
@@ -5702,7 +5702,7 @@
   "7160327ea6c0726c": "Im Browser öffnen",
   "37cf0f199f9afac1": "Beobachtung beenden",
   "492fdf6ddd46a1dc": "Die Antwort dieses Chats und seine Befehle werden gestoppt.",
-  "d3905cc5c1c5d8a8": "Alle laufenden Agents dieses Auftrags werden gestoppt, ebenso die Antwort dieses Chats und seine Befehle.",
+  "d3905cc5c1c5d8a8": "Alle laufenden Agenten dieses Auftrags werden gestoppt, ebenso die Antwort dieses Chats und seine Befehle.",
   "970ac29d814e0e68": "Den ganzen Auftrag stoppen?",
   "7d81dfc4935197f7": "Auf Änderungen beobachten",
   "4b45e056cfaefaf6": "Aus dem Thread entfernen",
@@ -6032,12 +6032,12 @@
   "a7ccdfe841f91b5d": "Der Auftrag hat sich geändert. Versuche es erneut.",
   "96f401cf9f2c163b": "Der Auftrag konnte nicht gestoppt werden",
   "21321d5c2a1cb491": "Es konnte nicht alles gestoppt werden",
-  "4038b3c98742416f": "Nicht alle Agents konnten gestoppt werden",
+  "4038b3c98742416f": "Nicht alle Agenten konnten gestoppt werden",
   "28c7ae29469953d5": "Auf diesem Computer läuft eine ältere Version, daher laufen einige Helfer vielleicht noch. Stoppe sie einzeln.",
   "4f9a8420f75d5d34": "Einige Agenten waren zum Stoppen nicht erreichbar.",
   "45bb49ee6a364def": "Die Leitung und ihre Helfer werden gebeten aufzuhören.",
-  "5c87ab7bc5685d1a": "Alle laufenden Agents dieses Auftrags werden gestoppt. Die eigene Antwort dieses Chats läuft weiter.",
-  "8e7c311a711326cd": "Alle Agents stoppen?",
+  "5c87ab7bc5685d1a": "Alle laufenden Agenten dieses Auftrags werden gestoppt. Die eigene Antwort dieses Chats läuft weiter.",
+  "8e7c311a711326cd": "Alle Agenten stoppen?",
   "9df59ba7337377cc": [
     [
       "count",
@@ -6053,7 +6053,7 @@
           [
             "count"
           ],
-          " Agents können von hier nicht gestoppt werden."
+          " Agenten können von hier nicht gestoppt werden."
         ]
       }
     ]
@@ -6943,7 +6943,7 @@
     [
       "openCode"
     ],
-    " werden Änderungen beim nächsten Start des Servers durch MeshRouter wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+    " werden Änderungen beim nächsten Start des Servers durch MeshRouter wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen in der nächsten Runde."
   ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
@@ -12939,8 +12939,8 @@
   ],
   "f2364cf2e915fb11": "Der Autorisierungsnachweis für die WebSocket-Verbindung konnte nicht erstellt werden.",
   "fa218ed09d743bea": "Deine Cloud-Anmeldung hat sich geändert. Melde dich erneut an, um die Umgebung zu autorisieren.",
-  "80ed6d8d56684c4b": "Warte, bis die Anmeldung bei MeshRouter Connect geladen ist.",
-  "3ff663a8307a25f6": "Die T3-Connect-Anmeldung wurde nicht geladen.",
+  "80ed6d8d56684c4b": "Es wird gewartet, bis die Anmeldung bei MeshRouter Connect geladen ist.",
+  "3ff663a8307a25f6": "Die MeshRouter-Connect-Anmeldung wurde nicht geladen.",
   "84d2e00915e85ac4": "Der Autorisierungsnachweis für die Umgebung konnte nicht erstellt werden.",
   "bb92b468263bf828": "Der Autorisierungsschlüssel der Umgebung konnte nicht geladen werden.",
   "10a08bee0ec77b65": "Zeitüberschreitung beim Erneuern der Zugangsdaten der Umgebung.",
@@ -12959,8 +12959,8 @@
     ", um dich zu verbinden."
   ],
   "061db4286660c980": "Dieses Gerät ist offline",
-  "777b73212d533291": "Dieses Gerät lädt noch seine T3-Connect-Anmeldung",
-  "254fc902238dadd4": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
+  "777b73212d533291": "Dieses Gerät lädt noch seine MeshRouter-Connect-Anmeldung",
+  "254fc902238dadd4": "Die MeshRouter-Connect-Anmeldung dieses Geräts wurde nicht geladen",
   "bc1e9f13486ec3a5": [
     [
       "host"
@@ -12971,7 +12971,7 @@
     [
       "host"
     ],
-    " verwendet eine ältere T3-Code-Version"
+    " verwendet eine ältere MeshRouter-Version"
   ],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "9cb566bb725d2984": [
@@ -13299,7 +13299,7 @@
     [
       "host"
     ],
-    " ist nicht mit einer kompatiblen T3-Code-Version zurückgekommen."
+    " ist nicht mit einer kompatiblen MeshRouter-Version zurückgekommen."
   ],
   "967e098b5f1cd486": "Verfügbar",
   "e5178e2feb17b236": "Verbinde...",
@@ -13485,9 +13485,9 @@
     ],
     ")."
   ],
-  "aefcdc73b5f1d4fe": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei MeshRouter Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
-  "29e5d32216f8e90c": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
-  "b41f190eaaa394ab": "Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Schalte an diesem Computer MeshRouter Connect ein.",
+  "aefcdc73b5f1d4fe": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei MeshRouter Connect abgemeldet wurde, verknüpfe sie auf jenem Rechner erneut.",
+  "29e5d32216f8e90c": "Der MeshRouter-Connect-Tunnel der Umgebung wird noch eingerichtet.",
+  "b41f190eaaa394ab": "Diese Umgebung ist nur zum Veröffentlichen der Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Schalte auf jenem Computer MeshRouter Connect ein.",
   "0185144978496216": [
     "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt (",
     [
@@ -13534,7 +13534,7 @@
     [
       "maxTunnels"
     ],
-    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen T3-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
+    " verwalteten Tunneln. Löse eine Umgebung oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen MeshRouter-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
     [
       "pro"
     ],
@@ -13574,7 +13574,7 @@
     ],
     " zurückgegeben."
   ],
-  "359c1fa2e651a0e0": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte MeshRouter auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
+  "359c1fa2e651a0e0": "Eine Weile offline, daher wurde der MeshRouter-Connect-Tunnel entfernt. Starte MeshRouter auf jenem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "419fd97773fbc497": "Zeitüberschreitung bei MeshRouter Connect. Versuche es erneut.",
   "7cf003e3d50917d5": "MeshRouter Connect ist nicht erreichbar. Prüfe dein Netzwerk.",
   "b43217f48e89de0c": "MeshRouter Connect ist nicht verfügbar. Versuche es erneut.",
@@ -13636,7 +13636,7 @@
   "91c81dea59828927": "Melde dich bei MeshRouter Connect an, bevor du T3 Chat trennst.",
   "f59ea17573a12427": "Melde dich bei MeshRouter Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
   "df65b02e7f02c282": "Melde dich bei MeshRouter Connect an, bevor du Relay-Daten lädst.",
-  "0d35f20f8b280725": "T3-Connect-Daten konnten nicht geladen werden.",
+  "0d35f20f8b280725": "MeshRouter-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": [
     "Diese Verbindung erfordert ",
     [
@@ -17819,7 +17819,7 @@
     [
       "environment"
     ],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. MeshRouter fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. MeshRouter fordert an, dass keine Daten gespeichert werden; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
   ],
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
@@ -23911,7 +23911,7 @@
     [
       "host"
     ],
-    " ist nicht mit deinem T3-Connect-Konto verknüpft"
+    " ist nicht mit deinem MeshRouter-Connect-Konto verknüpft"
   ],
   "0f92f90d5377bde1": "MeshRouter Connect hat einen Fehler zurückgegeben",
   "72475227b699638f": [
@@ -24023,7 +24023,7 @@
     ],
     " oder kopple dieses Gerät erneut."
   ],
-  "20a8ff645fb9f0aa": "Prüfe, ob dieses Gerät beim selben T3-Connect-Konto angemeldet ist wie der Host.",
+  "20a8ff645fb9f0aa": "Prüfe, ob dieses Gerät beim selben MeshRouter-Connect-Konto angemeldet ist wie der Host.",
   "d9bcb8d10d3669c7": [
     "Schalte auf ",
     [
@@ -24491,7 +24491,7 @@
   "06159fe223ae0433": "Codeblöcke überspringen",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
-  "abe1142f871b2cdc": "Das ist MeshRouter. Die Antwort Ihres Agenten kann jetzt vorgelesen werden.",
+  "abe1142f871b2cdc": "Das ist MeshRouter. Die Antwort deines Agenten kann jetzt vorgelesen werden.",
   "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": [
     "Download von ",
@@ -25779,9 +25779,27 @@
   "5b125a5a9b590627": "Aktiviere den Nutzungszugriff, um zu prüfen, wann diese Anmeldung endet.",
   "5da4c15a69d19874": "Es lässt sich nicht feststellen, wann diese Anmeldung endet.",
   "285de0a242e56390": ["Diese Anmeldung endet spätestens am ", ["date"], "."],
-  "67da4f96a0c07e87": ["Diese Anmeldung endet spätestens am ", ["date"], ". Melde dich auf diesem Computer vorher erneut an."],
-  "b2e1835727863d67": ["Diese Anmeldung kann sich nicht selbst erneuern und endet spätestens am ", ["date"], ". Melde dich auf diesem Computer vorher erneut an."],
-  "42fe0d6135f399f5": ["Diese Anmeldung ist am ", ["date"], " abgelaufen. Melde dich auf diesem Computer erneut an."],
+  "67da4f96a0c07e87": [
+    "Diese Anmeldung endet spätestens am ",
+    [
+      "date"
+    ],
+    ". Melde dich auf jenem Computer vorher erneut an."
+  ],
+  "b2e1835727863d67": [
+    "Diese Anmeldung kann sich nicht selbst erneuern und endet spätestens am ",
+    [
+      "date"
+    ],
+    ". Melde dich auf jenem Computer vorher erneut an."
+  ],
+  "42fe0d6135f399f5": [
+    "Diese Anmeldung ist am ",
+    [
+      "date"
+    ],
+    " abgelaufen. Melde dich auf jenem Computer erneut an."
+  ],
   "bdf484791af49fef": [["provider"], "-Schlüssel, Stil, Sprache, Wortliste und Verlauf"],
   "5dd74b3d38c3a606": "Diktat",
   "557302853a6fc25b": ["Alle ", ["count"], " anzeigen"],
@@ -26916,7 +26934,7 @@
     ]
   ],
   "0513507264b264c3": "Genehmigung verlangen",
-  "e497317b7e700dbc": "Neue Geräte warten",
+  "e497317b7e700dbc": "Neue MeshRouter-Connect-Geräte warten",
   "20c926c1fb1d93c4": "Aus jedem Netz verbinden",
   "918229b38ab2c831": "Vorschau-Tunnel",
   "bea57df90163628b": "Lokale Server anderswo öffnen",
@@ -26947,7 +26965,7 @@
       "fix"
     ]
   ],
-  "6e705bfa3d3eb745": "Warte, bis die aktuellen T3-Connect-Einstellungen gelesen werden können.",
+  "6e705bfa3d3eb745": "Warte, bis die aktuellen MeshRouter-Connect-Einstellungen gelesen werden können.",
   "5517dfe58a4742e8": "Umgebungen der Einstellungen filtern",
   "1a45a8e32265a955": "Diesen Kopplungslink widerrufen?",
   "bf62586f241b347d": "Keine Adresse zum Teilen. Gib diesen Code ein.",

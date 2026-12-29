@@ -1755,7 +1755,7 @@
   "81481f3478ff0943": "Esta conexión necesita permiso para ver y gestionar los ajustes de MeshRouter Connect.",
   "c3fce040ee3b2e0d": "Desconectado aquí, pero MeshRouter Connect aún lo muestra. Quítalo en Cuenta.",
   "3ba135a112a20342": "Inicia sesión en MeshRouter Connect antes de activar esto.",
-  "63314438b36afaf0": "Esta conexión necesita permiso para configurar el relé antes de configurar MeshRouter Connect.",
+  "63314438b36afaf0": "Esta conexión necesita el permiso de configuración del relay para configurar MeshRouter Connect.",
   "13f2a3fc9fae7465": "Tu cuenta de MeshRouter Connect se quedó sin túneles.",
   "ea72f92837824943": "No se pudo actualizar el acceso a MeshRouter Connect.",
   "69da2e5010a95425": "Trabajo de agentes en curso",
@@ -3295,7 +3295,13 @@
   "f1717c61ed32a017": "No se pudo cargar la página.",
   "0b069aa27d11360d": "Intentar de nuevo",
   "ca49803f0ea85df9": "Diagnóstico de conexión",
-  "ddadb8f4b2d1544c": ["Cuando la app se conecta a un equipo mediante ", ["product"], ", envía al equipo de MeshRouter cuánto tardó cada paso, el tipo de error si lo hay, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."],
+  "ddadb8f4b2d1544c": [
+    "Cuando la app se conecta a un ordenador mediante ",
+    [
+      "product"
+    ],
+    ", envía al equipo de MeshRouter cuánto tardó cada paso, el tipo de error si lo hay, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus hilos, prompts ni código."
+  ],
   "ae81653f020635c8": "Enviar trazas de conexión",
   "16f7045d6e848fd9": "Fallos al iniciar",
   "02a6498aa557646c": "No hay fallos al iniciar",
@@ -5235,7 +5241,7 @@
   "3625049ca3119da9": "Skills",
   "f7ac5250636f5042": "Menciones",
   "1dababaacd5f2de7": "Las pull requests no están disponibles para este proyecto.",
-  "853123ef32171c0a": "No se encontró el archivo. Trabaja como Normal.",
+  "853123ef32171c0a": "No se encontró el archivo. Modo de trabajo: Normal.",
   "974916f1c47b016b": "De este proyecto",
   "cb7086e276a9d2f7": "De este equipo",
   "662e12cf92efe4c9": "No se pudo cambiar el modo de trabajo de este hilo",
@@ -16393,7 +16399,7 @@
       {
         "completed": "Creó hilos de MeshRouter",
         "declined": "Se rechazó crear hilos de MeshRouter",
-        "failed": "No se pudo crear hilos de MeshRouter",
+        "failed": "No se pudieron crear hilos de MeshRouter",
         "inProgress": "Creando hilos de MeshRouter",
         "other": "Creando hilos de MeshRouter",
         "stopped": "Se dejó de crear hilos de MeshRouter"
@@ -16421,7 +16427,7 @@
       {
         "completed": "Listó hilos de MeshRouter",
         "declined": "Se rechazó listar hilos de MeshRouter",
-        "failed": "No se pudo listar hilos de MeshRouter",
+        "failed": "No se pudieron listar hilos de MeshRouter",
         "inProgress": "Listando hilos de MeshRouter",
         "other": "Listando hilos de MeshRouter",
         "stopped": "Se dejó de listar hilos de MeshRouter"
@@ -17163,7 +17169,7 @@
       {
         "completed": "Actualizó los metadatos del hilo de MeshRouter",
         "declined": "Se rechazó actualizar los metadatos del hilo de MeshRouter",
-        "failed": "No se pudo actualizar los metadatos del hilo de MeshRouter",
+        "failed": "No se pudieron actualizar los metadatos del hilo de MeshRouter",
         "inProgress": "Actualizando los metadatos del hilo de MeshRouter",
         "other": "Actualizando los metadatos del hilo de MeshRouter",
         "stopped": "Se dejó de actualizar los metadatos del hilo de MeshRouter"
@@ -17810,7 +17816,7 @@
   "db5c97ba37b447fc": "Ver relay",
   "ab1791be94df42b5": "Inspeccionar la conectividad del relay gestionado.",
   "c4753af3e09f2b90": "Gestionar relay",
-  "51e4cad2a43f5716": "Cambia las preferencias del relé o desvincula MeshRouter Connect.",
+  "51e4cad2a43f5716": "Cambia las preferencias del relay o desvincula MeshRouter Connect.",
   "131302c65dab486f": "Configurar relé (administrador)",
   "641a1b4cf34a3c05": "Configura o reemplaza MeshRouter Connect, incluido el emisor de confianza de credenciales de emparejamiento.",
   "b71c623f6b725126": "Conéctate a este entorno para ver los permisos de esta sesión.",
@@ -17963,7 +17969,7 @@
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
   "7b2914179e8f76a7": "Este enlace apunta a un repositorio que MeshRouter no puede leer.",
   "bde680b3a07faefe": [
-    "Cuando te detengas, ",
+    "Cuando pares, ",
     [
       "environment"
     ],
@@ -27065,7 +27071,7 @@
     ]
   ],
   "0513507264b264c3": "Requerir aprobación",
-  "e497317b7e700dbc": "Los dispositivos nuevos esperan",
+  "e497317b7e700dbc": "Los dispositivos nuevos de MeshRouter Connect esperan",
   "20c926c1fb1d93c4": "Conéctate desde cualquier red",
   "918229b38ab2c831": "Túnel de vista previa",
   "bea57df90163628b": "Abre servidores locales fuera",
@@ -27413,7 +27419,13 @@
   "e96af48095f996ea": ["Actualiza MeshRouter en ", ["computer"], " para usar esta cuenta con Pi."],
   "1e7407469e97fa46": "Pi no tiene modo Plan y ejecuta los comandos sin sandbox.",
   "e7c5095532619ab5": "Sugerido",
-  "4763a5ccbc74e89d": ["Pi no está instalado en ", ["computer"], ". Ejecuta esto allí en un terminal:"],
+  "4763a5ccbc74e89d": [
+    "Pi no está instalado en ",
+    [
+      "computer"
+    ],
+    ". Ejecuta esto allí en una terminal:"
+  ],
   "e73bc18388327c0e": ["Los chats de esta cuenta continúan en ", ["program"], ". Cada uno recibe un resumen de la conversación hasta ahora. Una respuesta en curso puede detenerse."],
   "b0a6c1486dce5ef7": "mediante Pi",
   "8ff5b4549434296e": "Para usar más de uno, vuelve a añadir este proveedor."

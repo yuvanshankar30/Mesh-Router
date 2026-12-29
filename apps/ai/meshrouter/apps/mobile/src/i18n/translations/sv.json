@@ -56,7 +56,7 @@
   "0d58d7191072afa1": "Välj en tråd",
   "79dc52c991659484": "Välj en tråd i sidofältet eller starta en ny tråd.",
   "27a6b1d0f7d6626c": "Ny tråd",
-  "293377eb25ebdf48": "Anteckning i förhandsvisning",
+  "293377eb25ebdf48": "Kommentering i förhandsvisning",
   "7fff1526d95995cd": "Arbetsflöden",
   "6f8e69a7f5021c9c": "Välj en pull request",
   "73c0b71886204b98": "Välj en pull request i sidofältet för att granska den.",
@@ -3293,7 +3293,13 @@
   "f1717c61ed32a017": "Sidan kunde inte läsas in.",
   "0b069aa27d11360d": "Försök igen",
   "ca49803f0ea85df9": "Anslutningsdiagnostik",
-  "ddadb8f4b2d1544c": ["När appen ansluter till en dator via ", ["product"], " skickar den till MeshRouter-teamet hur lång tid varje steg tog, eventuell feltyp, ett ID för den här appsessionen och appversionen. Spårningar innehåller aldrig dina trådar, promptar eller din kod."],
+  "ddadb8f4b2d1544c": [
+    "När appen ansluter till en dator via ",
+    [
+      "product"
+    ],
+    " skickar den till MeshRouter-teamet hur lång tid varje steg tog, eventuell feltyp, ett ID för den här appsessionen och appversionen. Spårningar innehåller aldrig dina trådar, prompter eller din kod."
+  ],
   "ae81653f020635c8": "Skicka anslutningsspårningar",
   "16f7045d6e848fd9": "Krascher vid start",
   "02a6498aa557646c": "Inga krascher vid start",
@@ -3428,7 +3434,7 @@
     ],
     "."
   ],
-  "91bdb18beac5ede1": "Hjälper MeshRouter-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, promptar eller din kod. Du kan ändra detta i Inställningar > Om MeshRouter > Diagnostik.",
+  "91bdb18beac5ede1": "Hjälper MeshRouter-teamet att åtgärda anslutningsproblem. Spårningar innehåller tider, feltyper, ett ID för den här appsessionen och appversionen, aldrig dina trådar, prompter eller din kod. Du kan ändra detta i Inställningar > Om MeshRouter > Diagnostik.",
   "ec88a8212d95fe67": "Visa inte det här igen",
   "c9c8ffa71bb76ec4": "Kunde inte spara leverantörsinställningarna",
   "f340e3b7ed882d90": [
@@ -23995,7 +24001,7 @@
   "807d8ef42718c456": "Vänta en stund. MeshRouter försöker igen av sig själv.",
   "83ac59976e71cdae": "Om den fortsätter att vänta, läs in igen eller starta om MeshRouter på den här enheten.",
   "a013ca5f6cb25b03": "Läs in igen eller starta om MeshRouter på den här enheten.",
-  "2302450bc5dedffe": "Om den fortfarande inte läses in, logga in i MeshRouter Connect igen.",
+  "2302450bc5dedffe": "Om den fortfarande inte läses in, logga in på MeshRouter Connect igen.",
   "be141a01f7af56b8": [
     "Godkänn enheten som visar ",
     [
@@ -26989,7 +26995,7 @@
     ]
   ],
   "0513507264b264c3": "Kräv godkännande",
-  "e497317b7e700dbc": "Nya enheter väntar",
+  "e497317b7e700dbc": "Nya MeshRouter Connect-enheter väntar",
   "20c926c1fb1d93c4": "Anslut från alla nätverk",
   "918229b38ab2c831": "Förhandsgranskningstunnel",
   "bea57df90163628b": "Öppna lokala servrar annanstans",
