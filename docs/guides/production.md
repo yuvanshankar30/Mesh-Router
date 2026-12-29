@@ -46,6 +46,10 @@ An agent can do this part.
 
 - [ ] Every issue that must be fixed before this release is closed.
 - [ ] The checks pass on GitHub for the exact commit that will be released ([#8]); `./checks.sh all` runs the same on your computer, with the Apple parts if you have a Mac.
+- [ ] The **Install and restore** workflow passes for the release commit. It runs by itself only when a change
+  touches the install or backup files, so start it by hand if needed.
+- [ ] If more than one person uses the site: each computer has the right `owner` in your settings, and test 10 of
+  the [design](people-design.md#tests-that-prove-it) has passed on the test copy.
 - [ ] A pull request called "Release 1.0.0" sets the number and finishes the release notes.
 - [ ] You know if the chat database changes. It does if this prints anything. `OLD` is the version that is live,
   and `NEW` is the release commit:
@@ -78,6 +82,8 @@ An agent can do this part.
   - from now on, the name of every site secret you replace, such as `T3_TOKEN_MAC`. Never write down the value.
 - [ ] Back up the chats on **each** computer, and check that the backup is there: see
   [Back up and restore chats](../../apps/ai/meshrouter/docs/user/backup-and-restore.md) ([#31]). Don't copy the data folder while the server runs: the copy can be broken.
+- [ ] If your live site still keeps the saved chat list in Firestore, leave that list there until you are sure you
+  will not go back. An older site reads it from there.
 - [ ] Keep backups private. They hold real chats. Never put one in this repo.
 
 ## 3. Deploy
@@ -115,13 +121,19 @@ Use a browser first, then each app you have.
   ```
 
 - [ ] A chat shows no "Version mismatch" warning.
-- [ ] On each computer: an old chat opens, a new message gets an answer, and Stop works.
+- [ ] On each computer: an old chat opens, a new message gets an answer that appears as it is written, and Stop
+  works.
+- [ ] With one computer offline, its chats still show in the saved list.
+- [ ] If more than one person uses the site: each sees only their own computers and chats.
 - [ ] Each AI account that should work answers a message.
 - [ ] Voice typing works.
 - [ ] The iPhone, Watch and Mac apps that people already have still open a chat and get an answer.
 - [ ] Signing out closes the chats in every open tab.
 
 If one fails, [undo](#6-undo) first and look for the cause after.
+
+When all pass, and you will not go back, delete the old saved chat list in Firestore, if you still have it: see
+[Saved chat list](web-app.md#saved-chat-list).
 
 When all pass, the owner marks the commit that was deployed and publishes the notes:
 
