@@ -4,6 +4,7 @@ import {
   CONNECT_PROBLEMS,
   type ConnectingPhone,
   connectWithCode,
+  leaveConnecting,
   readConnectCode,
 } from "./connectCode";
 
@@ -155,4 +156,23 @@ describe("connecting with a code", () => {
     expect(await result).toBeNull();
     expect(gate.request).toHaveBeenLastCalledWith("signout", {});
   });
+
+  it.each([
+    { signedIn: true, last: "app/connect/finish" },
+    { signedIn: false, last: "signout" },
+  ])(
+    "keeps the sign-in when Welcome goes away because of it (signed in: $signedIn)",
+    async (leaving) => {
+      const controller = new AbortController();
+      gate.request.mockResolvedValueOnce(claimed()).mockResolvedValue(status(204));
+      gate.check.mockImplementationOnce(async () => {
+        leaveConnecting(controller, leaving.signedIn);
+        return true;
+      });
+      const result = connect(undefined, controller);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await result).toBeNull();
+      expect(gate.request.mock.lastCall?.[0]).toBe(leaving.last);
+    },
+  );
 });

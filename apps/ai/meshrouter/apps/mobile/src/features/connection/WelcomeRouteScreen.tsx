@@ -21,7 +21,8 @@ import { environmentCatalog } from "../../connection/catalog";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
-import { CONNECT_PROBLEMS, type ConnectProblem } from "../../gate/connectCode";
+import { CONNECT_PROBLEMS, type ConnectProblem, leaveConnecting } from "../../gate/connectCode";
+import { appAtomRegistry } from "../../state/atom-registry";
 import {
   connectToGate,
   gateSessionAtom,
@@ -181,7 +182,11 @@ export function WelcomeRouteScreen() {
   }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the screen stops the questions to the gate.
-  useEffect(() => () => attempt.current?.abort(), []);
+  useEffect(
+    () => () =>
+      leaveConnecting(attempt.current, appAtomRegistry.get(gateSessionAtom).state === "signed-in"),
+    [],
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React mounts Welcome before iOS presents it; hiding the launch splash before then shows what is under it.
   useEffect(
