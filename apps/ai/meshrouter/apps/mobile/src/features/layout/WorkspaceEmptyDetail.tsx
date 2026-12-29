@@ -8,7 +8,6 @@ import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace/workspace-tabs-state";
-import { isGateApp } from "../../gate/isGateApp";
 
 export function WorkspaceEmptyDetail(props: {
   readonly tab?: WorkspaceTab | "settings";
@@ -30,7 +29,7 @@ export function WorkspaceEmptyDetail(props: {
             : "flex-1 items-center justify-center bg-screen px-10"
         }
       >
-        {props.onAddConnection && !isGateApp ? (
+        {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
             <EmptyState
               title={gt`No environments connected`}

@@ -207,7 +207,7 @@ nonisolated final class FakeEngine: DictationWriting, @unchecked Sendable {
 
 let settings = URLSessionConfiguration.ephemeral
 settings.protocolClasses = [FakeGate.self]
-let gate = Gate(settings: settings)
+let gate = Gate(settings: settings, origin: URL(string: "https://meshrouter.test")!)
 
 func expect(_ replies: [String: Reply]) {
     FakeGate.lock.withLock {
@@ -418,6 +418,15 @@ waiting.cancel()
 got = await thrown { try await waiting.value }
 check(got is CancellationError, "cancelled is not offline")
 
+// A build with no website asks nobody, not the iPhone either.
+expect([:])
+let asked0 = PhoneLink.shared.challenges.count
+let bare = Model(gate: Gate(settings: settings), store: Memory())
+await bare.refresh()
+await bare.signIn(asked: true)
+check(bare.phase == .signedOut && sent().isEmpty, "no website, no requests")
+check(PhoneLink.shared.challenges.count == asked0, "no website, no code asked of the iPhone")
+
 // Sign-in state
 let store = Memory()
 var model = Model(gate: gate, store: store)
@@ -429,7 +438,7 @@ check(model.phase == .signedOut && model.signInProblem == nil, "a quiet try fail
 
 PhoneLink.shared.answer = .failure(.phoneSignedOut)
 await model.signIn(asked: true)
-check(model.signInProblem == "Sign in to MeshRouter on your iPhone first.", "iPhone signed out")
+check(model.signInProblem == "Sign in to your website in MeshRouter on your iPhone first.", "iPhone signed out")
 PhoneLink.shared.answer = .failure(.phoneMissing)
 await model.signIn(asked: true)
 check(model.signInProblem == "Open MeshRouter on your iPhone, then try again.", "no iPhone")

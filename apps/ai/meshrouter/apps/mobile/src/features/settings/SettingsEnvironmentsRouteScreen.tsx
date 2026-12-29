@@ -26,7 +26,6 @@ import {
   SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS,
   SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS,
 } from "../showcase/showcaseEnvironmentRows";
-import { isGateApp } from "../../gate/isGateApp";
 import { UnseenComputers } from "../../gate/UnseenComputers";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
@@ -119,18 +118,14 @@ export function SettingsEnvironmentsRouteScreen() {
             }
           : undefined
       }
-      actions={
-        isGateApp
-          ? []
-          : [
-              {
-                accessibilityLabel: gt`Add environment`,
-                icon: "plus",
-                tintColor: headerIconColor,
-                onPress: () => navigation.navigate("SettingsEnvironmentNew"),
-              },
-            ]
-      }
+      actions={[
+        {
+          accessibilityLabel: gt`Add environment`,
+          icon: "plus",
+          tintColor: headerIconColor,
+          onPress: () => navigation.navigate("SettingsEnvironmentNew"),
+        },
+      ]}
     >
       <ScrollView
         alwaysBounceVertical

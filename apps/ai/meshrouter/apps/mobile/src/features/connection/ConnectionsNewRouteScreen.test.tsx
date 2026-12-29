@@ -25,6 +25,8 @@ const { Children, Labelled, harness } = vi.hoisted(() => ({
     leaveSettingsPage: vi.fn(),
     unseenComputersAtom: {},
     unseenComputers: null as string | null,
+    gateSessionAtom: {},
+    signedIn: true,
     haptics: vi.fn(async () => {}),
   },
 }));
@@ -53,10 +55,13 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => ({ name: "ConnectionsNew" }),
 }));
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: (atom: unknown) =>
-    atom === harness.unseenComputersAtom ? harness.unseenComputers : null,
+  useAtomValue: (atom: unknown) => {
+    if (atom === harness.gateSessionAtom) return harness.signedIn;
+    return atom === harness.unseenComputersAtom ? harness.unseenComputers : null;
+  },
 }));
 vi.mock("../../gate/computers", () => ({ unseenComputersAtom: harness.unseenComputersAtom }));
+vi.mock("../../gate/session", () => ({ gateSessionAtom: harness.gateSessionAtom }));
 vi.mock("../../state/workspace", () => ({ useWorkspaceEnvironments: () => [] }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ isLoaded: false, isSignedIn: false }) }));
 vi.mock("expo-camera", () => ({
@@ -212,6 +217,7 @@ it("says which computers are off, and offers no way to remove one or change its 
     environmentLabel: "Workshop",
     displayUrl: "https://gate.test/env/pc/",
     isRelayManaged: false,
+    isGate: true as boolean,
     isEnabled: true,
     isPinned: false,
     connectionState: "connected",
@@ -246,6 +252,21 @@ it("says which computers are off, and offers no way to remove one or change its 
     expect(labels).toContain("Reconnect environment");
     expect(labels).not.toContain("Remove environment");
     expect(labels).not.toContain("URL");
+    expect(container.textContent).not.toContain("SAVE");
+
+    // One the person added themselves can be removed and have its address changed.
+    show([{ ...workshop, isGate: false }]);
+    const own = [...container.querySelectorAll("button")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+    expect(own).toContain("Remove environment");
+    expect(container.textContent).toContain("SAVE");
+
+    // Signed out, there are no website computers to look for.
+    harness.signedIn = false;
+    show([]);
+    expect(container.textContent).toContain("Add a computer to begin.");
+    harness.signedIn = true;
   } finally {
     harness.unseenComputers = null;
     act(() => root.unmount());

@@ -54,17 +54,13 @@ export function ConnectionsRouteScreen() {
         title={gt`Environments`}
         onClose={() => navigation.goBack()}
         closeAccessibilityLabel={gt`Close environments`}
-        actions={
-          isGateApp
-            ? []
-            : [
-                {
-                  accessibilityLabel: gt`Add environment`,
-                  icon: "plus",
-                  onPress: () => navigation.navigate("ConnectionsNew"),
-                },
-              ]
-        }
+        actions={[
+          {
+            accessibilityLabel: gt`Add environment`,
+            icon: "plus",
+            onPress: () => navigation.navigate("ConnectionsNew"),
+          },
+        ]}
       />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"

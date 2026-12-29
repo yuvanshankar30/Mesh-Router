@@ -84,9 +84,11 @@ import {
   removalAtom,
   installGateSession,
   LAUNCH_WAIT_MS,
+  hasWebsiteComputers,
   readKnownComputers,
   reportGateActivity,
 } from "./gate/session";
+import { hasDirectComputerAtom } from "./gate/directComputers";
 import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -320,7 +322,12 @@ const WELCOME_PRELOAD_MS = 1_500;
 function GateLaunch() {
   const session = useAtomValue(gateSessionAtom, (value) => value.state);
   const [hasComputers] = useState(() => readKnownComputers() !== null);
-  const pending = session === "unknown" && !hasComputers;
+  const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom, (value) => value.isReady);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  // Signed out, Welcome waits to hear whether there is a computer to open without it.
+  const pending =
+    (session === "unknown" && !hasComputers && !hasDirectComputer) ||
+    (session === "signed-out" && !catalogReady);
   const decided = useRef(false);
   const { colorScheme } = useControlTheme();
 
@@ -328,7 +335,7 @@ function GateLaunch() {
   useLayoutEffect(() => {
     if (decided.current || pending) return;
     decided.current = true;
-    if (session !== "signed-out") return;
+    if (session !== "signed-out" || hasDirectComputer) return;
     whenRootNavigationReady(() => {
       // A notification or link already chose its own destination.
       const routes = rootNavigationRef.getRootState()?.routes;
@@ -345,7 +352,7 @@ function GateLaunch() {
         }
       });
     });
-  }, [colorScheme, pending, session]);
+  }, [colorScheme, hasDirectComputer, pending, session]);
 
   return <SplashScreenCoordinator welcomePending={pending} />;
 }
@@ -421,6 +428,7 @@ export default function App() {
 function GateContent() {
   const session = useAtomValue(gateSessionAtom);
   const removal = useAtomValue(removalAtom);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
   const [waited, setWaited] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a gate that stays unwell must not keep the splash up: Welcome opens a little after the chats would have
   useEffect(() => {
@@ -432,9 +440,11 @@ function GateContent() {
   return (
     <AppContent
       key={session.state === "signed-in" ? session.email : "signed-out"}
+      // A website's chats show only to its person; your own computers need no sign-in.
       hidePrevious={
-        session.state === "unknown" ||
-        (session.state === "signed-out" && readKnownComputers() !== null)
+        hasWebsiteComputers()
+          ? session.state !== "signed-in"
+          : session.state === "unknown" && !hasDirectComputer
       }
     />
   );

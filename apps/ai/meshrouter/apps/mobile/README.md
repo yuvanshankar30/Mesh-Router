@@ -20,9 +20,17 @@ T3 Connect is optional and disabled in a fresh clone. Public configuration belon
 repository-root `.env` or `.env.local`, not an `apps/mobile/.env` file. See
 [`../../.env.example`](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.env.example).
 
+## Computers and websites
+
+The app works with computers you add yourself (**Add a computer**, then scan the code from
+**Connect a phone** on the computer), with a website, or with both. A build with no
+`MESHROUTER_GATE_URL` offers only the first and sends nothing to any website. A computer you add is
+never removed or replaced by the website. When another website account signs in, the computers
+added by the last one are removed.
+
 ## Dictation (iPhone and Watch)
 
-The iPhone app, its keyboard and the Watch app can dictate with the owner's own Groq key. They keep that key in the Keychain and send it only to Groq. Without a key, the app's microphone button and the Watch use the gate's voice typing as before; the keyboard's Dictate stays off.
+The iPhone app, its keyboard and the Watch app can dictate with the owner's own Groq key. They keep that key in the Keychain and send it only to Groq. Without a key, the app's microphone button and the Watch use the gate's voice typing when signed in to a website; otherwise the app asks for a key. The keyboard's Dictate stays off.
 
 See [Voice input](../../docs/user/voice-input.md) for setup and use.
 

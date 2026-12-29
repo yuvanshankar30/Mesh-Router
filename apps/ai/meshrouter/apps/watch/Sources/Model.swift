@@ -63,7 +63,11 @@ final class Model {
         cached = saved
     }
 
+    var hasWebsite: Bool { gate.hasWebsite }
+
     func refresh() async {
+        // With no website there is nobody to ask.
+        guard hasWebsite else { return phase = .signedOut }
         guard entering == nil else { return }
         // Signed out, but the app ended before the gate heard of it.
         if !signingIn, store.bool(forKey: "signedOut") {
@@ -100,6 +104,7 @@ final class Model {
 
     /// Signs in through the iPhone. `asked` is false when the watch tries by itself.
     func signIn(asked: Bool) async {
+        guard hasWebsite else { return }
         if asked {
             guard !signingIn else { return }
             signingIn = true
@@ -131,7 +136,7 @@ final class Model {
             guard asked else { return }
             forget()
             signInProblem = switch error {
-            case PhoneLinkError.phoneSignedOut: "Sign in to MeshRouter on your iPhone first."
+            case PhoneLinkError.phoneSignedOut: "Sign in to your website in MeshRouter on your iPhone first."
             case PhoneLinkError.phoneMissing: "Open MeshRouter on your iPhone, then try again."
             case let error as GateError: error.message
             default: "Couldn't sign you in."

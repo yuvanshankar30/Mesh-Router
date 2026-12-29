@@ -41,6 +41,11 @@ export function readKnownComputers(): string | null {
     return null;
   }
 }
+/** Whether this phone holds computers the website listed, whose chats only its person may see. */
+export function hasWebsiteComputers(): boolean {
+  const known = readKnownComputers();
+  return known !== null && known !== "[]";
+}
 export function writeKnownComputers(known: string): void {
   if (appAtomRegistry.get(gateSessionAtom).state !== "signed-in") return;
   try {
@@ -75,14 +80,20 @@ export function noteComputersRemoved(generation: number) {
 /** Whose computers this phone keeps. `ended` once the gate has said that sign-in is over. */
 type Owner = { readonly origin: string; readonly email: string; readonly ended?: boolean };
 
-function readOwner(): Owner | null {
+/** The last record of a sign-in here, whichever website it was. */
+function readOwnerRecord(): Owner | null {
   const saved = SecureStore.getItem(OWNER_KEY);
   try {
     const owner = JSON.parse(saved ?? "null") as Owner | null;
-    return owner?.origin === GATE_ORIGIN && typeof owner.email === "string" ? owner : null;
+    return typeof owner?.email === "string" ? owner : null;
   } catch {
     return null;
   }
+}
+
+function readOwner(): Owner | null {
+  const owner = readOwnerRecord();
+  return owner?.origin === GATE_ORIGIN ? owner : null;
 }
 
 const writeOwner = (owner: Owner) => SecureStore.setItem(OWNER_KEY, JSON.stringify(owner));
@@ -113,6 +124,42 @@ function openWithoutAnswer(): boolean {
     return false;
   }
 }
+
+/**
+ * Whether the person linked this phone to a website: it has computers from one, or a sign-in that
+ * has not ended. A phone without a link sends no website anything.
+ */
+function isLinked(): boolean {
+  if (!HAS_GATE_ADDRESS) return false;
+  if (readKnownComputers() !== null) return true;
+  try {
+    const owner = readOwner();
+    return owner !== null && !owner.ended;
+  } catch {
+    return false;
+  }
+}
+
+/** The questions the app asks by itself, at launch, on return and while it has no answer. */
+export function refreshGateSession(): void {
+  const { state } = appAtomRegistry.get(gateSessionAtom);
+  if (state === "signed-in" || isLinked()) {
+    void checkGateSession();
+    return;
+  }
+  if (state === "unknown" && !appAtomRegistry.get(removalAtom)) {
+    appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+  }
+}
+
+let onOwnerChanged: (() => Promise<void>) | undefined;
+/**
+ * Runs before another person is signed in, to drop what the last one added. Registered from
+ * outside, since what it drops lives in the connection registry, which imports this module.
+ */
+export const setOwnerChangedHook = (hook: () => Promise<void>) => {
+  onOwnerChanged = hook;
+};
 
 /** A sign-out on this phone: the saved computers go, and their chats and drafts with them. */
 async function forgetComputers(): Promise<void> {
@@ -223,6 +270,15 @@ export async function checkGateSession(): Promise<void> {
     }
     await appAtomRegistry.get(removalAtom)?.done;
     if (check !== checkNumber) return;
+    const lastEmail = readOwnerRecord()?.email;
+    if (
+      (previous.state === "signed-in" && previous.email !== email) ||
+      (lastEmail !== undefined && lastEmail !== email)
+    ) {
+      // A failure keeps this person out, and the last one on record for the next try.
+      await onOwnerChanged?.();
+      if (check !== checkNumber) return;
+    }
     const owner = readOwner();
     if (owner?.email !== email || owner.ended) writeOwner({ origin: GATE_ORIGIN, email });
     const current = appAtomRegistry.get(gateSessionAtom);
@@ -267,6 +323,12 @@ export const connectToGate = (
     },
   });
 
+/** Drops the website's computers from this phone without asking the website anything. */
+export async function leaveWebsite(): Promise<void> {
+  checkNumber++;
+  await forgetComputers();
+}
+
 /** `everywhere` ends this person's sessions on all devices. */
 export async function signOutOfGate(everywhere: boolean): Promise<void> {
   const response = await gateRequest(everywhere ? "signout-all" : "signout", {});
@@ -292,9 +354,9 @@ export function reportGateActivity(): void {
 }
 
 export function installGateSession(): () => void {
-  void checkGateSession();
+  refreshGateSession();
   const subscription = AppState.addEventListener("change", (state) => {
-    if (state === "active") void checkGateSession();
+    if (state === "active") refreshGateSession();
   });
   return () => subscription.remove();
 }

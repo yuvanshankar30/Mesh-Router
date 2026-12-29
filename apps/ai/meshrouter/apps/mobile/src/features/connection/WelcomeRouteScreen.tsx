@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useIsFocused, useNavigation } from "@react-navigation/native";
+import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useGT, useMessages } from "gt-react-native";
 import { Camera, CameraView } from "expo-camera";
@@ -16,6 +16,8 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { preloadWelcomeArt, WelcomeIntro } from "../../components/ui/WelcomeIntro";
 import { useControlTheme } from "../../components/ui/useControlTheme";
+import * as Dialog from "../../components/ui/Dialog";
+import { environmentCatalog } from "../../connection/catalog";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
@@ -24,8 +26,11 @@ import {
   connectToGate,
   gateSessionAtom,
   HAS_GATE_ADDRESS,
+  hasWebsiteComputers,
+  leaveWebsite,
   readKnownComputers,
 } from "../../gate/session";
+import { hasDirectComputerAtom } from "../../gate/directComputers";
 import { accountSheetPresentedAtom } from "../layout/account-presentation";
 import { createCodeScan } from "./codeScan";
 
@@ -97,6 +102,12 @@ export function WelcomeRouteScreen() {
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
   const colors = palettes[useControlTheme().colorScheme];
   const isSignedIn = useAtomValue(gateSessionAtom, (session) => session.state === "signed-in");
+  const isSignedOut = useAtomValue(gateSessionAtom, (session) => session.state === "signed-out");
+  const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom, (value) => value.isReady);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  // True when the person opened this screen themselves, over the computers they added. A screen
+  // that opened before the saved computers were read was not opened by them.
+  const [openedWithDirect] = useState(() => catalogReady && hasDirectComputer);
   const [progress, setProgress] = useState<Progress>({ step: "start" });
   const attempt = useRef<AbortController | null>(null);
   const [codeScan] = useState(createCodeScan);
@@ -155,6 +166,20 @@ export function WelcomeRouteScreen() {
     setProgress({ step: "start" });
   }
 
+  function confirmOwnComputersOnly() {
+    void Dialog.confirm({
+      title: gt`Use only my own computers`,
+      message: gt`Remove your website's computers from this iPhone? Unsent messages for them are deleted.`,
+      confirmText: gt`Remove`,
+      destructive: true,
+      onConfirm: () => {
+        leaveWebsite().catch((error: unknown) => {
+          console.warn("[gate] could not remove the website's computers", error);
+        });
+      },
+    });
+  }
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the screen stops the questions to the gate.
   useEffect(() => () => attempt.current?.abort(), []);
 
@@ -175,6 +200,15 @@ export function WelcomeRouteScreen() {
     if (isSignedIn) attempt.current = null;
     if (!accountPresented && focused && isSignedIn) navigation.goBack();
   }, [accountPresented, focused, isSignedIn, navigation]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the form over this screen saves the first computer; then there is something to show without a website.
+  useEffect(() => {
+    if (accountPresented || !focused || openedWithDirect || !hasDirectComputer) return;
+    // A website's chats stay covered until its person signs in.
+    if (isSignedIn || hasWebsiteComputers()) return;
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.dispatch(StackActions.replace("Home"));
+  }, [accountPresented, focused, hasDirectComputer, isSignedIn, navigation, openedWithDirect]);
 
   if (isSignedIn) {
     return (
@@ -214,39 +248,65 @@ export function WelcomeRouteScreen() {
             className="mt-3 max-w-[246px] text-center"
             style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}
           >
-            {gt`Connect once to reach all your computers.`}
+            {gt`Connect to your own computer, or to your website.`}
           </Text>
           <View className="mt-6 w-full items-center">
-            {!HAS_GATE_ADDRESS ? (
-              <Text className="text-center" style={{ fontSize: 17, color: colors.foreground }}>
-                {gt`This copy has no web app address.`}
-              </Text>
-            ) : progress.step === "start" || progress.step === "scanning" ? (
+            {progress.step === "start" || progress.step === "scanning" ? (
               <>
                 <WelcomeButton
                   primary
-                  label={gt`Scan code`}
-                  icon="qrcode.viewfinder"
+                  label={gt`Add a computer`}
+                  icon="desktopcomputer"
                   colors={colors}
-                  onPress={scanCode}
+                  onPress={() => navigation.navigate("ConnectionsNew")}
                 />
-                <WelcomeButton
-                  label={gt`Paste code`}
-                  icon="doc.on.doc"
-                  colors={colors}
-                  onPress={pasteCode}
-                />
-                {progress.step === "start" && progress.problem ? (
-                  <Text
-                    className="mt-4 text-center"
-                    style={{ fontSize: 15, color: colors.foreground }}
-                  >
-                    {m(CONNECT_PROBLEMS[progress.problem])}
-                  </Text>
-                ) : null}
                 <Text className="mt-4 text-center" style={{ fontSize: 15, color: colors.muted }}>
-                  {gt`On your website, open Devices and choose Connect a device.`}
+                  {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
                 </Text>
+                {HAS_GATE_ADDRESS ? (
+                  <>
+                    <WelcomeButton
+                      label={gt`Scan website code`}
+                      icon="qrcode.viewfinder"
+                      colors={colors}
+                      onPress={scanCode}
+                    />
+                    <WelcomeButton
+                      label={gt`Paste website code`}
+                      icon="doc.on.doc"
+                      colors={colors}
+                      onPress={pasteCode}
+                    />
+                    {progress.step === "start" && progress.problem ? (
+                      <Text
+                        className="mt-4 text-center"
+                        style={{ fontSize: 15, color: colors.foreground }}
+                      >
+                        {m(CONNECT_PROBLEMS[progress.problem])}
+                      </Text>
+                    ) : null}
+                    <Text
+                      className="mt-4 text-center"
+                      style={{ fontSize: 15, color: colors.muted }}
+                    >
+                      {gt`On your website, open Devices and choose Connect a device.`}
+                    </Text>
+                  </>
+                ) : null}
+                {isSignedOut && hasDirectComputer && hasWebsiteComputers() ? (
+                  <WelcomeButton
+                    label={gt`Use only my own computers`}
+                    colors={colors}
+                    onPress={confirmOwnComputersOnly}
+                  />
+                ) : null}
+                {openedWithDirect && !hasWebsiteComputers() ? (
+                  <WelcomeButton
+                    label={gt`Close`}
+                    colors={colors}
+                    onPress={() => navigation.goBack()}
+                  />
+                ) : null}
               </>
             ) : (
               <>
@@ -293,7 +353,7 @@ export function WelcomeRouteScreen() {
               {gt`On your website, open Devices and choose Connect a device.`}
             </Text>
             <WelcomeButton
-              label={gt`Paste code`}
+              label={gt`Paste website code`}
               icon="doc.on.doc"
               colors={colors}
               onPress={pasteCode}
@@ -324,6 +384,7 @@ export function WelcomeAfterSignOut() {
   const { colorScheme } = useControlTheme();
   const colors = palettes[colorScheme];
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
   // A phone with computers opened Home before the gate answered.
   const wasSignedIn = useRef(readKnownComputers() !== null);
   const [cover, setCover] = useState<"hidden" | "fading" | "ready">("hidden");
@@ -332,10 +393,13 @@ export function WelcomeAfterSignOut() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the gate ends a session outside React; that starts the cover.
   useEffect(() => {
     if (session === "signed-in") wasSignedIn.current = true;
-    if (session !== "signed-out" || !wasSignedIn.current) return;
+    if (session !== "signed-out") return;
+    // With a computer of its own left, the app stays open.
+    if (hasDirectComputer && !hasWebsiteComputers()) wasSignedIn.current = false;
+    if (!wasSignedIn.current) return;
     wasSignedIn.current = false;
     setCover("fading");
-  }, [session]);
+  }, [hasDirectComputer, session]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the cover until Welcome reports its native presentation has finished.
   useEffect(() => {

@@ -50,7 +50,6 @@ import {
   useEnvironmentPreviewTunnelOff,
   useThreadShell,
 } from "../../state/entities";
-import { GATE_ORIGIN } from "../../gate/session";
 import { mcpAppEnvironment } from "../../state/mcpApps";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -65,8 +64,6 @@ import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 
 const ROW_BOTTOM_MARGIN = 8;
 const PRODUCT_NAME = "MeshRouter";
-
-const RELAY_BASE_URL = `${GATE_ORIGIN}/`;
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -553,6 +550,7 @@ export function ThreadMcpApp(props: {
     };
   });
 
+  const relayBaseUrl = appDocument === null ? undefined : `${new URL(appDocument.uri).origin}/`;
   const source =
     appDocument === null
       ? null
@@ -563,8 +561,8 @@ export function ThreadMcpApp(props: {
             documentIdentity.relaySecret,
             appDocument.proof,
           ),
-          // The gate refuses frames from any page but its own, as it does on the web.
-          baseUrl: RELAY_BASE_URL,
+          // A computer refuses frames from any page but its own, or its website's.
+          baseUrl: relayBaseUrl,
         };
 
   // React Native draws the border inside the height, so a framed row adds it back.
@@ -652,7 +650,7 @@ export function ThreadMcpApp(props: {
             Platform.OS === "android" ||
             request.isTopFrame === false ||
             request.url === "about:blank" ||
-            request.url === RELAY_BASE_URL
+            request.url === relayBaseUrl
           }
           setSupportMultipleWindows={false}
           onLoadEnd={() => setLoaded(true)}

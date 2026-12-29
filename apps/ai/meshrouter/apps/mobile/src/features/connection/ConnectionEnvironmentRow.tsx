@@ -27,7 +27,6 @@ import { ConnectionDiagnosisDetails, useConnectionDiagnosis } from "./Connection
 import { ConnectionFormField } from "./ConnectionFormField";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { environmentStatusText } from "./environmentStatusText";
-import { isGateApp } from "../../gate/isGateApp";
 import type { MessageResolver } from "../../i18n/messages";
 
 function connectionStatusLabel(
@@ -116,7 +115,7 @@ export function ConnectionEnvironmentRow(props: {
   };
 
   // The gate decides which computers there are and where; the switch above turns one off.
-  const fixedAddress = isGateApp || props.environment.isRelayManaged;
+  const fixedAddress = props.environment.isGate || props.environment.isRelayManaged;
   const toggleLabel = props.opensDetails
     ? gt`Manage ${{ environment: props.environment.environmentLabel }}`
     : props.expanded
@@ -264,7 +263,7 @@ export function ConnectionEnvironmentRow(props: {
             <Text className="text-sm text-foreground-muted">
               {gt`Managed by ${{ product: "MeshRouter Connect" }}. Tunnel details update automatically.`}
             </Text>
-          ) : isGateApp ? null : (
+          ) : props.environment.isGate ? null : (
             <ConnectionFormField
               label="URL"
               autoCapitalize="none"
@@ -297,7 +296,7 @@ export function ConnectionEnvironmentRow(props: {
                 disabled={!enabled}
                 onPress={() => props.onReconnect(props.environment.environmentId)}
               />
-              {isGateApp ? null : (
+              {props.environment.isGate ? null : (
                 <IconButton
                   accessibilityLabel={gt`Remove environment`}
                   icon="trash"
@@ -341,7 +340,7 @@ export function ConnectionEnvironmentRow(props: {
                 />
               </Pressable>
 
-              {isGateApp ? null : (
+              {props.environment.isGate ? null : (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={gt`Remove environment`}

@@ -783,6 +783,14 @@ export const make = Effect.gen(function* () {
       return yield* withLeaseLock(
         target.environmentId,
         Effect.gen(function* () {
+          // A computer the person added themselves stays theirs: a website that lists it too
+          // neither replaces it nor, when it later drops it, deletes it.
+          if (
+            isGateTarget(target) &&
+            (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId)
+          ) {
+            return true;
+          }
           let applied = true;
           const previous = (yield* SubscriptionRef.get(entries)).get(target.environmentId);
           // The live server name, once followed, outranks the label a refreshed registration
@@ -1010,6 +1018,7 @@ export const make = Effect.gen(function* () {
 
   const reconcileLock = yield* Semaphore.make(1);
   let appliedPlatformRegistrations: ReadonlyArray<PlatformConnectionRegistration> | undefined;
+  let removals = 0;
   // Untraced: platforms repeat unchanged registrations every few seconds, and a
   // span per poll would make idle clients export traces continuously.
   const reconcilePlatform = Effect.fnUntraced(function* (
@@ -1017,7 +1026,9 @@ export const make = Effect.gen(function* () {
   ) {
     if (Equal.equals(appliedPlatformRegistrations, platformRegistrations)) return;
     appliedPlatformRegistrations = undefined;
-    if (yield* applyPlatformRegistrations(platformRegistrations)) {
+    const removalsBefore = removals;
+    // A removal while this ran may have been of a computer this list skipped.
+    if ((yield* applyPlatformRegistrations(platformRegistrations)) && removals === removalsBefore) {
       appliedPlatformRegistrations = platformRegistrations;
     }
   }, reconcileLock.withPermits(1));
@@ -1035,6 +1046,9 @@ export const make = Effect.gen(function* () {
 
     yield* pullRequestRoutingPermissions.forget(environmentId);
     yield* registrations.remove(environmentId);
+    // A platform may list this computer too. Apply its unchanged list again, so that copy returns.
+    removals++;
+    appliedPlatformRegistrations = undefined;
     yield* Ref.update(persistedEnvironmentIds, (current) => {
       const next = new Set(current);
       next.delete(environmentId);
