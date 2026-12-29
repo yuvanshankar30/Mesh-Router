@@ -819,7 +819,7 @@ describe("signed out", () => {
       expect([url, response.status]).toEqual([url, 200]);
       expect(html).toContain("Sign in with Google");
       expect(html).not.toContain("PRIVATE");
-      expect(html).not.toMatch(/pc|MeshRouter/);
+      expect(html).not.toMatch(/pc|T3/);
       expect(html).toContain("&quot;projectId&quot;:&quot;example&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
       expect(csp).toContain("frame-src https://meshrouter.example.net");

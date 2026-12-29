@@ -30,6 +30,7 @@ const SKIPPED_DIRECTORIES = new Set([
   "dist",
   "build",
   ".build",
+  ".generated",
   "Pods",
   "Tests",
   "test",

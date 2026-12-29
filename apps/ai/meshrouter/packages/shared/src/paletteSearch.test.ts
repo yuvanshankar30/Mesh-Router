@@ -225,18 +225,22 @@ describe("scoreThreadSearch", () => {
   it("ranks a title holding the words above the app's own branch prefix and project name", () => {
     const busy = { activityAt: NOW, opens: { openedAt: NOW, score: 6, picks: [] } };
     expect(
-      rankTitles("t3 connect", [
+      rankTitles("meshrouter connect", [
         thread("Diagnose Connect provisioning failures", {
           ...busy,
-          branch: "t3/diagnose-connect",
-          projectTitle: "t3code",
+          branch: "meshrouter/diagnose-connect",
+          projectTitle: "meshrouter",
         }),
-        thread("MeshRouter Connect Tunnel Lifecycle Review", { projectTitle: "t3code" }),
+        thread("MeshRouter Connect Tunnel Lifecycle Review", { projectTitle: "meshrouter" }),
       ])[0],
     ).toBe("MeshRouter Connect Tunnel Lifecycle Review");
     expect(
-      rankTitles("t3code", [
-        thread("Fix sidebar lag", { ...busy, projectTitle: "t3code", branch: "t3code/sidebar" }),
+      rankTitles("meshrouter", [
+        thread("Fix sidebar lag", {
+          ...busy,
+          projectTitle: "meshrouter",
+          branch: "meshrouter/sidebar",
+        }),
         thread("MeshRouter vs Gemini Token Volume", { projectTitle: "slophouse" }),
       ])[0],
     ).toBe("MeshRouter vs Gemini Token Volume");
