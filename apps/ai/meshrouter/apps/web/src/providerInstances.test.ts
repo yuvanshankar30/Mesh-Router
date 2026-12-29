@@ -416,6 +416,7 @@ describe("resolveProviderInstanceInitials", () => {
       apiProvider: { id, name },
     });
     const entries = deriveProviderInstanceEntries([
+      account("api-example", "Pi", "custom-openai", "OpenAI-compatible"),
       account("api-deepseek", "DeepSeek", "deepseek", "DeepSeek"),
       account("api-nebius", "Token Factory", "nebius", "Nebius Token Factory"),
       // The same initials as DeepSeek, and the same Pi logo.
@@ -423,7 +424,8 @@ describe("resolveProviderInstanceInitials", () => {
     ]);
 
     const initials = entries.map((entry) => resolveProviderInstanceInitials(entry, entries));
-    expect(new Set(initials).size).toBe(3);
+    expect(entries[0]?.displayName).toBe("Pi");
+    expect(new Set(initials).size).toBe(4);
     expect(entries.every((entry) => shouldShowInstanceBadge(entry, [entry]))).toBe(true);
   });
 });

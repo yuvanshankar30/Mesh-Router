@@ -133,6 +133,19 @@ describe("mobile model options", () => {
       ],
     } as unknown as ServerConfig;
 
+    const onPi = {
+      providers: [
+        account("api-example", {
+          driver: "pi",
+          displayName: "Pi",
+          apiProvider: { id: "openrouter", name: "OpenRouter" },
+        }),
+      ],
+    } as unknown as ServerConfig;
+    expect(buildModelOptions(onPi, null, undefined, null)[0]?.providerBadge?.displayName).toBe(
+      "Pi",
+    );
+
     expect(
       buildModelOptions(config, null, undefined, null).map((option) => [
         option.providerApiId,

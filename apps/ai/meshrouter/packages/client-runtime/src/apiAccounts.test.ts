@@ -63,6 +63,14 @@ describe("API account forms", () => {
       driver: "pi",
       config: { customModels: (before.config as { customModels: unknown }).customModels },
     });
+    const redacted = [
+      { name: "MESHROUTER_API_KEY", value: "", sensitive: true, valueRedacted: true },
+    ];
+    // To Pi and back, a turned off account stays off and its saved key is left alone.
+    const off = { ...before, enabled: false, environment: redacted };
+    const back = withApiAccountHarness(withApiAccountHarness(off, "pi"), "claudeAgent");
+    expect(back).toMatchObject({ driver: "claudeAgent", enabled: false, environment: redacted });
+    expect(apiAccountModelsOf(back)).toEqual(models);
   });
 
   it("builds an account with the key only in a sensitive variable", () => {

@@ -24,7 +24,9 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
+import { ApiProviderMark } from "./ApiAccountForm";
 import { ManageAccountDialog } from "./ManageAccountDialog";
+import { settingsEnvironment } from "./SettingsPage.logic";
 import { SettingsSection } from "./settingsLayout";
 
 const NO_PROVIDERS: ReadonlyArray<ServerProvider> = [];
@@ -34,19 +36,15 @@ export function SettingsPage() {
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const [chosenId, setChosenId] = useState<EnvironmentId | null>(null);
-  const online = environments.filter(
-    ({ connection, serverConfig }) => connection.phase === "connected" && serverConfig !== null,
-  );
-  const environment =
-    online.find(({ environmentId }) => environmentId === chosenId) ??
-    online.find(({ environmentId }) => environmentId === primaryEnvironmentId) ??
-    online[0];
+  const { online, environment } = settingsEnvironment(environments, chosenId, primaryEnvironmentId);
+  // Stays on the first one shown: another coming online must not close an account being edited.
+  if (environment && chosenId === null) setChosenId(environment.environmentId);
   return (
     <AppRouteModal label={gt`Settings`}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex min-h-12 shrink-0 items-center gap-2 border-b ps-5 pe-2">
           <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{gt`Settings`}</h1>
-          {environment && online.length > 1 ? (
+          {environment && online.some((other) => other !== environment) ? (
             <Select
               value={environment.environmentId}
               onValueChange={(id) => {
@@ -190,14 +188,22 @@ function ProviderRow({
     : account.name;
   return (
     <div data-provider-row={row.instanceId} className="flex items-center gap-3 px-4 py-3">
-      <ProviderInstanceIcon
-        driverKind={row.driver}
-        displayName={name}
-        accentColor={instance.accentColor}
-        acpRegistryIconUrl={provider?.iconUrl}
-        apiProviderId={api?.id}
-        showBadge={instance.accentColor !== undefined}
-      />
+      {api ? (
+        <ApiProviderMark
+          providerId={api.id}
+          name={name}
+          harness={row.driver}
+          accentColor={instance.accentColor}
+        />
+      ) : (
+        <ProviderInstanceIcon
+          driverKind={row.driver}
+          displayName={name}
+          accentColor={instance.accentColor}
+          acpRegistryIconUrl={provider?.iconUrl}
+          showBadge={instance.accentColor !== undefined}
+        />
+      )}
       <span className="min-w-0 flex-1">
         <span dir="auto" className="block truncate text-sm font-medium text-foreground">
           {name}

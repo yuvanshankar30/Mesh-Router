@@ -23,6 +23,7 @@ const settingsHooks = vi.hoisted(() => ({
 /** Set by the account tests, which run the real sign-in step on reported providers. */
 const accounts = vi.hoisted(() => ({
   on: false,
+  environments: [] as unknown[],
   providers: null as unknown,
   config: null as unknown,
   auth: null as unknown,
@@ -143,12 +144,17 @@ vi.mock(import("../../state/environments"), async (original) => {
   return {
     ...actual,
     useEnvironments: (() =>
-      accounts.on ? { environments: [] } : actual.useEnvironments()) as never,
+      accounts.on ? { environments: accounts.environments } : actual.useEnvironments()) as never,
+    usePrimaryEnvironmentId: () =>
+      accounts.on && accounts.environments.length > 0
+        ? EnvironmentId.make("primary")
+        : actual.usePrimaryEnvironmentId(),
   };
 });
 
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 import { ManageAccountDialog } from "./ManageAccountDialog";
+import { SettingsPage } from "./SettingsPage";
 
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
 
@@ -195,6 +201,7 @@ const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
 
 function setup() {
   accounts.on = false;
+  accounts.environments = [];
   actions.canManageProviders = true;
   actions.toast.mockReset();
   actions.onOpenChange.mockReset();
@@ -439,6 +446,81 @@ async function add(name: string) {
   await click("Next");
   await click("Add provider");
 }
+
+function setupApiAccount() {
+  const instanceId = ProviderInstanceId.make("api-example");
+  const account = {
+    driver: "pi",
+    displayName: "Example",
+    accentColor: "#ff5555",
+    enabled: true,
+    apiProvider: { id: "custom-openai", baseUrl: "https://example.com/v1" },
+    config: { customModels: [{ slug: "example", name: "Example" }] },
+    environment: [{ name: "MESHROUTER_API_KEY", value: "", sensitive: true, valueRedacted: true }],
+  };
+  setupAccounts({
+    providers: [
+      snapshot(instanceId, account.driver, {
+        apiProvider: { id: account.apiProvider.id, name: "OpenAI-compatible" },
+      }),
+    ],
+  });
+  accounts.config = Atom.make({ environment: { capabilities: { apiAccountsOnPi: true } } });
+  settingsHooks.read.mockReturnValue({ providerInstances: { [instanceId]: account } });
+  return instanceId;
+}
+
+it("keeps the open account when the primary computer connects and discards a key for a reverted address", async () => {
+  setupApiAccount();
+  const remote = {
+    environmentId: remoteEnvironmentId,
+    label: "Remote device",
+    connection: { phase: "connected" },
+    serverConfig: {},
+  };
+  accounts.environments = [remote];
+  await page.viewport(390, 844);
+  try {
+    await using screen = await render(<SettingsPage />);
+    await page.getByRole("button", { name: "Manage Example" }).click();
+    const form = document.querySelector<HTMLFormElement>('form:has(input[type="url"])')!;
+    expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth);
+    expect(form.querySelector('[data-provider-accent-color="#ff5555"]')).not.toBeNull();
+    const address = page.getByRole("textbox", { name: "Address", exact: true });
+    await address.fill("https://other.example.com/v1");
+    await page.getByRole("textbox", { name: "New API key" }).fill("draft");
+    accounts.environments = [remote, { ...remote, environmentId: "primary", label: "Primary" }];
+    await screen.rerender(<SettingsPage />);
+    await expect.element(address).toHaveValue("https://other.example.com/v1");
+    await address.fill("https://example.com/v1");
+    await userEvent.keyboard("{Enter}");
+    expect(accounts.command).not.toHaveBeenCalled();
+    expect(settingsHooks.mutate).not.toHaveBeenCalled();
+    expect(button("Save").disabled).toBe(true);
+  } finally {
+    await page.viewport(1280, 800);
+  }
+});
+
+it("does not check an address on Enter without permission to manage accounts", async () => {
+  const instanceId = setupApiAccount();
+  actions.canManageProviders = false;
+  await using _screen = await render(
+    <ManageAccountDialog
+      environmentId={remoteEnvironmentId}
+      environmentLabel="Remote device"
+      instanceId={instanceId}
+      onClose={actions.onOpenChange}
+    />,
+  );
+  await page
+    .getByRole("textbox", { name: "Address", exact: true })
+    .fill("https://other.example.com/v1");
+  await page.getByRole("textbox", { name: "New API key" }).fill("draft");
+  await userEvent.keyboard("{Enter}");
+  expect(accounts.command).not.toHaveBeenCalled();
+  expect(settingsHooks.mutate).not.toHaveBeenCalled();
+});
 
 it("keeps an unsaved account name when returning from sign-in", async () => {
   setupAccounts({ providers: [snapshot("codex", "codex", signedOut)] });

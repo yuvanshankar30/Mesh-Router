@@ -154,8 +154,9 @@ function ManageForm({
   const keyRef = useRef<HTMLInputElement>(null);
 
   const addressChanged = editableAddress && address.trim() !== savedAddress;
-  const keyChanged = apiKey.trim() !== "";
   const showKeyField = changingKey || (addressChanged && hasKey);
+  // A key typed for a new address is out of sight, and not saved, once the saved address is back.
+  const keyChanged = showKeyField && apiKey.trim() !== "";
   const addressProblem =
     addressChanged &&
     !resolveApiProviderEndpoint({ id: providerId, baseUrl: address.trim() }, harness).ok;
@@ -185,6 +186,7 @@ function ManageForm({
   const canSave = valid && (!needsCheck || check.state === "ok");
 
   const runCheck = () => {
+    if (busy || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     void start(
       addressChanged
         ? apiAccountCheckInput({
@@ -267,18 +269,24 @@ function ManageForm({
     <>
       <WizardHeader title={gt`Manage account`} />
       <WizardPanel>
-        <form id={`${id}-form`} noValidate className="grid min-w-0 gap-4" onSubmit={submit}>
+        <form
+          id={`${id}-form`}
+          noValidate
+          className="grid min-w-0 grid-cols-1 gap-4"
+          onSubmit={submit}
+        >
           <div className="flex items-center gap-3">
             <ApiProviderMark
               providerId={providerId}
               name={savedName}
+              accentColor={accentColor}
               harness={harness}
               className="size-6"
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">{providerName}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {apiHarnessLabel(instance.driver, m)}
+                {apiHarnessLabel(harness, m)}
               </p>
             </div>
           </div>
@@ -467,7 +475,12 @@ function ManageForm({
           {gt`Cancel`}
         </Button>
         {valid && needsCheck && unreachable ? (
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void save()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || !canManage}
+            onClick={() => void save()}
+          >
             {gt`Save anyway`}
           </Button>
         ) : null}

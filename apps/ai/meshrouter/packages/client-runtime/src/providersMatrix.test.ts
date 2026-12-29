@@ -1,5 +1,9 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ProviderInstanceConfig,
+} from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
@@ -83,6 +87,25 @@ const claudeRows = (environments: ReadonlyArray<ProvidersEnvironment>) =>
     );
 
 describe("provider accounts across environments", () => {
+  it("keeps the chosen API account name when it matches the program", () => {
+    const machine = environment("mac", []);
+    const config = machine.config!;
+    const settings = {
+      ...config.settings,
+      providerInstances: {
+        ...config.settings.providerInstances,
+        [ProviderInstanceId.make("api-example")]: {
+          driver: ProviderDriverKind.make("pi"),
+          displayName: "Pi",
+          enabled: true,
+          apiProvider: { id: "openrouter" },
+        },
+      },
+    };
+    const rows = buildProviderRows([{ ...machine, config: { ...config, settings } }], [], null);
+    expect(rows.find((row) => row.apiProviderId === "openrouter")?.name).toBe("Pi");
+  });
+
   it("shares a row only when nothing says the accounts differ", () => {
     expect(
       claudeRows([

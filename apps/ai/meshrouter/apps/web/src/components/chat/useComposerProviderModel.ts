@@ -59,6 +59,7 @@ export function useComposerProviderModel(
   );
   const selection = resolveComposerProviderSelection({
     entries: providerInstanceEntries,
+    threadStarted,
     manualAccountIds,
     candidateInstanceIds: [
       draftModelSelectionApplies(draftModelState, threadStarted)
@@ -86,7 +87,7 @@ export function useComposerProviderModel(
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
   const selectedModel =
-    selection.selectedProviderEntry === undefined && manualAccountIds
+    selection.selectedProviderEntry === undefined && (manualAccountIds || threadStarted)
       ? NO_PROVIDER_MODEL_SELECTION.model
       : modelState.selectedModel;
   const composerProviderState = getComposerProviderState({

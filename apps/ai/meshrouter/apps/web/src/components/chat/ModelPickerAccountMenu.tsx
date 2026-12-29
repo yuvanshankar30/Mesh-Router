@@ -7,7 +7,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { PlusIcon, Settings2Icon } from "lucide-react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings } from "../../hooks/useSettings";
-import type { ProviderInstanceEntry } from "../../providerInstances";
+import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Button } from "../ui/button";
 import {
@@ -125,6 +125,8 @@ export function ModelPickerAccountMenu(
                     driverKind={entry.driverKind}
                     displayName={entry.displayName}
                     apiProviderId={entry.apiProviderId}
+                    accentColor={entry.accentColor}
+                    showBadge={shouldShowInstanceBadge(entry, props.accounts)}
                     iconClassName="size-4"
                   />
                 )}

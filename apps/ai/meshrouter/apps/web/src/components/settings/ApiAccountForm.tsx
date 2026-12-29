@@ -57,11 +57,13 @@ export function ApiProviderMark({
   providerId,
   name,
   harness,
+  accentColor,
   className,
 }: {
   readonly providerId: string;
   readonly name: string;
   readonly harness?: string | undefined;
+  readonly accentColor?: string | undefined;
   readonly className?: string;
 }) {
   return (
@@ -69,7 +71,8 @@ export function ApiProviderMark({
       driverKind={ProviderDriverKind.make(harness ?? "claudeAgent")}
       displayName={name}
       apiProviderId={providerId}
-      showBadge={harness === "pi"}
+      accentColor={accentColor}
+      showBadge={harness === "pi" || Boolean(accentColor)}
       iconClassName={className ?? "size-5"}
     />
   );
