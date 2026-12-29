@@ -3594,7 +3594,6 @@
   "f86e23b445633fe3": "Ten dostawca nie jest skonfigurowany na tym komputerze.",
   "98192642bb3e48bc": "Źródła",
   "caa7eab3d2b45bf3": [["environment"], " nie jest połączone."],
-  "8f9283941fb0dbdb": "Wybrane środowisko nie jest połączone.",
   "5fc39e81d8249875": "Środowiska",
   "5480cdeb9795f7a1": "Żadne połączone środowisko nie może dodać projektu",
   "abd95723403df0ca": ["Nowy wątek w ", ["project"]],
@@ -10185,10 +10184,6 @@
   "8751a5e7387b6e20": "Metryka użycia",
   "5261e23d30fab800": "Odśwież limity",
   "956bbf714c7aa12a": "Odśwież użycie",
-  "d2da9b34a4ad54f6": "Połącz środowisko, aby zobaczyć limity.",
-  "7c77c69eb7aa0d05": "Połącz środowisko, aby zobaczyć użycie.",
-  "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
-  "9f69134e21a5865e": "Wybierz środowisko, aby zobaczyć użycie.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "980a5c5bece5f1da": ["Najstarszy zapis: ", ["date"], ". Brakuje czatów usuniętych przed zliczeniem."],
   "fb8d1b27c581abb5": [["count", "plural", { "few": [["formatted"], " sesje"], "many": [["formatted"], " sesji"], "one": [["formatted"], " sesja"], "other": [["formatted"], " sesji"] }]],
@@ -11290,5 +11285,99 @@
   "2a601991632cfb29": ["Nie można połączyć się z ", ["name"], ". Sprawdź połączenie komputera z internetem lub spróbuj ponownie później."],
   "7efd1d0109531491": ["To konto działa przez ", ["program"], ", który nie jest zainstalowany."],
   "384d63e0d3fa89ef": ["„localhost” oznacza ", ["computer"], ", czyli komputer, na którym działa to konto."],
-  "1ce69922bcffdd2f": ["Zainstaluj ", ["program"], " (", ["environment"], ") na jego stronie w Ustawienia → Dostawcy."]
+  "1ce69922bcffdd2f": ["Zainstaluj ", ["program"], " (", ["environment"], ") na jego stronie w Ustawienia → Dostawcy."],
+  "57c10e93b88bd579": "Komputer niedostępny",
+  "f6ef250c00d68f6a": "Wybrany komputer nie jest połączony.",
+  "3824ceae3fec120f": [
+    "Żaden agent nie jest zalogowany na ",
+    [
+      "computer"
+    ]
+  ],
+  "3192bf72bf0fd252": "Skonfiguruj agenta",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "count"
+          ],
+          " potrzebują Ciebie"
+        ],
+        "many": [
+          [
+            "count"
+          ],
+          " potrzebuje Ciebie"
+        ],
+        "one": [
+          [
+            "count"
+          ],
+          " potrzebuje Ciebie"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " potrzebuje Ciebie"
+        ]
+      }
+    ]
+  ],
+  "e14936a06b96c2f6": "Zatrzymaj agenta",
+  "eaef4e3b84e60ffd": "Ten link działa tylko na komputerze, który go utworzył. Wybierz na nim „Połącz telefon” i skopiuj link.",
+  "84e9e0cef2d9a650": "Ta strona używa HTTPS, więc nie może połączyć się z adresem http. Użyj linku HTTPS z Tailscale albo otwórz MeshRouter na tym komputerze pod adresem http://127.0.0.1.",
+  "48844b827f1dacea": "Nie udało się dodać tego komputera. Sprawdź, czy jest włączony i osiągalny.",
+  "3b12f8ff6e32cb71": "Ten link dotyczy tego komputera.",
+  "7d19f81c232e43f6": [
+    "Usunąć ",
+    [
+      "name"
+    ],
+    "? Zapisane tutaj czaty i niewysłane wiadomości zostaną usunięte. Na tamtym komputerze nic nie zostanie usunięte."
+  ],
+  "01014d5e7eef7a23": "Na drugim komputerze otwórz MeshRouter, wybierz „Połącz telefon”, a następnie „Kopiuj link”.",
+  "840e06ffdd3fa9cf": "Link parowania",
+  "4088988687df4553": "Dodaj komputer",
+  "bec5248765691978": "Komputery",
+  "6fea4d1a81124ca2": "Kod QR",
+  "1a0bf25c432f8c81": [
+    "Usunąć ",
+    [
+      "name"
+    ],
+    "? Zostanie od razu wylogowane."
+  ],
+  "d94305a398495b7f": "Telefony nie mogą jeszcze połączyć się z tym komputerem.",
+  "61069c5f468ccb91": "Uruchom jedno z tych poleceń w folderze MeshRouter, a potem otwórz to okno ponownie.",
+  "119dd987110205d2": "Ta sama sieć Wi-Fi, MeshRouter działa w tle na Macu:",
+  "195335194e67074f": "Ta sama sieć Wi-Fi, gdy sam uruchamiasz MeshRouter. Najpierw go zatrzymaj:",
+  "257714613f471ddd": "Z Tailscale. To polecenie pokazuje własny kod do zeskanowania:",
+  "70af5b37dd594b96": "Nie udało się utworzyć linku. Spróbuj ponownie.",
+  "4dff3ead2b61ea07": "Na telefonie otwórz MeshRouter, wybierz „Dodaj komputer” i zeskanuj ten kod.",
+  "5eb317472ea11c9b": "Działa jeden raz, przez 5 minut. Każdy, kto go ma, może używać tego komputera.",
+  "a069bb0a10900d3c": "Ten adres nie jest szyfrowany. Używaj go tylko w zaufanej sieci.",
+  "c61bdc1f3eb83ae6": "Połączone urządzenia",
+  "e58a2d745e5d2eae": "Nie udało się usunąć. Spróbuj ponownie.",
+  "38bed935815e3fe7": "Żadne inne urządzenia nie są połączone.",
+  "5a871f93fa9560ba": "Teraz połączone",
+  "09926e665874a91a": "Połącz telefon",
+  "8de402f082e49d79": [
+    [
+      "out"
+    ],
+    " z ",
+    [
+      "total"
+    ],
+    " kont wykorzystanych"
+  ],
+  "69d676b9fc2428d6": "Połącz komputer, aby zobaczyć limity.",
+  "12aa76f8ad2792bf": "Połącz komputer, aby zobaczyć użycie.",
+  "f049089589bc0b55": "Wybierz komputer, aby zobaczyć limity.",
+  "d3a3afdcbffaae69": "Wybierz komputer, aby zobaczyć użycie.",
+  "d90f7321ee3d5756": "Połącz komputer"
 }

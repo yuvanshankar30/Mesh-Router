@@ -3287,7 +3287,6 @@
   "f86e23b445633fe3": "Dieser Anbieter ist auf diesem Computer nicht eingerichtet.",
   "98192642bb3e48bc": "Quellen",
   "caa7eab3d2b45bf3": [["environment"], " ist nicht verbunden."],
-  "8f9283941fb0dbdb": "Die ausgewählte Umgebung ist nicht verbunden.",
   "5fc39e81d8249875": "Umgebungen",
   "5480cdeb9795f7a1": "Keine verbundene Umgebung kann ein Projekt hinzufügen",
   "abd95723403df0ca": ["Neuer Thread in ", ["project"]],
@@ -9782,10 +9781,6 @@
   "8751a5e7387b6e20": "Nutzungsmetrik",
   "5261e23d30fab800": "Limits aktualisieren",
   "956bbf714c7aa12a": "Nutzung aktualisieren",
-  "d2da9b34a4ad54f6": "Verbinde eine Umgebung, um Limits zu sehen.",
-  "7c77c69eb7aa0d05": "Verbinde eine Umgebung, um die Nutzung zu sehen.",
-  "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
-  "9f69134e21a5865e": "Wähle eine Umgebung, um die Nutzung zu sehen.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "980a5c5bece5f1da": ["Ältester Eintrag: ", ["date"], ". Vor der Zählung gelöschte Chats fehlen."],
   "fb8d1b27c581abb5": [["count", "plural", { "one": [["formatted"], " Sitzung"], "other": [["formatted"], " Sitzungen"] }]],
@@ -10801,5 +10796,86 @@
   "2a601991632cfb29": [["name"], " ist nicht erreichbar. Prüfe die Internetverbindung des Computers oder versuche es später erneut."],
   "7efd1d0109531491": ["Dieses Konto läuft über ", ["program"], ", das nicht installiert ist."],
   "384d63e0d3fa89ef": ["„localhost“ meint ", ["computer"], ", den Computer, auf dem dieses Konto läuft."],
-  "1ce69922bcffdd2f": ["Installiere ", ["program"], " auf ", ["environment"], " über die eigene Seite unter Einstellungen → Anbieter."]
+  "1ce69922bcffdd2f": ["Installiere ", ["program"], " auf ", ["environment"], " über die eigene Seite unter Einstellungen → Anbieter."],
+  "57c10e93b88bd579": "Computer nicht verfügbar",
+  "f6ef250c00d68f6a": "Der ausgewählte Computer ist nicht verbunden.",
+  "3824ceae3fec120f": [
+    "Auf ",
+    [
+      "computer"
+    ],
+    " ist kein Agent angemeldet"
+  ],
+  "3192bf72bf0fd252": "Einen Agenten einrichten",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " braucht dich"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " brauchen dich"
+        ]
+      }
+    ]
+  ],
+  "e14936a06b96c2f6": "Agent stoppen",
+  "eaef4e3b84e60ffd": "Dieser Link funktioniert nur auf dem Computer, der ihn erstellt hat. Wähle dort „Telefon verbinden“ und kopiere den Link.",
+  "84e9e0cef2d9a650": "Diese Seite nutzt HTTPS und kann deshalb keine http-Adresse erreichen. Verwende einen HTTPS-Link von Tailscale oder öffne MeshRouter auf diesem Computer unter http://127.0.0.1.",
+  "48844b827f1dacea": "Der Computer konnte nicht hinzugefügt werden. Prüfe, ob er eingeschaltet und erreichbar ist.",
+  "3b12f8ff6e32cb71": "Dieser Link gehört zu diesem Computer.",
+  "7d19f81c232e43f6": [
+    [
+      "name"
+    ],
+    " entfernen? Die hier gespeicherten Chats und nicht gesendeten Nachrichten werden gelöscht. Auf dem Computer selbst wird nichts gelöscht."
+  ],
+  "01014d5e7eef7a23": "Öffne auf dem anderen Computer MeshRouter, wähle „Telefon verbinden“ und dann „Link kopieren“.",
+  "840e06ffdd3fa9cf": "Kopplungslink",
+  "4088988687df4553": "Computer hinzufügen",
+  "bec5248765691978": "Computer",
+  "6fea4d1a81124ca2": "QR-Code",
+  "1a0bf25c432f8c81": [
+    [
+      "name"
+    ],
+    " entfernen? Das Gerät wird sofort abgemeldet."
+  ],
+  "d94305a398495b7f": "Telefone können diesen Computer noch nicht erreichen.",
+  "61069c5f468ccb91": "Führe einen dieser Befehle in deinem MeshRouter-Ordner aus und öffne dann dieses Fenster erneut.",
+  "119dd987110205d2": "Gleiches WLAN, MeshRouter läuft im Hintergrund auf einem Mac:",
+  "195335194e67074f": "Gleiches WLAN, wenn du MeshRouter selbst startest. Beende es zuerst:",
+  "257714613f471ddd": "Mit Tailscale. Dabei wird ein eigener Code zum Scannen angezeigt:",
+  "70af5b37dd594b96": "Link konnte nicht erstellt werden. Versuche es erneut.",
+  "4dff3ead2b61ea07": "Öffne auf deinem Telefon MeshRouter, wähle „Computer hinzufügen“ und scanne dies.",
+  "5eb317472ea11c9b": "Er funktioniert einmal und 5 Minuten lang. Wer ihn hat, kann diesen Computer nutzen.",
+  "a069bb0a10900d3c": "Diese Adresse ist nicht verschlüsselt. Nutze sie nur in einem Netzwerk, dem du vertraust.",
+  "c61bdc1f3eb83ae6": "Verbundene Geräte",
+  "e58a2d745e5d2eae": "Entfernen nicht möglich. Versuche es erneut.",
+  "38bed935815e3fe7": "Keine anderen Geräte sind verbunden.",
+  "5a871f93fa9560ba": "Jetzt verbunden",
+  "09926e665874a91a": "Telefon verbinden",
+  "8de402f082e49d79": [
+    [
+      "out"
+    ],
+    " von ",
+    [
+      "total"
+    ],
+    " Konten leer"
+  ],
+  "69d676b9fc2428d6": "Verbinde einen Computer, um Limits zu sehen.",
+  "12aa76f8ad2792bf": "Verbinde einen Computer, um die Nutzung zu sehen.",
+  "f049089589bc0b55": "Wähle einen Computer aus, um Limits zu sehen.",
+  "d3a3afdcbffaae69": "Wähle einen Computer aus, um die Nutzung zu sehen.",
+  "d90f7321ee3d5756": "Computer verbinden"
 }

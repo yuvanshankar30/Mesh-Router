@@ -3284,19 +3284,8 @@
       "product"
     ]
   ],
-  "e797abc2a500fe88": "Verbinde dich einmal, um alle deine Computer zu erreichen.",
-  "86a2141e81ebee34": "Diese Kopie hat keine Web-App-Adresse.",
-  "2d3478ae56a1a867": "Code scannen",
-  "3e4c1eee2a039f29": "Code einfügen",
   "91d295142611a5c8": "Öffne auf deiner Website „Geräte“ und wähle „Gerät verbinden“.",
   "51152091b17b1cf2": "Automatisch mit allen deinen Computern verbinden.",
-  "f98291ef4a631feb": [
-    "Öffne am Computer „Freigabe & Zugriff“ oder führe ",
-    [
-      "command"
-    ],
-    " aus."
-  ],
   "be83fe1c42b81898": "Oder gib Adresse und Code ein",
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
@@ -27283,5 +27272,101 @@
   "4763a5ccbc74e89d": ["Pi ist auf ", ["computer"], " nicht installiert. Führe dort in einem Terminal Folgendes aus:"],
   "e73bc18388327c0e": ["Chats auf diesem Konto laufen in ", ["program"], " weiter. Jeder erhält eine Zusammenfassung des bisherigen Gesprächs. Eine gerade laufende Antwort kann abbrechen."],
   "b0a6c1486dce5ef7": "über Pi",
-  "8ff5b4549434296e": "Um mehr als eines zu nutzen, füge diesen Anbieter erneut hinzu."
+  "8ff5b4549434296e": "Um mehr als eines zu nutzen, füge diesen Anbieter erneut hinzu.",
+  "c50f688d40703228": "HTTPS-Server werden noch nicht unterstützt",
+  "a0c45820ebcc1fc9": "Starte den Server über http oder öffne ihn im gestreamten Browser.",
+  "fc56bb3a62eb9a72": [
+    "Port ",
+    [
+      "port"
+    ],
+    " ist kein aufgeführter Server"
+  ],
+  "3bab32b6ef44f5ca": [
+    "MeshRouter hat nicht gesehen, dass ein Chat auf ",
+    [
+      "environment"
+    ],
+    " ihn gestartet hat. Öffne ihn nur, wenn du weißt, was es ist."
+  ],
+  "49bd8c775909698f": [
+    "Port ",
+    [
+      "port"
+    ],
+    " öffnen"
+  ],
+  "3d74913bc878beea": "Diese Seite konnte nicht geladen werden",
+  "60f167f2d3c0f8d5": [
+    "Auf Port ",
+    [
+      "port"
+    ],
+    " kam eine Antwort, aber keine Seite, die das iPhone anzeigen kann. HTTPS-Server werden noch nicht unterstützt."
+  ],
+  "bad87954cb430e68": [
+    "Diese Seite hat auch Port ",
+    [
+      "port"
+    ],
+    " angefragt."
+  ],
+  "71a99fb97f61e612": [
+    "localhost:",
+    [
+      "port"
+    ],
+    " öffnen"
+  ],
+  "a014e35727e9e29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " lokaler Server"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " lokale Server"
+        ]
+      }
+    ]
+  ],
+  "dd643b38d4c1f393": "Verbinde dich mit deinem eigenen Computer oder mit deiner Website.",
+  "6ce97ba29c4551e7": "Computer hinzufügen",
+  "5b8ed698b348d67c": "Website-Code scannen",
+  "886eeeadc2d5038a": "Website-Code einfügen",
+  "93e80f6c7eeec2a3": [
+    "Öffne auf dem Computer ",
+    [
+      "product"
+    ],
+    " und wähle „Telefon verbinden“."
+  ],
+  "dd7365ed16c81cb1": "Dieser Computer ist bereits über deine Website verbunden.",
+  "b6794a7fb7d55609": "Ein Computer konnte nicht entfernt werden",
+  "0b9a2ed5f9c0c1a5": "Selbst hinzugefügte Computer bleiben auf diesem iPhone.",
+  "12c80dd48942159a": "Abmelden und auch diese entfernen",
+  "eabb0a1ea60c1860": "Bei deiner Website anmelden",
+  "2bc8dd8b4e1e9abb": "Füge unter Einstellungen > Sprache einen Groq-Schlüssel hinzu oder nutze die Spracherkennung dieses iPhones.",
+  "af9c9b1a25dee5c6": "Lokale Server",
+  "84d72e038c648352": "Lokaler Server",
+  "f48c5d27e8f23682": "Seiten werden über unverschlüsseltes http geladen. Kamera, Passkeys, Service Worker und andere Funktionen für sichere Seiten funktionieren hier noch nicht.",
+  "e643741fae45a185": "Füge zuerst einen Computer hinzu.",
+  "3006e4b8f3be94c0": "Nur meine eigenen Computer verwenden",
+  "74c0cbe22fc215bd": "Die Computer deiner Website von diesem iPhone entfernen? Nicht gesendete Nachrichten dafür werden gelöscht.",
+  "f34631dc72469d74": [
+    "Braucht dich (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9860beb6114985f9": "Vom letzten Konto hinzugefügte Computer wurden von diesem iPhone entfernt."
 }

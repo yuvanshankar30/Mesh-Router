@@ -79,9 +79,33 @@
   "3bb1fedda0fd40c2": "Labels",
   "6f697fefbc14c702": "Request review",
   "e656320ba55dca04": "Terminal",
-  "714cc61bf53e7fc3": ["Use account ", ["instanceId"], " for the task \"", ["task"], "\" (request ", ["requestId"], ")."],
-  "f43176bafb240524": [["name"], " is full"],
-  "8a1642d4321c4add": ["Use ", ["name"]],
+  "714cc61bf53e7fc3": [
+    "Use account ",
+    [
+      "instanceId"
+    ],
+    " for the task \"",
+    [
+      "task"
+    ],
+    "\" (request ",
+    [
+      "requestId"
+    ],
+    ")."
+  ],
+  "f43176bafb240524": [
+    [
+      "name"
+    ],
+    " is full"
+  ],
+  "8a1642d4321c4add": [
+    "Use ",
+    [
+      "name"
+    ]
+  ],
   "77a9c767346f7aa5": "The helper has started.",
   "acb6c06bbfdcc6a8": "A helper was not started. Use another account, or wait.",
   "c65f0af16b71e8f6": "Could not send your choice. Try again.",
@@ -539,6 +563,28 @@
     ],
     " You can still use the streamed browser for this tab."
   ],
+  "c50f688d40703228": "HTTPS servers aren't supported yet",
+  "a0c45820ebcc1fc9": "Run the server over http, or open it in the streamed browser.",
+  "fc56bb3a62eb9a72": [
+    "Port ",
+    [
+      "port"
+    ],
+    " isn't a listed server"
+  ],
+  "3bab32b6ef44f5ca": [
+    "MeshRouter didn't see a chat on ",
+    [
+      "environment"
+    ],
+    " start it. Open it only if you know what it is."
+  ],
+  "49bd8c775909698f": [
+    "Open port ",
+    [
+      "port"
+    ]
+  ],
   "25c13d9b2310957b": [
     "Update MeshRouter on ",
     [
@@ -551,6 +597,7 @@
       "environment"
     ]
   ],
+  "3d74913bc878beea": "Couldn't load this page",
   "ef0966762e0bc8a2": [
     "Can't reach ",
     [
@@ -570,6 +617,13 @@
     ],
     "’s localhost load through its connection. Try again once it reconnects."
   ],
+  "60f167f2d3c0f8d5": [
+    "Something answered on port ",
+    [
+      "port"
+    ],
+    ", but not with a page iPhone can show. HTTPS servers aren't supported yet."
+  ],
   "07627d52520f91af": [
     "Nothing is listening on port ",
     [
@@ -580,6 +634,13 @@
       "environment"
     ],
     ". Start the server there, then try again."
+  ],
+  "bad87954cb430e68": [
+    "This page also asked for port ",
+    [
+      "port"
+    ],
+    "."
   ],
   "54aa046892677e0e": "Try again",
   "c6e1fb334b55c06c": "The page asks for files.",
@@ -616,6 +677,32 @@
   "70ea96f13745580c": "Copy",
   "79be67c8885af022": "Reconnect",
   "d3525873a1d4f72a": "New tab",
+  "71a99fb97f61e612": [
+    "Open localhost:",
+    [
+      "port"
+    ]
+  ],
+  "a014e35727e9e29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " local server"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " local servers"
+        ]
+      }
+    ]
+  ],
   "f3ee9e0454701a5a": "Picture copied",
   "b6c0a2776e0121b4": "Could not copy the picture.",
   "06694eb14252f881": "Add",
@@ -1105,7 +1192,13 @@
   "05c448e34ad034e3": "Could not delete pending task",
   "70989c70aca57392": "Unsent",
   "52bae2226f9ab016": "Delete",
-  "90473620c7581424": ["· ", ["tokens"], " tokens in context"],
+  "90473620c7581424": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokens in context"
+  ],
   "f2c2d92538d121a6": "Failed",
   "a71dbfe78544267d": [
     "Delete ",
@@ -1238,7 +1331,12 @@
       }
     ]
   ],
-  "eaa6ba65160459ac": [["count"], " reported tokens"],
+  "eaa6ba65160459ac": [
+    [
+      "count"
+    ],
+    " reported tokens"
+  ],
   "94b808c0b14848a8": "Stop whole job",
   "f1466ebe5b270983": "The lead's computer is not connected.",
   "90a9287acbfc9f3c": "Stop all",
@@ -3354,24 +3452,24 @@
       "product"
     ]
   ],
-  "e797abc2a500fe88": "Connect once to reach all your computers.",
-  "86a2141e81ebee34": "This copy has no web app address.",
-  "2d3478ae56a1a867": "Scan code",
-  "3e4c1eee2a039f29": "Paste code",
+  "dd643b38d4c1f393": "Connect to your own computer, or to your website.",
+  "6ce97ba29c4551e7": "Add a computer",
+  "5b8ed698b348d67c": "Scan website code",
+  "886eeeadc2d5038a": "Paste website code",
   "91d295142611a5c8": "On your website, open Devices and choose Connect a device.",
   "51152091b17b1cf2": "Connect to all your computers automatically.",
-  "f98291ef4a631feb": [
-    "On desktop, open Sharing & access or run ",
-    [
-      "command"
-    ],
-    "."
-  ],
   "be83fe1c42b81898": "Or enter the address and code",
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
+  "93e80f6c7eeec2a3": [
+    "On the computer, open ",
+    [
+      "product"
+    ],
+    " and choose Connect a phone."
+  ],
   "09133bc7b1948c35": "Add provider",
   "f26ff5861e819ae9": "More providers",
   "81c0015028c3f3ab": "Other agents",
@@ -3508,6 +3606,7 @@
     ],
     "."
   ],
+  "dd7365ed16c81cb1": "That computer is already connected through your website.",
   "819a868b666b7c22": "Remove from this device?",
   "76f6f402837b10f8": [
     "Forget ",
@@ -4286,11 +4385,15 @@
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
   "b35682794f0edef1": "Connections",
   "c495d95d3a80f076": "MeshRouter Account",
+  "b6794a7fb7d55609": "Couldn't remove a computer",
   "d24ed5637f46e40e": "Couldn't sign out",
   "3c7bc43755f39b53": "Check your connection and try again.",
+  "0b9a2ed5f9c0c1a5": "Computers you added yourself stay on this iPhone.",
   "7d1c2dd8802d86fe": "Sign out everywhere?",
   "414f06c150c4c63e": "This ends the session on every device.",
   "4f1c5a928c603dae": "Sign out everywhere",
+  "12c80dd48942159a": "Sign out and remove them too",
+  "eabb0a1ea60c1860": "Sign in to your website",
   "d29aa6295b2ed960": "sign in",
   "15368ca423bc9cd5": "sign out",
   "d84e696bb1658803": "login",
@@ -6314,6 +6417,7 @@
   ],
   "acceb71163899fef": "Draft",
   "3c3a60f7ed588826": "This recording couldn’t be read. Try recording again.",
+  "2bc8dd8b4e1e9abb": "Add a Groq key in Settings > Voice, or use speech on this iPhone.",
   "392ddd7038b5cc2b": "Preparing",
   "b40f317a248dc666": "Recording",
   "ab3942bf93ba68fc": "Transcribing",
@@ -6602,6 +6706,9 @@
   "ee97d9388a5da031": "Commit message",
   "dd905a924a0fe461": "Describe your changes…",
   "6f083128b9828423": "Deselect all",
+  "af9c9b1a25dee5c6": "Local servers",
+  "84d72e038c648352": "Local server",
+  "f48c5d27e8f23682": "Pages load as plain http. Camera, passkeys, service workers and other secure-page features don't work here yet.",
   "cfcc3d020c77e1bb": "Select all",
   "17ba2250d62892e7": "Commit on a new branch",
   "536ceae8c288e98c": "Confirm",
@@ -7684,7 +7791,12 @@
   "06320ee34aacdf95": "Gets its own sign-in and chat history. Settings are shared.",
   "0b33780fb95282b0": "Gets its own sign-in. Settings, skills, prompts, extensions, themes and installed packages are shared. Packages added from a local folder are not.",
   "c38c5e8dc68201c8": "Gets its own sign-in.",
-  "f566d91daa23259b": [["provider"], " keeps one sign-in per computer. A second account needs its own key or token."],
+  "f566d91daa23259b": [
+    [
+      "provider"
+    ],
+    " keeps one sign-in per computer. A second account needs its own key or token."
+  ],
   "e1a96167e12d41f8": "Muse Code keeps one sign-in per computer.",
   "a92ff95704e03d6a": "One account per agent.",
   "7e8b2685127adcda": [
@@ -18695,6 +18807,7 @@
     ],
     " environments are only available in the desktop app."
   ],
+  "e643741fae45a185": "Add a computer to begin.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
   "5cc512fd5cc02f57": "The local file is unavailable.",
   "42c2b330d1501e1d": "The attachment is unavailable.",
@@ -19787,6 +19900,8 @@
     ],
     ". Choose Connect there."
   ],
+  "3006e4b8f3be94c0": "Use only my own computers",
+  "74c0cbe22fc215bd": "Remove your website's computers from this iPhone? Unsent messages for them are deleted.",
   "98ea6718b81be04d": [
     "Permissions have changed for ",
     [
@@ -19964,6 +20079,13 @@
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
+  "f34631dc72469d74": [
+    "Needs you (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "f046283284b14165": "Opens environment settings",
   "3018d45ab0ed387c": [
     "Usage for ",
@@ -25309,7 +25431,12 @@
       }
     ]
   ],
-  "22bd58185b10a01c": ["Lead · ", ["title"]],
+  "22bd58185b10a01c": [
+    "Lead · ",
+    [
+      "title"
+    ]
+  ],
   "bbf04c5214fca9bb": "Delivery",
   "cb6e80b32c4159b4": "Queue",
   "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
@@ -25723,7 +25850,13 @@
   "bdd4f321d5e8a584": "The settings update failed.",
   "d6cd96276e3373fc": "Its saved settings, including any custom command, will be removed.",
   "429e90816617ff74": "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
-  "65b2bd09ed92bcab": ["Remove ", ["provider"], "?"],
+  "65b2bd09ed92bcab": [
+    "Remove ",
+    [
+      "provider"
+    ],
+    "?"
+  ],
   "047c13a2f1e27fd7": "Its saved settings are reset and it is turned off. You can turn it on again in Settings. Chats stay, but need another account to continue.",
   "4f412d4561cea094": "Its saved settings, including any custom command, will be removed. Chats stay, but need another account to continue.",
   "2d27e987622232bd": [
@@ -27175,6 +27308,7 @@
   "d181a1d2375f328d": "Too many tries. Wait a minute.",
   "d2f89e540d60ba77": "Update your website first, then try again.",
   "95a16b26eabf96a1": "MeshRouter can't use the camera. Allow it in Settings, or paste the code.",
+  "9860beb6114985f9": "Computers added by the last account were removed from this iPhone.",
   "609b49217b8da394": "This thread's computer is off or isn't one of yours. If it is off, turn it on; it appears here by itself.",
   "26e7c02c501cdbbc": "MeshRouter does not send notifications to phones yet. Open the app to see new replies.",
   "d3d0259c784b3963": "No providers match.",
@@ -27646,12 +27780,35 @@
   "f4fb0684b0d7e8dd": "Plain words used: no internet.",
   "a497ed02864ad9d0": "Didn’t hear anything. Tap the mic again to send it anyway.",
   "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?",
-  "87d2ccc19e37254a": [["program"], " can't use this provider."],
-  "e96af48095f996ea": ["Update MeshRouter on ", ["computer"], " to run this account on Pi."],
+  "87d2ccc19e37254a": [
+    [
+      "program"
+    ],
+    " can't use this provider."
+  ],
+  "e96af48095f996ea": [
+    "Update MeshRouter on ",
+    [
+      "computer"
+    ],
+    " to run this account on Pi."
+  ],
   "1e7407469e97fa46": "Pi has no Plan mode, and runs commands without a sandbox.",
   "e7c5095532619ab5": "Suggested",
-  "4763a5ccbc74e89d": ["Pi isn't installed on ", ["computer"], ". Run this in a terminal there:"],
-  "e73bc18388327c0e": ["Chats on this account carry on in ", ["program"], ". Each gets a summary of the conversation so far. A reply that is running now may stop."],
+  "4763a5ccbc74e89d": [
+    "Pi isn't installed on ",
+    [
+      "computer"
+    ],
+    ". Run this in a terminal there:"
+  ],
+  "e73bc18388327c0e": [
+    "Chats on this account carry on in ",
+    [
+      "program"
+    ],
+    ". Each gets a summary of the conversation so far. A reply that is running now may stop."
+  ],
   "b0a6c1486dce5ef7": "through Pi",
   "8ff5b4549434296e": "To use more than one, add this provider again."
 }

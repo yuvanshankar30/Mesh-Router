@@ -3149,7 +3149,6 @@
   "f86e23b445633fe3": "Este proveedor no está configurado en este equipo.",
   "98192642bb3e48bc": "Orígenes",
   "caa7eab3d2b45bf3": [["environment"], " no está conectado."],
-  "8f9283941fb0dbdb": "El entorno seleccionado no está conectado.",
   "5fc39e81d8249875": "Entornos",
   "5480cdeb9795f7a1": "Ningún entorno conectado puede añadir un proyecto",
   "abd95723403df0ca": ["Nuevo hilo en ", ["project"]],
@@ -9527,10 +9526,6 @@
   "8751a5e7387b6e20": "Métrica de uso",
   "5261e23d30fab800": "Actualizar límites",
   "956bbf714c7aa12a": "Actualizar uso",
-  "d2da9b34a4ad54f6": "Conecta un entorno para ver los límites.",
-  "7c77c69eb7aa0d05": "Conecta un entorno para ver el uso.",
-  "748868c96e771b99": "Selecciona un entorno para ver los límites.",
-  "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "980a5c5bece5f1da": ["Registro más antiguo: ", ["date"], ". Faltan los chats borrados antes del recuento."],
   "fb8d1b27c581abb5": [["count", "plural", { "one": [["formatted"], " sesión"], "other": [["formatted"], " sesiones"] }]],
@@ -10546,5 +10541,87 @@
   "2a601991632cfb29": ["No se pudo conectar con ", ["name"], ". Comprueba la conexión a internet del ordenador o inténtalo más tarde."],
   "7efd1d0109531491": ["Esta cuenta funciona con ", ["program"], ", que no está instalado."],
   "384d63e0d3fa89ef": ["«localhost» es ", ["computer"], ", el ordenador que ejecuta esta cuenta."],
-  "1ce69922bcffdd2f": ["Instala ", ["program"], " en ", ["environment"], " desde su propia página en Ajustes → Proveedores."]
+  "1ce69922bcffdd2f": ["Instala ", ["program"], " en ", ["environment"], " desde su propia página en Ajustes → Proveedores."],
+  "57c10e93b88bd579": "Ordenador no disponible",
+  "f6ef250c00d68f6a": "El ordenador seleccionado no está conectado.",
+  "3824ceae3fec120f": [
+    "Ningún agente ha iniciado sesión en ",
+    [
+      "computer"
+    ]
+  ],
+  "3192bf72bf0fd252": "Configurar un agente",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " te necesita"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " te necesitan"
+        ]
+      }
+    ]
+  ],
+  "e14936a06b96c2f6": "Detener agente",
+  "eaef4e3b84e60ffd": "Ese enlace solo funciona en el ordenador que lo creó. Allí, elige Conectar un teléfono y copia su enlace.",
+  "84e9e0cef2d9a650": "Esta página usa HTTPS, así que no puede llegar a una dirección http. Usa un enlace HTTPS de Tailscale o abre MeshRouter en este ordenador en http://127.0.0.1.",
+  "48844b827f1dacea": "No se pudo añadir ese ordenador. Comprueba que esté encendido y accesible.",
+  "3b12f8ff6e32cb71": "Ese enlace es de este ordenador.",
+  "7d19f81c232e43f6": [
+    "¿Quitar ",
+    [
+      "name"
+    ],
+    "? Se eliminan sus chats y mensajes sin enviar guardados aquí. No se elimina nada en ese ordenador."
+  ],
+  "01014d5e7eef7a23": "En el otro ordenador, abre MeshRouter, elige Conectar un teléfono y luego Copiar enlace.",
+  "840e06ffdd3fa9cf": "Enlace de emparejamiento",
+  "4088988687df4553": "Añadir un ordenador",
+  "bec5248765691978": "Ordenadores",
+  "6fea4d1a81124ca2": "Código QR",
+  "1a0bf25c432f8c81": [
+    "¿Quitar ",
+    [
+      "name"
+    ],
+    "? Se cierra su sesión ahora."
+  ],
+  "d94305a398495b7f": "Los teléfonos todavía no pueden llegar a este ordenador.",
+  "61069c5f468ccb91": "Ejecuta uno de estos comandos en tu carpeta de MeshRouter y vuelve a abrir esta ventana.",
+  "119dd987110205d2": "Misma wifi, con MeshRouter en segundo plano en un Mac:",
+  "195335194e67074f": "Misma wifi, cuando inicias MeshRouter tú mismo. Deténlo primero:",
+  "257714613f471ddd": "Con Tailscale. Muestra su propio código para escanear:",
+  "70af5b37dd594b96": "No se pudo crear el enlace. Inténtalo de nuevo.",
+  "4dff3ead2b61ea07": "En tu teléfono, abre MeshRouter, elige Añadir un ordenador y escanea esto.",
+  "5eb317472ea11c9b": "Funciona una sola vez, durante 5 minutos. Quien lo tenga puede usar este ordenador.",
+  "a069bb0a10900d3c": "Esta dirección no está cifrada. Úsala solo en una red de confianza.",
+  "c61bdc1f3eb83ae6": "Dispositivos conectados",
+  "e58a2d745e5d2eae": "No se pudo quitar. Inténtalo de nuevo.",
+  "38bed935815e3fe7": "No hay otros dispositivos conectados.",
+  "5a871f93fa9560ba": "Conectado ahora",
+  "09926e665874a91a": "Conectar un teléfono",
+  "8de402f082e49d79": [
+    [
+      "out"
+    ],
+    " de ",
+    [
+      "total"
+    ],
+    " cuentas agotadas"
+  ],
+  "69d676b9fc2428d6": "Conecta un ordenador para ver los límites.",
+  "12aa76f8ad2792bf": "Conecta un ordenador para ver el uso.",
+  "f049089589bc0b55": "Selecciona un ordenador para ver los límites.",
+  "d3a3afdcbffaae69": "Selecciona un ordenador para ver el uso.",
+  "d90f7321ee3d5756": "Conectar un ordenador"
 }

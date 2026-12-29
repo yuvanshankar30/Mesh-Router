@@ -3320,19 +3320,8 @@
       "product"
     ]
   ],
-  "e797abc2a500fe88": "Anslut en gång för att nå alla dina datorer.",
-  "86a2141e81ebee34": "Den här kopian har ingen adress till webbappen.",
-  "2d3478ae56a1a867": "Skanna kod",
-  "3e4c1eee2a039f29": "Klistra in kod",
   "91d295142611a5c8": "Öppna Enheter på din webbplats och välj Anslut en enhet.",
   "51152091b17b1cf2": "Anslut automatiskt till alla dina datorer.",
-  "f98291ef4a631feb": [
-    "Öppna Delning och åtkomst på datorn eller kör ",
-    [
-      "command"
-    ],
-    "."
-  ],
   "be83fe1c42b81898": "Eller ange adress och kod",
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
@@ -27346,5 +27335,99 @@
   "4763a5ccbc74e89d": ["Pi är inte installerat på ", ["computer"], ". Kör det här i en terminal där:"],
   "e73bc18388327c0e": ["Chattar på det här kontot fortsätter i ", ["program"], ". Varje chatt får en sammanfattning av konversationen hittills. Ett pågående svar kan avbrytas."],
   "b0a6c1486dce5ef7": "via Pi",
-  "8ff5b4549434296e": "Lägg till leverantören igen för att använda fler än ett."
+  "8ff5b4549434296e": "Lägg till leverantören igen för att använda fler än ett.",
+  "c50f688d40703228": "HTTPS-servrar stöds inte ännu",
+  "a0c45820ebcc1fc9": "Kör servern över http eller öppna den i den strömmade webbläsaren.",
+  "fc56bb3a62eb9a72": [
+    "Port ",
+    [
+      "port"
+    ],
+    " är inte en listad server"
+  ],
+  "3bab32b6ef44f5ca": [
+    "MeshRouter har inte sett någon chatt på ",
+    [
+      "environment"
+    ],
+    " starta den. Öppna den bara om du vet vad det är."
+  ],
+  "49bd8c775909698f": [
+    "Öppna port ",
+    [
+      "port"
+    ]
+  ],
+  "3d74913bc878beea": "Det gick inte att läsa in sidan",
+  "60f167f2d3c0f8d5": [
+    "Något svarade på port ",
+    [
+      "port"
+    ],
+    ", men inte med en sida som iPhone kan visa. HTTPS-servrar stöds inte ännu."
+  ],
+  "bad87954cb430e68": [
+    "Sidan bad även om port ",
+    [
+      "port"
+    ],
+    "."
+  ],
+  "71a99fb97f61e612": [
+    "Öppna localhost:",
+    [
+      "port"
+    ]
+  ],
+  "a014e35727e9e29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " lokal server"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " lokala servrar"
+        ]
+      }
+    ]
+  ],
+  "dd643b38d4c1f393": "Anslut till din egen dator eller till din webbplats.",
+  "6ce97ba29c4551e7": "Lägg till en dator",
+  "5b8ed698b348d67c": "Skanna webbplatsens kod",
+  "886eeeadc2d5038a": "Klistra in webbplatsens kod",
+  "93e80f6c7eeec2a3": [
+    "Öppna ",
+    [
+      "product"
+    ],
+    " på datorn och välj Anslut en telefon."
+  ],
+  "dd7365ed16c81cb1": "Den datorn är redan ansluten via din webbplats.",
+  "b6794a7fb7d55609": "Det gick inte att ta bort en dator",
+  "0b9a2ed5f9c0c1a5": "Datorer som du själv lagt till finns kvar på den här iPhonen.",
+  "12c80dd48942159a": "Logga ut och ta bort dem också",
+  "eabb0a1ea60c1860": "Logga in på din webbplats",
+  "2bc8dd8b4e1e9abb": "Lägg till en Groq-nyckel i Inställningar > Röst, eller använd taligenkänningen på den här iPhonen.",
+  "af9c9b1a25dee5c6": "Lokala servrar",
+  "84d72e038c648352": "Lokal server",
+  "f48c5d27e8f23682": "Sidor läses in över vanlig http. Kamera, passnycklar, service workers och andra funktioner för säkra sidor fungerar inte här ännu.",
+  "e643741fae45a185": "Lägg till en dator för att börja.",
+  "3006e4b8f3be94c0": "Använd bara mina egna datorer",
+  "74c0cbe22fc215bd": "Ta bort webbplatsens datorer från den här iPhonen? Oskickade meddelanden till dem raderas.",
+  "f34631dc72469d74": [
+    "Behöver dig (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "9860beb6114985f9": "Datorer som lagts till av det förra kontot togs bort från den här iPhonen."
 }

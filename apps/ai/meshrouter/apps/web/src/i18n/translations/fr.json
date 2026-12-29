@@ -3144,7 +3144,6 @@
   "f86e23b445633fe3": "Ce fournisseur n’est pas configuré sur cet ordinateur.",
   "98192642bb3e48bc": "Sources",
   "caa7eab3d2b45bf3": [["environment"], " n’est pas connecté."],
-  "8f9283941fb0dbdb": "L’environnement sélectionné n’est pas connecté.",
   "5fc39e81d8249875": "Environnements",
   "5480cdeb9795f7a1": "Aucun environnement connecté ne peut ajouter de projet",
   "abd95723403df0ca": ["Nouveau fil dans ", ["project"]],
@@ -9548,10 +9547,6 @@
   "8751a5e7387b6e20": "Métrique d’utilisation",
   "5261e23d30fab800": "Actualiser les limites",
   "956bbf714c7aa12a": "Actualiser l’utilisation",
-  "d2da9b34a4ad54f6": "Connectez un environnement pour voir les limites.",
-  "7c77c69eb7aa0d05": "Connectez un environnement pour voir l’utilisation.",
-  "748868c96e771b99": "Sélectionnez un environnement pour voir les limites.",
-  "9f69134e21a5865e": "Sélectionnez un environnement pour voir l’utilisation.",
   "451292eabe8e5d5a": [["environment"], " : ", ["error"]],
   "980a5c5bece5f1da": ["Plus ancienne trace : ", ["date"], ". Les discussions supprimées avant le comptage manquent."],
   "fb8d1b27c581abb5": [["count", "plural", { "one": [["formatted"], " session"], "other": [["formatted"], " sessions"] }]],
@@ -10567,5 +10562,87 @@
   "2a601991632cfb29": ["Impossible de joindre ", ["name"], ". Vérifiez la connexion Internet de l’ordinateur ou réessayez plus tard."],
   "7efd1d0109531491": ["Ce compte s’exécute avec ", ["program"], ", qui n’est pas installé."],
   "384d63e0d3fa89ef": ["« localhost » désigne ", ["computer"], ", l’ordinateur qui exécute ce compte."],
-  "1ce69922bcffdd2f": ["Installez ", ["program"], " sur ", ["environment"], " depuis sa propre page dans Paramètres → Fournisseurs."]
+  "1ce69922bcffdd2f": ["Installez ", ["program"], " sur ", ["environment"], " depuis sa propre page dans Paramètres → Fournisseurs."],
+  "57c10e93b88bd579": "Ordinateur indisponible",
+  "f6ef250c00d68f6a": "L’ordinateur sélectionné n’est pas connecté.",
+  "3824ceae3fec120f": [
+    "Aucun agent n’est connecté sur ",
+    [
+      "computer"
+    ]
+  ],
+  "3192bf72bf0fd252": "Configurer un agent",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " a besoin de vous"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " ont besoin de vous"
+        ]
+      }
+    ]
+  ],
+  "e14936a06b96c2f6": "Arrêter l’agent",
+  "eaef4e3b84e60ffd": "Ce lien ne fonctionne que sur l’ordinateur qui l’a créé. Sur celui-ci, choisissez Connecter un téléphone et copiez son lien.",
+  "84e9e0cef2d9a650": "Cette page utilise HTTPS et ne peut donc pas joindre une adresse http. Utilisez un lien HTTPS Tailscale ou ouvrez MeshRouter sur cet ordinateur à l’adresse http://127.0.0.1.",
+  "48844b827f1dacea": "Impossible d’ajouter cet ordinateur. Vérifiez qu’il est allumé et accessible.",
+  "3b12f8ff6e32cb71": "Ce lien est celui de cet ordinateur.",
+  "7d19f81c232e43f6": [
+    "Retirer ",
+    [
+      "name"
+    ],
+    " ? Ses discussions et messages non envoyés enregistrés ici sont supprimés. Rien n’est supprimé sur cet ordinateur."
+  ],
+  "01014d5e7eef7a23": "Sur l’autre ordinateur, ouvrez MeshRouter, choisissez Connecter un téléphone, puis Copier le lien.",
+  "840e06ffdd3fa9cf": "Lien d’association",
+  "4088988687df4553": "Ajouter un ordinateur",
+  "bec5248765691978": "Ordinateurs",
+  "6fea4d1a81124ca2": "Code QR",
+  "1a0bf25c432f8c81": [
+    "Retirer ",
+    [
+      "name"
+    ],
+    " ? Il est déconnecté immédiatement."
+  ],
+  "d94305a398495b7f": "Les téléphones ne peuvent pas encore joindre cet ordinateur.",
+  "61069c5f468ccb91": "Lancez l’une de ces commandes dans votre dossier MeshRouter, puis rouvrez cette fenêtre.",
+  "119dd987110205d2": "Même Wi-Fi, avec MeshRouter en arrière-plan sur un Mac :",
+  "195335194e67074f": "Même Wi-Fi, quand vous lancez MeshRouter vous-même. Arrêtez-le d’abord :",
+  "257714613f471ddd": "Avec Tailscale. Cette commande affiche son propre code à scanner :",
+  "70af5b37dd594b96": "Impossible de créer un lien. Réessayez.",
+  "4dff3ead2b61ea07": "Sur votre téléphone, ouvrez MeshRouter, choisissez Ajouter un ordinateur et scannez ceci.",
+  "5eb317472ea11c9b": "Il fonctionne une seule fois, pendant 5 minutes. Toute personne qui l’a peut utiliser cet ordinateur.",
+  "a069bb0a10900d3c": "Cette adresse n’est pas chiffrée. Utilisez-la uniquement sur un réseau de confiance.",
+  "c61bdc1f3eb83ae6": "Appareils connectés",
+  "e58a2d745e5d2eae": "Impossible de le retirer. Réessayez.",
+  "38bed935815e3fe7": "Aucun autre appareil n’est connecté.",
+  "5a871f93fa9560ba": "Connecté",
+  "09926e665874a91a": "Connecter un téléphone",
+  "8de402f082e49d79": [
+    [
+      "out"
+    ],
+    " sur ",
+    [
+      "total"
+    ],
+    " comptes épuisés"
+  ],
+  "69d676b9fc2428d6": "Connectez un ordinateur pour voir les limites.",
+  "12aa76f8ad2792bf": "Connectez un ordinateur pour voir l’utilisation.",
+  "f049089589bc0b55": "Sélectionnez un ordinateur pour voir les limites.",
+  "d3a3afdcbffaae69": "Sélectionnez un ordinateur pour voir l’utilisation.",
+  "d90f7321ee3d5756": "Connecter un ordinateur"
 }
