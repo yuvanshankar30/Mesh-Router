@@ -216,7 +216,7 @@ function ManageForm({
         <form
           id={`${id}-form`}
           noValidate
-          className="grid min-w-0 gap-4"
+          className="grid min-w-0 grid-cols-1 gap-4"
           onSubmit={(event) => void save(event)}
         >
           <div className="flex items-center gap-3">
