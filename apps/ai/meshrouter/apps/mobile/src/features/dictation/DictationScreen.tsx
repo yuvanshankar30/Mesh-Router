@@ -751,7 +751,7 @@ function DictationPage({
         title={gt`Setup`}
         trailing={
           checklist.ready ? undefined : (
-            <Text textRole="footnote" className="px-2 text-foreground-muted">
+            <Text textRole="footnote" className="px-4 text-foreground-muted">
               {gt`${{ done: checklist.completedCount }} of ${{ total: checklist.totalCount }}`}
             </Text>
           )

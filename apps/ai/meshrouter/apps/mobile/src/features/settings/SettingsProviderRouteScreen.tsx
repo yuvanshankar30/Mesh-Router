@@ -256,7 +256,7 @@ function ProviderDetail(props: {
   if (!row) {
     return (
       <ProviderPage title={gt`Provider`} guarded={hasProviderDraft(draft)}>
-        <Text className="px-2 text-foreground-muted">
+        <Text className="px-4 text-foreground-muted">
           {gt`This provider is no longer available on this device.`}
         </Text>
       </ProviderPage>

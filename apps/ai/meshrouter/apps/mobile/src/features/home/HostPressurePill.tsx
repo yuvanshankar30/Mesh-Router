@@ -58,14 +58,16 @@ type Strained = {
 const CollapseWarning = createContext<() => void>(() => {});
 
 /**
- * One pill however many machines are strained. It expands in place to explain and offer hide
+ * One notice however many machines are strained. It expands in place to explain and offer hide
  * options; swiping it away hides it until the problem clears.
  */
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
-  readonly onCollapsedHeightChange: (height: number) => void;
+  readonly onCollapsedHeightChange?: (height: number) => void;
   /** Shown while no machine is strained. */
   readonly fallback: ReactNode;
+  /** Part of the list, not over it. */
+  readonly inline?: boolean;
 }) {
   const m = useMessages();
   const configs = useServerConfigs();
@@ -120,8 +122,9 @@ export function HostPressurePill(props: {
       }),
     });
   };
-  return (
+  const notice = (
     <Toast
+      inline={props.inline}
       // A swipe leaves the toast parked off screen until the hide saves; other warnings start afresh.
       key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
       message={title}
@@ -148,6 +151,7 @@ export function HostPressurePill(props: {
       </CollapseWarning>
     </Toast>
   );
+  return props.inline ? <View className="px-5 pt-1 pb-3">{notice}</View> : notice;
 }
 
 function Details(props: {

@@ -154,7 +154,7 @@ import {
 } from "./homeNeedsYou";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
-import type { OpenThread } from "./HostPressurePill";
+import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import {
   useThreadListSelection,
@@ -701,18 +701,22 @@ export function HomeScreen(props: HomeScreenProps) {
   const accountUsagePercent = useAccountUsage(accountBarEligible);
   const showsAccountBar =
     accountBarEligible && showsAccountUsageBar(accountUsagePercent, fontScale);
+  // The tab bar brings its own gap; without this the row sits too far above it.
+  const accountBarBottom = Math.max(insets.bottom, iosBottomClearance - 12);
   const accountBar =
     showsAccountBar && accountEmail !== null ? (
       <AccountUsageBar
         email={accountEmail}
         usedPercent={accountUsagePercent}
-        bottom={iosBottomClearance}
+        bottom={accountBarBottom}
       />
     ) : null;
   const listPaddingBottom = Math.max(
     noticeClearance,
     Platform.OS === "ios"
-      ? iosBottomClearance + (showsAccountBar ? accountBarHeight : 0)
+      ? showsAccountBar
+        ? accountBarBottom + accountBarHeight
+        : iosBottomClearance
       : floatingTabsEnabled && workspace
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
@@ -1066,12 +1070,15 @@ export function HomeScreen(props: HomeScreenProps) {
     isGateApp && !emptyState.loading && !props.catalogState.hasConnections
       ? noComputers
       : emptyState.detail;
+  // On iPhone the account row and the tab bar already sit at the bottom.
+  const pressureInList = Platform.OS === "ios" && !sidebarSurface && hasAnyThreads;
   const bottomNotice = (
     <ThreadUndoNotice
       visible={props.visible}
       onOpenThread={props.onOpenThread}
       onClearanceChange={setNoticeClearance}
-      minimumBottom={showsAccountBar ? iosBottomClearance + accountBarHeight + 8 : 0}
+      minimumBottom={showsAccountBar ? accountBarBottom + accountBarHeight + 8 : 0}
+      pressureInList={pressureInList}
       selectionBar={selectionBar}
     />
   );
@@ -1182,6 +1189,9 @@ export function HomeScreen(props: HomeScreenProps) {
           needsYouActive={needsYouFiltering}
           onToggleNeedsYou={() => setNeedsYouFilterActive((active) => !active)}
         />
+      ) : null}
+      {pressureInList ? (
+        <HostPressurePill inline onOpenThread={props.onOpenThread} fallback={null} />
       ) : null}
     </>
   );

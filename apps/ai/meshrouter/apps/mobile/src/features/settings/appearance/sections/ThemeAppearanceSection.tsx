@@ -196,6 +196,7 @@ function ThemeCard(props: {
       </View>
       <Text
         className="min-w-0 flex-1 px-1 text-lg font-t3-medium"
+        adjustsFontSizeToFit
         numberOfLines={1}
         pointerEvents="none"
       >
@@ -300,6 +301,8 @@ function ModeCard(props: {
             ? "text-center text-base font-t3-bold text-foreground"
             : "text-center text-base text-foreground-muted"
         }
+        adjustsFontSizeToFit
+        numberOfLines={1}
       >
         {props.label}
       </Text>
@@ -308,7 +311,7 @@ function ModeCard(props: {
 }
 
 function SectionLabel({ children }: { readonly children: string }) {
-  return <Text className="px-2 text-sm font-t3-medium text-foreground-muted">{children}</Text>;
+  return <Text className="px-4 text-sm font-t3-medium text-foreground-muted">{children}</Text>;
 }
 
 export function ThemeAppearanceSection() {

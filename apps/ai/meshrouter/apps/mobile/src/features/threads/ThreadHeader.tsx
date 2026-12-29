@@ -166,7 +166,8 @@ export function ThreadHeader(props: {
       accessibilityLabel: gt`Chat details`,
       icon: "info.circle",
       separateBackground: false,
-      staysInBar: true,
+      // In a phone's More menu, so the title keeps its room.
+      staysInBar: false,
       onPress: props.onOpenDetails,
     });
   }

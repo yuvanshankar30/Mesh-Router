@@ -22,16 +22,10 @@ export function ListSection(props: {
   readonly separated?: boolean;
 }) {
   return (
-    <View className="gap-2">
+    <View className={props.title ? "gap-2 pt-2" : "gap-2"}>
       {props.title ? (
         <View className="flex-row items-center justify-between gap-3">
-          <View
-            className={
-              Platform.OS === "android"
-                ? "min-w-0 flex-1 flex-row items-center gap-2 px-4"
-                : "min-w-0 flex-1 flex-row items-center gap-2 px-2"
-            }
-          >
+          <View className="min-w-0 flex-1 flex-row items-center gap-2 px-4">
             {props.titleIcon}
             <Text textRole="footnote" className="shrink font-t3-medium text-foreground-muted">
               {props.title}

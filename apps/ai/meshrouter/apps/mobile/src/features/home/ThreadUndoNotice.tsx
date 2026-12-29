@@ -37,6 +37,8 @@ export function ThreadUndoNotice(props: {
   readonly onClearanceChange: (clearance: number) => void;
   /** Height of what the screen keeps fixed over its tab bar. */
   readonly minimumBottom?: number;
+  /** The list shows the load warning itself. */
+  readonly pressureInList?: boolean;
   /** Shown in place of the load pill and undo toast while selecting threads. */
   readonly selectionBar?: ReactNode;
 }) {
@@ -163,6 +165,8 @@ export function ThreadUndoNotice(props: {
     >
       {hasSelectionBar ? (
         props.selectionBar
+      ) : notice === null && props.pressureInList ? (
+        <StoreUpdateToast onCollapsedHeightChange={reportPillHeight} />
       ) : notice === null ? (
         <HostPressurePill
           onOpenThread={props.onOpenThread}

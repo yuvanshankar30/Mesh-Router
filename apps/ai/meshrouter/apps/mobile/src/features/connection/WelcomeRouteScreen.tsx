@@ -60,6 +60,8 @@ function WelcomeButton(props: {
   readonly icon?: AppSymbolViewProps["name"];
   readonly colors: Palette;
   readonly primary?: boolean;
+  /** Only text, for a lesser choice under another button. */
+  readonly plain?: boolean;
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }) {
@@ -75,7 +77,7 @@ function WelcomeButton(props: {
       style={{
         backgroundColor: props.primary ? props.colors.foreground : props.colors.background,
         borderColor: props.primary ? props.colors.foreground : props.colors.underline,
-        borderWidth: 1,
+        borderWidth: props.plain ? 0 : 1,
       }}
     >
       <Text className="shrink text-center font-t3-bold" style={{ fontSize: 17, color }}>
@@ -265,41 +267,45 @@ export function WelcomeRouteScreen() {
                   colors={colors}
                   onPress={() => navigation.navigate("ConnectionsNew")}
                 />
-                <Text className="mt-4 text-center" style={{ fontSize: 15, color: colors.muted }}>
+                <Text
+                  className="mt-3 px-3 text-center"
+                  style={{ fontSize: 15, lineHeight: 20, color: colors.muted }}
+                >
                   {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
                 </Text>
                 {HAS_GATE_ADDRESS ? (
-                  <>
+                  <View className="mt-6 w-full items-center">
                     <WelcomeButton
                       label={gt`Scan website code`}
                       icon="qrcode.viewfinder"
                       colors={colors}
                       onPress={scanCode}
                     />
-                    <WelcomeButton
-                      label={gt`Paste website code`}
-                      icon="doc.on.doc"
-                      colors={colors}
-                      onPress={pasteCode}
-                    />
+                    <Text
+                      className="mt-3 px-3 text-center"
+                      style={{ fontSize: 15, lineHeight: 20, color: colors.muted }}
+                    >
+                      {gt`On your website, open Devices and choose Connect a device.`}
+                    </Text>
                     {progress.step === "start" && progress.problem ? (
                       <Text
-                        className="mt-4 text-center"
-                        style={{ fontSize: 15, color: colors.foreground }}
+                        className="mt-3 text-center font-t3-medium"
+                        style={{ fontSize: 15, lineHeight: 20, color: colors.foreground }}
                       >
                         {m(CONNECT_PROBLEMS[progress.problem])}
                       </Text>
                     ) : null}
-                    <Text
-                      className="mt-4 text-center"
-                      style={{ fontSize: 15, color: colors.muted }}
-                    >
-                      {gt`On your website, open Devices and choose Connect a device.`}
-                    </Text>
-                  </>
+                    <WelcomeButton
+                      plain
+                      label={gt`Paste website code`}
+                      colors={colors}
+                      onPress={pasteCode}
+                    />
+                  </View>
                 ) : null}
                 {isSignedOut && hasWebsiteComputers() ? (
                   <WelcomeButton
+                    plain
                     label={gt`Use only my own computers`}
                     colors={colors}
                     onPress={confirmOwnComputersOnly}
@@ -307,6 +313,7 @@ export function WelcomeRouteScreen() {
                 ) : null}
                 {openedWithDirect && !hasWebsiteComputers() ? (
                   <WelcomeButton
+                    plain
                     label={gt`Close`}
                     colors={colors}
                     onPress={() => navigation.goBack()}
@@ -363,7 +370,7 @@ export function WelcomeRouteScreen() {
               colors={colors}
               onPress={pasteCode}
             />
-            <WelcomeButton label={gt`Cancel`} colors={colors} onPress={cancel} />
+            <WelcomeButton plain label={gt`Cancel`} colors={colors} onPress={cancel} />
           </View>
         </View>
       ) : null}

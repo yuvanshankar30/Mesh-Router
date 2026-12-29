@@ -395,7 +395,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
             gap: Platform.OS === "android" ? 8 : 12,
             paddingBottom: Math.max(insets.bottom, 18) + 18,
             paddingHorizontal: Platform.OS === "android" ? 16 : 20,
-            paddingTop: Platform.OS === "android" ? 16 : 8,
+            paddingTop: 16,
             ...(Platform.OS === "android" && visibleScopes.length === 0
               ? { flexGrow: 1, justifyContent: "center" as const }
               : {}),
@@ -627,7 +627,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                         <Text
                           className="text-xs leading-snug text-foreground-muted"
                           ellipsizeMode="middle"
-                          numberOfLines={lineLimit(1, fontScale)}
+                          numberOfLines={lineLimit(1, fontScale) ?? 2}
                         >
                           {hasMultipleProjects
                             ? gt`${plural(

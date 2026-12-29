@@ -39,37 +39,39 @@ export function ThreadListFilters(props: {
   const stacked = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   const filters = (
     <>
-      <ListFilterMenu
-        label={selectedEnvironment?.label ?? gt`All environments`}
-        selectionIcon={selectedEnvironment?.icon}
-        accessibilityLabel={gt`Filter threads by environment`}
-        active={selectedEnvironment !== undefined}
-        actions={[
-          {
-            id: "all",
-            title: gt`All environments`,
-            state: props.selectedEnvironmentId === null ? "on" : "off",
-          },
-          ...props.environments.map((environment) => ({
-            id: JSON.stringify(environment.environmentId),
-            title: environment.label,
-            image: environment.icon,
-            state:
-              environment.environmentId === props.selectedEnvironmentId
-                ? ("on" as const)
-                : ("off" as const),
-          })),
-        ]}
-        onSelect={(id) => {
-          if (id === "all") props.onEnvironmentChange(null);
-          else {
-            const environment = props.environments.find(
-              (candidate) => JSON.stringify(candidate.environmentId) === id,
-            );
-            if (environment) props.onEnvironmentChange(environment.environmentId);
-          }
-        }}
-      />
+      {props.environments.length > 1 || selectedEnvironment !== undefined ? (
+        <ListFilterMenu
+          label={selectedEnvironment?.label ?? gt`All environments`}
+          selectionIcon={selectedEnvironment?.icon}
+          accessibilityLabel={gt`Filter threads by environment`}
+          active={selectedEnvironment !== undefined}
+          actions={[
+            {
+              id: "all",
+              title: gt`All environments`,
+              state: props.selectedEnvironmentId === null ? "on" : "off",
+            },
+            ...props.environments.map((environment) => ({
+              id: JSON.stringify(environment.environmentId),
+              title: environment.label,
+              image: environment.icon,
+              state:
+                environment.environmentId === props.selectedEnvironmentId
+                  ? ("on" as const)
+                  : ("off" as const),
+            })),
+          ]}
+          onSelect={(id) => {
+            if (id === "all") props.onEnvironmentChange(null);
+            else {
+              const environment = props.environments.find(
+                (candidate) => JSON.stringify(candidate.environmentId) === id,
+              );
+              if (environment) props.onEnvironmentChange(environment.environmentId);
+            }
+          }}
+        />
+      ) : null}
       {props.projectFolders && selectedProject === undefined ? null : (
         <ListFilterMenu
           label={selectedProject?.label ?? gt`All projects`}
@@ -142,7 +144,7 @@ export function ThreadListFilters(props: {
   if (stacked) {
     return (
       <View
-        className="flex-row flex-wrap items-center gap-2 px-5 pt-0.5 pb-2.5"
+        className="flex-row flex-wrap items-center gap-2 px-5 py-2.5"
         style={{ marginHorizontal: -props.gutter }}
       >
         {filters}
@@ -154,7 +156,7 @@ export function ThreadListFilters(props: {
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ marginHorizontal: -props.gutter, overflow: "visible" }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10, gap: 8 }}
     >
       {filters}
     </ScrollView>

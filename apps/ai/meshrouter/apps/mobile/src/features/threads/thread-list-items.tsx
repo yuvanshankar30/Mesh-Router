@@ -2918,12 +2918,16 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             "flex-row items-center gap-2",
             inFolder
               ? cn(
-                  "min-h-10 py-1.5",
+                  sidebarPane ? "min-h-10 py-1.5" : "min-h-12 py-2.5",
                   sidebarPane
                     ? THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
                     : THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME,
                 )
-              : cn("min-h-[44px] py-2", THREAD_LIST_ROW_CONTENT_CLASS_NAME, sidebarPane && "px-3"),
+              : cn(
+                  sidebarPane ? "min-h-[44px] py-2" : "min-h-[52px] py-2.5",
+                  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+                  sidebarPane && "px-3",
+                ),
           )}
         >
           {selectionMode && !inFolder && props.project ? (
