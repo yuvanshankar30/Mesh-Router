@@ -181,7 +181,7 @@ async function enterDevice(user: User) {
   drawCode(deviceCode);
   if (copy) copy.textContent = "Copy code";
   step(
-    "On your iPhone, open MeshRouter and tap Scan code. For a Mac, copy the code and paste it in the app.",
+    "On your iPhone, open MeshRouter and tap Scan website code. For a Mac, copy the code and paste it in the app.",
     "It works once, for 5 minutes. Don't share it.",
     "qr",
     "copy",

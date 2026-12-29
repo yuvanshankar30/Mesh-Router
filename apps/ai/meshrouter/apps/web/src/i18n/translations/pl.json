@@ -11379,5 +11379,9 @@
   "12aa76f8ad2792bf": "Połącz komputer, aby zobaczyć użycie.",
   "f049089589bc0b55": "Wybierz komputer, aby zobaczyć limity.",
   "d3a3afdcbffaae69": "Wybierz komputer, aby zobaczyć użycie.",
-  "d90f7321ee3d5756": "Połącz komputer"
+  "d90f7321ee3d5756": "Połącz komputer",
+  "7f826a9688b89c3a": "Twoja strona nie połączy się z tym komputerem, dopóki nie uruchomisz na nim renew.",
+  "6c0eb1a84f3c2790": "Twoja strona",
+  "00432b11ecb6a541": "Gdy MeshRouter działa w tle na Macu:",
+  "1b72b510a57d75cc": "Gdy samodzielnie uruchamiasz MeshRouter:"
 }

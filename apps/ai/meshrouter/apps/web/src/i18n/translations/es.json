@@ -10623,5 +10623,9 @@
   "12aa76f8ad2792bf": "Conecta un ordenador para ver el uso.",
   "f049089589bc0b55": "Selecciona un ordenador para ver los límites.",
   "d3a3afdcbffaae69": "Selecciona un ordenador para ver el uso.",
-  "d90f7321ee3d5756": "Conectar un ordenador"
+  "d90f7321ee3d5756": "Conectar un ordenador",
+  "7f826a9688b89c3a": "Tu sitio web no podrá acceder a este ordenador hasta que ejecutes renew en él.",
+  "6c0eb1a84f3c2790": "Tu sitio web",
+  "00432b11ecb6a541": "Con MeshRouter en segundo plano en un Mac:",
+  "1b72b510a57d75cc": "Si inicias MeshRouter tú mismo:"
 }

@@ -10282,5 +10282,9 @@
   "12aa76f8ad2792bf": "Anslut en dator för att se användningen.",
   "f049089589bc0b55": "Välj en dator för att se gränserna.",
   "d3a3afdcbffaae69": "Välj en dator för att se användningen.",
-  "d90f7321ee3d5756": "Anslut en dator"
+  "d90f7321ee3d5756": "Anslut en dator",
+  "7f826a9688b89c3a": "Din webbplats når inte den här datorn förrän du kör renew på den.",
+  "6c0eb1a84f3c2790": "Din webbplats",
+  "00432b11ecb6a541": "När MeshRouter körs i bakgrunden på en Mac:",
+  "1b72b510a57d75cc": "När du startar MeshRouter själv:"
 }
