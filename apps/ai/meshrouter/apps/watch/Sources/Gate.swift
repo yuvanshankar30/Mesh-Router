@@ -264,7 +264,15 @@ private struct Message: Encodable {
 final class Gate {
     static let shared = Gate()
 
-    let origin: URL = {
+    let origin: URL
+
+    /// False in a build nobody gave a website, which only has the example address.
+    var hasWebsite: Bool {
+        let host = origin.host() ?? ""
+        return host != "example.com" && !host.hasSuffix(".example.com")
+    }
+
+    private static let built: URL = {
         #if DEBUG
         if let test = ProcessInfo.processInfo.environment["MESHROUTER_GATE_URL"], let url = URL(string: test) {
             return url
@@ -278,7 +286,8 @@ final class Gate {
     private let session: URLSession
 
     /// Tests pass `settings` that answer in place of the gate.
-    init(settings: URLSessionConfiguration = .default) {
+    init(settings: URLSessionConfiguration = .default, origin: URL? = nil) {
+        self.origin = origin ?? Gate.built
         settings.httpCookieStorage = .shared
         settings.requestCachePolicy = .reloadIgnoringLocalCacheData
         settings.urlCache = nil

@@ -27,7 +27,8 @@ dictation engine when it has the person's Groq key.
 - The iPhone build includes this app (`apps/mobile/plugins/withWatchApp.cjs`), so installing the
   iPhone app installs it too. `MeshRouterWatch.xcodeproj` builds it alone, for the simulator.
 - The site address is set at build time: the iPhone build passes `MESHROUTER_GATE_URL` to the watch
-  app. Built alone, it uses the `MESHROUTER_GATE_URL` build setting of the Xcode project.
+  app. Built alone, it uses the `MESHROUTER_GATE_URL` build setting of the Xcode project. The Watch
+  app needs a website: with the example address it says so and sends nothing.
 - Debug builds only: `MESHROUTER_GATE_URL` points it at a test gate, `MR_TEST_CODE` with
   `MR_TEST_VERIFIER` signs in without an iPhone, `MR_TEST_RECORDING` replaces the microphone.
 - A question or approval from an agent has to be answered on the iPhone or a computer.

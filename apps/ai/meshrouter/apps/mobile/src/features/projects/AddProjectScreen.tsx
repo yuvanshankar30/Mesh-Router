@@ -119,7 +119,6 @@ import {
   setComposerDraftText,
   waitForComposerDraftsLoaded,
 } from "../../state/use-composer-drafts";
-import { isGateApp } from "../../gate/isGateApp";
 
 interface EnvironmentOption {
   readonly environmentId: EnvironmentId;
@@ -565,15 +564,13 @@ function EmptyEnvironmentState() {
       <Text className="text-center text-sm leading-normal text-foreground-muted">
         {gt`Start or reconnect an environment before adding a project.`}
       </Text>
-      {isGateApp ? null : (
-        <View className="mt-1">
-          <Button
-            label={gt`Add environment`}
-            tone="primary"
-            onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
-          />
-        </View>
-      )}
+      <View className="mt-1">
+        <Button
+          label={gt`Add environment`}
+          tone="primary"
+          onPress={() => navigation.dispatch(StackActions.replace("ConnectionsNew"))}
+        />
+      </View>
     </View>
   );
 }

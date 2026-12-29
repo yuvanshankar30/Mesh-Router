@@ -478,7 +478,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               <Text className="text-center text-sm leading-normal text-foreground-muted">
                 {projectEmptyState.detail}
               </Text>
-              {isGateApp && !catalogState.hasReadyEnvironment ? null : Platform.OS === "android" ? (
+              {Platform.OS === "android" ? (
                 <>
                   <View>
                     <Button

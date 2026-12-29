@@ -33,6 +33,8 @@ public final class WatchLinkSubscriber: ExpoAppDelegateSubscriber, WCSessionDele
       let challenge = message["challenge"] as? String,
       let origin = Bundle.main.object(forInfoDictionaryKey: "MeshRouterGateURL") as? String,
       let url = URL(string: origin + "/gate/app/watch"),
+      // A build nobody gave a website has the example address, which gets nothing.
+      let host = url.host, host != "example.com", !host.hasSuffix(".example.com"),
       let body = try? JSONEncoder().encode(["challenge": challenge])
     else { return replyHandler([:]) }
     // The session cookie is in the shared store, where the app's own requests keep it.

@@ -26,7 +26,7 @@ import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
 import { Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
-import { GATE_ORIGIN, gateFetch } from "../../gate/session";
+import { gateFetch } from "../../gate/session";
 import * as Clipboard from "expo-clipboard";
 
 import { AppText } from "../../components/ui/AppText";
@@ -219,6 +219,7 @@ function AuthorizedPreviewStream({
       {...props}
       ref={ref}
       configuration={configuration}
+      pageUrl={`${new URL(props.access.httpBase).origin}/`}
       onUnauthorized={() => {
         const refusals = ++unauthorized.current;
         if (refusals >= MAX_REFUSALS) return false;
@@ -247,6 +248,7 @@ function AuthorizedPreviewStream({
 function PreviewStreamDocumentView({
   ref,
   configuration,
+  pageUrl,
   interactive,
   background,
   compact,
@@ -264,6 +266,7 @@ function PreviewStreamDocumentView({
   onRecoverProcess,
 }: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
+  readonly pageUrl: string;
   readonly interactive: boolean;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
@@ -371,8 +374,8 @@ function PreviewStreamDocumentView({
       previewStreamScript,
       gt`Browser viewer stopped unexpectedly.`,
     ),
-    // The viewer's socket goes through the gate, which only answers its own origin.
-    baseUrl: `${GATE_ORIGIN}/`,
+    // The viewer's socket only answers its own origin: the computer's, or its website's.
+    baseUrl: pageUrl,
   };
   useImperativeHandle(ref, () => ({
     command,

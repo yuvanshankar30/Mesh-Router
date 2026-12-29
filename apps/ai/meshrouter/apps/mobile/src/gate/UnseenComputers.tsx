@@ -6,11 +6,14 @@ import { AppText as Text } from "../components/ui/AppText";
 import { runtimeConnectionErrorText } from "../features/connection/environmentStatusText";
 import { useWorkspaceEnvironments } from "../state/workspace";
 import { unseenComputersAtom } from "./computers";
+import { gateSessionAtom } from "./session";
 
 /** What to say where the app has no computer to show: they are off, or not read yet. */
 export function useNoComputersText(): string {
   const gt = useGT();
   const computers = useAtomValue(unseenComputersAtom)?.split("\n").filter(Boolean).join(", ");
+  const signedIn = useAtomValue(gateSessionAtom, (session) => session.state === "signed-in");
+  if (!signedIn) return gt`Add a computer to begin.`;
   return computers
     ? gt`Your computers are off: ${{ computers }}. Turn one on; it appears here by itself.`
     : gt`Looking for your computers. If none appear, check your internet connection.`;

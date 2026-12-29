@@ -346,13 +346,11 @@ function ThreadUnavailableScreen(props: {
             : gt`Add it to open this thread.`
         }
       >
-        {isGateApp ? null : (
-          <ThreadRouteButton
-            tone="primary"
-            label={gt`Add environment`}
-            onPress={props.onAddEnvironment}
-          />
-        )}
+        <ThreadRouteButton
+          tone="primary"
+          label={gt`Add environment`}
+          onPress={props.onAddEnvironment}
+        />
       </ThreadRouteMessage>
     );
   }

@@ -7,7 +7,8 @@
 #   install-iphone.sh rehearse   build and check the app without a phone, Apple ID or signing
 #
 # Set these the first time. After an install they are remembered on this Mac, outside this repo.
-#   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com
+#   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com. Leave it out if you have
+#                        none: the app then connects straight to your computers, without the Watch app
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter. Keep the same one for good:
 #                        another id is another app, without your chats and sign-in.
 #   MESHROUTER_TEAM      only if Xcode has several teams
@@ -61,6 +62,11 @@ if [ "$command" = rehearse ]; then
   gate=${gate:-https://meshrouter.example.com}
   app_id=${app_id:-com.example.meshrouter}
 fi
+# Without a website the Watch app has nothing to talk to.
+if [ -z "$gate" ]; then
+  unset MESHROUTER_GATE_URL
+  export MESHROUTER_NO_WATCH=1
+fi
 team='' phone='' watch=''
 
 check_settings() {
@@ -76,7 +82,9 @@ check_settings() {
     no "This Mac installed $before before. $app_id would be a second, empty app. Use $before."
     echo "           If you do want a second app, delete $saved first."
   fi
-  if [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+  if [ -z "$gate" ]; then
+    ok "No website: the app connects straight to your computers, and the Watch app is left out"
+  elif [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
     no "MESHROUTER_GATE_URL: set it to your site, https://host with nothing after it"
   elif [[ $gate =~ (^https://|\.)example\.(com|org|net)(:|$) ]] && [ "$command" != rehearse ]; then
     no "MESHROUTER_GATE_URL: that is the placeholder address; use your own site"
@@ -183,6 +191,7 @@ check_account() {
 }
 
 check_site() {
+  [ -n "$gate" ] || return 0
   echo "Your site"
   local said
   if [[ ! $gate =~ ^https:// ]]; then note "Not checked: no address"; return; fi
@@ -365,7 +374,8 @@ build_failed() { explain "$1" >&2; stop "The build failed, so nothing was instal
 
 prepare() {
   echo "Preparing the project..."
-  export MESHROUTER_GATE_URL=$gate T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=$app_id
+  export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=$app_id
+  [ -z "$gate" ] || export MESHROUTER_GATE_URL=$gate
   # This leaves out what a free Apple ID can't sign: push, Sign in with Apple, and with them the
   # widgets and the share sheet. The normal build keeps them.
   export APP_VARIANT=production T3CODE_IOS_PERSONAL_TEAM=1 CI=1
@@ -390,7 +400,8 @@ prepare() {
 
 # What a free Apple ID can sign, and that every part belongs to this app and site.
 check_product() {
-  python3 -I - "$1" "$app_id" "$gate" "$mobile" "$2" <<'PY' || stop "The app is not right, so it was not installed. Everything is in $log"
+  # A build with no website carries the example address.
+  python3 -I - "$1" "$app_id" "${gate:-https://meshrouter.example.com}" "$mobile" "$2" <<'PY' || stop "The app is not right, so it was not installed. Everything is in $log"
 import os, plistlib, re, subprocess, sys
 
 app, app_id, gate, mobile, signed = sys.argv[1:]
@@ -622,11 +633,19 @@ until xcrun devicectl device process launch --device "$phone" "$app_id" >"$work/
   again "It needs the internet for that. Keep the iPhone unlocked." || break
 done
 
+printf '\nNow on the iPhone:\n'
+if [ -z "$gate" ]; then
+  cat <<'TEXT'
+  1. Open MeshRouter and tap Add a computer. On the computer, open MeshRouter and choose
+     Connect a phone, and scan the code there.
+TEXT
+else
+  cat <<'TEXT'
+  1. Open MeshRouter and tap Scan website code. On your computer open your site, then the account
+     menu > Devices > Connect a device, and scan the code there.
+TEXT
+fi
 cat <<'TEXT'
-
-Now on the iPhone:
-  1. Open MeshRouter and tap Scan code. On your computer open your site, then the account menu >
-     Devices > Connect a device, and scan the code there.
   2. Open the Dictation tab. Paste your Groq key and allow the microphone.
   3. Turn on the keyboard: Settings > Apps > MeshRouter > Keyboards. Turn on MeshRouter, then
      Allow Full Access.

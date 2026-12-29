@@ -398,7 +398,7 @@ import {
 } from "../../state/entities";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { GATE_ORIGIN } from "../../gate/session";
+import { GATE_ORIGIN, HAS_GATE_ADDRESS } from "../../gate/session";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -4313,7 +4313,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             gt`Thread`,
           actions: [
             { id: "open-thread", title: gt`Open thread` },
-            { id: "copy-thread-link", title: gt`Copy link` },
+            // The link opens on the website, so a build without one has none to copy.
+            ...(HAS_GATE_ADDRESS ? [{ id: "copy-thread-link", title: gt`Copy link` }] : []),
           ],
         };
       }

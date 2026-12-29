@@ -47,19 +47,23 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 10) {
                 Text("MeshRouter").font(.headline)
-                Text("Open MeshRouter on your iPhone to sign in here.")
+                Text(model.hasWebsite
+                    ? "Open MeshRouter on your iPhone to sign in here."
+                    : "The Watch app needs your own website. Your iPhone works without one.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button {
-                    Task { await model.signIn(asked: true) }
-                } label: {
-                    if model.signingIn { ProgressView().accessibilityLabel("Signing in") } else { Text("Sign in with iPhone") }
+                if model.hasWebsite {
+                    Button {
+                        Task { await model.signIn(asked: true) }
+                    } label: {
+                        if model.signingIn { ProgressView().accessibilityLabel("Signing in") } else { Text("Sign in with iPhone") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.white)
+                    .foregroundStyle(.black)
+                    .disabled(model.signingIn)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
-                .disabled(model.signingIn)
                 if let problem = model.signInProblem {
                     Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }

@@ -1,6 +1,7 @@
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
+import { isGateTarget } from "@t3tools/client-runtime/connection";
 import { Discovery } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
@@ -69,6 +70,16 @@ export async function pairEnvironment(
     { reportFailure: false },
   );
   if (AsyncResult.isSuccess(result)) {
+    // The registry saves nothing over a computer the website lists, and still reports its id.
+    const saved = appAtomRegistry
+      .get(environmentCatalog.catalogValueAtom)
+      .entries.get(result.value);
+    if (saved !== undefined && isGateTarget(saved.target)) {
+      return {
+        ok: false,
+        error: m(msg("That computer is already connected through your website.")),
+      };
+    }
     appAtomRegistry.set(connectionPairingUrlAtom, "");
     return { ok: true, error: null };
   }
