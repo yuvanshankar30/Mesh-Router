@@ -181,6 +181,8 @@ import { editPendingThreadMessage } from "../../state/edit-pending-thread-messag
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
+import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
+import { useThreadLocalServers } from "../browser/useThreadLocalServers";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
@@ -636,6 +638,18 @@ function ThreadDetailBody(
       threadId: props.selectedThread.id,
       ...(tabId === undefined ? {} : { tabId }),
     });
+  };
+  const openLocalPreview = useOpenLocalPreview();
+  const localPorts = useThreadLocalServers(
+    props.environmentId,
+    props.selectedThread.id,
+  ).servers.map((server) => server.port);
+  const openLocalServers = () => {
+    Keyboard.dismiss();
+    const target = { environmentId: props.environmentId, threadId: props.selectedThread.id };
+    // Several open Details, which lists them.
+    if (localPorts.length > 1) return navigation.navigate("ThreadDetails", target);
+    openLocalPreview(target, `http://localhost:${localPorts[0]}`);
   };
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
   const liveKeyboardHeight = useKeyboardState((state) => state.height);
@@ -1143,7 +1157,8 @@ function ThreadDetailBody(
     queuedCount > 0 ||
     agentsSegment !== null ||
     devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    browserTabCount > 0 ||
+    localPorts.length > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null;
   // A palette message result opens the thread at that message: earlier
@@ -2079,6 +2094,11 @@ function ThreadDetailBody(
                     browserPreview={
                       browserTabCount > 0
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
+                        : null
+                    }
+                    localServers={
+                      localPorts.length > 0
+                        ? { ports: localPorts, onPress: openLocalServers }
                         : null
                     }
                     showScrollToEnd={showScrollToEndButton}
