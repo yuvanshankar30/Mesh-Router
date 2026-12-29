@@ -1,11 +1,11 @@
-# iPhone test (26 minutes)
+# iPhone test (35 minutes)
 
 Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
 
 Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
 ([gate](../../apps/ai/gate/src/core.ts)).
 
-## Before you start (not part of the 26 minutes)
+## Before you start (not part of the 35 minutes)
 
 - [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
       `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)
@@ -16,6 +16,7 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
       `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The
       install [stops opening after 7 days](https://developer.apple.com/support/compare-memberships/).
 - [ ] Both computers are on. Each has a project and a signed-in AI account.
+- [ ] One computer has two API accounts, for the account marks check.
 - [ ] One chat already exists with a long history (50 or more messages).
 - [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
 - [ ] You have your own Groq key from console.groq.com, not added to the app yet. The keyboard needs iOS 26.
@@ -72,6 +73,19 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 - [ ] Scroll up fast to the top. Tap **Load earlier activity** if it shows. **Expect:** older messages appear and your place does not jump.
 - [ ] Tap **Scroll to end**. **Expect:** back at the newest message.
 - [ ] Tap the message box and type three lines. **Expect:** the keyboard does not cover the text or the Send button.
+
+## Appearance, text size and VoiceOver (4 min)
+
+- [ ] Tap the gear tab, then **Appearance**. Under **Color scheme**, choose **Dark**. **Expect:** the app changes to dark colors. Choose **Light**. **Expect:** light colors.
+- [ ] Start a new thread on the computer with two API accounts and open the model picker. **Expect:** the two API accounts show different initials and colors. Switch between **Light** and **Dark** in **Appearance**. **Expect:** both marks stay readable and different from each other.
+- [ ] In iOS Settings > Accessibility > Display & Text Size > Larger Text, choose the largest size. Open the threads tab, a chat and **Appearance**. **Expect:** text grows, labels wrap or put their value under them instead of overlapping, and the controls still work.
+- [ ] Turn on VoiceOver in iOS Settings > Accessibility. On the threads tab and in a chat, swipe through the controls. **Expect:** each button has a name (for example **Start dictation**, **Stop agent**, **View browser**), and a background status line is read as one phrase with its task names. Turn VoiceOver off and put text size back.
+
+## Whole jobs, browser and background work (5 min)
+
+- [ ] From a computer, ask a chat to start two agents that each take a few minutes, then open that chat on the phone. Tap the agent count beside the duration to open **Agents**. **Expect:** **Stop whole job**. Tap it, then confirm **Stop the whole job?** with **Stop**. **Expect:** the lead and its helpers stop.
+- [ ] Start a chat that opens a browser page and keeps working. Tap the globe button above the message box. **Expect:** the browser preview opens.
+- [ ] Ask the agent to start a background task that takes about a minute and wait for it. **Expect:** the status line says **Waiting on a background task** while it waits. Tap it. **Expect:** **Background work** opens. When the task finishes, **Expect:** the line goes away.
 
 ## Switching computers (2 min)
 

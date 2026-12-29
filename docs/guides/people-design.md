@@ -1,10 +1,13 @@
 # Design: more than one person on a hosted copy
 
-**Status: approved with every recommended answer, for [issue #9](https://github.com/yuvanshankar30/Mesh-Router/issues/9).
-The gate's part is built**, with tests 1 to 8: people and owners, the checks below, and the saved chat list in the gate.
-**Left:** the apps' part (step 3 of the [order of work](#order-of-work-once-approved), with test 9), and test 10 by hand
-on the test copy. Until test 10 has passed, add nobody.
-[What each answer changes](#what-each-answer-to-36-changes) covers the answers that were not chosen.
+**Status: built for [issue #9](https://github.com/yuvanshankar30/Mesh-Router/issues/9), with every recommended answer.**
+The gate's part is built, with tests 1 to 8: people and owners, the checks below, and the saved chat list in the gate.
+The apps' part is built too, with test 9. **Left:** test 10 by hand on the test copy. Until test 10 has passed, add
+nobody. [What each answer changes](#what-each-answer-to-36-changes) covers the answers that were not chosen.
+
+This is not the owner's decision for their own site. The four questions in the
+[decision](../decisions/who-can-use-it.md) are still open there, and the recommendation is still one person per
+install. The code supports both that setup and the one described here.
 
 One thing differs from the first proposal: an older settings file with only `allowedEmails` stays valid.
 See [People and computers](#people-and-computers).
@@ -12,10 +15,20 @@ See [People and computers](#people-and-computers).
 Goal: each person has their own account, computers and chats, nobody can reach another person's, and removing
 someone ends their access. "The host" is whoever runs the copy and owns its Cloudflare account.
 
-## What was decided
+## Still open for the owner's own site
+
+The four questions are:
+
+1. Who may use it?
+2. Own or shared computers?
+3. Own or shared AI accounts?
+4. Who pays?
+
+## What this design is built for
 
 - The four answers in [#36](https://github.com/yuvanshankar30/Mesh-Router/issues/36): invited people, each with their own
-  computers and their own AI accounts, and the host pays for hosting and voice.
+  computers and their own AI accounts, and the host pays for hosting and voice. These are the answers this design
+  supports, not the owner's choice for their own site.
 - [No invite links](#people-and-computers): the host adds each person by hand.
 - [The saved chat list moves](#what-is-stored) from Firestore into the gate.
 - People are told before they join that the host could use their computer.
@@ -212,4 +225,4 @@ these ways in still work.
    person's. Test 9.
 4. **Built:** steps for [adding and removing someone](../../apps/ai/gate/README.md#people) in the gate's README. Left: test 10, by hand.
 
-Nobody new is added before the security review (#15) is done and test 10 has passed.
+Nobody new is added before test 10 has passed. The security review (#15) is [recorded](../security-review.md).
