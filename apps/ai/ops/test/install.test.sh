@@ -124,6 +124,15 @@ if (args[0] === "backup") {
   if (args[2] === "list") console.log(JSON.stringify(sessions));
   else if (args[2] === "revoke") save(sessions.filter((item) => item.sessionId !== args[3]));
   else {
+    if (existsSync(path.join(fake, "bad-reply"))) {
+      console.error("private server diagnostic");
+      console.log("private server reply");
+      process.exit(0);
+    }
+    if (existsSync(path.join(fake, "no-token"))) {
+      console.log("{}");
+      process.exit(0);
+    }
     const issued = {
       sessionId: `session-${sessions.length + 1}`,
       client: { label: option("--label") },
@@ -145,7 +154,10 @@ const { readFileSync, writeFileSync } = require("node:fs");
 const [, verb, name] = process.argv.slice(2);
 if (verb === "put") writeFileSync(`${process.env.FAKE_DIR}/secrets/${name}`, readFileSync(0));
 // The secret is saved, but the answer never arrives.
-if (verb === "put" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/answer-lost`)) process.exit(1);
+if (verb === "put" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/answer-lost`)) {
+  console.error("private upload diagnostic");
+  process.exit(1);
+}
 END
 example_gate='{ "routes": [{ "pattern": "meshrouter.example.com" }], "vars": { "K": "YOUR_KEY" } }'
 own_gate='// Comments may name example.com.
@@ -183,6 +195,9 @@ v1="v1 (2026-01-01)" v2="v2 (2026-01-02)" v3="v3 (2026-01-03)" v4="v4 (2026-01-0
 run install
 check "install works" ok
 check "install runs the server" loaded $server
+check "the server's pairing output is discarded" grep -qx /dev/null \
+  <(plutil -extract StandardOutPath raw -o - "$agents/$server.plist")
+check "the reminder folder is private without a tunnel" test "$(stat -f %Lp "$app")" = 700
 check "install has nothing to back up" backups 0
 mkdir -p "$runner/t3/userdata"
 echo "my chat" >"$runner/t3/userdata/chat"
@@ -259,6 +274,16 @@ check "and issues nothing" absent "$runner/t3/sessions.json"
 echo "$own_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
 run renew 'mac; rm -rf /'
 check "renew refuses an unsafe name" failed
+touch "$fake/bad-reply"
+run renew
+check "renew stops on a broken server reply" failed
+private_output_hidden() { ! says "private "; }
+check "renew keeps the server response private" private_output_hidden
+rm "$fake/bad-reply"
+touch "$fake/no-token"
+run renew
+check "an empty reply leaves the gate alone" absent "$fake/secrets/T3_TOKEN_MAC"
+rm "$fake/no-token"
 sessions() { [ "$(grep -o sessionId "$runner/t3/sessions.json" | wc -l | tr -d ' ')" = "$1" ]; }
 run renew
 check "renew works" ok
@@ -281,6 +306,7 @@ rm "$fake/gate-connects"
 touch "$fake/answer-lost"
 run renew
 check "renew fails when the answer is lost" failed
+check "renew keeps the upload response private" private_output_hidden
 check "and ends no token" sessions 3
 rm "$fake/answer-lost"
 

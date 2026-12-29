@@ -76,8 +76,6 @@ ask_tunnel_token() {
   [ -n "$text" ] || return 0
   text=$(grep -oE 'eyJ[A-Za-z0-9+/=_-]{20,}' <<<"$text" | tail -1) ||
     stop "That is not a tunnel token (they start with eyJ). Run install again to retry."
-  mkdir -p "$app"
-  chmod 700 "$app"
   (umask 077 && printf '%s\n' "$text" >"$app/tunnel-token")
 }
 
@@ -231,6 +229,9 @@ install() {
   # Before anything that can refuse to go on: the service may be down.
   finish_way_back all
   check_needs
+  # The daily reminder runs from here even when no tunnel is set up.
+  mkdir -p "$app"
+  chmod 700 "$app"
   ask_tunnel_token
   local new work had=
   # Only changes to the app itself make a new version.
