@@ -694,7 +694,18 @@ const launchesThread = McpToolAccess.startsThreads(
         }
       }
       const launchedFrom = McpInvocationContext.callerThread(scope);
-      const senderJob = scope.thread === undefined ? scope.client?.senderJob : undefined;
+      const claimedJob = scope.thread === undefined ? scope.client?.senderJob : undefined;
+      // Only the link says that this job began here. A fenced one is believed when the job did
+      // start work in a linked environment.
+      const senderJob =
+        claimedJob?.environmentId === scope.environmentId &&
+        linkOrigin !== undefined &&
+        linkOriginIsFenced(linkOrigin) &&
+        !(yield* context.threads.helperPlaces
+          .startedElsewhere(claimedJob.threadId)
+          .pipe(Effect.mapError(unavailable)))
+          ? undefined
+          : claimedJob;
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,

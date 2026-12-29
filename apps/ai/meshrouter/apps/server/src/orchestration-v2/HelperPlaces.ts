@@ -113,6 +113,8 @@ export interface HelperPlaces {
     id: string,
     threadId: ThreadId,
   ) => Effect.Effect<Effect.Effect<void>, OrchestratorHelperLimitError | ProjectionStoreV2Error>;
+  /** Whether the job this chat leads here started a helper in a linked environment. */
+  readonly startedElsewhere: (lead: ThreadId) => Effect.Effect<boolean, ProjectionStoreV2Error>;
   /** How many held places were given back unused. No event tells that a job has room again. */
   readonly freed: () => number;
   /**
@@ -166,6 +168,8 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   let freed = 0;
   // Helpers being started in a linked environment, whose tasks are recorded here only afterwards.
   const reserved = new Map<string, { readonly job: string; readonly calls: number }>();
+  // A thread launched in a linked environment leaves no record here, so its job is remembered.
+  const sentJobs = new Set<string>();
   const stoppingJobs = new Map<string, number>();
   const checkStopping = (key: string, count: number) =>
     stoppingJobs.has(key)
@@ -424,6 +428,15 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
       ),
     usage,
     assertRoom,
+    startedElsewhere: Effect.fn("HelperPlaces.startedElsewhere")(function* (lead) {
+      const key = jobKey({ threadId: lead, depth: 0 });
+      if (sentJobs.has(key)) return true;
+      const remote = (yield* projectionStore.listHelperHolders()).filter(
+        ({ remoteTaskId }) => remoteTaskId !== undefined,
+      );
+      const jobOfThread = yield* jobsOf(remote.map(({ threadId }) => threadId));
+      return remote.some(({ threadId }) => jobKey(jobOfThread(threadId)) === key);
+    }),
     freed: () => freed,
     hold: Effect.fn("HelperPlaces.hold")(function* (id, threadId) {
       yield* lock.withPermit(
@@ -433,6 +446,7 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
           if (held === undefined) yield* assertRoom(threadId, 1);
           const job = held?.job ?? jobKey(yield* jobOf(threadId));
           reserved.set(id, { job, calls: (held?.calls ?? 0) + 1 });
+          sentJobs.add(job);
         }),
       );
       return Effect.sync(() => {

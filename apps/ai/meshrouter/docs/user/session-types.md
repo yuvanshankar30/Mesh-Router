@@ -11,7 +11,7 @@ The choice belongs to the thread. You can change it at any time, and the next tu
 
 New threads and forks start as Normal. A subagent doesn't take over the type of its parent thread. The agent can give it one of its own when it [delegates a task](./subagents.md).
 
-**Plan** is the exception, because a subagent may never do more than its parent. While a thread is in Plan, the subagents it starts are in Plan too, and the picker shows that. If the agent gives such a subagent another type, it gets those instructions as well, but still only plans.
+**Plan** is the exception. While a thread is in Plan, the subagents it starts are in Plan too, and the picker shows that. If the agent gives such a subagent another type, it gets those instructions as well, but is still told only to plan. How firmly that holds depends on the subagent's provider: one without a plan mode of its own gets Plan as instructions only, even when its parent runs in a real plan mode ([see below](#what-each-one-does)).
 
 You don't see **Works as** when the thread's server is older than this feature.
 
