@@ -709,6 +709,9 @@ export function restartContinuationBlockReason(
       OrchestrationV2AppThread,
       "archivedAt" | "deletedAt" | "settledOverride" | "snoozedUntil" | "delegatedFrom"
     >;
+    readonly messages: ReadonlyArray<
+      Pick<OrchestrationV2ConversationMessage, "id" | "linkedSender">
+    >;
     readonly runtimeRequests: ReadonlyArray<
       Pick<
         OrchestrationV2RuntimeRequest,
@@ -723,15 +726,26 @@ export function restartContinuationBlockReason(
     >;
     readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
   },
-  source: Pick<OrchestrationV2Run, "id" | "activeAttemptId" | "startedAt" | "completedAt">,
+  source: Pick<
+    OrchestrationV2Run,
+    "id" | "userMessageId" | "activeAttemptId" | "startedAt" | "completedAt"
+  >,
   now: DateTime.Utc,
   settled: boolean,
 ) {
   const { thread } = projection;
-  // A linked lead owns the retry of a turn cut short: a new prompt here could repeat an edit it
-  // already made. A turn that never started, or that ended and only lost background work, cannot.
-  if (thread.delegatedFrom != null && !settled && source.startedAt !== null)
-    return "linked-delegation";
+  // A linked lead owns the retry of a turn it sent and a restart cut short: a new prompt here
+  // could repeat an edit it already made. A turn a person started later has no lead to retry it,
+  // and a turn that never started or only lost background work cannot repeat an edit.
+  if (thread.delegatedFrom != null && !settled && source.startedAt !== null) {
+    const sourceMessage = projection.messages.find((message) => message.id === source.userMessageId);
+    if (
+      sourceMessage === undefined ||
+      (sourceMessage.linkedSender?.environmentId === thread.delegatedFrom.environmentId &&
+        sourceMessage.linkedSender.threadId === thread.delegatedFrom.threadId)
+    )
+      return "linked-delegation";
+  }
   if (thread.archivedAt !== null) return "archived";
   if (thread.deletedAt !== null) return "deleted";
   if (thread.settledOverride === "settled") return "settled";

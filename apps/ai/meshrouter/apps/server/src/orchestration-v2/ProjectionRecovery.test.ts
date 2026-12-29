@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   ContextTransferId,
+  EnvironmentId,
   EventId,
   MessageId,
   NodeId,
@@ -2296,3 +2297,246 @@ it.effect("a parent resumes its cut turn before it gets a delegated result after
     ),
   );
 });
+
+it.effect(
+  "a delegated thread keeps the lead's cut turn blocked but continues a person's later turn",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
+        const sink = yield* EventSink.EventSinkV2;
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const threadId = ThreadId.make("linked-helper");
+        const delegatedFrom = {
+          environmentId: EnvironmentId.make("lead"),
+          threadId: ThreadId.make("parent"),
+          title: "Lead",
+        };
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create:linked-helper"),
+          threadId,
+          projectId: ProjectId.make("project"),
+          title: "Linked helper",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "agent",
+          creationSource: "mcp",
+          linkOrigin: { sessionId: "link", label: "Lead" },
+          delegatedFrom,
+        });
+
+        const makeRunning = Effect.fnUntraced(function* (run: OrchestrationV2Run, tag: string) {
+          const now = yield* DateTime.now;
+          const providerSessionId = ProviderSessionId.make(`session:${tag}`);
+          const projection = yield* orchestrator.getThreadProjection(threadId);
+          yield* sink.write({
+            events: [
+              {
+                id: EventId.make(`${tag}:session`),
+                type: "provider-session.attached",
+                threadId,
+                occurredAt: now,
+                payload: {
+                  id: providerSessionId,
+                  driver,
+                  providerInstanceId,
+                  status: "ready",
+                  cwd: "/repo",
+                  model: modelSelection.model,
+                  capabilities: CodexProviderCapabilities,
+                  createdAt: now,
+                  updatedAt: now,
+                  lastError: null,
+                },
+              },
+              {
+                id: EventId.make(`${tag}:provider-thread`),
+                type: "provider-thread.updated",
+                threadId,
+                occurredAt: now,
+                payload: {
+                  ...projection.providerThreads.find(
+                    (thread) => thread.id === run.providerThreadId,
+                  )!,
+                  providerSessionId,
+                  status: "active",
+                  nativeThreadRef: { driver, nativeId: "native", strength: "strong" },
+                },
+              },
+              {
+                id: EventId.make(`${tag}:run`),
+                type: "run.updated",
+                threadId,
+                runId: run.id,
+                occurredAt: now,
+                payload: { ...run, status: "running", startedAt: now, completedAt: null },
+              },
+              {
+                id: EventId.make(`${tag}:turn`),
+                type: "provider-turn.updated",
+                threadId,
+                runId: run.id,
+                occurredAt: now,
+                payload: {
+                  id: ProviderTurnId.make(`${tag}:turn`),
+                  providerThreadId: run.providerThreadId!,
+                  nodeId: run.rootNodeId!,
+                  runAttemptId: run.activeAttemptId,
+                  nativeTurnRef: null,
+                  ordinal: run.ordinal,
+                  status: "running",
+                  startedAt: now,
+                  completedAt: null,
+                },
+              },
+            ],
+          });
+        });
+
+        // Turn 1: sent by the delegated lead.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("send:lead"),
+          threadId,
+          messageId: MessageId.make("message:lead"),
+          text: "implement the feature",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "mcp",
+          linkedSender: delegatedFrom,
+        });
+        const leadRun = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+        yield* makeRunning(leadRun, "lead");
+
+        // Shutdown preparation and startup recovery both keep the lead's cut turn blocked.
+        yield* recovery.prepareForShutdown;
+        assert.isTrue(Option.isNone(yield* outbox.get(`effect:restart-continuation:${leadRun.id}`)));
+        yield* recovery.recover;
+        assert.isTrue(Option.isNone(yield* outbox.get(`effect:restart-continuation:${leadRun.id}`)));
+
+        // Direct RestartContinuation (via EffectWorker) and Orchestrator checks also stay blocked.
+        yield* outbox.enqueue([
+          {
+            id: `effect:restart-continuation:manual:${leadRun.id}`,
+            commandId: CommandId.make("continue:lead:effect"),
+            threadId,
+            request: { type: "provider-runtime.continue", sourceRunId: leadRun.id },
+          },
+        ]);
+        yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).runOnce();
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("continue:lead:direct"),
+          threadId,
+          messageId: MessageId.make("message:continue:lead:direct"),
+          text: "Continue where you left off.",
+          attachments: [],
+          modelSelection,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "server",
+          restartContinuationOfRunId: leadRun.id,
+        });
+        assert.deepEqual(
+          (yield* orchestrator.getThreadProjection(threadId)).runs.map((run) => [
+            run.id,
+            run.status,
+            run.restartContinuationOfRunId,
+          ]),
+          [[leadRun.id, "cancelled", undefined]],
+        );
+
+        // Turn 2: a person starts a later turn on the same delegated thread.
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("send:person"),
+          threadId,
+          messageId: MessageId.make("message:person"),
+          text: "fix the remaining test",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const personRun = (yield* orchestrator.getThreadProjection(threadId)).runs.at(-1)!;
+        yield* makeRunning(personRun, "person");
+
+        // Both shutdown preparation and startup crash recovery queue the person's continuation.
+        yield* recovery.prepareForShutdown;
+        const personEffectId = `effect:restart-continuation:${personRun.id}`;
+        assert.isTrue(Option.isSome(yield* outbox.get(personEffectId)));
+        yield* sql`DELETE FROM orchestration_v2_effect_outbox WHERE effect_id = ${personEffectId}`;
+        yield* TestClock.adjust("1 second");
+        yield* recovery.recover;
+        assert.isTrue(Option.isSome(yield* outbox.get(personEffectId)));
+        yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).runOnce();
+
+        assert.deepEqual(
+          (yield* orchestrator.getThreadProjection(threadId)).runs.map((run) => [
+            run.status,
+            run.restartContinuationOfRunId,
+          ]),
+          [
+            ["cancelled", undefined],
+            ["cancelled", undefined],
+            ["starting", personRun.id],
+          ],
+        );
+
+        // If the source message is missing, continuation stays blocked on the safe side.
+        const continuedRun = (yield* orchestrator.getThreadProjection(threadId)).runs.at(-1)!;
+        yield* makeRunning(continuedRun, "continued");
+        yield* sql`
+          DELETE FROM orchestration_v2_projection_messages
+          WHERE thread_id = ${threadId} AND message_id = ${continuedRun.userMessageId}
+        `;
+        yield* TestClock.adjust("1 second");
+        yield* recovery.recover;
+        assert.isTrue(
+          Option.isNone(yield* outbox.get(`effect:restart-continuation:${continuedRun.id}`)),
+        );
+        yield* outbox.enqueue([
+          {
+            id: `effect:restart-continuation:manual:${continuedRun.id}`,
+            commandId: CommandId.make("continue:missing:effect"),
+            threadId,
+            request: { type: "provider-runtime.continue", sourceRunId: continuedRun.id },
+          },
+        ]);
+        yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).runOnce();
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("continue:missing:direct"),
+          threadId,
+          messageId: MessageId.make("message:continue:missing:direct"),
+          text: "Continue where you left off.",
+          attachments: [],
+          modelSelection,
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "agent",
+          creationSource: "server",
+          restartContinuationOfRunId: continuedRun.id,
+        });
+        assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 3);
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            { name: "restart-linked-delegation-owner" },
+            ProviderAdapterRegistry.layerFromAdapters([adapter]),
+            {
+              runEffectWorker: false,
+              continueThreadsAfterServerUpdate: true,
+              databaseLayer: Layer.succeed(SqlClient.SqlClient, sql),
+            },
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
