@@ -61,5 +61,5 @@ Keep `apps/server/` tests grouped by kind and named in `PascalCase` so duplicate
 Run `./checks.sh scripts` from the repository root. It checks types, runs lint and runs the
 tests under `apps/ai/meshrouter/scripts`. GitHub requires this check when shared files change.
 
-This fork leaves out T3 Code’s end-to-end scenarios. For a real-app regression, record the
+This repo has no end-to-end scenarios. For a real-app regression, record the
 steps and the before and after results in the pull request.

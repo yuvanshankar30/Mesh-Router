@@ -23,7 +23,7 @@ Nothing. You pay your own model/agent providers. If you set up [your own website
 
 ## Can I fork or redistribute MeshRouter?
 
-Yes, for the source code. The [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/TRADEMARK.md).
+Yes. The code has the [MIT License](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/meshrouter/LICENSE): keep its copyright lines in every copy.
 
 ## Why is my Claude 5-hour limit draining so fast?
 

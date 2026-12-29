@@ -42,7 +42,7 @@ const explicitHost = runnerHost && inheritedHost !== runnerHost ? undefined : in
 const host = runnerHost || explicitHost || "127.0.0.1";
 const configuredWsUrl = isSingleOriginDev ? undefined : process.env.VITE_WS_URL?.trim();
 const configuredHttpUrl = isSingleOriginDev ? undefined : process.env.VITE_HTTP_URL?.trim();
-// The gate serves this client: Clerk, the T3 relay and its tracing stay off whatever .env says.
+// The gate serves this client: Clerk, the MeshRouter relay and its tracing stay off whatever .env says.
 const configuredRelayUrl = "";
 const configuredClerkPublishableKey = "";
 const configuredClerkJwtTemplate = "";

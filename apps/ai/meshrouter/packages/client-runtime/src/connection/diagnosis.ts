@@ -31,7 +31,7 @@ export interface ConnectionDiagnosis {
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
-  /** The troubleshooting guide section for this failure. Null for direct routes, except a missing T3 Connect sign-in. */
+  /** The troubleshooting guide section for this failure. Null for direct routes, except a missing MeshRouter Connect sign-in. */
   readonly moreInfoUrl: string | null;
 }
 

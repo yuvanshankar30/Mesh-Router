@@ -11,7 +11,7 @@ MeshRouter is an unofficial fork of T3 Code. It is not affiliated with or endors
 ## Licence and credit
 
 Built on T3 Code by T3 Tools, Inc. The source is under the [MIT License](./LICENSE).
-The licence covers code only, not T3 Code's name or logos: see [TRADEMARK.md](./TRADEMARK.md).
+The licence covers code only, not T3 Code's name or logos, so MeshRouter does not use them.
 
 T3 names that stay in the code on purpose:
 

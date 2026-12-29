@@ -2,7 +2,7 @@ import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy"
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
 
-// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
+// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle the app, so
 // only Codex carries this line.
 const THEME_ROUTING = `- A user who asks by name to restyle MeshRouter itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on MeshRouter's source, or on a project's own styles, wants a file edit.
 `;

@@ -1079,7 +1079,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
             },
           )
         : undefined;
-    // Its own entry, so the folder list reaches the model without T3 Code's MCP tools too.
+    // Its own entry, so the folder list reaches the model without MeshRouter's MCP tools too.
     const workspaceInstructions = buildWorkspaceInstructions(input.runtimePolicy);
     const workspaceContext =
       workspaceInstructions === ""
@@ -1901,7 +1901,7 @@ const BROWSER_MCP_START =
 /**
  * Codex saves a server's tool list under its env and then starts it only when an agent calls it,
  * but a thread's id in the env hides that list from every other thread. These two never read the
- * id. All others keep it: servers made for T3 Code read it, and it ties a dev server that one of
+ * id. All others keep it: servers made for MeshRouter read it, and it ties a dev server that one of
  * them starts to its thread.
  */
 const isBrowserMcpServer = (server: { readonly command?: unknown; readonly args?: unknown }) =>
@@ -2649,7 +2649,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
 ) {
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
-  // The elicitation handler shows T3 Code's own requests and passes on the person's answer to each.
+  // The elicitation handler shows MeshRouter's own requests and passes on the person's answer to each.
   yield* mcpSessions.showsApprovalRequests(adapterOptions.instanceId);
   const gatewaySignInRequired = (threadId: ThreadId, server: string) =>
     mcpSessions
@@ -7752,7 +7752,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const ownRequest = CODEX_T3_MCP_SERVERS.has(payload.serverName)
               ? yield* mcpSessions.findApprovalRequest(context.input.threadId, payload.message)
               : undefined;
-            // T3 Code asks only when a person has to answer, so its own request is never
+            // MeshRouter asks only when a person has to answer, so its own request is never
             // answered here: a turn's runtime mode alone does not say the thread is in Full access.
             if (
               ownRequest === undefined &&
@@ -7799,7 +7799,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               nativeRequestId,
               requestKind: "mcp-elicitation",
               prompt: payload.message,
-              // T3 Code asking is the app itself, so there is no other app to name.
+              // MeshRouter asking is the app itself, so there is no other app to name.
               ...(ownRequest === undefined
                 ? { appName: described.appName }
                 : { pushHooks: ownRequest.pushHooks }),
@@ -7869,7 +7869,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               resolved === "acceptAlways" && CODEX_T3_MCP_SERVERS.has(server)
                 ? acceptance
                 : toMcpElicitationResponse(payload, resolved);
-            // The person's answer in the app is what T3 Code's own request goes by, so it is
+            // The person's answer in the app is what MeshRouter's own request goes by, so it is
             // left with the request before Codex carries a reply back.
             if (ownRequest !== undefined) {
               yield* mcpSessions.answerApprovalRequests(

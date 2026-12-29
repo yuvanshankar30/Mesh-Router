@@ -44,7 +44,7 @@ const mocks = vi.hoisted(() => ({
     cancel: vi.fn(),
   },
 }));
-// Off for T3 Code's own destinations; MeshRouter's default turns it on.
+// Off for the original destinations; MeshRouter's default turns it on.
 vi.mock("../../gate/isGateApp", () => ({
   get isGateApp() {
     return mocks.gate;
@@ -456,7 +456,7 @@ it("uses the gate with no grant or computer, and sends the M4A untouched", async
     const route = appAtomRegistry.get(voiceRouteAtom);
     expect(route?.transcriber).toBeTruthy();
 
-    // A grant left over from T3 Code, or a computer that is offline, changes nothing.
+    // A grant left over from MeshRouter, or a computer that is offline, changes nothing.
     chooseVoiceDestination(EnvironmentId.make("offline"), "openai");
     expect(appAtomRegistry.get(voiceRouteAtom)).toBe(route);
     expect(appAtomRegistry.get(voicePrewarmConnectionAtom)).toBeNull();

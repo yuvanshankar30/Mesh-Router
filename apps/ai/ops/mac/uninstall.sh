@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stops and removes the LaunchAgents. The token file is kept unless --remove-token is given, and
 # the runner's threads and projects (runner/t3, runner/projects) are always kept.
-# T3 Code is not touched.
+# MeshRouter is not touched.
 set -eu
 
 label=com.example.meshrouter.tunnel

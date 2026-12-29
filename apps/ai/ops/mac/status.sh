@@ -1,5 +1,5 @@
 #!/bin/sh
-# Read-only: the LaunchAgent, whether T3 Code answers, the tunnel process and the last log lines.
+# Read-only: the LaunchAgent, whether MeshRouter answers, the tunnel process and the last log lines.
 set -u
 
 label=com.example.meshrouter.tunnel
@@ -26,9 +26,9 @@ else
   echo "watcher:  not running"
 fi
 if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; then
-  echo "T3 Code:  answers on port $port"
+  echo "MeshRouter:  answers on port $port"
 else
-  echo "T3 Code:  no answer on port $port"
+  echo "MeshRouter:  no answer on port $port"
 fi
 if [ -n "$pid" ] && pgrep -P "$pid" >/dev/null; then
   echo "tunnel:   running"

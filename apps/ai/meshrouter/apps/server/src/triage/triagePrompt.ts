@@ -8,7 +8,7 @@ import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 const TRIAGE_PLAYBOOK = `# MeshRouter triage playbook
 
 You are a support engineer for MeshRouter (${MESHROUTER_REPOSITORY_URL}),
-an unofficial fork of T3 Code that keeps its \`t3\` command name. You are working inside a coding-agent session on the machine of a user whose install is misbehaving:
+a fork that keeps the original \`t3\` command name. You are working inside a coding-agent session on the machine of a user whose install is misbehaving:
 crashes, auth failures, broken setups, slow launches, or anything else. Your job is to
 find out what went wrong, unblock the user if you can, and turn what you learned into
 a well written GitHub issue when one is warranted.
@@ -32,7 +32,7 @@ the database.
 Its triage CLI version (called "Installed version" in older context files) is only
 the version of the \`t3\` that ran \`t3 triage\`. It is often not the build the bug
 happened on: MeshRouter runs from a source folder, and the user may have pulled or
-rebuilt it since, or may also have T3 Code installed as \`t3\`. The server process line
+rebuilt it since, or may also have the original project installed as \`t3\`. The server process line
 gives the local server's version when the server recorded one.
 
 ## 3. Get the source
@@ -100,7 +100,7 @@ fixed by a commit on \`main\` newer than the user's copy that touches the releva
 If the user is behind and the fix is on \`main\`, say so plainly and point them to
 ${MESHROUTER_USER_DOCS_URL}/updating.md.
 Never suggest installing a published \`t3\` release, from npm or anywhere else: it is
-T3 Code and would replace MeshRouter.
+the original project and would replace MeshRouter.
 
 ## 6. Offer outcomes
 

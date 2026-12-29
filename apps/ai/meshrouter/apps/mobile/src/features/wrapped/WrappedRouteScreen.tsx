@@ -198,7 +198,7 @@ function WrappedWebViewStage({
   );
 }
 
-/** The account's other T3 Connect machines, and adding them without leaving Wrapped. */
+/** The account's other MeshRouter Connect machines, and adding them without leaving Wrapped. */
 function useConnectableMachines(live: ReturnType<typeof useWrapped>) {
   const { relayEnvironments, relayDiscovery, connectRelayEnvironment, refreshRelayEnvironments } =
     useConnectionController();

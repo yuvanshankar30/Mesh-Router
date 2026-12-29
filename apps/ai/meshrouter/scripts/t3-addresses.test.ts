@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import -- reads the shipped sources to look for T3 Code addresses
+// oxlint-disable effecttsgo/node-builtin-import -- reads the shipped sources to look for the original addresses
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { assert, it } from "@effect/vitest";
@@ -53,7 +53,7 @@ const shippedSources = (directory: string): ReadonlyArray<string> =>
     },
   );
 
-it("no shipped source names a T3 Code service, repository, package or store page", () => {
+it("no shipped source names an original service, repository, package or store page", () => {
   const files = [
     "apps/server",
     "apps/web",

@@ -1,7 +1,7 @@
 # MeshRouter: rules for agents and people
 
-Public repo: yuvanshankar30/Mesh-Router. MeshRouter is an unofficial fork based on the T3 Code
-source (MIT, apps/ai/meshrouter/LICENSE). It is not made, endorsed or supported by the T3 Code
+Public repo: yuvanshankar30/Mesh-Router. MeshRouter is an unofficial fork of an MIT project
+(apps/ai/meshrouter/LICENSE, credit in README.md). It is not made, endorsed or supported by that
 team. Keep the credit and the MIT licence.
 
 MeshRouter prompts coding agents from a browser, Mac, iPhone or Apple Watch. The agents run on
@@ -71,5 +71,5 @@ In the pull request, name the parts of `./checks.sh` you ran and their result. F
 - docs/guides/meshrouter-setup.md: run it on your own computer.
 - docs/guides/install-iphone.md: put it on your own iPhone and Watch with a free Apple ID.
 - apps/ai/gate/README.md and apps/ai/ops/README.md: hosting and services.
-- apps/ai/meshrouter/TRADEMARK.md and LICENSE: T3 Code names, logos and licence.
+- apps/ai/meshrouter/LICENSE: the licence. Its copyright lines must stay.
 - apps/ai/meshrouter/SNAPSHOT.md: what this fork left out.

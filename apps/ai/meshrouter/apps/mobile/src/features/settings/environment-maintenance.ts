@@ -67,7 +67,7 @@ async function fetchReleases(url: string, accept: string, signal: AbortSignal) {
   return response;
 }
 
-/** With no releases of our own, nothing is newer: the public ones are upstream T3 Code's. */
+/** With no releases of our own, nothing is newer: the public ones are the original project's. */
 export async function findEnvironmentUpdate(currentVersion: string, signal: AbortSignal) {
   return CLI_RELEASES_PUBLISHED ? findPublishedUpdate(currentVersion, signal) : null;
 }

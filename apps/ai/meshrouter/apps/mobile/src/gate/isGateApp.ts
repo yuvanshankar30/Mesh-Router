@@ -1,2 +1,2 @@
-// MeshRouter reaches computers through the gate; T3 Connect, pairing and T3 services are off.
+// MeshRouter reaches computers through the gate; MeshRouter Connect, pairing and MeshRouter services are off.
 export const isGateApp = true;

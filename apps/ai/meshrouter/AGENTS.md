@@ -1,7 +1,7 @@
 # MeshRouter app rules
 
-MeshRouter is an unofficial fork based on the T3 Code source (MIT; see `LICENSE`). It is not made,
-endorsed or supported by the T3 Code team. Keep the credit, the licence and `TRADEMARK.md`.
+MeshRouter is an unofficial fork of an MIT project (see `LICENSE`). It is not made, endorsed or
+supported by that team. Keep the credit in the README and the copyright lines in `LICENSE`.
 
 It prompts coding agents from a browser, Mac, iPhone or Apple Watch. `apps/server` is a Node
 WebSocket server that wraps the provider CLIs. The hosted copy puts a Cloudflare Worker
@@ -23,7 +23,7 @@ MeshRouter is for Apple devices and the browser. There is no Android app and no 
   `packages/client-runtime`: connection and domain state shared by web and mobile.
 
 Desktop, `apps/mobile-nitro`, `apps/marketing`, `evals` and `.repos` are not in this repo (see
-`SNAPSHOT.md`). The hosted site is served by our own gate, not T3 Code's. The gate blocks T3
+`SNAPSHOT.md`). The hosted site is served by our own gate, not the original project's. The gate blocks T3
 Connect routes and the apps turn T3 Connect off.
 
 ## Hit every surface

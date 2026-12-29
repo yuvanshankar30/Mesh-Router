@@ -968,7 +968,7 @@ export function CodexManagedRuntimeFields({
   );
 }
 
-/** A path T3 Code picks, shown to be read and copied, not edited. */
+/** A path MeshRouter picks, shown to be read and copied, not edited. */
 function ManagedPathRow({
   title,
   description,

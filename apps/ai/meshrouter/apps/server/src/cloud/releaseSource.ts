@@ -14,7 +14,7 @@ export class NoReleaseSourceError extends Schema.TaggedError<NoReleaseSourceErro
 
 /**
  * Whether a t3 release may be downloaded or reused at all. A mirror only changes where from:
- * it can hold T3 Code's releases, which would replace MeshRouter. Only tests override this.
+ * it can hold the original project's releases, which would replace MeshRouter. Only tests override this.
  */
 export const ReleasesPublished = Context.Reference<boolean>(
   "t3/cloud/releaseSource/ReleasesPublished",

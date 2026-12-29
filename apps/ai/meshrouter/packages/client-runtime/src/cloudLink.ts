@@ -224,7 +224,7 @@ const preparedEndpoint = (target: CloudLinkTarget, m: M) =>
     ),
   );
 
-/** Runs the environment's T3 Connect reachability check now; the link state then reports it. */
+/** Runs the environment's MeshRouter Connect reachability check now; the link state then reports it. */
 const checkCloudReachability = Effect.fn("linkEnvironment.checkCloudReachability")(
   function* (input: { readonly target: CloudLinkTarget }) {
     return yield* connectRequest(
@@ -292,7 +292,7 @@ export const unlinkEnvironmentFromCloud = Effect.fn("linkEnvironment.unlinkEnvir
       input.throughTunnel === true ? TUNNEL_UNLINK_TIMEOUT_MS : CLOUD_LINK_REQUEST_TIMEOUT_MS,
     );
     // The tunnel closes before the environment can answer through it. Removing the link from
-    // T3 Connect below ends the tunnel either way, so only an answer counts as a refusal here.
+    // MeshRouter Connect below ends the tunnel either way, so only an answer counts as a refusal here.
     yield* input.throughTunnel === true && relayUrl && input.clerkToken
       ? local.pipe(
           Effect.catchIf(
@@ -454,7 +454,7 @@ type CloudLinkRuntime<R, E> = Atom.AtomRuntime<
   E
 >;
 
-/** An environment's T3 Connect link, which only a session that may read the relay gets. */
+/** An environment's MeshRouter Connect link, which only a session that may read the relay gets. */
 export const createCloudLinkStateAtom = <R, E>(runtime: CloudLinkRuntime<R, E>) =>
   Atom.family((environmentId: EnvironmentId) =>
     runtime
@@ -466,7 +466,7 @@ export const createCloudLinkStateAtom = <R, E>(runtime: CloudLinkRuntime<R, E>) 
       ),
   );
 
-/** The writes behind the T3 Connect settings, one at a time per environment. */
+/** The writes behind the MeshRouter Connect settings, one at a time per environment. */
 export function createCloudLinkCommands<R, E>(
   runtime: CloudLinkRuntime<R, E>,
   client: string,

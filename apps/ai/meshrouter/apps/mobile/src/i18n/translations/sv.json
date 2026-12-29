@@ -25073,7 +25073,7 @@
   "ef47854ab3206640": "Parkopplar…",
   "38d7dab5d4d934bd": "Parkoppla direkt",
   "e5b172ccc7d67441": "Parkopplad direkt",
-  "58e50732a57c3e94": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
+  "58e50732a57c3e94": "Tas bort när du loggar ut från MeshRouter Connect eller byter konto.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -26906,7 +26906,7 @@
   "a8e582922e9a7ff3": "Tillåtet",
   "874596678e6f3e2c": "Inte beviljat",
   "0a570a74e01a6da5": "Tunneln fungerar inte",
-  "19bceaa4b0a695ee": "Kunde inte kontrollera T3 Connect",
+  "19bceaa4b0a695ee": "Kunde inte kontrollera MeshRouter Connect",
   "6c350cb3d31f0b1f": "Kunde inte läsa miljöns molnlänkstatus.",
   "e7ed649228ac3e85": [
     "Kunde inte läsa miljöns molnlänkstatus: ",

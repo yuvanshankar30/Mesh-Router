@@ -504,7 +504,7 @@ const config: ExpoConfig = {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
-    // T3 Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
+    // MeshRouter Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
     relay: {
       url: null,
     },

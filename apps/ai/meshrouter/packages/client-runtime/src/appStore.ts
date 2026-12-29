@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 
 export type StorePlatform = "ios" | "android";
 
-// MeshRouter has no store listing, and the listings under T3 Code's ids are T3 Code's apps.
+// MeshRouter has no store listing, and the listings under the original ids are another project's apps.
 export const storePageUrl = (_platform: StorePlatform): string => MESHROUTER_SETUP_GUIDE_URL;
 
 export const storeReviewUrl = (_platform: StorePlatform): string => MESHROUTER_SETUP_GUIDE_URL;

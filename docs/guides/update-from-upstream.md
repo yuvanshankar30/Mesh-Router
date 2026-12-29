@@ -1,21 +1,21 @@
-# Bring in T3 Code updates
+# Bring in updates from the original project
 
-MeshRouter is a copy of [T3 Code](https://github.com/pingdotgg/t3code) with our changes on top. The copy has
-no shared Git history with T3 Code, so a normal `git merge` or GitHub's "Sync fork" can't work. These steps
-do the same three-way merge by hand: the T3 Code version we copied, the newer one, and ours.
+MeshRouter is a copy of [another project](https://github.com/pingdotgg/t3code) with our changes on top. The copy has
+no shared Git history with the original project, so a normal `git merge` or GitHub's "Sync fork" can't work. These steps
+do the same three-way merge by hand: the original version we copied, the newer one, and ours.
 
 ## Which version we have
 
-The closest T3 Code commit is
+The closest original commit is
 [`cc5d6e613c2d91f64993571bc1a32c112c942278`](https://github.com/pingdotgg/t3code/commit/cc5d6e613c2d91f64993571bc1a32c112c942278)
 (2026-12-25 19:05 PST). That is after release v0.1.18, which is 87 commits older.
 
-How we know: we compared the hash of all 8,867 files in our copy with each of the 3,960 commits on T3 Code's
+How we know: we compared the hash of all 8,867 files in our copy with each of the 3,960 commits on the original project's
 `main` from 2026-12-15 to 2026-12-26. This commit has the most identical files (8,126), and no other commit ties
 with it. In the files we didn't change, our copy has the 14 commits before it and none of the 15 after it.
 
 What can't be proven: the copy was made from a local fork (commit `06b604ad…` in
-[`SNAPSHOT.md`](../../apps/ai/meshrouter/SNAPSHOT.md)). T3 Code's GitHub repo doesn't have that commit, and its uncommitted
+[`SNAPSHOT.md`](../../apps/ai/meshrouter/SNAPSHOT.md)). The original project's GitHub repo doesn't have that commit, and its uncommitted
 edits were never published. So we can't say who made each difference, or repeat the copy. The file count in
 `SNAPSHOT.md` doesn't match this repo either (6,962 files there; 8,867 when measured on 2026-12-26, and 8,990
 now after later additions), so its hash can't be checked.
@@ -29,14 +29,14 @@ now after later additions), so its hash can't be checked.
 | Only ours | 74 |
 | Left out or removed | 32,750 |
 
-- Of the changed files, 184 only swap the name "T3 Code" for "MeshRouter", and 50 are images or other binary files.
+- Of the changed files, 184 only swap the original name for "MeshRouter", and 50 are images or other binary files.
 - Most changed files are in `apps/web/src` (202), `apps/mobile/src` (114), `apps/server/src` (114),
   `packages/client-runtime/src` (73) and `packages/shared/src` (39).
 - Only ours: `apps/mac`, `apps/watch`, the `gate` folders in web and mobile, and a few helpers.
 - Left out: mostly vendored code in `.repos`, `apps/mobile-nitro`, `apps/desktop`, `infra` and most of the web
   Settings pages.
 
-These will clash most often. The number is how many T3 Code commits touched the file from 15 to 26 December 2026:
+These will clash most often. The number is how many original commits touched the file from 15 to 26 December 2026:
 
 | Our changed file | Commits |
 |---|---|
@@ -51,7 +51,7 @@ These will clash most often. The number is how many T3 Code commits touched the 
 | `apps/web/src/components/ChatView.tsx` | 47 |
 | `apps/server/src/mcp/OrchestratorMcpService.ts` | 46 |
 
-T3 Code changes fast, so small, frequent updates are easier than one big one.
+The original project changes fast, so small, frequent updates are easier than one big one.
 
 ## Steps
 
@@ -59,7 +59,7 @@ You need Git 2.45 or newer, and Node. Use Bash or zsh, and run every block in th
 
 ### 1. Choose the version
 
-Take the newest stable [T3 Code release](https://github.com/pingdotgg/t3code/releases) that is newer than our base.
+Take the newest stable [release](https://github.com/pingdotgg/t3code/releases) that is newer than our base.
 Read its notes for security fixes and database changes. Check that it is really newer: open
 `https://github.com/pingdotgg/t3code/compare/<base>...<new>`. It must not say that the new version is behind.
 
@@ -68,7 +68,7 @@ because our base doesn't change.
 
 ### 2. Start a branch and get the two versions
 
-Start in a clean copy of this repo. `BASE` is the "Closest T3 Code commit" in `SNAPSHOT.md`. For a release,
+Start in a clean copy of this repo. `BASE` is the "Closest original commit" in `SNAPSHOT.md`. For a release,
 `NEW` is its tag, such as `v0.1.19`.
 
 ```bash
@@ -88,11 +88,11 @@ git fetch -q --depth=1 --no-tags --filter=blob:none origin "$BASE"
 git fetch -q --no-tags "$REPO" HEAD && OURS=$(git rev-parse FETCH_HEAD:apps/ai/meshrouter)
 ```
 
-This downloads file lists first and only the file contents it needs later. T3 Code's code is not run.
+This downloads file lists first and only the file contents it needs later. The original project's code is not run.
 
 ### 3. Merge
 
-Files that we left out are removed from both T3 Code versions first. Otherwise each one would be a clash.
+Files that we left out are removed from both original versions first. Otherwise each one would be a clash.
 
 ```bash
 git diff --no-renames --name-only --diff-filter=D "$BASE" "$OURS" > "$WORK/left-out.txt"
@@ -124,11 +124,11 @@ git apply --index --whitespace=nowarn --directory=apps/ai/meshrouter "$WORK/upda
 
 ### 4. Solve the clashes
 
-Text clashes contain `<<<<<<<` marks (first half is ours, second is T3 Code's). Binary clashes and
+Text clashes contain `<<<<<<<` marks (first half is ours, second is the original project's). Binary clashes and
 "changed here, deleted there" (or "deleted here, changed there") clashes have no marks in the file.
 Resolve **every** clash that `grep '^CONFLICT' "$WORK/merge.txt"` listed, not only files with marks.
 
-**Translations.** Don't edit these 22 files by hand. This starts from our version and adds what T3 Code added or
+**Translations.** Don't edit these 22 files by hand. This starts from our version and adds what the original project added or
 changed:
 
 ```bash
@@ -152,13 +152,13 @@ After the code clashes are solved and the packages are installed, run `pnpm i18n
 **`pnpm-lock.yaml`.** Go back to ours with `git checkout HEAD -- pnpm-lock.yaml`. Solve `package.json` and
 `pnpm-workspace.yaml` files first, then run `pnpm install --no-frozen-lockfile` and look at what changed.
 
-**Code.** Keep T3 Code's fix and put our change back on top of it. Never pick a whole side without reading both.
+**Code.** Keep the original project's fix and put our change back on top of it. Never pick a whole side without reading both.
 Keep our gate code: `import "./gate/installGuards"` stays first in `apps/web/src/main.tsx`.
 
 A merge without a clash can still be wrong. Look for these too:
 
 - Every clash listed by `grep '^CONFLICT' "$WORK/merge.txt"` is resolved, and no marks are left: `git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .` must print nothing.
-- New "T3 Code" names or T3 addresses: `git diff HEAD -- . | grep -E '^\+.*(T3 Code|t3\.codes)'`.
+- New original names or T3 addresses: `git diff HEAD -- . | grep -E '^\+.*(T3 C[o]de|t3\.codes)'`.
 - New files that belong to something we left out, mostly in `apps/web/src/components/settings`. Remove them.
 - Files that we left out but now need. The type check finds the missing imports.
 - New server addresses (HTTP routes). Compare them with "Blocked computer routes" in the
@@ -166,7 +166,7 @@ A merge without a clash can still be wrong. Look for these too:
 
 ### 5. Write down the new base
 
-Put the full commit that `echo "$NEW"` prints in `SNAPSHOT.md` as the closest T3 Code commit, and add the date.
+Put the full commit that `echo "$NEW"` prints in `SNAPSHOT.md` as the closest original commit, and add the date.
 The next update starts from it. Keep `LICENSE`.
 
 ### 6. Run the checks
@@ -196,17 +196,17 @@ not open it afterwards. Back it up before you start the new version for real.
 
 ### 7. Open a pull request
 
-Commit, push the branch and open a pull request. List the T3 Code version, the clashes and how you solved them, the
+Commit, push the branch and open a pull request. List the original version, the clashes and how you solved them, the
 checks you ran and the ones you didn't. Someone else reviews it before it is merged. Then delete the temporary
 folder: `rm -rf "$WORK"`.
 
 ## Trial on 2026-12-26
 
-We ran steps 2 and 3 from our base to T3 Code's newest commit then,
+We ran steps 2 and 3 from our base to the original project's newest commit then,
 [`5c83aab974c15be95b2d3b5c0464128c733f4010`](https://github.com/pingdotgg/t3code/commit/5c83aab974c15be95b2d3b5c0464128c733f4010):
-175 commits, less than a day of T3 Code work. The result was thrown away, not merged.
+175 commits, less than a day of the original project work. The result was thrown away, not merged.
 
-In the parts we use, T3 Code changed 537 files. We had changed 100 of those too: 67 merged by themselves and
+In the parts we use, the original project changed 537 files. We had changed 100 of those too: 67 merged by themselves and
 33 clashed.
 
 | Clash | Why |
@@ -228,6 +228,6 @@ In the parts we use, T3 Code changed 537 files. We had changed 100 of those too:
 Also found, without a clash:
 
 - `AboutSettingsPanel.browser.test.tsx` is new and tests a Settings page that we left out. Remove it.
-- 7 new lines say "T3 Code".
+- 7 new lines say the original name.
 - Two database changes were added (migrations 187 and 188).
 - 13 Settings files that we left out were changed. We skip those changes.

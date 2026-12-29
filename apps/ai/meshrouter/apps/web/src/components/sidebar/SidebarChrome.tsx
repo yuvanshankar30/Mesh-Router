@@ -369,7 +369,7 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
             className="text-xs text-muted-foreground"
             render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}
           >
-            <T>Unofficial fork based on T3 Code source</T>
+            <T>Open source licenses</T>
           </MenuItem>
         </MenuPopup>
       </Menu>

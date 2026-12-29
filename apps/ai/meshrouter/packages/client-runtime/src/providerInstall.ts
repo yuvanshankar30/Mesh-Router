@@ -46,7 +46,7 @@ const downloadPercent = ({
     ? Math.min(100, Math.round((downloadedBytes / totalBytes) * 100))
     : null;
 
-/** Whether signing in waits for the provider's program, which T3 Code can install there. */
+/** Whether signing in waits for the provider's program, which MeshRouter can install there. */
 export const providerNeedsInstall = (
   provider: Pick<ServerProvider, "enabled" | "installed" | "setup">,
 ): boolean => provider.enabled && !provider.installed && provider.setup?.canInstall === true;
@@ -58,8 +58,8 @@ const VENDORS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Said before an install that runs the vendor's own script, which works outside T3 Code's folder.
- * Null where T3 Code downloads a copy of its own: Codex for a ChatGPT account, and an Antigravity
+ * Said before an install that runs the vendor's own script, which works outside MeshRouter's folder.
+ * Null where MeshRouter downloads a copy of its own: Codex for a ChatGPT account, and an Antigravity
  * runtime that is already there or goes next to an installed CLI.
  */
 export function vendorInstallerNote(
@@ -69,7 +69,7 @@ export function vendorInstallerNote(
   const vendor = VENDORS[provider.driver];
   return vendor === undefined ||
     provider.installed ||
-    // Only a Codex that T3 Code manages names its folders.
+    // Only a Codex that MeshRouter manages names its folders.
     provider.runtimePaths !== undefined ||
     installation?.canRemove === true
     ? null
@@ -148,12 +148,12 @@ export interface ProviderRuntimeState {
   /** What the environment says about the last attempt. */
   readonly message: string | null;
   readonly failed: boolean;
-  /** Null when T3 Code can't install or replace it. `isUpdate` moves it to a newer version. */
+  /** Null when MeshRouter can't install or replace it. `isUpdate` moves it to a newer version. */
   readonly install: { readonly label: string; readonly isUpdate: boolean } | null;
   readonly canRemove: boolean;
 }
 
-/** Where a provider runs a program T3 Code can install, such as Antigravity's own runtime. */
+/** Where a provider runs a program MeshRouter can install, such as Antigravity's own runtime. */
 export function providerRuntimeState(
   provider: ServerProvider,
   installation: ProviderInstallState | null,
@@ -165,9 +165,9 @@ export function providerRuntimeState(
   }: {
     readonly name: string;
     readonly enabled: boolean;
-    /** The instance names its own program, which T3 Code leaves alone. */
+    /** The instance names its own program, which MeshRouter leaves alone. */
     readonly customBinary: boolean;
-    /** T3 Code can download a runtime of its own, next to a CLI on PATH. */
+    /** MeshRouter can download a runtime of its own, next to a CLI on PATH. */
     readonly managedRuntime: boolean;
   },
   format: Intl.NumberFormat,
@@ -238,7 +238,7 @@ export function providerRuntimeState(
   };
 }
 
-/** Whether the Codex that T3 Code downloaded for ChatGPT accounts is behind the one it offers. */
+/** Whether the Codex that MeshRouter downloaded for ChatGPT accounts is behind the one it offers. */
 export const managedCodexUpdateAvailable = (installation: ProviderInstallState | null): boolean =>
   installation?.installedVersion != null &&
   installation.source !== "local" &&
@@ -276,7 +276,7 @@ export function managedCodexStatus(
   );
 }
 
-/** Whether a provider's page has anything to say about a program T3 Code downloads for it. */
+/** Whether a provider's page has anything to say about a program MeshRouter downloads for it. */
 export const hasManagedProgram = (
   provider: Pick<ServerProvider, "driver" | "setup"> | undefined,
   config: unknown,
