@@ -11,9 +11,22 @@ import {
   readCodexSetupMode,
   withProviderEnabled,
 } from "@t3tools/client-runtime/provider-instance-settings";
+import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
 import { isBrokenVersion, welcomeAgentState } from "./welcomePage.logic";
 
 type ComputerSettings = Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">;
+
+/**
+ * What the Welcome page can do for a provider the server can set up: install a CLI that was never
+ * installed, or sign in a signed-out one. Null for every other state, which keeps its usual banner.
+ */
+export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | null {
+  if (isProviderCheckPending(status)) return null;
+  if (!status.installed) return status.setup?.canInstall === true ? "install" : null;
+  return status.auth.status === "unauthenticated" && status.setup?.canAuthenticate === true
+    ? "signIn"
+    : null;
+}
 
 const INSTALL_RUNNING = new Set<ProviderInstallState["phase"]>([
   "downloading",

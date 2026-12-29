@@ -13,10 +13,12 @@ import { useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
+import { environmentCatalog } from "../../connection/catalog";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
@@ -35,8 +37,13 @@ export function SettingsPage() {
   const gt = useGT();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, { reportFailure: false });
   const [chosenId, setChosenId] = useState<EnvironmentId | null>(null);
-  const { online, environment } = settingsEnvironment(environments, chosenId, primaryEnvironmentId);
+  const { online, offline, environment } = settingsEnvironment(
+    environments,
+    chosenId,
+    primaryEnvironmentId,
+  );
   // Stays on the first one shown: another coming online must not close an account being edited.
   // So must the first one coming back, once this page has moved on from it.
   if (environment && chosenId !== environment.environmentId) setChosenId(environment.environmentId);
@@ -79,11 +86,27 @@ export function SettingsPage() {
                 environmentId={environment.environmentId}
                 environmentLabel={environment.label}
               />
-            ) : (
+            ) : offline.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {gt`Connect a computer to see its providers.`}
               </p>
-            )}
+            ) : null}
+            {offline.map((computer) => (
+              <div key={computer.environmentId} className="flex items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+                  {gt`${{ environment: computer.label }} is offline`}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void retryEnvironment(computer.environmentId);
+                  }}
+                >
+                  {gt`Retry now`}
+                </Button>
+              </div>
+            ))}
           </WorkspacePageContainer>
         </ScrollArea>
       </div>

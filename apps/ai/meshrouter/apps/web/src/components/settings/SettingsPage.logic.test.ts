@@ -35,6 +35,31 @@ describe("settingsEnvironment", () => {
 
   it("shows no computer before one has sent its settings", () => {
     const environments = [computer(primary, "connected", null)];
-    expect(settingsEnvironment(environments, null, primary).environment).toBeUndefined();
+    const result = settingsEnvironment(environments, null, primary);
+    expect(result.environment).toBeUndefined();
+    expect(result.offline).toEqual([]);
+  });
+
+  it("lists saved computers that are off, but not the one still shown", () => {
+    const withOffline = [computer(primary, "connected"), computer(remote, "offline")];
+    const result = settingsEnvironment(withOffline, null, primary);
+    expect(result.environment?.environmentId).toBe(primary);
+    expect(result.offline.map((entry) => entry.environmentId)).toEqual([remote]);
+
+    const reconnecting = settingsEnvironment(
+      [computer(primary, "connected"), computer(remote, "reconnecting")],
+      null,
+      primary,
+    );
+    expect(reconnecting.offline.map((entry) => entry.environmentId)).toEqual([remote]);
+
+    const allOffline = settingsEnvironment(
+      [computer(primary, "offline"), computer(remote, "error")],
+      null,
+      primary,
+    );
+    expect(allOffline.environment).toBeUndefined();
+    expect(allOffline.online).toEqual([]);
+    expect(allOffline.offline.map((entry) => entry.environmentId)).toEqual([primary, remote]);
   });
 });

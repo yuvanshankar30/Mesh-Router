@@ -3,6 +3,7 @@ import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { Link } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -552,15 +553,25 @@ export function UsagePage() {
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {environments.length === 0
-                  ? showingLimits
-                    ? gt`Connect an environment to see limits.`
-                    : gt`Connect an environment to see usage.`
-                  : showingLimits
-                    ? gt`Select an environment to see limits.`
-                    : gt`Select an environment to see usage.`}
-              </p>
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {environments.length === 0
+                    ? showingLimits
+                      ? gt`Connect a computer to see limits.`
+                      : gt`Connect a computer to see usage.`
+                    : showingLimits
+                      ? gt`Select a computer to see limits.`
+                      : gt`Select a computer to see usage.`}
+                </p>
+                {environments.length === 0 ? (
+                  <Button
+                    size="sm"
+                    render={<Link to="/settings/$" params={{ _splat: "" }} />}
+                  >
+                    {gt`Connect a computer`}
+                  </Button>
+                ) : null}
+              </div>
             ) : showingLimits ? (
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}

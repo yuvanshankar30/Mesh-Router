@@ -15,7 +15,11 @@ export function settingsEnvironment<E extends SettingsEnvironment>(
   environments: ReadonlyArray<E>,
   chosenId: EnvironmentId | null,
   primaryId: EnvironmentId | null,
-): { readonly online: ReadonlyArray<E>; readonly environment: E | undefined } {
+): {
+  readonly online: ReadonlyArray<E>;
+  readonly offline: ReadonlyArray<E>;
+  readonly environment: E | undefined;
+} {
   const known = environments.filter(({ serverConfig }) => serverConfig !== null);
   const online = known.filter(({ connection }) => connection.phase === "connected");
   const environment =
@@ -26,5 +30,8 @@ export function settingsEnvironment<E extends SettingsEnvironment>(
     ) ??
     online.find(({ environmentId }) => environmentId === primaryId) ??
     online[0];
-  return { online, environment };
+  const offline = known.filter(
+    (candidate) => candidate.connection.phase !== "connected" && candidate !== environment,
+  );
+  return { online, offline, environment };
 }

@@ -8,7 +8,8 @@ import {
   usageRing,
   withReadableLimits,
 } from "@t3tools/shared/usageLimits";
-import { T, useGT } from "gt-react";
+import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
+import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { environmentPresentations } from "../../state/presentation";
@@ -19,6 +20,7 @@ import { cn } from "../../lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuButton } from "../ui/sidebar";
+import { windowUsageSummary } from "./SidebarUsageRing.logic";
 
 const REFRESH_MS = 5 * 60_000;
 const RADIUS = 8;
@@ -57,7 +59,10 @@ function useLimitPools() {
     const timer = setInterval(refreshLimits, REFRESH_MS);
     return () => clearInterval(timer);
   }, [connectedKey, refreshLimits]);
-  return collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now);
+  return {
+    pools: collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
+    now,
+  };
 }
 
 const usedClassName = (usedPercent: number) =>
@@ -93,7 +98,8 @@ function Ring({ ring }: { ring: UsageRing | null }) {
 /** How much of the account limits is used, as a ring; pressing it lists every provider. */
 export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
   const gt = useGT();
-  const pools = useLimitPools();
+  const m = useMessages();
+  const { pools, now } = useLimitPools();
   const ring = usageRing(pools);
   const [open, setOpen] = useState(false);
   return (
@@ -124,23 +130,42 @@ export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
                 <span className="font-medium">
                   {providerClients.get(pool.driver)?.label ?? pool.driver}
                 </span>
-                {displayLimitWindows(pool).map((window) => (
-                  <div key={`${window.kind}:${window.id}`} className="flex flex-col gap-1">
-                    <span className="flex justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="min-w-0 truncate">{window.label}</span>
-                      <span className="tabular-nums">{gt`${{ used: window.usedPercent }}% used`}</span>
-                    </span>
-                    <span className="h-1 overflow-hidden rounded-full bg-foreground/10">
-                      <span
-                        className={cn(
-                          "block h-full rounded-full bg-current",
-                          usedClassName(window.usedPercent),
-                        )}
-                        style={{ width: `${window.usedPercent}%` }}
-                      />
-                    </span>
-                  </div>
-                ))}
+                {displayLimitWindows(pool).map((window) => {
+                  const summary = windowUsageSummary(window);
+                  const resetsIn =
+                    summary.resetWindow === null
+                      ? null
+                      : formatResetsIn(summary.resetWindow, now, m);
+                  return (
+                    <div key={`${window.kind}:${window.id}`} className="flex flex-col gap-1">
+                      <span className="flex justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="min-w-0 truncate">{window.label}</span>
+                        <span className="tabular-nums">
+                          {gt`${{ used: window.usedPercent }}% used`}
+                        </span>
+                      </span>
+                      <span className="h-1 overflow-hidden rounded-full bg-foreground/10">
+                        <span
+                          className={cn(
+                            "block h-full rounded-full bg-current",
+                            usedClassName(window.usedPercent),
+                          )}
+                          style={{ width: `${window.usedPercent}%` }}
+                        />
+                      </span>
+                      {resetsIn === null && summary.out === 0 ? null : (
+                        <span className="flex justify-between gap-2 text-[11px] text-muted-foreground">
+                          {resetsIn === null ? null : <span>{resetsIn}</span>}
+                          {summary.out > 0 ? (
+                            <span>
+                              {gt`${{ out: summary.out }} of ${{ total: summary.total }} accounts out`}
+                            </span>
+                          ) : null}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             ))}
           <button
