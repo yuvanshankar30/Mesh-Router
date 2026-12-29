@@ -39,7 +39,12 @@ check(ConnectDevice(showing: false, site: nil) == .thisMac, "this Mac's page, no
 check(ConnectDevice(showing: true, site: gate) == .website(gate.url("/signin/connect")), "on the website")
 check(ConnectDevice(showing: nil, site: gate) == .startFirst, "no page")
 check(ConnectDevice(showing: nil, site: nil) == .startFirst, "no page, no website")
-check(ConnectDevice.startFirstWords == "Start MeshRouter on this Mac, then try again.", "start first words")
+check(
+    ConnectDevice.startFirstWords(site: nil) == "Start MeshRouter on this Mac, then try again.",
+    "start first words")
+check(
+    ConnectDevice.startFirstWords(site: gate) == "Choose View > Show This Mac Only, then try again.",
+    "start first words with a website")
 
 // What to open: every row of the launch order
 for local in [LocalState.running, .tooOld, .none] {
@@ -144,6 +149,10 @@ check(showedSite(lastShown: "site", ranBefore: true), "showed the site")
 check(showedSite(lastShown: nil, ranBefore: true), "an older copy only showed the site")
 check(!showedSite(lastShown: nil, ranBefore: false), "first run")
 check(!showedSite(lastShown: "mac", ranBefore: true), "showed this Mac")
+check(lastShownAfterThisMac(site: .unavailable, showedSite: true) == "site", "an outage keeps the website")
+check(lastShownAfterThisMac(site: .unavailable, showedSite: false) == "mac", "offline, used this Mac")
+check(lastShownAfterThisMac(site: .signedOut, showedSite: true) == "mac", "signed out")
+check(lastShownAfterThisMac(site: nil, showedSite: false) == "mac", "no website")
 
 // Navigation
 func decide(_ text: String, main: Bool = true, new: Bool = false, download: Bool = false) -> NavigationDecision {

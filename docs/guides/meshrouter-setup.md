@@ -117,7 +117,10 @@ must be running, and the phone must be able to reach it.
      `node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale`. It prints its own QR code to
      scan, so skip step 2.
 
-   If you use your own folder (`T3CODE_HOME`), add `--base-dir` and that folder to these commands.
+   `pair` has to know where a background server keeps its data. On a Mac, add
+   `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`; on Windows,
+   `--base-dir C:\meshrouter\t3`. If you use your own folder (`T3CODE_HOME`), add `--base-dir` and that
+   folder to these commands.
 2. In the web app on the computer, open the account menu at the bottom left and choose **Connect a phone**.
 3. On your phone, open MeshRouter, choose **Add a computer** and scan the code. The code and **Copy link**
    work once, for 5 minutes. Anyone who has the link can use your computer, so don't share it.
@@ -128,7 +131,8 @@ To end a phone's access, open **Connect a phone** again and click **Remove** nex
 > **Important:** The same Wi-Fi way is not encrypted. Others on that network could read your chats and
 > take over the connection. Use it only on a network you trust. Tailscale is the safer choice.
 
-If the computer's address on your Wi-Fi changes, connect the phone again.
+If the computer's address on your Wi-Fi changes, open **Settings > Environments** on the phone, open
+the computer and change its URL. You don't need to pair again.
 
 ## Use another computer from this one
 
@@ -139,6 +143,9 @@ If the computer's address on your Wi-Fi changes, connect the phone again.
 
 The computer is saved in this browser. **Remove** forgets it here. To end this browser's access too, remove
 it under **Connected devices** on the other computer.
+
+If the other computer's address changes, choose **Remove** and add it again with a new link. **Remove**
+deletes the chats and unsent messages saved in this browser, but nothing on that computer.
 
 ## Update it
 

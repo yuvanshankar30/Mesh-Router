@@ -41,7 +41,8 @@ git clone https://github.com/yuvanshankar30/Mesh-Router.git C:\src\Mesh-Router
    [nodejs.org](https://nodejs.org/dist/v26.15.1/) and put its contents in `C:\meshrouter\node`, so that
    `C:\meshrouter\node\node.exe` exists. Download `cloudflared-windows-amd64.exe` (2025.7.0 or newer) from
    [Cloudflare](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
-   and save it as `C:\meshrouter\bin\cloudflared.exe`.
+   and save it as `C:\meshrouter\bin\cloudflared.exe`. Windows needs cloudflared even without
+   a website.
 2. Copy the source and build it:
 
    ```powershell

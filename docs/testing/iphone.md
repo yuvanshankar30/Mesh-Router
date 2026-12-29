@@ -26,12 +26,12 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 Have your website open and signed in on a computer. Start with a phone that is not connected and was never
 asked for the camera (delete the app first, or reset it in Settings > General > Transfer or Reset).
 
-- [ ] Open the app. **Expect:** **Welcome to MeshRouter**, **Scan code** and **Paste code**. No Google button.
-- [ ] Copy any other text, then tap **Paste code**. **Expect:** **That isn't a MeshRouter code.**
+- [ ] Open the app. **Expect:** **Welcome to MeshRouter**, **Scan website code** and **Paste website code**. No Google button.
+- [ ] Copy any other text, then tap **Paste website code**. **Expect:** **That isn't a MeshRouter code.**
 - [ ] On the website open the account menu, **Devices**, **Connect a device**, and sign in with Google.
       **Expect:** a QR code and **Copy code**.
-- [ ] Tap **Scan code** on the phone. **Expect:** iOS asks for the camera and names the code from your website. Allow it and scan.
-- [ ] **Expect:** both screens show the same four digits, and the phone is still not connected. Tap **Cancel** on the phone, then **Scan code**
+- [ ] Tap **Scan website code** on the phone. **Expect:** iOS asks for the camera and names the code from your website. Allow it and scan.
+- [ ] **Expect:** both screens show the same four digits, and the phone is still not connected. Tap **Cancel** on the phone, then **Scan website code**
       and scan the same QR code again. **Expect:** **That code was used or is too old. Get a new one.**
 - [ ] On the website choose **Cancel**, make a new code and scan it. Compare the digits, then choose **Connect** on the website.
       **Expect:** the website says **Approved** and the thread list opens on the phone.
@@ -112,7 +112,7 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 - [ ] In Airplane Mode, gear tab, **Account**, **Sign out**. **Expect:** **Couldn't sign out**. You are still signed in.
 - [ ] Network on. **Account**, **Sign out**. **Expect:** the welcome screen. No threads show behind it.
 - [ ] Swipe the app away and open it. **Expect:** still the welcome screen.
-- [ ] Connect again, this time with **Copy code** on the website and **Paste code** on the phone (open the website in Safari
+- [ ] Connect again, this time with **Copy code** on the website and **Paste website code** on the phone (open the website in Safari
       on the phone, or use the shared clipboard). **Expect:** the thread list opens.
 - [ ] With a chat open on the phone, choose **Remove** next to it in **Devices**. **Expect:** the welcome screen within
       a minute, and no chats behind it. The Watch signs out too.

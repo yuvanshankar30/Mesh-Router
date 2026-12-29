@@ -62,4 +62,14 @@ describe("settingsEnvironment", () => {
     expect(allOffline.online).toEqual([]);
     expect(allOffline.offline.map((entry) => entry.environmentId)).toEqual([primary, remote]);
   });
+
+  it("lists as offline only computers that a retry can help, with or without settings", () => {
+    const offline = (phase: EnvironmentConnectionPhase, serverConfig: object | null = {}) =>
+      settingsEnvironment([computer(remote, phase, serverConfig)], null, primary).offline.length;
+    expect(offline("available")).toBe(0);
+    expect(offline("unsupported")).toBe(0);
+    expect(offline("connecting")).toBe(0);
+    expect(offline("offline", null)).toBe(1);
+    expect(offline("error", null)).toBe(1);
+  });
 });

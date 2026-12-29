@@ -204,6 +204,18 @@ echo "my chat" >"$runner/t3/userdata/chat"
 run install
 check "installing again is safe" ok
 check "the same version needs no backup" backups 0
+mv "$bin/cloudflared" "$tmp/cloudflared"
+run install
+check "without a website, cloudflared is not needed" ok
+run install --website
+check "a website needs cloudflared" failed
+check "and says so" says "cloudflared 2025.7.0"
+mkdir -p "$app"
+echo token >"$app/tunnel-token"
+run install
+check "so does a saved tunnel token" says "cloudflared 2025.7.0"
+rm "$app/tunnel-token"
+mv "$tmp/cloudflared" "$bin/cloudflared"
 
 echo "$v2" >"$fake/next"
 echo feature >"$fake/branch"

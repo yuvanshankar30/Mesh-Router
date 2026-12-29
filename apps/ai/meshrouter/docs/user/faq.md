@@ -35,7 +35,7 @@ Your agents run wherever the MeshRouter server runs. To reach it from anywhere, 
 
 ## How do I use MeshRouter on my phone?
 
-[Set up your own website](../../../../../docs/guides/web-app.md), then [build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Scan code** or **Paste code** and use a code from **Devices** on your website. The phone never asks for Google. It is a remote control: your computer runs the agents and must stay on. There is no Android app.
+[Set up your own website](../../../../../docs/guides/web-app.md), then [build and install the iPhone app](../../../../../docs/guides/install-iphone.md) with a free Apple ID. In the app, tap **Scan website code** or **Paste website code** and use a code from **Devices** on your website. The phone never asks for Google. It is a remote control: your computer runs the agents and must stay on. There is no Android app.
 
 ## Will I get banned for using my subscription?
 
