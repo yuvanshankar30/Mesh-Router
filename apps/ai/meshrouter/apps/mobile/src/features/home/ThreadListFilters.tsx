@@ -20,6 +20,9 @@ export function ThreadListFilters(props: {
   readonly onProjectChange: (projectKey: string | null) => void;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
+  readonly needsYouCount?: number;
+  readonly needsYouActive?: boolean;
+  readonly onToggleNeedsYou?: () => void;
   /** Project folders do the project pill's job; it stays while a project is picked. */
   readonly projectFolders?: boolean;
   /** List padding the scroller bleeds through so pills start where row content does. */
@@ -95,7 +98,9 @@ export function ThreadListFilters(props: {
           }}
         />
       )}
-      {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
+      {props.selectedEnvironmentId !== null ||
+      props.selectedProjectKey !== null ||
+      props.needsYouActive === true ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}
@@ -104,10 +109,22 @@ export function ThreadListFilters(props: {
           onPress={() => {
             props.onEnvironmentChange(null);
             props.onProjectChange(null);
+            if (props.needsYouActive === true) props.onToggleNeedsYou?.();
           }}
         >
           <SymbolView name="xmark.circle.fill" size={18} tintColorClassName="accent-icon-muted" />
         </Pressable>
+      ) : null}
+      {props.needsYouCount !== undefined &&
+      props.needsYouCount > 0 &&
+      props.onToggleNeedsYou !== undefined ? (
+        <Chip
+          label={gt`Needs you (${{ count: props.needsYouCount }})`}
+          selected={props.needsYouActive === true}
+          glass
+          colorScheme={themeAppearance}
+          onPress={props.onToggleNeedsYou}
+        />
       ) : null}
       {props.onToggleSelectionMode ? (
         <Chip

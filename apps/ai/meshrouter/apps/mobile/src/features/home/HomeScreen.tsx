@@ -139,7 +139,18 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
-import { AccountUsageBar, useAccountEmail, useAccountUsageBarHeight } from "./AccountUsageBar";
+import {
+  AccountUsageBar,
+  useAccountEmail,
+  useAccountUsage,
+  useAccountUsageBarHeight,
+} from "./AccountUsageBar";
+import { showsAccountUsageBar } from "./accountUsageBarPresentation";
+import {
+  homeNeedsYouDelegatedChildren,
+  homeNeedsYouProjectScopes,
+  homeNeedsYouThreads,
+} from "./homeNeedsYou";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
@@ -306,7 +317,7 @@ export function HomeScreen(props: HomeScreenProps) {
     ? (columnMetrics ?? screenMetrics)?.safeArea
     : undefined;
   // Wide Android lists need reading-width gutters to clear edges and camera cutouts.
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const androidListGutter =
     Platform.OS === "android"
       ? deriveCenteredContentHorizontalPadding({
@@ -439,6 +450,28 @@ export function HomeScreen(props: HomeScreenProps) {
     pickableProjectGroups(projectScopes),
     projectScopeKey,
   );
+  const needsYouScope = useMemo(
+    () => ({
+      environmentId: props.selectedEnvironmentId,
+      projectRefs: scopedProjectGroup?.projectRefs ?? null,
+    }),
+    [props.selectedEnvironmentId, scopedProjectGroup],
+  );
+  const needsYouThreads = useMemo(
+    () => homeNeedsYouThreads(props.threads, needsYouScope),
+    [props.threads, needsYouScope],
+  );
+  const [needsYouFilterActive, setNeedsYouFilterActive] = useState(false);
+  if (needsYouFilterActive && needsYouThreads.length === 0) setNeedsYouFilterActive(false);
+  const needsYouFiltering = needsYouFilterActive && needsYouThreads.length > 0;
+  const listedThreads = needsYouFiltering ? needsYouThreads : props.threads;
+  const listedProjectScopes = useMemo(
+    () =>
+      needsYouFiltering
+        ? homeNeedsYouProjectScopes(projectScopes, needsYouThreads)
+        : projectScopes,
+    [needsYouFiltering, projectScopes, needsYouThreads],
+  );
   const projectDisplayNameByKey = useMemo(
     () => homeProjectDisplayNamesByKey(projects, projectScopes),
     [projects, projectScopes],
@@ -450,7 +483,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectTitleByKey: searchProjectTitleByKey,
     environmentLabelById: searchEnvironmentLabelById,
   } = useThreadListSearchMatches({
-    threads: props.threads,
+    threads: listedThreads,
     projects: props.projects,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
@@ -505,8 +538,8 @@ export function HomeScreen(props: HomeScreenProps) {
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
     enabled: boringSidebarEnabled,
-    projectScopes,
-    threads: props.threads,
+    projectScopes: listedProjectScopes,
+    threads: listedThreads,
     filterScope: scopedProjectGroup,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
@@ -552,6 +585,13 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const delegatedChildren = useDelegatedChildren();
+  const listedDelegatedChildren = useMemo(
+    () =>
+      needsYouFiltering
+        ? homeNeedsYouDelegatedChildren(delegatedChildren, needsYouScope)
+        : delegatedChildren,
+    [needsYouFiltering, delegatedChildren, needsYouScope],
+  );
   const pendingOrder = usePendingThreadOrder();
   const {
     layout: threadListLayout,
@@ -560,8 +600,8 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: props.threads,
-    pendingTasks: props.pendingTasks,
+    threads: listedThreads,
+    pendingTasks: needsYouFiltering ? [] : props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
     searchQuery: props.searchQuery,
@@ -586,7 +626,7 @@ export function HomeScreen(props: HomeScreenProps) {
     settledShelfExpanded,
     selectedThreadKey,
     toggledGroupKeys,
-    delegatedChildren,
+    delegatedChildren: listedDelegatedChildren,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -644,16 +684,24 @@ export function HomeScreen(props: HomeScreenProps) {
   const accountEmail = useAccountEmail();
   const accountBarHeight = useAccountUsageBarHeight();
   // iPhone only, and out of the way while searching or selecting.
-  const showsAccountBar =
+  const accountBarEligible =
     Platform.OS === "ios" &&
     !sidebarSurface &&
     accountEmail !== null &&
     !selectionMode &&
     !hasSearchQuery &&
     !props.searchActive;
-  const accountBar = showsAccountBar ? (
-    <AccountUsageBar email={accountEmail} bottom={iosBottomClearance} />
-  ) : null;
+  const accountUsagePercent = useAccountUsage(accountBarEligible);
+  const showsAccountBar =
+    accountBarEligible && showsAccountUsageBar(accountUsagePercent, fontScale);
+  const accountBar =
+    showsAccountBar && accountEmail !== null ? (
+      <AccountUsageBar
+        email={accountEmail}
+        usedPercent={accountUsagePercent}
+        bottom={iosBottomClearance}
+      />
+    ) : null;
   const listPaddingBottom = Math.max(
     noticeClearance,
     Platform.OS === "ios"
@@ -1126,6 +1174,9 @@ export function HomeScreen(props: HomeScreenProps) {
               ? () => (selectionMode ? cancelSelection() : startSelection())
               : undefined
           }
+          needsYouCount={needsYouThreads.length}
+          needsYouActive={needsYouFiltering}
+          onToggleNeedsYou={() => setNeedsYouFilterActive((active) => !active)}
         />
       ) : null}
     </>
