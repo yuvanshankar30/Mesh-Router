@@ -310,6 +310,64 @@ check "renew keeps the upload response private" private_output_hidden
 check "and ends no token" sessions 3
 rm "$fake/answer-lost"
 
+# gate-token.mjs check and remind around the token's last week. The real message program is at a
+# fixed path, so a preload stands in for it and logs what would have opened.
+cat >"$tmp/osascript-hook.mjs" <<'END'
+import { appendFileSync } from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+
+const require = createRequire(import.meta.url);
+const childProcess = require("node:child_process");
+const run = childProcess.execFileSync;
+childProcess.execFileSync = (file, args, options) => {
+  if (file === "/usr/bin/osascript" || file === "osascript") {
+    appendFileSync(`${process.env.FAKE_DIR}/messages`, `${JSON.stringify(args ?? [])}\n`);
+    return "";
+  }
+  return run.call(childProcess, file, args, options);
+};
+syncBuiltinESMExports();
+END
+hook=$("$node" -e 'console.log(require("node:url").pathToFileURL(process.argv[1]).href)' "$tmp/osascript-hook.mjs")
+in_days() { "$node" -e 'console.log(new Date(Date.now() + Number(process.argv[1]) * 86400000).toISOString())' -- "$1"; }
+set_gate_token() {
+  mkdir -p "$tmp/t3"
+  printf '[{"sessionId":"gate-1","client":{"label":"gate"},"issuedAt":"2026-01-01T00:00:00.000Z","expiresAt":"%s","lastConnectedAt":null}]\n' \
+    "$1" >"$tmp/t3/sessions.json"
+  rm -f "$tmp/t3/gate-token-ends"
+}
+gate_token() {
+  status=0
+  sandbox "$node" --import "$hook" "$ops/gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$tmp/t3" \
+    >"$tmp/out" 2>&1 </dev/null || status=$?
+}
+messages() { [ "$(cat "$fake/messages" 2>/dev/null | wc -l | tr -d ' ')" = "$1" ]; }
+message_says() { grep -qF -- "$1" "$fake/messages"; }
+
+set_gate_token "$(in_days 30.5)"
+rm -f "$fake/messages"
+gate_token check
+check "a token with 30 days left is fine" ok
+check "and says until when it works" says "works until"
+gate_token remind
+check "remind works well before the last week" ok
+check "remind opens no message then" messages 0
+
+set_gate_token "$(in_days 3.5)"
+gate_token check
+check "a token with 3 days left warns" ok
+check "and says it runs out soon" says "RUNS OUT SOON"
+rm -f "$fake/messages"
+gate_token remind
+check "remind works in the last week" ok
+check "remind opens the message once" messages 1
+check "and says it runs out soon" message_says "RUNS OUT SOON"
+
+set_gate_token "$(in_days -1)"
+gate_token check
+check "a token that ran out says so" ok
+check "and says it ran out" says "RAN OUT"
+
 run uninstall
 check "uninstall works" ok
 check "uninstall removes the program" absent "$runner/app"
