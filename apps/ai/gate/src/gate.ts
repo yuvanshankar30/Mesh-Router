@@ -276,9 +276,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       const token = newToken();
       const hash = await sha256(token);
       if (previous) this.end(previous);
-      const from = parent === null ? null : this.find(parent);
-      if (parent !== null && from?.email !== email) return null;
-      this.insert(hash, email, from ?? undefined);
+      if (parent !== null && this.find(parent)?.email !== email) return null;
+      this.insert(hash, email, parent);
       if (parent !== null)
         this.ctx.storage.sql.exec(
           "INSERT INTO children (hash, parent) VALUES (?, ?)",
@@ -299,14 +298,17 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       );
     }
 
-    insert(hash: string, email: string, from?: Session): void {
+    insert(hash: string, email: string, parent: string | null = null): void {
       const now = Date.now();
       const { sql } = this.ctx.storage;
       this.sweep();
+      const from = parent === null ? null : this.find(parent);
+      // The phone that vouches for this watch stays, however long it was unused: they end together.
       const over = sql.exec<{ hash: string }>(
         `SELECT hash FROM sessions WHERE email IN (SELECT value FROM json_each(?))
-         ORDER BY seen DESC LIMIT -1 OFFSET ?`,
+         ORDER BY hash IS ? DESC, seen DESC LIMIT -1 OFFSET ?`,
         JSON.stringify(this.emailsOf(personOf(this.settings, email))),
+        parent,
         LIMITS.sessionsPerPerson - 1,
       );
       for (const old of over.toArray()) this.end(old.hash);

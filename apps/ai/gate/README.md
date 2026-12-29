@@ -173,7 +173,7 @@ change an older file, give yourself the id `owner`, and your saved chat list and
 file signs in again.
 
 When an email moves to another person, everything it had signed in ends. Never give a person's id to someone else: the saved
-chat list belongs to the id.
+chat list belongs to the id. For the same reason, changing someone's id signs them out and deletes their saved chat list.
 
 The reasons, and the tests, are in the [design](../../../docs/guides/people-design.md).
 
