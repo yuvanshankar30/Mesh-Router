@@ -100,6 +100,9 @@ export function useThreadActionMenu(input: {
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
+  const interruptThreadTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const handleNewThread = useNewThreadHandler();
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
@@ -219,6 +222,14 @@ export function useThreadActionMenu(input: {
         }
       };
       switch (action) {
+        case "stop":
+          await reportFailure(m(msg("Failed to interrupt the current turn.")), () =>
+            interruptThreadTurn({
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId },
+            }),
+          );
+          return;
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });
           return;
