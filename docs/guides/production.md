@@ -8,6 +8,23 @@ No version has been released yet, and undo has not been practised. The open work
 
 The owner approves each release and is the one who deploys. Agents prepare the pull request and stop there.
 
+## What blocks the release
+
+| Item | Issue | Blocks 1.0.0? | Who does it |
+|---|---|---|---|
+| Security review recorded | [#15] | Yes | Reviewers did it ([security-review.md](../security-review.md)); the owner records it |
+| Undo practised once on a test copy | [#35] | Yes | The owner |
+| Live site built from this repo | [#43] | Yes | The owner |
+| Real-device tries | [#4], [#5] | No | The owner, on the devices |
+| Test copy | [#12] | No | The owner |
+| Test 10 on the test copy | [#9] | No | The owner and a second person |
+| Protect main | [#37] | No | The owner, in GitHub settings |
+| Native reader | [#7] | No | Not assigned |
+| One real message on Windows and Linux | [#33] | No | Anyone with those computers, or the owner |
+| Through a real tunnel | [#32] | No | The owner |
+
+The test copy and test 10 are not needed for 1.0.0, but both must be done before a second person uses the site.
+
 ## Version numbers
 
 There is one number, such as `1.4.2`, for the site, the servers and the apps. An app takes the number of the
@@ -19,10 +36,10 @@ release it is built from, so an app can be older than the site.
 | 1.`4`.2 | There is something new, or the chat database changes |
 | 1.4.`2` | Only fixes. The database never changes here, so undo never needs a backup |
 
-Until 1.0 the numbers differ across the seven files: `0.1.18` (MeshRouter's number) in
-`apps/server/package.json`, `apps/web/package.json` and `packages/contracts/package.json`; `0.1.0` in
-`apps/ai/gate/package.json`, `apps/mobile/app.config.ts` and `apps/watch/MeshRouterWatch.xcodeproj/project.pbxproj`;
-and `1.0` in `apps/mac/build.sh`. `apps/mobile/package.json` keeps `0.0.0` because Expo reads `app.config.ts`.
+All seven files are at `1.0.0` now: `apps/server/package.json`, `apps/web/package.json` and
+`packages/contracts/package.json`; `apps/ai/gate/package.json`, `apps/mobile/app.config.ts` and
+`apps/watch/MeshRouterWatch.xcodeproj/project.pbxproj`; and `apps/mac/build.sh`.
+`apps/mobile/package.json` keeps `0.0.0` because Expo reads `app.config.ts`.
 
 This shows the number in every file that has one, and fails if they differ:
 
@@ -30,7 +47,7 @@ This shows the number in every file that has one, and fails if they differ:
 node apps/ai/ops/set-version.mjs
 ```
 
-This changes all of them:
+The same command with a number changes all seven:
 
 ```bash
 node apps/ai/ops/set-version.mjs 1.0.0
@@ -267,7 +284,17 @@ Never merge the practice branch. Then fill this in, and fix any step above that 
 | Computer | | | | | |
 | Computer, database changed | | | | | |
 
+[#4]: https://github.com/yuvanshankar30/Mesh-Router/issues/4
+[#5]: https://github.com/yuvanshankar30/Mesh-Router/issues/5
+[#7]: https://github.com/yuvanshankar30/Mesh-Router/issues/7
 [#8]: https://github.com/yuvanshankar30/Mesh-Router/issues/8
+[#9]: https://github.com/yuvanshankar30/Mesh-Router/issues/9
 [#12]: https://github.com/yuvanshankar30/Mesh-Router/issues/12
+[#15]: https://github.com/yuvanshankar30/Mesh-Router/issues/15
 [#16]: https://github.com/yuvanshankar30/Mesh-Router/issues/16
 [#31]: https://github.com/yuvanshankar30/Mesh-Router/issues/31
+[#32]: https://github.com/yuvanshankar30/Mesh-Router/issues/32
+[#33]: https://github.com/yuvanshankar30/Mesh-Router/issues/33
+[#35]: https://github.com/yuvanshankar30/Mesh-Router/issues/35
+[#37]: https://github.com/yuvanshankar30/Mesh-Router/issues/37
+[#43]: https://github.com/yuvanshankar30/Mesh-Router/issues/43

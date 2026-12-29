@@ -53,6 +53,16 @@ change touches them (`.github/workflows/apple.yml`). A red check is a real failu
 - UI changes need before and after screenshots, uploaded to the pull request.
 - Fix every red check before asking for review.
 
+## Protect main (not turned on yet)
+
+The owner turns these settings on in GitHub. They describe what to do now; they do not say GitHub already enforces them.
+
+- **Changes reach `main` only by pull request.** Direct pushes are blocked. The two people and their agents work on branches and stop at a pull request; no agent pushes to `main`.
+- **One review is required before merging.** A person reads the diff before it lands. An agent's own approval does not count.
+- **Required checks are `Checks passed` and `Apple builds passed`.** These are the summary jobs in `.github/workflows/checks.yml` and `.github/workflows/apple.yml`. A red or missing check stops the merge.
+- **Force pushes to `main` are blocked.** A rewritten history cannot replace commits others built on.
+- **Secret scanning with push protection.** It stops a key or token before it is pushed and tells the pusher. Keep secrets out of the repo anyway.
+
 ## Check the setup guide
 
 The "Setup guide" workflow (`.github/workflows/setup-guide.yml`) follows the
