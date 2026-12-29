@@ -66,6 +66,11 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install cloudflared
 
+      - name: Test the Windows installer's own checks
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./apps/ai/ops/test/windows-install.test.ps1
+
       - name: Install twice, update, undo, back up, restore and uninstall
         env:
           RUNNER_KIND: ${{ runner.environment }}

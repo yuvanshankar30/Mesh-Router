@@ -65,7 +65,10 @@ part_gate() {
   pnpm test
 }
 # Uses its own temporary HOME, so nothing on this computer is installed or stopped.
-part_install() { "$root/apps/ai/ops/test/install.test.sh"; }
+part_install() {
+  python3 "$root/apps/ai/ops/test/voice-key.test.py"
+  "$root/apps/ai/ops/test/install.test.sh"
+}
 part_scripts() {
   local failed=0
   pnpm run check --no-fmt scripts || failed=1
