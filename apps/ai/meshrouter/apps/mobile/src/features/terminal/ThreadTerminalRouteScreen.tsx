@@ -990,6 +990,8 @@ function ThreadTerminal(props: {
                 style={{
                   flex: 1,
                   paddingBottom: terminalBottomInset,
+                  // Text would otherwise touch the edges of the phone.
+                  paddingHorizontal: Platform.OS === "ios" ? 8 : 0,
                 }}
               >
                 <View
