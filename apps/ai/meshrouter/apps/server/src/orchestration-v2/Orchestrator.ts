@@ -9187,6 +9187,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 turnItemRunId: source.id,
               })
               .pipe(mapDispatchError(command))).turnItems,
+            messages:
+              projection.thread.delegatedFrom != null &&
+              !projection.messages.some((message) => message.id === source.userMessageId)
+                ? [
+                    ...projection.messages,
+                    ...(yield* projectionStore
+                      .getMessagesById(command.threadId, [source.userMessageId])
+                      .pipe(mapDispatchError(command))).values(),
+                  ]
+                : projection.messages,
           },
           source,
           now,

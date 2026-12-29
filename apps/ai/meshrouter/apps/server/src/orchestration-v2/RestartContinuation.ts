@@ -129,6 +129,7 @@ export function restartContinuationRun(
     ProjectionRuntimeRecoveryState,
     | "thread"
     | "runs"
+    | "messages"
     | "providerThreads"
     | "providerSessions"
     | "providerTurns"
@@ -229,8 +230,14 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
       !continuationFailedBeforePrompt(source, projection.providerTurns)
     )
       return yield* skip("source-ineligible");
+    const sourceMessage = (yield* threads.getThreadRecords(input.threadId, ["messages"], {
+      messageIds: [source.userMessageId],
+    })).messages.find((message) => message.id === source.userMessageId);
     const reason = restartContinuationBlockReason(
-      projection,
+      {
+        ...projection,
+        messages: sourceMessage === undefined ? projection.messages : [sourceMessage],
+      },
       source,
       yield* DateTime.now,
       isRestartNoteSource(source, projection.providerTurns),
@@ -273,9 +280,6 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
     }
     if (yield* restartStopRequested(threads.getThreadRecords, projection.thread, source))
       return yield* skip("stop-requested");
-    const sourceMessage = (yield* threads.getThreadRecords(input.threadId, ["messages"], {
-      messageIds: [source.userMessageId],
-    })).messages.find((message) => message.id === source.userMessageId);
     if (sourceMessage !== undefined && isNativeMaintenanceCommand(sourceMessage))
       return yield* skip("maintenance-command");
     const note = restartContinuationNote(
