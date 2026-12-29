@@ -7,6 +7,7 @@ import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
+  | "stop"
   | "find"
   | "popout"
   | "new-thread-on-branch"
@@ -360,6 +361,14 @@ export function buildSidebarThreadMenuItems(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const status: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.isRunning
+      ? [
+          {
+            id: "stop" as const,
+            label: resolve(msg({ context: "verb, stop the running agent" })`Stop agent`),
+          },
+        ]
+      : []),
     ...(state.supports.pinning
       ? [
           state.isPinned
@@ -524,6 +533,15 @@ export function buildThreadActionMenuItems(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const menuItems: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.isRunning
+      ? [
+          {
+            id: "stop" as const,
+            label: resolve(msg({ context: "verb, stop the running agent" })`Stop agent`),
+            icon: "circle-stop",
+          },
+        ]
+      : []),
     // The way back leads a popped-out thread's menu.
     ...(state.canPopout && state.isPoppedOut
       ? [

@@ -7,7 +7,10 @@ import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
+  resolveThreadListRowStatus,
   resolveThreadListStatus,
+  type ThreadListRowStatusInput,
+  type ThreadListStatus,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -21,7 +24,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
@@ -1131,6 +1134,54 @@ export function resolveAdjacentThreadId<T>(input: {
   if (threadIds.length === 1) return null;
   const step = direction === "previous" ? -1 : 1;
   return threadIds[(currentIndex + step + threadIds.length) % threadIds.length] ?? null;
+}
+
+const THREAD_NEEDS_YOU_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
+  "approval",
+  "input",
+  "action",
+  "request",
+]);
+
+/** Whether the thread's row asks the user for something: approval, input, action or a guest request. */
+export function threadNeedsYou(thread: ThreadListRowStatusInput): boolean {
+  return THREAD_NEEDS_YOU_STATUSES.has(resolveThreadListRowStatus(thread));
+}
+
+/**
+ * Pinned and active threads that need the user, in sidebar order. Folders and groups do not hide
+ * them, because the list comes from the partition, which keeps every thread in the scope.
+ */
+export function selectThreadsNeedingYou<TThread extends ThreadListRowStatusInput>(input: {
+  readonly pinnedThreads: readonly TThread[];
+  readonly activeThreads: readonly TThread[];
+}): TThread[] {
+  return [...input.pinnedThreads, ...input.activeThreads].filter(threadNeedsYou);
+}
+
+/**
+ * The needing thread after the open one, wrapping around; the first one when the open thread is
+ * not among them.
+ */
+export function resolveNextThreadNeedingYou<
+  TThread extends ThreadListRowStatusInput & {
+    readonly environmentId: EnvironmentId;
+    readonly id: ThreadId;
+  },
+>(input: {
+  readonly threads: readonly TThread[];
+  readonly currentThreadKey: string | null;
+}): TThread | null {
+  const { threads, currentThreadKey } = input;
+  if (threads.length === 0) return null;
+  const currentIndex =
+    currentThreadKey === null
+      ? -1
+      : threads.findIndex(
+          (thread) =>
+            scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) === currentThreadKey,
+        );
+  return threads[(currentIndex + 1) % threads.length] ?? null;
 }
 
 /** What the window title says the open thread is doing, in the words its announcer uses. */

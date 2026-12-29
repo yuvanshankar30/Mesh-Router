@@ -221,6 +221,8 @@ import {
   planSidebarGroupMove,
   planSidebarThreadDrop,
   resolveAdjacentThreadId,
+  resolveNextThreadNeedingYou,
+  selectThreadsNeedingYou,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -1075,6 +1077,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const setThreadGroup = useOrchestrationCommand(threadEnvironment.setGroup, {
     reportFailure: false,
   });
+  const interruptThreadTurn = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const { copyToClipboard: copyPathToClipboard } = useCopyToClipboard<{ path: string }>({
     onError: (error) => {
       toastManager.add(
@@ -1537,6 +1542,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       settledThreads,
       loadedThreads: threads,
     });
+  const threadsNeedingYou = selectThreadsNeedingYou({ pinnedThreads, activeThreads });
   const pinnedByGroup = pinnedThreadsByGroup(threads);
   const groupPinTargets = (outline: Parameters<typeof SidebarThreadGroup>[0]["outline"]) =>
     threadGroupPinTargets(
@@ -3483,6 +3489,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           return;
         }
         switch (clicked.value) {
+          case "stop": {
+            const result = await interruptThreadTurn({
+              environmentId: threadRef.environmentId,
+              input: { threadId: threadRef.threadId },
+            });
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Failed to interrupt the current turn.`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
           case "group":
             openThreadGroupDialog({ kind: "add", threads: [thread] });
             return;
@@ -3836,6 +3859,30 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <div className="mt-1">
               <SidebarPageRows />
             </div>
+            {threadsNeedingYou.length > 0 ? (
+              <div className="mt-1 flex px-2">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="max-w-full"
+                  onClick={() => {
+                    const next = resolveNextThreadNeedingYou({
+                      threads: threadsNeedingYou,
+                      currentThreadKey: routeThreadKey,
+                    });
+                    if (next) navigateToThread(scopeThreadRef(next.environmentId, next.id));
+                  }}
+                >
+                  {gt`${plural(
+                    { count: threadsNeedingYou.length },
+                    {
+                      one: part`${{ count: threadsNeedingYou.length }} needs you`,
+                      other: part`${{ count: threadsNeedingYou.length }} need you`,
+                    },
+                  )}`}
+                </Button>
+              </div>
+            ) : null}
             {scopedProjectGroups.length > 0 && !showEmptyState ? (
               <div className="mt-1 flex px-2">
                 <SharedTooltipTrigger
