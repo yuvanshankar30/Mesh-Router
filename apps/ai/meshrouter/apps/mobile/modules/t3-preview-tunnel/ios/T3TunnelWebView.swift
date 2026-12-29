@@ -196,14 +196,19 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate {
     reportError(error)
   }
 
+  private static let allowedSchemes: Set<String> = ["http", "https", "about", "data", "blob"]
+
   /// Links and redirects to loopback go to the stand-in host, which is the one the proxy carries.
   func webView(
     _ webView: WKWebView,
     decidePolicyFor navigationAction: WKNavigationAction,
     decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
   ) {
-    let url = navigationAction.request.url
-    guard let url, navigationAction.targetFrame?.isMainFrame ?? true,
+    guard let url = navigationAction.request.url,
+      let scheme = url.scheme?.lowercased(),
+      Self.allowedSchemes.contains(scheme)
+    else { return decisionHandler(.cancel) }
+    guard navigationAction.targetFrame?.isMainFrame ?? true,
       T3Loopback.standIn(url) != url
     else { return decisionHandler(.allow) }
     decisionHandler(.cancel)
@@ -299,14 +304,14 @@ private final class T3EnvironmentProxy {
 
   private func startListener(attempt: Int) {
     listener?.stop()
-    let listener = T3SocksListener(password: password) { [weak self] completion in
+    let listener = T3SocksListener(password: password) { [weak self] port, completion in
       T3TunnelAccess.shared.request(
         ask: { requestId in
           DispatchQueue.main.async {
             guard let view = self?.views.last(where: { $0.view != nil })?.view else {
               return T3TunnelAccess.shared.resolve(requestId: requestId, url: nil)
             }
-            view.onAccessRequest(["requestId": requestId])
+            view.onAccessRequest(["requestId": requestId, "port": Int(port)])
           }
         },
         completion: completion

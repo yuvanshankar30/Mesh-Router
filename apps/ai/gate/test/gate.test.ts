@@ -417,6 +417,71 @@ describe("relay", () => {
     expect(codes).toContain(4002);
   });
 
+  it("relays preview tunnel bytes both ways for own computer and refuses another person's with 404", async () => {
+    const { allowedEmails: _, ...rest } = SETTINGS;
+    const other = await startGate({
+      assetsDir: assets.out,
+      apart: ["mac"],
+      bindings: {
+        GATE_SETTINGS: {
+          ...rest,
+          people: [
+            { id: "one", emails: [OWNER] },
+            { id: "two", emails: ["owner.two@example.net"] },
+          ],
+          computers: [
+            { ...SETTINGS.computers[0]!, owner: "one" },
+            { ...SETTINGS.computers[1]!, owner: "two" },
+          ],
+        },
+        T3_TOKEN_PC: "token-pc",
+        T3_TOKEN_MAC: "token-mac",
+      },
+    });
+    try {
+      const signedIn = await other.dispatchFetch(ORIGIN + "/gate/signin", {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify({ idToken: await idToken() }),
+      });
+      expect(signedIn.status).toBe(204);
+      const cookie = signedIn.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+      const own = await other.dispatchFetch(ORIGIN + "/env/pc/api/preview/tunnel?port=5173", {
+        headers: { upgrade: "websocket", origin: ORIGIN, cookie },
+      });
+      expect(own.status).toBe(101);
+      const socket = own.webSocket!;
+      const received: (string | ArrayBuffer)[] = [];
+      socket.addEventListener("message", (event) =>
+        received.push(event.data as string | ArrayBuffer),
+      );
+      socket.accept();
+      const payload = new Uint8Array([0x47, 0x45, 0x54, 0x20, 0x2f, 0x00, 0xff]);
+      socket.send("headers");
+      socket.send(payload);
+      await until(() => received.length === 2);
+      const seen = JSON.parse(received[0] as string) as {
+        path: string;
+        headers: Record<string, string>;
+      };
+      expect(seen.path).toBe("/api/preview/tunnel?port=5173");
+      expect(seen.headers.authorization).toBe("Bearer token-pc");
+      expect(seen.headers.cookie).toBeUndefined();
+      expect([...new Uint8Array(received[1] as ArrayBuffer)]).toEqual([...payload]);
+      socket.close(1000);
+
+      const foreign = await other.dispatchFetch(ORIGIN + "/env/mac/api/preview/tunnel?port=5173", {
+        headers: { upgrade: "websocket", origin: ORIGIN, cookie },
+      });
+      expect(foreign.status).toBe(404);
+      expect(foreign.webSocket).toBeFalsy();
+      expect(await foreign.text()).toBe('{"error":"unknown_computer"}');
+    } finally {
+      await other.dispose();
+    }
+  });
+
   it("forwards a close from the computer", async () => {
     const live = await open(await session());
     live.socket.send("close-me");
