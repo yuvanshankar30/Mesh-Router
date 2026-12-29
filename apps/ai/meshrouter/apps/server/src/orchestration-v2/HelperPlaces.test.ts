@@ -1459,6 +1459,94 @@ describe("helper limits", () => {
     }).pipe(Effect.scoped),
   );
 
+  /** A call over a link below full access, whose headers name the thread and job it is made for. */
+  const overFencedLink = (
+    sessionId: string,
+    senderJob: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+    depth = 0,
+  ) =>
+    ({
+      ...agentIn(lead),
+      requestNamespace: `client:${sessionId}`,
+      thread: undefined,
+      client: {
+        sessionId,
+        label: sessionId,
+        access: "auto",
+        linked: true,
+        senderThread: {
+          environmentId: farEnvironmentId,
+          threadId: ThreadId.make("far-lead"),
+          title: "Far",
+        },
+        senderJob: { ...senderJob, depth },
+      },
+    }) satisfies McpInvocationContext.McpInvocationScope;
+
+  it.effect("a fenced link stops only its own part of a linked job", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const job = { environmentId: farEnvironmentId, threadId: ThreadId.make("far-lead") };
+      const launched = yield* server.ok(
+        "t3_thread_launch",
+        { projectId, title: "Far work", message: "Go", clientRequestId: "far" },
+        overFencedLink("link-a", job),
+      );
+      const threadId = ThreadId.make(launched.threadId);
+      yield* server.prepared(threadId);
+      yield* server.started(threadId);
+      const { helperPlaces } = server.orchestrator;
+      const begin = helperPlaces.beginJobStop;
+      let begun = 0;
+      Object.assign(helperPlaces, {
+        beginJobStop: (...args: Parameters<typeof begin>) => {
+          begun += 1;
+          return begin(...args);
+        },
+      });
+      const stop = { threadId: job.threadId, job, clientRequestId: "stop-far-job" };
+
+      // A refused caller never begins the stop, which would refuse the job new helpers.
+      yield* server.refusal("t3_thread_interrupt", stop);
+      assert.strictEqual(begun, 0);
+
+      yield* server.refusal("t3_thread_interrupt", stop, overFencedLink("link-b", job));
+      yield* server.worker.drain();
+      assert.isFalse(server.interrupted.has(threadId));
+
+      yield* server.ok("t3_thread_interrupt", stop, overFencedLink("link-a", job));
+      yield* server.worker.drain();
+      assert.isTrue(server.interrupted.has(threadId));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a fenced link joins a job here only once that job started work elsewhere", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 2 });
+      const launch = (key: string) =>
+        server.ok(
+          "t3_thread_launch",
+          { projectId, title: key, message: `Do ${key}`, clientRequestId: key },
+          overFencedLink("link-a", { environmentId, threadId: lead }, 1),
+        );
+      const { helperPlaces } = server.orchestrator;
+      const stray = yield* launch("stray");
+      assert.notStrictEqual(
+        (yield* helperPlaces.jobOf(ThreadId.make(stray.threadId))).threadId,
+        lead,
+      );
+
+      yield* server.delegate(lead, "local");
+      yield* yield* helperPlaces.hold("sent", lead);
+      const back = yield* launch("back");
+      assert.deepEqual(yield* helperPlaces.jobOf(ThreadId.make(back.threadId)), {
+        threadId: lead,
+        depth: 2,
+      });
+      assert.match(yield* server.refusal("delegate_task", server.task("one-more")), RUNNING);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("Stop whole job stops the lead and its helpers, and nothing of another job", () =>
     Effect.gen(function* () {
       const server = yield* makeServer({ maxRunningHelpers: 8 });
