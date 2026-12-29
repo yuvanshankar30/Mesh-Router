@@ -131,13 +131,44 @@ See [Outside agents](./outside-agents.md) for MCP connections.
 
 ## Check a delegated job on two computers
 
-1. Link the second computer. Register the same repository there and sign in to an account that can run agents. Check that both checkouts have the base commit and the second computer has Git installed.
-2. From a running lead thread on the first computer, ask the lead to use `delegate_task` with the second computer’s `target.environmentId` and `isolation: "worktree"`. Ask for a small tracked-file edit.
-3. Look for **Returned branch** in the task result. Run `git show <returned-branch>` in the first computer’s project. Check that your checkout and any uncommitted edits are still there.
-4. Repeat and put the second computer to sleep after the task starts. While it is asleep, check `task_status` for the connection problem and confirm no branch is reported. Wake it and check that the result and branch arrive once the task completes.
+1. Update both computers and link A to B. Add the same Git repository as a project on each.
+   Fetch the branch you want on both computers before you start. B uses its remote's default
+   branch as recorded locally, falling back to its checkout when there is no remote default.
+2. Ask the lead on A to check `orchestrator_capabilities` on B and use `delegate_task` with
+   B's `target.environmentId`, `target.providerInstanceId`, model, a unique `clientRequestId`
+   and `isolation: "worktree"`. Ask the helper to make a small edit and commit it.
+3. Before sending the task, A checks B's project folder, account, model and tools. For a worktree,
+   it checks Git and the base commit, which A must also have. If a check fails, fix the named
+   problem first. The worktree starts at the checked commit, without a second fetch.
+4. Check `task_status` on A for the helper's answer and **Returned branch**. Inspect it with
+   `git show <returned-branch>`. The branch is under `meshrouter/delegated/`. A keeps its
+   current checkout and any uncommitted edits. A shared checkout on B sends no branch back.
 
-If the link was removed, the base is missing, or the bundle exceeds the 4 MiB automatic
-transfer limit, the task status or result names the remote thread. Re-link to resume following, or open
-that thread on the second computer. To recover its changes manually, commit them in the
-task’s worktree, push a new branch to a shared Git remote, and fetch that branch from the
-first computer.
+### If B goes offline
+
+A gives B up to 10 seconds to answer a status check. An offline summary with
+`workState: "working"` means A cannot confirm the outcome. B may still be working. A keeps
+following the same thread. In the same lead session, repeating the same request ID looks up
+the recorded task even while B is offline.
+
+If B slept, wake it and let the original task finish. If its server crashed during the task,
+B leaves the interrupted turn stopped after restart. Check the final status and B's worktree
+before starting a replacement with a **new** request ID. A disconnected computer cannot
+confirm a stop.
+
+If the link was removed, restore it to follow the thread. If the branch cannot be returned
+(for example, the bundle exceeds 4 MiB), open the named thread on B, commit any remaining
+changes, push a new branch to a shared Git remote, then fetch it on A.
+
+### Run the two-server test
+
+From the repository root with dependencies installed, run
+
+```sh
+cd apps/ai/meshrouter/apps/server
+pnpm exec vp test run --maxWorkers=2 scripts/linked-delegation.test.ts src/peer/RemoteDelegation.test.ts
+```
+
+The test uses two local servers with separate homes, loopback ports and Git clones.
+It links them through the CLI and uses the replay agent without an AI account. It kills
+the helper server after a commit, restarts it and checks the retry's branch and commit ID.

@@ -974,6 +974,21 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         yield* projects.getById(input.projectId).pipe(Effect.mapError(unavailable)),
       );
       if (project === undefined) return { problems: [`Project ${input.projectId} was not found.`] };
+      // Machine-wide capabilities can include an account disabled for just this project.
+      if (input.providerInstanceId !== undefined) {
+        const settings = yield* ServerSettings.ServerSettingsService.pipe(
+          Effect.flatMap((service) => service.getSettings),
+          Effect.mapError(unavailable),
+        );
+        const accounts = settings.projectSettingsOverrides[project.id]?.providerInstances;
+        if (accounts?.[input.providerInstanceId]?.enabled === false) {
+          return {
+            problems: [
+              `Account ${input.providerInstanceId} is disabled for project ${project.title}.`,
+            ],
+          };
+        }
+      }
       const fs = yield* FileSystem.FileSystem;
       const folder = yield* fs.stat(project.workspaceRoot).pipe(Effect.option);
       if (Option.isNone(folder) || folder.value.type !== "Directory") {
@@ -991,28 +1006,49 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           operation: "mcp.delegatedProjectCheck",
           cwd: project.workspaceRoot,
           args: ["rev-parse", "--show-toplevel"],
+          allowNonZeroExit: true,
+          timeoutMs: 5_000,
         })
         .pipe(Effect.option);
-      if (Option.isNone(gitRepository) || gitRepository.value.exitCode !== 0) {
+      if (Option.isNone(gitRepository)) {
         return {
-          problems: [
-            `Git or the repository for ${project.title} is unavailable; the worktree base branch could not be checked.`,
-          ],
+          problems: ["Git could not run on the linked computer. Check its installation and PATH."],
         };
       }
-      const baseCommit = yield* delegatedBaseRef(project.workspaceRoot).pipe(
-        Effect.flatMap((baseRef) =>
-          git.execute({
-            operation: "mcp.delegatedBaseCommit",
-            cwd: project.workspaceRoot,
-            args: ["rev-parse", "--verify", "--quiet", "--end-of-options", `${baseRef}^{commit}`],
-          }),
-        ),
-        Effect.map((result) => result.stdout.trim()),
-        Effect.orElseSucceed(() => null),
-      );
-      return baseCommit === null
-        ? { ...repository, problems: ["The linked project’s worktree base branch is unavailable."] }
+      if (gitRepository.value.exitCode !== 0) {
+        return { problems: [`Git could not open the repository for ${project.title}.`] };
+      }
+      const baseRef = yield* delegatedBaseRef(project.workspaceRoot).pipe(Effect.option);
+      if (Option.isNone(baseRef)) {
+        return {
+          ...repository,
+          problems: [`Could not read the base branch for ${project.title}.`],
+        };
+      }
+      const baseCommit = yield* git
+        .execute({
+          operation: "mcp.delegatedBaseCommit",
+          cwd: project.workspaceRoot,
+          args: [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            `${baseRef.value}^{commit}`,
+          ],
+          timeoutMs: 5_000,
+        })
+        .pipe(
+          Effect.map((result) => result.stdout.trim()),
+          Effect.orElseSucceed(() => null),
+        );
+      return !baseCommit
+        ? {
+            ...repository,
+            problems: [
+              `The base branch ${baseRef.value} for ${project.title} has no available commit.`,
+            ],
+          }
         : { ...repository, baseCommit, problems: [] };
     }),
   ),

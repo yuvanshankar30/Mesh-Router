@@ -23,7 +23,7 @@ When an agent delegates a task on the same machine, the account is chosen in thi
 
 To let tasks move by themselves, turn on **Switch accounts for helpers** in the phone's thread settings, or run **Let helpers switch to another account when one is full** from the command palette on web and desktop. A task then moves only to an account of the same provider that reports usage left and has the same model, and never to one billed per use.
 
-An account that does not report its usage counts as unknown, not as free, so a task never moves to one by itself. To keep an account out of a project, turn it off for that project. This covers tasks delegated on the same machine, not new threads an agent launches or tasks on a linked machine. On a linked machine the agent also never picks an account that costs extra, such as an API account or one past its plan with paid use; it asks you which account to use.
+An account that does not report its usage counts as unknown, not as free, so a task never moves to one by itself. To keep an account out of a project, turn it off for that project. For a linked task, turn the account off in the project on the computer that runs the helper. On a linked machine the agent also never picks an account that costs extra, such as an API account or one past its plan with paid use; it asks you which account to use.
 
 The reason is kept with the task: hover over it on web and desktop, or open **Agents** on mobile.
 

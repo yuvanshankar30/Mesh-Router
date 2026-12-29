@@ -707,7 +707,7 @@ export function restartContinuationBlockReason(
   projection: {
     readonly thread: Pick<
       OrchestrationV2AppThread,
-      "archivedAt" | "deletedAt" | "settledOverride" | "snoozedUntil"
+      "archivedAt" | "deletedAt" | "settledOverride" | "snoozedUntil" | "delegatedFrom"
     >;
     readonly runtimeRequests: ReadonlyArray<
       Pick<
@@ -728,6 +728,8 @@ export function restartContinuationBlockReason(
   settled: boolean,
 ) {
   const { thread } = projection;
+  // A linked lead owns the retry. A new prompt here could repeat an edit it already made.
+  if (thread.delegatedFrom !== undefined) return "linked-delegation";
   if (thread.archivedAt !== null) return "archived";
   if (thread.deletedAt !== null) return "deleted";
   if (thread.settledOverride === "settled") return "settled";
