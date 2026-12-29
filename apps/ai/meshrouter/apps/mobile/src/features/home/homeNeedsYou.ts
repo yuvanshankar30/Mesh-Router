@@ -1,16 +1,38 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveProjectFolderDot } from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadListRowStatusInput } from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+
+import { scopedThreadKey } from "../../lib/scopedEntities";
 
 export interface HomeNeedsYouScope {
   readonly environmentId: EnvironmentId | null;
   readonly projectRefs: ReadonlyArray<ScopedProjectRef> | null;
 }
 
+export interface HomeNeedsYouShelves {
+  readonly now: string;
+  /** A settled chat with a queued message is listed outside Settled. */
+  readonly queuedThreadKeys: ReadonlySet<string>;
+}
+
 type HomeNeedsYouThread = ThreadListRowStatusInput &
-  Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt">;
+  Parameters<typeof effectiveSnoozed>[0] &
+  Pick<
+    EnvironmentThreadShell,
+    "id" | "environmentId" | "projectId" | "archivedAt" | "settledOverride"
+  >;
+
+/** Snoozed and settled chats were set aside, so they do not ask for the person. */
+function isSetAside(thread: HomeNeedsYouThread, shelves: HomeNeedsYouShelves): boolean {
+  if (effectiveSnoozed(thread, { now: shelves.now })) return true;
+  return (
+    thread.settledOverride === "settled" &&
+    !shelves.queuedThreadKeys.has(scopedThreadKey(thread.environmentId, thread.id))
+  );
+}
 
 function matchesScope(
   thread: Pick<EnvironmentThreadShell, "environmentId" | "projectId" | "archivedAt">,
@@ -33,17 +55,23 @@ export function homeThreadNeedsYou(thread: ThreadListRowStatusInput): boolean {
 export function homeNeedsYouThreads<T extends HomeNeedsYouThread>(
   threads: ReadonlyArray<T>,
   scope: HomeNeedsYouScope,
+  shelves: HomeNeedsYouShelves,
 ): T[] {
-  return threads.filter((thread) => matchesScope(thread, scope) && homeThreadNeedsYou(thread));
+  return threads.filter(
+    (thread) =>
+      matchesScope(thread, scope) && !isSetAside(thread, shelves) && homeThreadNeedsYou(thread),
+  );
 }
 
 export function homeNeedsYouDelegatedChildren<T extends HomeNeedsYouThread>(
   children: ReadonlyMap<string, ReadonlyArray<T>>,
   scope: HomeNeedsYouScope,
+  shelves: HomeNeedsYouShelves,
 ): ReadonlyMap<string, ReadonlyArray<T>> {
   const matching = new Map<string, ReadonlyArray<T>>();
   for (const [key, rows] of children) {
-    const kept = homeNeedsYouThreads(rows, scope);
+    // Helpers follow the same set-aside rule as the chats above them.
+    const kept = homeNeedsYouThreads(rows, scope, shelves);
     if (kept.length > 0) matching.set(key, kept);
   }
   return matching;
@@ -60,4 +88,30 @@ export function homeNeedsYouProjectScopes<
       ),
     ),
   );
+}
+
+const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
+const ignoreToggle = () => {};
+
+/**
+ * The filter opens every folder and Pinned, so no chat it counts hides behind a heading. A tap on
+ * a heading then does nothing: it would change the saved folds without showing it.
+ */
+export function homeNeedsYouFolds<Heading>(
+  filtering: boolean,
+  folds: {
+    readonly collapsedKeys: ReadonlySet<string>;
+    readonly toggledGroupKeys: ReadonlySet<string> | undefined;
+    readonly toggleFolder: (foldKey: string) => void;
+    readonly toggleGroup: (heading: Heading) => void;
+  },
+): typeof folds {
+  return filtering
+    ? {
+        collapsedKeys: NOTHING_COLLAPSED,
+        toggledGroupKeys: undefined,
+        toggleFolder: ignoreToggle,
+        toggleGroup: ignoreToggle,
+      }
+    : folds;
 }

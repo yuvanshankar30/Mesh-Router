@@ -252,6 +252,14 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   expect(loaded.layout.items).toHaveLength(160);
   expect(loaded.olderSettledShelf.isListed(threads[150]!)).toBe(true);
   expect(loaded.items).not.toBe(loading.items);
+
+  // A filtered list neither pages in older settled threads nor counts them in the header.
+  expect(loaded.olderSettledShelf.visibleCount).toBe(10);
+  await act(async () =>
+    root.render(<Probe input={{ ...input, hidesOlderSettled: true }} tab="chats" />),
+  );
+  expect(seen.at(-1)!.olderSettledShelf.visibleCount).toBe(0);
+  expect(seen.at(-1)!.layout.settledCount).toBe(1050);
 });
 
 it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts becoming ready while updating real changes", async () => {

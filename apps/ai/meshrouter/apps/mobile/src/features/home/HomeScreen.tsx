@@ -148,6 +148,7 @@ import {
 import { showsAccountUsageBar } from "./accountUsageBarPresentation";
 import {
   homeNeedsYouDelegatedChildren,
+  homeNeedsYouFolds,
   homeNeedsYouProjectScopes,
   homeNeedsYouThreads,
 } from "./homeNeedsYou";
@@ -457,9 +458,11 @@ export function HomeScreen(props: HomeScreenProps) {
     }),
     [props.selectedEnvironmentId, scopedProjectGroup],
   );
+  const now = useThreadListNow(props.threads);
+  const needsYouShelves = useMemo(() => ({ now, queuedThreadKeys }), [now, queuedThreadKeys]);
   const needsYouThreads = useMemo(
-    () => homeNeedsYouThreads(props.threads, needsYouScope),
-    [props.threads, needsYouScope],
+    () => homeNeedsYouThreads(props.threads, needsYouScope, needsYouShelves),
+    [props.threads, needsYouScope, needsYouShelves],
   );
   const [needsYouFilterActive, setNeedsYouFilterActive] = useState(false);
   if (needsYouFilterActive && needsYouThreads.length === 0) setNeedsYouFilterActive(false);
@@ -526,6 +529,12 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleProjectFolder,
   } = useThreadListShelfPreferences();
+  const listedFolds = homeNeedsYouFolds(needsYouFiltering, {
+    collapsedKeys: collapsedProjectFolderKeys,
+    toggledGroupKeys,
+    toggleFolder: toggleProjectFolder,
+    toggleGroup: toggleThreadGroup,
+  });
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const {
@@ -539,10 +548,9 @@ export function HomeScreen(props: HomeScreenProps) {
     projectScopes: listedProjectScopes,
     threads: listedThreads,
     filterScope: scopedProjectGroup,
-    collapsedKeys: collapsedProjectFolderKeys,
+    collapsedKeys: listedFolds.collapsedKeys,
     selectedThreadKey,
   });
-  const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
@@ -586,9 +594,9 @@ export function HomeScreen(props: HomeScreenProps) {
   const listedDelegatedChildren = useMemo(
     () =>
       needsYouFiltering
-        ? homeNeedsYouDelegatedChildren(delegatedChildren, needsYouScope)
+        ? homeNeedsYouDelegatedChildren(delegatedChildren, needsYouScope, needsYouShelves)
         : delegatedChildren,
-    [needsYouFiltering, delegatedChildren, needsYouScope],
+    [needsYouFiltering, delegatedChildren, needsYouScope, needsYouShelves],
   );
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -623,8 +631,9 @@ export function HomeScreen(props: HomeScreenProps) {
     snoozedShelfExpanded,
     settledShelfExpanded,
     selectedThreadKey,
-    toggledGroupKeys,
+    toggledGroupKeys: listedFolds.toggledGroupKeys,
     delegatedChildren: listedDelegatedChildren,
+    hidesOlderSettled: needsYouFiltering,
   });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
@@ -819,7 +828,7 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListPinnedHeader
           collapsed={item.collapsed}
-          onToggle={toggleProjectFolder}
+          onToggle={listedFolds.toggleFolder}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -845,7 +854,7 @@ export function HomeScreen(props: HomeScreenProps) {
           actions={props.bulkActions}
           newThreadDestinations={groupDestinationsOf(item.heading.group.id)}
           onNewThreadInGroup={props.onNewThreadInGroup}
-          onToggle={toggleThreadGroup}
+          onToggle={listedFolds.toggleGroup}
           pane={sidebarSurface ? "sidebar" : "screen"}
         />
       );
@@ -860,7 +869,7 @@ export function HomeScreen(props: HomeScreenProps) {
             (id) => rowPermissionsByEnvironmentId.get(id)?.canOperateThread ?? false,
           ),
         onNewThreadInProject,
-        onToggle: toggleProjectFolder,
+        onToggle: listedFolds.toggleFolder,
         onToggleShowAll: toggleProjectFolderShowAll,
         pane: sidebarSurface ? "sidebar" : "screen",
       });
@@ -926,7 +935,7 @@ export function HomeScreen(props: HomeScreenProps) {
         depth={item.depth}
         nestedCollapsed={item.nestedCollapsed}
         nestedFoldKey={item.nestedFoldKey}
-        onToggleNested={toggleProjectFolder}
+        onToggleNested={listedFolds.toggleFolder}
         variant={item.item.variant}
         outline={item.item.outline}
         groupEnd={item.item.groupEnd}
@@ -1025,6 +1034,7 @@ export function HomeScreen(props: HomeScreenProps) {
     threadSearchMatchByKey,
     rowLayout,
     threadSwipes,
+    needsYouFiltering,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
