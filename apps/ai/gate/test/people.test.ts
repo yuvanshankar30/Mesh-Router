@@ -484,6 +484,81 @@ describe("test 7: removing someone", () => {
     expect(await answer(await get("/env/b-mac/echo", a))).toEqual(UNKNOWN);
     expect(await answer(await get("/env/a-mac/echo", a))).toEqual(UNKNOWN);
   });
+
+  it("ends what an email signed in when the email goes to someone else", async () => {
+    await deploy(BOTH);
+    const [a, two, b] = [await browser(A), await browser(A_TWO), await browser(B)];
+    const aPhone = await phone(a, A_TWO);
+    const all = [two, aPhone, await watch(aPhone)];
+    const code = await appCode(A_TWO);
+    await deploy({
+      ...BOTH,
+      people: [
+        { id: "person-a", emails: [A] },
+        { id: "person-b", emails: [B, A_TWO] },
+      ],
+    });
+    for (const cookie of all)
+      expect(await answer(await get("/env/b-mac/echo", cookie))).toEqual(SIGNED_OUT);
+    expect(await answer(await post("/gate/app/session", "", code))).toEqual(REFUSED);
+    expect([await status(a), await status(b)]).toEqual([200, 200]);
+    // B, who has the email now, signs in with it.
+    expect((await get("/env/b-mac/echo", await browser(A_TWO))).status).toBe(200);
+    await askedOfB();
+  });
+
+  it("keeps an older gate's sessions for its one person, and for nobody else", async () => {
+    const { people: _people, ...older } = BOTH;
+    const old: Settings = {
+      ...older,
+      allowedEmails: [A, B],
+      computers: BOTH.computers.map(({ owner: _owner, ...one }) => one),
+    };
+    await deploy(old);
+    const [a, b] = [await browser(A), await browser(B)];
+    // The older gate wrote no note of whose an email was.
+    await control("forget-emails");
+    await deploy(old);
+    expect([await status(a), await status(b)]).toEqual([200, 200]);
+    await control("forget-emails");
+    await deploy({
+      ...BOTH,
+      people: [{ id: "owner", emails: [A] }, ...ONLY_B.people!],
+      computers: [{ ...BOTH.computers[0]!, owner: "owner" }, ...ONLY_B.computers],
+    });
+    expect([await status(a), await status(b)]).toEqual([200, 401]);
+  });
+});
+
+describe("what everyone shares", () => {
+  it("holds at most 100 sessions of one person, and the longest unused goes first", async () => {
+    const [b, first] = [await browser(B), await browser(A)];
+    await control("age", "60000");
+    let last = "";
+    for (let i = 0; i < 100; i++) last = await browser(i % 2 ? A : A_TWO);
+    expect([await status(first), await status(last), await status(b)]).toEqual([401, 200, 200]);
+    const devices = (await (await get("/gate/devices", last)).json()) as unknown[];
+    expect(devices).toHaveLength(100);
+  });
+
+  it("takes no huge answer from a computer", async () => {
+    const a = await browser(A);
+    const online = async (url: string) => {
+      const { computers } = (await (await get(url, a)).json()) as {
+        computers: { online: boolean }[];
+      };
+      return computers.map((one) => one.online);
+    };
+    const pad = async (bytes: number) => (await get(`/env/a-mac/pad?${bytes}`, a)).text();
+    await pad(1_000_000);
+    expect(await online("/gate/computers")).toEqual([false]);
+    // A long chat list is a normal one.
+    expect(await online("/gate/watch/home")).toEqual([true]);
+    await pad(17 * 1024 * 1024);
+    expect(await online("/gate/watch/home")).toEqual([false]);
+    await pad(0);
+    expect(await online("/gate/computers")).toEqual([true]);
+  });
 });
 
 describe("the saved chat list", () => {
@@ -499,6 +574,15 @@ describe("the saved chat list", () => {
       );
     return a;
   }
+
+  it("answers 120 calls a minute for each person", async () => {
+    const [a, two, b] = [await browser(A), await browser(A_TWO), await browser(B)];
+    for (let i = 0; i < 120; i++)
+      expect((await get("/gate/saved", i % 2 ? a : two)).status).toBe(200);
+    expect((await get("/gate/saved", two)).status).toBe(429);
+    expect((await save(a, [row("a-mac", "x")])).status).toBe(429);
+    expect((await get("/gate/saved", b)).status).toBe(200);
+  });
 
   it("gives back what was saved, the newest first, and removes", async () => {
     const a = await empty();

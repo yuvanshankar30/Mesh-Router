@@ -110,6 +110,9 @@ const reply = (body, type, extra = {}) =>
   new Response(body, { headers: { "content-type": type, ...extra } });
 
 let monitorDown = false;
+/** How many bytes of nothing come before its status and its chat list. */
+let pad = 0;
+const padded = (value) => reply(" ".repeat(pad) + JSON.stringify(value), "application/json");
 /** Everything this computer was asked since the last look. */
 const asked = [];
 
@@ -132,7 +135,11 @@ export default {
     }
     if (path === "/api/auth/session") {
       if (monitorDown) return new Response("private detail", { status: 503 });
-      return Response.json({ authenticated: !expired });
+      return padded({ authenticated: !expired });
+    }
+    if (path === "/pad") {
+      pad = Number(url.search.slice(1));
+      return new Response("");
     }
     if (expired && (path.startsWith("/api/") || path === "/ws"))
       return Response.json({ code: "auth_invalid" }, { status: 401 });
@@ -191,7 +198,7 @@ export default {
         if (linked === "silent") await new Promise((resolve) => setTimeout(resolve, 10_000));
         return Response.json({ projects: [], threads: [] });
       }
-      return Response.json({
+      return padded({
         projects: [{ id: "p1", title: "hello" }],
         threads: [
           thread("old", { updatedAt: "2026-12-25T10:00:00.000Z" }),

@@ -49,7 +49,8 @@ The settings check refuses a computer with no owner or an unknown one, and an em
 can't be deployed, and a gate that finds one lets nobody in. An older file with only `allowedEmails` means what it
 always did: one person (id `owner`) with all those emails, who owns every computer. Its computers name no owner, and a
 file with both lists is refused. There is no admin role in the app, so there is no admin page to attack.
-A computer id is never given to another owner: the new owner's computer gets a new id.
+A computer id is never given to another owner: the new owner's computer gets a new id. A person's id is never given to
+someone else either. An email may move to another person: the gate notes whose each one was, and ends what it had signed in.
 
 **Inviting.** No invite links. A computer needs a private link that is fixed at deploy, so the host has to act anyway:
 
@@ -81,7 +82,7 @@ and with it the person who was removed.
 |---|---|---|
 | Settings file and Worker | Person ids, emails, computer names | Deleted by the host |
 | Worker secrets | One token per computer, the voice key | Their computers' tokens deleted |
-| Gate storage: sign-ins | Hashed sessions and one-time codes, with email and times | Deleted the first time the gate starts with the new settings |
+| Gate storage: sign-ins | Hashed sessions and one-time codes, with email and times, and whose each email is | Deleted the first time the gate starts with the new settings |
 | Gate storage: request counts | Counts per minute, some under the visitor's IP address | Nothing to do: a count over a minute old is deleted the next time the gate counts a request |
 | Gate storage: saved chat list (before, in Firestore) | Chat id, title, a summary (the title's first line, up to 280 characters), status, AI service, account name, computer, times | Their rows deleted |
 | Google sign-in (Firebase) | Their account in the Firebase project | Deleted by the host |

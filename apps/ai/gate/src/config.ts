@@ -23,6 +23,13 @@ export const LIMITS = {
   savedBytes: 128 * 1024,
   savedListed: 1000,
   savedPerPerson: 5000,
+  /** Reads and saves of that list a minute, for each person. */
+  savedPerMinute: 120,
+  /** Sessions at once for each person: every start and sign-in looks at all of them. */
+  sessionsPerPerson: 100,
+  /** The largest answers of a computer read into the memory that everyone shares. */
+  statusBytes: 64 * 1024,
+  watchBytes: 16 * 1024 * 1024,
   /**
    * How long a computer may take to start answering before it counts as offline: the computer
    * list, the watch's chat list, a WebSocket, and a read. Writes have no limit, because one that
@@ -41,9 +48,8 @@ export const LIMITS = {
   /** Voice typing: recordings a minute for each person, and the largest one in bytes. */
   voicePerMinute: 30,
   voiceBytes: 16 * 1024 * 1024,
+  /** Tries to sign in or connect a device. No shared cap, so a stranger cannot lock everyone else out. */
   signInPerIp: 10,
-  signInOverall: 30,
-  /** Tries to connect a device. No shared cap, so a stranger cannot lock everyone else out. */
   connectPerIp: 60,
   connectCodesPerSession: 10,
   anonymousPerIp: 60,

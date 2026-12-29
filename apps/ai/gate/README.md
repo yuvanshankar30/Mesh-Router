@@ -93,10 +93,13 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
 - A computer that accepts a connection but never answers is given up on: 10 s to open a WebSocket
   (90 s for the preview browser's, which the computer may have to install first), 30 s for the first
   byte of a read. Writes have no limit.
-- Limits per minute: sign-in 10 per address and 30 overall; `/gate/app/connect` and
-  `/gate/app/connect/finish` share 60 per address (no shared cap); making connect codes 10 per
-  session; other signed-out calls to `/gate` and `/env` 60 per address and 300 overall; signed in
-  3000 per session.
+- Limits per minute: sign-in 10 per address; `/gate/app/connect` and
+  `/gate/app/connect/finish` share 60 per address (neither has a shared cap, so a stranger cannot
+  lock people out); making connect codes 10 per session; other signed-out calls to `/gate` and
+  `/env` 60 per address and 300 overall; `/gate/saved` 120 for each person; signed in 3000 per
+  session. An IPv6 address counts as its whole `/64` network.
+- Each person has at most 100 sessions. One more ends the one that was unused the longest.
+- A computer's status over 64 KB, or an answer for the watch over 16 MB, counts as no answer.
 - Anything that goes wrong inside answers `503` or `401`.
 
 ### Blocked computer routes (`src/proxy.ts`)
@@ -166,7 +169,11 @@ does not exist. One person may have more than one email. The check refuses a com
 
 An older file with only `allowedEmails` still works and means what it always did: one person, with all those emails, who
 owns every computer. Its computers name no `owner`. A file with both `people` and `allowedEmails` is refused. When you
-change an older file, give yourself the id `owner`, and your saved chat list stays.
+change an older file, give yourself the id `owner`, and your saved chat list and sign-ins stay. Anyone else who was in that
+file signs in again.
+
+When an email moves to another person, everything it had signed in ends. Never give a person's id to someone else: the saved
+chat list belongs to the id.
 
 The reasons, and the tests, are in the [design](../../../docs/guides/people-design.md).
 

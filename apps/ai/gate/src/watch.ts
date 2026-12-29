@@ -3,6 +3,7 @@
  * messages only over one, so these answer in a few small lists and send in one request.
  */
 import { type Env, type GateConfig, LIMITS } from "./config.ts";
+import { jsonUpTo } from "./http.ts";
 import { isRunning, jobAgents, type JobThread } from "./job.ts";
 import type { Computer } from "./settings.ts";
 import { computer, requestHeaders, startsWithin } from "./proxy.ts";
@@ -119,7 +120,7 @@ async function read(
     if (response.status === 404) throw new Refused(404, "not_found");
     throw new Refused(502, response.status === 401 ? TOKEN_REFUSED : "computer_refused");
   }
-  return response.json();
+  return jsonUpTo(response, LIMITS.watchBytes);
 }
 
 type Option = { id: string; value: string | boolean };

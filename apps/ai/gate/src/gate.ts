@@ -117,7 +117,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
          CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, name TEXT NOT NULL, removed INTEGER);
          CREATE TABLE IF NOT EXISTS connects (parent TEXT PRIMARY KEY, hash TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, challenge TEXT, name TEXT, number TEXT, approved INTEGER NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);
-         CREATE TABLE IF NOT EXISTS saved (person TEXT NOT NULL, computer TEXT NOT NULL, session TEXT NOT NULL, updated TEXT NOT NULL, row TEXT NOT NULL, PRIMARY KEY (person, computer, session));`,
+         CREATE TABLE IF NOT EXISTS saved (person TEXT NOT NULL, computer TEXT NOT NULL, session TEXT NOT NULL, updated TEXT NOT NULL, row TEXT NOT NULL, PRIMARY KEY (person, computer, session));
+         CREATE TABLE IF NOT EXISTS emails (email TEXT PRIMARY KEY, person TEXT NOT NULL);`,
       );
       this.forgetRemoved();
     }
@@ -129,12 +130,27 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     forgetRemoved(): void {
       const sql = this.ctx.storage.sql;
       this.sweep();
+      // An email can be another person's now, and what it signed in before is not theirs. An older
+      // gate kept no note of whose it was: it had one person, who is `owner`.
+      const was = new Map(
+        sql
+          .exec<{ email: string; person: string }>("SELECT email, person FROM emails")
+          .toArray()
+          .map(({ email, person }) => [email, person]),
+      );
+      const moved = ({ email }: { email: string }) =>
+        personOf(this.settings, email) !== (was.get(email) ?? "owner");
+      const sessions = sql.exec<{ hash: string; email: string }>("SELECT hash, email FROM sessions");
+      for (const { hash } of sessions.toArray().filter(moved)) this.end(hash);
       for (const table of ["one_time_codes", "connects"]) {
         const emails = sql.exec<{ email: string }>(`SELECT DISTINCT email FROM ${table}`).toArray();
-        for (const { email } of emails)
-          if (personOf(this.settings, email) === null)
-            sql.exec(`DELETE FROM ${table} WHERE email = ?`, email);
+        for (const { email } of emails.filter(moved))
+          sql.exec(`DELETE FROM ${table} WHERE email = ?`, email);
       }
+      sql.exec("DELETE FROM emails");
+      for (const { id, emails } of peopleOf(this.settings))
+        for (const email of emails)
+          sql.exec("INSERT OR REPLACE INTO emails (email, person) VALUES (?, ?)", email, id);
       const kept = new Set(
         peopleOf(this.settings).flatMap(({ id, emails }) =>
           computersOf(this.settings, emails[0] ?? "").map((entry) => `${id}/${entry.id}`),
@@ -155,6 +171,10 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       return session && person
         ? { person, computers: computersOf(this.settings, session.email) }
         : null;
+    }
+
+    emailsOf(person: string | null): string[] {
+      return peopleOf(this.settings).find(({ id }) => id === person)?.emails ?? [];
     }
 
     /** Cron calls this RPC directly. It is not a browser route. */
@@ -237,10 +257,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     }
 
     signInAllowed(ip: string): boolean {
-      // Per address first, so one blocked address does not use up everyone's share.
-      return (
-        this.count(`signin:${ip}`, LIMITS.signInPerIp) && this.count("signin", LIMITS.signInOverall)
-      );
+      return this.count(`signin:${ip}`, LIMITS.signInPerIp);
     }
 
     connectAllowed(ip: string): boolean {
@@ -284,8 +301,16 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
 
     insert(hash: string, email: string, from?: Session): void {
       const now = Date.now();
+      const { sql } = this.ctx.storage;
       this.sweep();
-      this.ctx.storage.sql.exec(
+      const over = sql.exec<{ hash: string }>(
+        `SELECT hash FROM sessions WHERE email IN (SELECT value FROM json_each(?))
+         ORDER BY seen DESC LIMIT -1 OFFSET ?`,
+        JSON.stringify(this.emailsOf(personOf(this.settings, email))),
+        LIMITS.sessionsPerPerson - 1,
+      );
+      for (const old of over.toArray()) this.end(old.hash);
+      sql.exec(
         "INSERT INTO sessions (hash, email, created, seen) VALUES (?, ?, ?, ?)",
         hash,
         email,
@@ -483,6 +508,11 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       return caller !== null && this.count(`voice:${caller.person}`, LIMITS.voicePerMinute);
     }
 
+    savedAllowed(hash: string): boolean {
+      const caller = this.caller(hash);
+      return caller !== null && this.count(`saved:${caller.person}`, LIMITS.savedPerMinute);
+    }
+
     /** Whether this person has as many live connections as one may have. */
     isFull(person: string): boolean {
       let open = this.connecting.get(person) ?? 0;
@@ -677,8 +707,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
 
     /** Ends every session and unused code of the person behind one session, and nobody else's. */
     endAll(by: string): void {
-      const person = this.caller(by)?.person;
-      const emails = peopleOf(this.settings).find(({ id }) => id === person)?.emails ?? [];
+      const emails = this.emailsOf(this.caller(by)?.person ?? null);
       // First, so a device whose time was already up does not count as removed.
       this.sweep();
       const sql = this.ctx.storage.sql;

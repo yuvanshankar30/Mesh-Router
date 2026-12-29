@@ -1,7 +1,7 @@
 import { type Env, type GateConfig, LIMITS, settingsOf } from "./config.ts";
 import { type Fresh, gateClass, sha256 } from "./gate.ts";
 import { computerStatus } from "./health.ts";
-import { appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
+import { addressOf, appCsp, empty, json, NO_CONTENT_CSP, secure, signInCsp } from "./http.ts";
 import { proxy, target } from "./proxy.ts";
 import { savedChange } from "./saved.ts";
 import { type Computer, computersOf, type Settings, voiceName } from "./settings.ts";
@@ -169,6 +169,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
 
   /** The caller's saved chat list. The object checks whose rows and computers they are. */
   async function savedCall(stub: Stub, request: Request, hash: string): Promise<Response> {
+    if (!(await stub.savedAllowed(hash))) return limited();
     if (request.method === "GET") {
       const rows = await stub.savedRows(hash);
       return rows ? json(200, { rows }) : signedOut();
@@ -246,7 +247,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       return json(403, { error: "forbidden" });
 
     const stub = env.GATE.get(env.GATE.idFromName("gate")) as Stub;
-    const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+    const ip = addressOf(request.headers.get("cf-connecting-ip") ?? "unknown");
     const token = readToken(request);
     const hash = token ? await sha256(token) : null;
 

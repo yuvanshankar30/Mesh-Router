@@ -33,10 +33,13 @@ export class Gate extends Production {
   rename(email: string) {
     this.ctx.storage.sql.exec("UPDATE sessions SET email = ?", email);
   }
+  forgetEmails() {
+    this.ctx.storage.sql.exec("DELETE FROM emails");
+  }
   /** Every table but the request counts, as text. */
   stored() {
     const { sql } = this.ctx.storage;
-    return ["sessions", "children", "one_time_codes", "devices", "connects", "saved"]
+    return ["sessions", "children", "one_time_codes", "devices", "connects", "saved", "emails"]
       .map((table) => `${table} ${JSON.stringify(sql.exec(`SELECT * FROM ${table}`).toArray())}`)
       .join("\n");
   }
@@ -57,6 +60,7 @@ export default {
     if (url.pathname === "/__test/drop-alarm") await stub.dropAlarm();
     if (url.pathname === "/__test/rearm") await stub.rearm();
     if (url.pathname === "/__test/rename") await stub.rename(value);
+    if (url.pathname === "/__test/forget-emails") await stub.forgetEmails();
     if (url.pathname === "/__test/stored") return new Response(await stub.stored());
     // A live connection as the Worker would ask for it, without the Worker's own check.
     if (url.pathname.startsWith("/__test/relay/"))
