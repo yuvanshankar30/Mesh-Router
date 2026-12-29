@@ -171,9 +171,15 @@ it.effect("forgets the computers only when the gate itself says the phone was re
   );
 });
 
-it.effect.each(["explicit", "expired", "changed email", "new session"])(
-  "clears phone titles and drafts before sign-in after %s",
-  (change) =>
+it.effect.each([
+  { change: "explicit", keeps: false },
+  { change: "expired", keeps: false },
+  { change: "changed email", keeps: false },
+  // The same person again, after their sign-in ran out: their unsent drafts are still theirs.
+  { change: "same person", keeps: true },
+])(
+  "clears phone titles and drafts before another person's sign-in ($change)",
+  ({ change, keeps }) =>
     Effect.gen(function* () {
       const saved = new Map<string, string>();
       mocks.savedComputers.mockImplementation((key) => saved.get(key) ?? null);
@@ -212,18 +218,18 @@ it.effect.each(["explicit", "expired", "changed email", "new session"])(
       });
       try {
         if (change === "explicit") yield* Effect.promise(() => signOutOfGate(false));
-        if (change === "expired") {
+        if (change === "expired" || keeps) {
           expired = true;
           yield* Effect.promise(checkGateSession);
           expired = false;
         }
-        if (change !== "new session") email = "b@example.com";
+        if (!keeps) email = "b@example.com";
         if (change !== "changed email") createdAt = "next";
         yield* Effect.promise(checkGateSession);
         expect(appAtomRegistry.get(gateSessionAtom)).toEqual({ state: "signed-in", email });
-        expect(visible).toEqual([]);
-        expect(saved.has("meshrouter.computers")).toBe(false);
-        expect(appAtomRegistry.get(unseenComputersAtom)).toBeNull();
+        expect(visible).toHaveLength(keeps ? 1 : 0);
+        expect(saved.has("meshrouter.computers")).toBe(keeps);
+        if (!keeps) expect(appAtomRegistry.get(unseenComputersAtom)).toBeNull();
       } finally {
         unsubscribe();
       }
@@ -240,6 +246,45 @@ it.effect.each(["explicit", "expired", "changed email", "new session"])(
       ),
     ),
 );
+
+it("opens with its chats when the gate gives no answer, unless that sign-in had ended", async () => {
+  vi.useFakeTimers();
+  const saved = new Map<string, string>();
+  mocks.savedComputers.mockImplementation((key) => saved.get(key) ?? null);
+  mocks.write.mockImplementation((key: string, value: string) => saved.set(key, value));
+  const answers = {
+    signedIn: async () => Response.json({ email: "a@example.com", createdAt: "first" }),
+    offline: () => Promise.reject(new TypeError("offline")),
+    unwell: async () => Response.json({ error: "unavailable" }, { status: 503 }),
+    silent: () => new Promise<Response>(() => {}),
+    ended: async () => Response.json({ error: "signed_out" }, { status: 401 }),
+  };
+  /** The app starts again, and the gate answers like this. */
+  const launch = async (answer: keyof typeof answers) => {
+    appAtomRegistry.reset();
+    vi.stubGlobal("fetch", answers[answer]);
+    void checkGateSession();
+    await vi.advanceTimersByTimeAsync(5_000);
+    return appAtomRegistry.get(gateSessionAtom);
+  };
+  const signedIn = { state: "signed-in", email: "a@example.com" };
+  try {
+    expect(await launch("signedIn")).toEqual(signedIn);
+    writeKnownComputers(JSON.stringify([{ id: "a-mac", label: "Office", environmentId: "a" }]));
+    expect(await launch("offline")).toEqual(signedIn);
+    expect(await launch("unwell")).toEqual(signedIn);
+    expect(await launch("silent")).toEqual(signedIn);
+    expect(await launch("ended")).toEqual({ state: "signed-out" });
+    expect(await launch("offline")).toEqual({ state: "signed-out" });
+    expect(await launch("silent")).toEqual({ state: "unknown" });
+  } finally {
+    mocks.savedComputers.mockReset();
+    mocks.write.mockReset();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    appAtomRegistry.reset();
+  }
+});
 
 it.each(["secure store", "marker"])(
   "revokes across restarts when writing the %s fails",

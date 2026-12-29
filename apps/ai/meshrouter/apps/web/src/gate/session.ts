@@ -109,7 +109,6 @@ export async function clearEarlierSession(): Promise<boolean> {
   const tabVisit = tab.getItem(OWNER_KEY);
   if (
     (owner !== null && owner !== email) ||
-    (tabVisit !== null && tabVisit !== visit) ||
     (previous !== null ? previous !== start : legacy !== null && legacy !== end)
   ) {
     ending = true;
@@ -118,6 +117,9 @@ export async function clearEarlierSession(): Promise<boolean> {
     window.location.reload();
     return false;
   }
+  // A tab the browser put to sleep or reopened keeps its own storage from an earlier sign-in. The
+  // rest is this sign-in's, with drafts other tabs are writing.
+  if (tabVisit !== null && tabVisit !== visit) tab.clear();
   // A missing marker is not proof that this browser has no cached data.
   if (previous === null && legacy === null) await wipeLeftovers(true);
   if (ending) return false;

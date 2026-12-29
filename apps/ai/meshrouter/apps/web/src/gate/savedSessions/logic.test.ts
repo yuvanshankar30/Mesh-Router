@@ -6,7 +6,9 @@ import {
   DAILY_WRITE_CAP,
   deletedIds,
   documentId,
+  LISTED_MAX,
   looksSecret,
+  newestSessions,
   offlineSessions,
   rereadDelay,
   safeText,
@@ -87,6 +89,33 @@ describe("change detector and limits", () => {
     reloaded.upsert("x", session(), T + 10_000);
     expect(flush(reloaded, T + 60_000)).toEqual([]);
     expect(flush(reloaded, T + 24 * 3_600_000)).toHaveLength(1);
+  });
+
+  it("counts only writes that arrived against the daily cap", () => {
+    const scheduler = new WriteScheduler(new Map(), storage());
+    for (let i = 0; i < DAILY_WRITE_CAP; i++) scheduler.upsert(`${i}`, session(), T);
+    for (const op of scheduler.take(T + 5_000)) scheduler.settle(op, false, T + 5_000);
+    expect(flush(scheduler, T + 65_000)).toHaveLength(DAILY_WRITE_CAP);
+    scheduler.upsert("x", session(), T + 70_000);
+    expect(flush(scheduler, T + 80_000)).toEqual([]);
+  });
+
+  it("saves no more chats than the gate lists, so a reload writes nothing again", () => {
+    const row = (index: number, patch: Partial<SavedSession> = {}) => {
+      const updatedAt = new Date(T + index * 1_000).toISOString();
+      return [`pc_${index}`, session({ sessionId: String(index), updatedAt, ...patch })] as const;
+    };
+    const live = new Map(Array.from({ length: 5_000 }, (_, index) => row(index)));
+    const first = newestSessions(live, new Map());
+    expect(first.size).toBe(LISTED_MAX);
+    expect(first.has("pc_4000")).toBe(true);
+    expect(first.has("pc_3999")).toBe(false);
+
+    // What the gate gives back after a reload. A chat that is used again counts as new.
+    const listed = new Map(first);
+    live.set(...row(3, { updatedAt: new Date(T + 9_000_000).toISOString() }));
+    const next = newestSessions(live, listed);
+    expect([...next.keys()].filter((id) => !listed.has(id))).toEqual(["pc_3"]);
   });
 
   it("deletes only what was stored", () => {
@@ -201,6 +230,27 @@ describe("saved chats at the gate", () => {
     expect(batches).toEqual([[op], [other]]);
     const refused = async () => Response.json({ error: "unknown_computer" }, { status: 404 });
     expect(await writeSaved(refused, [op])).toBe("unknown-computer");
+  });
+
+  it("treats a full minute and a silent gate as a failure to try again", async () => {
+    const full = async () => Response.json({ error: "rate_limited" }, { status: 429 });
+    expect(await readSaved(full, known)).toEqual({ kind: "failed", code: "429" });
+    expect(await writeSaved(full, [op])).toBe("failed");
+
+    const giveUp = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(giveUp.signal);
+    try {
+      const silent: typeof fetch = (_url, init) =>
+        new Promise((_, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new Error("timeout"))),
+        );
+      const waiting = Promise.all([readSaved(silent, known), writeSaved(silent, [op])]);
+      expect(timeout).toHaveBeenCalledTimes(2);
+      giveUp.abort();
+      expect(await waiting).toEqual([{ kind: "failed", code: "offline" }, "failed"]);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it("posts removals and upserts within both limits, including escaped characters", async () => {

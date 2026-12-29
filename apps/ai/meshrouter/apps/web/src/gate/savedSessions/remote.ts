@@ -5,6 +5,8 @@ import { keyOf, type Computer, type SavedSession, type SessionStatus, type Write
 /** What the gate takes in one POST. */
 export const MAX_ENTRIES = 50;
 export const MAX_BYTES = 128 * 1024;
+// One request at a time, so one that never ends would stop all saving until a reload.
+const TIMEOUT_MS = 30_000;
 
 const FIELDS = [
   "sessionId",
@@ -51,7 +53,10 @@ export async function readSaved(
 ): Promise<ReadAnswer> {
   let response: Response;
   try {
-    response = await send("/gate/saved", { cache: "no-store" });
+    response = await send("/gate/saved", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   } catch {
     return { kind: "failed", code: "offline" };
   }
@@ -129,6 +134,7 @@ export async function writeSaved(
       method: "POST",
       headers: { "content-type": "application/json" },
       body: bodyOf(ops),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     return "failed";

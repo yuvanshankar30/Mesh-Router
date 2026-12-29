@@ -271,6 +271,28 @@ describe("gate session", () => {
     },
   );
 
+  it("clears only itself when a tab from an earlier sign-in is opened again", async () => {
+    let info = { email: "a@example.com", createdAt: "first" };
+    vi.stubGlobal("fetch", async () => Response.json(info));
+    await session.clearEarlierSession();
+    const oldTab = tab;
+    oldTab.setItem("t3code:sidebar-project-scope:v1", "old");
+
+    // Another tab signs in again and gets a draft.
+    stubBrowser();
+    info = { email: "b@example.com", createdAt: "second" };
+    await session.clearEarlierSession();
+    local.setItem("t3code:composer-drafts:v1", "new draft");
+    deleted.length = 0;
+
+    Object.assign(window, { sessionStorage: oldTab });
+    expect(await session.clearEarlierSession()).toBe(true);
+    expect(oldTab.getItem("t3code:sidebar-project-scope:v1")).toBeNull();
+    expect(local.getItem("t3code:composer-drafts:v1")).toBe("new draft");
+    expect(deleted).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it.each(["read", "write"])(
     "clears cached chats after a saved list %s gets a 401",
     async (action) => {

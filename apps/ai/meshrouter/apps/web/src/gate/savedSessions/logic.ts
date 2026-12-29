@@ -204,6 +204,11 @@ export class WriteScheduler {
 
   settle(op: WriteOp, ok: boolean, now: number): void {
     if (!ok) {
+      const used = this.written(now);
+      this.storage.setItem(
+        CAP_KEY,
+        JSON.stringify({ day: used.day, count: Math.max(0, used.count - 1) }),
+      );
       if (!this.pending.has(op.id)) {
         this.pending.set(op.id, { ...op, since: now, retryAt: now + RETRY_MS });
       }
@@ -217,6 +222,28 @@ export class WriteScheduler {
     if (this.written(now).count >= DAILY_WRITE_CAP) return 3_600_000;
     return Math.max(0, Math.min(...[...this.pending.values()].map((e) => this.dueAt(e))) - now);
   }
+}
+
+/** The most rows the gate lists. */
+export const LISTED_MAX = 1_000;
+
+/**
+ * The live sessions worth saving. Of more than the gate lists, the older ones would never show,
+ * and every load would save them again and use up the daily cap.
+ */
+export function newestSessions(
+  sessions: ReadonlyMap<string, SavedSession>,
+  saved: ReadonlyMap<string, SavedSession>,
+): ReadonlyMap<string, SavedSession> {
+  const all = new Map([...saved, ...sessions]);
+  if (all.size <= LISTED_MAX) return sessions;
+  const cut = [...all.values()]
+    .map((session) => session.updatedAt)
+    .sort()
+    .at(-LISTED_MAX)!;
+  return new Map(
+    [...sessions].filter(([id, session]) => saved.has(id) || session.updatedAt >= cut),
+  );
 }
 
 export interface LiveComputer {

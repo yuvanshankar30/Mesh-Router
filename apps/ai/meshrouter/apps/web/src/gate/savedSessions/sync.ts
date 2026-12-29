@@ -15,6 +15,7 @@ import {
   deletedIds,
   documentId,
   keyOf,
+  newestSessions,
   offlineSessions,
   rereadDelay,
   safeText,
@@ -205,7 +206,9 @@ export async function run(): Promise<void> {
       if (appAtomRegistry.get(listedComputersAtom) !== listedIds) return schedule(0);
       if (leader && loadedAt !== null && !signedOut) {
         const { sessions, live } = readLive(state, saved);
-        for (const [id, session] of sessions) scheduler.upsert(id, session, now);
+        for (const [id, session] of newestSessions(sessions, saved)) {
+          scheduler.upsert(id, session, now);
+        }
         for (const id of deletedIds(saved, live)) scheduler.remove(id, now);
         for (const batch of batchesOf(scheduler.take(now), known)) {
           if (signedOut || appAtomRegistry.get(listedComputersAtom) !== listedIds) break;

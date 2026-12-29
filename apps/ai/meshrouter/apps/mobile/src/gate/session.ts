@@ -20,6 +20,8 @@ const OWNER_KEY = "meshrouter.session-owner";
 const COMPUTERS_KEY = "meshrouter.computers";
 // Well inside the gate's idle limit: 14 days, or 8 hours for a sign-in from an older app.
 const ACTIVE_REPORT_MS = 5 * 60_000;
+/** How long a launch waits for the gate before it opens with the chats this phone has. */
+const LAUNCH_WAIT_MS = 3_000;
 
 export type GateSession =
   | { readonly state: "unknown" }
@@ -70,12 +72,55 @@ export function noteComputersRemoved(generation: number) {
   }
 }
 
+/** Whose computers this phone keeps. `ended` once the gate has said that sign-in is over. */
+type Owner = { readonly origin: string; readonly email: string; readonly ended?: boolean };
+
+function readOwner(): Owner | null {
+  const saved = SecureStore.getItem(OWNER_KEY);
+  try {
+    const owner = JSON.parse(saved ?? "null") as Owner | null;
+    return owner?.origin === GATE_ORIGIN && typeof owner.email === "string" ? owner : null;
+  } catch {
+    return null;
+  }
+}
+
+const writeOwner = (owner: Owner) => SecureStore.setItem(OWNER_KEY, JSON.stringify(owner));
+
+/** From here on only the gate's answer opens this phone's chats. */
+function endOwner(): void {
+  try {
+    const owner = readOwner();
+    if (owner && !owner.ended) writeOwner({ ...owner, ended: true });
+  } catch {
+    // The Keychain can refuse. The gate's next refusal tries again.
+  }
+}
+
+/**
+ * At launch, without an answer from the gate. Nobody else can have signed in here since the last
+ * one, so a sign-in that stood then opens with its chats. False when there is none.
+ */
+function openWithoutAnswer(): boolean {
+  if (appAtomRegistry.get(gateSessionAtom).state !== "unknown") return true;
+  if (appAtomRegistry.get(removalAtom)) return true;
+  try {
+    const owner = readKnownComputers() ? readOwner() : null;
+    if (!owner || owner.ended) return false;
+    appAtomRegistry.set(gateSessionAtom, { state: "signed-in", email: owner.email });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A sign-out on this phone: the saved computers go, and their chats and drafts with them. */
 async function forgetComputers(): Promise<void> {
   // The registry deletes the chats of the computers it was given. A phone removed while the app
   // was closed hears it at launch, maybe before the saved computers were read.
   if (appAtomRegistry.get(removalAtom)) return;
   appAtomRegistry.set(gateSessionAtom, { state: "unknown" });
+  endOwner();
 
   const generation = appAtomRegistry.get(gateSignOutsAtom) + 1;
   let resolve!: () => void;
@@ -121,7 +166,10 @@ export const gateFetchWith =
       if (new URL(url).pathname.startsWith("/gate/")) {
         await noticeSignedOut(body, {
           forget: forgetComputers,
-          signOut: () => appAtomRegistry.set(gateSessionAtom, { state: "signed-out" }),
+          signOut: () => {
+            endOwner();
+            appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+          },
         });
       } else if ((body as { error?: unknown } | null)?.error === "signed_out") {
         void checkGateSession();
@@ -143,32 +191,37 @@ export const gateRequest = (path: string, body?: Record<string, string>) =>
 
 let checkNumber = 0;
 
-/** A new session must wait until the registry has dropped the previous phone's data. */
+/**
+ * Asks the gate who is signed in. Another person waits until the registry has dropped the data of
+ * the one before. The same person, signed in again, keeps their chats and drafts.
+ */
 export async function checkGateSession(): Promise<void> {
   const check = ++checkNumber;
+  const late = setTimeout(openWithoutAnswer, LAUNCH_WAIT_MS);
+  const response = await gateRequest("session")
+    .catch(() => null)
+    .finally(() => clearTimeout(late));
+  if (!response?.ok) {
+    // A gate that is only unwell is asked again. With no connection, Welcome opens instead.
+    if (!openWithoutAnswer() && !response) {
+      appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+    }
+    return;
+  }
   try {
-    const response = await gateRequest("session");
-    if (!response.ok) return;
-    const { email, createdAt } = (await response.json()) as {
-      email?: unknown;
-      createdAt?: unknown;
-    };
+    const { email } = (await response.json()) as { email?: unknown };
     if (check !== checkNumber || typeof email !== "string" || !email) return;
-    const owner = JSON.stringify([GATE_ORIGIN, email, createdAt]);
     const previous = appAtomRegistry.get(gateSessionAtom);
-    const stored = SecureStore.getItem(OWNER_KEY);
-    const activeChanged =
-      previous.state === "signed-in" &&
-      (previous.email !== email || (stored !== null && stored !== owner));
-    const cachedChanged =
-      (stored !== owner || previous.state === "signed-out") &&
-      SecureStore.getItem(COMPUTERS_KEY) !== null;
-    if (activeChanged || cachedChanged) {
+    if (
+      (previous.state === "signed-in" && previous.email !== email) ||
+      (readOwner()?.email !== email && SecureStore.getItem(COMPUTERS_KEY) !== null)
+    ) {
       await forgetComputers();
     }
     await appAtomRegistry.get(removalAtom)?.done;
     if (check !== checkNumber) return;
-    if (stored !== owner) SecureStore.setItem(OWNER_KEY, owner);
+    const owner = readOwner();
+    if (owner?.email !== email || owner.ended) writeOwner({ origin: GATE_ORIGIN, email });
     const current = appAtomRegistry.get(gateSessionAtom);
     if (current.state !== "signed-in" || current.email !== email) {
       appAtomRegistry.set(gateSessionAtom, { state: "signed-in", email });
