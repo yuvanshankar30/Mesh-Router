@@ -103,6 +103,39 @@ export function resumesAfterLimit(
   );
 }
 
+/** Whether "Stop whole job" should be offered: active lead/helpers, or any agent that resumes after a usage limit. */
+export function canStopWholeJob(input: {
+  readonly leadUnreachable: boolean;
+  readonly leadShell: EnvironmentThreadShell | null;
+  readonly job: JobTree;
+  readonly runningCount: number;
+  readonly settingsByEnvironment: ReadonlyMap<
+    ScopedThreadRef["environmentId"],
+    Pick<ServerSettings, "usageLimitRecoveryMode" | "usageLimitHandoverAccounts"> | undefined
+  >;
+  readonly nowMs: number;
+}): boolean {
+  if (input.leadUnreachable || input.leadShell === null) return false;
+  if (jobLeadOverviewRow(input.leadShell).active || input.runningCount > 0) return true;
+  if (input.job.nodes.some(isJobNodeWorking)) return true;
+  if (
+    resumesAfterLimit(
+      input.leadShell.source,
+      input.settingsByEnvironment.get(input.leadShell.environmentId),
+      input.nowMs,
+    )
+  ) {
+    return true;
+  }
+  return input.job.nodes.some(({ thread }) =>
+    resumesAfterLimit(
+      thread.source,
+      input.settingsByEnvironment.get(thread.environmentId),
+      input.nowMs,
+    ),
+  );
+}
+
 /** Whether an agent of the tree works, by its thread or by the chat's own record of it. */
 function workingIn(rows: ReadonlyArray<ThreadSubagentOverviewRow>): (node: JobNode) => boolean {
   const active = new Set(rows.flatMap((row) => (row.active ? [rowThreadId(row)] : [])));

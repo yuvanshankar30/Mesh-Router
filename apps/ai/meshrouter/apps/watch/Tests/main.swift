@@ -968,5 +968,38 @@ await noPrompt.refresh()
 check(noPrompt.phase == .signedOut && vault.read() == .none, "a session that ends with no prompt open signs out at once")
 PhoneLink.shared.answer = .success("one-time-code")
 
+// Watch polls quickly while a chat's agents are still running, even after the chat's own reply ends.
+let idleWithAgents = Chat(
+    id: "t2", title: "Job", state: .done,
+    agents: Chat.Agents(running: 2, stoppable: 2, unreached: nil),
+    problem: nil, run: nil, account: "a1", model: "m1", options: [], messages: []
+)
+let idleNoAgents = Chat(
+    id: "t3", title: "Done", state: .done,
+    agents: Chat.Agents(running: 0, stoppable: 0, unreached: nil),
+    problem: nil, run: nil, account: "a1", model: "m1", options: [], messages: []
+)
+check(idleWithAgents.needsQuickPoll, "running job agents keep quick polling active")
+check(!idleNoAgents.needsQuickPoll, "finished job stops quick polling")
+
+// Microphone permission and recording messages clear once they no longer apply.
+var notices = PromptNotices()
+notices.showProblem("Allow the microphone for MeshRouter in Settings, or type here.", microphoneDenied: true)
+notices.becameActive(microphoneGranted: false)
+check(notices.problem != nil && notices.microphoneDenied, "denied microphone message stays while permission is still denied")
+notices.becameActive(microphoneGranted: true)
+check(notices.problem == nil && !notices.microphoneDenied, "denied microphone message clears when permission is granted")
+
+notices.showProblem("No internet. Try again.")
+notices.becameActive(microphoneGranted: true)
+check(notices.problem == "No internet. Try again.", "unrelated problem is not cleared by microphone permission")
+
+notices.cut = RecordingEnd.cutOff.notice
+notices.notice = PlainReason.cleanupSlow.notice
+notices.textChanged(isEmpty: false, canRetry: false)
+check(notices.problem == nil && notices.cut != nil && notices.notice != nil, "editing non-empty text clears problem but keeps recording notes")
+notices.textChanged(isEmpty: true, canRetry: false)
+check(notices.cut == nil && notices.notice == nil, "clearing all text without retryable sound clears stale recording notes")
+
 print(failures == 0 ? "\(checks) checks passed" : "\(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

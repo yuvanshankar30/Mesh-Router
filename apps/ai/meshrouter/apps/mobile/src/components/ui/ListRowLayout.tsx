@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
+import { listRowLineLimit } from "../../lib/accessibility";
 import { cn } from "../../lib/cn";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText } from "./AppText";
@@ -82,7 +83,7 @@ export function ListRowLayout({
           <AppText
             textRole="footnote"
             className="text-foreground-muted"
-            numberOfLines={oneLine ? 1 : undefined}
+            numberOfLines={listRowLineLimit(oneLine, fontScale)}
           >
             {description}
           </AppText>
@@ -91,7 +92,7 @@ export function ListRowLayout({
           <AppText
             textRole="footnote"
             className="text-danger-foreground"
-            numberOfLines={oneLine ? 1 : undefined}
+            numberOfLines={listRowLineLimit(oneLine, fontScale)}
           >
             {problem}
           </AppText>

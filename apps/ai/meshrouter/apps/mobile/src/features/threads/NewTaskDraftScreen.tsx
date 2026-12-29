@@ -167,6 +167,7 @@ function DraftGroupNote(props: {
   readonly sendsToGroup: boolean;
 }) {
   const gt = useGT();
+  const { fontScale } = useWindowDimensions();
   const name = useComposerDraft(props.draftKey).group?.name;
   if (!props.sendsToGroup || name === undefined) return null;
   return (
@@ -177,7 +178,10 @@ function DraftGroupNote(props: {
         tintColorClassName="accent-foreground-muted"
         type="monochrome"
       />
-      <Text className="min-w-0 shrink text-sm text-foreground-muted" numberOfLines={1}>
+      <Text
+        className="min-w-0 shrink text-sm text-foreground-muted"
+        numberOfLines={fontScale >= LARGE_TEXT_SCALE ? undefined : 1}
+      >
         {gt`In group ${{ name }}`}
       </Text>
     </View>
@@ -899,6 +903,7 @@ export function NewTaskDraftScreen(props: {
             accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
             accessibilityRole="button"
             disabled={isComposerInteractionLocked}
+            hitSlop={{ top: 8, bottom: 8 }}
             onPress={chooseProject}
             className={
               largeText
@@ -965,7 +970,7 @@ export function NewTaskDraftScreen(props: {
     ? gt`No project`
     : (selectedProjectLabel ?? selectedProject.title);
   const contextControls = (
-    <View className="flex-row items-center gap-1 px-2">
+    <View className={largeText ? "flex-row flex-wrap items-center gap-1 px-2" : "flex-row items-center gap-1 px-2"}>
       <View className="min-w-0 shrink">
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}

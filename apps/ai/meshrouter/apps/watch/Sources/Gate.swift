@@ -123,6 +123,9 @@ struct Chat: Codable, Equatable {
     var model: String
     var options: [SentOption]
     var messages: [Message]
+
+    /// True while the chat itself or any agent in its job is still running, so the view should poll frequently.
+    var needsQuickPoll: Bool { state == .working || (agents?.running ?? 0) > 0 }
 }
 
 struct Account: Codable, Equatable, Identifiable, Hashable {

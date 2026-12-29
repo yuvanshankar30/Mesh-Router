@@ -7,6 +7,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { statusDotAccessibilityProps } from "../../lib/accessibility";
 import { cn } from "../../lib/cn";
 import type { ThreadListDot } from "./threadListNesting";
 
@@ -32,11 +33,12 @@ function PulsingDot(props: { readonly className: string }) {
   );
 }
 
-export function ThreadListStatusDot(props: { readonly dot: ThreadListDot }) {
+export function ThreadListStatusDot(props: {
+  readonly dot: ThreadListDot;
+  readonly accessibilityLabel?: string;
+}) {
   const className = cn("h-2 w-2 rounded-full", DOT_CLASS_NAME[props.dot]);
-  return props.dot === "working" ? (
-    <PulsingDot className={className} />
-  ) : (
-    <View className={className} />
-  );
+  const content =
+    props.dot === "working" ? <PulsingDot className={className} /> : <View className={className} />;
+  return <View {...statusDotAccessibilityProps(props.accessibilityLabel)}>{content}</View>;
 }

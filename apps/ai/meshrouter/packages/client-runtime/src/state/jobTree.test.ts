@@ -18,6 +18,7 @@ import { scopedThreadKey } from "../environment/scoped.ts";
 import {
   buildJobLeadRow,
   buildJobTree,
+  canStopWholeJob,
   decodeJobAgentTokenState,
   encodeJobAgentTokenState,
   failedAgentThreads,
@@ -781,5 +782,80 @@ describe("agent context tokens", () => {
     expect(
       lastReportedContextTokens({ thread: { activeProviderThreadId: active }, providerTurns: [] }),
     ).toBeNull();
+  });
+});
+
+describe("canStopWholeJob", () => {
+  const nowMs = Date.parse("2026-12-27T12:00:00.000Z");
+  const resetAt = "2026-12-27T13:00:00.000Z";
+  const runId = RunId.make("run:limited");
+  const handoverSettings = new Map([
+    [
+      environmentId,
+      {
+        usageLimitRecoveryMode: "handover" as const,
+        usageLimitHandoverAccounts: [ProviderInstanceId.make("spare")],
+      },
+    ],
+  ]);
+
+  it("allows stopping when lead or helper resumes after a usage limit, even when idle", () => {
+    const idleLead = agent("chat");
+    const armedHelper = agent("helper", {
+      status: "failed",
+      lastErrorClass: "usage_limit",
+      usageLimitResetAt: resetAt,
+      latestRunId: runId,
+      limitRecovery: { runId, resetAt, autoResume: true },
+    });
+    const tree = buildJobTree(root, family({ chat: [armedHelper] }));
+    expect(
+      canStopWholeJob({
+        leadUnreachable: false,
+        leadShell: idleLead,
+        job: tree,
+        runningCount: 0,
+        settingsByEnvironment: new Map(),
+        nowMs,
+      }),
+    ).toBe(true);
+
+    const limitedLead = agent("chat", {
+      status: "failed",
+      lastErrorClass: "usage_limit",
+      usageLimitResetAt: resetAt,
+      latestRunId: runId,
+    });
+    const emptyTree = buildJobTree(root, family({}));
+    expect(
+      canStopWholeJob({
+        leadUnreachable: false,
+        leadShell: limitedLead,
+        job: emptyTree,
+        runningCount: 0,
+        settingsByEnvironment: handoverSettings,
+        nowMs,
+      }),
+    ).toBe(true);
+    expect(
+      canStopWholeJob({
+        leadUnreachable: false,
+        leadShell: limitedLead,
+        job: emptyTree,
+        runningCount: 0,
+        settingsByEnvironment: handoverSettings,
+        nowMs: Date.parse(resetAt) + 1,
+      }),
+    ).toBe(false);
+    expect(
+      canStopWholeJob({
+        leadUnreachable: true,
+        leadShell: running("chat"),
+        job: tree,
+        runningCount: 1,
+        settingsByEnvironment: handoverSettings,
+        nowMs,
+      }),
+    ).toBe(false);
   });
 });

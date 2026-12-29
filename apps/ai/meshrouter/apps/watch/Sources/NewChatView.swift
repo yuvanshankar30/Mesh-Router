@@ -5,6 +5,7 @@ struct NewChatView: View {
     var started: (ChatLink) -> Void
 
     @Environment(Model.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var computer = ""
     @State private var project = ""
     @State private var account = ""
@@ -86,8 +87,8 @@ struct NewChatView: View {
                                     Text(one.name)
                                 }
                             }
-                            // Wrapped, an address gets hyphens it does not have.
-                            .lineLimit(1)
+                            // Wrapped, an address gets hyphens it does not have; at accessibility sizes let it wrap so it is not cut off.
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .truncationMode(.middle)
                             .tag(one.id)
                         }

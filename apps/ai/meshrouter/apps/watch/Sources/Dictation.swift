@@ -91,6 +91,45 @@ nonisolated enum PromptButton: Equatable {
     }
 }
 
+/// Transient microphone and recording messages shown on the prompt screen.
+nonisolated struct PromptNotices: Equatable {
+    var cut: String?
+    var notice: String?
+    var problem: String?
+    /// True when `problem` came from microphone access being denied in Settings.
+    var microphoneDenied = false
+
+    mutating func clearAll() {
+        cut = nil
+        notice = nil
+        problem = nil
+        microphoneDenied = false
+    }
+
+    mutating func showProblem(_ message: String?, microphoneDenied: Bool = false) {
+        problem = message
+        self.microphoneDenied = message != nil && microphoneDenied
+    }
+
+    /// Typing clears a failure; emptying the text with no retryable sound also clears recording notes.
+    mutating func textChanged(isEmpty: Bool, canRetry: Bool) {
+        problem = nil
+        microphoneDenied = false
+        if isEmpty, !canRetry {
+            cut = nil
+            notice = nil
+        }
+    }
+
+    /// Returning from Settings after allowing the microphone clears the permission message.
+    mutating func becameActive(microphoneGranted: Bool) {
+        if microphoneGranted, microphoneDenied {
+            problem = nil
+            microphoneDenied = false
+        }
+    }
+}
+
 /// The Watch's copy of the Groq key and settings from the iPhone, and the voice prompt's way to write speech down.
 @MainActor
 @Observable

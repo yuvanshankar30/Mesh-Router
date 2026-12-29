@@ -2,6 +2,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { LegendList } from "@legendapp/list/react-native";
 import {
+  canStopWholeJob,
   jobLeadOverviewRow,
   mergeJobOverviewRows,
   rowTokenReport,
@@ -55,10 +56,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { TreeBranch, TreeRow } from "../../components/ui/TreeRow";
 import type { TreeRowProps, TreeRowStop } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
+import { useNowAfterDeadlines } from "../../lib/clock";
 import { lineLimit } from "../../lib/lineLimit";
 import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { useEnvironmentServerConfig, useProjects, useServerConfigs } from "../../state/entities";
 import { useEnvironmentConnection } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -75,7 +77,10 @@ import {
   type SubagentProviderLookup,
 } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
-import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
+import {
+  agentRowDisplaySubagent,
+  resolveSubagentRowPresentation,
+} from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useJobStop } from "./useJobStop";
 import { useSubagentStop } from "./useSubagentStop";
@@ -444,11 +449,29 @@ export function useThreadJob(
   useMountThreadFamily(target, "sheet");
   const { descendantShells, overview, job, jobRows, totals } = useThreadJobData(target);
   const leadShell = useAtomValue(environmentThreadShells.quietJobShellAtom(target));
+  const serverConfigs = useServerConfigs();
   const wholeJob = options?.wholeJob === true;
-  const canStopWhole =
-    !leadUnreachable &&
-    leadShell !== null &&
-    (jobLeadOverviewRow(leadShell).active || totals.running > 0);
+  const resetDeadlines: number[] = [];
+  if (leadShell?.source.usageLimitResetAt != null) {
+    resetDeadlines.push(Date.parse(leadShell.source.usageLimitResetAt));
+  }
+  for (const node of job.nodes) {
+    if (node.thread.source.usageLimitResetAt != null) {
+      resetDeadlines.push(Date.parse(node.thread.source.usageLimitResetAt));
+    }
+  }
+  const nowMs = useNowAfterDeadlines(resetDeadlines);
+  const settingsByEnvironment = new Map(
+    [...serverConfigs.entries()].map(([envId, config]) => [envId, config.settings]),
+  );
+  const canStopWhole = canStopWholeJob({
+    leadUnreachable,
+    leadShell,
+    job,
+    runningCount: totals.running,
+    settingsByEnvironment,
+    nowMs,
+  });
   const stopPlan = planJobStop(job, jobRows, { includeRoot: wholeJob });
   const jobStop = useJobStop({
     environmentId: target.environmentId,
@@ -519,7 +542,8 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   ];
   const rowScopes = new Map(scopedRows.map((row) => [row.key, row]));
   const labels = useSavedEnvironmentLabels();
-  const hasLiveAgent = totals.running > 0;
+  const hasLiveAgent =
+    totals.running > 0 || (leadShell !== null && jobLeadOverviewRow(leadShell).active);
 
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
     void Haptics.selectionAsync();
@@ -822,21 +846,7 @@ function AgentRowBody(props: {
   const messages = useMessages();
   const { fontScale } = useWindowDimensions();
   const { childShell } = row;
-  const displaySubagent =
-    row.subagent ??
-    (row.childShell !== null
-      ? {
-          threadId: row.parentThreadId,
-          childThreadId: row.childThreadId,
-          model: row.childShell.modelSelection.model,
-          modelSelection: row.childShell.modelSelection,
-          providerInstanceId: row.childShell.providerInstanceId,
-          title: row.childShell.title || null,
-          prompt: "",
-          status: row.status,
-          result: null,
-        }
-      : null);
+  const displaySubagent = agentRowDisplaySubagent(row);
   if (displaySubagent === null) return null;
 
   const target: SubagentThreadTarget | null =
@@ -1015,9 +1025,12 @@ function AgentTokens(props: {
   const locale = useFormattingLocale();
   if (props.tokensUsed == null)
     return (
-      <Text textRole="label" className="shrink-0 text-foreground-muted">
-        <T>Tokens unknown</T>
-      </Text>
+      <>
+        <MetaSeparator />
+        <Text textRole="label" className="shrink-0 text-foreground-muted">
+          <T>Tokens unknown</T>
+        </Text>
+      </>
     );
   const tokens = formatTokens(props.tokensUsed, locale);
   return (
@@ -1049,10 +1062,13 @@ function JobSummary(props: {
           )}`}
         </Text>
         {props.totals.tokens !== null ? (
-          <Text
-            textRole="label"
-            className="text-foreground-muted"
-          >{gt`${{ count: formatTokens(props.totals.tokens, locale) }} reported tokens`}</Text>
+          <>
+            <MetaSeparator />
+            <Text
+              textRole="label"
+              className="text-foreground-muted"
+            >{gt`${{ count: formatTokens(props.totals.tokens, locale) }} reported tokens`}</Text>
+          </>
         ) : null}
       </View>
       {props.stop === null ? null : (

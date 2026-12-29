@@ -237,6 +237,8 @@ import {
   subscribeClipboardWriteStart,
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -637,6 +639,7 @@ function AssistantForkButton(props: {
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
+      hitSlop={8}
       onPress={() => {
         fork({ sourceThreadId: props.projectedItem.sourceThreadId, runId });
       }}
@@ -674,6 +677,7 @@ function AssistantShareButton(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`Share response`}
+      hitSlop={8}
       onPress={() => {
         void Haptics.selectionAsync();
         Share.share({ message: props.text }).catch((cause: unknown) =>
@@ -1907,7 +1911,7 @@ function OpenSenderThreadButton(props: {
   return (
     <Pressable
       accessibilityRole="link"
-      hitSlop={6}
+      hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
       onPress={() =>
         openLinkedThread({
           environmentId: String(props.environmentId),
@@ -2034,7 +2038,7 @@ function ThreadAutomationMessageRow(props: {
           {props.scheduledTaskId ? (
             <Pressable
               accessibilityRole="link"
-              hitSlop={6}
+              hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
               onPress={() => openSettings(navigation, "SettingsScheduledTasks")}
             >
               <Text className="font-t3-medium text-xs text-foreground-secondary">
@@ -2147,13 +2151,15 @@ function RunFoldButton({
     else onToggle(entry.runId);
   };
 
+  const { fontScale } = useWindowDimensions();
+
   return (
     <View className="min-w-0 flex-1">
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: entry.expanded, busy: loading }}
         onPress={toggle}
-        hitSlop={4}
+        hitSlop={8}
         className="min-w-0 flex-1 flex-row items-center gap-2"
         style={{
           minHeight: Math.max(
@@ -2171,7 +2177,7 @@ function RunFoldButton({
         ) : (
           <Text
             key={rowSizing.textSizeKey}
-            numberOfLines={1}
+            numberOfLines={lineLimit(1, fontScale)}
             className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
           >
             {entry.label}
@@ -2371,6 +2377,7 @@ function renderFeedEntry(
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
+    readonly fontScale: number;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly expandedWorkRowHeights: Map<string, number>;
     readonly onWorkGroupResize: (key: string, height: number) => void;
@@ -2492,9 +2499,15 @@ function renderFeedEntry(
             accessibilityLabel={m(msg`Open agents, ${{ agents: agentsLabel }}`)}
             accessibilityHint={m(msg("Opens this turn's subagents"))}
             onPress={props.onOpenAgents}
-            className="min-h-[44px] max-w-[52%] flex-row items-center gap-1 pl-2 active:opacity-70"
+            className={cn(
+              "min-h-[44px] flex-row items-center gap-1 pl-2 active:opacity-70",
+              props.fontScale < LARGE_TEXT_SCALE && "max-w-[52%]",
+            )}
           >
-            <Text numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground-muted">
+            <Text
+              numberOfLines={lineLimit(1, props.fontScale)}
+              className="shrink font-t3-medium text-sm text-foreground-muted"
+            >
               {agentsLabel}
             </Text>
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
@@ -5496,6 +5509,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             copiedRowId,
             expandedWorkRows,
             workRowSizing,
+            fontScale,
             workGroupScrollPositions,
             expandedWorkRowHeights,
             unsettledTurnId,

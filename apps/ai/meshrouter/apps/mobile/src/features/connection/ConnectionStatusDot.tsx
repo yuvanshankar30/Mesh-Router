@@ -1,5 +1,6 @@
 import { View } from "react-native";
 
+import { statusDotAccessibilityProps } from "../../lib/accessibility";
 import type { RemoteClientConnectionState } from "../../lib/connection";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { themeColorWithAlpha, type MobileThemeVariables } from "../../lib/mobileTheme";
@@ -45,15 +46,18 @@ export function ConnectionStatusDot(props: {
   readonly state: ConnectionStatusDotState;
   readonly pulse: boolean;
   readonly size?: number;
+  readonly accessibilityLabel?: string;
 }) {
   const { themeAppearance, themeVariables } = useAppearancePreferences();
   const tone = statusDotTone(props.state, themeVariables, themeAppearance === "dark");
   const dotSize = props.size ?? 10;
   const haloSize = dotSize + 4;
   const containerSize = haloSize + 4;
+  const a11yProps = statusDotAccessibilityProps(props.accessibilityLabel);
 
   return (
     <View
+      {...a11yProps}
       style={{
         width: containerSize,
         height: containerSize,

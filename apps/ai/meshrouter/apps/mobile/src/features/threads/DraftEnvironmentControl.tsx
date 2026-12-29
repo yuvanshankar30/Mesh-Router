@@ -1,10 +1,11 @@
 import { T, useGT, Var } from "gt-react-native";
-import { Pressable } from "react-native";
+import { Pressable, useWindowDimensions } from "react-native";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { lineLimit } from "../../lib/lineLimit";
 
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 
@@ -16,6 +17,7 @@ export function DraftEnvironmentControl(props: {
   readonly onChooseEnvironment: () => void;
 }) {
   const gt = useGT();
+  const { fontScale } = useWindowDimensions();
   const disconnected = props.connectionState !== "connected";
   return (
     <Pressable
@@ -27,14 +29,17 @@ export function DraftEnvironmentControl(props: {
       }
       disabled={props.disabled}
       onPress={props.onChooseEnvironment}
-      className="flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-65"
+      className="min-h-[44px] flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-65"
     >
       <EnvironmentMachineSymbol
         kind={props.machineKind}
         size={13}
         tintColorClassName="accent-icon-muted"
       />
-      <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
+      <Text
+        className="shrink text-sm text-foreground-muted"
+        numberOfLines={lineLimit(1, fontScale)}
+      >
         <T>
           on <Var>{props.label}</Var>
         </T>
