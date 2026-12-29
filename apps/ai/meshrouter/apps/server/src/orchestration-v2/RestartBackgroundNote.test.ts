@@ -69,23 +69,22 @@ it("leaves a linked helper stopped for the lead to retry after restart", () => {
     providerTurns: [],
     turnItems: [],
   };
-  const source = run(1, claudeThread, { status: "cancelled" });
   const now = DateTime.makeUnsafe(1000);
+  const source = run(1, claudeThread, { status: "cancelled", startedAt: now });
   assert.isUndefined(restartContinuationBlockReason(projection, source, now, false));
   const delegatedFrom = {
     environmentId: EnvironmentId.make("lead"),
     threadId: ThreadId.make("parent"),
     title: "Lead",
   };
-  assert.equal(
-    restartContinuationBlockReason(
-      { ...projection, thread: { ...projection.thread, delegatedFrom } },
-      source,
-      now,
-      false,
-    ),
-    "linked-delegation",
+  const linked = { ...projection, thread: { ...projection.thread, delegatedFrom } };
+  assert.equal(restartContinuationBlockReason(linked, source, now, false), "linked-delegation");
+  // Its prompt never reached the agent, so sending it again repeats nothing.
+  assert.isUndefined(
+    restartContinuationBlockReason(linked, { ...source, startedAt: null }, now, false),
   );
+  // Its turn ended and only background work was lost, which the helper still has to hear.
+  assert.isUndefined(restartContinuationBlockReason(linked, source, now, true));
 });
 
 it("keeps the note for the provider thread that lost the work across a provider switch", () => {

@@ -723,13 +723,15 @@ export function restartContinuationBlockReason(
     >;
     readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
   },
-  source: Pick<OrchestrationV2Run, "id" | "activeAttemptId" | "completedAt">,
+  source: Pick<OrchestrationV2Run, "id" | "activeAttemptId" | "startedAt" | "completedAt">,
   now: DateTime.Utc,
   settled: boolean,
 ) {
   const { thread } = projection;
-  // A linked lead owns the retry. A new prompt here could repeat an edit it already made.
-  if (thread.delegatedFrom !== undefined) return "linked-delegation";
+  // A linked lead owns the retry of a turn cut short: a new prompt here could repeat an edit it
+  // already made. A turn that never started, or that ended and only lost background work, cannot.
+  if (thread.delegatedFrom != null && !settled && source.startedAt !== null)
+    return "linked-delegation";
   if (thread.archivedAt !== null) return "archived";
   if (thread.deletedAt !== null) return "deleted";
   if (thread.settledOverride === "settled") return "settled";
