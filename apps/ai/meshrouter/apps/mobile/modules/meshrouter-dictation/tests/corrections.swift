@@ -5,109 +5,128 @@ import Foundation
 
 private let everyTone: [Tone] = [.formal, .clean, .casual, .short]
 
+private let long = "Hi team, I wanted to let you know that the quarterly report will be late because the finance numbers have not come in yet and we are still waiting."
+let manySentences = "I wrote to Sam about the budget of 4500 dollars. Priya will bring the plans for the Berlin office on Friday. The tests for the login page are still failing. We also need 12 chairs and a new projector. Tom said the customer wants a refund. Please check the invoice from Acme before the end of the week."
+/// Right answers: what was taken back is gone, the rest is there. `rules.swift` uses them too.
+let rightAnswers: [(String, String, String)] = [
+    // A long part taken back.
+    ("\(long) Actually no, forget all that. The report is done.", "The report is done.", "en"),
+    ("I think we should move the whole launch to next month because the design is not ready and the tests keep failing. Scratch that, let's launch on Friday.", "Let's launch on Friday.", "en"),
+    ("So the plan for tomorrow is that we first go to the office and then we pick up the boxes and drive them over to the warehouse. Let me start over. Tomorrow we meet at the warehouse.", "Tomorrow we meet at the warehouse.", "en"),
+    ("I think we should get sushi from the place near the office tonight. Actually no. Pizza.", "Pizza.", "en"),
+    ("so the plan is that we all meet at the office at 3 and then walk over scratch that tell Sam the meeting is off", "Tell Sam the meeting is off.", "en"),
+    // Only the end of it.
+    ("Hi Sam. The report is late because the numbers are missing and nobody knows when they come. Scratch that, I'll call you.", "Hi Sam. I'll call you.", "en"),
+    ("I'll bring the drinks. Priya brings the cake and the 12 plates. Scratch that.", "I'll bring the drinks.", "en"),
+    ("I'd like the one with the very long name that nobody can ever remember, no wait, the blue one.", "I'd like the blue one.", "en"),
+    ("On Monday, no wait, on Tuesday I will fly to Berlin with Priya and we will visit the new office, meet the whole team there, and look at the plans for the next year.", "On Tuesday I will fly to Berlin with Priya and we will visit the new office, meet the whole team there, and look at the plans for the next year.", "en"),
+    ("Dear Sam. No, delete that. Hi Priya, thank you for the flowers, they are lovely and I put them on the kitchen table next to the window.", "Hi Priya, thank you for the flowers, they are lovely and I put them on the kitchen table next to the window.", "en"),
+    ("Tell Priya the meeting is at 3, forget that, the meeting is at 4, and Tom will bring the slides.", "Tell Priya the meeting is at 4, and Tom will bring the slides.", "en"),
+    // Informal words.
+    ("Let's meet at the cafe. Actually no, let's meet at the office.", "Let's meet at the office.", "en"),
+    ("I'll bring the cake actually no I'll bring the drinks", "I'll bring the drinks.", "en"),
+    ("Let's meet at 5. Actually no, I can't make it.", "I can't make it.", "en"),
+    ("Buy milk and eggs. Go back. Buy milk and bread.", "Buy milk and bread.", "en"),
+    ("Pick the red one, no, go back, the blue one.", "Pick the blue one.", "en"),
+    ("So the plan is we, let me start over. We ship on Monday.", "We ship on Monday.", "en"),
+    ("I'll be late. Delete that. I'm on time.", "I'm on time.", "en"),
+    ("I'll be late. Cancel that. I'm on time.", "I'm on time.", "en"),
+    // One word, a name, a number, a link.
+    ("Order three pizzas. No wait, make it 5.", "Order 5 pizzas.", "en"),
+    ("We need 3 chairs, no wait make it 5", "We need 5 chairs.", "en"),
+    ("Order five, make that six boxes.", "Order six boxes.", "en"),
+    ("Dinner at 6, no wait, 7.", "Dinner at 7.", "en"),
+    ("Send the invoice to Sam. No, to Priya.", "Send the invoice to Priya.", "en"),
+    ("Send the invoice to Sam, I meant Priya.", "Send the invoice to Priya.", "en"),
+    ("Tell Sam, or rather Priya, that I'm late.", "Tell Priya that I'm late.", "en"),
+    ("The meeting is on Monday, I meant Tuesday.", "The meeting is on Tuesday.", "en"),
+    ("The budget is 4,500 dollars, sorry, 5,400 dollars.", "The budget is 5,400 dollars.", "en"),
+    ("Call me at 3:30. Never mind, call me at 4:15.", "Call me at 4:15.", "en"),
+    ("Look at example.com. No wait, look at example.org.", "Look at example.org.", "en"),
+    // Questions and orders taken back, or put in the place of something else.
+    ("Can you send me the report? Actually no, I'll get it myself.", "I'll get it myself.", "en"),
+    ("Can you send me the report? Actually no, I’ll get it myself.", "I’ll get it myself.", "en"),
+    ("What time is the meeting? Never mind, I found it.", "I found it.", "en"),
+    ("I'll drive there myself. Actually no, can you pick me up?", "Can you pick me up?", "en"),
+    ("Write an email to Sam. No wait, call him instead.", "Call him instead.", "en"),
+    ("Create a new branch for the login fix. Scratch that, delete the old branch.", "Delete the old branch.", "en"),
+    ("Write an email to Sam, no wait, to Priya saying I'm late.", "Write an email to Priya saying I'm late.", "en"),
+    ("Hi Sam, can you send me the report? Never mind, I found it.", "Hi Sam, I found it.", "en"),
+    ("Hi Sam, the report is late because the numbers are missing. Scratch that, can you call me?", "Hi Sam,\n\nCan you call me?", "en"),
+    ("Can you send me the report? Sorry, I meant the invoice.", "Can you send me the invoice?", "en"),
+    ("Is the meeting at 3? No, 4.", "Is the meeting at 4?", "en"),
+    ("Could you ask Tom about the invoice? Hold on, no, I'll ask him myself.", "I'll ask him myself.", "en"),
+    ("Could you ask Tom about the invoice? Actually, don't. I'll ask him myself.", "I'll ask him myself.", "en"),
+    ("Could you ask Tom about the invoice? Actually, I'll ask him myself.", "I'll ask him myself.", "en"),
+    ("Add a dark mode to the settings page. No, no, don't do that. Just fix the login bug.", "Just fix the login bug.", "en"),
+    ("I need the car on Friday. Oh, wait. Actually, I don't need it.", "I don't need it.", "en"),
+    ("Remind me to call the bank tomorrow. Hmm, no, forget it, I already did that.", "I already did that.", "en"),
+    ("I'm coming at 5 with the kids. On second thought, I'm staying home.", "I'm staying home.", "en"),
+    ("The first point is the budget. The second point is the hiring plan. No wait, the second point is the office move. The third point is the party.", "The first point is the budget. The second point is the office move. The third point is the party.", "en"),
+    // An order that only puts one word in the place of another.
+    ("Let's meet at 5, no wait, do 6.", "Let's meet at 6.", "en"),
+    ("Send it on Monday, actually no, do it on Tuesday.", "Send it on Tuesday.", "en"),
+    ("Set the timer to 5 minutes. Actually no, give it 10.", "Set the timer to 10 minutes.", "en"),
+    ("Put in 3 eggs, no wait, make 5.", "Put in 5 eggs.", "en"),
+    ("Write it in Python, no wait, do Swift.", "Write it in Swift.", "en"),
+    ("Add three tests, no wait, write four.", "Add four tests.", "en"),
+    ("Tell Sam I'm late, no wait, make him wait.", "Make him wait.", "en"),
+    ("Let's meet Monday. Oh no, Tuesday.", "Let's meet Tuesday.", "en"),
+    // What stands before the corrected sentence stays, and may hold corrections of its own.
+    ("\(manySentences) Dinner is at three, no wait, at four.", "\(manySentences) Dinner is at four.", "en"),
+    ("Meet Sam at 3, no, at 4. Then buy 5 eggs, no wait, 6 eggs.", "Meet Sam at 4. Then buy 6 eggs.", "en"),
+    ("Order 3 pizzas. No wait, 5 pizzas. Dinner is at 7, no wait, at 8.", "Order 5 pizzas. Dinner is at 8.", "en"),
+    ("Dinner is at 3 p.m., no wait, at 4 p.m.", "Dinner is at 4 p.m.", "en"),
+    ("The total is 4.5 dollars, no wait, 5.5 dollars.", "The total is 5.5 dollars.", "en"),
+    // Several in a row: the last one counts.
+    ("Meet me on Monday, no, Tuesday, actually Wednesday at 3.", "Meet me on Wednesday at 3.", "en"),
+    ("Let's have pizza. No wait, pasta. Actually, let's have sushi.", "Let's have sushi.", "en"),
+    ("Dinner at 6 with Sam, no wait, at 7, scratch that, let's do lunch at 12.", "Let's do lunch at 12.", "en"),
+    // Lists.
+    ("Bullet list: milk and eggs, no wait, milk and bread", "- Milk\n- Bread", "en"),
+    ("Make a numbered list. First, buy milk. Second, call Sam, no wait, call Priya.", "1. Buy milk.\n2. Call Priya.", "en"),
+    // German, Spanish, French.
+    ("Wir treffen uns am Montag um drei im Büro und danach gehen wir alle zusammen essen. Nein, warte, wir treffen uns am Dienstag.", "Wir treffen uns am Dienstag.", "de"),
+    ("Schick den Bericht an Anna, äh nee, an Peter.", "Schick den Bericht an Peter.", "de"),
+    ("Ich komme um 5. Vergiss das, ich komme gar nicht.", "Ich komme gar nicht.", "de"),
+    ("Ich komme später, weil der Zug ausfällt. Streich das. Ich bin pünktlich.", "Ich bin pünktlich.", "de"),
+    ("Kannst du mir den Bericht schicken? Nein, warte, ich hole ihn selbst.", "Ich hole ihn selbst.", "de"),
+    ("Nos vemos el lunes a las 3, no, mejor el martes a las 4.", "Nos vemos el martes a las 4.", "es"),
+    ("Manda el informe a Ana, digo, a Pedro.", "Manda el informe a Pedro.", "es"),
+    ("Compra leche, pan y huevos para la cena de mañana por la noche. Olvídalo, cenamos fuera.", "Cenamos fuera.", "es"),
+    ("Llego tarde porque perdí el autobús de las 8. Borra eso. Llego a tiempo.", "Llego a tiempo.", "es"),
+    ("On se voit lundi à 3 heures, non, plutôt mardi à 4 heures.", "On se voit mardi à 4 heures.", "fr"),
+    ("Envoie le rapport à Anne, enfin, à Pierre.", "Envoie le rapport à Pierre.", "fr"),
+    ("Je voulais te dire que je serai en retard ce soir parce que le train est annulé. Laisse tomber, je prends la voiture.", "Je prends la voiture.", "fr"),
+    ("Alors on va d'abord passer au bureau, je recommence. On part lundi.", "On part lundi.", "fr"),
+    ("Wir treffen uns am Montag mit dem ganzen Team im Büro und gehen dann essen. Ach nein, wir treffen uns am Dienstag.", "Wir treffen uns am Dienstag.", "de"),
+    ("Kannst du morgen bitte den Tisch für uns alle reservieren? Egal, ich rufe an.", "Ich rufe an.", "de"),
+    // Italian, Portuguese, Dutch, Romanian.
+    ("Ci vediamo lunedì in ufficio con tutti i colleghi e con il direttore. Anzi no, ti chiamo domani.", "Ti chiamo domani.", "it"),
+    ("Vamos nos encontrar na segunda no escritório com toda a equipe. Na verdade não, eu te ligo amanhã.", "Eu te ligo amanhã.", "pt"),
+    ("We zien elkaar maandag op kantoor met het hele team en de directeur. Laat maar, ik bel je morgen.", "Ik bel je morgen.", "nl"),
+    ("Ne vedem luni la birou cu toți colegii din echipă și cu directorul. De fapt nu, te sun mâine.", "Te sun mâine.", "ro"),
+]
+
+/// The same words with nothing to take back.
+let lookAlikes = [
+    "I actually like it.", "No, thank you.", "No, thanks.", "Wait for me at the station.", "I'm sorry I'm late.",
+    "Never mind the noise, we can still talk.", "I want to go back to Berlin in 2027.", "Go back to the main menu.",
+    "Delete that file and send Priya the new one.", "Don't forget that Priya comes at 5.", "Did you delete that?",
+    "We have no milk, no bread and no eggs.", "I'll scratch that idea from the list.", "I mean what I said.",
+    "Actually twenty people came.", "Tell him to forget that and move on.", "Let me start over at the new school.",
+    "Never mind.", "Delete that.", "Open the old folder and cancel that order.", "If you see the old file, delete it.",
+    "Wait for the build to finish, then go back to the first page.",
+    "If the page does not load, go back.", "Turn the router off, wait ten seconds, start again.",
+    "The customer said, forget it.", "And you?", "You know.", "So?", "Oh.",
+]
+let germanLookAlikes = ["Nein, das geht nicht.", "Streich das Zimmer blau.", "Egal, was passiert, wir fahren um 5."]
+let otherLookAlikes = [
+    ("Lascia stare il gatto.", "it"), ("Este", "es"), ("Na verdade eu gosto muito.", "pt"),
+    ("Vergeet het boek niet.", "nl"), ("Lasă cheia la vecina.", "ro"), ("De fapt îmi place mult.", "ro"),
+]
+
 func corrections() {
-    let long = "Hi team, I wanted to let you know that the quarterly report will be late because the finance numbers have not come in yet and we are still waiting."
-    let many = "I wrote to Sam about the budget of 4500 dollars. Priya will bring the plans for the Berlin office on Friday. The tests for the login page are still failing. We also need 12 chairs and a new projector. Tom said the customer wants a refund. Please check the invoice from Acme before the end of the week."
-    // Right answers: what was taken back is gone, the rest is there.
-    let right: [(String, String, String)] = [
-        // A long part taken back.
-        ("\(long) Actually no, forget all that. The report is done.", "The report is done.", "en"),
-        ("I think we should move the whole launch to next month because the design is not ready and the tests keep failing. Scratch that, let's launch on Friday.", "Let's launch on Friday.", "en"),
-        ("So the plan for tomorrow is that we first go to the office and then we pick up the boxes and drive them over to the warehouse. Let me start over. Tomorrow we meet at the warehouse.", "Tomorrow we meet at the warehouse.", "en"),
-        ("I think we should get sushi from the place near the office tonight. Actually no. Pizza.", "Pizza.", "en"),
-        ("so the plan is that we all meet at the office at 3 and then walk over scratch that tell Sam the meeting is off", "Tell Sam the meeting is off.", "en"),
-        // Only the end of it.
-        ("Hi Sam. The report is late because the numbers are missing and nobody knows when they come. Scratch that, I'll call you.", "Hi Sam. I'll call you.", "en"),
-        ("I'll bring the drinks. Priya brings the cake and the 12 plates. Scratch that.", "I'll bring the drinks.", "en"),
-        ("I'd like the one with the very long name that nobody can ever remember, no wait, the blue one.", "I'd like the blue one.", "en"),
-        ("On Monday, no wait, on Tuesday I will fly to Berlin with Priya and we will visit the new office, meet the whole team there, and look at the plans for the next year.", "On Tuesday I will fly to Berlin with Priya and we will visit the new office, meet the whole team there, and look at the plans for the next year.", "en"),
-        ("Dear Sam. No, delete that. Hi Priya, thank you for the flowers, they are lovely and I put them on the kitchen table next to the window.", "Hi Priya, thank you for the flowers, they are lovely and I put them on the kitchen table next to the window.", "en"),
-        ("Tell Priya the meeting is at 3, forget that, the meeting is at 4, and Tom will bring the slides.", "Tell Priya the meeting is at 4, and Tom will bring the slides.", "en"),
-        // Informal words.
-        ("Let's meet at the cafe. Actually no, let's meet at the office.", "Let's meet at the office.", "en"),
-        ("I'll bring the cake actually no I'll bring the drinks", "I'll bring the drinks.", "en"),
-        ("Let's meet at 5. Actually no, I can't make it.", "I can't make it.", "en"),
-        ("Buy milk and eggs. Go back. Buy milk and bread.", "Buy milk and bread.", "en"),
-        ("Pick the red one, no, go back, the blue one.", "Pick the blue one.", "en"),
-        ("So the plan is we, let me start over. We ship on Monday.", "We ship on Monday.", "en"),
-        ("I'll be late. Delete that. I'm on time.", "I'm on time.", "en"),
-        ("I'll be late. Cancel that. I'm on time.", "I'm on time.", "en"),
-        // One word, a name, a number, a link.
-        ("Order three pizzas. No wait, make it 5.", "Order 5 pizzas.", "en"),
-        ("We need 3 chairs, no wait make it 5", "We need 5 chairs.", "en"),
-        ("Order five, make that six boxes.", "Order six boxes.", "en"),
-        ("Dinner at 6, no wait, 7.", "Dinner at 7.", "en"),
-        ("Send the invoice to Sam. No, to Priya.", "Send the invoice to Priya.", "en"),
-        ("Send the invoice to Sam, I meant Priya.", "Send the invoice to Priya.", "en"),
-        ("Tell Sam, or rather Priya, that I'm late.", "Tell Priya that I'm late.", "en"),
-        ("The meeting is on Monday, I meant Tuesday.", "The meeting is on Tuesday.", "en"),
-        ("The budget is 4,500 dollars, sorry, 5,400 dollars.", "The budget is 5,400 dollars.", "en"),
-        ("Call me at 3:30. Never mind, call me at 4:15.", "Call me at 4:15.", "en"),
-        ("Look at example.com. No wait, look at example.org.", "Look at example.org.", "en"),
-        // Questions and orders taken back, or put in the place of something else.
-        ("Can you send me the report? Actually no, I'll get it myself.", "I'll get it myself.", "en"),
-        ("Can you send me the report? Actually no, I’ll get it myself.", "I’ll get it myself.", "en"),
-        ("What time is the meeting? Never mind, I found it.", "I found it.", "en"),
-        ("I'll drive there myself. Actually no, can you pick me up?", "Can you pick me up?", "en"),
-        ("Write an email to Sam. No wait, call him instead.", "Call him instead.", "en"),
-        ("Create a new branch for the login fix. Scratch that, delete the old branch.", "Delete the old branch.", "en"),
-        ("Write an email to Sam, no wait, to Priya saying I'm late.", "Write an email to Priya saying I'm late.", "en"),
-        ("Hi Sam, can you send me the report? Never mind, I found it.", "Hi Sam, I found it.", "en"),
-        ("Hi Sam, the report is late because the numbers are missing. Scratch that, can you call me?", "Hi Sam,\n\nCan you call me?", "en"),
-        ("Can you send me the report? Sorry, I meant the invoice.", "Can you send me the invoice?", "en"),
-        ("Is the meeting at 3? No, 4.", "Is the meeting at 4?", "en"),
-        ("Could you ask Tom about the invoice? Hold on, no, I'll ask him myself.", "I'll ask him myself.", "en"),
-        ("Could you ask Tom about the invoice? Actually, don't. I'll ask him myself.", "I'll ask him myself.", "en"),
-        ("Could you ask Tom about the invoice? Actually, I'll ask him myself.", "I'll ask him myself.", "en"),
-        ("Add a dark mode to the settings page. No, no, don't do that. Just fix the login bug.", "Just fix the login bug.", "en"),
-        ("I need the car on Friday. Oh, wait. Actually, I don't need it.", "I don't need it.", "en"),
-        ("Remind me to call the bank tomorrow. Hmm, no, forget it, I already did that.", "I already did that.", "en"),
-        ("I'm coming at 5 with the kids. On second thought, I'm staying home.", "I'm staying home.", "en"),
-        ("The first point is the budget. The second point is the hiring plan. No wait, the second point is the office move. The third point is the party.", "The first point is the budget. The second point is the office move. The third point is the party.", "en"),
-        // An order that only puts one word in the place of another.
-        ("Let's meet at 5, no wait, do 6.", "Let's meet at 6.", "en"),
-        ("Send it on Monday, actually no, do it on Tuesday.", "Send it on Tuesday.", "en"),
-        ("Set the timer to 5 minutes. Actually no, give it 10.", "Set the timer to 10 minutes.", "en"),
-        ("Put in 3 eggs, no wait, make 5.", "Put in 5 eggs.", "en"),
-        ("Write it in Python, no wait, do Swift.", "Write it in Swift.", "en"),
-        ("Add three tests, no wait, write four.", "Add four tests.", "en"),
-        ("Tell Sam I'm late, no wait, make him wait.", "Make him wait.", "en"),
-        ("Let's meet Monday. Oh no, Tuesday.", "Let's meet Tuesday.", "en"),
-        // What stands before the corrected sentence stays, and may hold corrections of its own.
-        ("\(many) Dinner is at three, no wait, at four.", "\(many) Dinner is at four.", "en"),
-        ("Meet Sam at 3, no, at 4. Then buy 5 eggs, no wait, 6 eggs.", "Meet Sam at 4. Then buy 6 eggs.", "en"),
-        ("Order 3 pizzas. No wait, 5 pizzas. Dinner is at 7, no wait, at 8.", "Order 5 pizzas. Dinner is at 8.", "en"),
-        ("Dinner is at 3 p.m., no wait, at 4 p.m.", "Dinner is at 4 p.m.", "en"),
-        ("The total is 4.5 dollars, no wait, 5.5 dollars.", "The total is 5.5 dollars.", "en"),
-        // Several in a row: the last one counts.
-        ("Meet me on Monday, no, Tuesday, actually Wednesday at 3.", "Meet me on Wednesday at 3.", "en"),
-        ("Let's have pizza. No wait, pasta. Actually, let's have sushi.", "Let's have sushi.", "en"),
-        ("Dinner at 6 with Sam, no wait, at 7, scratch that, let's do lunch at 12.", "Let's do lunch at 12.", "en"),
-        // Lists.
-        ("Bullet list: milk and eggs, no wait, milk and bread", "- Milk\n- Bread", "en"),
-        ("Make a numbered list. First, buy milk. Second, call Sam, no wait, call Priya.", "1. Buy milk.\n2. Call Priya.", "en"),
-        // German, Spanish, French.
-        ("Wir treffen uns am Montag um drei im Büro und danach gehen wir alle zusammen essen. Nein, warte, wir treffen uns am Dienstag.", "Wir treffen uns am Dienstag.", "de"),
-        ("Schick den Bericht an Anna, äh nee, an Peter.", "Schick den Bericht an Peter.", "de"),
-        ("Ich komme um 5. Vergiss das, ich komme gar nicht.", "Ich komme gar nicht.", "de"),
-        ("Ich komme später, weil der Zug ausfällt. Streich das. Ich bin pünktlich.", "Ich bin pünktlich.", "de"),
-        ("Kannst du mir den Bericht schicken? Nein, warte, ich hole ihn selbst.", "Ich hole ihn selbst.", "de"),
-        ("Nos vemos el lunes a las 3, no, mejor el martes a las 4.", "Nos vemos el martes a las 4.", "es"),
-        ("Manda el informe a Ana, digo, a Pedro.", "Manda el informe a Pedro.", "es"),
-        ("Compra leche, pan y huevos para la cena de mañana por la noche. Olvídalo, cenamos fuera.", "Cenamos fuera.", "es"),
-        ("Llego tarde porque perdí el autobús de las 8. Borra eso. Llego a tiempo.", "Llego a tiempo.", "es"),
-        ("On se voit lundi à 3 heures, non, plutôt mardi à 4 heures.", "On se voit mardi à 4 heures.", "fr"),
-        ("Envoie le rapport à Anne, enfin, à Pierre.", "Envoie le rapport à Pierre.", "fr"),
-        ("Je voulais te dire que je serai en retard ce soir parce que le train est annulé. Laisse tomber, je prends la voiture.", "Je prends la voiture.", "fr"),
-        ("Alors on va d'abord passer au bureau, je recommence. On part lundi.", "On part lundi.", "fr"),
-        ("Wir treffen uns am Montag mit dem ganzen Team im Büro und gehen dann essen. Ach nein, wir treffen uns am Dienstag.", "Wir treffen uns am Dienstag.", "de"),
-        ("Kannst du morgen bitte den Tisch für uns alle reservieren? Egal, ich rufe an.", "Ich rufe an.", "de"),
-        // Italian, Portuguese, Dutch, Romanian.
-        ("Ci vediamo lunedì in ufficio con tutti i colleghi e con il direttore. Anzi no, ti chiamo domani.", "Ti chiamo domani.", "it"),
-        ("Vamos nos encontrar na segunda no escritório com toda a equipe. Na verdade não, eu te ligo amanhã.", "Eu te ligo amanhã.", "pt"),
-        ("We zien elkaar maandag op kantoor met het hele team en de directeur. Laat maar, ik bel je morgen.", "Ik bel je morgen.", "nl"),
-        ("Ne vedem luni la birou cu toți colegii din echipă și cu directorul. De fapt nu, te sun mâine.", "Te sun mâine.", "ro"),
-    ]
     let cafe = "We should meet at the cafe near the old station at 5 with Sam and Priya."
     let informal = [
         "Never mind", "Actually never mind", "Oh never mind", "Okay never mind", "No never mind", "Wait never mind",
@@ -125,31 +144,15 @@ func corrections() {
         }
     }
     for tone in everyTone {
-        for (heard, answer, language) in right {
+        for (heard, answer, language) in rightAnswers {
             check(DictationCleanup.accept(answer, heard: heard, tone: tone, language: language) == answer, "\(tone): \(heard) -> \(answer)")
         }
     }
 
-    // The same words with nothing to take back. They stay, and an answer without what was around them is refused.
-    let lookAlikes = [
-        "I actually like it.", "No, thank you.", "No, thanks.", "Wait for me at the station.", "I'm sorry I'm late.",
-        "Never mind the noise, we can still talk.", "I want to go back to Berlin in 2027.", "Go back to the main menu.",
-        "Delete that file and send Priya the new one.", "Don't forget that Priya comes at 5.", "Did you delete that?",
-        "We have no milk, no bread and no eggs.", "I'll scratch that idea from the list.", "I mean what I said.",
-        "Actually twenty people came.", "Tell him to forget that and move on.", "Let me start over at the new school.",
-        "Never mind.", "Delete that.", "Open the old folder and cancel that order.", "If you see the old file, delete it.",
-        "Wait for the build to finish, then go back to the first page.",
-        "If the page does not load, go back.", "Turn the router off, wait ten seconds, start again.",
-        "The customer said, forget it.", "And you?", "You know.", "So?", "Oh.",
-    ]
-    let german = ["Nein, das geht nicht.", "Streich das Zimmer blau.", "Egal, was passiert, wir fahren um 5."]
-    let others = [
-        ("Lascia stare il gatto.", "it"), ("Este", "es"), ("Na verdade eu gosto muito.", "pt"),
-        ("Vergeet het boek niet.", "nl"), ("Lasă cheia la vecina.", "ro"), ("De fapt îmi place mult.", "ro"),
-    ]
+    // `lookAlikes` stay, and an answer without what was around them is refused.
     for tone in everyTone {
-        for (heard, language) in lookAlikes.map({ ($0, "en") }) + german.map({ ($0, "de") })
-            + others + [("No quiero ir.", "es"), ("Non, je ne viens pas.", "fr"), ("Enfin, c'est fini.", "fr")] {
+        for (heard, language) in lookAlikes.map({ ($0, "en") }) + germanLookAlikes.map({ ($0, "de") })
+            + otherLookAlikes + [("No quiero ir.", "es"), ("Non, je ne viens pas.", "fr"), ("Enfin, c'est fini.", "fr")] {
             check(DictationCleanup.accept(heard, heard: heard, tone: tone, language: language) == heard, "\(tone): stays: \(heard)")
             check(DictationCleanup.accept("EMPTY", heard: heard, tone: tone, language: language) == nil, "\(tone): never lost: \(heard)")
         }
@@ -213,7 +216,7 @@ func corrections() {
         }
         for answer in ["Dinner is at four.", "We also need a new projector. Dinner is at four."] {
             for end in ["Dinner is at three, no wait, at four.", "Dinner is at three. Actually no, four.", "Dinner is at three, scratch that, at four."] {
-                check(DictationCleanup.accept(answer, heard: "\(many) \(end)", tone: tone) == nil, "\(tone): the rest is gone: \(end) -> \(answer)")
+                check(DictationCleanup.accept(answer, heard: "\(manySentences) \(end)", tone: tone) == nil, "\(tone): the rest is gone: \(end) -> \(answer)")
             }
         }
     }
