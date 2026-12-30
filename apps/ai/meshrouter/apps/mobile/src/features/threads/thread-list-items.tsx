@@ -290,8 +290,6 @@ const STATUS_LABEL_BY_STATUS: Partial<Record<ThreadListStatus, StatusLabel>> = {
 // Nitro's Pierre icons fill the whole box, so Android draws a size up to match them.
 const STATUS_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 20 : 13;
 const WOKE_ICON_SIZE = Platform.OS === "android" ? (13 * 24) / 18 : 13;
-/** A row whose environment is checking in, so its content can be out of date. */
-const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 const DONE_STATUS_LABEL: StatusLabel = {
   label: msg({ context: "thread status, turn finished" })`Done`,
   icon: "checkmark.circle.fill",
@@ -1842,8 +1840,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     (threads) => threads.has(thread.id),
   );
   const pendingSync = !props.preview && livePendingSync;
-  // Busy rows already fade, and rows that ask for something or wait to send stay clear.
-  const syncDimmed = syncing && status === "ready" && !pendingSync;
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const pendingLabel = gt({ context: "thread waiting to sync with its environment" })`Pending`;
   const timeLabel = pendingSync ? pendingLabel : props.timeLabel;
@@ -2931,22 +2927,17 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     />
   );
 
-  // Keep one View around ThreadRowLines so sync/busy opacity changes do not remount its subtree mid-tap.
-  const dimmedCardContent = (
-    <View style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}>{cardContent}</View>
-  );
-
   const fadedCardContent = props.outline ? (
     <View>
       <View className="pl-2" style={{ marginLeft: metrics.projectIconSize }}>
-        {dimmedCardContent}
+        {cardContent}
         {snoozedRow && snoozeWakeLabelText ? (
           <Text className={cn("text-xs", rowItemContent.tone.text)}>{snoozeWakeLabelText}</Text>
         ) : null}
       </View>
     </View>
   ) : (
-    dimmedCardContent
+    cardContent
   );
 
   const selectableCardContent =
@@ -3090,7 +3081,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               : null
           }
           depth={props.depth}
-          dimmed={syncDimmed}
           detail={
             props.searchMatch ? (
               <ThreadSearchMatchExcerpt
@@ -3157,10 +3147,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         style={slimStyle}
       >
         <View
-          style={[
-            syncDimmed ? SYNC_DIMMED_STYLE : undefined,
-            indent > 0 ? { marginLeft: indent } : undefined,
-          ]}
+          style={indent > 0 ? { marginLeft: indent } : undefined}
           className={cn(
             "flex-row items-center gap-2",
             inFolder

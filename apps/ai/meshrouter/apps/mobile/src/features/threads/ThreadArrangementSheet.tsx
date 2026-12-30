@@ -51,6 +51,8 @@ import { queuedThreadKeysAtom } from "../../state/use-thread-outbox";
 import { useThreadListActions } from "../home/useThreadListActions";
 import {
   createThreadMovePlanner,
+  arrangementDropSection,
+  showsArrangementSection,
   threadDragAction,
   type ThreadMoveDestination,
 } from "./threadOrder";
@@ -271,7 +273,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const result: Row[] = [];
     let offset = 0;
     for (const section of ["pinned", "active", "snoozed", "settled"] as const) {
-      if (section === "snoozed" && sections[section].length === 0) continue;
+      if (!showsArrangementSection(section, sections[section].length)) continue;
       result.push({ key: section, section, offset, height: headerHeight });
       offset += headerHeight;
       if ((section === "snoozed" || section === "settled") && !expanded[section]) continue;
@@ -331,17 +333,18 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const target =
       latest.current.rows.find((row) => contentY < row.offset + row.height) ??
       latest.current.rows.at(-1);
+    const section = target && arrangementDropSection(target);
     let destination: Destination | null = null;
     let assignments: ReturnType<typeof planners.pinned> = null;
     if (
       target &&
       y >= 0 &&
       y <= height &&
-      (target.section === "pinned" || target.section === "active" || target.section === "settled")
+      (section === "pinned" || section === "active" || section === "settled")
     ) {
       // A follower holds no place, so a drop on it lands after the pin above it.
       const anchor =
-        target.section === "pinned" && target.thread && target.thread.pinnedAt == null
+        section === "pinned" && target.thread && target.thread.pinnedAt == null
           ? latest.current.rows.findLast(
               (row) => row.thread?.pinnedAt != null && row.offset < target.offset,
             )
@@ -349,22 +352,19 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       const candidate: Destination = anchor
         ? { section: "pinned", targetId: anchor.key, placement: "after" }
         : {
-            section: target.section,
+            section,
             targetId: target.thread ? target.key : null,
             placement:
               !target.thread || contentY < target.offset + target.height / 2 ? "before" : "after",
           };
-      if (
-        target.section === "settled" ||
-        (target.section === "active" && latest.current.activeAutoSorted)
-      ) {
+      if (section === "settled" || (section === "active" && latest.current.activeAutoSorted)) {
         if (
-          current.sourceSection !== target.section &&
+          current.sourceSection !== section &&
           latest.current.configs.has(current.thread.environmentId)
         )
-          destination = { section: target.section, targetId: null, placement: "before" };
+          destination = { section, targetId: null, placement: "before" };
       } else {
-        assignments = latest.current.planners[target.section](keyOf(current.thread), candidate);
+        assignments = latest.current.planners[section](keyOf(current.thread), candidate);
         if (assignments) destination = candidate;
       }
     }

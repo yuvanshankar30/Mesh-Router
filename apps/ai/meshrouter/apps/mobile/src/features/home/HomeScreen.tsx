@@ -166,6 +166,7 @@ import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState, derivePhoneHomeEmptyState } from "./home-empty-state";
 import { HostPressurePill, type OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
+import { useSearchOutcome } from "./useSearchOutcome";
 import {
   useThreadListSelection,
   type BulkThreadListHandlers,
@@ -707,6 +708,11 @@ export function HomeScreen(props: HomeScreenProps) {
       (props.projects.some((project) => project.pinnedAt != null && project.archivedAt == null) ||
         scopedProjectGroup !== null ||
         (threadListLayout.projectFolders?.length ?? 0) > 0));
+  const searchOutcome = useSearchOutcome({
+    query: props.searchQuery.trim(),
+    isPending: threadSearch.isPending,
+    failed: threadSearch.failed,
+  });
   const reportTitleScroll = useWorkspaceTitleScroll(
     "threads",
     phoneList && hasAnyThreads && !searching,
@@ -1360,48 +1366,46 @@ export function HomeScreen(props: HomeScreenProps) {
     phoneList
       ? { actionLabel: gt({ context: "verb, turns a list filter off" })`Clear`, onAction }
       : {};
-  const listEmpty =
-    hasSearchQuery && threadSearch.isPending ? (
-      <EmptyState
-        title={gt`Searching thread messages…`}
-        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
-        variant={emptyVariant}
-      />
-    ) : hasSearchQuery && threadSearch.failed ? (
+  const listEmpty = hasSearchQuery ? (
+    // The space stays empty until there is something lasting to say.
+    searchOutcome === null ? null : searchOutcome === "searching" ? (
+      <EmptyState title={gt`Searching messages…`} detail="" variant={emptyVariant} />
+    ) : searchOutcome.kind === "failed" ? (
       <EmptyState
         title={gt`Search failed`}
-        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
+        detail={gt`Couldn't search messages for "${{ query: searchOutcome.query }}". Change the search to try again.`}
         variant={emptyVariant}
       />
-    ) : hasSearchQuery ? (
-      <EmptyState
-        title={gt`No results`}
-        detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
-        variant={emptyVariant}
-      />
-    ) : scopedProjectGroup !== null ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
-        detail={gt`Choose another project or create a new task.`}
-        {...clearAction(() => onProjectChange(null))}
-        variant={emptyVariant}
-      />
-    ) : selectedEnvironmentLabel ? (
-      <EmptyState
-        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
-        detail={gt`Choose another environment or create a new task.`}
-        {...clearAction(() => onEnvironmentChange(null))}
-        variant={emptyVariant}
-      />
-    ) : phoneList ? (
-      <EmptyState title={emptyState.title} detail={emptyState.detail} variant={emptyVariant} />
     ) : (
       <EmptyState
-        title={gt`No threads yet`}
-        detail={gt`Create a task to start a new coding session.`}
+        title={gt`No results`}
+        detail={gt`No chats matching "${{ query: searchOutcome.query }}".`}
         variant={emptyVariant}
       />
-    );
+    )
+  ) : scopedProjectGroup !== null ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
+      detail={gt`Choose another project or create a new task.`}
+      {...clearAction(() => onProjectChange(null))}
+      variant={emptyVariant}
+    />
+  ) : selectedEnvironmentLabel ? (
+    <EmptyState
+      title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
+      detail={gt`Choose another environment or create a new task.`}
+      {...clearAction(() => onEnvironmentChange(null))}
+      variant={emptyVariant}
+    />
+  ) : phoneList ? (
+    <EmptyState title={emptyState.title} detail={emptyState.detail} variant={emptyVariant} />
+  ) : (
+    <EmptyState
+      title={gt`No threads yet`}
+      detail={gt`Create a task to start a new coding session.`}
+      variant={emptyVariant}
+    />
+  );
 
   if (Platform.OS === "android" && threadListItems.length === 0) {
     return (

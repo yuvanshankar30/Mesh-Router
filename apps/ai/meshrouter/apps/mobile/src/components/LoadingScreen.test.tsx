@@ -17,7 +17,7 @@ vi.mock("react-native", () => ({
     View: (props: { accessibilityElementsHidden?: boolean; children?: ReactNode }) => (
       <section data-hidden={props.accessibilityElementsHidden}>{props.children}</section>
     ),
-    Value: class {},
+    Value: vi.fn(),
     timing: (_value: unknown, fade: { duration: number; toValue: number }) => ({
       start: () => fades.push(fade),
       stop: () => {},

@@ -249,8 +249,7 @@ describe("the phone's chat row", () => {
     expect(markup).not.toContain("2h");
   });
 
-  it("starts a sub-chat further in and dims a chat still checking in", () => {
+  it("starts a sub-chat further in", () => {
     expect(render({ depth: 2 })).toContain("&quot;marginLeft&quot;:40");
-    expect(render({ dimmed: true })).toContain("&quot;opacity&quot;:0.76");
   });
 });
