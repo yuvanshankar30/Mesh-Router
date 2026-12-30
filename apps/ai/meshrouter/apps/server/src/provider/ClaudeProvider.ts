@@ -26,6 +26,7 @@ import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { isLauncherExecutable } from "./localBinaryProbe.ts";
 import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
@@ -812,6 +813,13 @@ const probeClaudeVersion = Effect.fnUntraced(function* (
   );
   if (Option.isNone(found)) return yield* probe;
   const [realPath, info] = found.value;
+  // A launcher stays the same file when the Claude behind it is updated.
+  const platform = yield* HostProcess.Platform;
+  if (
+    yield* isLauncherExecutable({ realExecutablePath: realPath, platform, fs: fileSystem, path })
+  ) {
+    return yield* probe;
+  }
   const changedAt = Option.getOrUndefined(info.mtime)?.getTime();
   return yield* upkeep.value.shared(
     `${realPath}\0${changedAt}\0${info.size}`,

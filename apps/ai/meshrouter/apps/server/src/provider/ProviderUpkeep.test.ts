@@ -1,4 +1,9 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type { HostPowerSnapshot } from "@t3tools/contracts/background";
 import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
@@ -11,7 +16,11 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ProviderHostLive from "./ProviderHostLive.ts";
+import { resolveProviderStatusCachePath, writeProviderStatusCache } from "./providerStatusCache.ts";
 import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 
 const interval = 300_000;
@@ -34,7 +43,7 @@ it("spaces usage reads that show nothing new", () => {
     quiet: number;
     after: number;
     percent?: number;
-    inUse?: boolean;
+    viewed?: boolean;
     resetsAt?: string;
   }) =>
     ProviderUpkeep.usageReadDue({
@@ -42,17 +51,20 @@ it("spaces usage reads that show nothing new", () => {
       usage: usage(input.percent ?? 10, input.resetsAt),
       now: 1_000 + input.after,
       interval,
-      inUse: input.inUse ?? false,
+      viewed: input.viewed ?? false,
     });
   expect(due({ quiet: 0, after: interval })).toBe(true);
   expect(due({ quiet: 1, after: interval })).toBe(false);
   expect(due({ quiet: 1, after: 2 * interval })).toBe(true);
-  // Never further apart than six intervals, or two while somebody is at it.
-  expect(due({ quiet: 9, after: 6 * interval })).toBe(true);
-  expect(due({ quiet: 9, after: 2 * interval, inUse: true })).toBe(true);
+  // Never further apart than two intervals, or one when somebody looks.
+  expect(due({ quiet: 9, after: 2 * interval })).toBe(true);
+  expect(due({ quiet: 9, after: interval, viewed: true })).toBe(true);
+  expect(due({ quiet: 0, after: 60_000, viewed: true })).toBe(false);
   // Near the limit and after a reset the reading is wanted on time.
   expect(due({ quiet: 9, after: interval, percent: 85 })).toBe(true);
   expect(due({ quiet: 9, after: 10_000, resetsAt: "1970-01-01T00:00:05.000Z" })).toBe(true);
+  // The clock was set back since the last read.
+  expect(due({ quiet: 0, after: -60 * 60_000 })).toBe(true);
 });
 
 it("spaces checks while nobody touches anything", () => {
@@ -69,23 +81,25 @@ it("spaces checks while nobody touches anything", () => {
   );
 });
 
+const idlePower: HostPowerSnapshot = {
+  source: "unknown",
+  idle: "unknown",
+  idleSeconds: null,
+  locked: "false",
+  suspended: false,
+  onBattery: "false",
+  lowPowerMode: "false",
+  thermalState: "unknown",
+  stale: false,
+  updatedAt: DateTime.makeUnsafe(0),
+};
+
 // A server with no client.
 const layer = ProviderUpkeep.layer.pipe(
   Layer.provide(BackgroundPolicy.layer),
   Layer.provide(
     Layer.succeed(HostPowerMonitor.HostPowerMonitor, {
-      snapshot: Effect.succeed<HostPowerSnapshot>({
-        source: "unknown",
-        idle: "unknown",
-        idleSeconds: null,
-        locked: "false",
-        suspended: false,
-        onBattery: "false",
-        lowPowerMode: "false",
-        thermalState: "unknown",
-        stale: false,
-        updatedAt: DateTime.makeUnsafe(0),
-      }),
+      snapshot: Effect.succeed(idlePower),
       report: () => Effect.void,
       streamChanges: Stream.empty,
     }),
@@ -151,5 +165,114 @@ it.effect("asks a program once for every account, and again a minute later", () 
     yield* version(0);
     yield* version(0);
     expect(asked).toBe(4);
+    // But not by those who were waiting for it already.
+    const open = yield* Deferred.make<void>();
+    const failing = upkeep.shared(
+      "failing",
+      () => false,
+      Effect.sync(() => ++asked).pipe(Effect.tap(() => Deferred.await(open))),
+    );
+    const waiting = yield* Effect.forkChild(
+      Effect.all([failing, failing, failing], { concurrency: "unbounded" }),
+    );
+    yield* Effect.yieldNow;
+    yield* Deferred.succeed(open, undefined);
+    expect(yield* Fiber.join(waiting)).toEqual([5, 5, 5]);
   }).pipe(Effect.provide(layer)),
+);
+
+it.effect("spreads known first checks, but only so far", () =>
+  Effect.gen(function* () {
+    const upkeep = yield* ProviderUpkeep.ProviderUpkeep;
+    let started = 0;
+    const check = upkeep.firstCheck(
+      true,
+      Effect.sync(() => started++),
+    );
+    yield* Effect.forkChild(
+      Effect.all(
+        Array.from({ length: 30 }, () => check),
+        { concurrency: "unbounded" },
+      ),
+    );
+    yield* TestClock.adjust("9 seconds");
+    expect(started).toBe(0);
+    yield* TestClock.adjust("1 second");
+    expect(started).toBe(1);
+    yield* TestClock.adjust("15 seconds");
+    expect(started).toBe(30);
+  }).pipe(Effect.provide(layer)),
+);
+
+const layerHost = ProviderHostLive.layer.pipe(
+  Layer.provide(ProviderUpkeep.layer),
+  Layer.provide(
+    Layer.succeed(BackgroundPolicy.BackgroundPolicy, {
+      reportClientActivity: () => Effect.void,
+      removeRpcClient: () => Effect.void,
+      snapshot: Effect.succeed({
+        hostPower: idlePower,
+        leases: [],
+        activeForegroundLeaseCount: 0,
+        activeScopeKeys: [],
+        shouldRunOpportunisticWork: true,
+        updatedAt: DateTime.makeUnsafe(0),
+      }),
+      shouldRunScopeWork: () => Effect.succeed(true),
+      shouldRunOpportunisticWork: Effect.succeed(true),
+      shouldRunHostWork: Effect.succeed(true),
+    }),
+  ),
+  Layer.provide(ServerSettings.layerTest()),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-upkeep-" })),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
+
+it.effect("paces a provider's checks, and starts one with no saved status at once", () =>
+  Effect.gen(function* () {
+    const host = yield* ProviderHost.ProviderHost;
+    const config = yield* ServerConfig.ServerConfig;
+    const provider = (name: string, enabled = true): ServerProvider => ({
+      instanceId: ProviderInstanceId.make(name),
+      driver: ProviderDriverKind.make("codex"),
+      status: "ready",
+      enabled,
+      installed: true,
+      auth: { status: "authenticated" },
+      checkedAt: "1970-01-01T00:00:00.000Z",
+      version: "1.0.0",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    });
+    const known = provider("known");
+    const filePath = yield* resolveProviderStatusCachePath({
+      cacheDir: config.providerStatusCacheDir,
+      instanceId: known.instanceId,
+    });
+    yield* writeProviderStatusCache({ filePath, provider: known });
+    const started: Array<string> = [];
+    const check = (one: ServerProvider) =>
+      host.paceFirstCheck!(
+        one,
+        Effect.sync(() => void started.push(one.instanceId)),
+      );
+    // The clock stands still, so a check that waits for its turn never wins.
+    yield* Effect.raceFirst(check(known), check(provider("new")));
+    yield* Effect.raceFirst(check(known), check(provider("off", false)));
+    expect(started).toEqual(["new", "off"]);
+
+    const due = host.shouldRunBackgroundWork({
+      type: "provider-status",
+      instanceId: known.instanceId,
+    });
+    const answers: Array<boolean> = [];
+    for (let i = 0; i < 4; i++) {
+      const asking = yield* Effect.forkChild(due);
+      yield* TestClock.adjust(interval);
+      answers.push(yield* Fiber.join(asking));
+    }
+    expect(answers).toEqual([true, true, false, true]);
+  }).pipe(Effect.provide(layerHost)),
 );

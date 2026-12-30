@@ -158,11 +158,12 @@ export class ProviderRegistry extends Context.Service<
 
     /**
      * Refresh usage limits without login-shell PATH, maintenance, or full health probes.
-     * `fresh` marks a user's refresh; see `ManagedServerProvider.refreshUsage`.
+     * `fresh` marks a user's refresh; see `ManagedServerProvider.refreshUsage`. `viewed` marks a
+     * person opening the limits. Without either, reads may wait and this returns at once.
      */
     readonly refreshUsageLimits: (
       instanceId?: ProviderInstanceId,
-      options?: { readonly fresh?: boolean },
+      options?: { readonly fresh?: boolean; readonly viewed?: boolean },
     ) => Effect.Effect<void>;
 
     readonly getProviderMaintenanceCapabilitiesForInstance: (
@@ -1464,9 +1465,12 @@ export const layer = Layer.effect(
       // Set by an instance's own report that its workspace skills changed.
       readonly rescan?: ProviderInstance;
       readonly allowStale?: boolean;
-      // Set on the rescan behind a stale answer, whose client must hear of a change.
-      readonly notify?: boolean;
     }
+    type WorkspaceCatalog = NonNullable<ServerProvider["workspaceSnapshots"]>[number] | undefined;
+    const sameWorkspaceCatalog = (left: WorkspaceCatalog, right: WorkspaceCatalog) =>
+      Equal.equals(left?.skills, right?.skills) &&
+      Equal.equals(left?.models, right?.models) &&
+      Equal.equals(left?.slashCommands, right?.slashCommands);
     const scanWorkspaceSnapshot = (
       input: WorkspaceSnapshotRefresh,
     ): Effect.Effect<ReadonlyArray<ServerProvider>, ProviderDriverError> =>
@@ -1526,8 +1530,24 @@ export const layer = Layer.effect(
         !isProviderWorkspaceSnapshotPending(scannedFrom) &&
         (scannedFrom.fallbackCwd === undefined || scannedFrom.fallbackCwd === fallbackCwd)
       ) {
-        const rescan = scanWorkspaceSnapshot({ ...input, allowStale: false, notify: true });
-        yield* (Option.isSome(upkeep) ? upkeep.value.turn(rescan) : rescan).pipe(
+        // Compared with the answer given here, so a change is told whichever scan found it.
+        const rescan = scanWorkspaceSnapshot({ ...input, allowStale: false }).pipe(
+          Effect.andThen(
+            updateProviders((current) =>
+              current.map((candidate) => {
+                const rescanned = workspaceSnapshotOf(candidate);
+                const told = candidate.workspaceRescannedAt;
+                return candidate.instanceId !== input.instanceId ||
+                  !rescanned ||
+                  sameWorkspaceCatalog(rescanned, scannedFrom) ||
+                  (told !== undefined && told >= rescanned.checkedAt)
+                  ? candidate
+                  : { ...candidate, workspaceRescannedAt: rescanned.checkedAt };
+              }),
+            ),
+          ),
+        );
+        yield* (Option.isSome(upkeep) ? upkeep.value.turn(rescan, { viewed: true }) : rescan).pipe(
           Effect.ignoreCause({ log: true }),
           Effect.forkIn(serviceScope),
         );
@@ -1593,12 +1613,7 @@ export const layer = Layer.effect(
                   // Clients keep fetched snapshots, so a changed rescan must tell them to fetch again.
                   const rescanned = workspaceSnapshotOf(scanned);
                   const held = heldBeforeWait ?? scanBase;
-                  return (input.rescan || input.notify) &&
-                    !(
-                      Equal.equals(rescanned?.skills, held?.skills) &&
-                      Equal.equals(rescanned?.models, held?.models) &&
-                      Equal.equals(rescanned?.slashCommands, held?.slashCommands)
-                    )
+                  return input.rescan && !sameWorkspaceCatalog(rescanned, held)
                     ? { ...scanned, workspaceRescannedAt: scannedAt }
                     : scanned;
                 });
@@ -1758,10 +1773,13 @@ export const layer = Layer.effect(
       }
     });
 
+    /** By a person's refresh, by opening the limits, or by nobody. */
+    type UsageAsked = "fresh" | "viewed" | "unasked";
     const refreshOneUsage = Effect.fn("refreshOneUsage")(function* (
       instance: ProviderInstance,
-      fresh: boolean,
+      asked: UsageAsked,
     ) {
+      const fresh = asked === "fresh";
       if (!instance.enabled || !instance.snapshot.refreshUsage) return;
       const providerSource = buildSnapshotSource(instance);
       const read = instance.snapshot.refreshUsage({ fresh });
@@ -1775,6 +1793,7 @@ export const layer = Layer.effect(
                 Effect.andThen(instance.snapshot.getSnapshot),
                 Effect.map((provider) => provider.usageLimits),
               ),
+              asked === "viewed",
             );
       const result = yield* paced.pipe(Effect.andThen(readInstanceSnapshot(instance)), Effect.exit);
       if (!(yield* isCurrentInstance(instance))) return;
@@ -1801,7 +1820,7 @@ export const layer = Layer.effect(
     const runAllUsageLimits = syncLiveSourcesAndContinue.pipe(
       Effect.andThen(Ref.get(liveSubsRef)),
       Effect.flatMap((instances) =>
-        Effect.forEach(instances.values(), (instance) => refreshOneUsage(instance, false), {
+        Effect.forEach(instances.values(), (instance) => refreshOneUsage(instance, "unasked"), {
           concurrency: "unbounded",
           discard: true,
         }),
@@ -1848,18 +1867,18 @@ export const layer = Layer.effect(
 
     const refreshUsageLimits = Effect.fn("ProviderRegistry.refreshUsageLimits")(function* (
       instanceId?: ProviderInstanceId,
-      options?: { readonly fresh?: boolean },
+      options?: { readonly fresh?: boolean; readonly viewed?: boolean },
     ) {
-      const fresh = options?.fresh === true;
+      const asked = options?.fresh ? "fresh" : options?.viewed ? "viewed" : "unasked";
       // A user's refresh does not join an automatic one, which may skip a recent read.
-      if (instanceId === undefined && !fresh) {
+      if (instanceId === undefined && asked === "unasked") {
         yield* refreshAllUsageLimits();
         return;
       }
       yield* syncLiveSourcesAndContinue;
       const live = yield* Ref.get(liveSubsRef);
       if (instanceId === undefined) {
-        yield* Effect.forEach(live.values(), (instance) => refreshOneUsage(instance, true), {
+        yield* Effect.forEach(live.values(), (instance) => refreshOneUsage(instance, asked), {
           concurrency: "unbounded",
           discard: true,
         });
@@ -1867,8 +1886,8 @@ export const layer = Layer.effect(
       }
       const instance = live.get(instanceId);
       if (!instance) return;
-      const read = refreshOneUsage(instance, fresh);
-      if (fresh || Option.isNone(upkeep)) yield* read;
+      const read = refreshOneUsage(instance, asked);
+      if (asked !== "unasked" || Option.isNone(upkeep)) yield* read;
       else yield* Effect.forkIn(read.pipe(Effect.ignoreCause({ log: true })), serviceScope);
     });
 

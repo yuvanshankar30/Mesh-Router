@@ -1,3 +1,4 @@
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { ProviderCredentialError } from "@t3tools/provider-core/server/errors";
 import * as Digest from "effect/crypto/Digest";
@@ -5,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 
 import { canReadThreadAttachment, resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -18,6 +20,11 @@ import * as DocumentText from "./DocumentText.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderCredentialStore from "./ProviderCredentialStore.ts";
 import * as ProviderUpkeep from "./ProviderUpkeep.ts";
+import {
+  isCachedProviderCorrelated,
+  readProviderStatusCache,
+  resolveProviderStatusCachePath,
+} from "./providerStatusCache.ts";
 
 export const layer = Layer.effect(
   ProviderHost.ProviderHost,
@@ -28,6 +35,7 @@ export const layer = Layer.effect(
     const secrets = yield* ServerSecretStore.ServerSecretStore;
     const digest = yield* Digest.Digest;
     const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     // Optional so standalone provider layers in tests probe at once.
     const lifecycleEvents = yield* Effect.serviceOption(
       ServerLifecycleEvents.ServerLifecycleEvents,
@@ -78,10 +86,30 @@ export const layer = Layer.effect(
       ...Option.match(lifecycleEvents, {
         onNone: () => ({}),
         onSome: (events) => ({
-          awaitServerReady: Option.match(upkeep, {
-            onNone: () => events.awaitReady,
-            onSome: (pacing) => events.awaitReady.pipe(Effect.andThen(pacing.startSlot)),
-          }),
+          awaitServerReady: events.awaitReady,
+        }),
+      }),
+      ...Option.match(upkeep, {
+        onNone: () => ({}),
+        onSome: (pacing) => ({
+          paceFirstCheck: (provider: ServerProvider, check: Effect.Effect<void>) =>
+            provider.enabled
+              ? resolveProviderStatusCachePath({
+                  cacheDir: config.providerStatusCacheDir,
+                  instanceId: provider.instanceId,
+                }).pipe(
+                  Effect.flatMap(readProviderStatusCache),
+                  Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  Effect.provideService(Path.Path, path),
+                  Effect.flatMap((cachedProvider) =>
+                    pacing.firstCheck(
+                      cachedProvider?.enabled === true &&
+                        isCachedProviderCorrelated({ cachedProvider, fallbackProvider: provider }),
+                      check,
+                    ),
+                  ),
+                )
+              : check,
         }),
       }),
       ...Option.match(portDiscovery, {

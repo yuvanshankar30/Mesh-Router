@@ -10,7 +10,7 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -20,7 +20,7 @@ import { cn } from "../../lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuButton } from "../ui/sidebar";
-import { limitsAreOld, windowUsageSummary } from "./SidebarUsageRing.logic";
+import { limitsAreOld, limitsRefreshSchedule, windowUsageSummary } from "./SidebarUsageRing.logic";
 
 const REFRESH_MS = 5 * 60_000;
 /** Under the timer's period, so limits read at the last tick are old at this one. */
@@ -47,7 +47,7 @@ function useLimitPools() {
     )
     .map(([environmentId]) => environmentId);
   const connectedKey = environmentIdsKey(connected);
-  const refreshLimits = useStableCallback(() => {
+  const refreshLimits = useStableCallback((opened: boolean) => {
     if (document.visibilityState !== "visible") return;
     const at = Date.now();
     setNow(at);
@@ -59,27 +59,28 @@ function useLimitPools() {
       old.map((environmentId) =>
         refreshUsageLimits(
           environmentId,
-          () => refreshProviders({ environmentId, input: { limitsOnly: true, fresh: false } }),
+          () =>
+            refreshProviders({
+              environmentId,
+              input: { limitsOnly: true, ...(opened ? { fresh: false } : {}) },
+            }),
           true,
+          !opened,
         ),
       ),
     ).then(() => setNow(Date.now()));
   });
+  const schedule = useRef<ReturnType<typeof limitsRefreshSchedule> | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the computers' limits on a timer
   useEffect(() => {
-    if (connectedKey === "") return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const settled = setTimeout(() => {
-      refreshLimits();
-      timer = setInterval(refreshLimits, REFRESH_MS);
-      document.addEventListener("visibilitychange", refreshLimits);
-    }, SETTLE_MS);
-    return () => {
-      clearTimeout(settled);
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshLimits);
-    };
-  }, [connectedKey, refreshLimits]);
+    const started = limitsRefreshSchedule(() => refreshLimits(false), SETTLE_MS, REFRESH_MS);
+    schedule.current = started;
+    return started.stop;
+  }, [refreshLimits]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a computer that connects later is read then
+  useEffect(() => {
+    if (connectedKey !== "") schedule.current?.connectionsChanged();
+  }, [connectedKey]);
   return {
     pools: collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
     now,
@@ -129,7 +130,7 @@ export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) refreshLimits();
+        if (next) refreshLimits(true);
       }}
     >
       <PopoverTrigger
