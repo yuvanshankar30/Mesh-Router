@@ -88,6 +88,8 @@ import { threadJumpIndex } from "./threadKeyboardShortcuts";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { hasMeshRouterDictation } from "../../native/meshrouterDictation";
 import { openSettings } from "../settings/settings-navigation";
+import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
+import { resolveGroupByProject } from "../threads/use-thread-list-shelf-preferences";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
@@ -108,7 +110,7 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   addProject: "folder.badge.plus",
   settings: "gearshape",
   appearance: "paintbrush",
-  toggleBoringSidebar: "folder",
+  toggleGroupByProject: "folder",
   environments: "desktopcomputer",
   usage: "chart.bar.xaxis",
   wrapped: "star",
@@ -152,7 +154,7 @@ function PaletteRow(props: {
       {searchMatchHintLabel(props.item.matchHint.field, m)}:{" "}
       {textDirectionIsolate(props.item.matchHint.text)}
       {splitSearchText(props.item.matchHint.text, props.item.matchHint.ranges).map((part) => (
-        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-t3-bold")}>
+        <Text key={part.start} className={cn("text-sm", part.highlighted && "font-t3-medium")}>
           {part.text}
         </Text>
       ))}
@@ -204,7 +206,7 @@ function PaletteRow(props: {
                 ? splitSearchText(props.item.title, props.item.titleRanges).map((part) => (
                     <Text
                       key={part.start}
-                      className={cn("text-base", part.highlighted && "font-t3-bold")}
+                      className={cn("text-base", part.highlighted && "font-t3-medium")}
                     >
                       {part.text}
                     </Text>
@@ -263,8 +265,11 @@ export function CommandPalette(props: {
   const activeThread = useQuietThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const boringSidebarEnabled = useAtomValue(mobilePreferencesAtom, (prefs) =>
-    AsyncResult.isSuccess(prefs) ? prefs.value.boringSidebarEnabled !== false : null,
+  const isPhoneList = usePhoneChatList();
+  const groupByProject = useAtomValue(mobilePreferencesAtom, (prefs) =>
+    AsyncResult.isSuccess(prefs)
+      ? resolveGroupByProject(prefs.value.boringSidebarEnabled, isPhoneList)
+      : null,
   );
   const environments = useWorkspaceEnvironments();
   const { savedConnectionsById } = useSavedRemoteConnections();
@@ -435,18 +440,13 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsArchive"),
       },
     ];
-    if (boringSidebarEnabled !== null) {
+    if (groupByProject !== null) {
       actions.push({
-        key: "toggleBoringSidebar",
+        key: "toggleGroupByProject",
         kind: "action",
-        title: boringSidebarEnabled ? gt`Turn off boring sidebar` : gt`Turn on boring sidebar`,
-        searchTerms: [
-          "toggle boring sidebar",
-          "group by project",
-          "project folders",
-          gt`Boring sidebar (group by project)`,
-        ],
-        run: () => void savePreferences({ boringSidebarEnabled: !boringSidebarEnabled }),
+        title: groupByProject ? gt`Stop grouping by project` : gt`Group by project`,
+        searchTerms: ["toggle boring sidebar", "project folders", gt`Group by project`],
+        run: () => void savePreferences({ boringSidebarEnabled: !groupByProject }),
       });
     }
     if (canTriage) {
@@ -614,7 +614,7 @@ export function CommandPalette(props: {
     selectTab,
     activeThread,
     activeThreadRef,
-    boringSidebarEnabled,
+    groupByProject,
     savePreferences,
     environments.length,
     canTriage,

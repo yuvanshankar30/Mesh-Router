@@ -326,7 +326,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfEnabled,
     workingFirst,
     workingShelfExpanded,
-    boringSidebarEnabled,
+    groupByProject,
     collapsedProjectFolderKeys,
     toggledGroupKeys,
     toggleThreadGroup,
@@ -344,7 +344,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    enabled: groupByProject,
     projectScopes,
     threads: launchingThreads,
     filterScope: selectedProjectScope,
@@ -727,6 +727,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
+      case "list-recent-header":
+        // Only the phone's flat list has one.
+        return null;
       case "list-pinned-header":
         return (
           <ThreadListPinnedHeader

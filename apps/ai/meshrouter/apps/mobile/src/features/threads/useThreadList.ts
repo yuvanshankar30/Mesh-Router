@@ -31,6 +31,7 @@ import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/ol
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { resolveThreadListSnoozePresetsByEnvironment } from "./threadList";
 import { computeThreadMoveAvailability } from "./threadOrder";
+import { sessionRowElapsedLabels } from "./sessionRowPresentation";
 import type { ThreadListRowItem } from "./threadList";
 import { nestThreadListRows } from "./threadListNesting";
 
@@ -191,10 +192,14 @@ export function useThreadList(input: {
   readonly workingFirst?: boolean;
   readonly workingShelfExpanded: boolean;
   readonly projectFolders?: ThreadListProjectFolders | null;
+  /** The phone's two-line rows: Pinned and Recent without folders, and a time on every row. */
+  readonly phoneList?: boolean;
+  /** Folded headings and sub-chats of the phone's list; folders bring their own. */
+  readonly collapsedKeys?: ReadonlySet<string>;
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
-  /** Sub-chats by their parent's thread key, listed under it in project folders. */
+  /** Sub-chats by their parent's thread key, listed under it in folders and on the phone. */
   readonly delegatedChildren?: ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>>;
   /** `threads` is filtered, so older settled threads are neither paged in nor counted. */
   readonly hidesOlderSettled?: boolean;
@@ -441,31 +446,49 @@ export function useThreadList(input: {
     messages,
   ]);
   const delegatedChildren = input.delegatedChildren ?? EMPTY_DELEGATED_CHILDREN;
+  const { phoneList = false, collapsedKeys = projectFolders?.collapsedKeys ?? EMPTY_FOLD_KEYS } =
+    input;
   // Search lays out no folders, so its results stay a flat list.
-  const folderLayout = layout.projectFolders != null;
+  const mode =
+    layout.projectFolders != null
+      ? "folders"
+      : phoneList && input.searchQuery.trim() === ""
+        ? "recent"
+        : null;
   const nestedItems = useMemo(
     (): ThreadListRowItem[] =>
-      folderLayout
-        ? nestThreadListRows({
+      mode === null
+        ? items
+        : nestThreadListRows({
+            mode,
+            pinnedEndIndex: layout.pinnedEndIndex,
             items,
             delegatedChildren,
-            collapsedKeys: projectFolders?.collapsedKeys ?? EMPTY_FOLD_KEYS,
+            collapsedKeys,
             queuedThreadKeys: input.queuedThreadKeys,
             selectedThreadKey: input.selectedThreadKey,
-          })
-        : items,
+          }),
     [
-      folderLayout,
+      mode,
+      layout.pinnedEndIndex,
       items,
       delegatedChildren,
-      projectFolders,
+      collapsedKeys,
       input.queuedThreadKeys,
       input.selectedThreadKey,
     ],
   );
+  // The rows' clocks tick here once a minute, so no row has one of its own.
+  const timedItems = useMemo(() => {
+    if (!phoneList) return nestedItems;
+    const elapsedLabel = sessionRowElapsedLabels(threadListMinute(input.now), messages);
+    return nestedItems.map((item) =>
+      item.type === "list-thread" ? { ...item, elapsedLabel: elapsedLabel(item) } : item,
+    );
+  }, [phoneList, nestedItems, input.now, messages]);
   return {
     layout,
-    items: nestedItems,
+    items: timedItems,
     contentOnlyThreadKeys,
     olderSettledShelf,
     olderSettledFailed,

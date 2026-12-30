@@ -51,8 +51,12 @@ const nest = (
   children: Record<string, EnvironmentThreadShell[]>,
   collapsed: string[] = [],
   selected: string | null = null,
+  mode: "folders" | "recent" = "folders",
+  pinnedEndIndex = items.filter((item) => item.type === "list-thread" && item.item.pinned).length,
 ) =>
   nestThreadListRows({
+    mode,
+    pinnedEndIndex,
     items,
     delegatedChildren: new Map(Object.entries(children)),
     collapsedKeys: new Set(collapsed),
@@ -130,11 +134,102 @@ describe("nestThreadListRows", () => {
     ]);
   });
 
-  it("rerenders a row whose fold changes", () => {
+  describe("in the phone's flat list", () => {
+    const recent = (
+      items: ThreadListRowItem[],
+      children: Record<string, EnvironmentThreadShell[]> = {},
+      collapsed: string[] = [],
+      pinnedEndIndex?: number,
+    ) => nest(items, children, collapsed, null, "recent", pinnedEndIndex);
+    const pinned = row(shell("p"), "card", true);
+    const active = row(shell("q"), "card");
+    const unsent = { type: "list-pending", key: "list-pending:u" } as ThreadListRowItem;
+    const settled = {
+      type: "list-settled-shelf",
+      key: "settled-shelf-header",
+    } as unknown as ThreadListRowItem;
+
+    it("heads Pinned and Recent, with unsent chats above both and the order untouched", () => {
+      const rows = recent([unsent, pinned, active, row(shell("a"), "card"), settled]);
+      expect(describeRows(rows)).toEqual([
+        "list-pending",
+        "list-pinned-header",
+        "p:0:card",
+        "list-recent-header",
+        "q:0:card",
+        "a:0:card",
+        "list-settled-shelf",
+      ]);
+      expect(describeRows(recent([unsent, active]))).toEqual([
+        "list-pending",
+        "list-recent-header",
+        "q:0:card",
+      ]);
+      expect(describeRows(recent([pinned, settled]))).toEqual([
+        "list-pinned-header",
+        "p:0:card",
+        "list-settled-shelf",
+      ]);
+      expect(describeRows(recent([pinned, active], {}, ["section:pinned"]))).toEqual([
+        "list-pinned-header",
+        "list-recent-header",
+        "q:0:card",
+      ]);
+    });
+
+    it("keeps an unpinned member of a pinned group under Pinned", () => {
+      const group = (section: "pinned" | "active") =>
+        ({
+          type: "list-group",
+          key: `list-group:${section}`,
+          heading: { section },
+        }) as unknown as ThreadListRowItem;
+      const member = (thread: EnvironmentThreadShell, isPinned: boolean) => {
+        const item = row(thread, "card", isPinned) as Extract<
+          ThreadListRowItem,
+          { type: "list-thread" }
+        >;
+        return { ...item, item: { ...item.item, outline: { color: "violet" } } } as never;
+      };
+      const rows = recent(
+        [
+          group("pinned"),
+          member(shell("p"), true),
+          member(shell("m"), false),
+          group("active"),
+          member(shell("n"), false),
+          active,
+        ],
+        {},
+        [],
+        2,
+      );
+      expect(describeRows(rows)).toEqual([
+        "list-pinned-header",
+        "list-group",
+        "p:1:card",
+        "m:1:card",
+        "list-recent-header",
+        "list-group",
+        "n:1:card",
+        "q:0:card",
+      ]);
+    });
+
+    it("lists sub-chats under their parent", () => {
+      const rows = recent([active], { "env:q": [shell("b")] });
+      expect(describeRows(rows)).toEqual(["list-recent-header", "q:0:card", "b:1:folder"]);
+      expect(rows[1]).toMatchObject({ nestedCollapsed: false });
+      expect(rows[2]).toMatchObject({ subchat: true });
+    });
+  });
+
+  it("rerenders a row whose fold or time changes", () => {
     expect(threadListItemsAreEqual(parent, parent)).toBe(true);
     expect(threadListItemsAreEqual(parent, { ...parent, nestedCollapsed: true } as never)).toBe(
       false,
     );
+    expect(threadListItemsAreEqual(parent, { ...parent, elapsedLabel: "2h" } as never)).toBe(false);
   });
 });
 

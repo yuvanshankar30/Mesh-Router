@@ -23,24 +23,36 @@ export type ThreadListThreadItem = Extract<SharedRowItem, { readonly type: "list
   readonly nestedCollapsed?: boolean;
   /** The key that folding or opening them flips; set with `nestedCollapsed`. */
   readonly nestedFoldKey?: string;
+  /** Listed under the chat that started it. */
+  readonly subchat?: boolean;
+  /** On a phone, how long the chat has worked or waited, else the time since it last changed. */
+  readonly elapsedLabel?: string;
 };
 
-/** The folder list's heading over its pinned threads. */
+/** The heading over the pinned threads, in the folder list and the phone's flat list. */
 export interface ThreadListPinnedHeaderItem {
   readonly type: "list-pinned-header";
   readonly key: "list-pinned-header";
   readonly collapsed: boolean;
 }
 
+/** The phone's heading over the active threads that are not pinned. */
+export interface ThreadListRecentHeaderItem {
+  readonly type: "list-recent-header";
+  readonly key: "list-recent-header";
+}
+
 export type ThreadListRowItem =
   | Exclude<SharedRowItem, { readonly type: "list-thread" }>
   | ThreadListThreadItem
-  | ThreadListPinnedHeaderItem;
+  | ThreadListPinnedHeaderItem
+  | ThreadListRecentHeaderItem;
 
 export function isThreadListRowItem(value: { readonly type: string }): value is ThreadListRowItem {
   return (
     value.type === "list-thread" ||
     value.type === "list-pinned-header" ||
+    value.type === "list-recent-header" ||
     value.type === "list-group" ||
     value.type === "list-pending" ||
     value.type === "list-project-folder" ||
