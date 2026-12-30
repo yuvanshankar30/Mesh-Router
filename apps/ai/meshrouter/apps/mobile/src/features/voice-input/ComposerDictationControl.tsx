@@ -172,7 +172,8 @@ function VoiceActionButton(props: {
   const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
-  const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
+  const filled = Platform.OS !== "android" && props.size !== "large";
+  const iconSize = Math.round((props.size === "large" ? 24 : filled ? 17 : 20) * scale);
 
   return (
     <Pressable
@@ -200,18 +201,23 @@ function VoiceActionButton(props: {
           return;
         if (!props.disabled) props.onPress();
       }}
-      style={{ opacity: props.disabled && !props.loading ? 0.4 : 1 }}
     >
-      {props.loading ? (
-        <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
-      ) : (
-        <SymbolView
-          name={props.icon}
-          size={iconSize}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-        />
-      )}
+      <View
+        className={
+          filled ? "size-9 items-center justify-center rounded-full bg-secondary" : undefined
+        }
+      >
+        {props.loading ? (
+          <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
+        ) : (
+          <SymbolView
+            name={props.icon}
+            size={iconSize}
+            tintColorClassName={props.disabled ? "accent-disabled" : "accent-icon"}
+            type="monochrome"
+          />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -222,7 +228,7 @@ function VoiceActionButton(props: {
  */
 export function PlainWordsNote(props: { readonly text: string; readonly floating?: boolean }) {
   return (
-    <View className={cn("px-4 py-3", props.floating && "rounded-3xl border border-border bg-card")}>
+    <View className={cn("px-4 py-3", props.floating && "rounded-3xl bg-grouped-card")}>
       <Text className="text-sm text-foreground-muted">{props.text}</Text>
     </View>
   );
@@ -253,7 +259,7 @@ export function ComposerDictationError(props: {
     <View
       className={cn(
         "min-w-0 flex-row items-center gap-2 px-4 py-3",
-        props.floating && "rounded-3xl border border-border bg-card",
+        props.floating && "rounded-3xl bg-grouped-card",
       )}
     >
       <Text

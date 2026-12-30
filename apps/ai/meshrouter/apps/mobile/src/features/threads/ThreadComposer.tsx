@@ -103,6 +103,7 @@ import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import {
   COMPOSER_BOTTOM_GUTTER,
+  COMPOSER_PILL_HEIGHT,
   COMPOSER_TRANSITION_DURATION_MS,
   ComposerSurface,
   INLINE_EDITOR_MIN_WIDTH,
@@ -155,6 +156,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
+import { useNewChatDictation } from "../voice-input/useNewChatDictation";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
@@ -167,7 +169,11 @@ import {
   type NavigationWithFinishTransitioning,
 } from "./use-thread-settings-sheet-presentation";
 
-export const COMPOSER_COLLAPSED_CHROME = 60;
+/** The resting composer: its pill, the space above it and its gutter. */
+export const COMPOSER_COLLAPSED_CHROME = {
+  regular: COMPOSER_PILL_HEIGHT.regular + 12,
+  large: COMPOSER_PILL_HEIGHT.large + 12,
+} as const;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
@@ -645,6 +651,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       { onDismiss: dismiss },
     );
   };
+  useNewChatDictation({
+    draftKey: props.isDraft ? (props.draftKey ?? null) : null,
+    isAvailable: voiceInput.isAvailable,
+    start: startVoiceInput,
+  });
   const isEditorLocked = composerLocked || voiceInput.freezesEditor;
   const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission;
   const voicePresentation = resolveVoiceComposerPresentation(
@@ -668,7 +679,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     draftMessage.length === 0 ? (props.promptSuggestion ?? null) : null;
   const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
   const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
-  const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
+  const { usesLargeControls, borderRadius, paddingVertical, rowInset } = useComposerChrome();
   const showsCommandMenu =
     !isEditorLocked &&
     composerMenu.trigger !== null &&
@@ -1016,7 +1027,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
-      className="px-[12px]"
+      className="px-4 android:px-[12px]"
       style={{
         paddingTop: 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
@@ -1120,10 +1131,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         <ComposerSurface
           animateLayout={false}
           style={{
-            borderRadius: usesLargeControls ? 31 : 27,
+            borderRadius,
             borderCurve: "circular",
             overflow: "hidden",
-            paddingVertical: surfacePaddingVertical,
+            paddingVertical,
           }}
         >
           {showsCommandMenu ? dictationError : null}
@@ -1146,6 +1157,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             </View>
           ) : null}
           <View
+            style={{ marginHorizontal: rowInset }}
             onLayout={(event) => {
               compactEditor.onRowLayout(event);
               setCompactRowWidth(event.nativeEvent.layout.width);
@@ -1365,7 +1377,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   ))}
                   {stripAttachments.length > compactAttachmentLimit ? (
                     <View className="size-[30px] items-center justify-center rounded-lg bg-subtle-strong">
-                      <Text className="text-foreground-muted text-2xs font-t3-bold">
+                      <Text className="text-foreground-muted text-2xs font-t3-medium">
                         +{stripAttachments.length - compactAttachmentLimit}
                       </Text>
                     </View>

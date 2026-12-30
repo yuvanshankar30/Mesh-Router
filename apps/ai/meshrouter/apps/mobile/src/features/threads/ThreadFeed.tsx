@@ -480,8 +480,8 @@ const TURN_FOLD_HEIGHT = 42;
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
 const VIEWED_IMAGE_GAP = 8;
+const COLLAGE_GAP = 2;
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
-const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
 const FRESH_ENTRY_WINDOW_MS = 3_000;
 function isFreshTimestamp(input: string): boolean {
@@ -1010,7 +1010,7 @@ function MessageAttachmentFile(props: {
       className="my-1"
       style={{ width: 280, maxWidth: "100%" }}
     >
-      <View className="min-w-0 flex-row items-center overflow-hidden rounded-xl border border-border bg-card">
+      <View className="min-w-0 flex-row items-center overflow-hidden rounded-xl bg-grouped-card">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Open ${{ name: attachment.name }}`}
@@ -1083,7 +1083,7 @@ function UserMessageMedia(props: {
       : attachments.length === 2 || (attachments.length === 3 && index === 0)
         ? 192
         : attachments.length === 3
-          ? (192 - StyleSheet.hairlineWidth) / 2
+          ? (192 - COLLAGE_GAP) / 2
           : 96,
   });
   const media = [
@@ -1155,15 +1155,15 @@ function UserMessageMedia(props: {
   ];
   return collage ? (
     <View
-      className="overflow-hidden rounded-[20px] bg-border"
-      style={{ width: 320, maxWidth: "100%", alignSelf: "flex-end", gap: StyleSheet.hairlineWidth }}
+      className="overflow-hidden rounded-xl"
+      style={{ width: 320, maxWidth: "100%", alignSelf: "flex-end", gap: COLLAGE_GAP }}
     >
       {media.length === 3 ? (
-        <View className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
+        <View className="flex-row" style={{ gap: COLLAGE_GAP }}>
           <View className="min-w-0" style={{ flex: 3 }}>
             {media[0]!.content}
           </View>
-          <View className="min-w-0" style={{ flex: 2, gap: StyleSheet.hairlineWidth }}>
+          <View className="min-w-0" style={{ flex: 2, gap: COLLAGE_GAP }}>
             {media[1]!.content}
             {media[2]!.content}
           </View>
@@ -1173,7 +1173,7 @@ function UserMessageMedia(props: {
           .filter((_, index) => index % 2 === 0)
           .map((item, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; position is the stable identity
-            <View key={index} className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
+            <View key={index} className="flex-row" style={{ gap: COLLAGE_GAP }}>
               <View className="min-w-0 flex-1">{item.content}</View>
               {media[index * 2 + 1] ? (
                 <View className="min-w-0 flex-1">{media[index * 2 + 1]!.content}</View>
@@ -1181,7 +1181,6 @@ function UserMessageMedia(props: {
             </View>
           ))
       )}
-      <View pointerEvents="none" className="absolute inset-0 rounded-[20px] border border-border" />
     </View>
   ) : (
     <View className="items-end gap-2">
@@ -1189,17 +1188,10 @@ function UserMessageMedia(props: {
         <View
           // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; a new key would remount the media
           key={index}
-          className={loneVideo ? undefined : "overflow-hidden rounded-[20px]"}
+          className={loneVideo ? undefined : "overflow-hidden rounded-xl"}
           style={{ width: item.image ? undefined : 320, maxWidth: "100%" }}
         >
           {item.content}
-          {/* A lone video draws its own edge; its frame can be narrower than its actions. */}
-          {loneVideo ? null : (
-            <View
-              pointerEvents="none"
-              className="absolute inset-0 rounded-[20px] border border-border"
-            />
-          )}
         </View>
       ))}
     </View>
@@ -1288,7 +1280,7 @@ function UserMessageVideo(props: {
   const source = current ?? shown;
   if (source === null) {
     return (
-      <View className="aspect-video items-center justify-center rounded-[20px] bg-black">
+      <View className="aspect-video items-center justify-center rounded-xl bg-black">
         {preview.error ? (
           <Text className="p-3 text-center text-xs text-white/70">{preview.error.message}</Text>
         ) : (
@@ -1302,7 +1294,7 @@ function UserMessageVideo(props: {
       source={source}
       thumbnailKey={JSON.stringify(["user-message-video", props.messageId, props.index])}
       onPlaybackStart={props.onPlaybackStart}
-      borderRadius={20}
+      borderRadius={12}
       loneMaxWidth={props.loneMaxWidth}
     />
   );
@@ -1454,10 +1446,10 @@ function ArtifactTemplateCard(props: {
   const direction = textDirection(props.template.displayName);
   return (
     <View
-      className="my-2 min-w-0 flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3"
+      className="my-2 min-w-0 flex-row items-center gap-3 rounded-xl bg-grouped-card px-3 py-3"
       style={direction ? { direction } : undefined}
     >
-      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-subtle">
+      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
         <SymbolView
           name={ARTIFACT_TEMPLATE_SYMBOL_BY_KIND[props.template.artifactKind]}
           size={20}
@@ -1466,7 +1458,7 @@ function ArtifactTemplateCard(props: {
         />
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="font-t3-bold text-sm text-foreground" numberOfLines={1}>
+        <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
           {props.template.displayName}
         </Text>
         <Text className="text-xs text-foreground-muted">
@@ -1736,7 +1728,7 @@ function MarkdownDetailsFold(props: {
   const [expanded, setExpanded] = useState(props.initiallyOpen);
   const iconSubtleColor = useUniwindTheme()["--color-icon-subtle"];
   return (
-    <View className="my-2 border-y border-border">
+    <View className="my-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={props.summary}
@@ -1928,7 +1920,7 @@ function OpenSenderThreadButton(props: {
 
 function ThreadHomeWidgetUnsupported() {
   return (
-    <View className="mb-3 gap-1 rounded-[20px] border border-border bg-card-alt p-4">
+    <View className="mb-3 gap-1 rounded-[20px] bg-grouped-card p-4">
       <Text className="font-t3-medium text-sm text-foreground">
         <T>Home Screen widget</T>
       </Text>
@@ -2098,7 +2090,7 @@ function RunFoldWorking(props: {
     <Text
       key={props.rowSizing.textSizeKey}
       numberOfLines={1}
-      className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+      className="shrink text-row-detail tabular-nums text-foreground-muted"
     >
       {gt`Working for ${{
         duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
@@ -2178,7 +2170,7 @@ function RunFoldButton({
           <Text
             key={rowSizing.textSizeKey}
             numberOfLines={lineLimit(1, fontScale)}
-            className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+            className="shrink text-row-detail tabular-nums text-foreground-muted"
           >
             {entry.label}
             {error ? ` · ${error}` : ""}
@@ -2195,7 +2187,7 @@ function RunFoldButton({
         <View
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          className="gap-2 px-1 pb-2"
+          className="gap-2 pb-2"
         >
           {(["40%", "60%", "33%"] as const).map((width) => (
             <View key={width} className="flex-row items-center gap-2">
@@ -2223,7 +2215,7 @@ type AssistantMessageRowProps = {
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly showAssistantMeta: boolean;
   readonly failedRun: boolean;
-  readonly markdownContentWidth: number;
+  readonly contentWidth: number;
   readonly markdownStyles: MarkdownStyleSet;
   readonly markdownLinkHandlers: MarkdownLinkHandlers;
   readonly renderMarkdownImage: MarkdownImageRenderer;
@@ -2265,14 +2257,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
   const enterAnimated = isFreshTimestamp(message.createdAt);
   const content = (
     <Animated.View
-      className={cn(
-        showAssistantMeta && !failedRun ? "mb-5 px-1" : "mb-1 px-1",
-        hasWideBlock && "w-full",
-      )}
+      className={cn(showAssistantMeta && !failedRun ? "mb-5" : "mb-1", hasWideBlock && "w-full")}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
       {renderedText.trim().length > 0 ? (
-        <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+        <MarkdownImageAvailableWidthContext value={props.contentWidth}>
           <AssistantMarkdownContent
             markdown={shownMarkdown}
             environmentId={props.environmentId}
@@ -2408,7 +2397,6 @@ function renderFeedEntry(
     readonly themeAppearance: "light" | "dark";
     readonly duoColumns: boolean;
     readonly userBubbleMaxWidth: number;
-    readonly markdownContentWidth: number;
     readonly contentWidth: number;
     readonly threadTitle: string;
     readonly workflowOpening: WorkflowOpening | null;
@@ -2439,7 +2427,7 @@ function renderFeedEntry(
 
   if (entry.type === "pending-fold") {
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
+      <View className="mb-1 flex-row items-center">
         <View
           className="min-h-11 min-w-0 flex-1 flex-row items-center"
           style={{
@@ -2449,7 +2437,7 @@ function renderFeedEntry(
           <Text
             key={props.workRowSizing.textSizeKey}
             numberOfLines={1}
-            className="shrink font-t3-medium text-sm text-foreground-muted"
+            className="shrink text-row-detail text-foreground-muted"
           >
             {m(msg({ context: "message not yet sent" })`Pending`)}
           </Text>
@@ -2473,7 +2461,7 @@ function renderFeedEntry(
               msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
             );
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
+      <View className="mb-1 flex-row items-center">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
@@ -2506,7 +2494,7 @@ function renderFeedEntry(
           >
             <Text
               numberOfLines={lineLimit(1, props.fontScale)}
-              className="shrink font-t3-medium text-sm text-foreground-muted"
+              className="shrink text-row-detail text-foreground-muted"
             >
               {agentsLabel}
             </Text>
@@ -2563,8 +2551,8 @@ function renderFeedEntry(
 
   if (entry.type === "sent-message") {
     return (
-      <View className="mb-1 px-1">
-        <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+      <View className="mb-1">
+        <MarkdownImageAvailableWidthContext value={props.contentWidth}>
           <AssistantMarkdownContent
             markdown={entry.text}
             environmentId={props.environmentId}
@@ -3033,7 +3021,7 @@ function renderFeedEntry(
                         attachmentId={attachment.uploadedAttachmentId}
                         name={attachment.name}
                         mimeType={attachment.mimeType}
-                        className="h-[140px] w-[180px] rounded-[14px]"
+                        className="h-[140px] w-[180px] rounded-xl"
                         onPressPreview={props.onPressPreview}
                       />
                     ) : attachment.type === "image" ? (
@@ -3055,7 +3043,7 @@ function renderFeedEntry(
                       >
                         <Image
                           source={{ uri: attachment.previewUri }}
-                          style={{ width: 180, height: 140, borderRadius: 14 }}
+                          style={{ width: 180, height: 140, borderRadius: 12 }}
                         />
                       </Pressable>
                     ) : voiceMessageDuration(attachment) !== null ? (
@@ -3084,8 +3072,8 @@ function renderFeedEntry(
                             mimeType={attachment.mimeType}
                             className={
                               inlineAttachmentIds.size
-                                ? "h-24 w-24 rounded-[14px] bg-user-bubble-foreground/15"
-                                : "aspect-[1.3] w-full rounded-[14px] bg-user-bubble-foreground/15"
+                                ? "h-24 w-24 rounded-xl bg-user-bubble-foreground/15"
+                                : "aspect-[1.3] w-full rounded-xl bg-user-bubble-foreground/15"
                             }
                             onPressPreview={props.onPressPreview}
                           />
@@ -3222,7 +3210,7 @@ function renderFeedEntry(
         attachments={attachments}
         showAssistantMeta={showAssistantMeta}
         failedRun={entry.failedRun}
-        markdownContentWidth={props.markdownContentWidth}
+        contentWidth={props.contentWidth}
         markdownStyles={styles}
         markdownLinkHandlers={props.markdownLinkHandlers}
         renderMarkdownImage={props.renderMarkdownImage}
@@ -3575,7 +3563,7 @@ function ThreadFeedPlaceholder(props: {
       }}
     >
       <View className="max-w-[320px] items-center gap-2">
-        <Text className="text-center font-t3-bold text-lg text-foreground">{props.title}</Text>
+        <Text className="text-center font-t3-medium text-lg text-foreground">{props.title}</Text>
         <Text className="text-center text-sm leading-normal text-foreground-secondary">
           {props.detail}
         </Text>
@@ -3893,7 +3881,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     fileShareSourceIdentifier,
     () => showToast(gt`Saved to Photos`),
   );
-  const horizontalPadding = splitLayout ? 20 : 16;
+  const horizontalPadding = splitLayout ? 24 : 20;
   const contentLeftInset = props.contentSideInsets?.left ?? 0;
   const contentRightInset = props.contentSideInsets?.right ?? 0;
   const usableViewportWidth = Math.max(0, viewportWidth - contentLeftInset - contentRightInset);
@@ -3904,7 +3892,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const contentWidth = Math.max(0, usableViewportWidth - contentHorizontalPadding * 2);
   const userBubbleMaxWidth = contentWidth * 0.85;
-  const markdownContentWidth = Math.max(0, contentWidth - ASSISTANT_ROW_HORIZONTAL_PADDING * 2);
   const reviewCommentBubbleWidth = Math.min(Math.max(280, contentWidth * 0.85), contentWidth);
   const barInset = useBarInset();
   const columnTopInset = useContentTopInset();
@@ -5540,7 +5527,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             themeAppearance,
             duoColumns,
             userBubbleMaxWidth,
-            markdownContentWidth,
             contentWidth,
             threadTitle: props.threadTitle,
             skills: props.skills,

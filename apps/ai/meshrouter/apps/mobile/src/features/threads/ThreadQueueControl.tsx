@@ -350,7 +350,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               background={theme["--color-sheet"]}
               onRemove={() => void act(run.id, "remove")}
             >
-              <View className="mx-5 flex-row items-center border-b border-border">
+              <View className="mx-5 flex-row items-center">
                 <Menu
                   accessibilityLabel={gt`Actions for queued message ${{ number: index + 1 }}`}
                   shouldOpenOnLongPress
@@ -428,10 +428,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                       </Text>
                     </View>
                     {controls.isEditing ? (
-                      <Text className="shrink-0 text-2xs tracking-wide text-primary">
+                      <Text className="shrink-0 text-2xs text-foreground-muted">
                         {gt({
                           context: "status badge on the queued message being edited",
-                        })`Editing`.toUpperCase()}
+                        })`Editing`}
                       </Text>
                     ) : null}
                   </Pressable>

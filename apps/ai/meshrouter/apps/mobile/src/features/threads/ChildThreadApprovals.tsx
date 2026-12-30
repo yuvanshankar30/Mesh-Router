@@ -23,8 +23,8 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <View className="mx-3.5 my-2 gap-2">
-      <AppText className="font-t3-bold text-sm text-foreground">
+    <View className="mx-4 my-2 gap-2">
+      <AppText className="font-t3-medium text-sm text-foreground">
         <T>
           Approval from <Var>{entry.title}</Var>
         </T>

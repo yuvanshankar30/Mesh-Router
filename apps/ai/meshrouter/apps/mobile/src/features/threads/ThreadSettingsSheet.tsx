@@ -1109,7 +1109,7 @@ function ThreadSettingsOptionsItem(props: {
     <View className="px-[10px] pt-[10px] pb-[12px]">
       <ChatGptSharingStatus provider={selectedProvider} />
       <View className={cn("mb-1.5 gap-1.5 pl-1.5", !stacked && "flex-row items-center")}>
-        <Text className="text-xs font-t3-semibold text-foreground-muted">
+        <Text className="text-xs font-t3-medium text-foreground-muted">
           <T>Options</T>
         </Text>
         {props.showModel && session.currentModelLabel ? (
@@ -1446,7 +1446,7 @@ function ThreadSettingsMainContent(props: {
             />
           )}
           <Text
-            className="shrink text-xs font-t3-semibold text-foreground-muted"
+            className="shrink text-xs font-t3-medium text-foreground-muted"
             numberOfLines={fontScale >= LARGE_TEXT_SCALE ? undefined : 1}
           >
             {(item.group &&

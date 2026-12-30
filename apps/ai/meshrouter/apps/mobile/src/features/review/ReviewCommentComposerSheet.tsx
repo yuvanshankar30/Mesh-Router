@@ -245,8 +245,8 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
         }
       >
         {!target ? (
-          <View className="rounded-[22px] border border-border bg-card px-4 py-5">
-            <Text className="text-base font-t3-bold text-foreground">
+          <View className="rounded-xl bg-grouped-card px-4 py-5">
+            <Text className="text-base font-t3-medium text-foreground">
               <T>No selection</T>
             </Text>
             <Text className="mt-1 text-sm leading-normal text-foreground-muted">
@@ -256,9 +256,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
         ) : (
           <View className="min-h-0 flex-1 gap-4">
             <View className="gap-1 px-1">
-              <Text className="text-2xs font-t3-bold text-foreground-muted">
-                {selectionLabel.toUpperCase()}
-              </Text>
+              <Text className="text-xs text-foreground-muted">{selectionLabel}</Text>
               <Text
                 className="font-mono text-xs leading-snug text-foreground-muted"
                 ellipsizeMode="middle"
@@ -268,7 +266,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
               </Text>
             </View>
 
-            <View className="overflow-hidden rounded-[22px] border border-border bg-card">
+            <View className="overflow-hidden rounded-xl bg-grouped-card">
               <ScrollView
                 horizontal
                 bounces={false}
@@ -317,10 +315,10 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
             </View>
 
             <View className="min-h-0 flex-1 gap-2">
-              <Text className="text-sm font-t3-bold text-foreground">
+              <Text className="text-sm font-t3-medium text-foreground">
                 <T context="noun, field label">Comment</T>
               </Text>
-              <View className="min-h-[132px] flex-1 overflow-hidden rounded-[20px] border border-border bg-card">
+              <View className="min-h-[132px] flex-1 overflow-hidden rounded-xl bg-grouped-card">
                 <View className="min-h-0 flex-1 px-4 pt-3.5">
                   <TextInputWrapper onPaste={handleNativePaste} style={{ flex: 1, minHeight: 0 }}>
                     <TextInput

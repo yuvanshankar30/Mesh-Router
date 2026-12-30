@@ -48,6 +48,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { Button } from "../../components/ui/Button";
+import { RequestCard } from "../../components/ui/RequestCard";
 import { Sheet } from "../../components/ui/Sheet";
 import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
 
@@ -142,13 +143,35 @@ function PendingLinkRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
-      <View className="gap-1">
-        <Text className="font-t3-bold text-base text-foreground">
-          {item.url === undefined
+    <View className="mb-3">
+      <RequestCard
+        icon="link"
+        title={
+          item.url === undefined
             ? gt`Link a machine to this environment`
-            : gt`Link ${{ target: linkDestination(item.url) }} to this environment`}
-        </Text>
+            : gt`Link ${{ target: linkDestination(item.url) }} to this environment`
+        }
+        actions={
+          canAnswer ? (
+            <View className="gap-1">
+              <Button
+                label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
+                disabled={declining}
+                onPress={() => setOpen(true)}
+                tone="primary"
+                fullWidth
+              />
+              <Button
+                label={gt({ context: "verb, refuses the link request" })`Decline`}
+                disabled={declining}
+                onPress={() => void decline()}
+                tone="text"
+                fullWidth
+              />
+            </View>
+          ) : null
+        }
+      >
         {item.reason.trim() ? (
           <Text
             className="font-sans text-sm leading-5 text-foreground-muted"
@@ -157,52 +180,28 @@ function PendingLinkRequest(props: {
             {withTextDirectionMark(item.reason)}
           </Text>
         ) : null}
-      </View>
-      {error !== null ? (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          className="font-sans text-sm text-danger-foreground"
-        >
-          {error}
-        </Text>
-      ) : null}
-      {canAnswer ? (
-        <>
-          <Button
-            label={picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
-            disabled={declining}
-            onPress={() => setOpen(true)}
-            tone="primary"
-            fullWidth
+        {error !== null ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="font-sans text-sm text-danger-foreground"
+          >
+            {error}
+          </Text>
+        ) : null}
+        {canAnswer ? null : (
+          <Text className="font-sans text-xs text-foreground-muted">
+            <T>Only a session that manages access here can answer this.</T>
+          </Text>
+        )}
+        {open ? (
+          <LinkRequestSheet
+            environmentId={props.environmentId}
+            item={item}
+            onClose={() => setOpen(false)}
           />
-          <View className="flex-row justify-end">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: declining }}
-              disabled={declining}
-              hitSlop={8}
-              className="px-1 py-1 active:opacity-60 disabled:opacity-50"
-              onPress={() => void decline()}
-            >
-              <Text className="font-sans text-xs text-foreground-muted">
-                {gt({ context: "verb, refuses the link request" })`Decline`}
-              </Text>
-            </Pressable>
-          </View>
-        </>
-      ) : (
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only a session that manages access here can answer this.</T>
-        </Text>
-      )}
-      {open ? (
-        <LinkRequestSheet
-          environmentId={props.environmentId}
-          item={item}
-          onClose={() => setOpen(false)}
-        />
-      ) : null}
+        ) : null}
+      </RequestCard>
     </View>
   );
 }
@@ -336,7 +335,7 @@ function LinkRequestSheet(props: {
         nestedScrollEnabled
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-5"
+        contentContainerClassName="gap-6 px-4 py-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -354,11 +353,8 @@ function LinkRequestSheet(props: {
           ) : null}
         </View>
         {needsAddress && !useExisting && address.trim() ? (
-          <View
-            accessibilityRole="alert"
-            className="gap-1 rounded-xl border border-warning-border bg-warning p-3"
-          >
-            <Text className="font-t3-bold text-sm text-warning-foreground">
+          <View accessibilityRole="alert" className="gap-1 rounded-xl bg-warning p-3">
+            <Text className="font-t3-medium text-sm text-warning-foreground">
               <T>Check this address</T>
             </Text>
             <Text className="font-sans text-xs leading-snug text-warning-foreground">
@@ -374,12 +370,11 @@ function LinkRequestSheet(props: {
         ) : null}
         {pickMachine ? (
           <SettingsSection title={gt`Machine`}>
-            {machines.map((machine, index) => (
+            {machines.map((machine) => (
               <MachineRow
                 key={machine.environmentId}
                 machine={machine}
                 selected={selected === machine.environmentId}
-                separated={index > 0}
                 disabled={busy}
                 onPress={() => {
                   setChoice(machine.environmentId);
@@ -391,7 +386,6 @@ function LinkRequestSheet(props: {
               label={gt`Another address…`}
               description={gt`Link a machine this app does not know, by its https or Tailscale address.`}
               selected={selected === ANOTHER_ADDRESS}
-              separated={machines.length > 0}
               disabled={busy}
               onPress={() => {
                 setChoice(ANOTHER_ADDRESS);
@@ -474,13 +468,12 @@ function LinkRequestSheet(props: {
               </View>
             )}
             <SettingsSection title={gt`What agents here may do there`}>
-              {LINK_ACCESS_CHOICES.map((choice, index) => (
+              {LINK_ACCESS_CHOICES.map((choice) => (
                 <SettingsChoiceRow
                   key={choice.access}
                   label={m(choice.label)}
                   description={m(choice.description)}
                   selected={choice.access === access}
-                  separated={index > 0}
                   disabled={busy}
                   onPress={() => setAccess(choice.access)}
                 />
@@ -550,15 +543,15 @@ function LinkPairingWait(props: {
         accessibilityLiveRegion="polite"
         className={
           props.pairing.kind === "unavailable"
-            ? "gap-1 rounded-xl border border-warning-border bg-warning p-3"
-            : "gap-1 rounded-xl border border-border p-3"
+            ? "gap-1 rounded-xl bg-warning p-3"
+            : "gap-1 rounded-xl bg-grouped-card p-3"
         }
       >
         <Text
           className={
             props.pairing.kind === "unavailable"
-              ? "font-t3-bold text-sm text-warning-foreground"
-              : "font-t3-bold text-sm text-foreground"
+              ? "font-t3-medium text-sm text-warning-foreground"
+              : "font-t3-medium text-sm text-foreground"
           }
         >
           {notice.title}
@@ -601,7 +594,6 @@ function LinkPairingWait(props: {
 function MachineRow(props: {
   readonly machine: LinkableMachine;
   readonly selected: boolean;
-  readonly separated: boolean;
   readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
@@ -618,11 +610,7 @@ function MachineRow(props: {
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
-      className={
-        props.separated
-          ? "flex-row items-center gap-3 border-t border-border-subtle p-4 active:opacity-70"
-          : "flex-row items-center gap-3 p-4 active:opacity-70"
-      }
+      className="flex-row items-center gap-3 p-4 active:opacity-70"
       disabled={props.disabled}
       onPress={props.onPress}
     >
@@ -638,13 +626,7 @@ function MachineRow(props: {
         {status === null ? null : <Text className="text-sm text-foreground-muted">{status}</Text>}
       </View>
       {props.selected ? (
-        <SymbolView
-          name="checkmark"
-          size={18}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="semibold"
-        />
+        <SymbolView name="checkmark" size={18} tintColorClassName="accent-icon" type="monochrome" />
       ) : null}
     </Pressable>
   );
