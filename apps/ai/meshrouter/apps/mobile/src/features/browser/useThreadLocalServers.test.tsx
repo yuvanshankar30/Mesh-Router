@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /* oxlint-disable t3code/no-mock-soup-in-tests -- the real hook and port rule; the computer and its session are stood in */
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { act } from "react";

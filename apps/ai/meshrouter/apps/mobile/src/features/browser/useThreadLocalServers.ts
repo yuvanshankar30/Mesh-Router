@@ -28,6 +28,7 @@ export function useThreadLocalServers(
   const servers = threadLocalServers(query.data?.servers ?? [], threadId);
   // A port that was listed for the person opens without asking the computer for the list again,
   // which a busy one answers too late.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the port rule's allowed ports in step with what is listed here
   useEffect(() => {
     for (const { port } of servers) allowLocalPort(environmentId, port);
   }, [environmentId, servers]);
