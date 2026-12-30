@@ -15,7 +15,6 @@ import {
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
-import { computersPendingAtom } from "../state/shell";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
@@ -163,6 +162,7 @@ import {
 import {
   readThreadShell,
   useAllEnvironmentProjectSnapshotsReady,
+  useAllEnvironmentShellsBootstrapped,
   useDelegatedChildren,
   useDelegatedUnderParent,
   useProjects,
@@ -2492,11 +2492,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
-  const computersPending = useAtomValue(computersPendingAtom);
+  // Until every computer's list has arrived, an empty list only means "not known yet".
+  const listsArrived = useAllEnvironmentShellsBootstrapped();
   const hasSavedRows = useOfflineRows((state) => state.rows.length > 0);
   const canShowEmptyState =
     showThreadList &&
-    !computersPending &&
+    listsArrived &&
     !(hasSavedRows && scopedProjectGroups.length === 0) &&
     draftIds.length === 0 &&
     !hasProjectFolders &&

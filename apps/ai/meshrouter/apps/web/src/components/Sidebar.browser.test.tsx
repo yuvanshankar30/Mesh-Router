@@ -40,6 +40,7 @@ import { I18nProvider } from "../i18n/I18nProvider";
 import {
   readEnvironmentServerConfigLoaded,
   readThreadShell,
+  useAllEnvironmentShellsBootstrapped,
   useProjects,
   useQuietThreadShells,
   useServerConfigEnvironmentIds,
@@ -212,6 +213,30 @@ it("hides and restores an environment's threads and drafts from the project pick
   await expect.element(draft).toBeInTheDocument();
 });
 
+it("says there are no projects only once every computer's list has arrived", async () => {
+  using stack = new DisposableStack();
+  vi.mocked(useProjects).mockReturnValue([]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([]);
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(false);
+  stack.defer(() => vi.mocked(useProjects).mockRestore());
+  stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useAllEnvironmentShellsBootstrapped).mockRestore());
+  const routeReveal = { observedKey: null, pendingKey: null };
+  const sidebar = () => (
+    <SidebarProvider>
+      <Sidebar routeReveal={routeReveal} />
+    </SidebarProvider>
+  );
+
+  await using screen = await render(sidebar());
+  await expect.element(screen.getByText("No projects yet")).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Add project")).not.toBeInTheDocument();
+
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
+  await screen.rerender(sidebar());
+  await expect.element(screen.getByText("No projects yet")).toBeInTheDocument();
+});
+
 it("offers a way back when the environment filter hides every thread", async () => {
   using stack = new DisposableStack();
   const ui = useUiStateStore.getState();
@@ -228,9 +253,11 @@ it("offers a way back when the environment filter hides every thread", async () 
   ]);
   vi.mocked(useProjects).mockReturnValue([local, remote]);
   vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(local.id, 0)]);
+  vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
   stack.defer(() => vi.mocked(useEnvironmentIdentities).mockRestore());
   stack.defer(() => vi.mocked(useProjects).mockRestore());
   stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+  stack.defer(() => vi.mocked(useAllEnvironmentShellsBootstrapped).mockRestore());
 
   await using screen = await render(
     <SidebarProvider>
@@ -508,6 +535,7 @@ describe("sidebar render isolation", () => {
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
     vi.mocked(useProjects).mockReturnValue(projects);
     vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    vi.mocked(useAllEnvironmentShellsBootstrapped).mockReturnValue(true);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef: routeThreadRef });
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
@@ -526,6 +554,7 @@ describe("sidebar render isolation", () => {
       vi.mocked(useNowMinute).mockReset();
       vi.mocked(useProjects).mockReset();
       vi.mocked(useQuietThreadShells).mockReset();
+      vi.mocked(useAllEnvironmentShellsBootstrapped).mockReset();
       vi.mocked(useThreadRouteTarget).mockReset();
       vi.mocked(useHandleNewThread).mockReset();
     });
