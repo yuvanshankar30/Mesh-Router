@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name = "MeshRouterWatchLink"
   s.version = "1.0.0"
-  s.summary = "Signs the Apple Watch app in through the iPhone app."
+  s.summary = "Signs the Apple Watch app in through the iPhone app and gives it its computers."
   s.description = s.summary
   s.author = "MeshRouter"
   s.homepage = "https://meshrouter.example.com"
