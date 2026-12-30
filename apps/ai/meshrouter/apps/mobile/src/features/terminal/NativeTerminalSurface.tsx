@@ -4,7 +4,16 @@ import {
   type TerminalOutputState,
 } from "@t3tools/client-runtime/state/terminal";
 import { useGT } from "gt-react-native";
-import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import {
+  memo,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import {
   Pressable,
   ScrollView,
@@ -260,11 +269,24 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
     });
   }, [nativeReady, props.output, streaming]);
 
+  // The keyboard is up before the shell is: what is typed meanwhile waits here. Null once the
+  // terminal has answered, so nothing typed at one that ended is sent to the next.
+  const typedEarly = useRef<string | null>("");
+  const { isRunning, output } = props;
+  const sendTypedEarly = useEffectEvent((typed: string) => onInput(typed));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends what was typed before the shell was there, once it is
+  useEffect(() => {
+    if (!isRunning && output === null) return;
+    const typed = typedEarly.current;
+    typedEarly.current = null;
+    if (isRunning && typed) sendTypedEarly(typed);
+  }, [isRunning, output]);
+
   const handleNativeInput = (event: NativeSyntheticEvent<TerminalInputEvent>) => {
-    if (!props.isRunning || props.readOnly) {
-      return;
-    }
-    onInput(event.nativeEvent.data);
+    if (props.readOnly) return;
+    const { data } = event.nativeEvent;
+    if (props.isRunning) onInput(data);
+    else if (typedEarly.current !== null) typedEarly.current += data;
   };
   const handleNativeResize = (event: NativeSyntheticEvent<TerminalResizeEvent>) => {
     // The first grid event comes from the mounted native surface, after registration.

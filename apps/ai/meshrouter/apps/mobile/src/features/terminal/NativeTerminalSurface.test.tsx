@@ -12,13 +12,18 @@ import type { NativeTerminalSurfaceProps } from "./nativeTerminalModule";
 
 const mocks = vi.hoisted(() => ({
   revision: null as number | null,
+  type: (_data: string) => {},
   initialBuffers: [] as string[],
   mounts: vi.fn(),
   unmounts: vi.fn(),
   write: vi.fn(async (_data: string, _reset: boolean) => {}),
 }));
 
-function RawView({ ref: nativeRef, initialBuffer, onResize }: NativeTerminalSurfaceProps) {
+function RawView({ ref: nativeRef, initialBuffer, onInput, onResize }: NativeTerminalSurfaceProps) {
+  useLayoutEffect(() => {
+    mocks.type = (data) =>
+      onInput?.({ nativeEvent: { data } } as NativeSyntheticEvent<{ data: string }>);
+  }, [onInput]);
   useImperativeHandle(nativeRef, () => ({ writeOutput: mocks.write }));
   useLayoutEffect(() => {
     mocks.mounts();
@@ -81,6 +86,8 @@ function setup(revision: number | null) {
     async render(
       state: typeof EMPTY_TERMINAL_BUFFER_STATE,
       terminalKey = "environment:thread:term-1",
+      isRunning = true,
+      onInput: (data: string) => void = () => {},
     ) {
       await act(async () => {
         root.render(
@@ -94,8 +101,8 @@ function setup(revision: number | null) {
                   ? ""
                   : terminalOutputReplay(state.output)
             }
-            isRunning
-            onInput={() => {}}
+            isRunning={isRunning}
+            onInput={onInput}
             onResize={() => {}}
           />,
         );
@@ -169,3 +176,26 @@ it.each([null, 1])(
     }
   },
 );
+
+it("sends what was typed before the shell was there, and nothing typed at one that ended", async () => {
+  await using harness = setup(1);
+  const onInput = vi.fn();
+  const key = "environment:thread:term-1";
+  await harness.render(EMPTY_TERMINAL_BUFFER_STATE, key, false, onInput);
+  for (const letter of "una") mocks.type(letter);
+  expect(onInput).not.toHaveBeenCalled();
+
+  const running = applyTerminalAttachStreamEvent(
+    EMPTY_TERMINAL_BUFFER_STATE,
+    { type: "output", threadId: "thread", terminalId: "term-1", data: "$ " },
+    80,
+  );
+  await harness.render(running, key, true, onInput);
+  mocks.type("me");
+  expect(onInput.mock.calls).toEqual([["una"], ["me"]]);
+
+  await harness.render(running, key, false, onInput);
+  mocks.type("rm");
+  await harness.render(running, key, true, onInput);
+  expect(onInput).toHaveBeenCalledTimes(2);
+});
