@@ -71,9 +71,9 @@ export const IssueListRow = memo(function IssueListRow(props: {
         onPress={() => props.onSelect(item)}
         style={props.sidebar ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
         className={cn(
-          "flex-row gap-3 overflow-hidden",
-          !props.sidebar && "px-6 py-[13px] active:bg-row-hover",
-          props.sidebar && "bg-drawer",
+          "flex-row overflow-hidden",
+          !props.sidebar && "gap-[16px] px-[24px] py-[13px] active:bg-row-hover",
+          props.sidebar && "gap-3 bg-drawer",
           props.sidebar && !props.selected && "active:bg-thread-hover",
           props.selected && "bg-thread-selected",
         )}

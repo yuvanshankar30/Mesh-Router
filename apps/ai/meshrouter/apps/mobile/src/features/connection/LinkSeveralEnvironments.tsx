@@ -157,7 +157,7 @@ function LinkSeveralSheet(props: {
         nestedScrollEnabled
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-4"
+        contentContainerClassName="gap-5 p-[16px]"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
         <Text className="font-sans text-sm leading-5 text-foreground-muted">

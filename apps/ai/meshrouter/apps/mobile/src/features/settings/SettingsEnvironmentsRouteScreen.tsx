@@ -132,7 +132,7 @@ export function SettingsEnvironmentsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="px-4 pt-4"
+        contentContainerClassName="px-[16px] pt-4"
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
@@ -147,7 +147,7 @@ export function SettingsEnvironmentsRouteScreen() {
       >
         {pinnedEnvironments.length > 0 ? (
           <View collapsable={false} className="mb-5 gap-3">
-            <View className="px-2">
+            <View className="px-[8px]">
               <Text textRole="rowDetail" className="text-foreground-muted">
                 {gt({ context: "section heading for pinned environments" })`Pinned`}
               </Text>
@@ -171,7 +171,7 @@ export function SettingsEnvironmentsRouteScreen() {
         (pinnedEnvironments.length === 0 && connectedCloudEnvironments.length === 0) ? (
           <View collapsable={false} className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}>
             {pinnedEnvironments.length > 0 ? (
-              <View className="px-2">
+              <View className="px-[8px]">
                 <Text textRole="rowDetail" className="text-foreground-muted">
                   {gt({
                     context: "section heading for unpinned environments",

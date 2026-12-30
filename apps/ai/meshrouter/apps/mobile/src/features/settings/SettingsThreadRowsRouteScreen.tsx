@@ -306,7 +306,7 @@ export function SettingsThreadRowsRouteScreen() {
     <SettingsScreen title={gt`Thread rows`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-6 px-4 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         scrollEnabled={!dragging}
       >
@@ -610,7 +610,7 @@ function ItemFormSheet(props: {
     <Sheet title={gt`Show ${{ item: name }} as`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-4 px-4 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-[16px] pt-2 pb-8"
       >
         <View className="flex-row gap-2.5">
           {forms.map((form) => (

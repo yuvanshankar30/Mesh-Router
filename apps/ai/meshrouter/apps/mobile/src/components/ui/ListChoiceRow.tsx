@@ -36,7 +36,7 @@ export function ListChoiceRow(props: {
       className="bg-grouped-card"
     >
       {props.separated ? (
-        <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+        <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
       ) : null}
       <ListRowLayout
         label={props.label}

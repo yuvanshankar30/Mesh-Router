@@ -46,7 +46,7 @@ export function ListRowLayout({
   return (
     <View
       className={cn(
-        "min-h-12 flex-row items-center gap-3 px-4 py-3 android:min-h-14",
+        "min-h-[48px] flex-row items-center gap-3 px-4 py-3 android:min-h-14",
         disabled && "opacity-45",
       )}
     >

@@ -67,7 +67,7 @@ export function SettingsProviderRow(props: {
     <View className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5">
       {props.separated ? (
         <View
-          className="absolute top-0 right-0 left-4 bg-border-subtle"
+          className="absolute top-0 right-0 left-[16px] bg-border-subtle"
           style={{ height: StyleSheet.hairlineWidth }}
         />
       ) : null}

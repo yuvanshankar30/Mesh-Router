@@ -146,7 +146,7 @@ function ModelPicker({
 function Separated({ children }: { children: ReactNode }) {
   return (
     <View>
-      <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
       {children}
     </View>
   );
@@ -507,7 +507,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-4 px-4 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-[16px] pt-2 pb-8"
       >
         {content}
       </ScrollView>

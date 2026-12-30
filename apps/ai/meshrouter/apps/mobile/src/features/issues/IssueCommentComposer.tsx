@@ -255,7 +255,7 @@ export function IssueCommentComposer(props: {
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-4"}
+      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[16px]"}
       style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
     >
       <View

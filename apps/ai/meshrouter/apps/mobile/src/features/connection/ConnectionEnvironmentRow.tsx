@@ -19,6 +19,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
@@ -67,6 +68,8 @@ export function ConnectionEnvironmentRow(props: {
   const gt = useGT();
   const m = useMessages();
   const { fontScale } = useWindowDimensions();
+  // Beside large text, the controls leave a name too little room for one word.
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
   const url = props.draftUrl ?? localUrl;
   const setUrl = (nextUrl: string) => {
@@ -119,9 +122,14 @@ export function ConnectionEnvironmentRow(props: {
 
   return (
     <View className="bg-grouped-card">
-      <View className="flex-row items-center gap-3 px-4 py-3.5">
+      <View
+        className={cn("gap-3 px-4 py-3.5", stacked ? "items-stretch" : "flex-row items-center")}
+      >
         <Pressable
-          className="min-w-0 flex-1 flex-row items-center gap-4 active:opacity-70"
+          className={cn(
+            "flex-row items-center gap-[16px] active:opacity-70",
+            !stacked && "min-w-0 flex-1",
+          )}
           accessibilityRole="button"
           accessibilityLabel={toggleLabel}
           onPress={props.onToggle}
@@ -139,11 +147,8 @@ export function ConnectionEnvironmentRow(props: {
               {props.environment.environmentLabel}
             </Text>
             {!props.environment.isRelayManaged && props.environment.displayUrl.trim() ? (
-              <Text
-                textRole="rowDetail"
-                className="text-foreground-muted"
-                numberOfLines={lineLimit(1, fontScale)}
-              >
+              // In full: the port at its end tells two servers on one computer apart.
+              <Text textRole="rowDetail" className="text-foreground-muted">
                 {props.environment.displayUrl}
               </Text>
             ) : null}
@@ -164,7 +169,7 @@ export function ConnectionEnvironmentRow(props: {
                 className={cn(
                   hasConnectionFailure ? "text-danger-foreground" : "text-foreground-muted",
                 )}
-                numberOfLines={props.expanded ? undefined : lineLimit(1, fontScale)}
+                numberOfLines={props.expanded ? undefined : lineLimit(2, fontScale)}
                 selectable={props.expanded}
               >
                 {statusLabel}
@@ -189,61 +194,64 @@ export function ConnectionEnvironmentRow(props: {
           </View>
         </Pressable>
 
-        {props.onSetPinned ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              props.environment.isPinned
-                ? gt`Unpin ${{ environment: props.environment.environmentLabel }}`
-                : gt`Pin ${{ environment: props.environment.environmentLabel }}`
-            }
-            accessibilityState={{ selected: props.environment.isPinned }}
-            onPress={() =>
-              props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
-            }
-            className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
-          >
-            <SymbolView
-              name="pin"
-              size={15}
-              tintColorClassName={
-                props.environment.isPinned ? "accent-foreground" : "accent-icon-muted"
+        <View className="flex-row items-center justify-end gap-3">
+          {props.onSetPinned ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                props.environment.isPinned
+                  ? gt`Unpin ${{ environment: props.environment.environmentLabel }}`
+                  : gt`Pin ${{ environment: props.environment.environmentLabel }}`
               }
-              type="monochrome"
-            />
-          </Pressable>
-        ) : null}
+              accessibilityState={{ selected: props.environment.isPinned }}
+              onPress={() =>
+                props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
+              }
+              hitSlop={5}
+              className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+            >
+              <SymbolView
+                name="pin"
+                size={15}
+                tintColorClassName={
+                  props.environment.isPinned ? "accent-foreground" : "accent-icon-muted"
+                }
+                type="monochrome"
+              />
+            </Pressable>
+          ) : null}
 
-        {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
-        <ThemedSwitch
-          accessibilityLabel={gt`Enable ${{ environment: props.environment.environmentLabel }}`}
-          style={{ alignSelf: "center" }}
-          disabled={unsupported && !canRetry}
-          onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
-          value={enabled}
-        />
-        {!props.opensDetails ? (
-          <Pressable
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            onPress={props.onToggle}
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <SymbolView
-              name="chevron.down"
-              size={12}
-              tintColorClassName="accent-icon-subtle"
-              type="monochrome"
-              style={{ transform: [{ rotate: props.expanded ? "180deg" : "0deg" }] }}
-            />
-          </Pressable>
-        ) : null}
+          {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
+          <ThemedSwitch
+            accessibilityLabel={gt`Enable ${{ environment: props.environment.environmentLabel }}`}
+            style={{ alignSelf: "center" }}
+            disabled={unsupported && !canRetry}
+            onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
+            value={enabled}
+          />
+          {!props.opensDetails ? (
+            <Pressable
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              onPress={props.onToggle}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <SymbolView
+                name="chevron.down"
+                size={12}
+                tintColorClassName="accent-icon-subtle"
+                type="monochrome"
+                style={{ transform: [{ rotate: props.expanded ? "180deg" : "0deg" }] }}
+              />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {/* Opens in place without a resize or fade: those animations held the details back for

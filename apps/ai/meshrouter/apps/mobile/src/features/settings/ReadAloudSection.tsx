@@ -517,7 +517,7 @@ export function ReadAloudSection() {
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
             keyboardShouldPersistTaps="handled"
-            contentContainerClassName="gap-3 px-4 pt-2 pb-8"
+            contentContainerClassName="gap-3 px-[16px] pt-2 pb-8"
           >
             {sheet === "source" ? (
               <>

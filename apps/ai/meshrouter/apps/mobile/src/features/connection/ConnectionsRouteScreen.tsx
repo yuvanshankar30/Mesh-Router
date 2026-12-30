@@ -75,7 +75,7 @@ export function ConnectionsRouteScreen() {
         <View collapsable={false} className="gap-5">
           {pinnedEnvironments.length > 0 ? (
             <View collapsable={false} className="gap-3">
-              <View className="px-2">
+              <View className="px-[8px]">
                 <Text textRole="rowDetail" className="text-foreground-muted">
                   {gt({ context: "section heading for pinned environments" })`Pinned`}
                 </Text>
@@ -100,7 +100,7 @@ export function ConnectionsRouteScreen() {
               className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}
             >
               {pinnedEnvironments.length > 0 ? (
-                <View className="px-2">
+                <View className="px-[8px]">
                   <Text textRole="rowDetail" className="text-foreground-muted">
                     {gt({
                       context: "section heading for unpinned environments",

@@ -43,7 +43,7 @@ import {
   usageLimitCard,
 } from "./usageLimitCards";
 
-const CARD_CLASS_NAME = "rounded-[24px] border-continuous bg-grouped-card p-4";
+const CARD_CLASS_NAME = "rounded-[24px] border-continuous bg-grouped-card p-[16px]";
 
 function WindowMeter(props: {
   readonly label: ReactNode;
@@ -71,7 +71,7 @@ function WindowMeter(props: {
           {props.description}
         </Text>
       ) : null}
-      <View className="mt-2">
+      <View className="mt-[8px]">
         <UsageBar percent={props.window.percent} tone={props.window.tone} />
       </View>
       {props.children}
@@ -88,7 +88,7 @@ function WindowBlock(props: { readonly window: UsageWindowBlock; readonly headin
       window={window}
     >
       {window.reset || window.pace ? (
-        <View className="mt-1.5 flex-row flex-wrap items-center justify-between gap-x-3">
+        <View className="mt-[6px] flex-row flex-wrap items-center justify-between gap-x-3">
           <Text textRole="rowDetail" className="shrink tabular-nums text-foreground-muted">
             {window.reset}
           </Text>
@@ -130,7 +130,7 @@ function AccountRow(props: { readonly row: UsageAccountRow; readonly onPress: ()
       accessibilityLabel={row.spoken}
       accessibilityHint={gt`Opens the account`}
       onPress={props.onPress}
-      className="min-h-11 flex-row items-center gap-3 py-1.5 active:opacity-60"
+      className="min-h-[44px] flex-row items-center gap-3 py-1.5 active:opacity-60"
     >
       <View className="min-w-0 flex-1 gap-0.5">
         <View className={cn("flex-row items-center", fontScale >= LARGE_TEXT_SCALE && "flex-wrap")}>
@@ -195,13 +195,15 @@ function LimitCard(props: {
         <Text textRole="rowTitle" accessibilityRole="header" className="font-t3-medium">
           {card.provider}
         </Text>
-        {single && single.name !== card.provider ? (
+        {single && (single.name !== card.provider || single.tag) ? (
           <Text
             textRole="rowDetail"
             numberOfLines={lineLimit(1, fontScale)}
             className="text-foreground-muted"
           >
-            {[single.name, single.tag].filter(Boolean).join(" · ")}
+            {[single.name === card.provider ? null : single.name, single.tag]
+              .filter(Boolean)
+              .join(" · ")}
           </Text>
         ) : null}
       </View>
@@ -210,7 +212,7 @@ function LimitCard(props: {
   );
   const inlineHeading = card.windows.length === 1 && card.windows[0]?.label === null;
   return (
-    <View className={cn("gap-5", CARD_CLASS_NAME)}>
+    <View className={cn("gap-[20px]", CARD_CLASS_NAME)}>
       {inlineHeading ? null : heading}
       {card.windows.map((window) => {
         const key = `${window.kind}:${window.id}`;
@@ -222,7 +224,7 @@ function LimitCard(props: {
             accessibilityLabel={window.spoken}
             accessibilityHint={gt`Opens the account`}
             onPress={() => openAccount(single, window)}
-            className="min-h-11 justify-center active:opacity-60"
+            className="min-h-[44px] justify-center active:opacity-60"
           >
             {block}
           </Pressable>
@@ -233,7 +235,7 @@ function LimitCard(props: {
         );
       })}
       {single ? null : (
-        <View className="mt-1">
+        <View className="mt-[4px]">
           <Text
             textRole="rowDetail"
             accessibilityRole="header"
@@ -350,7 +352,7 @@ export function UsageLimitsSection({
     )),
   ];
   return (
-    <View className="gap-5">
+    <View className="gap-[20px]">
       {cards.length === 0 && notices.length === 0 && failedLabels.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
@@ -359,9 +361,9 @@ export function UsageLimitsSection({
         </Text>
       ) : null}
       {wide && cards.length > 1 ? (
-        <View className="flex-row gap-5">
+        <View className="flex-row gap-[20px]">
           {[0, 1].map((column) => (
-            <View key={column} className="min-w-0 flex-1 gap-5">
+            <View key={column} className="min-w-0 flex-1 gap-[20px]">
               {cards.filter((_, index) => index % 2 === column)}
             </View>
           ))}
@@ -374,7 +376,7 @@ export function UsageLimitsSection({
           accessible
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          className="flex-row items-start gap-2 rounded-[24px] border-continuous bg-warning p-4"
+          className="flex-row items-start gap-2 rounded-[24px] border-continuous bg-warning p-[16px]"
         >
           <SymbolView
             name="exclamationmark.triangle"
@@ -437,14 +439,14 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const isOpened = (window: { readonly id: string; readonly kind: string }) =>
     window.id === windowId && window.kind === windowKind;
   const windows = [
-    ...(row?.windows.filter(isOpened) ?? []),
-    ...(row?.windows.filter((window) => !isOpened(window)) ?? []),
+    ...(row?.allWindows.filter(isOpened) ?? []),
+    ...(row?.allWindows.filter((window) => !isOpened(window)) ?? []),
   ];
   return (
     <SettingsScreen title={gt({ context: "screen title" })`Account`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 px-4 pt-5"
+        contentContainerClassName="gap-[20px] px-[16px] pt-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
         {!account || !row || windows.length === 0 ? (
@@ -453,7 +455,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
           </Text>
         ) : (
           <>
-            <View className="gap-2 px-2">
+            <View className="gap-2 px-[8px]">
               <View className="flex-row items-center gap-2">
                 <ProviderIcon provider={account.driver} size={24} />
                 <Text textRole="pageTitle" className="min-w-0 flex-1 font-t3-semibold">
@@ -487,7 +489,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                     label={meter.label ?? window.label}
                     window={meter}
                   >
-                    <View className="mt-1.5 gap-0.5">
+                    <View className="mt-[6px] gap-0.5">
                       {window.resetsAt ? (
                         <Text selectable textRole="rowDetail" className="text-foreground-muted">
                           <T>

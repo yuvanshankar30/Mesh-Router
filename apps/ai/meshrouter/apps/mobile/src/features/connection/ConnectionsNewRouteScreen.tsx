@@ -111,9 +111,9 @@ function PairingForm({
   );
   const connecting = isSubmitting || autoConnect.connecting;
   const pairingConnectionError = submitError ?? autoConnect.error;
-  // Only the first request to an address names this path, so its failure means no computer
-  // answered there. The path stays the same in every language.
-  const noAnswer = pairingConnectionError?.includes("/.well-known/t3/environment") === true;
+  // Only the first request to an address names this path, so its failure means MeshRouter did
+  // not answer there, though something else may have. The path stays the same in every language.
+  const noMeshRouter = pairingConnectionError?.includes("/.well-known/t3/environment") === true;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const screenFocused = useIsFocused();
   const mountedRef = useRef(true);
@@ -285,7 +285,7 @@ function PairingForm({
           />
 
           <View collapsable={false} className="gap-2">
-            <Text className="px-4 text-row-detail text-foreground-muted">
+            <Text className="px-[8px] text-row-detail text-foreground-muted">
               {gt`Or enter the address and code`}
             </Text>
             <View
@@ -317,18 +317,18 @@ function PairingForm({
             <Text
               accessibilityLiveRegion="polite"
               className={cn(
-                "px-4 text-sm leading-normal",
+                "px-[8px] text-sm leading-normal",
                 pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
               )}
             >
-              {noAnswer
-                ? gt`No computer answered at that address. Check the address, that ${{ product: "MeshRouter" }} is running on the computer, and that both are on the same network or tailnet.`
+              {noMeshRouter
+                ? gt`${{ product: "MeshRouter" }} did not answer at that address. Check the address, that it is running on the computer, and that both are on the same network or tailnet.`
                 : (pairingConnectionError ??
                   (linked
                     ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
                     : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`))}
             </Text>
-            {noAnswer ? (
+            {noMeshRouter ? (
               <Button
                 size="compact"
                 tone="text"
@@ -450,7 +450,7 @@ function T3ConnectSection() {
 
   return (
     <View collapsable={false} className="gap-2">
-      <Text className="px-4 text-row-detail text-foreground-muted">
+      <Text className="px-[8px] text-row-detail text-foreground-muted">
         <T>Or use the managed relay</T>
       </Text>
       <CloudEnvironmentRows

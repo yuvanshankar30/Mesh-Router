@@ -110,13 +110,13 @@ export function SettingsTextGeneratorModelsRouteScreen({
             <View
               className={cn(
                 "overflow-hidden bg-grouped-card",
-                index === 0 && "rounded-t-2xl",
-                index === rows.length - 1 && "rounded-b-2xl",
+                index === 0 && "rounded-t-[24px]",
+                index === rows.length - 1 && "rounded-b-[24px]",
               )}
             >
               {index > 0 ? (
                 <View
-                  className="ml-4 bg-border-subtle"
+                  className="ml-[16px] bg-border-subtle"
                   style={{ height: StyleSheet.hairlineWidth }}
                 />
               ) : null}

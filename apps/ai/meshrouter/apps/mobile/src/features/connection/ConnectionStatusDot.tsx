@@ -100,7 +100,7 @@ export function EnvironmentConnectionIcon(props: {
   const { state } = props;
   const away = state === "offline" || state === "available" || state === "unsupported";
   return (
-    <View className="size-6 items-center justify-center">
+    <View className="size-[24px] items-center justify-center">
       <EnvironmentMachineSymbol
         kind={props.kind}
         size={20}

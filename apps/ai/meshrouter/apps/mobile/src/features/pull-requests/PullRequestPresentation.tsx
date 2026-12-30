@@ -101,7 +101,7 @@ export function ListRowSlot(props: { readonly icon: AppSymbolName; readonly tint
   // With large text it lines up with the title's first line instead of the row's middle.
   const large = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
   return (
-    <View className={cn("w-6 items-center", large ? "self-start pt-2" : "self-center")}>
+    <View className={cn("w-[24px] items-center", large ? "self-start pt-2" : "self-center")}>
       <SymbolView name={props.icon} size={14} tintColorClassName={props.tint} />
     </View>
   );
