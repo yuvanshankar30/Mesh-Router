@@ -3,7 +3,7 @@ import Foundation
 /// The text field being typed into, as the keyboard sees it.
 @MainActor
 protocol KeyboardField: AnyObject {
-    /// Without it only the basic keys work.
+    /// Without it everything works but dictating.
     var hasFullAccess: Bool { get }
     /// Changes when the cursor goes to another field.
     var id: UUID? { get }
@@ -24,7 +24,7 @@ final class KeyboardModel {
     static let tooShort = 0.3
     /// After a cut-in, how long closing the keyboard still counts as "closed mid-sentence".
     static let closingGrace: TimeInterval = 0.3
-    /// How long iOS may take to show us a basic key's text.
+    /// How long iOS may take to show us what was typed.
     static let typingLag: TimeInterval = 0.5
 
     private(set) var state = KeyboardState() {
@@ -36,9 +36,15 @@ final class KeyboardModel {
             onChange?()
         }
     }
+    /// Whether dictation lies over the keys: the work under way, or a card. Nothing covers them by itself.
+    private(set) var isVoiceOpen = false {
+        didSet { if isVoiceOpen != oldValue { onChange?() } }
+    }
     var onChange: (() -> Void)?
     /// What VoiceOver should say.
     var onSay: ((String) -> Void)?
+    /// Dictation put this text in at the cursor, or took so many characters out before it.
+    var onEdit: ((_ inserted: String, _ deleted: Int) -> Void)?
     weak var field: (any KeyboardField)?
     /// The write or retone under way.
     private(set) var work: Task<Void, Never>?
@@ -77,7 +83,7 @@ final class KeyboardModel {
     private var inserted: (text: String, heard: String, spot: Spot)?
     /// With an empty `inserted`: the text deleted right before it, which a late field may still show.
     private var justRemoved = ""
-    /// What Cancel, or a failed Try tone again, brings back.
+    /// What a cancelled or failed Try tone again brings back.
     private var before: (message: KeyboardMessage?, canUsePlainWords: Bool) = (nil, false)
 
     private struct Spot: Equatable {
@@ -109,7 +115,7 @@ final class KeyboardModel {
     /// Whether `tick` has anything to do.
     var isBusy: Bool { state.phase != .idle }
 
-    /// What makes dictating impossible until something outside the keyboard changes.
+    /// What makes dictating impossible until something outside the keyboard changes. Said at a tap on the mic.
     private var standing: KeyboardMessage? {
         if let field, !field.hasFullAccess { return .needsFullAccess }
         if let problem = blocker(), problem == .oldSystem || problem == .lockdownMode { return .microphone(problem) }
@@ -123,10 +129,12 @@ final class KeyboardModel {
 
     func appear() {
         isOpen = true
+        // Another keyboard may have left the mic on.
+        isVoiceOpen = isRecording
         store.dropOldThings(now: now())
         var next = state
         next.tone = store.settings.tone
-        next.hasTone = !usesPhone || store.keyState != .none
+        next.hasTone = field?.hasFullAccess == true && (!usesPhone || store.keyState != .none)
         next.canInsertLast = store.last != nil
         if next.phase == .idle { next.message = nil }
         state = next
@@ -136,18 +144,37 @@ final class KeyboardModel {
             if let bytes = room() { store.noteKeyboardRoom(bytes) }
             writer.warm()
             recorder.load()
-            if state.phase == .idle, let kept = store.kept { takeUp(kept) }
+            if state.phase == .idle, let kept = store.kept {
+                switch kept.stage {
+                case .listening: tellOf(kept)
+                // Done was pressed and the keyboard ended before the text was saved: finish it, but never paste it.
+                case .writing: write(into: nil)
+                }
+            }
         }
-        if state.phase == .idle, state.message == nil { state.message = standing }
     }
 
-    private func takeUp(_ kept: KeptRecording) {
-        switch kept.stage {
-        case .listening:
-            if let problem = toldProblem ?? notedProblem { state.message = .problem(problem) } else { askAboutCutOff(kept) }
-        // Done was pressed and the keyboard ended before the text was saved: finish it, but never paste it.
-        case .writing: write(into: nil)
-        }
+    /// Why the kept recording has no text yet.
+    private func tellOf(_ kept: KeptRecording) {
+        if let problem = toldProblem ?? notedProblem { state.message = .problem(problem) } else { askAboutCutOff(kept) }
+    }
+
+    private var isRecording: Bool { state.phase == .starting || state.phase == .listening }
+
+    /// Shows the work under way, or the card.
+    func openVoice() {
+        if isWriting || notice?.isNote == false { isVoiceOpen = true }
+    }
+
+    /// Back to the keys. What is being written still goes in at the cursor, and a recording stays kept.
+    func closeVoice() {
+        guard isVoiceOpen, !isRecording else { return }
+        if state.phase == .idle, !hasRecording { state.message = nil }
+        isVoiceOpen = false
+    }
+
+    private var isWriting: Bool {
+        if case .writing = state.phase { true } else { false }
     }
 
     /// The told problem, for the next keyboard process: a note on the sound file itself, so it goes with it.
@@ -168,11 +195,6 @@ final class KeyboardModel {
         }
     }
     private static let problemNote = "meshrouter.problem"
-
-    /// The recorder learned only now that it can't work, as in Lockdown Mode.
-    func becameBlocked() {
-        if state.phase == .idle, state.message == nil { state.message = standing }
-    }
 
     private func askAboutCutOff(_ kept: KeptRecording) {
         // A keyboard ended without warning never noted the length: the file tells it.
@@ -234,7 +256,8 @@ final class KeyboardModel {
         case .retry(let quiet): retry(evenIfQuiet: quiet)
         case .discard:
             store.discardKept()
-            state.message = standing
+            state.message = nil
+            isVoiceOpen = false
         case .tryModelAgain: tryModelAgain()
         case .undo: undo()
         case .usePlainWords: usePlainWords()
@@ -250,7 +273,7 @@ final class KeyboardModel {
         }
     }
 
-    /// A basic key was used. Call after its text is in the field.
+    /// Something was typed. Call after its text is in the field.
     func typed() {
         typedAt = now()
         forgetUndo()
@@ -261,7 +284,7 @@ final class KeyboardModel {
     /// The text or the cursor changed, by our hand or not.
     func fieldChanged() {
         dropTargetElsewhere()
-        // iOS may tell of a basic key's text only now. That is no moving away.
+        // iOS may tell of typed text only now. That is no moving away.
         if target != nil, now().timeIntervalSince(typedAt) < Self.typingLag { target = spot() }
         if inserted != nil, !isStillAtInsertion { forgetUndo() }
     }
@@ -269,21 +292,31 @@ final class KeyboardModel {
     private func dictate() {
         guard state.phase == .idle else { return }
         guard field != nil else { return }
-        if let standing { return state.message = standing }
-        if !usesPhone, store.keyState == .unreadable { return state.message = .problem(.keyUnreadable) }
-        if let problem = blocker() { return state.message = .microphone(problem) }
+        if let standing { return open(standing) }
+        // A new recording would take the kept one's place. Its card says what can be done with it.
+        if let kept = store.kept {
+            if notice?.isNote != false { tellOf(kept) }
+            if hasRecording { return openVoice() }
+        }
+        if !usesPhone, store.keyState == .unreadable { return open(.problem(.keyUnreadable)) }
+        if let problem = blocker() { return open(.microphone(problem)) }
         writer.warm()
         forgetUndo()
         evenIfQuiet = false
-        before = (state.message, false)
         since = now()
         var next = state
         next.phase = .starting
         next.message = nil
         next.level = 0
         next.seconds = 0
+        isVoiceOpen = true
         state = next
         recorder.start(into: newSound)
+    }
+
+    private func open(_ message: KeyboardMessage) {
+        state.message = message
+        isVoiceOpen = true
     }
 
     /// A new recording has a file of its own, so the kept one stays until there is real sound.
@@ -335,9 +368,7 @@ final class KeyboardModel {
         case .starting:
             recorder.stop()
             dropNewSound()
-            rest()
-            if hasRecording { state.message = before.message }
-            return
+            return rest()
         case .listening:
             recorder.stop()
             store.discardKept()
@@ -366,7 +397,10 @@ final class KeyboardModel {
 
     private func retry(evenIfQuiet quiet: Bool) {
         guard state.phase == .idle, field?.hasFullAccess == true else { return }
-        guard store.kept != nil else { return state.message = standing }
+        guard store.kept != nil else {
+            state.message = nil
+            return isVoiceOpen = false
+        }
         forgetUndo()
         evenIfQuiet = evenIfQuiet || quiet
         store.updateKept(.writing, seconds: store.kept?.seconds ?? 0)
@@ -377,7 +411,8 @@ final class KeyboardModel {
         guard state.phase == .idle else { return }
         phone?.tryAgain()
         if store.kept != nil { return retry(evenIfQuiet: false) }
-        state.message = standing
+        state.message = nil
+        isVoiceOpen = false
         writer.warm()
     }
 
@@ -407,6 +442,7 @@ final class KeyboardModel {
             guard mine == request else { return }
             retoning = false
             state.phase = .idle
+            isVoiceOpen = false
             guard let result, result.plainBecause == nil else {
                 let why = KeyboardMessage.plainWords(result?.plainBecause ?? .cleanupFailed)
                 state.message = why
@@ -438,8 +474,10 @@ final class KeyboardModel {
         var next = state
         next.canInsertLast = false
         // A kept recording is reached only through its message.
-        if !hasRecording { next.message = standing }
+        if hasRecording { return state = next }
+        next.message = nil
         state = next
+        isVoiceOpen = false
     }
 
     /// The store holds one text and `new` took the place of `waiting`, which nobody has used yet. Puts it back,
@@ -450,7 +488,7 @@ final class KeyboardModel {
         store.putBackLast(new.map { SavedText(text: waiting.text + " " + $0, at: last.at) } ?? waiting)
     }
 
-    /// The text waits in the store. The screen's note shows it; VoiceOver hears it once.
+    /// The text waits in the store. The bar offers it; VoiceOver hears it once.
     private func offerLast() {
         state.canInsertLast = true
         if isOpen { onSay?(KeyboardNotice.waiting) }
@@ -467,8 +505,7 @@ final class KeyboardModel {
             do { try keepNewSound() } catch {
                 recorder.stop()
                 dropNewSound()
-                rest()
-                return state.message = .problem(.failed)
+                return rest(saying: .problem(.failed))
             }
             since = now()
             lastSound = since
@@ -488,8 +525,7 @@ final class KeyboardModel {
         recorder.stop()
         // Nothing heard yet: an older recording is not this one's to drop.
         if state.phase == .starting { dropNewSound() } else { store.discardKept() }
-        rest()
-        state.message = .microphone(problem)
+        rest(saying: .microphone(problem))
     }
 
     /// Another sound took over: write what was heard, unless the keyboard is closing too.
@@ -587,11 +623,11 @@ final class KeyboardModel {
         state = next
         switch outcome {
         case .success(let result):
+            isVoiceOpen = false
             // Nothing was saved for it, so a text that waited still does.
             if result.text.isEmpty { return wroteNothing(heard: result.heard, at: target) }
             guard let target, target == spot() else {
                 keepWaiting(waiting, with: result.text)
-                state.message = standing
                 return offerLast()
             }
             insert(result.text, heard: result.heard)
@@ -601,10 +637,14 @@ final class KeyboardModel {
             done.message = result.plainBecause.map { .plainWords($0) }
             state = done
         case .failure(is CancellationError):
-            break
+            isVoiceOpen = false
+        // The card is where the work was: over the keys, or closed.
         case .failure(let error):
             let problem = error as? DictationProblem ?? .failed
-            if problem == .tooShort { return store.discardKept() }
+            if problem == .tooShort {
+                isVoiceOpen = false
+                return store.discardKept()
+            }
             // Told once, it is the person's to send again. Failed behind a closed keyboard, the next one finishes it.
             if isOpen {
                 store.updateKept(.listening, seconds: store.kept?.seconds ?? 0)
@@ -632,6 +672,7 @@ final class KeyboardModel {
             field.takesLines ? text : TextFit.oneLine(text), before: field.before, after: field.after,
             exactly: WordList(store.settings.words).isCommand(text))
         field.insert(fitted)
+        onEdit?(fitted, 0)
         onSay?("Text inserted")
         guard let spot = spot() else { return }
         inserted = (fitted, heard, spot)
@@ -645,7 +686,7 @@ final class KeyboardModel {
     /// `removed` is what was just deleted there, which iOS may still show.
     private func wroteNothing(heard: String, at target: Spot?, removed: String = "") {
         var next = state
-        next.message = standing ?? .nothingToWrite
+        next.message = .nothingToWrite
         next.canUndo = false
         if let target, target == spot(), !heard.isEmpty {
             inserted = ("", heard, target)
@@ -656,7 +697,9 @@ final class KeyboardModel {
     }
 
     private func remove(_ text: String) {
+        guard !text.isEmpty else { return }
         for _ in text { field?.deleteBackward() }
+        onEdit?("", text.count)
     }
 
     /// iOS gives only part of the text before the cursor, and may lag behind our insert.
@@ -684,8 +727,8 @@ final class KeyboardModel {
         state = next
     }
 
-    /// Back to idle with nothing under way.
-    private func rest() {
+    /// Back to idle with nothing under way: to the keys, or to a card over them.
+    private func rest(saying message: KeyboardMessage? = nil) {
         request += 1
         finishing = false
         retoning = false
@@ -695,7 +738,8 @@ final class KeyboardModel {
         next.phase = .idle
         next.level = 0
         next.seconds = 0
-        next.message = standing
+        next.message = message
         state = next
+        if message == nil { isVoiceOpen = false }
     }
 }

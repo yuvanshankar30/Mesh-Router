@@ -1,9 +1,10 @@
 import UIKit
 
 /// Info.plist names this class, so its Objective-C name stays as it is.
-/// It only connects: `KeyboardModel` decides, `KeyboardView` shows, `WebRecorder` records.
+/// It only connects: `TypingModel` and `KeyboardModel` decide what typing and dictating do, `KeySurface` has the
+/// keys, `KeyboardView` shows everything, `WebRecorder` records.
 @objc(KeyboardViewController)
-final class KeyboardViewController: UIInputViewController, KeyboardField {
+final class KeyboardViewController: UIInputViewController, KeyboardField, TypingField {
     /// iOS may make a new controller in the same process, while a dictation is still being written.
     private static let recorder = WebRecorder()
     /// Costs nothing until speech on the iPhone is chosen.
@@ -13,15 +14,35 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
             store: .shared, writer: DictationEngine.shared, recorder: recorder, blocker: { recorder.blocker },
             startLimit: { recorder.startLimit }, phone: speech, room: { ProcessRoom.limit })
         DictationEngine.shared.phone = speech
-        recorder.onLocked = { model.becameBlocked() }
+        model.onEdit = { typing.fieldWasEdited(inserted: $0, deleted: $1) }
         return model
     }()
+    private static let typing: TypingModel = {
+        let typing = TypingModel(store: TypingStore()) {
+            guard let words = Bundle.main.url(forResource: "English", withExtension: "bin") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            // Mapped, so it takes next to nothing of the memory iOS allows a keyboard.
+            return try WordEngine(data: Data(contentsOf: words, options: .mappedIfSafe))
+        }
+        typing.onEdit = { model.typed() }
+        return typing
+    }()
+    private static var knowsPhoneWords = false
 
-    private let keyboard = KeyboardView()
+    private let keys = KeySurface()
+    private lazy var keyboard = KeyboardView(keys: keys)
+    private lazy var haptic = UIImpactFeedbackGenerator(style: .light, view: view)
     private var timer: Timer?
-    private var deleting: Timer?
     private var model: KeyboardModel { Self.model }
-    private lazy var height = view.heightAnchor.constraint(equalToConstant: 248)
+    private var typing: TypingModel { Self.typing }
+    private var showsLearnedWords = false
+    /// Between `viewWillAppear` and `viewWillDisappear`.
+    private var isUp = false
+    /// The field whose touches the keys are following.
+    private var touchedField: UUID?
+    private var width: CGFloat = 0
+    private lazy var height = view.heightAnchor.constraint(equalToConstant: KeySizes(width: 402).height)
 
     /// UIKit's own input view, but one whose keys can click (as in Hex).
     override func loadView() {
@@ -49,24 +70,62 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             height,
         ])
+        fitHeight()
         keyboard.onAction = { [weak self] in
             guard let self else { return }
-            model.handle($0, from: self, showing: keyboard.state, connect: takeModel)
+            model.handle($0, from: self, showing: keyboard.state, connect: takeModels)
         }
         keyboard.onTouchDown = { [weak self] in self?.model.touchDown() }
-        keyboard.onText = { [weak self] in self?.type($0) }
-        keyboard.onDelete = { [weak self] in self?.delete(held: $0) }
-        keyboard.onResize = { [weak self] in self?.view.setNeedsLayout() }
-        keyboard.globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+        keyboard.onVoice = { [weak self] in
+            guard let self, connect() else { return }
+            if $0 { model.openVoice() } else { model.closeVoice() }
+        }
+        keyboard.onSuggestion = { [weak self] in
+            guard let self, connect() else { return }
+            answerTouch()
+            typing.pick($0)
+        }
+        keyboard.onSettings = { [weak self] in
+            self?.typing.settings = $0
+            self?.showSettings()
+        }
+        keyboard.onForgetWords = { [weak self] in
+            self?.typing.clearLearned()
+            self?.showSettings()
+        }
+        keys.onEvent = { [weak self] in
+            guard let self, connect() else { return }
+            typing.handle($0)
+        }
+        keys.onTouch = { [weak self] _ in self?.answerTouch() }
+        keys.onLetters = { [weak self] in self?.typing.setKeys($0) }
+        keys.globe.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        takeModel()
+        isUp = true
+        fitHeight()
+        keyboard.closePanels()
+        takeModels()
+        learnPhoneWords()
     }
 
-    /// Makes this keyboard the one the shared model works for.
-    private func takeModel() {
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // iOS waits at the screen's edges for its own gestures, which makes the outer keys late.
+        for gesture in view.window?.gestureRecognizers ?? [] { gesture.delaysTouchesBegan = false }
+    }
+
+    /// iOS can bring back a keyboard it never said had gone, after another one took the models over. One that has
+    /// gone takes nothing back: its last touches may end after that. False if the models work for another.
+    private func connect() -> Bool {
+        if model.field !== self, isUp { takeModels() }
+        return model.field === self
+    }
+
+    /// Makes this keyboard the one the shared models work for.
+    private func takeModels() {
         Self.recorder.host = view
         model.field = self
         model.onChange = { [weak self] in self?.render() }
@@ -76,13 +135,34 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
                 notification: .announcement,
                 argument: NSAttributedString(string: words, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
         }
+        typing.field = self
+        typing.onChange = { [weak self] in self?.renderTyping() }
+        touchedField = id
+        typing.opened()
         model.appear()
         render()
+        renderTyping()
+        showSettings()
+    }
+
+    /// Names from Contacts and the phone's text shortcuts. They stay in this process.
+    private func learnPhoneWords() {
+        guard !Self.knowsPhoneWords else { return }
+        Self.knowsPhoneWords = true
+        // iOS answers on another thread.
+        requestSupplementaryLexicon { @Sendable lexicon in
+            Task { @MainActor in
+                Self.typing.setPhoneWords(lexicon.entries.map { (input: $0.userInput, text: $0.documentText) })
+            }
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        delete(held: false)
+        isUp = false
+        keys.cancelTouches()
+        // iOS may close an old keyboard after the new one is already up.
+        if typing.field === self { typing.closed() }
         // Never leave the mic on behind a closed keyboard. The recording is kept.
         model.disappear(self)
         timer?.invalidate()
@@ -92,17 +172,21 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         Self.speech.drop()
+        keys.freeMemory()
     }
 
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
-        if keyboard.globe.isHidden == needsInputModeSwitchKey {
-            keyboard.globe.isHidden.toggle()
-            keyboard.setNeedsLayout()
-        }
+        if typing.field === self { typing.hasGlobe = needsInputModeSwitchKey }
         followAppearance()
-        let wanted = keyboard.height(for: view.bounds.width)
-        if view.bounds.width > 0, height.constant != wanted { height.constant = wanted }
+        fitHeight()
+    }
+
+    /// Only another width changes it, so nothing that is shown moves the app behind.
+    private func fitHeight() {
+        guard view.bounds.width > 0, view.bounds.width != width else { return }
+        width = view.bounds.width
+        height.constant = KeySizes(width: width).height
     }
 
     /// A field can ask for a dark keyboard in a light app.
@@ -114,16 +198,39 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
     override func textDidChange(_ textInput: (any UITextInput)?) {
         super.textDidChange(textInput)
         followAppearance()
-        model.fieldChanged()
+        fieldChanged()
     }
 
     override func selectionDidChange(_ textInput: (any UITextInput)?) {
         super.selectionDidChange(textInput)
+        fieldChanged()
+    }
+
+    private func fieldChanged() {
+        guard model.field === self else { return }
+        // A finger that is still down belongs to the field before.
+        if touchedField != id {
+            touchedField = id
+            keys.cancelTouches()
+        }
         model.fieldChanged()
+        typing.fieldChanged()
+    }
+
+    private func renderTyping() {
+        keys.show(typing.state.look)
+        keyboard.show(typing.state)
+        if showsLearnedWords != typing.hasLearnedWords { showSettings() }
+    }
+
+    private func showSettings() {
+        showsLearnedWords = typing.hasLearnedWords
+        keyboard.show(typing.settings, hasFullAccess: hasFullAccess, hasLearnedWords: showsLearnedWords)
     }
 
     private func render() {
-        keyboard.show(model.state, notice: model.notice, barOffersLast: model.barOffersLast)
+        keyboard.show(
+            model.state, notice: model.notice, barOffersLast: model.barOffersLast, isVoiceOpen: model.isVoiceOpen)
         if model.isBusy, timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.model.tick() }
@@ -134,47 +241,26 @@ final class KeyboardViewController: UIInputViewController, KeyboardField {
         }
     }
 
-    // MARK: Basic keys
-
-    private func type(_ text: String) {
-        click()
-        textDocumentProxy.insertText(text)
-        model.typed()
+    /// The system's key click, and a tap to feel where the person wants one. Never into an open microphone.
+    private func answerTouch() {
+        guard model.state.phase != .starting, model.state.phase != .listening else { return }
+        UIDevice.current.playInputClick()
+        guard typing.settings.haptics, hasFullAccess else { return }
+        haptic.impactOccurred()
+        haptic.prepare()
     }
 
-    /// The system's key click, but never into an open microphone.
-    private func click() {
-        if model.state.phase != .starting, model.state.phase != .listening { UIDevice.current.playInputClick() }
-    }
-
-    /// Once at once, then repeating while held.
-    private func delete(held: Bool) {
-        deleting?.invalidate()
-        deleting = nil
-        guard held else { return }
-        click()
-        textDocumentProxy.deleteBackward()
-        model.typed()
-        deleting = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.deleting = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-                    MainActor.assumeIsolated {
-                        self?.textDocumentProxy.deleteBackward()
-                        self?.model.typed()
-                    }
-                }
-            }
-        }
-    }
-
-    // MARK: KeyboardField. `hasFullAccess` comes from UIKit.
+    // MARK: KeyboardField and TypingField. `hasFullAccess` comes from UIKit.
 
     var id: UUID? { documentID(of: textDocumentProxy) }
     var before: String? { textDocumentProxy.documentContextBeforeInput }
     var after: String? { textDocumentProxy.documentContextAfterInput }
     var takesLines: Bool { (textDocumentProxy.returnKeyType ?? .default) == .default }
+    var hasSelection: Bool { textDocumentProxy.selectedText?.isEmpty == false }
+    var traits: TypingTraits { TypingTraits(textDocumentProxy) }
     func insert(_ text: String) { textDocumentProxy.insertText(text) }
     func deleteBackward() { textDocumentProxy.deleteBackward() }
+    func moveCursor(by count: Int) { textDocumentProxy.adjustTextPosition(byCharacterOffset: count) }
 }
 
 private final class ClickingInputView: UIInputView, UIInputViewAudioFeedback {
