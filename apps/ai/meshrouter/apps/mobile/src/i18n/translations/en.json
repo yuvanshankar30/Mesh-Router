@@ -3523,12 +3523,11 @@
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
-  "352d1443791fddb4": [
-    "No computer answered at that address. Check the address, that ",
+  "65e45f57e950a862": [
     [
       "product"
     ],
-    " is running on the computer, and that both are on the same network or tailnet."
+    " did not answer at that address. Check the address, that it is running on the computer, and that both are on the same network or tailnet."
   ],
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
   "3837d6bb419c3031": "Show technical details",

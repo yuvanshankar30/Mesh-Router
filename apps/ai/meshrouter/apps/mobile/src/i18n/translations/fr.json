@@ -3463,12 +3463,11 @@
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Code d’appairage",
-  "352d1443791fddb4": [
-    "Aucun ordinateur n’a répondu à cette adresse. Vérifiez l’adresse, que ",
+  "65e45f57e950a862": [
     [
       "product"
     ],
-    " est lancé sur l’ordinateur et que les deux sont sur le même réseau ou tailnet."
+    " n’a pas répondu à cette adresse. Vérifiez l’adresse, qu’il est lancé sur l’ordinateur et que les deux sont sur le même réseau ou tailnet."
   ],
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
   "3837d6bb419c3031": "Afficher les détails techniques",
