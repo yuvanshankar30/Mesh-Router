@@ -6,6 +6,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as Persistence from "../platform/persistence.ts";
@@ -32,6 +34,7 @@ import {
   makePullRequestRoutingPermissions,
   PullRequestRoutingPermissions,
 } from "./pullRequestRoutingPermissions.ts";
+import * as ConnectionOnboarding from "./onboarding.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 
@@ -140,6 +143,53 @@ const openRegistry = Effect.fn(function* (disk: { document: ConnectionCatalogDoc
   const entry = SubscriptionRef.get(registry.entries).pipe(Effect.map((all) => all.get(ID)));
   return { registry, entry, dialled, cleared };
 });
+
+it.effect("does not spend a pairing code on a computer the website lists", () =>
+  Effect.gen(function* () {
+    const { registry } = yield* openRegistry({ document: EMPTY_CONNECTION_CATALOG_DOCUMENT });
+    yield* registry.reconcilePlatform([website]);
+    const asked: Array<string> = [];
+    const onboarding = yield* ConnectionOnboarding.make.pipe(
+      Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
+      Effect.provideService(ClientCapabilities.ClientPresentation, {
+        metadata: { deviceType: "mobile" },
+      } as unknown as ClientCapabilities.ClientPresentation["Service"]),
+      Effect.provideService(
+        ClientCapabilities.SshEnvironmentGateway,
+        {} as ClientCapabilities.SshEnvironmentGateway["Service"],
+      ),
+      Effect.provideService(
+        CredentialStore.ConnectionCredentialStore,
+        {} as CredentialStore.ConnectionCredentialStore["Service"],
+      ),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make((request) => {
+          asked.push(new URL(request.url).pathname);
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json({
+                environmentId: ID,
+                label: "Desk",
+                platform: { os: "linux", arch: "x64" },
+                serverVersion: "1.0.0",
+                capabilities: { repositoryIdentity: true },
+              }),
+            ),
+          );
+        }),
+      ),
+    );
+    for (const expected of [{}, { expectedEnvironmentId: ID }]) {
+      const error = yield* onboarding
+        .registerPairing({ pairingUrl: "http://desk.example.test/pair#token=one", ...expected })
+        .pipe(Effect.flip);
+      expect(error.message).toBe("That computer is already connected through your website.");
+    }
+    expect(new Set(asked)).toEqual(new Set(["/.well-known/t3/environment"]));
+  }),
+);
 
 describe("a computer the person added themselves", () => {
   it.effect("is saved, and connects again after the app restarts", () =>
