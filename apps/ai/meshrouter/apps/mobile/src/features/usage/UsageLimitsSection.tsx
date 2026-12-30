@@ -81,7 +81,7 @@ export function ManageUsageLink({ url }: { readonly url: string }) {
   return (
     <Pressable
       accessibilityRole="link"
-      className="min-h-11 flex-row items-center gap-1.5 self-start active:opacity-60"
+      className="min-h-[44px] flex-row items-center gap-1.5 self-start active:opacity-60"
       onPress={() => void tryOpenExternalUrl(url)}
     >
       <Text className="text-sm font-t3-medium text-foreground">

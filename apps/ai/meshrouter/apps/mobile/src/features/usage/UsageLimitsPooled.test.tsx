@@ -59,7 +59,7 @@ const now = Date.parse("2026-01-10T12:00:00.000Z");
 
 const provider = (displayName: string, sessionUsed: number, weeklyUsed: number) =>
   ({
-    instanceId: ProviderInstanceId.make(displayName.replaceAll(/[^a-z]/g, "_")),
+    instanceId: ProviderInstanceId.make(displayName.replaceAll(/[^a-zA-Z]/g, "_")),
     driver: ProviderDriverKind.make("claudeAgent"),
     displayName,
     enabled: true,
@@ -129,6 +129,13 @@ it("makes the window the button when there is one account", () => {
   expect(textsOf(markup)).not.toContain("Accounts");
   expect(count(markup, "<button")).toBe(2);
   expect(count(markup, "bg-status-failed")).toBe(1);
+});
+
+it("keeps the tag of a lone account named after its provider", () => {
+  show(provider("Claude (Work)", 0, 0));
+  const texts = textsOf(renderLimits());
+  expect(texts).toContain("Work");
+  expect(texts.filter((text) => text === "Claude")).toHaveLength(1);
 });
 
 it("opens an account on the window that was tapped, with the others below", () => {

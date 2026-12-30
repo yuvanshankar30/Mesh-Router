@@ -57,8 +57,11 @@ export interface UsageAccountRow {
   /** Tells accounts with the same name apart, so it is never cut. */
   readonly tag: string | null;
   readonly email: string | undefined;
+  /** What the card lists for the account. */
   readonly windows: readonly UsageAccountWindow[];
-  /** The window with the least left. */
+  /** Every window the account reports, also those the card leaves out, such as Cursor's total. */
+  readonly allWindows: readonly UsageAccountWindow[];
+  /** The window with the least left, of all of them. */
   readonly lowest: UsageAccountWindow | undefined;
   readonly resetCredits: number;
   readonly spoken: string;
@@ -225,8 +228,15 @@ export function usageLimitCard(
   const names = shortAccountNames(pool.accounts);
   const accounts = pool.accounts.map((account, index): UsageAccountRow => {
     const shown = windowsOf(account, displayed);
+    const allWindows = [
+      ...shown,
+      ...windowsOf(
+        account,
+        pool.windows.filter((window) => !displayed.includes(window)),
+      ),
+    ];
     // An account may report only a total that the card hides for the others.
-    const windows = shown.length > 0 ? shown : windowsOf(account, pool.windows);
+    const windows = shown.length > 0 ? shown : allWindows;
     const { name, tag, email } = names[index]!;
     const resetCredits = account.limits.resetCredits?.availableCount ?? 0;
     return {
@@ -235,7 +245,8 @@ export function usageLimitCard(
       tag,
       email,
       windows,
-      lowest: windows.reduce<UsageAccountWindow | undefined>(
+      allWindows,
+      lowest: allWindows.reduce<UsageAccountWindow | undefined>(
         (lowest, window) => (lowest && lowest.remaining <= window.remaining ? lowest : window),
         undefined,
       ),

@@ -160,6 +160,28 @@ describe("usageLimitCard", () => {
       ["Overall"],
     ]);
   });
+
+  it("keeps every window of an account for its own page, and finds the lowest among them", () => {
+    const windows = ["autoPercentUsed", "apiPercentUsed", "totalPercentUsed"].map((id, index) => ({
+      id,
+      kind: "monthly" as const,
+      label: id,
+      usedPercent: 40 + 10 * index,
+    }));
+    const { accounts } = card([
+      account("alex", windows, { driver: ProviderDriverKind.make("cursor") }),
+    ]);
+    expect(accounts[0]?.windows.map(({ label }) => label)).toEqual([
+      "Cursor Models",
+      "Other Models",
+    ]);
+    expect(accounts[0]?.allWindows.map(({ label }) => label)).toEqual([
+      "Cursor Models",
+      "Other Models",
+      "Overall",
+    ]);
+    expect(accounts[0]?.lowest?.id).toBe("totalPercentUsed");
+  });
 });
 
 it("says durations in whole words and leaves out empty units", () => {
