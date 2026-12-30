@@ -582,7 +582,11 @@ describe("assertCheckoutIdle", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-shared-guard-sub-" });
+      // The stand-in resolver compares spellings, where git answers with the real path, and a
+      // Mac's temp folder sits behind a link.
+      const root = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "t3-shared-guard-sub-" }),
+      );
       const repo = path.join(root, "repo");
       const repoSub = path.join(repo, "apps", "web");
       const nestedRepo = path.join(repo, "child");
