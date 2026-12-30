@@ -36,6 +36,12 @@ for ((seconds = 0; ; seconds++)); do
   fi
   sleep 1
 done
+# A new simulator indexes itself for a while. On a small Mac that leaves the app no time to connect.
+for ((seconds = 0; seconds < 180; seconds += 5)); do
+  read -r _ load _ < <(sysctl -n vm.loadavg)
+  ((${load%.*} >= 3 * $(sysctl -n hw.ncpu))) || break
+  sleep 5
+done
 # give NAME FIELD: Xcode hands variables that start with TEST_RUNNER_ to the tests, without that part.
 give() {
   local value

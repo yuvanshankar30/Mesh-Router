@@ -91,7 +91,7 @@ final class PhoneTests: XCTestCase {
     tap(app.buttons["workspace-search"])
     type(changed, into: app.searchFields.firstMatch)
     see(row(changed))
-    XCTAssert(chat.waitForNonExistence(timeout: 30), "The search still shows another chat")
+    XCTAssert(chat.waitForNonExistence(timeout: 120), "The search still shows another chat")
   }
 
   func testEveryTab() throws {
@@ -226,11 +226,12 @@ final class PhoneTests: XCTestCase {
     see(element, file: file, line: line)
     let met = expectation(for: NSPredicate(format: condition), evaluatedWith: element)
     XCTAssertEqual(
-      XCTWaiter.wait(for: [met], timeout: 30), .completed, "\(element) is not: \(condition)", file: file, line: line)
+      XCTWaiter.wait(for: [met], timeout: 120), .completed, "\(element) is not: \(condition)", file: file, line: line)
   }
 
+  /// Long, because GitHub's small Macs can take a minute for what takes a second here.
   private func see(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssert(element.waitForExistence(timeout: 60), "\(element) is not there", file: file, line: line)
+    XCTAssert(element.waitForExistence(timeout: 180), "\(element) is not there", file: file, line: line)
   }
 
   private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
