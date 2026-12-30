@@ -51,7 +51,8 @@ final class PhoneTests: XCTestCase {
   func testTerminal() throws {
     tap(chat)
     tap(app.buttons["More actions"])
-    tap(app.buttons["Terminal"])
+    // The menu changes when the computer answers, and a tap at that moment opens nothing.
+    tap(app.buttons["Terminal"], until: text(containing: "Open new terminal"))
     tap(text(containing: "Open new terminal"))
     see(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 't3-terminal-'")).firstMatch)
     // The terminal has no text field that a test can find, so press the keys.
