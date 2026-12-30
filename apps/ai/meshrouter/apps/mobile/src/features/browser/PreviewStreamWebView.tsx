@@ -395,7 +395,7 @@ function PreviewStreamDocumentView({
     <View className="flex-1" style={{ backgroundColor: background }}>
       {/* With control, the bar's menu offers releasing it, so the row would only take space. */}
       {!compact && control?.controller !== "you" ? (
-        <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
+        <View className="flex-row flex-wrap items-center justify-between gap-2 px-3 py-2">
           <AppText className="shrink text-xs text-foreground-muted">
             {previewStreamControlLabel(control, messages)}
           </AppText>
@@ -525,7 +525,7 @@ function PreviewStreamDocumentView({
         ) : null}
       </View>
       {!compact && fileChooser && control?.controller === "you" ? (
-        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
+        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl bg-secondary p-4">
           <AppText className="text-sm text-secondary-foreground">
             {fileChooser.multiple ? gt`The page asks for files.` : gt`The page asks for a file.`}
           </AppText>
@@ -580,7 +580,7 @@ function PreviewStreamDocumentView({
         </Sheet>
       ) : null}
       {!compact && control?.dialog ? (
-        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
+        <View className="absolute inset-x-3 top-16 gap-3 rounded-xl bg-secondary p-4">
           <AppText className="text-sm text-secondary-foreground">{control.dialog.message}</AppText>
           {control.controller === "you" ? (
             <>
@@ -678,7 +678,7 @@ function PreviewStreamDocumentView({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={gt`Copy ${{ command: hostSetup.command }}`}
-              className="w-full flex-row items-center gap-2 rounded-xl border border-secondary-border bg-secondary px-4 py-3"
+              className="w-full flex-row items-center gap-2 rounded-xl bg-secondary px-4 py-3"
               onPress={() => {
                 void Clipboard.setStringAsync(hostSetup.command).catch(() => undefined);
               }}

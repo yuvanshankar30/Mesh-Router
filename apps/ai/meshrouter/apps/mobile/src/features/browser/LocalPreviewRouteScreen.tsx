@@ -252,7 +252,7 @@ export function LocalPreviewScreen(props: {
               </View>
             ) : null}
             {askedPort !== undefined && !tunnelOff && unsupported === null && !https ? (
-              <View className="absolute inset-x-3 bottom-10 flex-row items-center gap-3 self-center rounded-2xl border border-border bg-card px-4 py-2 shadow-md shadow-black/10">
+              <View className="absolute inset-x-3 bottom-10 flex-row items-center gap-3 self-center rounded-2xl bg-secondary px-4 py-2">
                 <AppText className="min-w-0 flex-1 text-sm text-foreground">
                   {gt`This page also asked for port ${{ port: askedPort }}.`}
                 </AppText>
@@ -261,7 +261,7 @@ export function LocalPreviewScreen(props: {
                   onPress={() => allow(askedPort)}
                   className="min-h-11 justify-center px-2 active:opacity-70"
                 >
-                  <AppText className="font-t3-bold text-sm text-primary-text">
+                  <AppText className="font-t3-medium text-sm text-primary-text">
                     {gt({ context: "verb, confirm button" })`Allow`}
                   </AppText>
                 </Pressable>

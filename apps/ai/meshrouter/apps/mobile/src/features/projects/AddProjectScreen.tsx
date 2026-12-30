@@ -188,7 +188,7 @@ function SectionTitle(props: { readonly children: string }) {
       className={
         Platform.OS === "android"
           ? "px-4 text-sm font-t3-medium text-primary-text"
-          : "px-1 text-2xs font-t3-bold tracking-[0.7px] uppercase text-foreground-muted"
+          : "px-1 text-row-detail text-foreground-muted"
       }
     >
       {props.children}
@@ -267,7 +267,6 @@ function ListRow(props: {
   readonly icon: ReactNode;
   readonly disabled?: boolean;
   readonly selected?: boolean;
-  readonly isFirst?: boolean;
   readonly right?: ReactNode;
   readonly onPress?: () => void;
 }) {
@@ -292,7 +291,6 @@ function ListRow(props: {
       onPress={props.onPress}
       className={cn(
         "bg-grouped-card px-3.5 py-2.5 active:opacity-70",
-        !props.isFirst && "border-t border-border-subtle",
         props.disabled && "opacity-[0.45]",
       )}
     >
@@ -307,7 +305,7 @@ function ListRow(props: {
           {props.icon}
         </View>
         <View className="flex-1 gap-0.5">
-          <Text className="text-base leading-snug font-t3-bold">{props.title}</Text>
+          <Text className="text-base leading-snug font-t3-medium">{props.title}</Text>
           {props.subtitle ? (
             <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={2}>
               {props.subtitle}
@@ -560,7 +558,7 @@ function EmptyEnvironmentState() {
 
   return (
     <View className="items-center gap-3 rounded-2xl bg-grouped-card px-5 py-8">
-      <Text className="text-center text-lg font-t3-bold">{gt`Environment unavailable`}</Text>
+      <Text className="text-center text-lg font-t3-medium">{gt`Environment unavailable`}</Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
         {gt`Start or reconnect an environment before adding a project.`}
       </Text>
@@ -580,7 +578,6 @@ function SourceControlRow(props: {
   readonly selectedEnvironmentId: EnvironmentId;
   readonly ready: boolean;
   readonly hint: string;
-  readonly isFirst: boolean;
 }) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -610,9 +607,7 @@ function SourceControlRow(props: {
     );
 
   if (!props.ready) {
-    return (
-      <ListRow title={title} subtitle={props.hint} icon={icon} disabled isFirst={props.isFirst} />
-    );
+    return <ListRow title={title} subtitle={props.hint} icon={icon} disabled />;
   }
 
   return (
@@ -620,7 +615,6 @@ function SourceControlRow(props: {
       title={title}
       subtitle={subtitle}
       icon={icon}
-      isFirst={props.isFirst}
       onPress={() =>
         navigation.dispatch(
           StackActions.push("AddProjectRepository", {
@@ -667,7 +661,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
         <>
           <SectionTitle>{gt`Environments`}</SectionTitle>
           <ListSection>
-            {environmentOptions.map((environment, index) => (
+            {environmentOptions.map((environment) => (
               <EnvironmentOptionRow
                 key={environment.environmentId}
                 environment={environment}
@@ -681,7 +675,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 }
                 selected={environment.environmentId === selectedEnvironment?.environmentId}
                 disabled={!canCreateProjectInEnvironment(environment.connectionState)}
-                isFirst={index === 0}
                 right={
                   environment.environmentId === selectedEnvironment?.environmentId ? (
                     <SymbolView
@@ -715,7 +708,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                     type="monochrome"
                   />
                 }
-                isFirst
                 onPress={() =>
                   navigation.dispatch(
                     StackActions.push("AddProjectNew", {
@@ -740,7 +732,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                   type="monochrome"
                 />
               }
-              isFirst={selectedEnvironment.newProjectsRoot === null}
               disabled={!isConnected || !canCreateProject}
               onPress={() =>
                 navigation.dispatch(
@@ -771,7 +762,6 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                       ? addProjectRemoteSourcePathHint(candidate, messages)
                       : (readiness(candidate).hint ?? "")
                 }
-                isFirst={false}
               />
             ))}
           </ListSection>
@@ -1217,7 +1207,6 @@ function FolderBrowser(props: {
                 type="monochrome"
               />
             }
-            isFirst
             right={null}
             onPress={() => {
               if (browsePath.parentPath) {
@@ -1228,7 +1217,7 @@ function FolderBrowser(props: {
             }}
           />
         ) : null}
-        {visibleBrowseEntries.map((entry, index) => (
+        {visibleBrowseEntries.map((entry) => (
           <ListRow
             key={entry.fullPath}
             title={entry.name}
@@ -1240,7 +1229,6 @@ function FolderBrowser(props: {
                 type="monochrome"
               />
             }
-            isFirst={index === 0 && !browsePath.canBrowseUp}
             right={null}
             onPress={() => {
               void props.navigateToBrowsePath({
@@ -1303,7 +1291,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     environmentOptions.length > 1 || (environment === null && environmentOptions.length > 0);
   const machineRows = showMachines ? (
     <ListSection>
-      {environmentOptions.map((option, index) => {
+      {environmentOptions.map((option) => {
         const selected = option.environmentId === environment?.environmentId;
         return (
           <ListRow
@@ -1318,7 +1306,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             }
             selected={selected}
             disabled={isSubmitting}
-            isFirst={index === 0}
             right={
               selected ? (
                 <SymbolView
@@ -1454,7 +1441,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                     colorClassName="accent-icon"
                   />
                 }
-                isFirst
                 right={
                   <ThemedSwitch
                     accessibilityLabel={gt`Create private repository on ${{ provider: publishTarget.definition.label }}`}
@@ -1515,7 +1501,6 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                   type="monochrome"
                 />
               }
-              isFirst
               onPress={() =>
                 navigation.canGoBack()
                   ? navigation.goBack()
@@ -1855,7 +1840,7 @@ export function AddProjectDestinationScreen(props: {
       {error ? <ErrorBanner message={error} /> : null}
       {repositoryTitle ? (
         <View className="rounded-[24px] bg-grouped-card px-4 py-3">
-          <Text className="text-base font-t3-bold">{repositoryTitle}</Text>
+          <Text className="text-base font-t3-medium">{repositoryTitle}</Text>
           <Text className="mt-0.5 text-xs text-foreground-muted" numberOfLines={2}>
             {remoteUrl}
           </Text>
