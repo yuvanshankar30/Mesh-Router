@@ -562,7 +562,11 @@ export function IssuesScreen(
               />
             </ScrollView>
             {notices.map((notice) => (
-              <Text key={notice} selectable className="px-6 py-1.5 text-sm text-foreground-muted">
+              <Text
+                key={notice}
+                selectable
+                className="px-[24px] py-1.5 text-sm text-foreground-muted"
+              >
                 {notice}
               </Text>
             ))}

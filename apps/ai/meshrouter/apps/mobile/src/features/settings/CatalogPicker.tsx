@@ -95,7 +95,7 @@ export function CatalogPicker<Entry extends CatalogEntry>({
 function Separated({ children }: { children: ReactNode }) {
   return (
     <View>
-      <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
       {children}
     </View>
   );

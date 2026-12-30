@@ -52,7 +52,7 @@ export function SelectionRow(props: {
         accessibilityLabel={[props.title, props.subtitle].filter(Boolean).join(", ")}
         accessibilityRole={role}
         accessibilityState={{ checked: props.selected }}
-        className="min-h-12 flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle"
+        className="min-h-[48px] flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle"
         disabled={props.disabled}
         onPress={props.onPress}
         style={{ opacity: props.disabled ? 0.45 : 1 }}
@@ -100,8 +100,8 @@ export function SelectionRow(props: {
     <View
       className={cn(
         "overflow-hidden",
-        props.isFirst && (Platform.OS === "android" ? "rounded-t-[28px]" : "rounded-t-3xl"),
-        props.isLast && (Platform.OS === "android" ? "rounded-b-[28px]" : "rounded-b-3xl"),
+        props.isFirst && (Platform.OS === "android" ? "rounded-t-[28px]" : "rounded-t-[24px]"),
+        props.isLast && (Platform.OS === "android" ? "rounded-b-[28px]" : "rounded-b-[24px]"),
       )}
     >
       {row}

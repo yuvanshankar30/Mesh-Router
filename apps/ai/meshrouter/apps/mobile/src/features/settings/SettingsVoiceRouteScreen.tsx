@@ -289,7 +289,7 @@ export function SettingsVoiceRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-4 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection
@@ -474,7 +474,7 @@ export function SettingsVoiceAdvancedRouteScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-4 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {isGateApp || !hasEnvironmentVoiceCapture ? null : grantEnvironment ? (
@@ -603,7 +603,7 @@ function MicrophoneRow(props: {
       className={cn(lifted && "bg-grouped-card shadow-md")}
     >
       {props.position > 1 && !lifted ? (
-        <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+        <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
       ) : null}
       {onForget ? (
         <ThreadSwipeable

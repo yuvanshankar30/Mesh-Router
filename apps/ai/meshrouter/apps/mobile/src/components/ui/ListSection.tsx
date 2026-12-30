@@ -22,10 +22,10 @@ export function ListSection(props: {
   readonly separated?: boolean;
 }) {
   return (
-    <View className={props.title ? "gap-2.5 pt-2.5" : "gap-2.5"}>
+    <View className={props.title ? "gap-[10px] pt-[10px]" : "gap-[10px]"}>
       {props.title ? (
         <View className="flex-row items-center justify-between gap-3">
-          <View className="min-w-0 flex-1 flex-row items-center gap-2 px-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-2 px-[8px]">
             {props.titleIcon}
             <Text
               textRole="rowDetail"
@@ -47,7 +47,7 @@ export function ListSection(props: {
               <Fragment key={isValidElement(row) ? row.key : index}>
                 {index > 0 ? (
                   <View
-                    className="ml-4 bg-border-subtle"
+                    className="ml-[16px] bg-border-subtle"
                     style={{ height: StyleSheet.hairlineWidth }}
                   />
                 ) : null}
@@ -59,7 +59,7 @@ export function ListSection(props: {
       {props.problem ? <SectionMessage message={props.problem} problem /> : null}
       {props.status ? <SectionMessage message={props.status} /> : null}
       {props.footer ? (
-        <Text textRole="footnote" className="px-2 text-foreground-muted">
+        <Text textRole="footnote" className="px-[8px] text-foreground-muted">
           {props.footer}
         </Text>
       ) : null}
@@ -78,7 +78,9 @@ function SectionMessage(props: { readonly message: string; readonly problem?: bo
       textRole="footnote"
       {...(props.problem ? { accessibilityRole: "alert" as const } : {})}
       accessibilityLiveRegion="polite"
-      className={props.problem ? "px-2 text-danger-foreground" : "px-2 text-foreground-muted"}
+      className={
+        props.problem ? "px-[8px] text-danger-foreground" : "px-[8px] text-foreground-muted"
+      }
     >
       {props.message}
     </Text>

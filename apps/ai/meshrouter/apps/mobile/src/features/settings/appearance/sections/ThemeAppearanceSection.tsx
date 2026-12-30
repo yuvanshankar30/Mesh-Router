@@ -306,7 +306,11 @@ function ModeCard(props: {
 
 function SectionLabel({ children }: { readonly children: string }) {
   return (
-    <Text textRole="rowDetail" accessibilityRole="header" className="px-2 text-foreground-muted">
+    <Text
+      textRole="rowDetail"
+      accessibilityRole="header"
+      className="px-[8px] text-foreground-muted"
+    >
       {children}
     </Text>
   );

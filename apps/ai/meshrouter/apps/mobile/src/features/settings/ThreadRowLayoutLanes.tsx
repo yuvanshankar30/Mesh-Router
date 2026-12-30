@@ -217,7 +217,7 @@ export function ThreadRowLayoutLanes(props: {
           <Fragment key={line}>
             {lineIndex > 0 ? (
               <View
-                className="ml-4 bg-border-subtle"
+                className="ml-[16px] bg-border-subtle"
                 style={{ height: StyleSheet.hairlineWidth }}
               />
             ) : null}

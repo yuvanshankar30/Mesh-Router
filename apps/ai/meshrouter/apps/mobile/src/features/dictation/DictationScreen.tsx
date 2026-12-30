@@ -147,7 +147,7 @@ function LinkRow(props: { readonly label: string; readonly url: string }) {
     <RowPressable
       accessibilityRole="link"
       onPress={() => void Linking.openURL(props.url)}
-      className="min-h-12 justify-center bg-grouped-card px-4 py-3 android:min-h-14"
+      className="min-h-[48px] justify-center bg-grouped-card px-4 py-3 android:min-h-14"
     >
       <Text textRole="rowTitle" className="text-foreground underline">
         {props.label}
@@ -758,7 +758,7 @@ function DictationPage({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       className="flex-1"
-      contentContainerClassName="gap-6 px-4 pt-4"
+      contentContainerClassName="gap-[24px] px-[16px] pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
     >
       <SettingsSection

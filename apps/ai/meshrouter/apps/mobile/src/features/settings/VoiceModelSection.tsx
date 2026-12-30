@@ -263,7 +263,10 @@ export function VoiceModelRow(props: {
     return (
       <View>
         {separated ? (
-          <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+          <View
+            className="ml-[16px] bg-border-subtle"
+            style={{ height: StyleSheet.hairlineWidth }}
+          />
         ) : null}
         <ListActionRow
           icon="xmark"
@@ -286,7 +289,7 @@ export function VoiceModelRow(props: {
   return (
     <View>
       {separated ? (
-        <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+        <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
       ) : null}
       <ListActionRow
         icon="tray.and.arrow.down"
