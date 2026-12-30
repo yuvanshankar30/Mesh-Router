@@ -30,7 +30,8 @@ func answer<Value: Sendable>(
     throw CancellationError()
 }
 
-/// Everything the screens share: who is signed in, and what the computers last said.
+/// Everything the screens share: who is signed in to the website, which computers the iPhone handed over, and
+/// what all of them last said. A build without a website has only the second kind.
 @MainActor
 @Observable
 final class Model {
@@ -38,18 +39,59 @@ final class Model {
         case loading, signedOut, ready
     }
 
-    private(set) var phase = Phase.loading
-    private(set) var home = Home(computers: [])
+    /// What is known of the website's session. `unsure` when it could not be asked.
+    private enum Website {
+        case unknown, signedOut, unsure, signedIn
+    }
+
+    private var website = Website.unknown
+    /// The website's computers.
+    private var listed = Home(computers: [])
+    /// The computers the iPhone handed over, and what each last said. One that never answered has no entry.
+    private var direct: [DirectComputer]
+    private var answers: [String: Computer]
+    /// Whether the iPhone was asked for them, answer or not.
+    private var askedPhone = false
+
+    var phase: Phase {
+        if !direct.isEmpty { return .ready }
+        switch hasWebsite ? website : askedPhone ? .signedOut : .unknown {
+        case .unknown: return .loading
+        case .signedOut: return .signedOut
+        case .unsure, .signedIn: return .ready
+        }
+    }
+
+    private var answered: Home {
+        Home(computers: direct.compactMap { answers[$0.id] }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+    }
+
+    /// The website's computers, then the others by name.
+    var home: Home { Home(computers: listed.computers + answered.computers) }
+    /// What went wrong with the website, or with the Watch's own connection.
     private(set) var problem: String?
+    /// What the list says above the chats.
+    var notes: [String] { problem.map { [$0] + answered.notes } ?? home.notes }
+    /// Some computer has not said anything yet, so an empty list is no answer.
+    var isWaiting: Bool { direct.contains { answers[$0.id] == nil } }
+    var isSignedIn: Bool { hasWebsite && (website == .signedIn || website == .unsure) }
+    var isSignedOut: Bool { hasWebsite && website == .signedOut }
     private(set) var signInProblem: String?
     /// Someone asked to sign in and it is on its way. A try by the watch itself does not show.
     private(set) var signingIn = false
     @ObservationIgnored private var entering: Task<Void, any Error>?
     /// Changes when someone signs out, so that what was asked before it is not shown after it.
     private(set) var visit = 0
+    /// Changes when chats of the website that may be open must go from the screen.
+    private(set) var screen = 0
     /// Telling the gate about a sign-out, which can take a while.
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private let gate: Gate
+    @ObservationIgnored private let own: Direct
+    @ObservationIgnored private var syncing: Task<Void, Never>?
+    /// How long a computer may take before it shows as slow. Its answer still counts afterwards.
+    @ObservationIgnored var patience = Duration.seconds(4)
     @ObservationIgnored private let store: UserDefaults
     @ObservationIgnored private let dictation: Dictation?
     /// Kept for a slow computer only after the gate confirms the session.
@@ -59,8 +101,13 @@ final class Model {
     @ObservationIgnored private var accountLists: [String: [Account]] = [:]
     @ObservationIgnored private var chats: [String: Chat] = [:]
 
-    init(gate: Gate = .shared, store: UserDefaults = .standard, dictation: Dictation? = nil) {
+    init(gate: Gate = .shared, direct: Direct = .shared, store: UserDefaults = .standard, dictation: Dictation? = nil) {
         self.gate = gate
+        own = direct
+        self.direct = direct.vault.read() ?? []
+        // Theirs shows at once: only this iPhone's owner can have put it there.
+        let known = store.data(forKey: "directHome").flatMap { try? JSONDecoder().decode([Computer].self, from: $0) } ?? []
+        answers = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         self.store = store
         self.dictation = dictation
         guard let data = store.data(forKey: "home"), let saved = try? JSONDecoder().decode(Home.self, from: data) else { return }
@@ -69,13 +116,22 @@ final class Model {
 
     var hasWebsite: Bool { gate.hasWebsite }
 
+    /// Asks everyone at the same time. Each answer shows as it comes, so a slow computer holds up no other.
     func refresh() async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.refreshWebsite() }
+            for computer in direct { group.addTask { await self.refresh(computer) } }
+        }
+        // The iPhone may have a new key by now. Nothing else would tell the Watch.
+        if direct.contains(where: { answers[$0.id]?.problem == "key" }) { await syncComputers() }
+    }
+
+    private func refreshWebsite() async {
         // With no website there is nobody to ask.
-        guard hasWebsite else { return phase = .signedOut }
-        guard entering == nil else { return }
+        guard hasWebsite, entering == nil else { return }
         // Signed out, but the app ended before the gate heard of it.
         if !signingIn, store.bool(forKey: "signedOut") {
-            forget()
+            if website != .signedOut { forget() }
             if gate.hasSession { await endSession() }
             return
         }
@@ -87,23 +143,113 @@ final class Model {
         } catch GateError.signedOut {
             // The phone can vouch for a different person. Drop navigation, prompts and
             // the cached list before the exchange, even if renewal is later cancelled.
-            forget()
+            // Once is enough: the Watch goes on asking, and what is open then belongs to other computers.
+            if website != .signedOut { forget() }
             await signIn(asked: false)
         } catch let error as GateError {
             problem = error.message
-            if phase == .loading { phase = .ready }
+            if website == .unknown { website = .unsure }
         } catch {
             // Cancelled: another refresh follows.
         }
     }
 
     private func show(_ answer: Home) {
-        home = answer.keeping(cached ?? home)
+        listed = answer.keeping(cached ?? listed)
         cached = nil
-        store.set(try? JSONEncoder().encode(home), forKey: "home")
+        store.set(try? JSONEncoder().encode(listed), forKey: "home")
         problem = nil
-        phase = .ready
+        website = .signedIn
         if let dictation { Task { await dictation.signedIn() } }
+    }
+
+    /// Asks the iPhone which computers were added to it by address. No answer changes nothing.
+    func syncComputers() async {
+        let task = syncing ?? Task {
+            defer { syncing = nil }
+            let list = await PhoneLink.shared.computers()
+            askedPhone = true
+            if let list { await receive(list) }
+            // Whoever signed out of the website lost the dictation key with it. These computers need it too.
+            if !direct.isEmpty { await dictation?.signedIn() }
+        }
+        syncing = task
+        await task.value
+    }
+
+    /// The iPhone says which there are, also when it was away. One it removed goes at once, with its key.
+    func computersChanged(_ ids: [String]) async {
+        keep(direct.filter { ids.contains($0.id) })
+        if !ids.allSatisfy({ id in direct.contains { $0.id == id } }) { await syncComputers() }
+    }
+
+    private func receive(_ list: [DirectComputer]) async {
+        guard list != direct else { return }
+        let changed = list.filter { !direct.contains($0) }
+        keep(list)
+        await withTaskGroup(of: Void.self) { group in
+            for computer in changed { group.addTask { await self.refresh(computer) } }
+        }
+    }
+
+    /// Makes `list` the computers there are, and deletes everything of those no longer in it.
+    private func keep(_ list: [DirectComputer]) {
+        guard list != direct else { return }
+        let gone = direct.map(\.id).filter { id in !list.contains { $0.id == id } }
+        direct = list
+        own.vault.save(list)
+        for id in gone {
+            answers[id] = nil
+            accountLists[id] = nil
+            chats = chats.filter { !$0.key.hasPrefix(id + " ") }
+        }
+        if !gone.isEmpty {
+            saveAnswers()
+            forgetChoices { key in gone.contains { isChoice(key, on: $0) } }
+        }
+        if list.isEmpty, hasWebsite, website == .signedOut { dictation?.signOut() }
+    }
+
+    private func refresh(_ computer: DirectComputer) async {
+        let clock = Task {
+            try await Task.sleep(for: patience)
+            place(computer, problem: "slow")
+        }
+        defer { clock.cancel() }
+        do {
+            guard var answer = try await own.line(to: computer).home().computers.first else {
+                return place(computer, problem: "slow")
+            }
+            answer.id = computer.id
+            // Answered after it was removed, or for a key that was replaced.
+            guard direct.contains(computer) else { return }
+            answers[computer.id] = answer
+            if !hasWebsite { problem = nil }
+            saveAnswers()
+        } catch is CancellationError {
+            // Another refresh follows.
+        } catch GateError.offline {
+            if !hasWebsite { problem = GateError.offline.message }
+            place(computer, problem: "slow")
+        } catch GateError.needsPhone {
+            place(computer, problem: "key")
+        } catch {
+            place(computer, problem: error as? GateError == .refused("old_computer") ? "old" : "slow")
+        }
+    }
+
+    /// Its last chats stay on the screen, also with a refused key: a new one brings the same ones back.
+    private func place(_ computer: DirectComputer, problem: String) {
+        guard direct.contains(computer) else { return }
+        var known = answers[computer.id]
+            ?? Computer(id: computer.id, label: computer.label, online: false, projects: [], threads: [])
+        known.online = false
+        known.problem = problem
+        answers[computer.id] = known
+    }
+
+    private func saveAnswers() {
+        store.set(try? JSONEncoder().encode(direct.compactMap { answers[$0.id] }), forKey: "directHome")
     }
 
     /// Signs in through the iPhone. `asked` is false when the watch tries by itself.
@@ -116,7 +262,7 @@ final class Model {
         } else {
             guard entering == nil else { return }
             // Someone who signed out stays signed out until they ask.
-            if store.bool(forKey: "signedOut") { return forget() }
+            if store.bool(forKey: "signedOut") { return website != .signedOut ? forget() : () }
         }
         defer { if asked { signingIn = false } }
         // A sign-out still on its way would remove the new session.
@@ -193,22 +339,67 @@ final class Model {
         dictation?.promptClosed()
     }
 
+    /// Forgets everything of the website. The computers the iPhone handed over stay, and with them the
+    /// dictation key.
     private func forget() {
-        dictation?.signOut()
+        let mine = Set(direct.map(\.id))
+        if mine.isEmpty { dictation?.signOut() }
         visit += 1
-        home = Home(computers: [])
+        if !listed.computers.isEmpty { screen += 1 }
+        listed = Home(computers: [])
         cached = nil
-        accountLists = [:]
-        chats = [:]
+        accountLists = accountLists.filter { mine.contains($0.key) }
+        chats = chats.filter { mine.contains(String($0.key.prefix { $0 != " " })) }
         problem = nil
         store.removeObject(forKey: "home")
-        for key in store.dictionaryRepresentation().keys where key.hasPrefix("last.") || key.hasPrefix("picks.") {
-            store.removeObject(forKey: key)
-        }
-        phase = .signedOut
+        forgetChoices { key in !mine.contains { isChoice(key, on: $0) } }
+        website = .signedOut
     }
 
-    /// For the screens that call the gate themselves.
+    private func forgetChoices(where goes: (String) -> Bool) {
+        for key in store.dictionaryRepresentation().keys where key.hasPrefix("last.") || key.hasPrefix("picks.") {
+            if goes(key) { store.removeObject(forKey: key) }
+        }
+    }
+
+    /// Whether the saved choice `key` is about `computer`.
+    private func isChoice(_ key: String, on computer: String) -> Bool {
+        if key == "last.computer" { return remembered("computer") == computer }
+        return key == "last.project.\(computer)" || key == "last.account.\(computer)" || key.hasPrefix("picks.\(computer).")
+    }
+
+    /// Who answers for `computer`. The website hears nothing about one that was removed meanwhile.
+    private func calls(for computer: String) throws -> any WatchCalls {
+        if let found = direct.first(where: { $0.id == computer }) { return own.line(to: found) }
+        guard listed.computers.contains(where: { $0.id == computer }) else { throw GateError.refused("computer_offline") }
+        return gate
+    }
+
+    /// Whether an answer may still be kept: its computer is still there, and nobody signed out meanwhile.
+    private func isStill(_ asked: any WatchCalls, visit: Int) -> Bool {
+        if let asked = asked as? Direct.Line { return direct.contains(asked.computer) }
+        return visit == self.visit
+    }
+
+    /// `id` names the message, so sending the same one again after a lost answer never doubles it.
+    func reply(_ text: String, id: UUID, in chat: Chat, picks: Picks?, on computer: String) async throws {
+        try await calls(for: computer).reply(text, id: id, in: chat, picks: picks, on: computer)
+    }
+
+    func start(_ text: String, id: UUID, project: String, picks: Picks, on computer: String) async throws -> String {
+        try await calls(for: computer).start(text, id: id, project: project, picks: picks, on: computer)
+    }
+
+    func stop(_ chat: Chat, on computer: String) async throws {
+        try await calls(for: computer).stop(chat, on: computer)
+    }
+
+    /// False when a linked computer did not answer, so agents there may still run.
+    func stopAgents(of chat: Chat, on computer: String) async throws -> Bool {
+        try await calls(for: computer).stopAgents(of: chat, on: computer)
+    }
+
+    /// For the screens that make a call themselves.
     func explain(_ error: Error) -> String? {
         if error is CancellationError { return nil }
         if error as? GateError == .signedOut {
@@ -219,18 +410,18 @@ final class Model {
     }
 
     func accounts(on computer: String) async throws -> [Account] {
-        let visit = visit
-        let found = try await gate.accounts(on: computer)
-        if visit == self.visit { accountLists[computer] = found }
+        let (visit, calls) = (visit, try calls(for: computer))
+        let found = try await calls.accounts(on: computer)
+        if isStill(calls, visit: visit) { accountLists[computer] = found }
         return found
     }
 
     func knownAccounts(on computer: String) -> [Account]? { accountLists[computer] }
 
     func chat(_ id: String, on computer: String) async throws -> Chat {
-        let visit = visit
-        let found = try await gate.chat(id, on: computer)
-        if visit == self.visit {
+        let (visit, calls) = (visit, try calls(for: computer))
+        let found = try await calls.chat(id, on: computer)
+        if isStill(calls, visit: visit) {
             // A few chats are plenty on a Watch, which has little memory.
             if chats.count >= 8 { chats = [:] }
             chats["\(computer) \(id)"] = found

@@ -72,7 +72,7 @@ struct ChatView: View {
             NavigationStack {
                 PromptView { text, id in
                     guard let chat else { return }
-                    try await Gate.shared.reply(text, id: id, in: chat, picks: picks, on: link.computer)
+                    try await model.reply(text, id: id, in: chat, picks: picks, on: link.computer)
                     picks = nil
                     speaking = false
                     turn += 1
@@ -110,7 +110,7 @@ struct ChatView: View {
         Task {
             defer { stopping = false }
             do {
-                try await Gate.shared.stop(chat, on: link.computer)
+                try await model.stop(chat, on: link.computer)
                 turn += 1
             } catch {
                 problem = model.explain(error)
@@ -125,7 +125,7 @@ struct ChatView: View {
         Task {
             defer { stoppingAgents = false }
             do {
-                if try await !Gate.shared.stopAgents(of: chat, on: link.computer) {
+                if try await !model.stopAgents(of: chat, on: link.computer) {
                     stopProblem = "A linked computer isn't answering. Agents there were not stopped."
                 }
             } catch {
