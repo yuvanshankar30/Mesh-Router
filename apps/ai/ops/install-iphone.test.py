@@ -211,7 +211,8 @@ class Install(unittest.TestCase):
         self.assertIn("Add a computer", out)
         self.assertNotIn("Your site", out)
         self.assertNotIn("curl", self.calls)
-        self.assertNotIn("Watch/MeshRouterWatch.app", self.calls)
+        # The Watch app works with the computers added on the iPhone, so it is installed too.
+        self.assertIn("Installed on the Watch.", out)
         self.assertIn("site=\n", self.saved.read_text())
 
     def test_keeps_the_app_id_and_team_of_the_first_install(self):

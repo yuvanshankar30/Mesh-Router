@@ -8,7 +8,7 @@
 #
 # Set these the first time. After an install they are remembered on this Mac, outside this repo.
 #   MESHROUTER_GATE_URL  your site, such as https://meshrouter.example.com. Leave it out if you have
-#                        none: the app then connects straight to your computers, without the Watch app
+#                        none: the iPhone and Watch apps then connect straight to your computers
 #   MESHROUTER_APP_ID    your app id, such as com.example.meshrouter. Keep the same one for good:
 #                        another id is another app, without your chats and sign-in.
 #   MESHROUTER_TEAM      only if Xcode has several teams
@@ -62,11 +62,8 @@ if [ "$command" = rehearse ]; then
   gate=${gate:-https://meshrouter.example.com}
   app_id=${app_id:-com.example.meshrouter}
 fi
-# Without a website the Watch app has nothing to talk to.
-if [ -z "$gate" ]; then
-  unset MESHROUTER_GATE_URL
-  export MESHROUTER_NO_WATCH=1
-fi
+# No website: an empty setting must not reach the build.
+[ -n "$gate" ] || unset MESHROUTER_GATE_URL
 team='' phone='' watch=''
 
 check_settings() {
@@ -83,7 +80,7 @@ check_settings() {
     echo "           If you do want a second app, delete $saved first."
   fi
   if [ -z "$gate" ]; then
-    ok "No website: the app connects straight to your computers, and the Watch app is left out"
+    ok "No website: the apps connect straight to your computers"
   elif [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
     no "MESHROUTER_GATE_URL: set it to your site, https://host with nothing after it"
   elif [[ $gate =~ (^https://|\.)example\.(com|org|net)(:|$) ]] && [ "$command" != rehearse ]; then

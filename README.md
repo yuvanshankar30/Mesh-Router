@@ -31,7 +31,7 @@ To run the agents on a machine with no screen, see [a server or virtual machine]
 ## Guides
 
 - [Set up on one computer](docs/guides/meshrouter-setup.md): start here
-- [Your own website](docs/guides/web-app.md), optional: reach your computers from any browser. Needs Cloudflare, Firebase and your own domain. Only the Apple Watch app cannot work without it
+- [Your own website](docs/guides/web-app.md), optional: reach your computers from any browser. Needs Cloudflare, Firebase and your own domain
 - [iPhone and Apple Watch](docs/guides/install-iphone.md): install with a free Apple ID
 - [Mac app](apps/ai/meshrouter/apps/mac/README.md): build it yourself
 - [All guides](docs/README.md), including dictation and help

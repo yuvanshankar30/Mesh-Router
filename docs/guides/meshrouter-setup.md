@@ -210,7 +210,7 @@ use its `update` instead: it makes that copy for you and can go back.
 | Use the Mac app | [Build it](../../apps/ai/meshrouter/apps/mac/README.md#build). It opens this Mac's own server by itself |
 | Reach my computers from any browser | [Set up your own website](web-app.md) |
 | Use the iPhone app | [Install it](install-iphone.md), then [connect it](#connect-a-phone). No website needed |
-| Use the Apple Watch app | [Set up your own website](web-app.md) first, then [install the apps](install-iphone.md) |
+| Use the Apple Watch app | [Install the apps](install-iphone.md), then [add a computer](#connect-a-phone) on the iPhone. No website needed |
 | Keep the server running in the background | [One command for Mac, Linux or Windows](../../apps/ai/ops/README.md#install-and-update) |
 | Run it on a server or virtual machine | [A server or virtual machine](#a-server-or-virtual-machine) |
 | Change the code | [CONTRIBUTING.md](../../CONTRIBUTING.md) |

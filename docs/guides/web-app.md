@@ -1,8 +1,8 @@
 # Set up your own website
 
-A website is optional. It lets you reach your computers from any browser, anywhere, and the Apple Watch app
-needs it. You don't need it to use MeshRouter on one computer, for the Mac app with that Mac's own server, or
-to [connect a phone](meshrouter-setup.md#connect-a-phone) straight to a computer.
+A website is optional. It lets you reach your computers from any browser, anywhere. You don't need it to use
+MeshRouter on one computer, for the Mac app with that Mac's own server, to
+[connect a phone](meshrouter-setup.md#connect-a-phone) straight to a computer, or for the Apple Watch app.
 
 How it fits together:
 
