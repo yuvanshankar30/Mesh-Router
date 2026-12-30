@@ -248,6 +248,7 @@ export function ComposerDictationError(props: {
 }) {
   const gt = useGT();
   const heardNothing = props.error !== null && props.code === "no-speech";
+  const nothingToWrite = props.code === "nothing-to-write";
   const { session } = useAtomValue(voiceInputAtom);
   const note = heardNothing ? props.error : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- notify the session and VoiceOver when the note first becomes visible
@@ -266,14 +267,24 @@ export function ComposerDictationError(props: {
     >
       <Text
         accessibilityLiveRegion="polite"
-        accessibilityRole={heardNothing ? undefined : "alert"}
+        accessibilityRole={heardNothing || nothingToWrite ? undefined : "alert"}
         className={cn(
           "min-w-0 flex-1 text-sm",
-          heardNothing ? "text-foreground-muted" : "text-danger-foreground",
+          heardNothing || nothingToWrite ? "text-foreground-muted" : "text-danger-foreground",
         )}
       >
         {props.error}
       </Text>
+      {nothingToWrite ? (
+        <Pressable
+          accessibilityRole="button"
+          className="min-h-[28px] justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={() => void session.retry()}
+        >
+          <Text className="text-sm font-medium text-foreground">{gt`Use plain words`}</Text>
+        </Pressable>
+      ) : null}
       {heardNothing ? null : (
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}

@@ -116,6 +116,17 @@ it("sends a recording it heard nothing in when the person retries", async () => 
   await expect(run.transcribe()).resolves.toBe("hi");
 });
 
+it("says there is nothing to write, and gives the plain words without asking again", async () => {
+  const heard = "Tell Sam I'm late. Never mind.";
+  const run = await start(async () => ({ ok: true, text: "", heard, totalMs: 1 }));
+  await expect(run.transcribe()).rejects.toMatchObject({
+    code: "nothing-to-write",
+    message: "Nothing to write.",
+  });
+  await expect(run.transcribe()).resolves.toBe(heard);
+  expect(run.dictation.write).toHaveBeenCalledTimes(1);
+});
+
 it("shows no error text for a slip of the finger", async () => {
   const run = await start(async () => ({ ok: false, problem: "tooShort" }));
   await expect(run.transcribe()).resolves.toBe("");

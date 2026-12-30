@@ -74,10 +74,13 @@ export function createDictationTranscriber(input: {
         if (key === "unreadable") throw failure("keyUnreadable");
       }
       let heardNothing: string | null = null;
+      let takenBack: { readonly uri: string; readonly heard: string } | null = null;
       return {
         locale: "auto",
         async transcribe(uri, { signal }) {
           throwIfVoiceTranscriptionAborted(signal);
+          // "Use plain words" after "Nothing to write."
+          if (takenBack?.uri === uri) return takenBack.heard;
           const jobId = input.newJobId();
           const cancel = () => input.dictation.cancel(jobId);
           signal.addEventListener("abort", cancel, { once: true });
@@ -93,6 +96,13 @@ export function createDictationTranscriber(input: {
             }
             input.onOutcome(outcome);
             notePlainWords(outcome, settings.tone);
+            if (outcome.ok && !outcome.text && outcome.heard) {
+              takenBack = { uri, heard: outcome.heard };
+              throw new VoiceTranscriptionError({
+                code: "nothing-to-write",
+                ...translatableMessage(msg("Nothing to write.")),
+              });
+            }
             if (outcome.ok) return outcome.text;
             // A slip: no words gives only the short note that clears itself.
             if (outcome.problem === "tooShort") return "";
