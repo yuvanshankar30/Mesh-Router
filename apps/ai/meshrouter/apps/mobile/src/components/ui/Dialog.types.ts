@@ -13,6 +13,8 @@ export type TextInputDialogRequest = {
   readonly message?: string;
   readonly placeholder?: string;
   readonly initialValue: string;
+  /** iOS only. */
+  readonly keyboardType?: "number-pad";
   readonly cancelText?: string;
   readonly confirmText: string;
   readonly onConfirm: (value: string) => void;

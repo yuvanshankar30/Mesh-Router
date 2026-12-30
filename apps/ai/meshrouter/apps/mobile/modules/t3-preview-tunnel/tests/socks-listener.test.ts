@@ -106,7 +106,14 @@ function compileListener(folder: string) {
   const file = (path: string) => NodeURL.fileURLToPath(new URL(path, import.meta.url));
   NodeChildProcess.execFileSync(
     "xcrun",
-    ["swiftc", file("../ios/T3SocksListener.swift"), file("./main.swift"), "-o", program],
+    [
+      "swiftc",
+      file("../ios/T3SocksListener.swift"),
+      file("../ios/T3PreviewUrls.swift"),
+      file("./main.swift"),
+      "-o",
+      program,
+    ],
     { stdio: "pipe" },
   );
   return program;

@@ -2,7 +2,14 @@ import { BlurView } from "expo-blur";
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
 import { useNavigation } from "@react-navigation/native";
 import { use, useEffect, useState, type ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -16,6 +23,8 @@ import { withUniwind } from "uniwind";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { ControlText } from "../../components/ui/AppText";
+import { LoadingStrip } from "../../components/ui/LoadingStrip";
+import { useDeadlinePassed } from "../../lib/clock";
 import { deriveSharedTopBand } from "../../lib/reserved-regions";
 import { isDarkThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { useBarInset } from "../../components/ui/useBarInset";
@@ -32,6 +41,15 @@ type BrowserBarProps = {
   readonly onClose: () => void;
   readonly onBack: () => void;
   readonly onReload: () => void;
+  readonly canGoForward?: boolean;
+  readonly onForward?: () => void;
+  /** While the page loads, reload becomes stop where `onStop` is given. */
+  readonly loading?: boolean;
+  readonly onStop?: () => void;
+  /** How much of the load is done, 0 to 1, drawn as a line under the bar. */
+  readonly progress?: number | undefined;
+  /** Left out when the address would get too narrow beside the other buttons. */
+  readonly onShare?: (() => void) | undefined;
   readonly onSubmit: (value: string) => void;
   /** In the inspector pane, opens the page full screen. */
   readonly onMaximize?: () => void;
@@ -142,6 +160,19 @@ function BrowserBar(
     opacity: interpolate(progress.value, [0.4, 1], [0, 1], "clamp"),
   }));
   const hairlineStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const forward = props.canGoForward ? props.onForward : undefined;
+  const stop = props.loading ? props.onStop : undefined;
+  const windowWidth = useWindowDimensions().width;
+  const [rowWidth, setRowWidth] = useState<number | null>(null);
+  // Close and share, plus whichever of the others show, each with the gap beside it.
+  const buttons = 2 + [props.canGoBack, forward, props.onMaximize].filter(Boolean).length;
+  const share =
+    (rowWidth ?? windowWidth) -
+      2 * (layout.narrow ? 8 : 12) -
+      buttons * (44 + (layout.narrow ? 6 : 8)) >=
+    MIN_ADDRESS_WIDTH
+      ? props.onShare
+      : undefined;
 
   return (
     <Animated.View style={[{ overflow: "hidden" }, barStyle]}>
@@ -177,6 +208,7 @@ function BrowserBar(
         ]}
       >
         <View
+          onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
           className={
             layout.narrow
               ? "flex-row items-center gap-1.5 px-2"
@@ -190,6 +222,14 @@ function BrowserBar(
               label={gt({ context: "browser history" })`Back`}
               ink={ink}
               onPress={props.onBack}
+            />
+          ) : null}
+          {forward ? (
+            <RoundButton
+              icon="chevron.right"
+              label={gt({ context: "browser history" })`Forward`}
+              ink={ink}
+              onPress={forward}
             />
           ) : null}
           {/* On a tablet the address stays a readable width, centered between the buttons. */}
@@ -225,19 +265,27 @@ function BrowserBar(
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt`Reload page`}
-                disabled={!props.editable}
-                onPress={props.onReload}
+                accessibilityLabel={stop ? gt`Stop loading` : gt`Reload page`}
+                disabled={!stop && !props.editable}
+                onPress={stop ?? props.onReload}
                 className="size-11 items-center justify-center"
               >
                 <SymbolView
-                  name="arrow.clockwise"
+                  name={stop ? "xmark" : "arrow.clockwise"}
                   size={16}
-                  tintColor={themeColorWithAlpha(inkColor, props.editable ? 0.85 : 0.35)}
+                  tintColor={themeColorWithAlpha(inkColor, stop || props.editable ? 0.85 : 0.35)}
                 />
               </Pressable>
             </Glass>
           </View>
+          {share ? (
+            <RoundButton
+              icon="square.and.arrow.up"
+              label={gt({ context: "verb, opens the system share sheet" })`Share`}
+              ink={ink}
+              onPress={share}
+            />
+          ) : null}
           {props.trailing}
           {props.onMaximize ? (
             <RoundButton
@@ -286,10 +334,26 @@ function BrowserBar(
           hairlineStyle,
         ]}
       />
+      {props.loading && props.progress !== undefined ? (
+        <LoadingLine progress={props.progress} />
+      ) : null}
     </Animated.View>
   );
 }
 
+/** The load's progress along the bar's bottom edge, once it has taken long enough to notice. */
+function LoadingLine(props: { readonly progress: number }) {
+  const [showAt] = useState(() => Date.now() + LOADING_LINE_DELAY_MS);
+  if (!useDeadlinePassed(showAt)) return null;
+  return (
+    <View pointerEvents="none" className="absolute inset-x-0 bottom-0 h-1">
+      <LoadingStrip progress={props.progress} />
+    </View>
+  );
+}
+
+const LOADING_LINE_DELAY_MS = 300;
+const MIN_ADDRESS_WIDTH = 160;
 const EXPANDED_ROW_HEIGHT = 56;
 // UIKit's navigation bar in a workspace column, whose controls sit in its top 48pt.
 const NAVIGATION_BAR_HEIGHT = 58;
