@@ -1069,10 +1069,8 @@ function ThreadTerminal(props: {
                   offset={{ closed: 0, opened: 0 }}
                 >
                   <View
-                    className="border-t"
                     style={{
                       backgroundColor: terminalTheme.background,
-                      borderTopColor: terminalTheme.border,
                       minHeight: TERMINAL_ACCESSORY_HEIGHT,
                     }}
                   >
@@ -1094,6 +1092,9 @@ function ThreadTerminal(props: {
                             <ComposerToolbarButton
                               key={action.key}
                               active={active}
+                              className={
+                                active ? "border-transparent" : "border-transparent bg-secondary"
+                              }
                               label={action.label}
                               maxWidth={120}
                               minWidth={action.label.length > 1 ? 56 : 44}
@@ -1110,12 +1111,14 @@ function ThreadTerminal(props: {
                       </ComposerToolbarScroller>
                       <ComposerToolbarButton
                         accessibilityLabel={gt({ context: "verb" })`Paste`}
+                        className="border-transparent bg-secondary"
                         icon={{ ios: "doc.on.clipboard", android: "content_paste" }}
                         onPress={() => handlePaste(Clipboard.getStringAsync)}
                         showChevron={false}
                       />
                       <ComposerToolbarButton
                         accessibilityLabel={gt`Dismiss keyboard`}
+                        className="border-transparent bg-secondary"
                         icon={{ ios: "keyboard.chevron.compact.down", android: "keyboard_hide" }}
                         onPress={handleDismissKeyboard}
                         showChevron={false}

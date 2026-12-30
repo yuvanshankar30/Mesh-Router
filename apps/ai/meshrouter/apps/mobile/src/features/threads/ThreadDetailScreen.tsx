@@ -283,6 +283,8 @@ import { McpServerIconsProvider } from "./McpServerIconsContext";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
+    /** The new chat's id; see `claimNewChatIntent`. */
+    readonly requestId: string | undefined;
     /** viewportHeight excludes the composer so draft chrome can resize it without feedback. */
     readonly content: (
       headerInset: number,
@@ -1274,9 +1276,9 @@ function ThreadDetailBody(
       props.selectedThread.latestUserMessageAt !== null);
   const composerOverlapHeight =
     composerHeight ??
-    COMPOSER_COLLAPSED_CHROME +
-      (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar) ? 14 : 0) +
-      composerBottomInset;
+    (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar)
+      ? COMPOSER_COLLAPSED_CHROME.large
+      : COMPOSER_COLLAPSED_CHROME.regular) + composerBottomInset;
   // The last collapse toggle; it only applies to the request it was made on.
   const [userInputToggle, setUserInputToggle] = useState<{
     readonly requestId: RuntimeRequestId;
@@ -1799,8 +1801,7 @@ function ThreadDetailBody(
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
-  const { themeAppearance, themeVariables } = useAppearancePreferences();
-  const isDarkMode = themeAppearance === "dark";
+  const { themeVariables } = useAppearancePreferences();
 
   const clearFeedLongPress = () => {
     if (feedLongPressTimerRef.current !== null) clearTimeout(feedLongPressTimerRef.current);
@@ -2078,7 +2079,6 @@ function ThreadDetailBody(
               >
                 <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
                   <FloatingWorkingControl
-                    colorScheme={isDarkMode ? "dark" : "light"}
                     status={floatingStatus}
                     extensionStatus={
                       floatingStatus !== null && floatingStatus.kind === "goal"
@@ -2219,7 +2219,7 @@ function ThreadDetailBody(
                     ) : null}
                     {usageLimitsReport && activeUserInputRequestId === null ? (
                       <Animated.View
-                        className="shrink-0 px-4"
+                        className="shrink-0 px-[16px]"
                         style={{ paddingBottom: USAGE_LIMITS_PANEL_GAP }}
                         onLayout={handleUsageLimitsLayout}
                         entering={FadeInDown.duration(220)}
@@ -2235,7 +2235,7 @@ function ThreadDetailBody(
                     ) : null}
                     {props.creationState?.kind === "failed" ? (
                       <Animated.View
-                        className="shrink-0 px-4"
+                        className="shrink-0 px-[16px]"
                         style={{ paddingBottom: composerBottomInset }}
                         entering={FadeInDown.duration(220)}
                         exiting={FadeOut.duration(140)}
@@ -2252,7 +2252,7 @@ function ThreadDetailBody(
                     />
                     {props.activePendingApproval || props.activePendingUserInput ? (
                       <Animated.View
-                        className="shrink-0 gap-3 px-4 pb-3"
+                        className="shrink-0 gap-[12px] px-[16px] pb-[12px]"
                         style={
                           activeUserInputRequestId !== null
                             ? { paddingBottom: composerBottomInset }
@@ -2360,6 +2360,7 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        newChatRequestId={props.draftMode?.requestId}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}

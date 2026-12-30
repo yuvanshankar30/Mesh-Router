@@ -9,7 +9,7 @@ import Animated, {
 
 import { cn } from "../../lib/cn";
 import { segmentedControlColors } from "./segmentedControlColors";
-import { AppText } from "./AppText";
+import { ControlText } from "./AppText";
 import { useControlTheme } from "./useControlTheme";
 import type { SegmentedControlProps } from "./SegmentedControl.types";
 
@@ -127,9 +127,9 @@ export function SegmentedControl<Value extends string | number>(
               });
             }}
           >
-            <AppText textRole="footnote" className="font-t3-bold" numberOfLines={1}>
+            <ControlText textRole="footnote" className="font-t3-medium" numberOfLines={1}>
               {option.label}
-            </AppText>
+            </ControlText>
           </View>
         ))}
       </View>
@@ -174,15 +174,15 @@ export function SegmentedControl<Value extends string | number>(
                 ...(segmentWidth !== undefined ? { width: segmentWidth } : undefined),
               }}
             >
-              <AppText
+              <ControlText
                 textRole="footnote"
-                className={cn("text-center", selected ? "font-t3-bold" : "font-t3-medium")}
+                className="text-center font-t3-medium"
                 style={{
                   color: selected ? selectedTextColor : mutedColor,
                 }}
               >
                 {option.label}
-              </AppText>
+              </ControlText>
             </Pressable>
           );
         })}

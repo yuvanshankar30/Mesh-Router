@@ -14,6 +14,31 @@
   "a959d634705a5dc5": "Ny chatt",
   "744985ab3a0d1e4e": "Avbryt",
   "e65bbe9fcd576a10": "OK",
+  "21bb8514e142e4be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " rad tillagd"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " rader tillagda"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " borttagna"
+  ],
   "5c9546c1890c92e4": "Inställningar",
   "1c044052eb832c83": [
     "Logga in på ",
@@ -78,9 +103,33 @@
   "3bb1fedda0fd40c2": "Etiketter",
   "6f697fefbc14c702": "Begär granskning",
   "e656320ba55dca04": "Terminal",
-  "714cc61bf53e7fc3": ["Använd kontot ", ["instanceId"], " för uppgiften ”", ["task"], "” (begäran ", ["requestId"], ")."],
-  "f43176bafb240524": [["name"], " är fullt"],
-  "8a1642d4321c4add": ["Använd ", ["name"]],
+  "714cc61bf53e7fc3": [
+    "Använd kontot ",
+    [
+      "instanceId"
+    ],
+    " för uppgiften ”",
+    [
+      "task"
+    ],
+    "” (begäran ",
+    [
+      "requestId"
+    ],
+    ")."
+  ],
+  "f43176bafb240524": [
+    [
+      "name"
+    ],
+    " är fullt"
+  ],
+  "8a1642d4321c4add": [
+    "Använd ",
+    [
+      "name"
+    ]
+  ],
   "77a9c767346f7aa5": "Hjälparen har startat.",
   "acb6c06bbfdcc6a8": "En hjälpare startades inte. Använd ett annat konto eller vänta.",
   "c65f0af16b71e8f6": "Kunde inte skicka ditt val. Försök igen.",
@@ -911,6 +960,25 @@
       }
     ]
   ],
+  "b41c331e472bbc3b": "Alla datorer",
+  "d7df2c5fb0e63543": "Rensa",
+  "2a70a5683e886b83": "Chattar",
+  "0b69d02b64880eaf": "Datorer",
+  "26986284221fd69e": "Visar chattar som behöver dig",
+  "c4bca2be772c9982": "Visar alla chattar",
+  "edfe3ec9056c7250": [
+    "Projekt: ",
+    [
+      "name"
+    ]
+  ],
+  "3e145b090941fb73": "Visar chattar från alla projekt",
+  "f8040c6f1353c880": [
+    "Ny chatt i ",
+    [
+      "name"
+    ]
+  ],
   "d39f4427827563b3": "Läs in fler",
   "e97a2d246812a23c": "Bilden är inte tillgänglig",
   "4349281c5fbbf97e": "Kunde inte spara reaktionen",
@@ -955,9 +1023,17 @@
   ],
   "ec7b0cdfbad3781b": "Senaste sökningar",
   "864ca44018ff0359": "Rensa sökhistorik",
+  "1ffc8e933813db71": "Starta en session",
+  "1aef12da26291488": "Öppnar en ny chatt",
+  "4e79cfa37e002042": "Starta med rösten",
   "9b5fb6b0463a9e37": "Miljö",
   "51bac5d7ec223674": "Alla miljöer",
   "e5680bbaf9f83c44": "Projekt",
+  "53ed728036a33183": "Hantera datorer",
+  "4182eab3e6a0c77d": "Markera chattar",
+  "5c9e158fbe7587e6": "Projekt",
+  "ccbbc3e6068263d0": "Gruppera efter projekt",
+  "e0577e44ffa720d7": "Ordna chattar",
   "b80b9f86f2172c46": "Alla projekt",
   "265b5694c307f960": "Söker i trådmeddelanden…",
   "0a92a01bc45dbf9e": [
@@ -1105,7 +1181,13 @@
   "05c448e34ad034e3": "Kunde inte ta bort den väntande uppgiften",
   "70989c70aca57392": "Ej skickade",
   "52bae2226f9ab016": "Ta bort",
-  "90473620c7581424": ["· ", ["tokens"], " token i kontexten"],
+  "90473620c7581424": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " token i kontexten"
+  ],
   "f2c2d92538d121a6": "Misslyckades",
   "a71dbfe78544267d": [
     "Ta bort ",
@@ -1192,6 +1274,12 @@
   "a64bf8a49e0b84ca": "Arbetar",
   "9842880493c5d4b3": "Väntar",
   "9a8534c8e2ca9b28": "Begränsad",
+  "a329638c558555d0": "Behöver godkännande",
+  "bdf47a948f1a5895": "Har en fråga",
+  "4b29bef9099dd670": "Gästförfrågan",
+  "992a3bd026afa13d": "Gränsen nådd",
+  "2b978ea9ab7cf2fb": "Skickas vid återanslutning",
+  "44bb7656bc819d0e": "Utkast",
   "ceaaa8a697aee9fd": "Mål",
   "52faf41995975ee3": "Klar",
   "b5c3f1ccd2e94ddb": "Du:",
@@ -1238,11 +1326,17 @@
       }
     ]
   ],
-  "eaa6ba65160459ac": [["count"], " rapporterade token"],
+  "eaa6ba65160459ac": [
+    [
+      "count"
+    ],
+    " rapporterade token"
+  ],
   "94b808c0b14848a8": "Stoppa hela jobbet",
   "f1466ebe5b270983": "Ledarens dator är inte ansluten.",
   "90a9287acbfc9f3c": "Stoppa alla",
   "7925d13dd1086b70": "Fästa",
+  "da5a6380b044b195": "Senaste",
   "1afc6188772d29dd": "Kunde inte snooza tråden",
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
   "ac0e7f48d9a9bd7e": "Snooza",
@@ -1507,6 +1601,7 @@
   "c1d65ff684515b18": "Schemalagda uppgifter",
   "66029954dc3532cb": "MCP-servrar",
   "6c6f3fe0e66aed59": "Användning",
+  "f114219cb0bb47a5": "Sluta gruppera efter projekt",
   "3ef2f40a87c9dfca": "Arkiverade trådar",
   "9a9813c9ac981d18": "Triagera ett ärende",
   "6c4164f24180e0ec": [
@@ -1785,7 +1880,13 @@
     ]
   ],
   "3cdc82d6554f7846": "Fortsätt",
-  "4a58d7235afb8f39": ["Ladda ner (", ["size"], " MB)"],
+  "4a58d7235afb8f39": [
+    "Ladda ner (",
+    [
+      "size"
+    ],
+    " MB)"
+  ],
   "fe7818940cbbbdd3": "Ta bort modellen",
   "6ed794c5b109c48f": "Slå upp repo",
   "12d14d309624aefd": "Mappen finns inte än. Kloningen skapar den.",
@@ -1976,15 +2077,53 @@
   "06e55e9e27679d55": "Dina andra granskningskommentarer behålls.",
   "dda0b75fc5854fda": "Ta bort",
   "086408ce282fd6e7": "Tal till text",
-  "dd695e36373b918b": ["Snabbt. Kräver internet och din ", ["provider"], "-nyckel."],
+  "dd695e36373b918b": [
+    "Snabbt. Kräver internet och din ",
+    [
+      "provider"
+    ],
+    "-nyckel."
+  ],
   "81a2553bbd8bcf59": "På den här iPhonen",
-  "dfb1c7d5f43a3bd0": ["Den här iPhonen har inte tillräckligt med minne för detta. ", ["provider"], " fungerar."],
+  "dfb1c7d5f43a3bd0": [
+    "Den här iPhonen har inte tillräckligt med minne för detta. ",
+    [
+      "provider"
+    ],
+    " fungerar."
+  ],
   "1299458a2953903b": "Fungerar utan internet eller nyckel. Din inspelning stannar på den här iPhonen.",
-  "aa34d49abf333555": ["Fungerar utan internet eller nyckel. Din inspelning stannar på den här iPhonen. Kräver en nedladdning på ", ["size"], " MB."],
+  "aa34d49abf333555": [
+    "Fungerar utan internet eller nyckel. Din inspelning stannar på den här iPhonen. Kräver en nedladdning på ",
+    [
+      "size"
+    ],
+    " MB."
+  ],
   "c988e503bd305685": "Väntar på wifi.",
-  "725a79333575ceea": ["Laddar ner… ", ["done"], " av ", ["total"], " MB"],
+  "725a79333575ceea": [
+    "Laddar ner… ",
+    [
+      "done"
+    ],
+    " av ",
+    [
+      "total"
+    ],
+    " MB"
+  ],
   "d7d74ac6a9f96f6a": "Stoppa",
-  "f2330c78b477a2ea": ["Nedladdningen stoppades vid ", ["done"], " av ", ["total"], " MB."],
+  "f2330c78b477a2ea": [
+    "Nedladdningen stoppades vid ",
+    [
+      "done"
+    ],
+    " av ",
+    [
+      "total"
+    ],
+    " MB."
+  ],
   "bac7725617e0f96f": "Redigera granskningskommentar",
   "b0c86e4e8675d6f6": "Skriv feedback på den här raden…",
   "cd67e5a8864abc63": "Spara utkast",
@@ -3326,7 +3465,15 @@
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
+  "65e45f57e950a862": [
+    [
+      "product"
+    ],
+    " svarade inte på den adressen. Kontrollera adressen, att det körs på datorn och att båda är på samma nätverk eller tailnet."
+  ],
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
+  "3837d6bb419c3031": "Visa tekniska detaljer",
+  "cdc79f89cc7f2c36": "Tekniska detaljer",
   "09133bc7b1948c35": "Lägg till leverantör",
   "f26ff5861e819ae9": "Fler leverantörer",
   "81c0015028c3f3ab": "Andra agenter",
@@ -5185,7 +5332,6 @@
   "931fd6b251190295": "Skicka inte",
   "acb2dde56f6e0bf1": "Dölj",
   "ed0e83be5c4c238b": "Visa",
-  "335b054c9d4406dd": "Skicka den här feedbackrapporten?",
   "76039f6be23b0a56": "Citat",
   "2b9c5e85ef930e1e": "Kommentar",
   "fc064ca26ee7531b": "Lägg till en valfri kommentar…",
@@ -5236,9 +5382,6 @@
   "662e12cf92efe4c9": "Det gick inte att ändra den här trådens arbetssätt",
   "0da821c9ea7d44c7": "Inga matchande pull requests.",
   "134dda79db45a126": "Kopiera ID",
-  "3511278d5dd9baa7": "före takten",
-  "0917c826a5fdee5a": "i takt",
-  "6cd96f5df77bdddd": "under takten",
   "0d005f86cce397b6": "Leverantören rapporterar för närvarande inga gränser.",
   "809a44f7d19a7a67": "Hantera användning",
   "6742616f8bdf1698": [
@@ -5447,10 +5590,8 @@
       }
     ]
   ],
-  "47e42d183b693f86": "Tillåt en gång",
   "24f078c46b1fd531": "Tillåt för sessionen",
-  "92c2bd8b839ab9ac": "Avböj",
-  "641b628eee739c41": "Godkännande behövs",
+  "1c8b58892a034d83": "Neka",
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -6154,21 +6295,13 @@
     ],
     " token"
   ],
-  "95937b8d260b6a03": [
-    [
-      "timeLeft"
-    ],
-    " % av fönstret kvar"
-  ],
   "5994784ab1680709": "Använder…",
   "490557ab1227b83b": "Använda en återställningskredit?",
   "29178d667d6088bb": "Använd kredit",
   "fb2fe827fc0ce688": "Inloggad",
   "689e6589f69aad05": "Källa",
   "b00acc791a8e0a29": "Före takten",
-  "552e139c0166cffe": "I takt",
   "e9a32d3bc6c4b17d": "Under takten",
-  "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
   "b8e877bba55ea3a9": "Kostnad",
@@ -6240,34 +6373,9 @@
   "7bb15878b4ca3ccb": "Ultrasnabb",
   "6c9aa89730dc32f3": "Per modell",
   "2f3938b87c64406c": "Utan pris",
-  "960c41b8acd78b7a": "återställs nu",
   "f7824e97228dad3e": "Återställs strax",
   "cae675e4fe1f0bae": [
     "återställs om ",
-    [
-      "duration"
-    ]
-  ],
-  "7fc8f79fcdf6155a": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    " % nu"
-  ],
-  "1072a927e7f1d2be": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    " % Återställs strax"
-  ],
-  "1375fbce39327151": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    " % om ",
     [
       "duration"
     ]
@@ -6697,6 +6805,7 @@
   "aca65c58e0097e90": "Anslutningar",
   "a6f46b3ff310dda8": "Utdata",
   "37266f9174b14d46": "Visa",
+  "2a81ada236077479": "Flytta den här tråden till en annan maskin?",
   "0fa16fcdb2476ac4": "Uppdaterar versionshanteringsstatus",
   "86d82205f1fe5f7b": "Kunde inte uppdatera Git-status.",
   "7b8a4f8cd110064f": "Git-åtgärden misslyckades.",
@@ -7648,7 +7757,12 @@
   "06320ee34aacdf95": "Får en egen inloggning och chatthistorik. Inställningarna delas.",
   "0b33780fb95282b0": "Får en egen inloggning. Inställningar, färdigheter, prompter, tillägg, teman och installerade paket delas. Paket som lagts till från en lokal mapp delas inte.",
   "c38c5e8dc68201c8": "Får en egen inloggning.",
-  "f566d91daa23259b": [["provider"], " sparar en inloggning per dator. Ett andra konto behöver en egen nyckel eller token."],
+  "f566d91daa23259b": [
+    [
+      "provider"
+    ],
+    " sparar en inloggning per dator. Ett andra konto behöver en egen nyckel eller token."
+  ],
   "e1a96167e12d41f8": "Muse Code sparar en inloggning per dator.",
   "a92ff95704e03d6a": "Ett konto per agent.",
   "7e8b2685127adcda": [
@@ -19739,7 +19853,13 @@
   "db1e3734340dd332": "Kunde inte spara behörigheten för routning av pull requests",
   "f7b7925a1f069786": "Försök igen innan du lämnar den här skärmen.",
   "126e9cbfa92cec84": "Välj miljöer du litar på för att dela PR-data och använda varandras åtkomst till versionshantering. Aktivera båda miljöerna. Gäller bara den här klienten.",
-  "2a141e783d91ca0a": ["Din webbplats bör visa ", ["number"], ". Välj Anslut där."],
+  "2a141e783d91ca0a": [
+    "Din webbplats bör visa ",
+    [
+      "number"
+    ],
+    ". Välj Anslut där."
+  ],
   "98ea6718b81be04d": [
     "Behörigheterna har ändrats för ",
     [
@@ -19918,6 +20038,7 @@
   "52df2c66071357de": "Filtrera trådar efter projekt",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
   "f046283284b14165": "Öppnar miljöinställningar",
+  "8f761dd2e82d6d3d": "Synkroniserar…",
   "3018d45ab0ed387c": [
     "Användning för ",
     [
@@ -19932,6 +20053,9 @@
     ],
     " % använt"
   ],
+  "0eb266975fce2afa": "Inga datorer än",
+  "e2e94c7ac24d6da6": "Inga chattar än",
+  "c5af2dd5e409ff67": "Starta en session nedan.",
   "c9490daa2b447b64": "Kasta utkastet?",
   "002002033d8524aa": [
     "”",
@@ -21792,12 +21916,12 @@
   "cd33167e7c49cac0": "Åtgärden kräver en sparad tråd.",
   "bd011a70a5d3a000": "Kunde inte pulla",
   "9a2be6faf8cd85c9": "Feedbackrapport",
+  "71ee10a10e8106e6": "Skicka den här feedbackrapporten?",
   "bddfc683c21e1362": "Det här är allt som lämnar din dator. Inget skickas förrän du trycker på Skicka.",
   "bf19826f81484328": "Ta med konversationen",
   "ddb7e6f8ce99e657": "Bara den som kan köra agenter på den här datorn kan skicka eller avböja rapporten.",
   "47d48991411b7be7": "Behåll den aktuella sessionen",
   "c3b53d05717c10dd": "Versionshantering",
-  "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
   "8ecb601325fea12b": [
     "Öppna ",
@@ -22147,9 +22271,9 @@
   "37f13f7bf80e0cb6": "Reservationen av det delade innehållet kunde inte uppdateras.",
   "65981672e5826f72": "Sparade utkast kunde inte läsas in. Försök igen.",
   "cf13d3cec58613fb": "Inget projekt",
-  "f2114d3e53c54952": "Starta en uppgift utan projekt",
   "7299e21472c048ce": "Inga matchande projekt",
   "d99c1065f27bc4be": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
+  "ae5d2a575e74b823": "Tillåt",
   "a5060e6a344b5097": "Leverantörsprocessen för den här begäran är inte längre tillgänglig. Avbryt eller starta om körningen för att fortsätta.",
   "72eea7fa7943b0d7": "Den här anslutningen kan inte svara på godkännanden.",
   "87b0fa38f9b4a6f9": "Stoppa",
@@ -22779,6 +22903,47 @@
   "432b9348e3be0d06": "Servern kunde inte förbereda triage.",
   "d709f5b9ca38b7d9": "Skickar…",
   "55122b5dbc32e6d1": "Identifieringen av leverantörer misslyckades.",
+  "b978bb896292ed02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " rad tillagd"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " rader tillagda"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " borttagna ",
+    [
+      "source",
+      "select",
+      {
+        "cr": "i ändringsbegäran",
+        "mr": "i merge requesten",
+        "other": "av den här chatten",
+        "pr": "i pull requesten"
+      }
+    ]
+  ],
+  "0eda05686e43d3fc": [
+    "Väntar ",
+    [
+      "time"
+    ]
+  ],
   "346e42415ac6d374": "Tidigare utdata visas inte",
   "fcbb0fb807f28ffe": "Visa leverantörskonto",
   "ee1504893044fff8": "Maximera tråden",
@@ -23005,6 +23170,7 @@
   ],
   "c28d4acb59f3bc45": "meddelanden köade för att skickas",
   "c222cb94d9e147e5": "genererar om titeln",
+  "cd9598d4afde5835": "Rensa",
   "4b4347a583a51a97": "Behöver dig",
   "05ea8417f28c9689": "Oläst",
   "3c63a2b469ed60dc": [
@@ -23113,6 +23279,8 @@
   "d661ab2eb2787728": "Välj vilka agenters användning MeshRouter får läsa.",
   "203a9c38bae061ea": "Du kan ändra detta i Inställningar → Leverantörer.",
   "a4620bf76d66be52": "Tillåt",
+  "08e52c04aa0d7c2d": "Öppnar kontot",
+  "e3a1e5cee9c008c0": "Konton",
   "25c7d7571a5d3ccf": "Tillåt inte",
   "f1a98f131e72cfba": "offline",
   "52fdc5e02232a8d9": "uppdatera MeshRouter där",
@@ -23122,129 +23290,6 @@
   "847083a597d11acd": "Anslut alla",
   "6e703a0be8c78dec": "Läser ditt år…",
   "b72e8f72cbb9e9b3": "Starta",
-  "ab1e5c251a7e98be": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % kvar"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % kvar, ",
-    [
-      "timeLeft"
-    ],
-    " % av fönstret kvar"
-  ],
-  "94cdb67e3a37baf6": "Visa kontodetaljer",
-  "4dc2eff55b627972": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % kvar, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " återställningskredit sparad"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " återställningskrediter sparade"
-        ]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % kvar, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % kvar, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " återställningskredit sparad"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " återställningskrediter sparade"
-        ]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Dölj kontots e-postadress",
   "9028c87074e02483": "Visa kontots e-postadress",
   "ef6f24ec951d5f6b": [
@@ -23255,13 +23300,6 @@
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
   ],
   "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % kvar"
-  ],
   "1d5449700a1a967e": [
     "Återställs",
     " ",
@@ -23423,6 +23461,8 @@
       "title"
     ]
   ],
+  "f79bbfb974bdf1f3": "Mer",
+  "5df9a093a88ded62": "En chatt behöver dig",
   "d818bb7d6e141dec": "Trådar",
   "266afba0a5935799": "PR",
   "d25bb6870d32fe56": [
@@ -23777,9 +23817,6 @@
   "60886391b6fa0380": "Nyckeln i begäran matchar inte. Avvisa den.",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "76d55f86413808ad": "Gruppfärg som bakgrund",
-  "36cb362e5532a52c": "Stäng av enkelt sidofält",
-  "2538540e3b2f58ed": "Slå på enkelt sidofält",
-  "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
   "016a8894ec3445da": "Dela upp gruppen",
   "dabce79473702a2b": "Väck grupp",
   "4c8a1ee83d5e3939": "Kunde inte pausa gruppen",
@@ -23791,6 +23828,17 @@
   ],
   "f5deed8066f7edd5": "Flytta till grupp",
   "56b266bf0bdd0a1c": "Lägg till i grupp",
+  "fb581dbaf544ca9c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Öppna ändringsbegäran",
+        "mr": "Öppna merge request",
+        "other": "Öppna pull request"
+      }
+    ]
+  ],
   "f5abe37d221769d7": "Ny grupp…",
   "78b96e6088c4cb45": "Ta bort från grupp",
   "e94e473de6830d10": "Grupp",
@@ -23861,7 +23909,6 @@
   "1d712cbfb1c36bc6": "Gruppnamn",
   "908656813038aaad": "Ta bort ikon",
   "2f50aa20dc2b1bf0": "Trådgrupper",
-  "d8869422c5aa73ba": "enkelt sidofält",
   "389e6062b31e2e28": "gruppera per projekt",
   "d9de4536f5f3e2f0": "projektmappar",
   "84efc629c189806a": [
@@ -25035,6 +25082,7 @@
   ],
   "aee6ee218f9a6d73": "Avmarkerar denna tråd.",
   "7e2ae05570ad9a39": "Markerar denna tråd.",
+  "d60d765c10a63646": "Öppnar chatten",
   "56ef974c72b05473": "Ta foto",
   "140118abcfb24271": "Spelar in video",
   "551ac50634a4b00e": "Spela in video",
@@ -25073,135 +25121,6 @@
   "cf60d69dc03bf548": "Den här rutten ändrades eller togs bort under parkopplingen.",
   "c3a48b9bbe9004ae": "Visa förbrukad användning",
   "9fb5b0ab2b41bf4d": "Fyll gränsstaplarna från 0 % till 100 % använt i stället för att tömma den återstående kvoten.",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% använt"
-  ],
-  "38d68ba0b865e92e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % använt"
-  ],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % använt, ",
-    [
-      "timeLeft"
-    ],
-    " % av fönstret kvar"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % använt, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " återställningskredit sparad"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " återställningskrediter sparade"
-        ]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % använt, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % använt, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " återställningskredit sparad"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " återställningskrediter sparade"
-        ]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "visa förbrukad användning",
   "772245fdd12318ab": "användningsstaplar",
   "71c594e13438765f": "stapelriktning",
@@ -25214,6 +25133,97 @@
       "used"
     ],
     " % använt"
+  ],
+  "697d94cbf47768c3": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          [
+            "days"
+          ],
+          " dag"
+        ],
+        "other": [
+          [
+            "days"
+          ],
+          " dagar"
+        ]
+      }
+    ]
+  ],
+  "5442667f61778c70": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          [
+            "hours"
+          ],
+          " timme"
+        ],
+        "other": [
+          [
+            "hours"
+          ],
+          " timmar"
+        ]
+      }
+    ]
+  ],
+  "92c3df6cfcbd6ace": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          [
+            "minutes"
+          ],
+          " minut"
+        ],
+        "other": [
+          [
+            "minutes"
+          ],
+          " minuter"
+        ]
+      }
+    ]
+  ],
+  "10be04f0deb38648": "Återställs nu",
+  "e5e8ba5c8b18773d": [
+    "Återställs om ",
+    [
+      "duration"
+    ]
+  ],
+  "61a9f136565a6f0a": [
+    [
+      "percent"
+    ],
+    " % tillbaka om mindre än en minut"
+  ],
+  "12e90fa770f18cc9": [
+    [
+      "percent"
+    ],
+    " % tillbaka om ",
+    [
+      "duration"
+    ]
+  ],
+  "5ecc2ff109859f2d": [
+    [
+      "percent"
+    ],
+    " % till om ",
+    [
+      "duration"
+    ]
   ],
   "e38451cf750023a4": [
     "Jämn takt: ",
@@ -25253,7 +25263,12 @@
       }
     ]
   ],
-  "22bd58185b10a01c": ["Ledare · ", ["title"]],
+  "22bd58185b10a01c": [
+    "Ledare · ",
+    [
+      "title"
+    ]
+  ],
   "bbf04c5214fca9bb": "Leverans",
   "cb6e80b32c4159b4": "Köa",
   "a49146194dd37d55": "Väntar tills den aktuella omgången är klar och startar sedan en ny omgång.",
@@ -25667,7 +25682,13 @@
   "bdd4f321d5e8a584": "Uppdateringen av inställningarna misslyckades.",
   "d6cd96276e3373fc": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort.",
   "429e90816617ff74": "Inloggningen finns kvar på datorn. Logga ut innan du tar bort kontot om du vill ta bort den.",
-  "65b2bd09ed92bcab": ["Ta bort ", ["provider"], "?"],
+  "65b2bd09ed92bcab": [
+    "Ta bort ",
+    [
+      "provider"
+    ],
+    "?"
+  ],
   "047c13a2f1e27fd7": "Dess sparade inställningar återställs och den stängs av. Du kan slå på den igen i Inställningar. Chattarna finns kvar men behöver ett annat konto för att fortsätta.",
   "4f412d4561cea094": "Dess sparade inställningar, inklusive ett eventuellt anpassat kommando, tas bort. Chattarna finns kvar men behöver ett annat konto för att fortsätta.",
   "2d27e987622232bd": [
@@ -25840,13 +25861,47 @@
   "6103dce6a1fc3eff": "Den här inloggningen förnyas av sig själv.",
   "5b125a5a9b590627": "Slå på användningsåtkomst för att se när den här inloggningen upphör.",
   "5da4c15a69d19874": "Det går inte att se när den här inloggningen upphör.",
-  "285de0a242e56390": ["Den här inloggningen upphör senast ", ["date"], "."],
-  "67da4f96a0c07e87": ["Den här inloggningen upphör senast ", ["date"], ". Logga in igen på den datorn före dess."],
-  "b2e1835727863d67": ["Den här inloggningen kan inte förnya sig själv och upphör senast ", ["date"], ". Logga in igen på den datorn före dess."],
-  "42fe0d6135f399f5": ["Den här inloggningen upphörde ", ["date"], ". Logga in igen på den datorn."],
-  "bdf484791af49fef": [["provider"], "-nyckel, ton, språk, ordlista och historik"],
+  "285de0a242e56390": [
+    "Den här inloggningen upphör senast ",
+    [
+      "date"
+    ],
+    "."
+  ],
+  "67da4f96a0c07e87": [
+    "Den här inloggningen upphör senast ",
+    [
+      "date"
+    ],
+    ". Logga in igen på den datorn före dess."
+  ],
+  "b2e1835727863d67": [
+    "Den här inloggningen kan inte förnya sig själv och upphör senast ",
+    [
+      "date"
+    ],
+    ". Logga in igen på den datorn före dess."
+  ],
+  "42fe0d6135f399f5": [
+    "Den här inloggningen upphörde ",
+    [
+      "date"
+    ],
+    ". Logga in igen på den datorn."
+  ],
+  "bdf484791af49fef": [
+    [
+      "provider"
+    ],
+    "-nyckel, ton, språk, ordlista och historik"
+  ],
   "5dd74b3d38c3a606": "Diktering",
-  "557302853a6fc25b": ["Visa alla ", ["count"]],
+  "557302853a6fc25b": [
+    "Visa alla ",
+    [
+      "count"
+    ]
+  ],
   "d4f97032f1f664a0": "Formell",
   "dd94ffa51e55c696": "Hela meningar. Ingen slang, inga förkortningar, inget tillagt.",
   "a812c1a438f3bb96": "Städad",
@@ -25865,16 +25920,70 @@
   "a94f8f5e90997721": "Det där är en nyckel för xAI:s Grok. Den här appen behöver en nyckel från console.groq.com.",
   "dad5b41cb6d6982d": "Det där är ingen Groq-nyckel. Den här appen behöver en nyckel från console.groq.com.",
   "001ae63b8ea9c0c4": "Kunde inte nå Groq. Nyckeln är sparad men inte kontrollerad.",
-  "db37fa7d6964f2e1": ["Kräver din ", ["provider"], "-nyckel."],
-  "c43547340ad1ea3c": ["Din inspelning, dess ord och dina inställningar för ton, språk och ord skickas direkt till ", ["provider"], ". ", ["provider"], " kan spara en del i upp till 30 dagar för att åtgärda fel eller kontrollera missbruk."],
+  "db37fa7d6964f2e1": [
+    "Kräver din ",
+    [
+      "provider"
+    ],
+    "-nyckel."
+  ],
+  "c43547340ad1ea3c": [
+    "Din inspelning, dess ord och dina inställningar för ton, språk och ord skickas direkt till ",
+    [
+      "provider"
+    ],
+    ". ",
+    [
+      "provider"
+    ],
+    " kan spara en del i upp till 30 dagar för att åtgärda fel eller kontrollera missbruk."
+  ],
   "6e6fc9fdabeb482b": "Bara för toner och din Watch. Din Watch får nyckeln av sig själv.",
-  "6f5ed7d47ffcb18d": ["Gratisplanen hos ", ["provider"], " tillåter 10 förfrågningar i minuten och 100 om dagen, samt 30 minuter ljud i timmen och 2 timmar om dagen, för hela ditt ", ["provider"], "-konto."],
+  "6f5ed7d47ffcb18d": [
+    "Gratisplanen hos ",
+    [
+      "provider"
+    ],
+    " tillåter 10 förfrågningar i minuten och 100 om dagen, samt 30 minuter ljud i timmen och 2 timmar om dagen, för hela ditt ",
+    [
+      "provider"
+    ],
+    "-konto."
+  ],
   "30b540ae90d705c1": "Din Watch får den här nyckeln av sig själv.",
   "bf2f8bb38ed0b398": "Bara toner kräver en nyckel.",
-  "7b5c13452fd14848": ["Tills det finns en nyckel använder appens mikrofon ", ["product"], "s egen röstinmatning, utan ton. Dictate i tangentbordet förblir av."],
-  "52ad2406c53b78e2": ["Ta bort ", ["provider"], "-nyckeln?"],
-  "feb58a77ab45442f": ["Toner slutar fungera och en sparad inspelning raderas. Din Watch tar bort sin kopia nästa gång du öppnar ", ["product"], " där nära din iPhone."],
-  "253f274cbe018ac7": ["Diktering i tangentbordet slutar fungera och en sparad inspelning raderas. Appens mikrofon går tillbaka till ", ["product"], "s egen röstinmatning. Din Watch tar bort sin kopia nästa gång du öppnar ", ["product"], " där nära din iPhone."],
+  "7b5c13452fd14848": [
+    "Tills det finns en nyckel använder appens mikrofon ",
+    [
+      "product"
+    ],
+    "s egen röstinmatning, utan ton. Dictate i tangentbordet förblir av."
+  ],
+  "52ad2406c53b78e2": [
+    "Ta bort ",
+    [
+      "provider"
+    ],
+    "-nyckeln?"
+  ],
+  "feb58a77ab45442f": [
+    "Toner slutar fungera och en sparad inspelning raderas. Din Watch tar bort sin kopia nästa gång du öppnar ",
+    [
+      "product"
+    ],
+    " där nära din iPhone."
+  ],
+  "253f274cbe018ac7": [
+    "Diktering i tangentbordet slutar fungera och en sparad inspelning raderas. Appens mikrofon går tillbaka till ",
+    [
+      "product"
+    ],
+    "s egen röstinmatning. Din Watch tar bort sin kopia nästa gång du öppnar ",
+    [
+      "product"
+    ],
+    " där nära din iPhone."
+  ],
   "a1fc60c42b7d9c5b": "Stänga av historiken?",
   "17d1a0a08938f90e": "Om du stänger av historiken raderas även sparade texter, den behållna inspelningen och den senaste texten.",
   "9bf264f6cf4cf6fa": "Rensa all historik?",
@@ -25883,10 +25992,23 @@
   "1b1670e1eecd75a9": "Ersätta dina instruktioner?",
   "60ea79416e5e026b": "Det du skrev ersätts av instruktionerna för tonen Städad.",
   "44b35526644a4fe0": "Ersätt",
-  "dfae63cdbeb30420": ["I dag, ", ["time"]],
+  "dfae63cdbeb30420": [
+    "I dag, ",
+    [
+      "time"
+    ]
+  ],
   "737e62481be13763": "Diktering",
   "35ec87449559ba42": "Konfiguration",
-  "d2153eefca9f01ef": [["done"], " av ", ["total"]],
+  "d2153eefca9f01ef": [
+    [
+      "done"
+    ],
+    " av ",
+    [
+      "total"
+    ]
+  ],
   "deb576f27d6311c4": "Musiken pausas medan du dikterar. Vissa appar startar den inte igen av sig själva.",
   "bc0179e1efe87ba8": "ton",
   "d4757aec2e341b86": "ordlista",
@@ -25896,48 +26018,205 @@
   "9b71ef8d48c55e91": "Mikrofon",
   "fb1ff2b48b43f4c7": "Ett tangentbord kan inte be om mikrofonen, så appen måste göra det.",
   "ad85fd60d423a590": "Tillåt mikrofonen",
-  "c15e549be773e282": ["Öppna Inställningar och sedan Tangentbord. Slå på ", ["product"], " och Tillåt full åtkomst. Gå sedan tillbaka, håll in jordgloben i rutan nedan, välj ", ["product"], " och tryck på Dictate."],
-  "8f1109659e29bbe7": ["iOS varnar dig för att ett tangentbord med full åtkomst kan se vad du skriver. ", ["product"], " behöver det för mikrofonen, modellen och dina inställningar."],
-  "c57cfcb73c9ebdc3": ["iOS varnar dig för att ett tangentbord med full åtkomst kan se vad du skriver. ", ["product"], " behöver det för internet och din nyckel."],
-  "9d9773a357becfc5": ["Din inspelning stannar på den här iPhonen. Med en ", ["provider"], "-nyckel och en ton skickas orden och dina egna inställningar för ton, språk och ord till ", ["provider"], ". Inget annat skickas."],
-  "915eadba92880875": ["Det skickar bara din inspelning, dess ord och dina egna inställningar för ton, språk och ord. Bara till ", ["provider"], ", och bara för en diktering som du har startat."],
+  "c15e549be773e282": [
+    "Öppna Inställningar och sedan Tangentbord. Slå på ",
+    [
+      "product"
+    ],
+    " och Tillåt full åtkomst. Gå sedan tillbaka, håll in jordgloben i rutan nedan, välj ",
+    [
+      "product"
+    ],
+    " och tryck på Dictate."
+  ],
+  "8f1109659e29bbe7": [
+    "iOS varnar dig för att ett tangentbord med full åtkomst kan se vad du skriver. ",
+    [
+      "product"
+    ],
+    " behöver det för mikrofonen, modellen och dina inställningar."
+  ],
+  "c57cfcb73c9ebdc3": [
+    "iOS varnar dig för att ett tangentbord med full åtkomst kan se vad du skriver. ",
+    [
+      "product"
+    ],
+    " behöver det för internet och din nyckel."
+  ],
+  "9d9773a357becfc5": [
+    "Din inspelning stannar på den här iPhonen. Med en ",
+    [
+      "provider"
+    ],
+    "-nyckel och en ton skickas orden och dina egna inställningar för ton, språk och ord till ",
+    [
+      "provider"
+    ],
+    ". Inget annat skickas."
+  ],
+  "915eadba92880875": [
+    "Det skickar bara din inspelning, dess ord och dina egna inställningar för ton, språk och ord. Bara till ",
+    [
+      "provider"
+    ],
+    ", och bara för en diktering som du har startat."
+  ],
   "0bdf535fce7e1284": "Det registrerar inte dina tangenttryckningar. Det tittar på texten intill markören bara för att få mellanslag och versal rätt. Den texten lämnar aldrig telefonen.",
-  "a341320728bab827": ["Upphörde ", ["date"]],
-  "877d5a3be517a5eb": ["Fungerar till ", ["date"]],
+  "a341320728bab827": [
+    "Upphörde ",
+    [
+      "date"
+    ]
+  ],
+  "877d5a3be517a5eb": [
+    "Fungerar till ",
+    [
+      "date"
+    ]
+  ],
   "9efd81083bfd68cc": "Kör installationsskriptet igen.",
   "ee8aa2a5f468089d": "Kör installationsskriptet före dess.",
   "54251d9e69ee9c62": "Tryck på mikrofonen och prata, eller prova tangentbordet här.",
   "d6f3b36afdf41827": "En inspelning väntar i en annan ruta. Skicka eller kasta den först.",
-  "456942f9a5d34171": ["Kontrollerar med ", ["provider"], "…"],
+  "456942f9a5d34171": [
+    "Kontrollerar med ",
+    [
+      "provider"
+    ],
+    "…"
+  ],
   "aeb26bf6fcbadb8b": "Ersätt nyckel",
   "ed78bc6ece987883": "Det som hördes",
   "881c85754bf019d1": "För lite utrymme. Frigör 2 GB och försök igen.",
   "aab99588bb560311": "Nedladdningen fungerade inte. Försök igen.",
   "380db6f580519119": "Modellen är klar. Välj ”På den här iPhonen” ovan för att använda den.",
-  "56de42693a9d2256": ["Din inspelning stannar på den här iPhonen. För en ton skickas orden till ", ["provider"], ". Välj Ordagrant så lämnar inget iPhonen. Utan internet får du orden som du sa dem."],
-  "2d21eaa7b005bf96": ["Inget lämnar den här iPhonen. Du får orden som du sa dem, med skiljetecken. Toner kräver en ", ["provider"], "-nyckel."],
-  "008bf886cab4e971": ["Endast via wifi. Kräver 2 GB ledigt utrymme. Håll ", ["product"], " öppet tills det är klart."],
+  "56de42693a9d2256": [
+    "Din inspelning stannar på den här iPhonen. För en ton skickas orden till ",
+    [
+      "provider"
+    ],
+    ". Välj Ordagrant så lämnar inget iPhonen. Utan internet får du orden som du sa dem."
+  ],
+  "2d21eaa7b005bf96": [
+    "Inget lämnar den här iPhonen. Du får orden som du sa dem, med skiljetecken. Toner kräver en ",
+    [
+      "provider"
+    ],
+    "-nyckel."
+  ],
+  "008bf886cab4e971": [
+    "Endast via wifi. Kräver 2 GB ledigt utrymme. Håll ",
+    [
+      "product"
+    ],
+    " öppet tills det är klart."
+  ],
   "3b4a0abc0d8d50d2": "Kontrollera siffror och namn: modellen skriver dem ibland fel.",
-  "a755421c9592e8b9": ["Öppna ", ["product"], "-tangentbordet en gång för att se om det har tillräckligt med minne."],
+  "a755421c9592e8b9": [
+    "Öppna ",
+    [
+      "product"
+    ],
+    "-tangentbordet en gång för att se om det har tillräckligt med minne."
+  ],
   "c4aeebf41a916bc1": "Första gången behöver tangentbordet upp till en minut för att bli redo. Det kan hända igen efter en iOS-uppdatering.",
-  "36e52d97f0f635b4": ["Den här iPhonen ger tangentbord för lite minne för modellen. Den fungerar i appen ", ["product"], ". Tryck på Insert last i tangentbordet eller välj ", ["provider"], "."],
-  "76b7c10e88905165": ["Din Watch använder alltid ", ["provider"], "."],
-  "ef82cb7a2c97c995": ["Talmodell: ", ["model"], " från ", ["maker"], ", baserad på ", ["base"], ". ", ["license"], "."],
+  "36e52d97f0f635b4": [
+    "Den här iPhonen ger tangentbord för lite minne för modellen. Den fungerar i appen ",
+    [
+      "product"
+    ],
+    ". Tryck på Insert last i tangentbordet eller välj ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "76b7c10e88905165": [
+    "Din Watch använder alltid ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "ef82cb7a2c97c995": [
+    "Talmodell: ",
+    [
+      "model"
+    ],
+    " från ",
+    [
+      "maker"
+    ],
+    ", baserad på ",
+    [
+      "base"
+    ],
+    ". ",
+    [
+      "license"
+    ],
+    "."
+  ],
   "132bd65488feebf2": "Ta bort modellen?",
-  "522994fa53f1e1bc": ["Dikteringen går tillbaka till ", ["provider"], ". Du kan ladda ner modellen igen."],
+  "522994fa53f1e1bc": [
+    "Dikteringen går tillbaka till ",
+    [
+      "provider"
+    ],
+    ". Du kan ladda ner modellen igen."
+  ],
   "66fb539d81f4fa86": "Ton",
   "f59e0d9f6e3775ba": "Används av tangentbordet, den här appen och Watch.",
   "229e87c9e0c77e2d": "Egna instruktioner",
   "d47a880a8b17c847": "Till exempel: vänligt, korta meningar, brittisk stavning.",
-  "2eee5fc364cb367c": [["count"], " av ", ["max"]],
+  "2eee5fc364cb367c": [
+    [
+      "count"
+    ],
+    " av ",
+    [
+      "max"
+    ]
+  ],
   "8b77dbee329744d4": "Utgå från Städad",
-  "401bf7927ee56117": ["Kan 25 europeiska språk. Välj ", ["provider"], " för andra."],
+  "401bf7927ee56117": [
+    "Kan 25 europeiska språk. Välj ",
+    [
+      "provider"
+    ],
+    " för andra."
+  ],
   "aadfddda8c4c9c50": "Det går snabbare och blir mer exakt om du väljer ett.",
-  "fbf9f70a4b76849a": [["provider"], "-nyckel"],
-  "223a5f68bb1fd95b": ["Skaffa en nyckel på ", ["url"]],
-  "e1daff1d69fdcc49": ["Datakontroller hos ", ["provider"]],
+  "fbf9f70a4b76849a": [
+    [
+      "provider"
+    ],
+    "-nyckel"
+  ],
+  "223a5f68bb1fd95b": [
+    "Skaffa en nyckel på ",
+    [
+      "url"
+    ]
+  ],
+  "e1daff1d69fdcc49": [
+    "Datakontroller hos ",
+    [
+      "provider"
+    ]
+  ],
   "2949f9da9af3f590": "Ord",
-  "a7f6a236c61da776": ["Ett per rad. ”hört = rätt” rättar ett ord. Säg bara vänstra sidan, så skrivs den högra exakt som den står. Med en ", ["provider"], "-nyckel och en ton får ", ["provider"], " listan för att putsa texten."],
+  "a7f6a236c61da776": [
+    "Ett per rad. ”hört = rätt” rättar ett ord. Säg bara vänstra sidan, så skrivs den högra exakt som den står. Med en ",
+    [
+      "provider"
+    ],
+    "-nyckel och en ton får ",
+    [
+      "provider"
+    ],
+    " listan för att putsa texten."
+  ],
   "88d38e1037dbf116": "Ett per rad. Använd ”hört = rätt” för ett ord som hela tiden blir fel. Säg bara vänstra sidan, så skrivs den högra exakt som den står.",
   "297f415036fbc412": "Historik",
   "5dc094d25bbe947f": "Utan historik sparas bara den senaste texten, i högst en timme, för Insert last.",
@@ -25959,9 +26238,27 @@
   "bf64946511652590": "Groq blockerade detta. Stäng av ditt VPN eller kontrollera nyckelns behörigheter.",
   "fed1c9bc27a9606d": "Groq tog för lång tid. Försök igen.",
   "533fa3e6edba5f7f": "Groqs gräns är nådd. Försök igen senare.",
-  "30701ec5aed0b2c1": ["Groqs gräns är nådd. Försök igen om ", ["seconds"], " s."],
-  "cc9e45ae61f783b7": ["Groqs gräns är nådd. Försök igen om ", ["minutes"], " min."],
-  "226db01318e2fbb5": ["Groqs gräns är nådd. Försök igen om ", ["hours"], " h."],
+  "30701ec5aed0b2c1": [
+    "Groqs gräns är nådd. Försök igen om ",
+    [
+      "seconds"
+    ],
+    " s."
+  ],
+  "cc9e45ae61f783b7": [
+    "Groqs gräns är nådd. Försök igen om ",
+    [
+      "minutes"
+    ],
+    " min."
+  ],
+  "226db01318e2fbb5": [
+    "Groqs gräns är nådd. Försök igen om ",
+    [
+      "hours"
+    ],
+    " h."
+  ],
   "637e04fc422f1319": "Hörde ingenting.",
   "ae59f3919f9aaaf6": "Inspelningen är för lång. Gränsen är 5 minuter.",
   "c44b90b695ed5726": "Ladda ner modellen i Diktering eller välj Groq där.",
@@ -27328,12 +27625,35 @@
     ],
     ", som inte är installerat."
   ],
-  "87d2ccc19e37254a": [["program"], " kan inte använda den här leverantören."],
-  "e96af48095f996ea": ["Uppdatera MeshRouter på ", ["computer"], " för att köra det här kontot med Pi."],
+  "87d2ccc19e37254a": [
+    [
+      "program"
+    ],
+    " kan inte använda den här leverantören."
+  ],
+  "e96af48095f996ea": [
+    "Uppdatera MeshRouter på ",
+    [
+      "computer"
+    ],
+    " för att köra det här kontot med Pi."
+  ],
   "1e7407469e97fa46": "Pi har inget planläge och kör kommandon utan sandlåda.",
   "e7c5095532619ab5": "Förslag",
-  "4763a5ccbc74e89d": ["Pi är inte installerat på ", ["computer"], ". Kör det här i en terminal där:"],
-  "e73bc18388327c0e": ["Chattar på det här kontot fortsätter i ", ["program"], ". Varje chatt får en sammanfattning av konversationen hittills. Ett pågående svar kan avbrytas."],
+  "4763a5ccbc74e89d": [
+    "Pi är inte installerat på ",
+    [
+      "computer"
+    ],
+    ". Kör det här i en terminal där:"
+  ],
+  "e73bc18388327c0e": [
+    "Chattar på det här kontot fortsätter i ",
+    [
+      "program"
+    ],
+    ". Varje chatt får en sammanfattning av konversationen hittills. Ett pågående svar kan avbrytas."
+  ],
   "b0a6c1486dce5ef7": "via Pi",
   "8ff5b4549434296e": "Lägg till leverantören igen för att använda fler än ett.",
   "c50f688d40703228": "HTTPS-servrar stöds inte ännu",

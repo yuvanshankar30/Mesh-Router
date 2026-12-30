@@ -14,6 +14,31 @@
   "a959d634705a5dc5": "New chat",
   "744985ab3a0d1e4e": "Cancel",
   "e65bbe9fcd576a10": "OK",
+  "21bb8514e142e4be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " line added"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " lines added"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " removed"
+  ],
   "5c9546c1890c92e4": "Settings",
   "1c044052eb832c83": [
     "Sign in to ",
@@ -999,6 +1024,25 @@
       }
     ]
   ],
+  "b41c331e472bbc3b": "All computers",
+  "d7df2c5fb0e63543": "Clear",
+  "2a70a5683e886b83": "Chats",
+  "0b69d02b64880eaf": "Computers",
+  "26986284221fd69e": "Showing chats that need you",
+  "c4bca2be772c9982": "Shows all chats",
+  "edfe3ec9056c7250": [
+    "Project: ",
+    [
+      "name"
+    ]
+  ],
+  "3e145b090941fb73": "Shows chats from all projects",
+  "f8040c6f1353c880": [
+    "New chat in ",
+    [
+      "name"
+    ]
+  ],
   "d39f4427827563b3": "Load more",
   "e97a2d246812a23c": "Image unavailable",
   "4349281c5fbbf97e": "Couldn't save the reaction",
@@ -1043,9 +1087,17 @@
   ],
   "ec7b0cdfbad3781b": "Recent searches",
   "864ca44018ff0359": "Clear search history",
+  "1ffc8e933813db71": "Start a session",
+  "1aef12da26291488": "Opens a new chat",
+  "4e79cfa37e002042": "Start by voice",
   "9b5fb6b0463a9e37": "Environment",
   "51bac5d7ec223674": "All environments",
   "e5680bbaf9f83c44": "Project",
+  "53ed728036a33183": "Manage computers",
+  "4182eab3e6a0c77d": "Select chats",
+  "5c9e158fbe7587e6": "Projects",
+  "ccbbc3e6068263d0": "Group by project",
+  "e0577e44ffa720d7": "Arrange chats",
   "b80b9f86f2172c46": "All projects",
   "265b5694c307f960": "Searching thread messages…",
   "0a92a01bc45dbf9e": [
@@ -1285,6 +1337,12 @@
   "a64bf8a49e0b84ca": "Working",
   "9842880493c5d4b3": "Waiting",
   "9a8534c8e2ca9b28": "Limited",
+  "a329638c558555d0": "Needs approval",
+  "bdf47a948f1a5895": "Has a question",
+  "4b29bef9099dd670": "Guest request",
+  "992a3bd026afa13d": "Limit reached",
+  "2b978ea9ab7cf2fb": "Sends on reconnect",
+  "44bb7656bc819d0e": "Draft",
   "7ba1c69411efc91d": "This chat's reply and its commands stop, and so do any helpers it started.",
   "ceaaa8a697aee9fd": "Goal",
   "52faf41995975ee3": "Done",
@@ -1342,6 +1400,7 @@
   "f1466ebe5b270983": "The lead's computer is not connected.",
   "90a9287acbfc9f3c": "Stop all",
   "7925d13dd1086b70": "Pinned",
+  "da5a6380b044b195": "Recent",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "ac0e7f48d9a9bd7e": "Snooze",
@@ -1603,6 +1662,7 @@
   "c1d65ff684515b18": "Scheduled tasks",
   "66029954dc3532cb": "MCP servers",
   "6c6f3fe0e66aed59": "Usage",
+  "f114219cb0bb47a5": "Stop grouping by project",
   "3ef2f40a87c9dfca": "Archived threads",
   "9a9813c9ac981d18": "Triage an issue",
   "6c4164f24180e0ec": [
@@ -3463,7 +3523,15 @@
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
+  "65e45f57e950a862": [
+    [
+      "product"
+    ],
+    " did not answer at that address. Check the address, that it is running on the computer, and that both are on the same network or tailnet."
+  ],
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
+  "3837d6bb419c3031": "Show technical details",
+  "cdc79f89cc7f2c36": "Technical details",
   "93e80f6c7eeec2a3": [
     "On the computer, open ",
     [
@@ -5335,7 +5403,6 @@
   "931fd6b251190295": "Don't send",
   "acb2dde56f6e0bf1": "Hide",
   "ed0e83be5c4c238b": "Show",
-  "335b054c9d4406dd": "Send this feedback report?",
   "76039f6be23b0a56": "Quote",
   "2b9c5e85ef930e1e": "Comment",
   "fc064ca26ee7531b": "Add an optional comment…",
@@ -5386,9 +5453,6 @@
   "662e12cf92efe4c9": "Could not change what this thread works as",
   "0da821c9ea7d44c7": "No matching pull requests.",
   "134dda79db45a126": "Copy ID",
-  "3511278d5dd9baa7": "ahead of pace",
-  "0917c826a5fdee5a": "on pace",
-  "6cd96f5df77bdddd": "under pace",
   "0d005f86cce397b6": "This provider does not currently report limits.",
   "809a44f7d19a7a67": "Manage usage",
   "6742616f8bdf1698": [
@@ -5591,10 +5655,8 @@
       }
     ]
   ],
-  "47e42d183b693f86": "Allow once",
   "24f078c46b1fd531": "Allow session",
-  "92c2bd8b839ab9ac": "Decline",
-  "641b628eee739c41": "Approval needed",
+  "1c8b58892a034d83": "Deny",
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -6298,21 +6360,13 @@
       }
     ]
   ],
-  "95937b8d260b6a03": [
-    [
-      "timeLeft"
-    ],
-    "% of the window left"
-  ],
   "5994784ab1680709": "Using…",
   "490557ab1227b83b": "Use a reset credit?",
   "29178d667d6088bb": "Use credit",
   "fb2fe827fc0ce688": "Signed in",
   "689e6589f69aad05": "Source",
   "b00acc791a8e0a29": "Ahead of pace",
-  "552e139c0166cffe": "On pace",
   "e9a32d3bc6c4b17d": "Under pace",
-  "b6ce3d3b43671157": "Account",
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
   "b8e877bba55ea3a9": "Cost",
@@ -6384,34 +6438,9 @@
   "7bb15878b4ca3ccb": "Ultrafast",
   "6c9aa89730dc32f3": "By model",
   "2f3938b87c64406c": "Unpriced",
-  "960c41b8acd78b7a": "resets now",
   "f7824e97228dad3e": "Resets momentarily",
   "cae675e4fe1f0bae": [
     "resets in ",
-    [
-      "duration"
-    ]
-  ],
-  "7fc8f79fcdf6155a": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% now"
-  ],
-  "1072a927e7f1d2be": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% Resets momentarily"
-  ],
-  "1375fbce39327151": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% in ",
     [
       "duration"
     ]
@@ -6845,6 +6874,7 @@
   "aca65c58e0097e90": "Connectors",
   "a6f46b3ff310dda8": "Outputs",
   "37266f9174b14d46": "View",
+  "2a81ada236077479": "Move this thread to another machine?",
   "0fa16fcdb2476ac4": "Refreshing source control status",
   "86d82205f1fe5f7b": "Failed to refresh git status.",
   "7b8a4f8cd110064f": "Git action failed.",
@@ -20088,6 +20118,7 @@
     ")"
   ],
   "f046283284b14165": "Opens environment settings",
+  "8f761dd2e82d6d3d": "Syncing…",
   "3018d45ab0ed387c": [
     "Usage for ",
     [
@@ -20102,6 +20133,9 @@
     ],
     "% used"
   ],
+  "0eb266975fce2afa": "No computers yet",
+  "e2e94c7ac24d6da6": "No chats yet",
+  "c5af2dd5e409ff67": "Start a session below.",
   "c9490daa2b447b64": "Discard draft?",
   "002002033d8524aa": [
     "“",
@@ -22004,12 +22038,12 @@
   "cd33167e7c49cac0": "This action needs a saved thread.",
   "bd011a70a5d3a000": "Could not pull",
   "9a2be6faf8cd85c9": "Feedback report",
+  "71ee10a10e8106e6": "Send this feedback report?",
   "bddfc683c21e1362": "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
   "bf19826f81484328": "Include the conversation",
   "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
   "47d48991411b7be7": "Keep the current session",
   "c3b53d05717c10dd": "Source control",
-  "f857fb59247dda45": "Move this thread to another machine?",
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
   "8ecb601325fea12b": [
     "Open ",
@@ -22357,9 +22391,9 @@
   "37f13f7bf80e0cb6": "The shared content reservation could not be updated.",
   "65981672e5826f72": "Saved drafts could not be loaded. Try again.",
   "cf13d3cec58613fb": "No project",
-  "f2114d3e53c54952": "Start a task without a project",
   "7299e21472c048ce": "No matching projects",
   "d99c1065f27bc4be": "Try a different project name or workspace path.",
+  "ae5d2a575e74b823": "Allow",
   "a5060e6a344b5097": "The provider process for this request is no longer available. Interrupt or restart the run to continue.",
   "72eea7fa7943b0d7": "This connection cannot respond to approvals.",
   "87b0fa38f9b4a6f9": "Stop",
@@ -22984,6 +23018,47 @@
   "432b9348e3be0d06": "The server could not prepare triage.",
   "d709f5b9ca38b7d9": "Sending…",
   "55122b5dbc32e6d1": "Provider discovery failed.",
+  "b978bb896292ed02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " line added"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " lines added"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " removed ",
+    [
+      "source",
+      "select",
+      {
+        "cr": "in the change request",
+        "mr": "in the merge request",
+        "other": "by this chat",
+        "pr": "in the pull request"
+      }
+    ]
+  ],
+  "0eda05686e43d3fc": [
+    "Waiting ",
+    [
+      "time"
+    ]
+  ],
   "346e42415ac6d374": "Earlier output not shown",
   "fcbb0fb807f28ffe": "Show provider account",
   "ee1504893044fff8": "Maximize thread",
@@ -23210,6 +23285,7 @@
   ],
   "c28d4acb59f3bc45": "messages queued to send",
   "c222cb94d9e147e5": "regenerating title",
+  "cd9598d4afde5835": "Clear",
   "4b4347a583a51a97": "Needs you",
   "05ea8417f28c9689": "Unread",
   "3c63a2b469ed60dc": [
@@ -23318,6 +23394,8 @@
   "d661ab2eb2787728": "Pick the agents whose usage MeshRouter may read.",
   "203a9c38bae061ea": "You can change this in Settings → Providers.",
   "a4620bf76d66be52": "Allow",
+  "08e52c04aa0d7c2d": "Opens the account",
+  "e3a1e5cee9c008c0": "Accounts",
   "25c7d7571a5d3ccf": "Don't allow",
   "f1a98f131e72cfba": "offline",
   "52fdc5e02232a8d9": "update MeshRouter there",
@@ -23327,129 +23405,6 @@
   "847083a597d11acd": "Connect all",
   "6e703a0be8c78dec": "Reading your year…",
   "b72e8f72cbb9e9b3": "Start",
-  "ab1e5c251a7e98be": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "timeLeft"
-    ],
-    "% of the window left"
-  ],
-  "94cdb67e3a37baf6": "Show account details",
-  "4dc2eff55b627972": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "ef6f24ec951d5f6b": [
@@ -23460,13 +23415,6 @@
     " could not refresh limits. Showing the last known values."
   ],
   "726ece0c7139ce8a": "This account is no longer reporting limits on the selected environments.",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% left"
-  ],
   "1d5449700a1a967e": [
     "Resets",
     " ",
@@ -23628,6 +23576,8 @@
       "title"
     ]
   ],
+  "f79bbfb974bdf1f3": "More",
+  "5df9a093a88ded62": "A chat needs you",
   "d818bb7d6e141dec": "Threads",
   "266afba0a5935799": "Pulls",
   "d25bb6870d32fe56": [
@@ -23982,9 +23932,6 @@
   "60886391b6fa0380": "This request's key does not match. Reject it.",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "76d55f86413808ad": "Group color background",
-  "36cb362e5532a52c": "Turn off boring sidebar",
-  "2538540e3b2f58ed": "Turn on boring sidebar",
-  "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "016a8894ec3445da": "Ungroup threads",
   "dabce79473702a2b": "Wake group",
   "4c8a1ee83d5e3939": "Could not snooze group",
@@ -23996,6 +23943,17 @@
   ],
   "f5deed8066f7edd5": "Move to group",
   "56b266bf0bdd0a1c": "Add to group",
+  "fb581dbaf544ca9c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Open change request",
+        "mr": "Open merge request",
+        "other": "Open pull request"
+      }
+    ]
+  ],
   "f5abe37d221769d7": "New group…",
   "78b96e6088c4cb45": "Remove from group",
   "e94e473de6830d10": "Group",
@@ -24066,7 +24024,6 @@
   "1d712cbfb1c36bc6": "Group name",
   "908656813038aaad": "Remove icon",
   "2f50aa20dc2b1bf0": "Thread groups",
-  "d8869422c5aa73ba": "boring sidebar",
   "389e6062b31e2e28": "group by project",
   "d9de4536f5f3e2f0": "project folders",
   "84efc629c189806a": [
@@ -25214,6 +25171,7 @@
   ],
   "aee6ee218f9a6d73": "Deselects this thread.",
   "7e2ae05570ad9a39": "Selects this thread.",
+  "d60d765c10a63646": "Opens the chat",
   "56ef974c72b05473": "Take Photo",
   "140118abcfb24271": "Recording video",
   "551ac50634a4b00e": "Record video",
@@ -25252,135 +25210,6 @@
   "cf60d69dc03bf548": "This route changed or was removed while pairing.",
   "c3a48b9bbe9004ae": "Show usage consumed",
   "9fb5b0ab2b41bf4d": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% used"
-  ],
-  "38d68ba0b865e92e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used"
-  ],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "timeLeft"
-    ],
-    "% of the window left"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "show usage consumed",
   "772245fdd12318ab": "usage bars",
   "71c594e13438765f": "bar direction",
@@ -25393,6 +25222,97 @@
       "used"
     ],
     "% used"
+  ],
+  "697d94cbf47768c3": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          [
+            "days"
+          ],
+          " day"
+        ],
+        "other": [
+          [
+            "days"
+          ],
+          " days"
+        ]
+      }
+    ]
+  ],
+  "5442667f61778c70": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          [
+            "hours"
+          ],
+          " hour"
+        ],
+        "other": [
+          [
+            "hours"
+          ],
+          " hours"
+        ]
+      }
+    ]
+  ],
+  "92c3df6cfcbd6ace": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          [
+            "minutes"
+          ],
+          " minute"
+        ],
+        "other": [
+          [
+            "minutes"
+          ],
+          " minutes"
+        ]
+      }
+    ]
+  ],
+  "10be04f0deb38648": "Resets now",
+  "e5e8ba5c8b18773d": [
+    "Resets in ",
+    [
+      "duration"
+    ]
+  ],
+  "61a9f136565a6f0a": [
+    [
+      "percent"
+    ],
+    "% back in less than a minute"
+  ],
+  "12e90fa770f18cc9": [
+    [
+      "percent"
+    ],
+    "% back in ",
+    [
+      "duration"
+    ]
+  ],
+  "5ecc2ff109859f2d": [
+    [
+      "percent"
+    ],
+    "% more in ",
+    [
+      "duration"
+    ]
   ],
   "e38451cf750023a4": [
     "Even pace: ",

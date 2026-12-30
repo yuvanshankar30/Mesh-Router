@@ -26,7 +26,7 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { subscribeAppActive } from "../../lib/appState";
 import { cn } from "../../lib/cn";
 import { MOBILE_MOTION } from "../../lib/designTokens";
-import { LARGE_TEXT_SCALE } from "../../lib/typography";
+import { LARGE_TEXT_SCALE, MAX_TEXT_SCALE } from "../../lib/typography";
 import { meshrouterDictation } from "../../native/meshrouterDictation";
 import { GROQ_KEYS_URL } from "../../native/meshrouterDictationNames";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
@@ -104,6 +104,8 @@ function ChecklistStep(props: {
 }) {
   const m = useMessages();
   const details = props.done ? [] : props.details;
+  // The circle's box follows the title's line, so it stays level with it at large text.
+  const markHeight = Math.max(24, 22 * Math.min(useWindowDimensions().fontScale, MAX_TEXT_SCALE));
   return (
     <View
       accessible
@@ -119,25 +121,44 @@ function ChecklistStep(props: {
         details.length > 0 ? "min-h-18 items-start" : "items-center",
       )}
     >
-      <View className="size-6 items-center justify-center">
+      <View className="w-6 items-center justify-center" style={{ height: markHeight }}>
         <SymbolView
           name={props.done ? "checkmark.circle.fill" : "circle"}
           size={20}
-          tintColorClassName={props.done ? "accent-primary-text" : "accent-icon-muted"}
+          tintColorClassName={props.done ? "accent-status-online" : "accent-icon-muted"}
           type="monochrome"
         />
       </View>
-      <View className="min-w-0 flex-1 gap-2">
-        <Text textRole="body" className="text-foreground">
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text textRole="rowTitle" className="text-foreground">
           {props.title}
         </Text>
-        {details.map((paragraph) => (
-          <Text key={paragraph} textRole="footnote" className="text-foreground-muted">
+        {details.map((paragraph, index) => (
+          <Text
+            key={paragraph}
+            textRole="rowDetail"
+            className={cn("text-foreground-muted", index > 0 && "mt-1.5")}
+          >
             {paragraph}
           </Text>
         ))}
       </View>
     </View>
+  );
+}
+
+/** A row that opens a web page: the text's own colour, underlined. */
+function LinkRow(props: { readonly label: string; readonly url: string }) {
+  return (
+    <RowPressable
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(props.url)}
+      className="min-h-[48px] justify-center bg-grouped-card px-4 py-3 android:min-h-14"
+    >
+      <Text textRole="rowTitle" className="text-foreground underline">
+        {props.label}
+      </Text>
+    </RowPressable>
   );
 }
 
@@ -425,12 +446,19 @@ function SpeechSection(props: {
   );
 }
 
-export function DictationScreen(props: { readonly workspace?: boolean }) {
+export function DictationScreen(props: {
+  readonly workspace?: boolean;
+  readonly headerTrailing?: ReactNode;
+}) {
   const gt = useGT();
   // A tab not shown yet draws only its header, and reads nothing.
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
   return (
-    <SettingsScreen title={gt`Dictation`} workspaceRoot={props.workspace}>
+    <SettingsScreen
+      title={gt`Dictation`}
+      workspaceRoot={props.workspace}
+      trailing={props.headerTrailing}
+    >
       {headerOnly ? null : <DictationContent />}
     </SettingsScreen>
   );
@@ -724,17 +752,9 @@ function DictationPage({
         <ListActionRow label={gt`Keep the old key`} onPress={() => resetKeyCard(false)} />
       ) : null}
       {state.key === "none" ? (
-        <ListActionRow
-          icon="globe"
-          label={gt`Get a key at ${{ url: "console.groq.com" }}`}
-          onPress={() => void Linking.openURL(GROQ_KEYS_URL)}
-        />
+        <LinkRow label={gt`Get a key at ${{ url: "console.groq.com" }}`} url={GROQ_KEYS_URL} />
       ) : null}
-      <ListActionRow
-        icon="globe"
-        label={gt`${{ provider: "Groq" }}’s data controls`}
-        onPress={() => void Linking.openURL(GROQ_DATA_CONTROLS_URL)}
-      />
+      <LinkRow label={gt`${{ provider: "Groq" }}’s data controls`} url={GROQ_DATA_CONTROLS_URL} />
     </SettingsSection>
   );
 
@@ -744,7 +764,7 @@ function DictationPage({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       className="flex-1"
-      contentContainerClassName="gap-6 px-5 pt-4"
+      contentContainerClassName="gap-[24px] px-[16px] pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
     >
       <SettingsSection
@@ -772,14 +792,14 @@ function DictationPage({
                 <SymbolView
                   name="checkmark.circle.fill"
                   size={20}
-                  tintColorClassName="accent-primary-text"
+                  tintColorClassName="accent-status-online"
                   type="monochrome"
                 />
               }
               accessory={
                 <SymbolView
                   name={checklistExpanded ? "chevron.up" : "chevron.down"}
-                  size={14}
+                  size={12}
                   tintColorClassName="accent-chevron"
                   type="monochrome"
                 />
@@ -870,7 +890,7 @@ function DictationPage({
                   accessory={
                     <SymbolView
                       name={privacyExpanded ? "chevron.up" : "chevron.down"}
-                      size={14}
+                      size={12}
                       tintColorClassName="accent-chevron"
                       type="monochrome"
                     />

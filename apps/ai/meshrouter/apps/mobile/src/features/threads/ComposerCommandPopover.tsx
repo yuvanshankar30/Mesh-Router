@@ -10,7 +10,7 @@ import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";
 import { memo } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, View, type ViewStyle } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -184,7 +184,6 @@ function emptyText(
 const CommandRow = memo(function CommandRow(props: {
   readonly item: ComposerCommandItem;
   readonly onPress: () => void;
-  readonly isLast: boolean;
   readonly isSlashSkill: boolean;
 }) {
   const m = useMessages();
@@ -194,8 +193,7 @@ const CommandRow = memo(function CommandRow(props: {
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-      style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
+      className="flex-row items-center gap-2.5 px-3.5 py-2.5 active:opacity-60"
     >
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
@@ -270,9 +268,7 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
     <PopoverSurface>
       {label ? (
         <View className="px-3.5 pt-2.5 pb-1">
-          <Text className="text-3xs font-t3-bold tracking-[0.8px] text-foreground-muted">
-            {label.toUpperCase()}
-          </Text>
+          <Text className="text-xs text-foreground-muted">{label}</Text>
         </View>
       ) : null}
       {props.items.length > 0 ? (
@@ -281,12 +277,11 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={false}
         >
-          {props.items.map((item, index) => (
+          {props.items.map((item) => (
             <CommandRow
               key={item.id}
               item={item}
               onPress={() => props.onSelect(item)}
-              isLast={index === props.items.length - 1}
               isSlashSkill={props.triggerKind === "slash-command" && item.type === "skill"}
             />
           ))}

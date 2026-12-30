@@ -81,7 +81,7 @@ export function WorkflowStepSheet({ route }: StaticScreenProps<WorkflowStepParam
           nestedScrollEnabled
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-4 pt-2"
+          contentContainerClassName="px-[16px] pt-2"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
         >
           {quickSteps.length > 0 ? (

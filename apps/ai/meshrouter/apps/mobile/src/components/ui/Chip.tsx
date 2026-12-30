@@ -18,6 +18,7 @@ export function Chip(props: {
   readonly icon?: AppSymbolName;
   readonly trailingIcon?: AppSymbolName;
   readonly size?: "small" | "default";
+  /** Only for a chip that floats over a scrolling page. */
   readonly glass?: boolean;
   readonly colorScheme?: "light" | "dark";
   readonly onPress?: () => void;
@@ -63,14 +64,7 @@ export function Chip(props: {
         {content}
       </ChipGlass>
     ) : (
-      <View
-        className={cn(
-          layout,
-          props.selected ? "bg-primary" : small ? "bg-grouped-card" : "bg-subtle",
-        )}
-      >
-        {content}
-      </View>
+      <View className={cn(layout, props.selected ? "bg-primary" : "bg-subtle")}>{content}</View>
     );
   return props.onPress ? (
     <Pressable

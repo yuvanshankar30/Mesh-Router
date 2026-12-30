@@ -15,7 +15,7 @@ import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestratio
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -96,10 +96,7 @@ export function ThreadWorkflowGroup(props: {
         title={label}
         meta={
           <>
-            <Text
-              textRole="label"
-              className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[tone])}
-            >
+            <Text textRole="label" className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[tone])}>
               {statusLabel}
             </Text>
             <WorkflowElapsed timing={group.workflow} />
@@ -171,8 +168,8 @@ export function ThreadWorkflowGroup(props: {
       {open === undefined ? null : open.members.length === 0 ? (
         <Text
           textRole="footnote"
-          className="border-border py-3 pr-4 text-foreground-muted"
-          style={{ borderTopWidth: StyleSheet.hairlineWidth, paddingLeft: TREE_TEXT_INSET }}
+          className="py-3 pr-4 text-foreground-muted"
+          style={{ paddingLeft: TREE_TEXT_INSET }}
         >
           <T>No agents yet</T>
         </Text>
@@ -184,11 +181,7 @@ export function ThreadWorkflowGroup(props: {
             memberThreadId === null ? undefined : props.memberDescendants?.get(memberThreadId);
           const hasDescendants = descendants !== undefined && descendants.length > 0;
           return (
-            <View
-              key={member.id}
-              className="border-border"
-              style={{ borderTopWidth: StyleSheet.hairlineWidth }}
-            >
+            <View key={member.id}>
               <WorkflowMemberRow
                 environmentId={props.environmentId}
                 member={member}
@@ -250,13 +243,13 @@ function WorkflowMemberRow(props: {
       level={0}
       stem={props.stem}
       wrapMeta
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot tone={presentation.tone} />}
       title={presentation.title}
       meta={
         <>
           <Text
             textRole="label"
-            className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
             {presentation.statusLabel}
           </Text>
@@ -287,9 +280,9 @@ function WorkflowMemberRow(props: {
               <SymbolView
                 name={{ ios: "bolt.fill", android: "bolt" }}
                 size={11}
-                tintColorClassName="accent-adaptive-amber-700-300"
+                tintColorClassName="accent-icon-muted"
               />
-              <Text textRole="label" className="text-adaptive-amber-700-300">
+              <Text textRole="label" className="text-foreground-muted">
                 {metadata.speed}
               </Text>
             </View>

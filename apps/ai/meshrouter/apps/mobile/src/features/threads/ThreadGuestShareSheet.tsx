@@ -179,7 +179,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       ) : (
         <>
           <View className="flex-row gap-3">
-            <View className="size-10 items-center justify-center rounded-full border border-border bg-card">
+            <View className="size-10 items-center justify-center rounded-full bg-secondary">
               <SymbolView
                 name="person.badge.plus"
                 size={18}

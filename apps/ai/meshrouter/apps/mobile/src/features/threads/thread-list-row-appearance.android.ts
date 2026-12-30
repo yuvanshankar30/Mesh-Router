@@ -4,10 +4,11 @@ import type { ViewStyle } from "react-native";
 import type { MessageResolver } from "../../i18n/messages";
 import type { MobileThemeVariables } from "../../lib/mobileTheme";
 
+/** The side margin of headings on a screen of their own. */
+export const THREAD_LIST_SCREEN_INSET_CLASS_NAME = "px-5";
 export const THREAD_LIST_ROW_CONTENT_CLASS_NAME = "px-3 py-2.5";
 export const THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME = "pl-5 pr-3";
 export const THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME = "px-3";
-export const THREAD_LIST_ROW_DIVIDERS = false;
 export const THREAD_LIST_SIDEBAR_ROW_STYLE = {
   borderRadius: 20,
   paddingHorizontal: 12,

@@ -62,7 +62,11 @@ function EdgeDictationPill() {
 
   if (isError && voice.state.errorCode === "no-speech") {
     return (
-      <View pointerEvents="none" className="absolute inset-x-4 items-center" style={{ bottom }}>
+      <View
+        pointerEvents="none"
+        className="absolute inset-x-[16px] items-center"
+        style={{ bottom }}
+      >
         <ComposerDictationError
           floating
           error={voice.state.error}
@@ -77,7 +81,7 @@ function EdgeDictationPill() {
     <View pointerEvents="box-none" className="absolute inset-0">
       <Animated.View
         entering={ENTERING}
-        className="absolute flex-row items-center gap-1 overflow-hidden rounded-l-full border border-r-0 border-border bg-card pl-1 pr-1.5 shadow-md shadow-black/10"
+        className="absolute flex-row items-center gap-1 overflow-hidden rounded-l-full bg-secondary pl-1 pr-1.5"
         style={{
           bottom,
           right: insets.right,

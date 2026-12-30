@@ -9,17 +9,17 @@ import { GlassSurface } from "./GlassSurface";
 
 const TONES = {
   default: {
-    surface: "border-border bg-card",
+    surface: "bg-grouped-card",
     text: "text-foreground",
     icon: "accent-icon-muted",
   },
   warning: {
-    surface: "border-warning-border bg-warning",
+    surface: "bg-warning",
     text: "text-warning-foreground",
     icon: "accent-warning-foreground",
   },
   danger: {
-    surface: "border-danger-border bg-danger",
+    surface: "bg-danger",
     text: "text-danger-foreground",
     icon: "accent-danger-foreground",
   },
@@ -57,7 +57,7 @@ export function Notice(props: {
       ) : null}
       <View className="min-w-0 flex-1 gap-0.5">
         {props.title ? (
-          <AppText selectable className={cn("text-base font-t3-semibold", tone.text)}>
+          <AppText selectable className={cn("text-base font-t3-medium", tone.text)}>
             {props.title}
           </AppText>
         ) : null}
@@ -90,7 +90,7 @@ export function Notice(props: {
       </GlassSurface>
     );
   return (
-    <View className={cn("rounded-2xl border px-3.5 py-3", tone.surface, props.floating && "p-4")}>
+    <View className={cn("rounded-[20px] px-4 py-3", tone.surface, props.floating && "p-4")}>
       {content}
     </View>
   );

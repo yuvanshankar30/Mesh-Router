@@ -17,9 +17,6 @@ vi.mock("@effect/atom-react", () => ({
 }));
 vi.mock("react-native", () => ({
   AccessibilityInfo: {},
-  Pressable: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
-    <button type="button">{accessibilityLabel}</button>
-  ),
   StatusBar: () => null,
   StyleSheet: { absoluteFill: {} },
   View: Children,
@@ -37,7 +34,9 @@ vi.mock("expo-camera", () => ({ Camera: {}, CameraView: () => null }));
 vi.mock("expo-clipboard", () => ({}));
 vi.mock("expo-device", () => ({}));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
-vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/Button", () => ({
+  Button: ({ label }: { label: string }) => <button type="button">{label}</button>,
+}));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/WelcomeIntro", () => ({ WelcomeIntro: Children }));
@@ -45,6 +44,9 @@ vi.mock("../../components/ui/useControlTheme", () => ({
   useControlTheme: () => ({ colorScheme: "light" }),
 }));
 vi.mock("../../components/ui/Dialog", () => ({}));
+vi.mock("../../native/NativeScrollViewMarker", () => ({
+  NativeScrollEdgeEffectsContext: Children,
+}));
 vi.mock("../../connection/catalog", () => ({
   environmentCatalog: { catalogValueAtom: atoms.catalog },
 }));

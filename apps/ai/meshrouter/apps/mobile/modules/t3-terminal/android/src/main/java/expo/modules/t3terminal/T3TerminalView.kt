@@ -75,7 +75,7 @@ class T3TerminalView(context: Context, appContext: AppContext) : ExpoView(contex
   private var backgroundColorValue = Color.parseColor("#24292E")
   private var foregroundColorValue = Color.parseColor("#D1D5DA")
   private var mutedForegroundColorValue = Color.parseColor("#959DA5")
-  private var cursorColorValue = Color.parseColor("#009FFF")
+  private var cursorColorValue = Color.parseColor("#EEEEEE")
   private var paletteColors = IntArray(0)
 
   var terminalKey: String = ""

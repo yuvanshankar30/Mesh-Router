@@ -71,13 +71,7 @@ const PreviewOrb = memo(function PreviewOrb(props: {
     Math.max(spec.action.center[1], 1 - spec.action.center[1]),
   );
   return (
-    <View
-      className={`${props.compact ? "size-14" : "size-16"} overflow-hidden rounded-full border`}
-      style={{
-        borderColor:
-          props.appearance === "dark" ? "rgba(255, 255, 255, 0.14)" : "rgba(0, 0, 0, 0.1)",
-      }}
-    >
+    <View className={`${props.compact ? "size-14" : "size-16"} overflow-hidden rounded-full`}>
       <Svg accessibilityElementsHidden height="100%" viewBox="0 0 64 64" width="100%">
         <Defs>
           <RadialGradient
@@ -155,15 +149,15 @@ function ThemeCard(props: {
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, selected }}
       className={cn(
-        "size-[66px] items-center justify-center rounded-full border-[3px] active:scale-[0.94]",
-        selected ? "border-primary" : "border-transparent",
+        "size-[66px] items-center justify-center rounded-full border-2 active:scale-[0.94]",
+        selected ? "border-foreground" : "border-transparent",
       )}
       disabled={props.disabled}
       onPress={() => props.onSelect(appearance)}
     >
       <PreviewOrb appearance={appearance} compact themeId={props.themeId} />
       {selected ? (
-        <View className="absolute -bottom-0.5 -right-0.5 size-5 items-center justify-center rounded-full border border-border bg-card">
+        <View className="absolute -bottom-0.5 -right-0.5 size-5 items-center justify-center rounded-full bg-secondary">
           <SymbolView
             name={appearance === "light" ? "sun.max" : "moon"}
             size={12}
@@ -177,7 +171,7 @@ function ThemeCard(props: {
   );
 
   return (
-    <View className="min-w-36 flex-1 basis-[47%] gap-3 rounded-[24px] border border-border bg-grouped-card px-2 py-4">
+    <View className="min-w-36 flex-1 basis-[47%] gap-3 rounded-[24px] bg-grouped-card px-2 py-4">
       <Pressable
         accessibilityHint={gt`Sets both light and dark appearances`}
         accessibilityLabel={gt`${{ theme: props.label }} theme`}
@@ -287,10 +281,8 @@ function ModeCard(props: {
       accessibilityRole="radio"
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
       className={cn(
-        "min-w-0 flex-1 gap-2 rounded-[24px] p-2 active:scale-[0.97]",
-        props.selected
-          ? "border-2 border-primary bg-subtle"
-          : "border border-border bg-grouped-card",
+        "min-w-0 flex-1 gap-2 rounded-[24px] border-2 p-2 active:scale-[0.97]",
+        props.selected ? "border-foreground bg-subtle" : "border-transparent bg-grouped-card",
       )}
       disabled={props.disabled}
       onPress={props.onPress}
@@ -299,7 +291,7 @@ function ModeCard(props: {
       <Text
         className={
           props.selected
-            ? "text-center text-base font-t3-bold text-foreground"
+            ? "text-center text-base font-t3-medium text-foreground"
             : "text-center text-base text-foreground-muted"
         }
         adjustsFontSizeToFit
@@ -313,7 +305,15 @@ function ModeCard(props: {
 }
 
 function SectionLabel({ children }: { readonly children: string }) {
-  return <Text className="px-4 text-sm font-t3-medium text-foreground-muted">{children}</Text>;
+  return (
+    <Text
+      textRole="rowDetail"
+      accessibilityRole="header"
+      className="px-[8px] text-foreground-muted"
+    >
+      {children}
+    </Text>
+  );
 }
 
 export function ThemeAppearanceSection() {

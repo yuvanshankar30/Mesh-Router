@@ -129,7 +129,7 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
           <View className="min-w-0 flex-1" accessibilityLiveRegion="polite">
             <AppText
               textRole="footnote"
-              className="font-t3-semibold"
+              className="font-t3-medium"
               numberOfLines={props.singleLine ? 1 : undefined}
               accessibilityLabel={props.singleLine ? message : undefined}
             >
@@ -174,7 +174,7 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
       </View>
     );
   }
-  const surface = (
+  return (
     <GlassSurface
       key={props.glassReady === false ? "entering" : "settled"}
       chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
@@ -184,25 +184,6 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
     >
       {content}
     </GlassSurface>
-  );
-  return Platform.OS === "ios" ? (
-    <View
-      style={{
-        borderRadius,
-        boxShadow: [
-          {
-            offsetX: 0,
-            offsetY: 0,
-            blurRadius: 8,
-            color: colorScheme === "dark" ? "rgba(0, 0, 0, 0.22)" : "rgba(0, 0, 0, 0.08)",
-          },
-        ],
-      }}
-    >
-      {surface}
-    </View>
-  ) : (
-    surface
   );
 }
 

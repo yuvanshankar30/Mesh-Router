@@ -498,7 +498,7 @@ function ThreadListSelectionBar(props: {
     <View
       className={cn(
         "min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-full px-3.5",
-        enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+        enabled ? "bg-secondary" : "bg-subtle-strong",
       )}
     >
       <SymbolView
@@ -525,7 +525,7 @@ function ThreadListSelectionBar(props: {
     <View
       className={cn(
         "h-[44px] w-[44px] items-center justify-center rounded-full",
-        enabled ? "border border-secondary-border bg-secondary" : "bg-subtle-strong",
+        enabled ? "bg-secondary" : "bg-subtle-strong",
       )}
     >
       <SymbolView
@@ -569,7 +569,7 @@ function ThreadListSelectionBar(props: {
             <AppText
               textRole="footnote"
               numberOfLines={1}
-              className="font-t3-semibold text-foreground"
+              className="font-t3-medium text-foreground"
             >
               {countLabel}
             </AppText>
@@ -593,8 +593,7 @@ function ThreadListSelectionBar(props: {
             </AppText>
           </Pressable>
         </View>
-        <View className="mb-2.5 mt-1 h-px bg-border-subtle" />
-        <View className="flex-row items-center gap-2">
+        <View className="mt-2.5 flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={primaryMeta.label}

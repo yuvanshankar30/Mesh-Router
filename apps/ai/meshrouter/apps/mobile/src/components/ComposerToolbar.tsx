@@ -298,8 +298,9 @@ export function ComposerActionButton(props: {
   readonly onTouchStart?: PressableProps["onTouchStart"];
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
-  const circleSize = Math.round((props.size === "large" ? 44 : 30) * scale);
-  const fadeIcon = props.disabled === true && props.variant !== "danger";
+  const circleSize = Math.round(
+    (props.size === "large" ? 44 : Platform.OS === "android" ? 30 : 36) * scale,
+  );
   return (
     <Pressable
       accessibilityLabel={props.accessibilityLabel}
@@ -316,33 +317,28 @@ export function ComposerActionButton(props: {
         style={{ width: circleSize, height: circleSize }}
         className={cn(
           "items-center justify-center rounded-full",
-          props.variant === "danger"
-            ? "bg-danger"
-            : props.disabled
-              ? "bg-foreground/12"
-              : "bg-primary",
+          props.variant === "danger" || props.disabled ? "bg-secondary" : "bg-primary",
         )}
       >
-        {/* Fade the icon as one layer: a translucent tint, or opacity on a Tabler icon (which
-            copies it onto every path), stacks where the SVG strokes overlap. */}
-        <View
-          className={fadeIcon ? "opacity-38" : undefined}
-          needsOffscreenAlphaCompositing={fadeIcon}
-        >
-          <SymbolView
-            name={props.icon}
-            size={props.size === "large" ? Math.round(20 * scale) : smallIconSize}
-            weight="semibold"
-            tintColorClassName={
-              props.variant === "danger"
-                ? "accent-danger-foreground"
-                : props.disabled
-                  ? "accent-foreground"
-                  : "accent-primary-foreground"
-            }
-            type="monochrome"
-          />
-        </View>
+        <SymbolView
+          name={props.icon}
+          size={
+            props.size === "large"
+              ? Math.round(20 * scale)
+              : Platform.OS === "ios" && props.icon === "arrow.up"
+                ? 21
+                : smallIconSize
+          }
+          weight="regular"
+          tintColorClassName={
+            props.disabled
+              ? "accent-disabled"
+              : props.variant === "danger"
+                ? "accent-status-failed"
+                : "accent-primary-foreground"
+          }
+          type="monochrome"
+        />
       </View>
     </Pressable>
   );
@@ -373,7 +369,9 @@ export function ComposerToolbarButton(props: {
         : "accent-primary-foreground"
       : variant === "danger"
         ? "accent-danger-foreground"
-        : "accent-icon";
+        : props.active
+          ? "accent-primary-foreground"
+          : "accent-icon";
 
   return (
     <Pressable
@@ -383,8 +381,7 @@ export function ComposerToolbarButton(props: {
       disabled={props.disabled}
       onPress={props.onPress}
       className={cn(
-        "min-h-[44px] max-w-[172px] flex-row items-center justify-center rounded-full border active:opacity-70 android:min-h-[48px]",
-        variant === "primary" && "shadow-lg shadow-adaptive-black-a10-a25 disabled:shadow-none",
+        "min-h-[44px] max-w-[172px] flex-row items-center justify-center rounded-full active:opacity-70 android:min-h-[48px]",
         isCircle ? "w-[44px] android:w-[48px]" : "gap-2 px-3.5 android:min-w-[48px]",
         variant === "primary"
           ? props.disabled
@@ -394,16 +391,7 @@ export function ComposerToolbarButton(props: {
             ? "bg-danger"
             : props.active
               ? "bg-primary"
-              : "bg-subtle",
-        variant === "default"
-          ? props.active
-            ? "border-primary"
-            : "border-border-subtle"
-          : variant === "danger"
-            ? "border-danger-border"
-            : props.disabled
-              ? "border-border-subtle"
-              : "border-primary-foreground/20",
+              : "bg-secondary",
         props.className,
       )}
       style={({ pressed }) => [
@@ -432,7 +420,7 @@ export function ComposerToolbarButton(props: {
         <Text
           maxFontSizeMultiplier={MAX_CONTROL_TEXT_SCALE}
           className={cn(
-            "shrink text-center text-sm font-t3-bold",
+            "shrink text-center text-sm font-t3-medium",
             variant === "primary"
               ? props.disabled
                 ? "text-foreground-muted"

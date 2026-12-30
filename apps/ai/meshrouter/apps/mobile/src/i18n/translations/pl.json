@@ -14,6 +14,42 @@
   "a959d634705a5dc5": "Nowy czat",
   "744985ab3a0d1e4e": "Anuluj",
   "e65bbe9fcd576a10": "OK",
+  "21bb8514e142e4be": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "added"
+          ],
+          " wiersze dodane"
+        ],
+        "many": [
+          [
+            "added"
+          ],
+          " wierszy dodanych"
+        ],
+        "one": [
+          [
+            "added"
+          ],
+          " wiersz dodany"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " wiersza dodanego"
+        ]
+      }
+    ],
+    ", usunięte: ",
+    [
+      "removed"
+    ]
+  ],
   "5c9546c1890c92e4": "Ustawienia",
   "1c044052eb832c83": [
     "Zaloguj się do ",
@@ -79,9 +115,33 @@
   "3bb1fedda0fd40c2": "Etykiety",
   "6f697fefbc14c702": "Zażądaj przeglądu",
   "e656320ba55dca04": "Terminal",
-  "714cc61bf53e7fc3": ["Użyj konta ", ["instanceId"], " do zadania „", ["task"], "” (żądanie ", ["requestId"], ")."],
-  "f43176bafb240524": [["name"], ": limit wyczerpany"],
-  "8a1642d4321c4add": ["Użyj ", ["name"]],
+  "714cc61bf53e7fc3": [
+    "Użyj konta ",
+    [
+      "instanceId"
+    ],
+    " do zadania „",
+    [
+      "task"
+    ],
+    "” (żądanie ",
+    [
+      "requestId"
+    ],
+    ")."
+  ],
+  "f43176bafb240524": [
+    [
+      "name"
+    ],
+    ": limit wyczerpany"
+  ],
+  "8a1642d4321c4add": [
+    "Użyj ",
+    [
+      "name"
+    ]
+  ],
   "77a9c767346f7aa5": "Pomocnik został uruchomiony.",
   "acb6c06bbfdcc6a8": "Pomocnik nie został uruchomiony. Użyj innego konta lub poczekaj.",
   "c65f0af16b71e8f6": "Nie udało się wysłać Twojego wyboru. Spróbuj ponownie.",
@@ -1073,6 +1133,25 @@
       }
     ]
   ],
+  "b41c331e472bbc3b": "Wszystkie komputery",
+  "d7df2c5fb0e63543": "Wyczyść",
+  "2a70a5683e886b83": "Czaty",
+  "0b69d02b64880eaf": "Komputery",
+  "26986284221fd69e": "Czaty, które czekają na Ciebie",
+  "c4bca2be772c9982": "Pokazuje wszystkie czaty",
+  "edfe3ec9056c7250": [
+    "Projekt: ",
+    [
+      "name"
+    ]
+  ],
+  "3e145b090941fb73": "Pokazuje czaty ze wszystkich projektów",
+  "f8040c6f1353c880": [
+    "Nowy czat w ",
+    [
+      "name"
+    ]
+  ],
   "d39f4427827563b3": "Wczytaj więcej",
   "e97a2d246812a23c": "Obraz niedostępny",
   "4349281c5fbbf97e": "Nie udało się zapisać reakcji",
@@ -1117,9 +1196,17 @@
   ],
   "ec7b0cdfbad3781b": "Ostatnie wyszukiwania",
   "864ca44018ff0359": "Wyczyść historię wyszukiwania",
+  "1ffc8e933813db71": "Rozpocznij sesję",
+  "1aef12da26291488": "Otwiera nowy czat",
+  "4e79cfa37e002042": "Rozpocznij głosem",
   "9b5fb6b0463a9e37": "Środowisko",
   "51bac5d7ec223674": "Wszystkie środowiska",
   "e5680bbaf9f83c44": "Projekt",
+  "53ed728036a33183": "Zarządzaj komputerami",
+  "4182eab3e6a0c77d": "Zaznacz czaty",
+  "5c9e158fbe7587e6": "Projekty",
+  "ccbbc3e6068263d0": "Grupuj według projektu",
+  "e0577e44ffa720d7": "Uporządkuj czaty",
   "b80b9f86f2172c46": "Wszystkie projekty",
   "265b5694c307f960": "Przeszukiwanie wiadomości wątków…",
   "0a92a01bc45dbf9e": [
@@ -1363,7 +1450,13 @@
   "05c448e34ad034e3": "Nie udało się usunąć oczekującego zadania",
   "70989c70aca57392": "Niewysłane",
   "52bae2226f9ab016": "Usuń",
-  "90473620c7581424": ["· ", ["tokens"], " tokenów w kontekście"],
+  "90473620c7581424": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokenów w kontekście"
+  ],
   "f2c2d92538d121a6": "Niepowodzenie",
   "a71dbfe78544267d": [
     "Usuń ",
@@ -1478,6 +1571,12 @@
   "a64bf8a49e0b84ca": "Działające",
   "9842880493c5d4b3": "Oczekujące",
   "9a8534c8e2ca9b28": "Ograniczone",
+  "a329638c558555d0": "Wymaga zatwierdzenia",
+  "bdf47a948f1a5895": "Ma pytanie",
+  "4b29bef9099dd670": "Prośba gościa",
+  "992a3bd026afa13d": "Limit osiągnięty",
+  "2b978ea9ab7cf2fb": "Wyśle po połączeniu",
+  "44bb7656bc819d0e": "Szkic",
   "ceaaa8a697aee9fd": "Cel",
   "52faf41995975ee3": "Gotowe",
   "b5c3f1ccd2e94ddb": "Ty:",
@@ -1547,11 +1646,17 @@
       }
     ]
   ],
-  "eaa6ba65160459ac": [["count"], " zgłoszonych tokenów"],
+  "eaa6ba65160459ac": [
+    [
+      "count"
+    ],
+    " zgłoszonych tokenów"
+  ],
   "94b808c0b14848a8": "Zatrzymaj całe zadanie",
   "f1466ebe5b270983": "Komputer lidera nie jest połączony.",
   "90a9287acbfc9f3c": "Zatrzymaj wszystkie",
   "7925d13dd1086b70": "Przypięte",
+  "da5a6380b044b195": "Ostatnie",
   "1afc6188772d29dd": "Nie udało się uśpić wątku",
   "feb74aaaa671c005": "Ten czas uśpienia już minął. Wybierz inny czas.",
   "ac0e7f48d9a9bd7e": "Uśpij",
@@ -1839,6 +1944,7 @@
   "c1d65ff684515b18": "Zaplanowane zadania",
   "66029954dc3532cb": "Serwery MCP",
   "6c6f3fe0e66aed59": "Użycie",
+  "f114219cb0bb47a5": "Nie grupuj według projektu",
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
   "9a9813c9ac981d18": "Triage zgłoszenia",
   "6c4164f24180e0ec": [
@@ -2129,7 +2235,13 @@
     ]
   ],
   "3cdc82d6554f7846": "Kontynuuj",
-  "4a58d7235afb8f39": ["Pobierz (", ["size"], " MB)"],
+  "4a58d7235afb8f39": [
+    "Pobierz (",
+    [
+      "size"
+    ],
+    " MB)"
+  ],
   "fe7818940cbbbdd3": "Usuń model",
   "6ed794c5b109c48f": "Wyszukaj repozytorium",
   "12d14d309624aefd": "Ten folder jeszcze nie istnieje. Klonowanie go utworzy.",
@@ -2331,15 +2443,53 @@
   "06e55e9e27679d55": "Twoje pozostałe komentarze przeglądu zostaną zachowane.",
   "dda0b75fc5854fda": "Usuń",
   "086408ce282fd6e7": "Mowa na tekst",
-  "dd695e36373b918b": ["Szybko. Wymaga internetu i Twojego klucza ", ["provider"], "."],
+  "dd695e36373b918b": [
+    "Szybko. Wymaga internetu i Twojego klucza ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "81a2553bbd8bcf59": "Na tym iPhonie",
-  "dfb1c7d5f43a3bd0": ["Ten iPhone ma na to za mało pamięci. ", ["provider"], " działa."],
+  "dfb1c7d5f43a3bd0": [
+    "Ten iPhone ma na to za mało pamięci. ",
+    [
+      "provider"
+    ],
+    " działa."
+  ],
   "1299458a2953903b": "Działa bez internetu i klucza. Twoje nagranie zostaje na tym iPhonie.",
-  "aa34d49abf333555": ["Działa bez internetu i klucza. Twoje nagranie zostaje na tym iPhonie. Wymaga pobrania ", ["size"], " MB."],
+  "aa34d49abf333555": [
+    "Działa bez internetu i klucza. Twoje nagranie zostaje na tym iPhonie. Wymaga pobrania ",
+    [
+      "size"
+    ],
+    " MB."
+  ],
   "c988e503bd305685": "Oczekiwanie na Wi-Fi.",
-  "725a79333575ceea": ["Pobieranie… ", ["done"], " z ", ["total"], " MB"],
+  "725a79333575ceea": [
+    "Pobieranie… ",
+    [
+      "done"
+    ],
+    " z ",
+    [
+      "total"
+    ],
+    " MB"
+  ],
   "d7d74ac6a9f96f6a": "Zatrzymaj",
-  "f2330c78b477a2ea": ["Pobieranie zatrzymano na ", ["done"], " z ", ["total"], " MB."],
+  "f2330c78b477a2ea": [
+    "Pobieranie zatrzymano na ",
+    [
+      "done"
+    ],
+    " z ",
+    [
+      "total"
+    ],
+    " MB."
+  ],
   "bac7725617e0f96f": "Edytuj komentarz przeglądu",
   "b0c86e4e8675d6f6": "Napisz opinię o tym wierszu…",
   "cd67e5a8864abc63": "Zapisz szkic",
@@ -3844,7 +3994,13 @@
   "f1717c61ed32a017": "Nie udało się wczytać strony.",
   "0b069aa27d11360d": "Spróbuj ponownie",
   "ca49803f0ea85df9": "Diagnostyka połączeń",
-  "ddadb8f4b2d1544c": ["Gdy aplikacja łączy się z komputerem przez ", ["product"], ", wysyła zespołowi MeshRouter czas trwania każdego kroku, rodzaj błędu, jeśli wystąpi, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."],
+  "ddadb8f4b2d1544c": [
+    "Gdy aplikacja łączy się z komputerem przez ",
+    [
+      "product"
+    ],
+    ", wysyła zespołowi MeshRouter czas trwania każdego kroku, rodzaj błędu, jeśli wystąpi, identyfikator tej sesji aplikacji i wersję aplikacji. Ślady nigdy nie zawierają Twoich wątków, promptów ani kodu."
+  ],
   "ae81653f020635c8": "Wysyłaj ślady połączeń",
   "16f7045d6e848fd9": "Awarie przy uruchamianiu",
   "02a6498aa557646c": "Brak awarii przy uruchamianiu",
@@ -3871,7 +4027,16 @@
   "85a52700c61c0ced": "Adres",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Kod parowania",
+  "65e45f57e950a862": [
+    "Pod tym adresem ",
+    [
+      "product"
+    ],
+    " nie odpowiada. Sprawdź adres, czy aplikacja działa na komputerze i czy oba urządzenia są w tej samej sieci lub tailnecie."
+  ],
   "db241d2806290873": "Dla maszyn w Twojej sieci lokalnej lub tailnecie. Maszyna zachowuje własne dane uwierzytelniające dostawcy.",
+  "3837d6bb419c3031": "Pokaż szczegóły techniczne",
+  "cdc79f89cc7f2c36": "Szczegóły techniczne",
   "09133bc7b1948c35": "Dodaj dostawcę",
   "f26ff5861e819ae9": "Więcej dostawców",
   "81c0015028c3f3ab": "Inni agenci",
@@ -5829,7 +5994,6 @@
   "931fd6b251190295": "Nie wysyłaj",
   "acb2dde56f6e0bf1": "Ukryj",
   "ed0e83be5c4c238b": "Pokaż",
-  "335b054c9d4406dd": "Wysłać ten raport z opinią?",
   "76039f6be23b0a56": "Cytat",
   "2b9c5e85ef930e1e": "Komentarz",
   "fc064ca26ee7531b": "Dodaj opcjonalny komentarz…",
@@ -5880,9 +6044,6 @@
   "662e12cf92efe4c9": "Nie udało się zmienić trybu pracy tego wątku",
   "0da821c9ea7d44c7": "Brak pasujących pull requestów.",
   "134dda79db45a126": "Kopiuj ID",
-  "3511278d5dd9baa7": "powyżej tempa",
-  "0917c826a5fdee5a": "w tempie",
-  "6cd96f5df77bdddd": "poniżej tempa",
   "0d005f86cce397b6": "Ten dostawca obecnie nie zgłasza limitów.",
   "809a44f7d19a7a67": "Zarządzaj użyciem",
   "6742616f8bdf1698": [
@@ -6085,10 +6246,8 @@
       }
     ]
   ],
-  "47e42d183b693f86": "Zezwól raz",
   "24f078c46b1fd531": "Zezwól na czas sesji",
-  "92c2bd8b839ab9ac": "Odrzuć",
-  "641b628eee739c41": "Wymagane zatwierdzenie",
+  "1c8b58892a034d83": "Odmów",
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -6866,22 +7025,13 @@
       }
     ]
   ],
-  "95937b8d260b6a03": [
-    "pozostało ",
-    [
-      "timeLeft"
-    ],
-    "% okna"
-  ],
   "5994784ab1680709": "Korzystanie…",
   "490557ab1227b83b": "Użyć kredytu resetu?",
   "29178d667d6088bb": "Użyj kredytu",
   "fb2fe827fc0ce688": "Zalogowano",
   "689e6589f69aad05": "Źródło",
   "b00acc791a8e0a29": "Powyżej tempa",
-  "552e139c0166cffe": "W tempie",
   "e9a32d3bc6c4b17d": "Poniżej tempa",
-  "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wybierz środowisko, aby zobaczyć limity.",
   "51aa0219340d940c": "Żaden dostawca w wybranych środowiskach nie zgłasza limitów subskrypcji.",
   "b8e877bba55ea3a9": "Koszt",
@@ -6953,34 +7103,9 @@
   "7bb15878b4ca3ccb": "Ultra szybki",
   "6c9aa89730dc32f3": "Wg modelu",
   "2f3938b87c64406c": "Niewycenione",
-  "960c41b8acd78b7a": "resetuje się teraz",
   "f7824e97228dad3e": "Resetuje się za chwilę",
   "cae675e4fe1f0bae": [
     "resetuje się za ",
-    [
-      "duration"
-    ]
-  ],
-  "7fc8f79fcdf6155a": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% teraz"
-  ],
-  "1072a927e7f1d2be": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% resetuje się za chwilę"
-  ],
-  "1375fbce39327151": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% za ",
     [
       "duration"
     ]
@@ -7461,6 +7586,7 @@
   "aca65c58e0097e90": "Łączniki",
   "a6f46b3ff310dda8": "Pliki wynikowe",
   "37266f9174b14d46": "Widok",
+  "2a81ada236077479": "Przenieść ten wątek na inny komputer?",
   "0fa16fcdb2476ac4": "Odświeżanie statusu kontroli wersji",
   "86d82205f1fe5f7b": "Nie udało się odświeżyć statusu gita.",
   "7b8a4f8cd110064f": "Akcja gita nie powiodła się.",
@@ -8494,7 +8620,12 @@
   "06320ee34aacdf95": "Ma własne logowanie i historię czatów. Ustawienia są wspólne.",
   "0b33780fb95282b0": "Ma własne logowanie. Ustawienia, umiejętności, prompty, rozszerzenia, motywy i zainstalowane pakiety są wspólne. Pakiety dodane z folderu lokalnego nie są.",
   "c38c5e8dc68201c8": "Ma własne logowanie.",
-  "f566d91daa23259b": [["provider"], " przechowuje jedno logowanie na komputer. Drugie konto wymaga własnego klucza lub tokenu."],
+  "f566d91daa23259b": [
+    [
+      "provider"
+    ],
+    " przechowuje jedno logowanie na komputer. Drugie konto wymaga własnego klucza lub tokenu."
+  ],
   "e1a96167e12d41f8": "Muse Code przechowuje jedno logowanie na komputer.",
   "a92ff95704e03d6a": "Jedno konto na agenta.",
   "7e8b2685127adcda": [
@@ -24653,7 +24784,13 @@
   "db1e3734340dd332": "Nie udało się zapisać uprawnienia routingu pull requestów",
   "f7b7925a1f069786": "Spróbuj ponownie przed opuszczeniem tego ekranu.",
   "126e9cbfa92cec84": "Wybieraj środowiska, którym ufasz, aby udostępniać dane PR i korzystać z dostępu do kontroli wersji drugiej strony. Włącz oba środowiska. Dotyczy to tylko tego klienta.",
-  "2a141e783d91ca0a": ["Twoja witryna powinna pokazywać ", ["number"], ". Wybierz tam „Połącz”."],
+  "2a141e783d91ca0a": [
+    "Twoja witryna powinna pokazywać ",
+    [
+      "number"
+    ],
+    ". Wybierz tam „Połącz”."
+  ],
   "98ea6718b81be04d": [
     "Uprawnienia dla ",
     [
@@ -24851,6 +24988,7 @@
   "52df2c66071357de": "Filtruj wątki według projektu",
   "e0b74d6b4e32d3af": "Resetuj filtry wątków",
   "f046283284b14165": "Otwiera ustawienia środowiska",
+  "8f761dd2e82d6d3d": "Synchronizowanie…",
   "3018d45ab0ed387c": [
     "Użycie: ",
     [
@@ -24866,6 +25004,9 @@
     ],
     "%"
   ],
+  "0eb266975fce2afa": "Nie ma jeszcze komputerów",
+  "e2e94c7ac24d6da6": "Nie ma jeszcze czatów",
+  "c5af2dd5e409ff67": "Rozpocznij sesję poniżej.",
   "c9490daa2b447b64": "Odrzucić szkic?",
   "002002033d8524aa": [
     "“",
@@ -26959,12 +27100,12 @@
   "cd33167e7c49cac0": "To działanie wymaga zapisanego wątku.",
   "bd011a70a5d3a000": "Nie udało się wykonać pull",
   "9a2be6faf8cd85c9": "Raport z opinią",
+  "71ee10a10e8106e6": "Wysłać ten raport z opinią?",
   "bddfc683c21e1362": "To wszystko, co opuszcza Twoją maszynę. Nic nie zostanie wysłane, dopóki nie dotkniesz Wyślij.",
   "bf19826f81484328": "Dołącz rozmowę",
   "ddb7e6f8ce99e657": "Tylko ktoś, kto może uruchamiać agentów na tej maszynie, może go wysłać lub odrzucić.",
   "47d48991411b7be7": "Zachowaj bieżącą sesję",
   "c3b53d05717c10dd": "Kontrola wersji",
-  "f857fb59247dda45": "Przenieść ten wątek na inny komputer?",
   "6b2743e5e1d65c18": "Tylko osoba, która może uruchamiać agentów na tym komputerze, może go przenieść lub odmówić.",
   "8ecb601325fea12b": [
     "Otwórz ",
@@ -27313,9 +27454,9 @@
   "37f13f7bf80e0cb6": "Nie udało się zaktualizować rezerwacji udostępnionej treści.",
   "65981672e5826f72": "Nie udało się załadować zapisanych szkiców. Spróbuj ponownie.",
   "cf13d3cec58613fb": "Brak projektu",
-  "f2114d3e53c54952": "Rozpocznij zadanie bez projektu",
   "7299e21472c048ce": "Brak pasujących projektów",
   "d99c1065f27bc4be": "Spróbuj innej nazwy projektu lub ścieżki obszaru roboczego.",
+  "ae5d2a575e74b823": "Zezwól",
   "a5060e6a344b5097": "Proces dostawcy dla tego żądania nie jest już dostępny. Przerwij lub uruchom ponownie, aby kontynuować.",
   "72eea7fa7943b0d7": "To połączenie nie może odpowiadać na zatwierdzenia.",
   "87b0fa38f9b4a6f9": "Zatrzymaj",
@@ -27988,6 +28129,59 @@
   "432b9348e3be0d06": "Serwer nie mógł przygotować triage.",
   "d709f5b9ca38b7d9": "Wysyłanie…",
   "55122b5dbc32e6d1": "Wykrywanie dostawców nie powiodło się.",
+  "b978bb896292ed02": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          [
+            "added"
+          ],
+          " wiersze dodane"
+        ],
+        "many": [
+          [
+            "added"
+          ],
+          " wierszy dodanych"
+        ],
+        "one": [
+          [
+            "added"
+          ],
+          " wiersz dodany"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " wiersza dodanego"
+        ]
+      }
+    ],
+    ", usunięte: ",
+    [
+      "removed"
+    ],
+    " ",
+    [
+      "source",
+      "select",
+      {
+        "cr": "w zgłoszeniu zmiany",
+        "mr": "w merge requeście",
+        "other": "przez ten czat",
+        "pr": "w pull requeście"
+      }
+    ]
+  ],
+  "0eda05686e43d3fc": [
+    "Czeka ",
+    [
+      "time"
+    ]
+  ],
   "346e42415ac6d374": "Wcześniejsze wyjście niewyświetlone",
   "fcbb0fb807f28ffe": "Pokaż konto dostawcy",
   "ee1504893044fff8": "Maksymalizuj wątek",
@@ -28304,6 +28498,7 @@
   ],
   "c28d4acb59f3bc45": "wiadomości w kolejce do wysłania",
   "c222cb94d9e147e5": "ponowne generowanie tytułu",
+  "cd9598d4afde5835": "Ukryj",
   "4b4347a583a51a97": "Potrzebuje Ciebie",
   "05ea8417f28c9689": "Nieprzeczytane",
   "3c63a2b469ed60dc": [
@@ -28424,6 +28619,8 @@
   "d661ab2eb2787728": "Wybierz agentów, których użycie może odczytywać MeshRouter.",
   "203a9c38bae061ea": "Możesz to zmienić w Ustawienia → Dostawcy.",
   "a4620bf76d66be52": "Zezwól",
+  "08e52c04aa0d7c2d": "Otwiera konto",
+  "e3a1e5cee9c008c0": "Konta",
   "25c7d7571a5d3ccf": "Nie zezwalaj",
   "f1a98f131e72cfba": "offline",
   "52fdc5e02232a8d9": "zaktualizuj tam MeshRouter",
@@ -28433,161 +28630,6 @@
   "847083a597d11acd": "Połącz wszystkie",
   "6e703a0be8c78dec": "Odczytywanie Twojego roku…",
   "b72e8f72cbb9e9b3": "Rozpocznij",
-  "ab1e5c251a7e98be": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", pozostało ",
-    [
-      "remaining"
-    ],
-    "%"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", pozostało ",
-    [
-      "remaining"
-    ],
-    "%, pozostało ",
-    [
-      "timeLeft"
-    ],
-    "% okna"
-  ],
-  "94cdb67e3a37baf6": "Pokaż szczegóły konta",
-  "4dc2eff55b627972": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", pozostało ",
-    [
-      "remaining"
-    ],
-    "%, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "few": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyty resetu"
-        ],
-        "many": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ],
-        "one": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyt resetu"
-        ],
-        "other": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", pozostało ",
-    [
-      "remaining"
-    ],
-    "%, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", pozostało ",
-    [
-      "remaining"
-    ],
-    "%, ",
-    [
-      "credits",
-      "plural",
-      {
-        "few": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyty resetu"
-        ],
-        "many": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ],
-        "one": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyt resetu"
-        ],
-        "other": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Ukryj adres e-mail konta",
   "9028c87074e02483": "Odkryj adres e-mail konta",
   "ef6f24ec951d5f6b": [
@@ -28598,13 +28640,6 @@
     " nie udało się odświeżyć limitów. Wyświetlam ostatnie znane wartości."
   ],
   "726ece0c7139ce8a": "To konto nie zgłasza już limitów w wybranych środowiskach.",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% pozostało"
-  ],
   "1d5449700a1a967e": [
     "Resetuje",
     " ",
@@ -28752,6 +28787,8 @@
       "title"
     ]
   ],
+  "f79bbfb974bdf1f3": "Więcej",
+  "5df9a093a88ded62": "Czat czeka na Ciebie",
   "d818bb7d6e141dec": "Wątki",
   "266afba0a5935799": "Pulle",
   "d25bb6870d32fe56": [
@@ -29141,9 +29178,6 @@
   "60886391b6fa0380": "Klucz tego żądania się nie zgadza. Odrzuć je.",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "76d55f86413808ad": "Tło w kolorze grupy",
-  "36cb362e5532a52c": "Wyłącz nieciekawy panel boczny",
-  "2538540e3b2f58ed": "Włącz nieciekawy panel boczny",
-  "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
   "016a8894ec3445da": "Rozgrupuj wątki",
   "dabce79473702a2b": "Wybudź grupę",
   "4c8a1ee83d5e3939": "Nie udało się odłożyć grupy",
@@ -29155,6 +29189,17 @@
   ],
   "f5deed8066f7edd5": "Przenieś do grupy",
   "56b266bf0bdd0a1c": "Dodaj do grupy",
+  "fb581dbaf544ca9c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Otwórz zgłoszenie zmiany",
+        "mr": "Otwórz merge request",
+        "other": "Otwórz pull request"
+      }
+    ]
+  ],
   "f5abe37d221769d7": "Nowa grupa…",
   "78b96e6088c4cb45": "Usuń z grupy",
   "e94e473de6830d10": "Grupa",
@@ -29249,7 +29294,6 @@
   "1d712cbfb1c36bc6": "Nazwa grupy",
   "908656813038aaad": "Usuń ikonę",
   "2f50aa20dc2b1bf0": "Grupy wątków",
-  "d8869422c5aa73ba": "nieciekawy panel boczny",
   "389e6062b31e2e28": "grupowanie po projekcie",
   "d9de4536f5f3e2f0": "foldery projektów",
   "84efc629c189806a": [
@@ -30633,6 +30677,7 @@
   ],
   "aee6ee218f9a6d73": "Odznacza ten wątek.",
   "7e2ae05570ad9a39": "Zaznacza ten wątek.",
+  "d60d765c10a63646": "Otwiera czat",
   "56ef974c72b05473": "Zrób zdjęcie",
   "140118abcfb24271": "Nagrywanie wideo",
   "551ac50634a4b00e": "Nagraj wideo",
@@ -30671,167 +30716,6 @@
   "cf60d69dc03bf548": "Podczas parowania ta trasa została zmieniona lub usunięta.",
   "c3a48b9bbe9004ae": "Pokaż wykorzystane limity",
   "9fb5b0ab2b41bf4d": "Wypełniaj paski limitów od 0% do 100% wykorzystania zamiast zmniejszać pozostały limit.",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% wykorzystano"
-  ],
-  "38d68ba0b865e92e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", wykorzystano ",
-    [
-      "used"
-    ],
-    "%"
-  ],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", wykorzystano ",
-    [
-      "used"
-    ],
-    "%, pozostało ",
-    [
-      "timeLeft"
-    ],
-    "% okna"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", wykorzystano ",
-    [
-      "used"
-    ],
-    "%, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "few": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyty resetu"
-        ],
-        "many": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ],
-        "one": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyt resetu"
-        ],
-        "other": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", wykorzystano ",
-    [
-      "used"
-    ],
-    "%, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", wykorzystano ",
-    [
-      "used"
-    ],
-    "%, ",
-    [
-      "credits",
-      "plural",
-      {
-        "few": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyty resetu"
-        ],
-        "many": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ],
-        "one": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredyt resetu"
-        ],
-        "other": [
-          "zgromadzono ",
-          [
-            "credits"
-          ],
-          " kredytów resetu"
-        ]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "pokaż wykorzystane limity",
   "772245fdd12318ab": "paski użycia",
   "71c594e13438765f": "kierunek paska",
@@ -30845,6 +30729,133 @@
       "used"
     ],
     "%"
+  ],
+  "697d94cbf47768c3": [
+    [
+      "days",
+      "plural",
+      {
+        "few": [
+          [
+            "days"
+          ],
+          " dni"
+        ],
+        "many": [
+          [
+            "days"
+          ],
+          " dni"
+        ],
+        "one": [
+          [
+            "days"
+          ],
+          " dzień"
+        ],
+        "other": [
+          [
+            "days"
+          ],
+          " dnia"
+        ]
+      }
+    ]
+  ],
+  "5442667f61778c70": [
+    [
+      "hours",
+      "plural",
+      {
+        "few": [
+          [
+            "hours"
+          ],
+          " godziny"
+        ],
+        "many": [
+          [
+            "hours"
+          ],
+          " godzin"
+        ],
+        "one": [
+          [
+            "hours"
+          ],
+          " godzinę"
+        ],
+        "other": [
+          [
+            "hours"
+          ],
+          " godziny"
+        ]
+      }
+    ]
+  ],
+  "92c3df6cfcbd6ace": [
+    [
+      "minutes",
+      "plural",
+      {
+        "few": [
+          [
+            "minutes"
+          ],
+          " minuty"
+        ],
+        "many": [
+          [
+            "minutes"
+          ],
+          " minut"
+        ],
+        "one": [
+          [
+            "minutes"
+          ],
+          " minutę"
+        ],
+        "other": [
+          [
+            "minutes"
+          ],
+          " minuty"
+        ]
+      }
+    ]
+  ],
+  "10be04f0deb38648": "Resetuje się teraz",
+  "e5e8ba5c8b18773d": [
+    "Resetuje się za ",
+    [
+      "duration"
+    ]
+  ],
+  "61a9f136565a6f0a": [
+    [
+      "percent"
+    ],
+    "% wróci za mniej niż minutę"
+  ],
+  "12e90fa770f18cc9": [
+    [
+      "percent"
+    ],
+    "% wróci za ",
+    [
+      "duration"
+    ]
+  ],
+  "5ecc2ff109859f2d": [
+    [
+      "percent"
+    ],
+    "% więcej za ",
+    [
+      "duration"
+    ]
   ],
   "e38451cf750023a4": [
     "Równe tempo: ",
@@ -30896,7 +30907,12 @@
       }
     ]
   ],
-  "22bd58185b10a01c": ["Lider · ", ["title"]],
+  "22bd58185b10a01c": [
+    "Lider · ",
+    [
+      "title"
+    ]
+  ],
   "bbf04c5214fca9bb": "Dostarczanie",
   "cb6e80b32c4159b4": "Kolejkuj",
   "a49146194dd37d55": "Czeka na zakończenie bieżącej tury, a potem rozpoczyna nową turę.",
@@ -31407,7 +31423,13 @@
   "bdd4f321d5e8a584": "Aktualizacja ustawień nie powiodła się.",
   "d6cd96276e3373fc": "Zapisane ustawienia tego dostawcy, w tym niestandardowe polecenie, zostaną usunięte.",
   "429e90816617ff74": "Dane logowania zostają na komputerze. Aby je usunąć, wyloguj się przed usunięciem konta.",
-  "65b2bd09ed92bcab": ["Usunąć ", ["provider"], "?"],
+  "65b2bd09ed92bcab": [
+    "Usunąć ",
+    [
+      "provider"
+    ],
+    "?"
+  ],
   "047c13a2f1e27fd7": "Zapisane ustawienia tego dostawcy zostaną zresetowane, a dostawca wyłączony. Możesz włączyć go ponownie w Ustawieniach. Czaty zostaną, ale do kontynuacji potrzebne będzie inne konto.",
   "4f412d4561cea094": "Zapisane ustawienia tego dostawcy, w tym niestandardowe polecenie, zostaną usunięte. Czaty zostaną, ale do kontynuacji potrzebne będzie inne konto.",
   "2d27e987622232bd": [
@@ -31580,13 +31602,49 @@
   "6103dce6a1fc3eff": "To logowanie odnawia się samo.",
   "5b125a5a9b590627": "Włącz dostęp do użycia, aby sprawdzić, kiedy to logowanie wygasa.",
   "5da4c15a69d19874": "Nie można ustalić, kiedy to logowanie wygasa.",
-  "285de0a242e56390": ["To logowanie wygaśnie najpóźniej ", ["date"], "."],
-  "67da4f96a0c07e87": ["To logowanie wygaśnie najpóźniej ", ["date"], ". Zaloguj się ponownie na tym komputerze przed tym terminem."],
-  "b2e1835727863d67": ["To logowanie nie może się samo odnowić i wygaśnie najpóźniej ", ["date"], ". Zaloguj się ponownie na tym komputerze przed tym terminem."],
-  "42fe0d6135f399f5": ["To logowanie wygasło ", ["date"], ". Zaloguj się ponownie na tym komputerze."],
-  "bdf484791af49fef": ["Klucz ", ["provider"], ", styl, język, lista słów i historia"],
+  "285de0a242e56390": [
+    "To logowanie wygaśnie najpóźniej ",
+    [
+      "date"
+    ],
+    "."
+  ],
+  "67da4f96a0c07e87": [
+    "To logowanie wygaśnie najpóźniej ",
+    [
+      "date"
+    ],
+    ". Zaloguj się ponownie na tym komputerze przed tym terminem."
+  ],
+  "b2e1835727863d67": [
+    "To logowanie nie może się samo odnowić i wygaśnie najpóźniej ",
+    [
+      "date"
+    ],
+    ". Zaloguj się ponownie na tym komputerze przed tym terminem."
+  ],
+  "42fe0d6135f399f5": [
+    "To logowanie wygasło ",
+    [
+      "date"
+    ],
+    ". Zaloguj się ponownie na tym komputerze."
+  ],
+  "bdf484791af49fef": [
+    "Klucz ",
+    [
+      "provider"
+    ],
+    ", styl, język, lista słów i historia"
+  ],
   "5dd74b3d38c3a606": "Dyktowanie",
-  "557302853a6fc25b": ["Pokaż wszystkie (", ["count"], ")"],
+  "557302853a6fc25b": [
+    "Pokaż wszystkie (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "d4f97032f1f664a0": "Formalny",
   "dd94ffa51e55c696": "Pełne zdania. Bez slangu, bez skrótów, bez dodatków.",
   "a812c1a438f3bb96": "Uporządkowany",
@@ -31605,16 +31663,70 @@
   "a94f8f5e90997721": "To klucz do Groka firmy xAI. Ta aplikacja potrzebuje klucza z console.groq.com.",
   "dad5b41cb6d6982d": "To nie jest klucz Groq. Ta aplikacja potrzebuje klucza z console.groq.com.",
   "001ae63b8ea9c0c4": "Nie udało się połączyć z Groq. Klucz jest zapisany, ale niesprawdzony.",
-  "db37fa7d6964f2e1": ["Wymaga Twojego klucza ", ["provider"], "."],
-  "c43547340ad1ea3c": ["Twoje nagranie, jego słowa oraz ustawienia stylu, języka i słów trafiają bezpośrednio do ", ["provider"], ". ", ["provider"], " może przechowywać część z nich do 30 dni, aby usuwać błędy lub sprawdzać nadużycia."],
+  "db37fa7d6964f2e1": [
+    "Wymaga Twojego klucza ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "c43547340ad1ea3c": [
+    "Twoje nagranie, jego słowa oraz ustawienia stylu, języka i słów trafiają bezpośrednio do ",
+    [
+      "provider"
+    ],
+    ". ",
+    [
+      "provider"
+    ],
+    " może przechowywać część z nich do 30 dni, aby usuwać błędy lub sprawdzać nadużycia."
+  ],
   "6e6fc9fdabeb482b": "Tylko do stylów i Twojego Watcha. Watch otrzyma ten klucz automatycznie.",
-  "6f5ed7d47ffcb18d": ["Darmowy plan ", ["provider"], " pozwala na 10 żądań na minutę i 100 dziennie oraz 30 minut dźwięku na godzinę i 2 godziny dziennie, dla całego Twojego konta ", ["provider"], "."],
+  "6f5ed7d47ffcb18d": [
+    "Darmowy plan ",
+    [
+      "provider"
+    ],
+    " pozwala na 10 żądań na minutę i 100 dziennie oraz 30 minut dźwięku na godzinę i 2 godziny dziennie, dla całego Twojego konta ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "30b540ae90d705c1": "Twój Watch sam otrzymuje ten klucz.",
   "bf2f8bb38ed0b398": "Tylko style wymagają klucza.",
-  "7b5c13452fd14848": ["Dopóki nie ma klucza, mikrofon aplikacji korzysta z własnego pisania głosowego ", ["product"], ", bez stylu. Dictate w klawiaturze pozostaje wyłączone."],
-  "52ad2406c53b78e2": ["Usunąć klucz ", ["provider"], "?"],
-  "feb58a77ab45442f": ["Style przestaną działać, a zachowane nagranie zostanie usunięte. Twój Watch usunie swoją kopię, gdy następnym razem otworzysz na nim ", ["product"], " w pobliżu iPhone’a."],
-  "253f274cbe018ac7": ["Dyktowanie w klawiaturze przestanie działać, a zachowane nagranie zostanie usunięte. Mikrofon aplikacji wróci do własnego pisania głosowego ", ["product"], ". Twój Watch usunie swoją kopię, gdy następnym razem otworzysz na nim ", ["product"], " w pobliżu iPhone’a."],
+  "7b5c13452fd14848": [
+    "Dopóki nie ma klucza, mikrofon aplikacji korzysta z własnego pisania głosowego ",
+    [
+      "product"
+    ],
+    ", bez stylu. Dictate w klawiaturze pozostaje wyłączone."
+  ],
+  "52ad2406c53b78e2": [
+    "Usunąć klucz ",
+    [
+      "provider"
+    ],
+    "?"
+  ],
+  "feb58a77ab45442f": [
+    "Style przestaną działać, a zachowane nagranie zostanie usunięte. Twój Watch usunie swoją kopię, gdy następnym razem otworzysz na nim ",
+    [
+      "product"
+    ],
+    " w pobliżu iPhone’a."
+  ],
+  "253f274cbe018ac7": [
+    "Dyktowanie w klawiaturze przestanie działać, a zachowane nagranie zostanie usunięte. Mikrofon aplikacji wróci do własnego pisania głosowego ",
+    [
+      "product"
+    ],
+    ". Twój Watch usunie swoją kopię, gdy następnym razem otworzysz na nim ",
+    [
+      "product"
+    ],
+    " w pobliżu iPhone’a."
+  ],
   "a1fc60c42b7d9c5b": "Wyłączyć historię?",
   "17d1a0a08938f90e": "Wyłączenie historii usuwa też zapisane teksty, zachowane nagranie i ostatni tekst.",
   "9bf264f6cf4cf6fa": "Wyczyścić całą historię?",
@@ -31623,10 +31735,23 @@
   "1b1670e1eecd75a9": "Zastąpić Twoje instrukcje?",
   "60ea79416e5e026b": "Twój tekst zostanie zastąpiony instrukcjami stylu „Uporządkowany”.",
   "44b35526644a4fe0": "Zastąp",
-  "dfae63cdbeb30420": ["Dzisiaj, ", ["time"]],
+  "dfae63cdbeb30420": [
+    "Dzisiaj, ",
+    [
+      "time"
+    ]
+  ],
   "737e62481be13763": "Dyktowanie",
   "35ec87449559ba42": "Konfiguracja",
-  "d2153eefca9f01ef": [["done"], " z ", ["total"]],
+  "d2153eefca9f01ef": [
+    [
+      "done"
+    ],
+    " z ",
+    [
+      "total"
+    ]
+  ],
   "deb576f27d6311c4": "Muzyka jest wstrzymywana podczas dyktowania. Niektóre aplikacje nie wznawiają jej same.",
   "bc0179e1efe87ba8": "styl",
   "d4757aec2e341b86": "lista słów",
@@ -31636,48 +31761,205 @@
   "9b71ef8d48c55e91": "Mikrofon",
   "fb1ff2b48b43f4c7": "Klawiatura nie może poprosić o dostęp do mikrofonu, więc musi to zrobić aplikacja.",
   "ad85fd60d423a590": "Zezwól na mikrofon",
-  "c15e549be773e282": ["Otwórz Ustawienia, a potem Klawiatury. Włącz ", ["product"], " i „Pełny dostęp”. Następnie wróć, przytrzymaj globus w polu poniżej, wybierz ", ["product"], " i stuknij Dictate."],
-  "8f1109659e29bbe7": ["iOS ostrzeże Cię, że klawiatura z pełnym dostępem może widzieć to, co piszesz. ", ["product"], " potrzebuje go do mikrofonu, modelu i Twoich ustawień."],
-  "c57cfcb73c9ebdc3": ["iOS ostrzeże Cię, że klawiatura z pełnym dostępem może widzieć to, co piszesz. ", ["product"], " potrzebuje go do internetu i Twojego klucza."],
-  "9d9773a357becfc5": ["Twoje nagranie zostaje na tym iPhonie. Z kluczem ", ["provider"], " i wybranym stylem słowa oraz Twoje ustawienia stylu, języka i słów trafiają do ", ["provider"], ". Nic więcej nie jest wysyłane."],
-  "915eadba92880875": ["Wysyła tylko Twoje nagranie, jego słowa oraz Twoje ustawienia stylu, języka i słów. Tylko do ", ["provider"], " i tylko dla dyktowania, które rozpoczniesz."],
+  "c15e549be773e282": [
+    "Otwórz Ustawienia, a potem Klawiatury. Włącz ",
+    [
+      "product"
+    ],
+    " i „Pełny dostęp”. Następnie wróć, przytrzymaj globus w polu poniżej, wybierz ",
+    [
+      "product"
+    ],
+    " i stuknij Dictate."
+  ],
+  "8f1109659e29bbe7": [
+    "iOS ostrzeże Cię, że klawiatura z pełnym dostępem może widzieć to, co piszesz. ",
+    [
+      "product"
+    ],
+    " potrzebuje go do mikrofonu, modelu i Twoich ustawień."
+  ],
+  "c57cfcb73c9ebdc3": [
+    "iOS ostrzeże Cię, że klawiatura z pełnym dostępem może widzieć to, co piszesz. ",
+    [
+      "product"
+    ],
+    " potrzebuje go do internetu i Twojego klucza."
+  ],
+  "9d9773a357becfc5": [
+    "Twoje nagranie zostaje na tym iPhonie. Z kluczem ",
+    [
+      "provider"
+    ],
+    " i wybranym stylem słowa oraz Twoje ustawienia stylu, języka i słów trafiają do ",
+    [
+      "provider"
+    ],
+    ". Nic więcej nie jest wysyłane."
+  ],
+  "915eadba92880875": [
+    "Wysyła tylko Twoje nagranie, jego słowa oraz Twoje ustawienia stylu, języka i słów. Tylko do ",
+    [
+      "provider"
+    ],
+    " i tylko dla dyktowania, które rozpoczniesz."
+  ],
   "0bdf535fce7e1284": "Nie rejestruje naciskanych klawiszy. Tekst obok kursora odczytuje tylko po to, by dobrze wstawić spację i wielką literę. Ten tekst nigdy nie opuszcza telefonu.",
-  "a341320728bab827": ["Wygasło ", ["date"]],
-  "877d5a3be517a5eb": ["Działa do ", ["date"]],
+  "a341320728bab827": [
+    "Wygasło ",
+    [
+      "date"
+    ]
+  ],
+  "877d5a3be517a5eb": [
+    "Działa do ",
+    [
+      "date"
+    ]
+  ],
   "9efd81083bfd68cc": "Uruchom ponownie skrypt instalacyjny.",
   "ee8aa2a5f468089d": "Uruchom skrypt instalacyjny przed tym terminem.",
   "54251d9e69ee9c62": "Stuknij mikrofon i mów albo wypróbuj tu klawiaturę.",
   "d6f3b36afdf41827": "W innym polu czeka nagranie. Najpierw je wyślij lub odrzuć.",
-  "456942f9a5d34171": ["Sprawdzanie w ", ["provider"], "…"],
+  "456942f9a5d34171": [
+    "Sprawdzanie w ",
+    [
+      "provider"
+    ],
+    "…"
+  ],
   "aeb26bf6fcbadb8b": "Zastąp klucz",
   "ed78bc6ece987883": "Co usłyszano",
   "881c85754bf019d1": "Za mało miejsca. Zwolnij 2 GB i spróbuj ponownie.",
   "aab99588bb560311": "Pobieranie się nie udało. Spróbuj ponownie.",
   "380db6f580519119": "Model jest gotowy. Aby go używać, wybierz powyżej „Na tym iPhonie”.",
-  "56de42693a9d2256": ["Twoje nagranie zostaje na tym iPhonie. Dla stylu słowa trafiają do ", ["provider"], ". Wybierz „Dosłownie”, a nic nie opuści iPhone’a. Bez internetu dostajesz słowa tak, jak je wypowiesz."],
-  "2d21eaa7b005bf96": ["Nic nie opuszcza tego iPhone’a. Dostajesz słowa tak, jak je wypowiesz, z interpunkcją. Style wymagają klucza ", ["provider"], "."],
-  "008bf886cab4e971": ["Tylko przez Wi-Fi. Wymaga 2 GB wolnego miejsca. Nie zamykaj ", ["product"], ", dopóki pobieranie się nie skończy."],
+  "56de42693a9d2256": [
+    "Twoje nagranie zostaje na tym iPhonie. Dla stylu słowa trafiają do ",
+    [
+      "provider"
+    ],
+    ". Wybierz „Dosłownie”, a nic nie opuści iPhone’a. Bez internetu dostajesz słowa tak, jak je wypowiesz."
+  ],
+  "2d21eaa7b005bf96": [
+    "Nic nie opuszcza tego iPhone’a. Dostajesz słowa tak, jak je wypowiesz, z interpunkcją. Style wymagają klucza ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "008bf886cab4e971": [
+    "Tylko przez Wi-Fi. Wymaga 2 GB wolnego miejsca. Nie zamykaj ",
+    [
+      "product"
+    ],
+    ", dopóki pobieranie się nie skończy."
+  ],
   "3b4a0abc0d8d50d2": "Sprawdzaj liczby i nazwy: model czasem zapisuje je błędnie.",
-  "a755421c9592e8b9": ["Otwórz raz klawiaturę ", ["product"], ", aby sprawdzić, czy ma dość pamięci."],
+  "a755421c9592e8b9": [
+    "Otwórz raz klawiaturę ",
+    [
+      "product"
+    ],
+    ", aby sprawdzić, czy ma dość pamięci."
+  ],
   "c4aeebf41a916bc1": "Za pierwszym razem klawiatura potrzebuje do minuty na przygotowanie. Może się to powtórzyć po aktualizacji iOS.",
-  "36e52d97f0f635b4": ["Ten iPhone daje klawiaturom za mało pamięci na model. Działa on w aplikacji ", ["product"], ". W klawiaturze stuknij Insert last albo wybierz ", ["provider"], "."],
-  "76b7c10e88905165": ["Twój Watch zawsze używa ", ["provider"], "."],
-  "ef82cb7a2c97c995": ["Model mowy: ", ["model"], " od ", ["maker"], ", oparty na ", ["base"], ". ", ["license"], "."],
+  "36e52d97f0f635b4": [
+    "Ten iPhone daje klawiaturom za mało pamięci na model. Działa on w aplikacji ",
+    [
+      "product"
+    ],
+    ". W klawiaturze stuknij Insert last albo wybierz ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "76b7c10e88905165": [
+    "Twój Watch zawsze używa ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "ef82cb7a2c97c995": [
+    "Model mowy: ",
+    [
+      "model"
+    ],
+    " od ",
+    [
+      "maker"
+    ],
+    ", oparty na ",
+    [
+      "base"
+    ],
+    ". ",
+    [
+      "license"
+    ],
+    "."
+  ],
   "132bd65488feebf2": "Usunąć model?",
-  "522994fa53f1e1bc": ["Dyktowanie wróci do ", ["provider"], ". Model możesz pobrać ponownie."],
+  "522994fa53f1e1bc": [
+    "Dyktowanie wróci do ",
+    [
+      "provider"
+    ],
+    ". Model możesz pobrać ponownie."
+  ],
   "66fb539d81f4fa86": "Styl",
   "f59e0d9f6e3775ba": "Używane przez klawiaturę, tę aplikację i Watch.",
   "229e87c9e0c77e2d": "Własne instrukcje",
   "d47a880a8b17c847": "Na przykład: przyjaźnie, krótkie zdania, brytyjska pisownia.",
-  "2eee5fc364cb367c": [["count"], " z ", ["max"]],
+  "2eee5fc364cb367c": [
+    [
+      "count"
+    ],
+    " z ",
+    [
+      "max"
+    ]
+  ],
   "8b77dbee329744d4": "Zacznij od „Uporządkowany”",
-  "401bf7927ee56117": ["Zna 25 języków europejskich. Do innych wybierz ", ["provider"], "."],
+  "401bf7927ee56117": [
+    "Zna 25 języków europejskich. Do innych wybierz ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "aadfddda8c4c9c50": "Wybór języka daje szybsze i dokładniejsze wyniki.",
-  "fbf9f70a4b76849a": ["Klucz ", ["provider"]],
-  "223a5f68bb1fd95b": ["Uzyskaj klucz na ", ["url"]],
-  "e1daff1d69fdcc49": ["Ustawienia danych ", ["provider"]],
+  "fbf9f70a4b76849a": [
+    "Klucz ",
+    [
+      "provider"
+    ]
+  ],
+  "223a5f68bb1fd95b": [
+    "Uzyskaj klucz na ",
+    [
+      "url"
+    ]
+  ],
+  "e1daff1d69fdcc49": [
+    "Ustawienia danych ",
+    [
+      "provider"
+    ]
+  ],
   "2949f9da9af3f590": "Słowa",
-  "a7f6a236c61da776": ["Po jednym w wierszu. „słyszane = poprawne” poprawia słowo. Powiedz tylko lewą stronę, a prawa zostanie wpisana dokładnie tak, jak jest. Z kluczem ", ["provider"], " i wybranym stylem lista trafia do ", ["provider"], ", aby oczyścić tekst."],
+  "a7f6a236c61da776": [
+    "Po jednym w wierszu. „słyszane = poprawne” poprawia słowo. Powiedz tylko lewą stronę, a prawa zostanie wpisana dokładnie tak, jak jest. Z kluczem ",
+    [
+      "provider"
+    ],
+    " i wybranym stylem lista trafia do ",
+    [
+      "provider"
+    ],
+    ", aby oczyścić tekst."
+  ],
   "88d38e1037dbf116": "Po jednym w wierszu. Użyj „słyszane = poprawne” dla słowa, które ciągle wychodzi źle. Powiedz tylko lewą stronę, a prawa zostanie wpisana dokładnie tak, jak jest.",
   "297f415036fbc412": "Historia",
   "5dc094d25bbe947f": "Bez historii zachowywany jest tylko ostatni tekst, do godziny, dla Insert last.",
@@ -31699,9 +31981,27 @@
   "bf64946511652590": "Groq to zablokował. Wyłącz VPN lub sprawdź uprawnienia klucza.",
   "fed1c9bc27a9606d": "Groq odpowiadał zbyt długo. Spróbuj ponownie.",
   "533fa3e6edba5f7f": "Osiągnięto limit Groq. Spróbuj ponownie później.",
-  "30701ec5aed0b2c1": ["Osiągnięto limit Groq. Spróbuj ponownie za ", ["seconds"], " s."],
-  "cc9e45ae61f783b7": ["Osiągnięto limit Groq. Spróbuj ponownie za ", ["minutes"], " min."],
-  "226db01318e2fbb5": ["Osiągnięto limit Groq. Spróbuj ponownie za ", ["hours"], " godz."],
+  "30701ec5aed0b2c1": [
+    "Osiągnięto limit Groq. Spróbuj ponownie za ",
+    [
+      "seconds"
+    ],
+    " s."
+  ],
+  "cc9e45ae61f783b7": [
+    "Osiągnięto limit Groq. Spróbuj ponownie za ",
+    [
+      "minutes"
+    ],
+    " min."
+  ],
+  "226db01318e2fbb5": [
+    "Osiągnięto limit Groq. Spróbuj ponownie za ",
+    [
+      "hours"
+    ],
+    " godz."
+  ],
   "637e04fc422f1319": "Nic nie słychać.",
   "ae59f3919f9aaaf6": "To nagranie jest za długie. Limit to 5 minut.",
   "c44b90b695ed5726": "Pobierz model w sekcji Dyktowanie albo wybierz tam Groq.",
@@ -33260,12 +33560,35 @@
     ],
     ", który nie jest zainstalowany."
   ],
-  "87d2ccc19e37254a": [["program"], " nie obsługuje tego dostawcy."],
-  "e96af48095f996ea": ["Zaktualizuj MeshRouter na ", ["computer"], ", aby uruchamiać to konto w Pi."],
+  "87d2ccc19e37254a": [
+    [
+      "program"
+    ],
+    " nie obsługuje tego dostawcy."
+  ],
+  "e96af48095f996ea": [
+    "Zaktualizuj MeshRouter na ",
+    [
+      "computer"
+    ],
+    ", aby uruchamiać to konto w Pi."
+  ],
   "1e7407469e97fa46": "Pi nie ma trybu Plan i uruchamia polecenia bez piaskownicy.",
   "e7c5095532619ab5": "Sugerowane",
-  "4763a5ccbc74e89d": ["Pi nie jest zainstalowany na ", ["computer"], ". Uruchom tam w terminalu:"],
-  "e73bc18388327c0e": ["Czaty na tym koncie będą kontynuowane w ", ["program"], ". Każdy otrzyma streszczenie dotychczasowej rozmowy. Trwająca odpowiedź może zostać przerwana."],
+  "4763a5ccbc74e89d": [
+    "Pi nie jest zainstalowany na ",
+    [
+      "computer"
+    ],
+    ". Uruchom tam w terminalu:"
+  ],
+  "e73bc18388327c0e": [
+    "Czaty na tym koncie będą kontynuowane w ",
+    [
+      "program"
+    ],
+    ". Każdy otrzyma streszczenie dotychczasowej rozmowy. Trwająca odpowiedź może zostać przerwana."
+  ],
   "b0a6c1486dce5ef7": "przez Pi",
   "8ff5b4549434296e": "Aby używać więcej niż jednego, dodaj tego dostawcę ponownie.",
   "c50f688d40703228": "Serwery HTTPS nie są jeszcze obsługiwane",

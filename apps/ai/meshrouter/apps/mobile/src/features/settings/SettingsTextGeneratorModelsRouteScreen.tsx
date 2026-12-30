@@ -12,7 +12,7 @@ import {
 } from "@t3tools/client-runtime/text-generators";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -110,10 +110,16 @@ export function SettingsTextGeneratorModelsRouteScreen({
             <View
               className={cn(
                 "overflow-hidden bg-grouped-card",
-                index === 0 ? "rounded-t-2xl" : "border-t border-border-subtle",
-                index === rows.length - 1 && "rounded-b-2xl",
+                index === 0 && "rounded-t-[24px]",
+                index === rows.length - 1 && "rounded-b-[24px]",
               )}
             >
+              {index > 0 ? (
+                <View
+                  className="ml-[16px] bg-border-subtle"
+                  style={{ height: StyleSheet.hairlineWidth }}
+                />
+              ) : null}
               <ModelRow model={item} />
             </View>
           )}

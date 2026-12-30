@@ -6,7 +6,7 @@ import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMar
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
-import { submittedThreadParams } from "./thread-route-state";
+import { submittedThreadParams, type NewTaskDraftRouteParams } from "./thread-route-state";
 import { ThreadScreenBinding, ThreadScreenFallback } from "./ThreadScreenHost";
 import { draftThreadShell } from "./draft-thread-shell";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -212,6 +212,8 @@ export function NewTaskDraftScreen(props: {
   const goBack = useWorkspaceBackNavigation();
   const currentRoute = useRoute();
   const flowKey = newTaskFlowKey(currentRoute);
+  const draftParams = (currentRoute.params as { draft?: NewTaskDraftRouteParams } | undefined)
+    ?.draft;
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
   const { projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
   // selectedProject falls back to the environment's first project; remember only a chosen one.
@@ -864,7 +866,7 @@ export function NewTaskDraftScreen(props: {
   );
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
-      <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+      <Text className="text-center text-2xl font-t3-medium text-foreground">
         <T>What should we work on?</T>
       </Text>
       <View className="flex-row flex-wrap items-center justify-center gap-x-1">
@@ -884,45 +886,44 @@ export function NewTaskDraftScreen(props: {
     </View>
   ) : (
     <View className="items-center gap-6 px-6" testID="new-task-hero">
-      <View className="w-full items-center gap-1.5">
-        <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-          {headingFirstLine}
-        </Text>
-        <View
-          className={
-            largeText
-              ? "w-full flex-row flex-wrap items-center justify-center"
-              : "max-w-full flex-row items-center justify-center"
-          }
+      {largeText ? (
+        <Pressable
+          accessibilityHint={gt`Opens the project picker`}
+          accessibilityRole="button"
+          disabled={isComposerInteractionLocked}
+          onPress={chooseProject}
+          className="w-full active:opacity-65"
         >
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingLead}
-          </Text>
-          <Pressable
-            accessibilityHint={gt`Opens the project picker`}
-            accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
-            accessibilityRole="button"
-            disabled={isComposerInteractionLocked}
-            hitSlop={{ top: 8, bottom: 8 }}
-            onPress={chooseProject}
-            className={
-              largeText
-                ? "min-w-0 shrink border-b border-foreground-muted active:opacity-65"
-                : "min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
-            }
-          >
-            <Text
-              className="text-2xl font-t3-medium tracking-tight text-foreground"
-              numberOfLines={largeText ? undefined : 1}
-            >
-              {selectedProjectLabel ?? selectedProject.title}
-            </Text>
-          </Pressable>
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
+          <Text className="text-center text-2xl font-t3-medium text-foreground">
+            {headingBefore}
+            {selectedProjectLabel ?? selectedProject.title}
             {headingAfter}
           </Text>
+        </Pressable>
+      ) : (
+        <View className="w-full items-center gap-1.5">
+          <Text className="text-center text-2xl font-t3-medium text-foreground">
+            {headingFirstLine}
+          </Text>
+          <View className="max-w-full flex-row items-center justify-center">
+            <Text className="text-2xl font-t3-medium text-foreground">{headingLead}</Text>
+            <Pressable
+              accessibilityHint={gt`Opens the project picker`}
+              accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
+              accessibilityRole="button"
+              disabled={isComposerInteractionLocked}
+              hitSlop={{ top: 8, bottom: 8 }}
+              onPress={chooseProject}
+              className="min-w-0 max-w-[250px] active:opacity-65"
+            >
+              <Text className="text-2xl font-t3-medium text-foreground" numberOfLines={1}>
+                {selectedProjectLabel ?? selectedProject.title}
+              </Text>
+            </Pressable>
+            <Text className="text-2xl font-t3-medium text-foreground">{headingAfter}</Text>
+          </View>
         </View>
-      </View>
+      )}
 
       {environmentControl}
       {groupNote}
@@ -970,7 +971,13 @@ export function NewTaskDraftScreen(props: {
     ? gt`No project`
     : (selectedProjectLabel ?? selectedProject.title);
   const contextControls = (
-    <View className={largeText ? "flex-row flex-wrap items-center gap-1 px-2" : "flex-row items-center gap-1 px-2"}>
+    <View
+      className={
+        largeText
+          ? "flex-row flex-wrap items-center gap-1 px-2"
+          : "flex-row items-center gap-1 px-2"
+      }
+    >
       <View className="min-w-0 shrink">
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}
@@ -1117,7 +1124,7 @@ export function NewTaskDraftScreen(props: {
     return (
       <ThreadScreenFallback header={<AppBar title={gt`New thread`} onBack={goBack} />}>
         <KeyboardStickyView pointerEvents="box-none" style={{ flex: 1 }}>
-          <View pointerEvents="box-none" className="flex-1 justify-end gap-3 p-4">
+          <View pointerEvents="box-none" className="flex-1 justify-end gap-3 p-[16px]">
             {environmentControl}
             <Text className="text-foreground-muted">
               {environmentConnected && selectedEnvironmentServerConfig ? (
@@ -1168,6 +1175,7 @@ export function NewTaskDraftScreen(props: {
           <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
         }
         draftMode={{
+          requestId: draftParams?.requestId,
           content: heroViewport,
           controls: draftControls,
           editorRef: promptInputRef,

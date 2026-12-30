@@ -280,7 +280,7 @@ function PullRequestIdentity(props: {
           <View className="h-3 w-12 rounded bg-subtle-strong" />
         )}
       </View>
-      <Text selectable className="text-xl font-t3-bold leading-7">
+      <Text selectable className="text-xl font-t3-semibold leading-7">
         {pr.title}
       </Text>
       <View className="flex-row items-center gap-2">
@@ -505,7 +505,6 @@ function PullRequestArtifacts({
             value={gt`Retry`}
             icon="arrow.clockwise"
             onPress={isPending ? undefined : refresh}
-            last
           />
         </PullRequestCardGroup>
       ) : !data || !data.items.length ? (
@@ -528,7 +527,6 @@ function PullRequestArtifacts({
                 .join(" · ")}
               expanded={expandable ? open : undefined}
               onPress={expandable ? () => select(page, open ? null : item.number) : openLink}
-              last={!open}
             />
             {open ? (
               <View className="gap-3 p-4">
@@ -985,7 +983,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             <PullRequestOverviewLoading summary={summary} params={params} stack={stack} />
           ) : null}
           <View
-            className="mt-8 border-t border-border-subtle pt-3"
+            className="mt-8 pt-3"
             onLayout={(event) => {
               filesY.current = event.nativeEvent.layout.y;
               if (pendingFilesJump.current) {

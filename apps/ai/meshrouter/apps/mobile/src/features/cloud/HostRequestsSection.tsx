@@ -52,11 +52,11 @@ export function HostRequestsSection() {
 
   return (
     <>
-      <Text className="min-h-4 border-b border-clerk-border px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted">
+      <Text className="min-h-4 px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted">
         {gt`Machines waiting to join`.toUpperCase()}
       </Text>
       {requests.error ? (
-        <View className="flex-row items-center gap-3 border-b border-clerk-border px-6 py-4">
+        <View className="flex-row items-center gap-3 px-6 py-4">
           <Text className="min-w-0 flex-1 text-sm text-red-500">{requests.error}</Text>
           <Pressable
             accessibilityRole="button"
@@ -74,11 +74,7 @@ export function HostRequestsSection() {
         const requested = formatRelativeTimeSentence(request.createdAt, requestedAgo, m, now);
         const busy = pendingId !== null;
         return (
-          <View
-            key={request.requestId}
-            collapsable={false}
-            className="gap-1 border-b border-clerk-border px-6 py-4"
-          >
+          <View key={request.requestId} collapsable={false} className="gap-1 px-6 py-4">
             <Text className="text-base text-clerk-foreground" numberOfLines={1}>
               {hostName}
             </Text>

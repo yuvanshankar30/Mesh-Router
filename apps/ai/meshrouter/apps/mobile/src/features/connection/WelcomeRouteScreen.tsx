@@ -6,20 +6,23 @@ import { Camera, CameraView } from "expo-camera";
 import * as Clipboard from "expo-clipboard";
 import * as Device from "expo-device";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable, StatusBar, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { SymbolView, type AppSymbolViewProps } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { preloadWelcomeArt, WelcomeIntro } from "../../components/ui/WelcomeIntro";
 import { useControlTheme } from "../../components/ui/useControlTheme";
+import { cn } from "../../lib/cn";
 import * as Dialog from "../../components/ui/Dialog";
 import { environmentCatalog } from "../../connection/catalog";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
+import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
+import { PAGE_HEADER_SCROLL_EDGE_EFFECTS } from "../../native/scrollEdgeEffects";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { CONNECT_PROBLEMS, type ConnectProblem, leaveConnecting } from "../../gate/connectCode";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -35,60 +38,9 @@ import { hasDirectComputerAtom } from "../../gate/directComputers";
 import { accountSheetPresentedAtom } from "../layout/account-presentation";
 import { createCodeScan } from "./codeScan";
 
-// Backgrounds match the native splash and the edges of the welcome artwork.
-const palettes = {
-  dark: {
-    background: "#000000",
-    foreground: "#ffffff",
-    muted: "#aaa9b2",
-    underline: "#626168",
-    statusBar: "light-content",
-  },
-  light: {
-    background: "#ffffff",
-    foreground: "#000000",
-    muted: "#6c6b74",
-    underline: "#b4b3ba",
-    statusBar: "dark-content",
-  },
-} as const;
-
-type Palette = (typeof palettes)[keyof typeof palettes];
-
-function WelcomeButton(props: {
-  readonly label: string;
-  readonly icon?: AppSymbolViewProps["name"];
-  readonly colors: Palette;
-  readonly primary?: boolean;
-  /** Only text, for a lesser choice under another button. */
-  readonly plain?: boolean;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}) {
-  const color = props.primary ? props.colors.background : props.colors.foreground;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.label}
-      accessibilityState={{ disabled: props.disabled === true }}
-      disabled={props.disabled}
-      onPress={props.onPress}
-      className="mt-3 min-h-[54px] w-full flex-row items-center justify-center gap-2.5 rounded-[18px] px-4 py-3 active:opacity-75"
-      style={{
-        backgroundColor: props.primary ? props.colors.foreground : props.colors.background,
-        borderColor: props.primary ? props.colors.foreground : props.colors.underline,
-        borderWidth: props.plain ? 0 : 1,
-      }}
-    >
-      <Text className="shrink text-center font-t3-bold" style={{ fontSize: 17, color }}>
-        {props.label}
-      </Text>
-      {props.icon ? (
-        <SymbolView name={props.icon} size={17} weight="semibold" tintColor={color} />
-      ) : null}
-    </Pressable>
-  );
-}
+// The welcome artwork and the native splash are opaque, so the page behind them matches their
+// black or white rather than the theme's page colour.
+const ART_BACKGROUND = { dark: "bg-black", light: "bg-white" } as const;
 
 type Progress =
   | { readonly step: "start"; readonly problem?: ConnectProblem }
@@ -103,7 +55,8 @@ export function WelcomeRouteScreen() {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
-  const colors = palettes[useControlTheme().colorScheme];
+  const { colorScheme } = useControlTheme();
+  const background = ART_BACKGROUND[colorScheme];
   const isSignedIn = useAtomValue(gateSessionAtom, (session) => session.state === "signed-in");
   const isSignedOut = useAtomValue(gateSessionAtom, (session) => session.state === "signed-out");
   const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom, (value) => value.isReady);
@@ -219,135 +172,118 @@ export function WelcomeRouteScreen() {
 
   if (isSignedIn) {
     return (
-      <View
-        className="flex-1 items-center justify-center"
-        style={{ backgroundColor: colors.background }}
-      >
+      <View className={cn("flex-1 items-center justify-center", background)}>
         <AppActivityIndicator />
       </View>
     );
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      {focused ? <StatusBar barStyle={colors.statusBar} /> : null}
-      <ScreenScrollView
-        contentInsetAdjustmentBehavior="never"
-        showsVerticalScrollIndicator={false}
-        alwaysBounceVertical={false}
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          paddingTop: insets.top,
-          paddingBottom: Math.max(insets.bottom, 20) + 24,
-        }}
-      >
-        <WelcomeIntro>
-          <Text
-            accessibilityRole="header"
-            className="text-center font-t3-bold"
-            style={{ fontSize: 32, lineHeight: 39, letterSpacing: -1.25, color: colors.foreground }}
-          >
-            {gt`Welcome to ${{ product: "MeshRouter" }}`}
-          </Text>
-          <Text
-            className="mt-3 max-w-[246px] text-center"
-            style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}
-          >
-            {gt`Connect to your own computer, or to your website.`}
-          </Text>
-          <View className="mt-6 w-full items-center">
-            {progress.step === "start" || progress.step === "scanning" ? (
-              <>
-                <WelcomeButton
-                  primary
-                  label={gt`Add a computer`}
-                  icon="desktopcomputer"
-                  colors={colors}
-                  onPress={() => navigation.navigate("ConnectionsNew")}
-                />
-                <Text
-                  className="mt-3 px-3 text-center"
-                  style={{ fontSize: 15, lineHeight: 20, color: colors.muted }}
-                >
-                  {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
-                </Text>
-                {HAS_GATE_ADDRESS ? (
-                  <View className="mt-6 w-full items-center">
-                    <WelcomeButton
-                      label={gt`Scan website code`}
-                      icon="qrcode.viewfinder"
-                      colors={colors}
-                      onPress={scanCode}
-                    />
-                    <Text
-                      className="mt-3 px-3 text-center"
-                      style={{ fontSize: 15, lineHeight: 20, color: colors.muted }}
-                    >
-                      {gt`On your website, open Devices and choose Connect a device.`}
-                    </Text>
-                    {progress.step === "start" && progress.problem ? (
-                      <Text
-                        className="mt-3 text-center font-t3-medium"
-                        style={{ fontSize: 15, lineHeight: 20, color: colors.foreground }}
-                      >
-                        {m(CONNECT_PROBLEMS[progress.problem])}
-                      </Text>
-                    ) : null}
-                    <WelcomeButton
-                      plain
-                      label={gt`Paste website code`}
-                      colors={colors}
-                      onPress={pasteCode}
-                    />
-                  </View>
-                ) : null}
-                {isSignedOut && hasWebsiteComputers() ? (
-                  <WelcomeButton
-                    plain
-                    label={gt`Use only my own computers`}
-                    colors={colors}
-                    onPress={confirmOwnComputersOnly}
+    <View className={cn("flex-1", background)}>
+      {focused ? (
+        <StatusBar barStyle={colorScheme === "dark" ? "light-content" : "dark-content"} />
+      ) : null}
+      {/* No bar here, so no line under one. */}
+      <NativeScrollEdgeEffectsContext value={PAGE_HEADER_SCROLL_EDGE_EFFECTS}>
+        <ScreenScrollView
+          contentInsetAdjustmentBehavior="never"
+          showsVerticalScrollIndicator={false}
+          alwaysBounceVertical={false}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            paddingTop: insets.top,
+            paddingBottom: Math.max(insets.bottom, 20) + 24,
+          }}
+        >
+          <WelcomeIntro>
+            <Text
+              accessibilityRole="header"
+              className="text-center text-[32px] font-t3-semibold leading-[39px] text-foreground"
+            >
+              {gt`Welcome to ${{ product: "MeshRouter" }}`}
+            </Text>
+            <Text className="mt-3 max-w-[246px] text-center text-row-title text-foreground-muted">
+              {gt`Connect to your own computer, or to your website.`}
+            </Text>
+            <View className="mt-6 w-full items-center gap-3">
+              {progress.step === "start" || progress.step === "scanning" ? (
+                <>
+                  <Button
+                    fullWidth
+                    tone="primary"
+                    label={gt`Add a computer`}
+                    icon="desktopcomputer"
+                    onPress={() => navigation.navigate("ConnectionsNew")}
                   />
-                ) : null}
-                {openedWithDirect && !hasWebsiteComputers() ? (
-                  <WelcomeButton
-                    plain
-                    label={gt`Close`}
-                    colors={colors}
-                    onPress={() => navigation.goBack()}
-                  />
-                ) : null}
-              </>
-            ) : (
-              <>
-                {progress.step === "waiting" ? (
-                  <Text
-                    className="mb-4 text-center"
-                    style={{ fontSize: 17, lineHeight: 24, color: colors.foreground }}
-                  >
-                    {waitingText(progress.number)}
+                  <Text className="px-3 text-center text-row-detail text-foreground-muted">
+                    {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
                   </Text>
-                ) : null}
-                <AppActivityIndicator color={colors.foreground} />
-                <WelcomeButton label={gt`Cancel`} colors={colors} onPress={cancel} />
-              </>
-            )}
-          </View>
-        </WelcomeIntro>
-      </ScreenScrollView>
+                  {HAS_GATE_ADDRESS ? (
+                    <View className="mt-3 w-full items-center gap-3">
+                      <Button
+                        fullWidth
+                        label={gt`Scan website code`}
+                        icon="qrcode.viewfinder"
+                        onPress={scanCode}
+                      />
+                      <Text className="px-3 text-center text-row-detail text-foreground-muted">
+                        {gt`On your website, open Devices and choose Connect a device.`}
+                      </Text>
+                      {progress.step === "start" && progress.problem ? (
+                        <Text className="text-center text-row-detail font-t3-medium text-foreground">
+                          {m(CONNECT_PROBLEMS[progress.problem])}
+                        </Text>
+                      ) : null}
+                      <Button
+                        fullWidth
+                        tone="text"
+                        label={gt`Paste website code`}
+                        onPress={pasteCode}
+                      />
+                    </View>
+                  ) : null}
+                  {isSignedOut && hasWebsiteComputers() ? (
+                    <Button
+                      fullWidth
+                      tone="text"
+                      label={gt`Use only my own computers`}
+                      onPress={confirmOwnComputersOnly}
+                    />
+                  ) : null}
+                  {openedWithDirect && !hasWebsiteComputers() ? (
+                    <Button
+                      fullWidth
+                      tone="text"
+                      label={gt`Close`}
+                      onPress={() => navigation.goBack()}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {progress.step === "waiting" ? (
+                    <Text className="mb-1 text-center text-row-title text-foreground">
+                      {waitingText(progress.number)}
+                    </Text>
+                  ) : null}
+                  <AppActivityIndicator />
+                  <Button fullWidth label={gt`Cancel`} onPress={cancel} />
+                </>
+              )}
+            </View>
+          </WelcomeIntro>
+        </ScreenScrollView>
+      </NativeScrollEdgeEffectsContext>
       {/* Over the page, so the welcome animation does not play again on the way back. */}
       {progress.step === "scanning" && focused ? (
         <View
           accessibilityViewIsModal
+          className={background}
           style={[
             StyleSheet.absoluteFill,
-            {
-              backgroundColor: colors.background,
-              paddingTop: insets.top,
-              paddingBottom: Math.max(insets.bottom, 20),
-            },
+            { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 20) },
           ]}
         >
           <View className="flex-1 overflow-hidden bg-black">
@@ -360,17 +296,17 @@ export function WelcomeRouteScreen() {
               style={StyleSheet.absoluteFill}
             />
           </View>
-          <View className="items-center px-6 pt-3">
-            <Text className="text-center" style={{ fontSize: 15, color: colors.muted }}>
+          <View className="items-center gap-3 px-6 pt-3">
+            <Text className="text-center text-row-detail text-foreground-muted">
               {gt`On your website, open Devices and choose Connect a device.`}
             </Text>
-            <WelcomeButton
+            <Button
+              fullWidth
               label={gt`Paste website code`}
               icon="doc.on.doc"
-              colors={colors}
               onPress={pasteCode}
             />
-            <WelcomeButton plain label={gt`Cancel`} colors={colors} onPress={cancel} />
+            <Button fullWidth tone="text" label={gt`Cancel`} onPress={cancel} />
           </View>
         </View>
       ) : null}
@@ -394,7 +330,6 @@ let uncoverSignOut: (() => void) | null = null;
 export function WelcomeAfterSignOut() {
   const session = useAtomValue(gateSessionAtom, (value) => value.state);
   const { colorScheme } = useControlTheme();
-  const colors = palettes[colorScheme];
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
   const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
   // A phone with computers opened Home before the gate answered.
@@ -449,7 +384,8 @@ export function WelcomeAfterSignOut() {
   return (
     <Animated.View
       entering={FadeIn.duration(SIGN_OUT_FADE_MS)}
-      style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
+      className={ART_BACKGROUND[colorScheme]}
+      style={StyleSheet.absoluteFill}
     />
   );
 }

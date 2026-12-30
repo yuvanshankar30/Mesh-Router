@@ -33,7 +33,7 @@ function MissingTaskDraft() {
   const gt = useGT();
   return (
     <SettingsScreen title={gt`Scheduled task`}>
-      <Text className="p-5 text-base text-foreground-muted">
+      <Text className="p-4 text-base text-foreground-muted">
         <T>Open a scheduled task form first.</T>
       </Text>
     </SettingsScreen>
@@ -241,7 +241,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
             : Math.max(insets.bottom, 16) + 16,
         }}
         ListEmptyComponent={
-          <Text className="p-5 text-center text-sm text-foreground-muted">
+          <Text className="p-4 text-center text-sm text-foreground-muted">
             <T>No matching threads</T>
           </Text>
         }

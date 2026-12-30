@@ -18,6 +18,7 @@ export function useSheetStackOptions(): AppScreenOptions {
   const background = theme["--color-sheet-solid"];
   return {
     ...pageRoute({ itemStyle: "standard" }),
+    headerOnPage: false,
     animation: Platform.OS === "android" ? "default" : "slide_from_right",
     contentStyle: { backgroundColor: background },
     gestureEnabled: true,
@@ -46,6 +47,7 @@ export function StandaloneStack(props: {
         <Standalone.Navigator
           screenOptions={{
             ...pageRoute({ itemStyle: "standard" }),
+            headerOnPage: false,
             contentStyle: { backgroundColor: "transparent" },
             headerShown: Platform.OS !== "android",
             ...props.options,

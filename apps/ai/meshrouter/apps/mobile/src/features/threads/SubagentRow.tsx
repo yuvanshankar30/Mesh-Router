@@ -64,14 +64,14 @@ export function SubagentRow(props: {
   return (
     <View className="flex-row gap-3">
       <View className="h-5 justify-center">
-        <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+        <SubagentStatusDot tone={presentation.tone} />
       </View>
       <View className="min-w-0 flex-1 gap-1">
         <View className="min-h-5 flex-row flex-wrap items-center gap-2">
           <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-1.5">
             <Text
               numberOfLines={lineLimit(1, fontScale)}
-              className="min-w-0 shrink font-t3-medium text-sm text-foreground"
+              className="min-w-0 shrink text-row-detail text-foreground"
             >
               {presentation.title}
             </Text>
@@ -82,12 +82,7 @@ export function SubagentRow(props: {
             >
               ·
             </Text>
-            <Text
-              className={cn(
-                "shrink-0 text-xs font-t3-medium",
-                SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
-              )}
-            >
+            <Text className={cn("shrink-0 text-xs", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}>
               {presentation.statusLabel}
             </Text>
             {presentation.runsOn !== null ? (

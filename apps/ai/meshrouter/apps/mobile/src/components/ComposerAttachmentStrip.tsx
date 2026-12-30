@@ -333,7 +333,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
   const audio = gt`Audio`;
   const gallery = composerImageGallery(props.attachments);
   const size = props.imageSize ?? 72;
-  const radius = props.imageBorderRadius ?? 16;
+  const radius = props.imageBorderRadius ?? 12;
   const removeButtonPlacement = props.removeButtonPlacement ?? "overlay";
   const removeButtonGutter = removeButtonPlacement === "gutter" ? 10 : 0;
 

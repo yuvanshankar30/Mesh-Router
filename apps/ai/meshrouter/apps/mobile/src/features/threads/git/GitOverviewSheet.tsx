@@ -424,11 +424,10 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             },
           )}`}
         >
-          {linkedPrLines.map((line, index) => (
+          {linkedPrLines.map((line) => (
             <LinkedPullRequestRow
               key={linkedPullRequestKey(line)}
               line={line}
-              separator={index < linkedPrLines.length - 1}
               surfaceClassName="text-grouped-card"
               openPullRequest={openPullRequest}
               actions={linkedPrActions}

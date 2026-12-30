@@ -43,10 +43,7 @@ export function ComposerUsageLimits({
           return (
             <AccountLimits
               key={account.id}
-              dense
-              first={index === 0}
               driver={account.driver}
-              accentColor={account.accentColor}
               label={driverLabel}
               instanceLabel={
                 account.instanceId
@@ -75,7 +72,7 @@ export function ComposerUsageLimits({
           );
         })}
         {report.accounts.length === 0 ? (
-          <View className="flex-row items-center gap-3 px-4 pt-3">
+          <View className="flex-row items-center gap-3 px-[16px] pt-3">
             <Text className="min-w-0 flex-1 text-base text-foreground">
               <T>Usage limits</T>
             </Text>
@@ -83,14 +80,7 @@ export function ComposerUsageLimits({
           </View>
         ) : null}
         {report.notices.map((notice) => (
-          <Text
-            key={notice}
-            className={
-              report.accounts.length === 0
-                ? "px-4 py-3 text-xs text-foreground-muted"
-                : "border-t border-border-subtle px-4 py-3 text-xs text-foreground-muted"
-            }
-          >
+          <Text key={notice} className="px-[16px] py-3 text-xs text-foreground-muted">
             {notice}
           </Text>
         ))}

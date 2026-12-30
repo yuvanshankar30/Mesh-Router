@@ -239,16 +239,42 @@ describe("buildThreadListItems", () => {
         row.type === "list-group"
           ? `group:${row.heading.section}:${row.heading.group.id}:${row.heading.collapsed}:${row.sharedWakeLabelText !== undefined}`
           : row.type === "list-thread"
-            ? `${row.item.thread.id}:end=${row.item.groupEnd === true}:active=${row.item.groupActive === true}:wake=${row.snoozeWakeLabelText !== undefined}:div=${row.showTrailingDivider}`
+            ? `${row.item.thread.id}:end=${row.item.groupEnd === true}:active=${row.item.groupActive === true}:wake=${row.snoozeWakeLabelText !== undefined}`
             : row.type,
       ),
     ).toEqual([
       "group:active:group-a:true:false",
-      `${pinned!.id}:end=false:active=false:wake=false:div=false`,
+      `${pinned!.id}:end=false:active=false:wake=false`,
       "list-snoozed-shelf",
       "group:snoozed:group-b:true:true",
-      `${settledOpen!.id}:end=true:active=true:wake=false:div=false`,
+      `${settledOpen!.id}:end=true:active=true:wake=false`,
     ]);
+  });
+
+  it("counts the rows under Pinned, with the unpinned members a pinned group brings along", () => {
+    const group = { id: "group-a", name: "Alpha" };
+    const layoutOf = (searchQuery: string, pinnedAt: string | null) =>
+      buildThreadListItems({
+        threads: [
+          { ...active!, title: "Alpha", group: null },
+          { ...working!, title: "Alpha", group },
+          { ...pinned!, title: "Alpha", group, pinnedAt },
+        ],
+        environmentId: null,
+        searchQuery,
+        now: NOW,
+      });
+    const layout = layoutOf("", NOW);
+    expect(layout.pinnedEndIndex).toBe(2);
+    expect(
+      layout.items
+        .map((item) => item.thread.id)
+        .slice(0, 2)
+        .toSorted(),
+    ).toEqual([working!.id, pinned!.id].toSorted());
+    expect(layout.items[2]!.thread.id).toBe(active!.id);
+    expect(layoutOf("", null).pinnedEndIndex).toBe(0);
+    expect(layoutOf("alpha", NOW)).toMatchObject({ pinnedEndIndex: 0, items: { length: 3 } });
   });
 
   it("sorts pinned and active threads once per shell update for move order and layout", () => {

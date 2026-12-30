@@ -99,7 +99,7 @@ export function SettingsProjectOverviewRouteScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedProjectKey === null ? (
@@ -432,16 +432,13 @@ function ProjectOverviewContent(props: {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection title={gt`Checkouts`}>
-        {props.members.map((member, index) => {
+      <SettingsSection title={gt`Checkouts`} separated>
+        {props.members.map((member) => {
           const environment = props.environments.find(
             (entry) => entry.environmentId === member.environmentId,
           );
           return (
-            <View
-              key={`${member.environmentId}:${member.id}`}
-              className={index === 0 ? "gap-1 p-4" : "gap-1 border-t border-border-subtle p-4"}
-            >
+            <View key={`${member.environmentId}:${member.id}`} className="gap-1 p-4">
               <Text
                 className={
                   Platform.OS === "android"
@@ -531,7 +528,7 @@ function RemoveCheckoutAction(props: {
       accessibilityLabel={gt`Remove checkout ${{ path: props.member.workspaceRoot }}`}
       disabled={props.disabled || !canRemove}
       onPress={props.onPress}
-      className="self-start rounded-full border border-border bg-card px-3 py-1.5 disabled:opacity-40"
+      className="self-start rounded-full bg-secondary px-3 py-1.5 disabled:opacity-40"
     >
       <Text className="font-t3-medium text-xs text-danger-foreground">
         <T>Remove checkout</T>

@@ -31,8 +31,8 @@ export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
       allowFontScaling={Platform.OS === "ios"}
       maxFontSizeMultiplier={1.4}
       numberOfLines={1}
-      className="font-t3-bold text-foreground"
-      style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}
+      className="font-t3-semibold text-foreground"
+      style={{ fontSize: Platform.OS === "ios" ? 17 : 20 * scale }}
     >
       {messages(TITLES[props.tab])}
     </Text>
@@ -64,7 +64,7 @@ export function SharedSlotTitle(props: { readonly tab: SharedSlotTab }) {
           size={Math.round(12 * scale)}
           tintColorClassName="accent-icon-muted"
           type="monochrome"
-          weight="semibold"
+          weight="regular"
         />
       </Pressable>
     </Menu>

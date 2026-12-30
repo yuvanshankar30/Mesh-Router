@@ -106,13 +106,13 @@ export function SettingsDiagnosticsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {!isGateApp && crashReportingAvailable ? <CrashReportsSetting /> : null}
         {!isGateApp && connectionTracesAvailable ? <ConnectionTracesSetting /> : null}
 
-        <SettingsSection title={gt`Startup crashes`}>
+        <SettingsSection separated title={gt`Startup crashes`}>
           {state.status === "loading" ? (
             <View className="items-center gap-3 px-6 py-8">
               <AppActivityIndicator />
@@ -133,9 +133,7 @@ export function SettingsDiagnosticsRouteScreen() {
               detail={gt`Nothing has taken the app down during launch in the last 7 days.`}
             />
           ) : (
-            records.map((record, index) => (
-              <CrashRow key={record.timestamp} record={record} first={index === 0} />
-            ))
+            records.map((record) => <CrashRow key={record.timestamp} record={record} />)
           )}
         </SettingsSection>
 
@@ -148,7 +146,7 @@ export function SettingsDiagnosticsRouteScreen() {
               onPress={() => void copyReport()}
             />
           </SettingsSection>
-          <Text className="px-2 text-sm leading-normal text-foreground-muted">
+          <Text className="px-[8px] text-sm leading-normal text-foreground-muted">
             <T>
               Paste the report into a GitHub issue. It contains the app version, the JavaScript
               error message, and the component stack. Error messages can quote values from the app,
@@ -201,7 +199,7 @@ function CrashReportsSetting() {
           onValueChange={change}
         />
       </SettingsSection>
-      <Text className="px-2 text-sm leading-normal text-foreground-muted">
+      <Text className="px-[8px] text-sm leading-normal text-foreground-muted">
         <T>
           When the app crashes or hits an error, it sends the error message, the stack trace, the
           app version, and the device model and OS version to the MeshRouter team. Each launch also
@@ -219,7 +217,7 @@ function ConnectionTracesSetting() {
       <SettingsSection title={gt`Connection diagnostics`}>
         <ConnectionTracesSwitch />
       </SettingsSection>
-      <Text className="px-2 text-sm leading-normal text-foreground-muted">
+      <Text className="px-[8px] text-sm leading-normal text-foreground-muted">
         {gt`When the app connects to a computer through ${{ product: "MeshRouter Connect" }}, it sends the MeshRouter team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
       </Text>
     </View>
@@ -246,10 +244,10 @@ function EmptyState(props: {
   );
 }
 
-function CrashRow(props: { readonly record: StartupCrashRecord; readonly first: boolean }) {
+function CrashRow(props: { readonly record: StartupCrashRecord }) {
   const { record } = props;
   return (
-    <View className={props.first ? "gap-1.5 p-4" : "gap-1.5 border-t border-border-subtle p-4"}>
+    <View className="gap-1.5 p-4">
       <Text className="text-xs text-foreground-muted">
         {new Date(record.timestamp).toLocaleString()}
       </Text>

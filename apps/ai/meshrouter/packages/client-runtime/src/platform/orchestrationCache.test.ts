@@ -89,4 +89,22 @@ describe("orchestration cache envelopes", () => {
 
     expect(resumableOrigin).toBeUndefined();
   });
+
+  it("does not let a shell cache from a client without changed lines resume", () => {
+    const written = encodeStoredShellSnapshot({
+      schemaVersion: ORCHESTRATION_CACHE_SCHEMA_VERSION,
+      environmentId,
+      snapshot: v2ShellSnapshot,
+      origin: {
+        serverVersion: "0.1.16",
+        databaseMigration: 187,
+        omitIdleSubagents: true,
+        omitOlderSettled: true,
+        snapshotAt: 1_000,
+      },
+    });
+
+    expect(decodeStoredShellSnapshotSync(written).origin).toBeDefined();
+    expect(() => decodeStoredShellSnapshotSync({ ...written, schemaVersion: 4 })).toThrow();
+  });
 });

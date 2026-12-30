@@ -57,6 +57,32 @@ describe("resolveThreadPrSource compatibility", () => {
     ).toMatchObject({ linkedPresentation: { number: 3 }, pullRequestRef: null });
   });
 
+  it("gives line counts only for one pull request the host counted", () => {
+    const counted = (
+      number: number,
+      counts: { additions?: number; deletions?: number; baseBranch?: string },
+    ) => linkedPr(number, { snapshot: { ...linkedPr(number).snapshot!, ...counts } });
+    const present = (...pullRequests: ThreadPullRequestLink[]) =>
+      resolveThreadPrSource(
+        { pullRequests, linkedPullRequest: null, branchPullRequest: null },
+        true,
+      ).linkedPresentation;
+    const first = counted(3, { additions: 310, deletions: 24 });
+
+    expect(present(first)?.changes).toEqual({ additions: 310, deletions: 24 });
+    expect(present(counted(3, { additions: 0, deletions: 0 }))?.changes).toBeNull();
+    expect(present(counted(3, { additions: 5 }))?.changes).toBeNull();
+    expect(present(linkedPr(3, { snapshot: null }))?.changes).toBeNull();
+    expect(present(first, counted(4, { additions: 1, deletions: 1 }))).toMatchObject({
+      kind: "pull-request",
+      others: 1,
+      changes: null,
+    });
+    expect(
+      present(first, counted(4, { additions: 1, deletions: 1, baseBranch: "change-3" })),
+    ).toMatchObject({ kind: "stack", changes: null });
+  });
+
   it("does not revive a removed modern link from the compatibility reference", () => {
     expect(
       resolveThreadPrSource(

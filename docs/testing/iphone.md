@@ -41,12 +41,13 @@ asked for the camera (delete the app first, or reset it in Settings > General > 
 
 ## Chat and voice (4 min)
 
-- [ ] Go to the threads tab and tap the **New thread** button (pencil). Choose a project on **mac**. Type "Say hello" and tap **Send**. **Expect:** the answer appears as it is written.
+- [ ] On the **Chats** tab, tap **Start a session** at the bottom. Choose a project on **mac**. Type "Say hello" and tap **Send**. **Expect:** the answer appears as it is written.
 - [ ] Tap the microphone (**Start dictation**) for the first time. **Expect:** iOS asks to use the microphone. Allow it.
 - [ ] Say one sentence, then tap **Stop voice input**. **Expect:** your words appear in the message box. Nothing is sent yet.
 - [ ] Start dictation, stay silent, stop. **Expect:** **No speech was detected.** No invented words.
 - [ ] Start dictation, then press and hold the stop button. **Expect:** cancelled. The message box is unchanged.
 - [ ] Start dictation, press Home, come back after 10 seconds. **Expect:** the app is usable and the microphone is not still recording. Write down what happened to the words.
+- [ ] Go back to **Chats** and tap the microphone beside **Start a session**. **Expect:** a new chat opens and listens at once. Stop it and go back.
 - [ ] Send a task that takes a minute, then tap **Stop agent** (leave the message box empty). **Expect:** the run stops.
 
 ## Groq key, keyboard and Full Access (8 min)
@@ -78,8 +79,8 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 
 - [ ] Tap the gear tab, then **Appearance**. Under **Color scheme**, choose **Dark**. **Expect:** the app changes to dark colors. Choose **Light**. **Expect:** light colors.
 - [ ] Start a new thread on the computer with two API accounts and open the model picker. **Expect:** the two API accounts show different initials and colors. Switch between **Light** and **Dark** in **Appearance**. **Expect:** both marks stay readable and different from each other.
-- [ ] In iOS Settings > Accessibility > Display & Text Size > Larger Text, choose the largest size. Open the threads tab, a chat and **Appearance**. **Expect:** text grows, labels wrap or put their value under them instead of overlapping, and the controls still work.
-- [ ] Turn on VoiceOver in iOS Settings > Accessibility. On the threads tab and in a chat, swipe through the controls. **Expect:** each button has a name (for example **Start dictation**, **Stop agent**, **View browser**), and a background status line is read as one phrase with its task names. Turn VoiceOver off and put text size back.
+- [ ] In iOS Settings > Accessibility > Display & Text Size > Larger Text, choose the largest size. Open **Chats**, **Usage**, a chat and **Appearance**. **Expect:** text grows, labels wrap or put their value under them instead of overlapping, and the controls still work.
+- [ ] Turn on VoiceOver in iOS Settings > Accessibility. On **Chats** and in a chat, swipe through the controls. **Expect:** each button and tab has a name (for example **Start a session**, **More**, **Stop agent**, **View browser**), a chat row is read as one phrase with its state and project, and a background status line is read as one phrase with its task names. Turn VoiceOver off and put text size back.
 
 ## Whole jobs, browser and background work (5 min)
 
@@ -91,8 +92,8 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 
 - [ ] Start a new thread on **pc**. **Expect:** it answers from the PC.
 - [ ] Open a **mac** thread, then a **pc** thread, then the **mac** one again. **Expect:** each shows its own messages.
-- [ ] In the thread list filter, pick **pc**, then **All environments**. **Expect:** only PC threads, then all.
-- [ ] Put the PC to sleep. Wait 30 seconds. **Expect:** **pc** shows as not connected. **mac** still works and PC threads stay in the list.
+- [ ] On **Chats**, tap the row under **Computers** and pick **pc**, then **All computers**. **Expect:** only PC chats, then all.
+- [ ] Put the PC to sleep. Wait 30 seconds. Tap the row under **Computers**. **Expect:** **pc** says **Offline**. **mac** still works and PC threads stay in the list.
 - [ ] Wake the PC. **Expect:** it reconnects by itself within a minute.
 
 ## Network lost and back (2 min)

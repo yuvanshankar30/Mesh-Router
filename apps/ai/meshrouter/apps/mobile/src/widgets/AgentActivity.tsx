@@ -99,19 +99,19 @@ function AgentActivity(
     }
     switch (phase) {
       case "waiting_for_approval":
-        return isLightScheme ? "#d97706" : "#fcd34d";
+        return isLightScheme ? "#8a5200" : "#f0b429";
       case "waiting_for_input":
-        return isLightScheme ? "#4f46e5" : "#a5b4fc";
+        return isLightScheme ? "#8a5200" : "#f0b429";
       case "failed":
-        return isLightScheme ? "#dc2626" : "#fca5a5";
+        return isLightScheme ? "#b42318" : "#ff7a7a";
       case "completed":
-        return isLightScheme ? "#059669" : "#6ee7b7";
+        return isLightScheme ? "#1c1c1c" : "#eeeeee";
       case "stale":
         return secondaryForeground;
       case "starting":
       case "running":
       default:
-        return isLightScheme ? "#0284c7" : "#7dd3fc";
+        return isLightScheme ? "#666666" : "#9c9c9c";
     }
   };
 

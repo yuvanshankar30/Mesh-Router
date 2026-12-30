@@ -51,7 +51,8 @@ final class PhoneTests: XCTestCase {
   func testTerminal() throws {
     tap(chat)
     tap(app.buttons["More actions"])
-    tap(app.buttons["Terminal"])
+    // The menu changes when the computer answers, and a tap at that moment opens nothing.
+    tap(app.buttons["Terminal"], until: text(containing: "Open new terminal"))
     tap(text(containing: "Open new terminal"))
     see(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 't3-terminal-'")).firstMatch)
     // The terminal has no text field that a test can find, so press the keys.
@@ -59,6 +60,52 @@ final class PhoneTests: XCTestCase {
     tap(app.keyboards.buttons["Send"])
     try read("Darwin")
     try picture("terminal")
+  }
+
+  /// A row says in words what its colours and marks show.
+  func testChatRows() throws {
+    see(row(environment["CHANGED_CHAT"]!, saying: "31 lines added, 4 removed by this chat"))
+    see(row(environment["FAILED_CHAT"]!, saying: "Failed"))
+    see(chat)
+    XCTAssertFalse(chat.label.contains("lines added"), chat.label)
+  }
+
+  func testListControls() throws {
+    let changed = environment["CHANGED_CHAT"]!
+    see(row(changed))
+    tap(app.buttons["workspace-more"])
+    for title in ["Projects", "Group by project"] { see(app.buttons[title]) }
+    tap(app.buttons["Select chats"])
+    wait(for: row(changed), until: "value CONTAINS ', unchecked'")
+    tap(row(changed))
+    wait(for: row(changed), until: "value CONTAINS ', checked'")
+    tap(app.buttons["Done"])
+    see(app.buttons["start-session"])
+
+    // Not app.buttons: iOS files whatever opens a menu under "other".
+    tap(app.descendants(matching: .any)[environment["COMPUTER"]!].firstMatch)
+    tap(app.buttons["Manage computers"])
+    see(app.navigationBars["Environments"])
+    tap(back)
+
+    tap(tab("threads"))
+    tap(app.buttons["workspace-search"])
+    type(changed, into: app.searchFields.firstMatch)
+    see(row(changed))
+    XCTAssert(chat.waitForNonExistence(timeout: 120), "The search still shows another chat")
+  }
+
+  func testEveryTab() throws {
+    see(chat)
+    for (id, title) in [
+      ("pullRequests", "PRs"), ("dictation", "Dictation"), ("usage", "Usage"), ("settings", "Settings"),
+      ("threads", "Chats"),
+    ] {
+      tap(tab(id))
+      wait(for: tab(id), until: "selected == true")
+      see(app.navigationBars[title])
+      see(id == "threads" ? app.buttons["start-session"] : app.navigationBars[title].buttons["New chat"])
+    }
   }
 
   /// The main screens, to look at. iOS itself checks for what a person would miss: cut-off words,
@@ -70,15 +117,24 @@ final class PhoneTests: XCTestCase {
     see(app.buttons["Open localhost:\(environment["PAGE_PORT"]!)"])
     try look("chat")
     tap(back)
-    tap(app.buttons["New chat"])
+    tap(app.buttons["start-session"])
     see(app.textViews["Ask anything"])
     try look("new-chat")
     tap(back)
-    for (tab, words, name) in [
-      ("PRs", "No matching pull requests", "pull-requests"), ("Usage", "Show agent usage?", "usage"),
-      ("Dictation", "Groq key", "dictation"), ("Settings", "Notifications", "settings"),
+    tap(tab("usage"))
+    // Asked once: the computer remembers the answer for the next looks.
+    let refuse = app.buttons["Don't allow"]
+    if refuse.waitForExistence(timeout: 15) {
+      try look("usage-access")
+      tap(refuse)
+    }
+    see(text(containing: "5-hour"))
+    try look("usage")
+    for (id, words, name) in [
+      ("pullRequests", "No matching pull requests", "pull-requests"), ("dictation", "Groq key", "dictation"),
+      ("settings", "Notifications", "settings"),
     ] {
-      tap(app.tabBars.buttons[tab])
+      tap(tab(id))
       see(text(containing: words))
       try look(name)
     }
@@ -88,6 +144,15 @@ final class PhoneTests: XCTestCase {
       try look(row.lowercased())
       tap(back)
     }
+    tap(tab("threads"))
+    see(app.buttons["start-session"])
+    app.swipeUp()
+    try look("chats-scrolled")
+    tap(app.buttons["workspace-search"])
+    type(environment["CHANGED_CHAT"]!, into: app.searchFields.firstMatch)
+    app.searchFields.firstMatch.typeText("\n")  // Puts the keyboard away.
+    see(row(environment["CHANGED_CHAT"]!))
+    try look("search")
   }
 
   private func look(_ name: String) throws {
@@ -143,6 +208,26 @@ final class PhoneTests: XCTestCase {
   private func text(containing words: String) -> XCUIElement {
     app.descendants(matching: .any)
       .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+  }
+
+  /// A chat in the list. Its label starts with its title and goes on with its state.
+  private func row(_ title: String, saying words: String = "") -> XCUIElement {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", title, words.isEmpty ? title : words))
+      .firstMatch
+  }
+
+  private func tab(_ id: String) -> XCUIElement {
+    app.descendants(matching: .any)["workspace-tab-\(id)"].firstMatch
+  }
+
+  private func wait(
+    for element: XCUIElement, until condition: String, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    see(element, file: file, line: line)
+    let met = expectation(for: NSPredicate(format: condition), evaluatedWith: element)
+    XCTAssertEqual(
+      XCTWaiter.wait(for: [met], timeout: 120), .completed, "\(element) is not: \(condition)", file: file, line: line)
   }
 
   /// Long, because GitHub's small Macs can take a minute for what takes a second here.

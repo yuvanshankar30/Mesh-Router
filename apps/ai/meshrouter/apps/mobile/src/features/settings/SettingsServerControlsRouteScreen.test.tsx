@@ -20,6 +20,7 @@ const { Children, mocks } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   View: Children,
   Alert: { alert: mocks.alert },
   Pressable: ({

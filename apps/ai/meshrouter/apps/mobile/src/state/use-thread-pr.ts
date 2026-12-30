@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { knownLineChanges } from "@t3tools/client-runtime/state/thread-line-changes";
 import {
   createLinkedPullRequestSummaryAtomFamily,
   pullRequestDetailToVcsStatus,
@@ -141,14 +142,17 @@ export function useThreadPr(thread: EnvironmentThreadShell | null): ThreadPrPres
   const summaryPresentation =
     summary === undefined
       ? null
-      : presentThreadPr(
-          pullRequestDetailToVcsStatus(summary),
-          {
-            kind: summary.provider,
-            name: summary.provider,
-            baseUrl: "",
-          },
-          resolve,
-        );
+      : {
+          ...presentThreadPr(
+            pullRequestDetailToVcsStatus(summary),
+            {
+              kind: summary.provider,
+              name: summary.provider,
+              baseUrl: "",
+            },
+            resolve,
+          ),
+          changes: knownLineChanges(summary),
+        };
   return linkedPresentation ?? summaryPresentation;
 }

@@ -255,7 +255,7 @@ export function IssueCommentComposer(props: {
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange(event.nativeEvent.layout.height)}
-      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[12px]"}
+      className={Platform.OS === "android" ? "bg-screen px-[12px]" : "px-[16px]"}
       style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
     >
       <View
@@ -283,7 +283,10 @@ export function IssueCommentComposer(props: {
           }}
         >
           {props.blocked !== null ? (
-            <View className="h-[44px] flex-row items-center">
+            <View
+              className="h-[44px] flex-row items-center"
+              style={{ marginHorizontal: chrome.rowInset }}
+            >
               <Text
                 className="min-w-0 flex-1 text-base text-foreground-muted"
                 style={{ paddingLeft: EDITOR_LEADING_INSET }}
@@ -312,7 +315,10 @@ export function IssueCommentComposer(props: {
                   {/* Send stays where the one-row composer puts it. */}
                   <View
                     className="flex-row items-center"
-                    style={{ paddingLeft: EDITOR_LEADING_INSET - 8 }}
+                    style={{
+                      marginHorizontal: chrome.rowInset,
+                      paddingLeft: EDITOR_LEADING_INSET - 8,
+                    }}
                   >
                     <View className="min-w-0 flex-1 items-start">{audienceMenu}</View>
                     {dictationButton}
@@ -320,7 +326,10 @@ export function IssueCommentComposer(props: {
                   </View>
                 </View>
               ) : (
-                <View onLayout={compactEditor.onRowLayout}>
+                <View
+                  style={{ marginHorizontal: chrome.rowInset }}
+                  onLayout={compactEditor.onRowLayout}
+                >
                   <View className="flex-row items-end">
                     <View style={{ width: EDITOR_LEADING_INSET - 8 }} />
                     <Animated.View

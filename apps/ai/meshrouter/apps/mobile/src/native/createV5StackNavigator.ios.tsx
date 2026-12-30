@@ -29,7 +29,10 @@ import {
 import { StyleSheet, View } from "react-native";
 import { Stack } from "react-native-screens";
 import { NativeScrollEdgeEffectsContext } from "./NativeScrollViewMarker";
-import { V5StackHeader } from "./V5StackHeader.ios";
+import { useDeviceType } from "./native-layout-metrics";
+import { PAGE_HEADER_SCROLL_EDGE_EFFECTS } from "./scrollEdgeEffects";
+import { PageHeaderFade, V5StackHeader } from "./V5StackHeader.ios";
+import type { AppScreenOptions } from "./glass-header-options";
 import type { AppNativeStackNavigationOptions } from "./StackHeader";
 import { NativeColumnContent } from "./NativeColumnContent.ios";
 import {
@@ -64,6 +67,7 @@ export function V5CardStackView(
   },
 ) {
   const { preventedRoutes } = usePreventRemoveContext();
+  const phone = useDeviceType() === "phone";
   // Options a screen set inside this workspace tab slot, over its route's.
   const slot = use(WorkspaceSlotOptionsContext);
   const tabActivity = use(NativeWorkspaceTabActivityContext);
@@ -277,9 +281,16 @@ export function V5CardStackView(
                       (options as AppNativeStackNavigationOptions).nativeContentInsetHorizontally
                     }
                   >
-                    <NativeScrollEdgeEffectsContext value={options.scrollEdgeEffects}>
+                    <NativeScrollEdgeEffectsContext
+                      value={
+                        phone && (options as AppScreenOptions).headerOnPage
+                          ? PAGE_HEADER_SCROLL_EDGE_EFFECTS
+                          : options.scrollEdgeEffects
+                      }
+                    >
                       {descriptor.render()}
                     </NativeScrollEdgeEffectsContext>
+                    <PageHeaderFade options={options} />
                   </NativeColumnContent>
                 </NavigationRouteContext>
               </NavigationContext>
