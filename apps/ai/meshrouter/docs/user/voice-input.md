@@ -169,9 +169,9 @@ If clean-up is slow, fails, or hits a limit, the plain words go in with one of t
 Change your mind while you talk, and only your last version is written. "Thursday, no, Wednesday" writes Wednesday.
 
 - Say it as you would to a person: "actually no", "no wait", "I meant", "or rather", "scratch that", "never mind", "forget that", "let me start over". The usual words in German, Spanish, French, Italian, Portuguese, Dutch and Romanian count too. In other languages only small corrections work.
-- You can take back a lot, even several sentences. What you did not take back stays.
+- You can take back a lot, even several sentences, with words such as "never mind" or "scratch that" as a sentence of their own. "No wait" or "go back" takes back one sentence at most. What you did not take back stays.
 - Words that only look like it stay: "I actually like it", "no, thank you", "wait for me".
-- If you take all of it back, nothing is written. You see "Nothing to write.", and **Use plain words** puts in what you said. In a long dictation, end with clear words such as "never mind" or "scratch that": "cancel that" or "go back" at the end may be part of the text, so the plain words go in.
+- If you take all of it back, nothing is written. You see "Nothing to write.", and **Use plain words** puts in what you said, until you type or move to another place. If you moved before the answer came, what you said is only in **History**, when that is on. In a long dictation, end with clear words such as "never mind" or "scratch that" as a sentence of their own: "cancel that" or "he said, never mind" at the end may be part of the text, so the plain words go in.
 - It works inside one dictation. It never deletes what an earlier dictation wrote.
 - It needs clean-up, so a Groq key and any tone except **Exact words**. When you take something back, the keyboard waits up to 6 seconds for clean-up (longer for long texts). If clean-up is slow, fails or its answer can't be trusted, the plain words go in, taken-back words included, with a note and **Try tone again**.
 - Clean-up is done by an AI model, so it can miss one. Read the text before you send it.

@@ -746,7 +746,10 @@ check(nothing == Heard(text: "", notice: nil, plainWords: "call Sam, never mind"
 check(!kept() && !dictation.canRetry, "and the sound goes")
 engine.result = usualResult
 var offer = PromptNotices()
-offer.showNothingToWrite("call Sam, never mind")
+offer.showNothingToWrite("call Sam, never mind", joinsText: true)
+check(offer.usingPlainWords(in: "Hi.") == "Hi. call Sam, never mind", "after Try again they join the text")
+offer.showNothingToWrite("call Sam, never mind", joinsText: false)
+check(offer.usingPlainWords(in: "Hi.") == "call Sam, never mind", "after Speak again they take its place")
 check(offer.notice == "Nothing to write." && offer.problem == nil && offer.plainWords != nil, "said calmly, with the words")
 offer.textChanged(isEmpty: false, canRetry: false)
 check(offer == PromptNotices(), "typing or using them ends it")

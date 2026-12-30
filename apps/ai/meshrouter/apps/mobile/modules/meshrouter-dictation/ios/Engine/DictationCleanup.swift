@@ -322,6 +322,16 @@ nonisolated enum DictationCleanup {
     private static let takesAll = #"\b(?:never\s?mind|scratch\s+that|actually,?\s+no|no,?\s+wait|wait,?\s+no|"#
         + #"(?:scratch|delete|erase|strike|cancel|forget|ignore|disregard)\s+(?:about\s+)?(?:all\s+(?:of\s+)?that|everything|what\s+i)|"#
         + #"take\s+(?:that|it)\s+back|laisse\s+tomber|laat\s+maar|lascia\s+(?:stare|perdere)|deixa\s+(?:pra|para)\s+lá)\b"#
+    /// The words of a correction that takes back one sentence at most: "no wait", "go back", "start over". Any other
+    /// word in it, as in "never mind", "delete that" or "let me start over", may take back all of it.
+    private static let smallCorrections = ordinaryOrders.union(
+        """
+        actually no not wait sorry hang hold on oh okay nah well um uh hmm hm second thought thoughts do make \
+        please it that this cancel nein nee nö warte halt stopp moment ach äh ähm doch nicht espera perdón perdona \
+        non attends attendez pardon anzi aspetta na verdade aliás não wacht toch niet de fapt nu stai așteaptă aşteaptă
+        """.split(whereSeparator: \.isWhitespace).map(String.init))
+    /// "Go back" and "start again" at the end are as likely what to do next.
+    private static let ordinaryOrders: Set<String> = ["go", "going", "back", "up", "start", "starting", "over", "again", "from", "the", "top"]
     /// What follows a correction inside a sentence, such as "to Priya" or "the blue one": it needs the words before.
     private static let fragmentStarts: Set<String> = Set(
         """
@@ -338,8 +348,10 @@ nonisolated enum DictationCleanup {
         var startsSentence: Bool
         var isFragment: Bool
         var isLastSentence: Bool
-        /// "Never mind", and not "go back".
-        var takesAll: Bool
+        /// One of `smallCorrections`, or said inside a sentence, as in "my sister said, never mind, …".
+        var isSmall: Bool
+        /// Whether nothing at all may be left when nothing follows it.
+        var leavesNothing: Bool
         /// The sentences before the one it corrects. They are not taken back by a correction of a few words.
         var earlier: String { DictationCleanup.sentences(before).dropLast().joined() }
     }
@@ -354,6 +366,7 @@ nonisolated enum DictationCleanup {
         guard let regex = try? NSRegularExpression(pattern: takeBack, options: .caseInsensitive) else { return [] }
         let plain = heard.replacingOccurrences(of: "’", with: "'")
         func hasWords(_ text: some StringProtocol) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
+        let isLong = heard.filter { $0.isLetter || $0.isNumber }.count >= 60
         var marks: [Range<String.Index>] = []
         for match in regex.matches(in: plain, range: NSRange(plain.startIndex..., in: plain)) {
             guard let range = Range(match.range, in: plain) else { continue }
@@ -389,7 +402,10 @@ nonisolated enum DictationCleanup {
             return TakenBack(
                 before: before, after: hasWords(after) ? after : "", startsSentence: startsSentence,
                 isFragment: !isEnding(after) && (fragmentStarts.contains(first) || first.first?.isNumber == true || isName || isOneWord),
-                isLastSentence: isLastSentence, takesAll: takesAll)
+                isLastSentence: isLastSentence, isSmall: !isAlone || smallCorrections.isSuperset(of: marker),
+                // As FreeFlow, from 60 letters and digits up an ordinary phrase such as "cancel that" is not enough.
+                // Nor is "he just said, never mind".
+                leavesNothing: isLong ? takesAll && isAlone : !ordinaryOrders.isSuperset(of: marker))
         }
     }
 
@@ -407,7 +423,7 @@ nonisolated enum DictationCleanup {
         for part in taken.suffix(12).reversed() where !part.isFragment && !(part.after.isEmpty && words(part.before).isEmpty) {
             let sentences = sentences(part.before)
             // All of it first, then the last one, two, three.
-            let kept = part.isLastSentence ? [max(0, sentences.count - 1)]
+            let kept = part.isLastSentence || part.isSmall ? [max(0, sentences.count - 1)]
                 : [0] + (1...4).map { sentences.count - $0 }.filter { $0 > 0 }
             readings += kept.map { (sentences.prefix($0).joined() + part.after).trimmingCharacters(in: .whitespacesAndNewlines) }
             // "Hi Sam, can you …? Never mind, I found it." is still for Sam.
@@ -442,11 +458,9 @@ nonisolated enum DictationCleanup {
             : left == ["yes"] && spoken.suffix(2) == ["so", "yes"]
     }
 
-    /// Whether the words themselves show that all of them were taken back. As FreeFlow, from 60 letters and digits
-    /// up an ordinary phrase such as "cancel that" is not enough.
-    private static func tookAllBack(_ heard: String, _ taken: [TakenBack]) -> Bool {
-        let isShort = heard.filter { $0.isLetter || $0.isNumber }.count < 60
-        return taken.contains { $0.after.isEmpty && ($0.takesAll || isShort) && !words($0.before).isEmpty }
+    /// Whether the words themselves show that all of them were taken back.
+    private static func tookAllBack(_ taken: [TakenBack]) -> Bool {
+        taken.contains { $0.after.isEmpty && $0.leavesNothing && !words($0.before).isEmpty }
     }
 
     private static let greetings: Set<String> = [
@@ -510,7 +524,7 @@ nonisolated enum DictationCleanup {
         let readings = readings(taken)
         // FreeFlow's word for "nothing is left". Believed only when the words themselves say so.
         if answer.isEmpty || answer == "EMPTY",
-           tookAllBack(heard, taken) || saysNothing(heard, spoken) {
+           tookAllBack(taken) || saysNothing(heard, spoken) {
             return .good("")
         }
         guard !answered.isEmpty else { return .refused }
@@ -558,8 +572,8 @@ nonisolated enum DictationCleanup {
         guard length <= longest, length >= shortest else { return false }
         // "…, no wait, at four" changes a part of its sentence, so some of that sentence has to be there too.
         if let left, left.isFragment, !left.startsSentence {
-            let before = words(left.before), after = Set(words(left.after))
-            if before.count >= after.count + 3, after.union(openers).isSuperset(of: answered) { return false }
+            let before = Set(words(left.before)).subtracting(words(left.after)).subtracting(openers)
+            if before.count >= 3, before.isDisjoint(with: answered) { return false }
         }
 
         // A greeting nobody said means a letter was written for them.
