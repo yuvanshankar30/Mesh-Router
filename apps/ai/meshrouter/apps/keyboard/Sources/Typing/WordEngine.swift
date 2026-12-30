@@ -1,0 +1,229 @@
+import Foundation
+import CoreGraphics
+
+nonisolated struct KeyFrame: Sendable {
+    let letter: Character
+    let frame: CGRect
+}
+
+nonisolated struct TouchPoint: Sendable {
+    let x: CGFloat
+    let y: CGFloat
+    let time: TimeInterval
+}
+
+nonisolated struct TypedKey: Sendable {
+    let letter: Character
+    let point: CGPoint
+}
+
+nonisolated struct WordGuess: Sendable, Equatable {
+    let word: String
+    let score: Double
+}
+
+nonisolated struct TapCorrection: Sendable, Equatable {
+    let guesses: [WordGuess]
+    let replacement: String?
+}
+
+nonisolated struct KeyLayout: Sendable {
+    var centers = [CGPoint](repeating: .zero, count: 26)
+    var pitch = 1.0
+    var ready = false
+
+    init(_ keys: [KeyFrame] = []) {
+        var seen = Set<Int>()
+        for key in keys {
+            guard let byte = key.letter.asciiValue, (97...122).contains(byte | 32),
+                  key.frame.midX.isFinite, key.frame.midY.isFinite else { continue }
+            let index = Int(byte | 32) - 97
+            centers[index] = CGPoint(x: key.frame.midX, y: key.frame.midY)
+            seen.insert(index)
+        }
+        guard seen.count == 26 else { return }
+        let span = centers.map(\.x)
+        pitch = (span.max()! - span.min()!) / 9
+        ready = pitch.isFinite && pitch > 0
+    }
+}
+
+nonisolated struct Candidates {
+    var items = [WordGuess]()
+    var cutoff: Double { items.count < 5 ? -.infinity : items[4].score }
+
+    mutating func add(_ word: String, _ score: Double) {
+        guard score > cutoff else { return }
+        if let i = items.firstIndex(where: { $0.word.lowercased() == word.lowercased() }) {
+            guard score > items[i].score else { return }
+            items.remove(at: i)
+        }
+        let i = items.firstIndex(where: { $0.score < score }) ?? items.count
+        items.insert(WordGuess(word: word, score: score), at: i)
+        if items.count > 5 { items.removeLast() }
+    }
+
+    func cased(_ typed: String) -> [WordGuess] {
+        guard typed.first?.isUppercase == true else { return items }
+        let caps = typed.count > 1 && typed == typed.uppercased()
+        return items.map { guess in
+            let word = caps ? guess.word.uppercased() : guess.word.prefix(1).uppercased() + guess.word.dropFirst()
+            return WordGuess(word: word, score: guess.score)
+        }
+    }
+}
+
+nonisolated struct UserWord: Sendable {
+    let word: String
+    let bytes: [UInt8]
+    let count: Int
+    var weight: Int { count == 1 ? 160 : min(255, 215 + count * 4) }
+
+    init?(_ word: String, count: Int) {
+        guard (1...48).contains(word.utf8.count),
+              word.allSatisfy({ $0.isLetter || $0 == "'" || $0 == "’" }) else { return nil }
+        self.word = word
+        self.count = count
+        self.bytes = WordEngine.key(word)
+    }
+}
+
+nonisolated struct Vocabulary: Sendable {
+    var keys = KeyLayout()
+    var personal = [String: UserWord]()
+    var history = [String: UserWord]()
+    var saturated = false
+
+    func each(_ body: (UserWord) -> Void) {
+        for entry in personal.values { body(entry) }
+        for entry in history.values { body(entry) }
+    }
+}
+
+// All writes under lock. Each query takes a single copy-on-write snapshot
+// before touching mapped data, so a swipe never blocks a layout change.
+nonisolated final class WordEngine: @unchecked Sendable {
+    let lexicon: Lexicon
+    private let lock = NSLock()
+    private var state = Vocabulary()
+    var vocabulary: Vocabulary { lock.withLock { state } }
+
+    init(data: Data) throws { lexicon = try Lexicon(data: data) }
+
+    func setKeys(_ keys: [KeyFrame]) {
+        let layout = KeyLayout(keys)
+        lock.withLock { state.keys = layout }
+    }
+
+    static func normalized(_ text: String) -> String {
+        text.lowercased().replacingOccurrences(of: "’", with: "'")
+    }
+
+    static func key(_ word: String) -> [UInt8] {
+        let bytes = normalized(word).utf8.filter { $0 != 39 }
+        return bytes.allSatisfy { (97...122).contains($0) } ? bytes : []
+    }
+
+    func addPersonal(_ words: [String]) {
+        lock.withLock {
+            for word in words {
+                guard state.personal.count < 1024 else { break }
+                if let entry = UserWord(word, count: 0) {
+                    state.personal[Self.normalized(word)] = entry
+                }
+            }
+        }
+    }
+
+    func learn(_ word: String) {
+        guard word.utf8.count <= 48 else { return }
+        let key = Self.normalized(word)
+        lock.withLock {
+            let count = min(10, (state.history[key]?.count ?? 0) + 1)
+            guard let entry = UserWord(word, count: count) else { return }
+            if count == 1 && state.history.count == 4096 {
+                if let old = state.history.first(where: { $0.value.count == 1 }) {
+                    state.history.removeValue(forKey: old.key)
+                } else {
+                    // Never silently start replacing kept spellings after eviction.
+                    state.saturated = true
+                    return
+                }
+            }
+            state.history[key] = entry
+        }
+    }
+
+    func forget(_ word: String) {
+        let key = Self.normalized(word)
+        lock.withLock {
+            state.history.removeValue(forKey: key)
+            state.personal.removeValue(forKey: key)
+        }
+    }
+
+    private nonisolated struct Saved: Codable {
+        let words: [String: Int]
+        let saturated: Bool
+    }
+
+    var learned: Data {
+        let snapshot = vocabulary
+        let saved = Saved(words: Dictionary(uniqueKeysWithValues: snapshot.history.values.map { ($0.word, $0.count) }),
+                          saturated: snapshot.saturated)
+        return (try? JSONEncoder().encode(saved)) ?? Data()
+    }
+
+    func restore(learned: Data) {
+        guard learned.count <= 300_000,
+              let saved = try? JSONDecoder().decode(Saved.self, from: learned),
+              saved.words.count <= 4096 else { return }
+        var history = [String: UserWord]()
+        for (word, count) in saved.words {
+            guard (1...10).contains(count), let entry = UserWord(word, count: count) else { return }
+            history[Self.normalized(word)] = entry
+        }
+        lock.withLock {
+            state.history = history
+            state.saturated = saved.saturated
+        }
+    }
+
+    func context(_ text: String) -> [String] {
+        let end = text.suffix(80).reversed().drop(while: { $0 == " " || $0 == "\t" })
+        let word = String(end.prefix(while: { $0.isLetter || $0 == "'" || $0 == "’" }).reversed())
+        return lexicon.contexts[Self.normalized(word)] ?? []
+    }
+
+    func next(after before: String) -> [WordGuess] {
+        let choices = context(before)
+        let result = choices.isEmpty ? lexicon.contexts["*"] ?? [] : choices
+        return result.prefix(5).enumerated().map { WordGuess(word: $0.element, score: Double(5 - $0.offset)) }
+    }
+
+    func complete(_ prefix: String, before: String) -> [WordGuess] {
+        guard !prefix.isEmpty else { return next(after: before) }
+        guard prefix.utf8.count <= 48 else { return [] }
+        let key = Self.key(prefix)
+        let lower = Self.normalized(prefix)
+        let context = context(before)
+        var best = Candidates()
+        if !key.isEmpty {
+            lexicon.read { view in
+                for i in view.boundary(key)..<view.boundary(key, upper: true) {
+                    let score = Double(view.weight(i))
+                    guard score > best.cutoff else { continue }
+                    let word = view.word(i)
+                    if !lower.contains("'") || word.lowercased().hasPrefix(lower) { best.add(word, score) }
+                }
+            }
+            for (i, word) in context.enumerated() where word.lowercased().hasPrefix(lower) {
+                best.add(word, 280 - Double(i))
+            }
+        }
+        vocabulary.each { entry in
+            if Self.normalized(entry.word).hasPrefix(lower) { best.add(entry.word, Double(entry.weight + 40)) }
+        }
+        return best.cased(prefix)
+    }
+}
