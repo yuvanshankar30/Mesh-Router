@@ -9,11 +9,12 @@ here = Path(__file__).resolve().parent
 output = here.parents[1] / "Resources/Typing/English.bin"
 words = {}
 # Keep these out of all indexes. A user may still add them locally.
-excluded = re.compile(
-    r"fuck|shit|bitch|cunt|dick|cock|twat|piss|crap|damn|bastard|bullshit|"
-    r"asshole|arse|wank|douche|slut|whore|fagg|nigg|puss[yie]|bollock|"
-    r"^(ass|asses|asshat|hell|fag|prick|screw|suck|sucks|tit|tits|dumbass|jackass)$"
-)
+exclusions = (here / "excluded.txt").read_text()
+filters = {}
+for row in exclusions.splitlines():
+    kind, *items = row.split()
+    filters[kind] = items
+excluded = re.compile("|".join(filters["contains"]) + "|^(" + "|".join(filters["exact"]) + ")$")
 
 
 def add(word, weight):
@@ -76,7 +77,7 @@ else:
 
 if len(words) < 80000:
     sys.exit("Too few words. Check the source format.")
-choices = "".join(k + " " + " ".join(v) + "\n" for k, v in contexts.items())
+choices = "".join(k + " " + " ".join(v) + "\n" for k, v in contexts.items()) + exclusions
 records, letters, groups = bytearray(), bytearray(), [[] for _ in range(26 * 26)]
 for index, (_, (word, weight)) in enumerate(sorted(words.items(), key=lambda p: p[0].replace("'", ""))):
     spelling = word.replace("'", "").encode("ascii")

@@ -7,6 +7,7 @@ nonisolated extension WordEngine {
         let original = Self.key(typed)
         guard (1...25).contains(original.count) else { return unchanged }
         let lower = Self.normalized(typed)
+        guard !lexicon.excluded(lower) else { return unchanged }
         let snapshot = vocabulary
         let kept = snapshot.saturated || snapshot.personal[lower] != nil || (snapshot.history[lower]?.count ?? 0) >= 2
         let layout = snapshot.keys
@@ -17,7 +18,6 @@ nonisolated extension WordEngine {
         }
         var best = Candidates()
         var exact = false
-        var apostrophe = false
 
         func score(_ word: String, _ weight: Int, cost: Double) {
             let normalized = word.lowercased()
@@ -27,10 +27,9 @@ nonisolated extension WordEngine {
             if cost > 0 && normalized.contains("'") { value -= 12 }
             if cost == 0 {
                 if normalized == lower {
-                    exact = true
+                    exact = typed != "i"
                     value += 250
                 } else if normalized.contains("'") && !lower.contains("'") {
-                    apostrophe = true
                     value += 130
                 } else { return }
             }
@@ -50,7 +49,11 @@ nonisolated extension WordEngine {
 
             lookup(original, 0)
             snapshot.each { entry in
-                if entry.bytes == original { score(entry.word, entry.weight, cost: 0) }
+                if entry.bytes == original {
+                    score(entry.word, entry.weight, cost: 0)
+                } else if original.count >= 3 && Self.oneEdit(original, entry.bytes) {
+                    score(entry.word, entry.weight, cost: 30)
+                }
             }
             if original.count < 2 || lower.contains("'") { return }
             var edit = original
@@ -111,13 +114,28 @@ nonisolated extension WordEngine {
         }
 
         let guesses = best.cased(typed)
-        guard let first = guesses.first, !kept, !exact, lower != "hell",
+        guard let first = guesses.first, !kept, !exact,
               first.word != typed, first.score >= 100,
               original.count > 1 || lower == "i" else {
             return TapCorrection(guesses: guesses, replacement: nil)
         }
         let mixedCase = typed.dropFirst().contains(where: \.isUppercase) && typed != typed.uppercased()
-        let replace = !mixedCase && (apostrophe || !lower.contains("'"))
+        let replace = !mixedCase && !lower.contains("'")
         return TapCorrection(guesses: guesses, replacement: replace ? first.word : nil)
+    }
+
+    // The small personal vocabulary has no mapped prefix index.
+    private static func oneEdit(_ a: [UInt8], _ b: [UInt8]) -> Bool {
+        if abs(a.count - b.count) > 1 { return false }
+        let n = min(a.count, b.count)
+        var i = 0
+        while i < n && a[i] == b[i] { i += 1 }
+        if i == n { return true }
+        if a.count == b.count {
+            let swapped = i + 1 < n && a[i] == b[i + 1] && a[i + 1] == b[i]
+            let from = i + (swapped ? 2 : 1)
+            return a[from...].elementsEqual(b[from...])
+        }
+        return a[(i + a.count - n)...].elementsEqual(b[(i + b.count - n)...])
     }
 }

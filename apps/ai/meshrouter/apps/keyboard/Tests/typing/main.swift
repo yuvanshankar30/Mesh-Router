@@ -151,6 +151,7 @@ func run(seed: UInt64) {
     print("seed", seed, "600 total, first/top3/fixed/changed", top, three, correct, changed, byType)
     print("mean ms swipe/10 letters 60 points/correct/complete", swipeTime / 600, time, tapTime / 600, completionTime / 600)
     print("footprint delta bytes", footprint() - baseline)
+    precondition(top >= 540 && three >= 582 && correct >= 510 && changed < 3)
     print("missed top 3", misses, "false changes", falseChanges)
     if CommandLine.arguments.contains("--debug") { print("tap errors", mistakes) }
 }
@@ -158,7 +159,7 @@ run(seed: 42)
 run(seed: 1987)
 
 func replacement(_ word: String) -> String? { engine.correct([], typed: word, before: "").replacement }
-func examples() throws {
+func examples() {
     precondition((try? WordEngine(data: Data(data.prefix(256)))) == nil)
     precondition(engine.next(after: "thank ").first?.word == "you")
     precondition(engine.next(after: "good. ").first?.word == "I")
@@ -169,10 +170,15 @@ func examples() throws {
         precondition(replacement(typed) == expected, "Unexpected correction of \(typed)")
     }
     precondition(replacement("well") == nil)
+    precondition(replacement("i") == "I")
+    precondition(replacement("shit") == nil)
     precondition(replacement("we’ll") == nil)
     precondition(replacement("r2d2") == nil)
     precondition(engine.swipe([], before: "").isEmpty)
-    engine.addPersonal(["Zerovia"])
+    engine.addPersonal(["Zerovia", "fuck"])
+    precondition(replacement("zerovua") == "Zerovia")
+    var rng = Noise(seed: 77)
+    precondition(engine.swipe(rng.swipe("zerovia"), before: "").first?.word == "Zerovia")
     precondition(engine.complete("zerov", before: "").first?.word == "Zerovia")
     engine.learn("teh")
     engine.learn("teh")
@@ -189,4 +195,29 @@ func examples() throws {
     precondition(!engine.complete("fuc", before: "").contains { $0.word == "fuck" })
     print("Behavior checks passed")
 }
-try examples()
+examples()
+
+func stress() {
+    var rng = Noise(seed: 90125)
+    var first = 0, three = 0
+    for word in words {
+        let path = rng.swipe(word.lowercased(), sigma: 11)
+        let guesses = engine.swipe(path, before: "")
+        if guesses.first?.word == word { first += 1 }
+        if guesses.prefix(3).contains(where: { $0.word == word }) { three += 1 }
+    }
+    print("Higher noise, seed 90125, first/top3", first, three)
+
+    func token(_ i: Int) -> String {
+        let suffix = [i / 676, (i / 26) % 26, i % 26].map { UInt8($0 + 97) }
+        return "zexample" + String(decoding: suffix, as: UTF8.self)
+    }
+    for i in 0..<4096 { engine.learn(token(i)) }
+    engine.addPersonal((4096..<5120).map(token))
+    let saved = engine.learned
+    print("Full vocabulary footprint delta bytes", footprint() - baseline)
+    engine.restore(learned: saved)
+    print("After restore footprint delta bytes", footprint() - baseline)
+    precondition(engine.complete("zexample", before: "").count == 5)
+}
+stress()

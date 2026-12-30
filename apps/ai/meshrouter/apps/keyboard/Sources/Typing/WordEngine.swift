@@ -75,6 +75,7 @@ nonisolated struct Candidates {
 
 nonisolated struct UserWord: Sendable {
     let word: String
+    let lower: String
     let bytes: [UInt8]
     let count: Int
     var weight: Int { count == 1 ? 160 : min(255, 215 + count * 4) }
@@ -83,6 +84,7 @@ nonisolated struct UserWord: Sendable {
         guard (1...48).contains(word.utf8.count),
               word.allSatisfy({ $0.isLetter || $0 == "'" || $0 == "’" }) else { return nil }
         self.word = word
+        self.lower = WordEngine.normalized(word)
         self.count = count
         self.bytes = WordEngine.key(word)
     }
@@ -128,8 +130,8 @@ nonisolated final class WordEngine: @unchecked Sendable {
         lock.withLock {
             for word in words {
                 guard state.personal.count < 1024 else { break }
-                if let entry = UserWord(word, count: 0) {
-                    state.personal[Self.normalized(word)] = entry
+                if let entry = UserWord(word, count: 0), !lexicon.excluded(entry.lower) {
+                    state.personal[entry.lower] = entry
                 }
             }
         }
@@ -222,7 +224,7 @@ nonisolated final class WordEngine: @unchecked Sendable {
             }
         }
         vocabulary.each { entry in
-            if Self.normalized(entry.word).hasPrefix(lower) { best.add(entry.word, Double(entry.weight + 40)) }
+            if entry.lower.hasPrefix(lower) { best.add(entry.word, Double(entry.weight + 40)) }
         }
         return best.cased(prefix)
     }

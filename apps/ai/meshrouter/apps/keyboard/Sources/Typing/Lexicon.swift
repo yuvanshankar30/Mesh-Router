@@ -7,6 +7,12 @@ nonisolated struct Lexicon: Sendable {
     let data: Data
     let count: Int
     let contexts: [String: [String]]
+    private let excludedParts: [String]
+    private let excludedWords: Set<String>
+
+    func excluded(_ lower: String) -> Bool {
+        excludedWords.contains(lower) || excludedParts.contains { lower.contains($0) }
+    }
 
     init(data: Data) throws {
         let (count, context) = try data.withUnsafeBytes { raw -> (Int, String) in
@@ -43,6 +49,8 @@ nonisolated struct Lexicon: Sendable {
             let words = line.split(separator: " ").map(String.init)
             if let first = words.first { table[first] = Array(words.dropFirst()) }
         }
+        excludedParts = table.removeValue(forKey: "contains") ?? []
+        excludedWords = Set(table.removeValue(forKey: "exact") ?? [])
         contexts = table
     }
 
