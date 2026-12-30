@@ -112,6 +112,28 @@ func lastShownAfterThisMac(site: SessionState?, showedSite: Bool) -> String {
     site == .unavailable && showedSite ? "site" : "mac"
 }
 
+/// Whether to note the site after it opened by itself. It only stands in for this Mac while that is away.
+func notesSite(lastShown: String?) -> Bool { lastShown != "mac" }
+
+/// When this Mac's server is opened again by itself after its page went away.
+struct Reopening {
+    /// Seconds between looks. A server that runs but does not let the app in is asked less and less often.
+    private var pause = 2
+    /// The server ran when its page failed, so asking again would fail again until it was restarted.
+    private var needsRestart = false
+
+    mutating func nextPause() -> Int {
+        defer { pause = min(pause * 2, 60) }
+        return pause
+    }
+    mutating func pageLoaded() { self = Reopening() }
+    mutating func pageFailed(serverAnswered: Bool) { needsRestart = serverAnswered }
+    mutating func opens(_ local: LocalState) -> Bool {
+        if local != .running { needsRestart = false }
+        return local == .running && !needsRestart
+    }
+}
+
 /// What "Connect a Phone" does, given what the window shows: `isSite` of its web page, or nil when
 /// it shows none. This Mac's page shows a code to scan itself. On the website, only a browser signed
 /// in there may let a device in, so the app sends the person to it.

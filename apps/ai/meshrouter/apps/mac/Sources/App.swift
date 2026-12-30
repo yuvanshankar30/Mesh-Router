@@ -18,8 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var retry: () -> Void = {}
     private var window: NSWindow!
     private var shown = Shown.nothing
-    /// Seconds between looks for this Mac's server while it is away.
-    private var waits = 2
+    private var reopening = Reopening()
     /// Outdates the answers of checks that are still on their way.
     private var generation = 0
     private var colourWatchers: [NSKeyValueObservation] = []
@@ -57,8 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         makeWindow()
         let zoom = UserDefaults.standard.double(forKey: Self.zoomKey)
         if zoom > 0 { web.webView.pageZoom = zoom }
-        web.onPageLoaded = { [weak self] in self?.recheck() }
-        web.onLoadFailed = { [weak self] in self?.loadFailed() }
+        web.onPageLoaded = { [weak self] in
+            self?.reopening.pageLoaded()
+            self?.recheck()
+        }
+        web.onLoadFailed = { [weak self] in self?.loadFailed(serverAnswered: $0) }
         web.onSignedOut = { [weak self] in self?.siteSignedOut() }
         web.onRestart = { [weak self] in self?.restartToUpdate() }
         web.onLocalReload = { [weak self] in self?.reopenThisMac() }
@@ -173,7 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func follow(_ state: SessionState?, _ local: LocalState, _ server: LocalServer?, _ current: Int) async {
         let lastShown = UserDefaults.standard.string(forKey: Self.lastShownKey)
         switch launch(site: state, local: local, usedThisMac: lastShown == "mac") {
-        case .site: showSite()
+        case .site: showSite(noted: notesSite(lastShown: lastShown))
         case .thisMac:
             guard let server, await openThisMac(server, current) else {
                 guard current == generation else { return }
@@ -202,13 +204,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Only a choice is noted, not a reload or a fallback.
     private func note(_ shown: String) { UserDefaults.standard.set(shown, forKey: Self.lastShownKey) }
 
-    private func showSite() {
+    private func showSite(noted: Bool = true) {
         guard let site else { return }
-        note("site")
+        if noted { note("site") }
         showWeb(site, isSite: true)
     }
 
-    private func loadFailed() {
+    private func loadFailed(serverAnswered: Bool) {
+        reopening.pageFailed(serverAnswered: serverAnswered)
         _ = begin { [weak self] in self?.start() }
         showUnavailable(web.isSite ? .offline : .notRunning(tooOld: false))
     }
@@ -362,7 +365,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showWeb(_ origin: Origin, isSite: Bool, at url: URL? = nil, page: URL? = nil) {
         web.point(at: origin, isSite: isSite)
         show(.web)
-        waits = 2
         if let url, url.path() == "/pair" {
             // A pairing link is loaded as it is, once.
             web.webView.load(URLRequest(url: url))
@@ -387,16 +389,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens this Mac's server as soon as it is back, for example after an update restarted it.
     private func waitForThisMac() {
         let current = generation
-        let pause = waits
-        // A server that runs but does not let the app in is asked less and less often.
-        waits = min(waits * 2, 60)
+        let pause = reopening.nextPause()
         Task {
             while true {
                 try? await Task.sleep(for: .seconds(pause))
                 guard current == generation, case .notRunning = shown else { return }
                 let (local, _) = await findLocal()
                 guard current == generation, case .notRunning = shown else { return }
-                if local == .running { return retry() }
+                if reopening.opens(local) { return retry() }
             }
         }
     }
