@@ -97,6 +97,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
 import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
 import * as ProviderHostLive from "./provider/ProviderHostLive.ts";
+import * as ProviderUpkeep from "./provider/ProviderUpkeep.ts";
 import * as ProviderAutoUpdate from "./provider/ProviderAutoUpdate.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -362,7 +363,8 @@ const layerDesktopAppUpdate = DesktopAppUpdate.layer.pipe(
   Layer.provide(layerDesktopTelemetryReceiver),
 );
 
-const layerBackground = BackgroundPolicy.layer.pipe(
+const layerBackground = ProviderUpkeep.layer.pipe(
+  Layer.provideMerge(BackgroundPolicy.layer),
   Layer.provide(layerHostPowerMonitor),
   Layer.provideMerge(layerServerSettings),
 );

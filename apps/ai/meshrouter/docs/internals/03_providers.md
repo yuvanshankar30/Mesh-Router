@@ -67,6 +67,9 @@ and permission claims match what the protocol can enforce.
 - **Health checks must stay passive.** Background status and model probes must never open a session
   that starts MCP servers, runs hooks, or launches a login flow. Reserve heavier probes for explicit
   refresh or setup.
+- **Unasked probes go through [`ProviderUpkeep`](../../apps/server/src/provider/ProviderUpkeep.ts).**
+  It holds them back after a start or a connection, runs a few at a time and spaces out the ones that
+  show nothing new. A refresh a person asked for must not wait there.
 - **Updates run only through a provably owning installer.** Prove ownership from the resolved
   executable path (or use a self-updater that checks its own install); leave ambiguous, pinned, or
   read-only installs (such as Nix) manual-only.

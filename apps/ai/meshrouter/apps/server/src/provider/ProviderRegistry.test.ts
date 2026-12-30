@@ -2706,6 +2706,34 @@ it.layer(
       }),
     );
 
+    it.effect(
+      "answers from an expired scan at once and tells clients when the rescan differs",
+      () =>
+        Effect.gen(function* () {
+          const h = yield* makeWorkspaceRescanHarness;
+          yield* h.seed("/barrier");
+          yield* h.seed("/workspace");
+          yield* TestClock.adjust("6 minutes");
+          // No scan has been answered yet when this returns.
+          const stale = yield* h.registry.refreshWorkspaceSnapshot({
+            instanceId: h.first.instance.instanceId,
+            cwd: "/workspace",
+            allowStale: true,
+          });
+          assert.deepEqual(
+            stale[0]?.workspaceSnapshots
+              ?.find((snapshot) => snapshot.cwd === "/workspace")
+              ?.skills.map((skill) => skill.name),
+            ["initial"],
+          );
+          const complete = yield* h.nextScan("/workspace");
+          yield* complete("added");
+          yield* h.drainRescans;
+          assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+          assert.isString(yield* h.rescannedAtOf);
+        }),
+    );
+
     it.effect("scans scanCwd for a missing cwd, then the cwd once its folder is back", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("codex");

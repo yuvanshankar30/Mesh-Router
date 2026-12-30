@@ -14782,14 +14782,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         }
       }
       const forkRows = forkIds.length === 0 ? [] : yield* selectShellForkRows(forkIds);
+      // Asked together: the reader is a worker thread, so reads asked one at a time each wait
+      // for a turn of a busy event loop.
       return {
         threadRows,
         forkRows,
-        runRows: forkRows.length === 0 ? [] : yield* selectShellForkRuns(forkRows),
-        shellItemCountRows: yield* selectShellItemCounts(threadIds),
-        changesRows: yield* selectShellChanges(threadIds),
-        providerThreadRows: yield* selectShellProviderThreadRows(threadIds),
-        pendingTurnItemRows: yield* selectShellPendingTurnItemRows(threadIds, activeRunIds),
+        ...(yield* Effect.all(
+          {
+            runRows: forkRows.length === 0 ? Effect.succeed([]) : selectShellForkRuns(forkRows),
+            shellItemCountRows: selectShellItemCounts(threadIds),
+            changesRows: selectShellChanges(threadIds),
+            providerThreadRows: selectShellProviderThreadRows(threadIds),
+            pendingTurnItemRows: selectShellPendingTurnItemRows(threadIds, activeRunIds),
+          },
+          { concurrency: "unbounded" },
+        )),
       };
     });
 
@@ -14840,13 +14847,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           (row.worktree_path !== null &&
             normalizeProjectPathForComparison(row.worktree_path) === worktreeKey),
       );
-      const rows = yield* readShellRows(targetThreadRows);
-      const sequenceRows = yield* sql<{ readonly snapshot_sequence: number | null }>`
-        SELECT MAX(sequence) AS snapshot_sequence
-        FROM orchestration_events
-        WHERE application_event_version = 2
-          AND aggregate_kind = 'thread'
-      `;
+      const [rows, sequenceRows] = yield* Effect.all(
+        [
+          readShellRows(targetThreadRows),
+          sql<{ readonly snapshot_sequence: number | null }>`
+            SELECT MAX(sequence) AS snapshot_sequence
+            FROM orchestration_events
+            WHERE application_event_version = 2
+              AND aggregate_kind = 'thread'
+          `,
+        ],
+        { concurrency: "unbounded" },
+      );
       return { rows, snapshotSequence: sequenceRows[0]?.snapshot_sequence ?? 0 };
     });
 

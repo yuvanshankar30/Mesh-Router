@@ -352,7 +352,8 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     Effect.forkScoped,
   );
   // An update lookup or a finished update changes what is offered or installed.
-  yield* installation.changes.pipe(
+  // The startup check's own answer is not a change: the first provider check covers it.
+  yield* Stream.unwrap(Effect.as(installation.settled ?? Effect.void, installation.changes)).pipe(
     Stream.changesWith(
       (previous, next) =>
         previous.version === next.version && previous.installedVersion === next.installedVersion,

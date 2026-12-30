@@ -26,9 +26,10 @@ import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 import * as LaunchedChild from "../process/launchedChild.ts";
 import * as SpawnWorker from "../process/SpawnWorker.ts";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import type {
   ModelInfo as ClaudeModelInfo,
   Options as ClaudeQueryOptions,
@@ -788,6 +789,37 @@ export const runClaudeCommand = Effect.fn("runClaudeCommand")(function* (
   return yield* spawnAndCollect(claudeSettings.binaryPath, command);
 });
 
+// `claude --version` answers alike for every account that runs the same file.
+const probeClaudeVersion = Effect.fnUntraced(function* (
+  claudeSettings: ClaudeSettings,
+  environment: NodeJS.ProcessEnv,
+  cwd: string | undefined,
+) {
+  const probe = runClaudeCommand(claudeSettings, ["--version"], environment, cwd).pipe(
+    Effect.timeoutOption(
+      resolveProviderProbeTimeoutMs("claude", CLAUDE_VERSION_CHECK_TIMEOUT_MS, environment),
+    ),
+  );
+  const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
+  if (Option.isNone(upkeep)) return yield* probe;
+  const env = yield* makeClaudeEnvironment(claudeSettings, environment);
+  const file = yield* resolveCommandPath(claudeSettings.binaryPath, { env });
+  const path = yield* Path.Path;
+  if (file === null || !path.isAbsolute(file)) return yield* probe;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const found = yield* Effect.option(
+    Effect.all([fileSystem.realPath(file), fileSystem.stat(file)]),
+  );
+  if (Option.isNone(found)) return yield* probe;
+  const [realPath, info] = found.value;
+  const changedAt = Option.getOrUndefined(info.mtime)?.getTime();
+  return yield* upkeep.value.shared(
+    `${realPath}\0${changedAt}\0${info.size}`,
+    (answer) => Option.isSome(answer) && answer.value.code === 0,
+    probe,
+  );
+});
+
 export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnapshot")(function* (
   claudeSettings: ClaudeSettings,
   machineSnapshot: ServerProvider,
@@ -870,15 +902,11 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     ? yield* resolveCapabilities(claudeSettings).pipe(Effect.result, Effect.forkScoped)
     : undefined;
 
-  const versionProbe = yield* runClaudeCommand(
+  const versionProbe = yield* probeClaudeVersion(
     claudeSettings,
-    ["--version"],
     providerProbeEnvironment(resolvedEnvironment),
     cwd,
   ).pipe(
-    Effect.timeoutOption(
-      resolveProviderProbeTimeoutMs("claude", CLAUDE_VERSION_CHECK_TIMEOUT_MS, resolvedEnvironment),
-    ),
     // Node can throw ENOEXEC synchronously before the launcher produces any stderr.
     Effect.catchDefect((cause) =>
       isExecFormatError(cause)
