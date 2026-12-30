@@ -20,13 +20,20 @@ import { cn } from "../../lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuButton } from "../ui/sidebar";
-import { windowUsageSummary } from "./SidebarUsageRing.logic";
+import { limitsAreOld, windowUsageSummary } from "./SidebarUsageRing.logic";
 
 const REFRESH_MS = 5 * 60_000;
+/** Under the timer's period, so limits read at the last tick are old at this one. */
+const OLD_MS = 4 * 60_000;
+/** A page that has just connected has its chats to load; the last known limits show meanwhile. */
+const SETTLE_MS = 20_000;
 const RADIUS = 8;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/** Every computer's account limits, read again every few minutes while the page shows. */
+/**
+ * Every computer's account limits: the last known ones at once, read again when they are old while
+ * the page shows.
+ */
 function useLimitPools() {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -42,8 +49,14 @@ function useLimitPools() {
   const connectedKey = environmentIdsKey(connected);
   const refreshLimits = useStableCallback(() => {
     if (document.visibilityState !== "visible") return;
+    const at = Date.now();
+    setNow(at);
+    const old = connected.filter((environmentId) =>
+      limitsAreOld(presentations.get(environmentId)?.serverConfig?.providers ?? [], at, OLD_MS),
+    );
+    if (old.length === 0) return;
     void Promise.allSettled(
-      connected.map((environmentId) =>
+      old.map((environmentId) =>
         refreshUsageLimits(
           environmentId,
           () => refreshProviders({ environmentId, input: { limitsOnly: true, fresh: false } }),
@@ -55,13 +68,22 @@ function useLimitPools() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the computers' limits on a timer
   useEffect(() => {
     if (connectedKey === "") return;
-    refreshLimits();
-    const timer = setInterval(refreshLimits, REFRESH_MS);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const settled = setTimeout(() => {
+      refreshLimits();
+      timer = setInterval(refreshLimits, REFRESH_MS);
+      document.addEventListener("visibilitychange", refreshLimits);
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(settled);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshLimits);
+    };
   }, [connectedKey, refreshLimits]);
   return {
     pools: collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
     now,
+    refreshLimits,
   };
 }
 
@@ -99,11 +121,17 @@ function Ring({ ring }: { ring: UsageRing | null }) {
 export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
   const gt = useGT();
   const m = useMessages();
-  const { pools, now } = useLimitPools();
+  const { pools, now, refreshLimits } = useLimitPools();
   const ring = usageRing(pools);
   const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) refreshLimits();
+      }}
+    >
       <PopoverTrigger
         render={
           <SidebarMenuButton
