@@ -39,8 +39,8 @@ import { accountSheetPresentedAtom } from "../layout/account-presentation";
 import { createCodeScan } from "./codeScan";
 
 // The welcome artwork and the native splash are opaque, so the page behind them matches their
-// black or white rather than the theme's page colour.
-const ART_BACKGROUND = { dark: "bg-black", light: "bg-white" } as const;
+// own background, which is the page colour of the default theme, not of the chosen one.
+const ART_BACKGROUND = { dark: "bg-[#191919]", light: "bg-white" } as const;
 
 type Progress =
   | { readonly step: "start"; readonly problem?: ConnectProblem }

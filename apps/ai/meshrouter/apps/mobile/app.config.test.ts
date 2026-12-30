@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "./src/lib/mobileTheme";
+
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   // Only what is set: the config copies this into process.env, where undefined becomes a string.
@@ -46,6 +48,18 @@ it.each([
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
+});
+
+it("starts on the page color of each theme", async () => {
+  const { plugins = [] } = await loadConfig("production");
+  const splash = plugins.find((plugin) => plugin[0] === "expo-splash-screen")?.[1];
+  const page = (appearance: "light" | "dark") =>
+    getMobileThemeVariables(DEFAULT_MOBILE_THEME_ID, appearance)["--color-screen"];
+  expect(splash).toMatchObject({
+    backgroundColor: page("light"),
+    dark: { backgroundColor: page("dark") },
+    ios: { dark: { backgroundColor: page("dark") } },
+  });
 });
 
 it("never points at T3's updates, team or cloud", async () => {
