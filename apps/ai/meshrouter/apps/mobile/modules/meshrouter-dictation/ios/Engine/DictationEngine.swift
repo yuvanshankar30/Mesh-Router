@@ -215,7 +215,7 @@ public nonisolated final class DictationEngine: DictationWriting {
     }
 
     /// Off the caller's thread. Every recording is checked for silence. A `.pcm` one is also boosted and made
-    /// into AAC; any other goes as it is.
+    /// into AAC; any other keeps its sound as it is.
     private func prepare(_ audio: URL, evenIfQuiet: Bool) async throws -> Sound {
         let store = store
         let work = Task.detached(priority: .userInitiated) { () throws -> Sound in
@@ -227,7 +227,7 @@ public nonisolated final class DictationEngine: DictationWriting {
                 if !evenIfQuiet, (try? DictationAudio.measure(audio))?.silent == true {
                     throw DictationProblem.heardNothing
                 }
-                return Sound(aac: data, seconds: seconds)
+                return Sound(aac: DictationAudio.compact(data), seconds: seconds)
             }
             let level = try DictationAudio.measure(audio)
             try Self.check(seconds: level.seconds)
@@ -236,7 +236,7 @@ public nonisolated final class DictationEngine: DictationWriting {
             let m4a = store.folder.appending(path: "upload-\(UUID().uuidString).m4a")
             defer { try? FileManager.default.removeItem(at: m4a) }
             try DictationAudio.encode(audio, to: m4a, gain: level.gain)
-            return Sound(aac: try Data(contentsOf: m4a), seconds: level.seconds)
+            return Sound(aac: DictationAudio.compact(try Data(contentsOf: m4a)), seconds: level.seconds)
         }
         do {
             let sound = try await work.value
