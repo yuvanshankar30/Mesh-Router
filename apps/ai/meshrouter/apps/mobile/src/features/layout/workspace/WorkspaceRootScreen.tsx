@@ -9,7 +9,7 @@ import { Toolbar } from "../../../components/ui/Toolbar";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { use } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -160,9 +160,10 @@ function WorkspaceRootContent() {
       />
     ) : undefined;
   const context = { ...controls, bottomClearance, ...(phoneDock ? { phoneDock } : {}) };
-  // The phone's chat list writes its own buttons on both sides.
-  const phoneChats =
-    phoneChatList && enabled.length > 0 && !settingsOpen && state.selectedTab === "threads";
+  const chatsShown = enabled.length > 0 && !settingsOpen && state.selectedTab === "threads";
+  const phoneChats = phoneChatList && chatsShown;
+  // The toolbar writes the account button there.
+  const listHasAccount = Platform.OS === "ios" && !layout.usesSplitView && chatsShown;
 
   return (
     <WorkspaceTabsContext value={context}>
@@ -178,6 +179,7 @@ function WorkspaceRootContent() {
             sidebarNavigation,
             enabled.length,
             phoneChats,
+            listHasAccount,
           ]}
           options={{
             title: settingsOpen
@@ -192,9 +194,13 @@ function WorkspaceRootContent() {
               : undefined,
             contentStyle: undefined,
             ...(enabled.length === 0
-              ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
+              ? {
+                  headerSearchBarOptions: undefined,
+                  // The phone's toolbar keeps New chat there without any tab.
+                  ...(phoneDock ? {} : { unstable_headerRightItems: () => [] }),
+                }
               : {}),
-            ...(phoneChats ? {} : { unstable_headerLeftItems: () => [] }),
+            ...(listHasAccount ? {} : { unstable_headerLeftItems: () => [] }),
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle: phoneChats
@@ -226,8 +232,11 @@ function WorkspaceRootContent() {
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ? (
+        {enabled.length === 0 && !settingsOpen ? (
+          phoneDock ? (
+            <WorkspaceSectionToolbar />
+          ) : null
+        ) : settingsOpen || workspaceUsesColumns(state.selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
           <WorkspaceSectionToolbar

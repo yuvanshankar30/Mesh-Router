@@ -1,13 +1,13 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { Menu } from "../../../components/ui/Menu";
 import { homeMenuAtom } from "../../../state/home-chrome";
 import { useActiveNewTask } from "../../../state/active-new-task";
 import { Toolbar } from "../../../components/ui/Toolbar";
-import { useFocusEffect, useIsFocused, useNavigationState } from "@react-navigation/native";
-import { use, useCallback, useEffect, useRef } from "react";
+import { useIsFocused, useNavigationState } from "@react-navigation/native";
+import { use, useCallback, useRef } from "react";
 import { isDuoDevice } from "../../../lib/device-type";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { createNativeHeaderMenu } from "../../../components/ui/nativeHeaderMenu.ios";
@@ -27,6 +27,7 @@ import { useWorkspaceTabControls, useWorkspaceTabs } from "./WorkspaceTabsContex
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
+import { useNativeSearchText } from "./useNativeSearchText";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { AccountUsageToolbar } from "../../home/AccountUsageButton";
 import { useRememberThreadSearch } from "../../home/useThreadSearchHistory";
@@ -40,7 +41,7 @@ const SEARCH_LABELS = {
 } as const;
 
 /** The chat list's own menu, with a dot while a chat waits for the person. */
-function HomeMoreButton() {
+function HomeMoreButton(props: { readonly inCapsule?: boolean }) {
   const gt = useGT();
   const menu = useAtomValue(homeMenuAtom);
   return (
@@ -53,7 +54,11 @@ function HomeMoreButton() {
         accessibilityLabel={gt({ context: "button, opens a menu of more actions" })`More`}
         accessibilityValue={menu?.attention ? { text: gt`A chat needs you` } : undefined}
         testID="workspace-more"
-        className="h-11 w-9 items-center justify-center active:opacity-60"
+        className={
+          props.inCapsule
+            ? "h-[44px] w-[44px] items-end justify-center pe-[10px] active:opacity-60"
+            : "h-[44px] w-[36px] items-center justify-center active:opacity-60"
+        }
       >
         <SymbolView
           name="ellipsis"
@@ -63,7 +68,7 @@ function HomeMoreButton() {
           weight="regular"
         />
         {menu?.attention ? (
-          <View className="absolute end-0.5 top-2.5 size-2 rounded-full bg-status-waiting-dot" />
+          <View className="absolute end-[6px] top-[11px] size-[7px] rounded-full bg-status-waiting-dot" />
         ) : null}
       </Pressable>
     </Menu>
@@ -81,12 +86,12 @@ function PhoneChatsActions() {
     workspace.dispatch({ type: "search", tab: "threads" });
   };
   return (
-    <View className="w-23 flex-row justify-between">
+    <View className="w-[92px] flex-row justify-between">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={m(SEARCH_LABELS.threads)}
         testID="workspace-search"
-        className="h-11 w-11 justify-center ps-2.5 active:opacity-60"
+        className="h-[44px] w-[44px] justify-center ps-[10px] active:opacity-60"
         onPress={openSearch}
       >
         <SymbolView
@@ -97,7 +102,7 @@ function PhoneChatsActions() {
           weight="regular"
         />
       </Pressable>
-      <HomeMoreButton />
+      <HomeMoreButton inCapsule />
     </View>
   );
 }
@@ -132,6 +137,8 @@ export function WorkspaceToolbar(props: {
   // The Settings list takes the selected tab's place, so search follows it.
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
   const tab = workspace.state.tabs[selectedTab];
+  // An iPad in a narrow window has no other way to the account from its chats.
+  const showsAccount = Platform.OS === "ios" && !layout.usesSplitView && selectedTab === "threads";
   const phoneChats = usesPhoneChatList && !layout.usesSplitView && selectedTab === "threads";
   // Search and more share a capsule here, so the field exists only while searching.
   const phoneChatsHeader = phoneChats && workspace.phoneDock !== undefined;
@@ -165,23 +172,11 @@ export function WorkspaceToolbar(props: {
     if (props.sidebar && !panes.primarySidebarVisible) togglePrimarySidebar();
   }, [workspace, selectedTab, props.sidebar, panes.primarySidebarVisible, togglePrimarySidebar]);
   const rememberSearch = useRememberThreadSearch();
-  const lastNativeQueryRef = useRef(tab.query);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes externally selected recent searches into the native UISearchBar
-  useEffect(() => {
-    if (selectedTab !== "threads" || tab.query === lastNativeQueryRef.current) return;
-    lastNativeQueryRef.current = tab.query;
-    searchRef.current?.setText(tab.query);
-  }, [selectedTab, tab.query]);
   const focusSearch = () => {
     if (!isTabActive(selectedTab)) return false;
     if (duoSearch || phoneChatsHeader || !NATIVE_LIQUID_GLASS_SUPPORTED) enterSearch();
     searchRef.current?.focus();
     return true;
-  };
-  const cancelSearch = () => {
-    if (selectedTab === "threads") rememberSearch(tab.query);
-    lastNativeQueryRef.current = "";
-    workspace.cancelSearch(selectedTab);
   };
   const searchFocused = () =>
     tab.searchMode === "resting"
@@ -194,41 +189,24 @@ export function WorkspaceToolbar(props: {
   );
   // The sidebar remains visible while its detail owns navigation focus.
   const searchHostVisible = focused || settingsListOnTop || primaryColumn?.presented === true;
-  const restoreSearch = () => {
-    // A search cancelled while its screen was covered leaves its text in the native field.
-    if (tab.searchMode === "resting") {
-      lastNativeQueryRef.current = "";
-      searchRef.current?.setText("");
-    }
-    if (
+  const { nativeTextRef, restoreSearch } = useNativeSearchText({
+    searchRef,
+    tab,
+    readTab: () => registry.get(workspace.stateAtom).tabs[selectedTab],
+    appearance: [selectedTab, focused, searchHostVisible, searchVisible, bottomSearch].join(),
+    tabActive,
+    shouldRestore: (current) =>
       searchHostVisible &&
       searchVisible &&
       isTabActive(selectedTab) &&
-      shouldRestoreNativeSearch(tab, duoSearch)
-    ) {
-      lastNativeQueryRef.current = tab.query;
-      searchRef.current?.setText(tab.query);
-      // Integrated search collapses to its button when its screen reappears,
-      // which would hide the query that still filters the list.
-      if (NATIVE_LIQUID_GLASS_SUPPORTED) {
-        searchRef.current?.setActive(true);
-        if (tab.searchMode === "active") searchRef.current?.focus();
-      }
-    }
+      shouldRestoreNativeSearch(current, duoSearch),
+    integrated: NATIVE_LIQUID_GLASS_SUPPORTED,
+  });
+  const cancelSearch = () => {
+    if (selectedTab === "threads") rememberSearch(tab.query);
+    nativeTextRef.current = "";
+    workspace.cancelSearch(selectedTab);
   };
-  useFocusEffect(
-    useCallback(() => {
-      const frame = requestAnimationFrame(restoreSearch);
-      return () => cancelAnimationFrame(frame);
-    }, [restoreSearch]),
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules a frame to restore the native search bar's text and focus when its tab becomes active
-  useEffect(() => {
-    if (!tabActive) return;
-    const frame = requestAnimationFrame(restoreSearch);
-    return () => cancelAnimationFrame(frame);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Moving the search bar to the bottom toolbar restores its focus and query.
-  }, [restoreSearch, tabActive, bottomSearch]);
   const bottomCompose =
     deviceType === "duo-unfolded" && bottomSearch && searchVisible && compose !== null;
   const composeButton = (
@@ -303,8 +281,7 @@ export function WorkspaceToolbar(props: {
                   onFocus: searchFocused,
                   onBlur: () => {
                     // An empty field left open would keep the chats' own buttons away.
-                    if (phoneChatsHeader && lastNativeQueryRef.current.trim() === "")
-                      cancelSearch();
+                    if (phoneChatsHeader && nativeTextRef.current.trim() === "") cancelSearch();
                     else workspace.dispatch({ type: "expand", tab: selectedTab });
                   },
                   onSearchButtonPress: () => {
@@ -316,7 +293,7 @@ export function WorkspaceToolbar(props: {
                     searchRef.current?.blur();
                   },
                   onChangeText: ({ nativeEvent }) => {
-                    lastNativeQueryRef.current = nativeEvent.text;
+                    nativeTextRef.current = nativeEvent.text;
                     workspace.dispatch({
                       type: "query",
                       query: nativeEvent.text,
@@ -328,7 +305,7 @@ export function WorkspaceToolbar(props: {
               : undefined,
         }}
       />
-      {phoneChats && !(phoneChatsHeader && searching) ? <AccountUsageToolbar /> : null}
+      {showsAccount && !(phoneChatsHeader && searching) ? <AccountUsageToolbar /> : null}
       {/* UIKit lays trailing items out from the edge inward. */}
       {workspace.settingsOpen ? (
         <Toolbar placement="right">
