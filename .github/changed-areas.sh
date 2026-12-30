@@ -13,6 +13,8 @@ while IFS= read -r file; do
     apps/ai/meshrouter/apps/web/*) web=true ;;
     # The web app's build reads the server's version.
     apps/ai/meshrouter/apps/server/package.json) server=true web=true ;;
+    # The iPhone app's list of licences reads the versions in here.
+    apps/ai/meshrouter/apps/server/src/device/deviceToolVersions.json) server=true iphone=true ;;
     apps/ai/meshrouter/apps/server/*) server=true ;;
     # The Mac app takes its icon from here.
     apps/ai/meshrouter/apps/mobile/assets/*) phone=true iphone=true mac=true ;;

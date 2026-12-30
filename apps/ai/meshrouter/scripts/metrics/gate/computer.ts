@@ -148,6 +148,7 @@ export function createComputer(prefix: string, keep = false) {
       ["src/bin.ts", "serve", "--base-dir", base, "--port", `${port}`, "--host", "127.0.0.1"],
       { cwd: serverDir, env, stdio: ["ignore", log, log] },
     );
+    NodeFS.closeSync(log);
     const ended = () => child.exitCode !== null || child.signalCode !== null;
     cleanups.push(async () => {
       const agents = descendants(child.pid!);

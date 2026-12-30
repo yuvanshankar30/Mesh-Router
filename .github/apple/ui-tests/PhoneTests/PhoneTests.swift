@@ -14,6 +14,7 @@ final class PhoneTests: XCTestCase {
   /// From the first screen to the chats on the computer, with no website or account.
   func testAddComputer() throws {
     see(app.staticTexts["Welcome to MeshRouter"])
+    try read("Welcome to MeshRouter")
     try picture("welcome")
     tap(app.buttons["Add a computer"])
     type(environment["ADDRESS"]!, into: app.textFields["Address"])
@@ -55,13 +56,8 @@ final class PhoneTests: XCTestCase {
     // The terminal has no text field that a test can find, so press the keys.
     for key in "uname" { tap(app.keyboards.keys[String(key)]) }
     tap(app.keyboards.buttons["Send"])
-    var words = ""
-    for _ in 1...20 where !words.contains("Darwin") {
-      sleep(1)
-      words = try wordsOnScreen()
-    }
+    try read("Darwin")
     try picture("terminal")
-    XCTAssert(words.contains("Darwin"), "The terminal shows: \(words)")
   }
 
   /// The main screens, to look at. iOS itself checks for what a person would miss: cut-off words,
@@ -78,28 +74,31 @@ final class PhoneTests: XCTestCase {
     try look("new-chat")
     app.terminate()
     app.launch()
-    for (tab, name) in [("PRs", "pull-requests"), ("Usage", "usage"), ("Dictation", "dictation"), ("Settings", "settings")] {
+    for (tab, words, name) in [
+      ("PRs", "No matching pull requests", "pull-requests"), ("Usage", "Show agent usage?", "usage"),
+      ("Dictation", "Groq key", "dictation"), ("Settings", "Notifications", "settings"),
+    ] {
       tap(app.tabBars.buttons[tab])
-      sleep(1)
+      see(text(containing: words))
       try look(name)
     }
     for row in ["Environments", "Appearance"] {
       tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch)
       see(app.navigationBars[row])
-      sleep(1)
       try look(row.lowercased())
       tap(app.buttons["Back"])
     }
   }
 
   private func look(_ name: String) throws {
+    sleep(1)  // Until the screen has stopped moving.
     try picture(name)
     var problems: [String] = []
     try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .hitRegion]) { issue in
       problems.append("\(issue.compactDescription): \(issue.element?.label ?? "?") \(issue.element?.frame ?? .zero)")
       return true
     }
-    print("AUDIT", name, problems)
+    XCTAssertEqual(problems, [], "on \(name)")
   }
 
   /// A page that runs on the computer opens here, and its button works.
@@ -127,7 +126,8 @@ final class PhoneTests: XCTestCase {
   }
 
   private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    see(element, file: file, line: line)
+    let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true AND enabled == true"), evaluatedWith: element)
+    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed, "\(element) can't be tapped", file: file, line: line)
     element.tap()
   }
 
@@ -136,11 +136,18 @@ final class PhoneTests: XCTestCase {
     field.typeText(words)
   }
 
-  /// Reads the screen as a person does, for the terminal, which draws its own letters.
-  private func wordsOnScreen() throws -> String {
-    let request = VNRecognizeTextRequest()
-    try VNImageRequestHandler(cgImage: XCUIScreen.main.screenshot().image.cgImage!).perform([request])
-    return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+  /// Reads the screen as a person does. For the terminal, which draws its own letters, and to know
+  /// that words are really on the screen.
+  private func read(_ words: String, file: StaticString = #filePath, line: UInt = #line) throws {
+    var found = ""
+    for _ in 1...20 {
+      let request = VNRecognizeTextRequest()
+      try VNImageRequestHandler(cgImage: XCUIScreen.main.screenshot().image.cgImage!).perform([request])
+      found = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
+      if found.contains(words) { return }
+      sleep(1)
+    }
+    XCTFail("\"\(words)\" is not on the screen, which says: \(found)", file: file, line: line)
   }
 
   private func picture(_ name: String) throws {

@@ -50,6 +50,8 @@ process.stdin.on("end", () => process.exit()).resume();
 `;
 
 const computer = createComputer("meshrouter-phone-");
+// Pictures of the app show it, and without this it is the real name of this computer.
+computer.env.T3CODE_ENVIRONMENT_LABEL = "Test computer";
 
 /**
  * The server lists a local server under a chat when its process carries that chat's id, as
@@ -104,9 +106,14 @@ async function main() {
 
 async function fail(error: unknown) {
   if (isStopping()) return;
+  // Without the codes to connect, which the server prints when it starts.
   if (NodeFS.existsSync(computer.serverLog))
     say(
-      NodeFS.readFileSync(computer.serverLog, "utf8").trimEnd().split("\n").slice(-50).join("\n"),
+      NodeFS.readFileSync(computer.serverLog, "utf8")
+        .split("\n")
+        .filter((line) => line.trim() && !/token|pair|[█▀▄]/i.test(line))
+        .slice(-50)
+        .join("\n"),
     );
   say(error instanceof Error ? (error.stack ?? error.message) : String(error));
   await stop();

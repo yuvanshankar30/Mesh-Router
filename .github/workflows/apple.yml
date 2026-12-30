@@ -88,7 +88,8 @@ jobs:
       - id: inputs
         run: |
           files=$(git ls-tree -r HEAD apps/ai/meshrouter tsconfig.base.json .github/apple/build.sh .github/actions/setup-app |
-            grep -vE $'\tapps/ai/meshrouter/(apps/(web|server|mac)|docs|scripts/(metrics|phone-tests))/')
+            grep -vE $'\tapps/ai/meshrouter/(apps/(web|server|mac)|docs|scripts/(metrics|phone-tests))/'
+            git ls-tree HEAD apps/ai/meshrouter/apps/server/src/device/deviceToolVersions.json)
           echo "key=iphone-app-$( (xcodebuild -version; echo "$files") | shasum -a 256 | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - id: built
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -105,6 +106,14 @@ jobs:
         with:
           path: built
           key: ${{ steps.inputs.outputs.key }}
+      # Saving can fail without failing the step above, and the jobs below need it.
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built
+          key: ${{ steps.inputs.outputs.key }}
+          lookup-only: true
+          fail-on-cache-miss: true
 
   # Uses the app as a person does, against a real server with made-up chats.
   iphone:
@@ -177,5 +186,13 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e '.changes.result == "success" and all(.[]; .result == "success" or .result == "skipped")' \
-            <<< "$NEEDS" > /dev/null
+          # A job may be skipped only when the changes say that nothing needs it.
+          jq -e '
+            def passed: .result == "success";
+            .changes.outputs as {$mac, $iphone}
+            | (.changes | passed)
+              and all($mac, $iphone; . == "true" or . == "false")
+              and all(.[]; passed or .result == "skipped")
+              and (($mac == "false" and $iphone == "false") or (.mac | passed))
+              and ($iphone == "false" or all(.["iphone-build"], .iphone, .watch; passed))
+          ' <<< "$NEEDS" > /dev/null
