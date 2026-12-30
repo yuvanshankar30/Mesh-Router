@@ -21,6 +21,7 @@ const VOICE_ERROR_LABELS: Readonly<Record<VoiceInputErrorCode, string>> = {
   "transcription-failed": msg("Transcription failed"),
   "draft-changed": msg("Draft changed"),
   "no-speech": msg("No speech heard"),
+  "nothing-to-write": msg("Nothing to write"),
   "microphone-failed": msg("Mic failed"),
   "microphone-disconnected": msg("Mic disconnected"),
 };

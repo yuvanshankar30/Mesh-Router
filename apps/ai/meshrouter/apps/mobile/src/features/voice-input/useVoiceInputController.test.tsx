@@ -48,6 +48,7 @@ vi.mock("./VoiceInputProvider", async () => {
 let root: Root;
 let element: HTMLDivElement;
 const deleteRecording = vi.fn();
+let failsWith: "transcription-failed" | "nothing-to-write";
 
 function Box(props: { readonly rawAudio?: boolean; readonly ownerKey: string }) {
   const voice = useVoiceInputController({
@@ -72,6 +73,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   resetVoiceInputGlobalsForTests();
   vi.clearAllMocks();
+  failsWith = "transcription-failed";
   mocks.session = new VoiceInputSession({
     recorder: {
       uri: "file:///kept.m4a",
@@ -84,7 +86,7 @@ beforeEach(() => {
       prepare: async () => ({
         locale: "en-US",
         transcribe: async () => {
-          throw new VoiceTranscriptionError({ code: "transcription-failed", message: "No." });
+          throw new VoiceTranscriptionError({ code: failsWith, message: "No." });
         },
       }),
     }),
@@ -152,3 +154,15 @@ it("retries the waiting recording of the same box without asking", async () => {
   await pressWithAKeptRecording({ ownerKey: "chat" });
   expect(mocks.confirm).not.toHaveBeenCalled();
 });
+
+it.each(["chat", "issue"])(
+  "starts anew after everything was taken back, without asking, in %s",
+  async (ownerKey) => {
+    failsWith = "nothing-to-write";
+    await pressWithAKeptRecording({ ownerKey });
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(deleteRecording).toHaveBeenCalledWith("file:///kept.m4a");
+    expect(mocks.session.getSnapshot().ownerKey).toBe(ownerKey);
+    expect(mocks.session.getSnapshot().state.phase).toBe("recording");
+  },
+);

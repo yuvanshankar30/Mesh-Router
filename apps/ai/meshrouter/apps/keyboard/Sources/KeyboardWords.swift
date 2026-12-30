@@ -48,6 +48,7 @@ extension KeyboardMessage {
         case .plainWords(.cleanupLimit): "Plain words used: Groq’s limit is reached."
         case .plainWords(.cleanupFailed): "Plain words used: clean-up didn’t work."
         case .plainWords(.cleanupOffline): "Plain words used: no internet."
+        case .nothingToWrite: "Nothing to write."
         case .cutOff(let seconds): "You were cut off at \(Self.clock(seconds))."
         case .microphone(.oldSystem): "This needs iOS 26. Dictate in the MeshRouter app, then tap Insert last."
         case .microphone(.noSound): "The mic didn’t start. Dictate in the MeshRouter app, then tap Insert last."
@@ -130,7 +131,7 @@ extension KeyboardModel {
         case .microphone(.noSound): return last + [again]
         case .microphone(.oldSystem), .microphone(.lockdownMode), .problem(.keyboardTooSmall): return last
         // Only the settings help here, and the next opening looks again.
-        case nil, .needsFullAccess, .problem(.noKey), .problem(.modelMissing),
+        case nil, .nothingToWrite, .needsFullAccess, .problem(.noKey), .problem(.modelMissing),
              .problem(.languageNotOnPhone): return []
         // Without a button the card would be a dead end.
         default: return [again]
@@ -143,10 +144,12 @@ extension KeyboardModel {
             return state.canInsertLast
                 ? KeyboardNotice(text: KeyboardNotice.waiting, buttons: [Self.insertLast], isNote: true) : nil
         }
-        if case .plainWords = state.message {
+        switch state.message {
+        case .plainWords, .nothingToWrite:
             return KeyboardNotice(text: messageText, buttons: buttons, isNote: true)
+        default:
+            return KeyboardNotice(text: messageText, buttons: buttons)
         }
-        return KeyboardNotice(text: messageText, buttons: buttons)
     }
 
     /// A text waits behind a card that doesn't offer it. Writing the kept recording would replace that text,

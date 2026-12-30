@@ -23498,6 +23498,7 @@
   "49c4cd88ca4d260a": "No activity in this window.",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",
+  "b123998c0a170063": "Use plain words",
   "27462e1470f4846e": "Preparing voice input",
   "af3f008d527296eb": "Stop voice input",
   "90a904efa41ed1d8": "Open microphone settings",
@@ -27698,6 +27699,7 @@
   "a4526c7abac112e2": "Plain words used: Groq’s limit is reached.",
   "a659f8dc734877da": "Plain words used: clean-up didn’t work.",
   "f4fb0684b0d7e8dd": "Plain words used: no internet.",
+  "75c68693756e0b7f": "Nothing to write.",
   "a497ed02864ad9d0": "Didn’t hear anything. Tap the mic again to send it anyway.",
   "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?",
   "87d2ccc19e37254a": [

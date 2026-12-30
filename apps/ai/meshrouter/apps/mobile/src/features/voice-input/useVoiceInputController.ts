@@ -92,6 +92,8 @@ export function useVoiceInputController(input: {
         !session.getSnapshot().focusedOwners.has(ownerKey)
       )
         return;
+      // The words were taken back, so the mic starts anew. Only "Use plain words" brings them back.
+      if (session.getSnapshot().state.errorCode === "nothing-to-write") session.controller.cancel();
       const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
       // Recording elsewhere, or as raw sound, deletes the recording kept for Retry.
       if (
