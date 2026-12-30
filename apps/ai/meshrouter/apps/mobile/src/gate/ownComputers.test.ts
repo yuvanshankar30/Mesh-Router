@@ -65,10 +65,11 @@ const owner = (email: string, ended?: boolean) =>
   );
 
 /** The app, freshly started with what this phone has saved. */
-async function launch() {
+async function launch(hooks = true) {
   vi.resetModules();
   const session = await import("./session");
   const direct = await import("./directComputers");
+  if (hooks) direct.installDirectComputerHooks();
   const { appAtomRegistry } = await import("../state/atom-registry");
   return { session, direct, state: () => appAtomRegistry.get(session.gateSessionAtom) };
 }
@@ -159,6 +160,20 @@ describe("computers the person added themselves", () => {
     await session.checkGateSession();
     expect(state()).toEqual({ state: "signed-out" });
     expect(mocks.saved.get("meshrouter.session-owner")).toContain("first@example.com");
+  });
+
+  it("keep the next account out while nothing is set to remove them", async () => {
+    owner("first@example.com");
+    signIn("second@example.com");
+    const app = await launch(false);
+    await app.session.checkGateSession();
+    expect(app.state().state).not.toBe("signed-in");
+    expect([...mocks.computers.values()]).toContain(false);
+
+    app.direct.installDirectComputerHooks();
+    await app.session.checkGateSession();
+    expect(app.state()).toEqual({ state: "signed-in", email: "second@example.com" });
+    expect([...mocks.computers.values()]).not.toContain(false);
   });
 
   it("stay for another account when added after the sign-out", async () => {

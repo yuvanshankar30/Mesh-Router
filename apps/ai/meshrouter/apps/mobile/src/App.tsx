@@ -1,8 +1,8 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
-// These two register something the whole app relies on, so they run at launch and not when first
-// used (`inlineRequires` in metro.config.js).
+// These register something the whole app relies on, so they run at launch and not when first used
+// (`inlineRequires` in metro.config.js). Import no name from them here: Metro then drops these.
 import "./state/use-selected-thread-requests";
 import "@t3tools/client-runtime/highlighting-extensions";
 import * as Linking from "expo-linking";
@@ -92,7 +92,7 @@ import {
   readKnownComputers,
   reportGateActivity,
 } from "./gate/session";
-import { hasDirectComputerAtom } from "./gate/directComputers";
+import { hasDirectComputerAtom, installDirectComputerHooks } from "./gate/directComputers";
 import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -280,6 +280,8 @@ function installForegroundReturns(): () => void {
   return () => subscription.remove();
 }
 
+// First: the next line asks who is signed in, and another person waits for these.
+installDirectComputerHooks();
 const appServiceDisposers = [
   installGateSession(),
   installUiRuntimeMemoryWarningGc(),

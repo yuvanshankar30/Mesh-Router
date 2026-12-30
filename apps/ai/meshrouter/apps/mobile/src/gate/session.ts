@@ -302,8 +302,10 @@ export async function checkGateSession(): Promise<void> {
       (previous.state === "signed-in" && previous.email !== email) ||
       (lastEmail !== undefined && lastEmail !== email)
     ) {
-      // A failure keeps this person out, and the last one on record for the next try.
-      await onOwnerChanged?.(last?.ended ? last.own : undefined);
+      // A failure keeps this person out, and the last one on record for the next try. So does a
+      // hook nobody set: without it the last person's own computers would stay.
+      if (!onOwnerChanged) throw new Error("Nothing removes the last account's computers.");
+      await onOwnerChanged(last?.ended ? last.own : undefined);
       if (check !== checkNumber) return;
     }
     const owner = readOwner();
