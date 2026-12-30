@@ -139,6 +139,7 @@ import {
 } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
+  FadeIn,
   FadeInDown,
   FadeOut,
   measure,
@@ -230,7 +231,8 @@ import {
   selectPendingAcknowledgedMessages,
 } from "./pending-thread-feed";
 import { PendingApprovalCard } from "./PendingApprovalCard";
-import { ComposerErrorNotice } from "./ComposerErrorNotice";
+import { ComposerErrorNotice, ThreadFailedNotice } from "./ComposerErrorNotice";
+import { failedRunNotice } from "./failedRun";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
 import { ComposerFeedback } from "./ComposerFeedback";
@@ -260,6 +262,7 @@ import {
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
+import { type ComposerOverlay, composerNeighbors } from "./composerLayering";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
@@ -306,8 +309,6 @@ export interface ThreadDetailScreenProps {
   readonly onCloseBackground?: (() => void) | undefined;
   readonly onOpenAgentsInspector?: () => void;
   readonly contentPresentation: ThreadContentPresentation;
-  /** The thread's cached messages are checking in; see `ThreadFeedProps.syncing`. */
-  readonly syncing?: boolean;
   readonly screenTone: StatusTone;
   readonly connectionError: string | null;
   readonly environmentLabel: string | null;
@@ -699,6 +700,14 @@ function ThreadDetailBody(
   });
   const composerError = messages(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
+  );
+  const [composerOverlay, setComposerOverlay] = useState<ComposerOverlay>(null);
+  const neighbors = composerNeighbors(composerOverlay);
+  const failedNotice = failedRunNotice(
+    props.selectedThread.runtime,
+    // The missing folder and failed start cards already say what went wrong.
+    props.missingWorkspace != null || props.creationState?.kind === "failed",
+    messages,
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
   const toolCallVisibility = AsyncResult.isSuccess(preferences)
@@ -1906,7 +1915,6 @@ function ThreadDetailBody(
     onEditPendingMessage:
       isProviderSubagent || pendingMessageEditBlocked ? null : handleEditPendingMessage,
     contentPresentation: props.contentPresentation,
-    syncing: props.syncing,
     threadTitle: props.selectedThread.title,
     latestRun: props.activityRun,
     activeWorkStartedAt: props.activeWorkStartedAt,
@@ -2077,7 +2085,10 @@ function ThreadDetailBody(
                 onLayout={handleComposerOverlayLayout}
                 className="w-full"
               >
-                <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
+                <View
+                  className="w-full self-center"
+                  style={{ maxWidth: contentMaxWidth, zIndex: neighbors.zIndex }}
+                >
                   <FloatingWorkingControl
                     status={floatingStatus}
                     extensionStatus={
@@ -2086,6 +2097,7 @@ function ThreadDetailBody(
                         : null
                     }
                     lift={floatingControlLift}
+                    hidden={neighbors.pillHidden}
                     devicePreview={
                       devicePreviewCount > 0
                         ? { count: devicePreviewCount, onPress: openDevicePreview }
@@ -2214,6 +2226,18 @@ function ThreadDetailBody(
                         <ComposerErrorNotice
                           message={composerError}
                           onDismiss={() => clearThreadComposerError(selectedThreadKey)}
+                        />
+                      </Animated.View>
+                    ) : null}
+                    {failedNotice ? (
+                      <Animated.View
+                        className="shrink-0"
+                        entering={FadeIn.duration(180)}
+                        exiting={FadeOut.duration(120)}
+                      >
+                        <ThreadFailedNotice
+                          key={props.selectedThread.latestRun?.runId}
+                          message={failedNotice.message}
                         />
                       </Animated.View>
                     ) : null}
@@ -2382,6 +2406,8 @@ function ThreadDetailBody(
                         contentMaxWidth={contentMaxWidth}
                         draftControls={props.draftMode?.controls(draftViewportHeight)}
                         commandMenuStyle={commandMenuStyle}
+                        floatingStatusShown={showFloatingStatus}
+                        onOverlayChange={setComposerOverlay}
                         connectionState={props.connectionStateLabel}
                         environmentLabel={props.environmentLabel}
                         selectedThread={props.selectedThread}

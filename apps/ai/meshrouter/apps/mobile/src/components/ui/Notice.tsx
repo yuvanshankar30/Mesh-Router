@@ -28,6 +28,8 @@ const TONES = {
 export function Notice(props: {
   readonly title?: string;
   readonly message: string;
+  /** Lines of the message shown; all of it by default. */
+  readonly messageLines?: number;
   readonly tone?: keyof typeof TONES;
   readonly icon?: AppSymbolName;
   readonly iconTone?: "default" | "danger";
@@ -64,6 +66,7 @@ export function Notice(props: {
         <AppText
           selectable
           textRole="footnote"
+          numberOfLines={props.messageLines}
           accessibilityLiveRegion="polite"
           className={cn(tone.text, !props.floating && !props.title && "font-t3-medium")}
         >

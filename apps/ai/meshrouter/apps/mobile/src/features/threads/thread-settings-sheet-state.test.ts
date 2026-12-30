@@ -5,7 +5,8 @@ import type { ProviderOptionSelection } from "@t3tools/contracts/model";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { getProviderOptionDescriptors } from "@t3tools/shared/model";
 
-import type { ServerConfig } from "@t3tools/contracts/server";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+import { mSource } from "gt-react-native";
 import { pickerAccounts, type ModelOption } from "../../lib/modelOptions";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { modelOptionMemoryAtom } from "../../state/use-composer-drafts";
@@ -14,7 +15,10 @@ import {
   withRememberedModelOptions,
 } from "../../state/use-model-option-memory";
 import {
+  accountUsageLine,
   canCommitPendingModel,
+  chosenModelName,
+  initialModelScroll,
   pickerCatalog,
   pendingModelAfterPress,
 } from "./thread-settings-sheet-state";
@@ -155,5 +159,61 @@ describe("thread settings sheet state", () => {
         },
       ]),
     ).toBe(false);
+  });
+});
+
+describe("the model sheet", () => {
+  const rows = [
+    { kind: "header" },
+    { kind: "model", chosen: false },
+    { kind: "model", chosen: true },
+  ];
+  const chosen = (row: { readonly kind: string; readonly chosen?: boolean }) => row.chosen === true;
+
+  it("opens with the chosen model in the middle, and at the top otherwise", () => {
+    expect(initialModelScroll(rows, chosen, false)).toEqual({ index: 2, viewPosition: 0.5 });
+    expect(initialModelScroll(rows, chosen, true)).toBeUndefined();
+    expect(initialModelScroll(rows, () => false, false)).toBeUndefined();
+    expect(initialModelScroll([{ kind: "model", chosen: true }], chosen, false)).toBeUndefined();
+  });
+
+  it("names the chosen model by its short name, then its label, then its id", () => {
+    const selected = { model: "example-model-1" };
+    expect(chosenModelName({ shortName: "One", label: "Example One" }, selected)).toBe("One");
+    expect(chosenModelName({ label: "Example One" }, selected)).toBe("Example One");
+    expect(chosenModelName(null, selected)).toBe("example-model-1");
+    expect(chosenModelName(null, null)).toBeUndefined();
+  });
+
+  const account = (windows: ReadonlyArray<Record<string, unknown>>) =>
+    ({
+      driver: "claudeAgent",
+      models: [],
+      usageLimits: { windows },
+    }) as unknown as ServerProvider;
+  const session = { id: "five_hour", kind: "session", label: "5-hour", usedPercent: 20 };
+  const weekly = { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 38 };
+  const scoped = {
+    id: "seven_day_example",
+    kind: "weekly",
+    label: "Weekly Example",
+    modelIds: ["example"],
+    usedPercent: 90,
+  };
+  const line = (windows: ReadonlyArray<Record<string, unknown>>, showUsed = false) =>
+    accountUsageLine(account(windows), null, 0, showUsed, mSource);
+
+  it("shows both allowances of an account on one line", () => {
+    expect(line([weekly, session, scoped])).toBe("5-hour 80% left · Weekly 62% left");
+    expect(line([weekly, session], true)).toBe("5-hour 20% used · Weekly 38% used");
+  });
+
+  it("leaves a missing side out, and falls back to the tightest allowance", () => {
+    expect(line([weekly])).toBe("Weekly 62% left");
+    expect(line([{ id: "monthly", kind: "monthly", label: "Monthly", usedPercent: 10 }])).toBe(
+      "90% left",
+    );
+    expect(line([])).toBeUndefined();
+    expect(accountUsageLine({} as ServerProvider, null, 0, false, mSource)).toBeUndefined();
   });
 });
