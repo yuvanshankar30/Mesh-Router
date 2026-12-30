@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 import * as ApiBridge from "../ApiBridge.ts";
+import { PI_UNSET_OUTPUT_TOKENS } from "../piAccountFiles.ts";
 import { answerSecrets, keyByteFilter, makeAnswerFilter, redactJson } from "./answerFilter.ts";
 import {
   anthropicErrorBody,
@@ -543,6 +544,10 @@ const handle = async (exchange: Exchange, url: URL) => {
     ? asked
     : (route.models[0]?.slug ?? asked);
   const body: Json = { ...parsed, model };
+  // Pi can't leave its output limit out, and this one would cut long answers and file writes.
+  if (endpoint.pi && body.max_output_tokens === PI_UNSET_OUTPUT_TOKENS) {
+    delete body.max_output_tokens;
+  }
   if (!direct) return translate(exchange, body, model);
 
   const header = (name: string): Record<string, string> => {

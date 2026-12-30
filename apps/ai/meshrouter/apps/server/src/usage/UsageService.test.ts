@@ -1152,6 +1152,64 @@ describe("UsageService", () => {
       }),
   );
 
+  it.effect("counts a Pi API account's own chats, not the person's own Pi's", () =>
+    Effect.gen(function* () {
+      const { home, settings } = yield* setup;
+      const id = ProviderInstanceId.make("api-deepseek");
+      yield* Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const write = (agentDir: string, output: number) =>
+          Effect.promise(async () => {
+            const dir = NodePath.join(agentDir, "sessions", "--work--");
+            await NodeFSP.mkdir(dir, { recursive: true });
+            await NodeFSP.writeFile(
+              NodePath.join(dir, "s.jsonl"),
+              [
+                { type: "session", id: `session-${output}` },
+                {
+                  type: "message",
+                  id: `message-${output}`,
+                  timestamp: "2026-08-01T10:00:00Z",
+                  message: {
+                    role: "assistant",
+                    provider: "meshrouter",
+                    model: "some-model",
+                    usage: { input: 1, output },
+                  },
+                },
+              ]
+                .map((line) => encodeUnknownJsonString(line) + "\n")
+                .join(""),
+            );
+          });
+        yield* write(NodePath.join(home, "pi"), 100);
+        yield* write(NodePath.join(stateDir, "api-accounts", id, "pi"), 7);
+        const service = yield* UsageService.make;
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 7);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          layerService({
+            prefix: "usage-pi-api-account",
+            home,
+            settings: {
+              ...settings,
+              providerInstances: {
+                ...settings.providerInstances,
+                [id]: {
+                  driver: ProviderDriverKind.make("pi"),
+                  enabled: true,
+                  apiProvider: { id: "deepseek" },
+                  config: {},
+                },
+              },
+            },
+          }),
+        ),
+      );
+    }),
+  );
+
   it.effect(
     "counts Copilot calls once across forks and prices tokens independently of premium requests",
     () =>

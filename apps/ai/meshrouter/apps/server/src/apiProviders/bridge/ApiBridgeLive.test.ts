@@ -35,6 +35,8 @@ const KINDS: Record<Kind, { id: string; harness: ApiHarness; path: string }> = {
   "claude-translate": { id: "custom-openai", harness: "claudeAgent", path: "/v1/messages" },
   "codex-translate": { id: "custom-openai", harness: "codex", path: "/v1/responses" },
   "claude-direct": { id: "custom-anthropic", harness: "claudeAgent", path: "/v1/messages" },
+  "pi-translate": { id: "custom-openai", harness: "pi", path: "/v1/responses" },
+  "pi-direct": { id: "openai", harness: "pi", path: "/v1/responses" },
   "codex-direct": { id: "openai", harness: "codex", path: "/v1/responses" },
 };
 
@@ -160,6 +162,30 @@ describe("ApiBridge recorded streams", () => {
       assert.equal(upstream.headers.authorization, `Bearer ${FAKE_KEY}`);
       assert.equal(upstream.body.model, "first-model");
       assert.notInclude(JSON.stringify([upstream.headers, upstream.body]), "mrb_");
+    }),
+  );
+
+  it.live("leaves out the output limit Pi sends when nobody set one, and keeps a real one", () =>
+    Effect.gen(function* () {
+      for (const [kind, field] of [
+        ["pi-translate", "max_tokens"],
+        ["pi-direct", "max_output_tokens"],
+        ["codex-translate", "max_tokens"],
+      ] as const) {
+        const { send, fake } = yield* setup(kind, (_, response) =>
+          kind === "pi-direct"
+            ? replyJson(response, { id: "r", output: [] })
+            : replyChat(response, textReply("ok")),
+        );
+        for (const max_output_tokens of [16_384, 13_107]) {
+          yield* send({ ...codexAsk, max_output_tokens });
+        }
+        assert.deepEqual(
+          fake.requests.map((request) => request.body[field]),
+          [kind === "codex-translate" ? 16_384 : undefined, 13_107],
+          kind,
+        );
+      }
     }),
   );
 
