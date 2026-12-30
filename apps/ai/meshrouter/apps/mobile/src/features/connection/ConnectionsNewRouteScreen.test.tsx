@@ -6,8 +6,17 @@ import { expect, it, vi } from "vite-plus/test";
 
 const { Children, Labelled, harness } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  Labelled: (props: { label?: string; accessibilityLabel?: string; children?: ReactNode }) => (
-    <button type="button" aria-label={props.accessibilityLabel ?? props.label}>
+  Labelled: (props: {
+    label?: string;
+    accessibilityLabel?: string;
+    onPress?: () => void;
+    children?: ReactNode;
+  }) => (
+    <button
+      type="button"
+      aria-label={props.accessibilityLabel ?? props.label}
+      onClick={props.onPress}
+    >
       {props.children}
     </button>
   ),
@@ -39,13 +48,6 @@ vi.mock("react-native", () => ({
   Linking: { openSettings: vi.fn() },
   StyleSheet: { absoluteFill: {} },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
-}));
-vi.mock("react-native-svg", () => ({
-  default: Children,
-  Defs: Children,
-  RadialGradient: Children,
-  Rect: () => null,
-  Stop: () => null,
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@react-navigation/native", () => ({
@@ -164,9 +166,13 @@ vi.mock("./ConnectionDiagnosisDetails", () => ({
   useConnectionDiagnosis: () => ({ diagnosis: null }),
 }));
 vi.mock("./ConnectionFormField", () => ({ ConnectionFormField: Labelled }));
-vi.mock("./ConnectionStatusDot", () => ({ ConnectionStatusDot: () => null }));
+vi.mock("./ConnectionStatusDot", () => ({
+  ConnectionStatusDot: () => null,
+  EnvironmentConnectionIcon: () => null,
+}));
 vi.mock("./ConnectionTraceId", () => ({ ConnectionTraceId: () => null }));
 
+import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionsNewRouteScreen } from "./ConnectionsNewRouteScreen";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 
@@ -252,7 +258,7 @@ it("says which computers are off, and offers no way to remove one or change its 
     expect(labels).toContain("Reconnect environment");
     expect(labels).not.toContain("Remove environment");
     expect(labels).not.toContain("URL");
-    expect(container.textContent).not.toContain("SAVE");
+    expect(labels).not.toContain("Save");
 
     // One the person added themselves can be removed and have its address changed.
     show([{ ...workshop, isGate: false }]);
@@ -260,7 +266,7 @@ it("says which computers are off, and offers no way to remove one or change its 
       one.getAttribute("aria-label"),
     );
     expect(own).toContain("Remove environment");
-    expect(container.textContent).toContain("SAVE");
+    expect(own).toContain("Save");
 
     // Signed out, there are no website computers to look for.
     harness.signedIn = false;
@@ -270,5 +276,50 @@ it("says which computers are off, and offers no way to remove one or change its 
   } finally {
     harness.unseenComputers = null;
     act(() => root.unmount());
+  }
+});
+
+it("says plainly that nothing answered and keeps the technical text one tap away", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  const technical =
+    "Failed to fetch remote environment endpoint http://192.168.1.100:3773/.well-known/t3/environment (HttpClientError: Transport error).";
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const submit = async (error: string) => {
+    harness.connectPress.mockResolvedValueOnce({ ok: false, error });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="submit"]')!.click();
+    });
+  };
+
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    const address = container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        address,
+        "192.168.1.100:3773",
+      );
+      address.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await submit(technical);
+    expect(container.textContent).toContain("No computer answered at that address.");
+    expect(container.textContent).not.toContain("HttpClientError");
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Show technical details"]')!
+        .click();
+    });
+    expect(Dialog.alert).toHaveBeenLastCalledWith("Technical details", technical);
+
+    // Every other failure already says what happened.
+    await submit("Invalid pairing credential.");
+    expect(container.textContent).toContain("Invalid pairing credential.");
+    expect(container.querySelector('button[aria-label="Show technical details"]')).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
   }
 });
