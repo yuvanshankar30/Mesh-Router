@@ -109,7 +109,7 @@ This is the microphone in a chat's message box and beside **Start a session**. M
 3. No key, but you are signed in to a website that has a Groq key: the website.
 4. Otherwise: Apple's built-in dictation.
 
-It never changes to another one during or after a recording. The one exception: if the website failed and you then choose **On this iPhone**, **Retry** uses the downloaded model and sends nothing. If the website doesn't answer within 2 seconds, for example without internet, Apple's dictation writes that recording. **Settings → Voice** says which one is used.
+It never changes to another one during or after a recording. The one exception: if the website failed and you then choose **On this iPhone**, **Retry** uses the downloaded model and sends nothing. When Groq or the downloaded model wrote it, **Retry** follows the **Speech to text** choice you have at that moment. If the website doesn't answer within 2 seconds, for example without internet, Apple's dictation writes that recording. **Settings → Voice** says which one is used.
 
 Apple's dictation needs iOS 26 or later and an iPhone that supports it. It runs on the iPhone and asks only for the microphone. It uses the first of your iPhone's languages it knows, not **Dictation → Language**, and has no tones or word list. The first time, iOS may download that language from Apple. If it knows none of your languages, the recording stops with "Voice transcription does not support any of your languages." This has not yet been checked on a phone.
 

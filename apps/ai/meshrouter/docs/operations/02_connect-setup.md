@@ -4,7 +4,7 @@ Deployment and client configuration for MeshRouter Connect. See [MeshRouter Conn
 
 ## Public application configuration
 
-MeshRouter Connect is disabled in a fresh clone. Copy `.env.example` to `.env` for production, or set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
+MeshRouter Connect is disabled in a fresh clone. Set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
 
 ```dotenv
 T3CODE_CLERK_PUBLISHABLE_KEY=<publishable key>
