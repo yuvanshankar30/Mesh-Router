@@ -1,3 +1,5 @@
+import { OLD_THEME_ROSE } from "@t3tools/contracts/legacyNames";
+import { themeAttribute } from "@t3tools/shared/themePalettes";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import indexHtml from "../index.html?raw";
@@ -153,13 +155,13 @@ describe("index.html boot script", () => {
     { name: "no stored preference on a dark OS", storage: {}, prefersDark: true },
     {
       name: "T3 Chat follows a dark OS",
-      storage: { [THEME_STORAGE_KEY]: "t3-chat", [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
+      storage: { [THEME_STORAGE_KEY]: OLD_THEME_ROSE, [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
       prefersDark: true,
     },
     {
       name: "an explicit global dark mode applies to T3 Chat",
       storage: {
-        [THEME_STORAGE_KEY]: "t3-chat",
+        [THEME_STORAGE_KEY]: OLD_THEME_ROSE,
         [THEME_APPEARANCE_MODE_STORAGE_KEY]: "dark",
         [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "false",
       },
@@ -213,7 +215,7 @@ describe("index.html boot script", () => {
           },
           prefersDark: mode === "dark",
         });
-        expect(boot.themeId).toBe(theme.id);
+        expect(boot.themeId).toBe(themeAttribute(theme.id));
         expect(boot.isDark).toBe(mode === "dark");
         expect(boot.bootVariables["--boot-background"]).toBe(colors!.canvas);
         expect(boot.bootVariables["--boot-foreground"]).toBe(colors!.text);

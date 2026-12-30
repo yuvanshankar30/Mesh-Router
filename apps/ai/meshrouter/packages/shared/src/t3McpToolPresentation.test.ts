@@ -1,3 +1,6 @@
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "@t3tools/contracts/legacyNames";
+import { oldToolName, otherToolName } from "@t3tools/contracts/mcpNames";
+import { MCP_SERVER } from "@t3tools/contracts/names";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -31,6 +34,17 @@ describe("resolveT3McpToolPresentation", () => {
       expect(resolveT3McpToolPresentation(`mcp__another-server__${tool}`), tool).toBeNull();
     }
   });
+});
+
+it("shows a call the same under its old and its new name", () => {
+  for (const tool of T3_MCP_TOOL_NAMES) {
+    const presentation = resolveT3McpToolPresentation(tool);
+    for (const name of new Set([oldToolName(tool), otherToolName(tool) ?? tool])) {
+      for (const server of [OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT, MCP_SERVER]) {
+        expect(resolveT3McpToolPresentation(`mcp__${server}__${name}`), name).toEqual(presentation);
+      }
+    }
+  }
 });
 
 describe("resolveT3McpSummaryAction", () => {

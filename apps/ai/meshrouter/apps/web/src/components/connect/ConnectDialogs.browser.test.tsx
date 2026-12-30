@@ -1,6 +1,7 @@
 import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
 import type { AuthClientSession } from "@t3tools/contracts/auth";
 import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_DATA_FOLDER } from "@t3tools/contracts/legacyNames";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -85,10 +86,12 @@ describe("Connect a phone", () => {
     }
     // With the background server's data folder, and without for one started by hand.
     for (const end of [
-      'pair --tailscale --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"',
+      `"$(ls -d "$HOME/Library/Application Support/MeshRouter/runner/"{${OLD_DATA_FOLDER},data} 2>/dev/null | head -1)"`,
       "pair --tailscale",
     ]) {
-      await expect.element(page.getByText(new RegExp(`${end.replace("$", "\\$")}$`))).toBeVisible();
+      await expect
+        .element(page.getByText(new RegExp(`${end.replace(/[$(){}|]/g, "\\$&")}$`)))
+        .toBeVisible();
     }
     expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
     expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();

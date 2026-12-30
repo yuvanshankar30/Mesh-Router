@@ -1,3 +1,4 @@
+import { OLD_BRANCH_PREFIX } from "@t3tools/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -256,6 +257,17 @@ describe("scoreThreadSearch", () => {
       expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).not.toBeNull();
     }
     expect(scoreThreadSearch("trim lakebed", subject, NOW)).toBeNull();
+  });
+
+  it("strips the app's branch prefix, the one from before too", () => {
+    for (const prefix of ["meshrouter", OLD_BRANCH_PREFIX]) {
+      const subject = thread("Untitled", { branch: `${prefix}-1a2b3c4d` });
+      expect(scoreThreadSearch(foldSearchQuery(prefix), subject, NOW), prefix).toBeNull();
+      expect(
+        scoreThreadSearch(foldSearchQuery(`${prefix}-1a2b`), subject, NOW),
+        prefix,
+      ).not.toBeNull();
+    }
   });
 
   it("forgives one typo only when nothing matches exactly", () => {

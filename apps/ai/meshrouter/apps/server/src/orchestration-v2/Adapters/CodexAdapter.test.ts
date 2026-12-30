@@ -2,6 +2,7 @@ import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import { recordCodexSteers } from "./CodexSteerReceipts.ts";
 import {
@@ -2081,7 +2082,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         readonly env: unknown;
         readonly startup_timeout_sec: number;
       };
-      assert.deepEqual(devtools.env, { T3CODE_MCP_SERVER: "1" });
+      assert.deepEqual(devtools.env, withBothEnvNames({ T3CODE_MCP_SERVER: "1" }));
       assert.isTrue(devtools.startup_timeout_sec > 30 && devtools.startup_timeout_sec < 31);
       // Threads with the same limit could share a browser. A string hash gave these two the same.
       for (const id of [
@@ -2100,12 +2101,16 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       assert.deepEqual(config["mcp_servers.shared"], {
         command: "node",
         args: ["shared.js"],
-        env: { SOURCE: "pilot", T3CODE_THREAD_ID: `thread-${scenario}`, T3CODE_MCP_SERVER: "1" },
+        env: withBothEnvNames({
+          SOURCE: "pilot",
+          T3CODE_THREAD_ID: `thread-${scenario}`,
+          T3CODE_MCP_SERVER: "1",
+        }),
       });
       assert.deepEqual(config["mcp_servers.managed"], {
         command: "node",
         args: [],
-        env: { T3CODE_THREAD_ID: `thread-${scenario}`, T3CODE_MCP_SERVER: "1" },
+        env: withBothEnvNames({ T3CODE_THREAD_ID: `thread-${scenario}`, T3CODE_MCP_SERVER: "1" }),
       });
       // Codex merges entries of one name and refuses a command with a URL, so its own one stays.
       assert.notProperty(config, "mcp_servers.switched");

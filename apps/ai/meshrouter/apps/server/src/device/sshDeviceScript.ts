@@ -1,3 +1,4 @@
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
 import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
 import { AGENT_DEVICE_VERSION, DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
 import { rawAsset } from "../rawAsset.ts";
@@ -29,6 +30,7 @@ export const remoteDeviceScript = (
   `
 const owner = ${JSON.stringify(owner)};
 const mode = ${JSON.stringify(mode)};
+const homeFolder = ${JSON.stringify(OLD_FOLDER)};
 const hubVersion = ${JSON.stringify(DEVICE_HUB_VERSION)};
 const agentVersion = ${JSON.stringify(AGENT_DEVICE_VERSION)};
 ` +

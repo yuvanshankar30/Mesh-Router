@@ -135,7 +135,7 @@ it.layer(layerTest)("service commands", (it) => {
   );
 
   it.effect.each([
-    { label: "a new service", installed: false, env: "", expected: "T3CODE_LAN=false\n" },
+    { label: "a new service", installed: false, env: "", expected: "MESHROUTER_LAN=false\n" },
     // Services installed before T3CODE_LAN existed keep listening on the local network.
     { label: "an older service", installed: true, env: "", expected: "" },
     {

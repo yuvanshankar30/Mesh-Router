@@ -20,6 +20,7 @@ import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
 import { ProviderInstanceId, type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import {
@@ -848,7 +849,7 @@ export const FLEET_PROJECT_IDENTITY: RepositoryIdentity = {
     remoteName: "origin",
     remoteUrl: "git@github.com:t3/transfer-budget.git",
   },
-  owner: "t3",
+  owner: OLD_OWNER,
   name: "transfer-budget",
 };
 

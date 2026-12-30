@@ -25,7 +25,9 @@ import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 import {
   decodeServiceUnit,
   disabledServiceTask,
+  OLD_SERVICE_NAMES,
   parseServiceState,
+  SERVICE_NAMES,
   serviceTaskIsDisabled,
   SERVICE_ENV_FILE,
   SERVICE_LAUNCHER_PROTOCOL,
@@ -130,9 +132,9 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       commands.push(command);
       const marker = path.join(baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
       if (
-        command === "systemctl --user stop t3code.service" ||
-        command === "systemctl --user disable --now t3code.service" ||
-        command === "systemctl --user restart --no-block t3code.service" ||
+        command === "systemctl --user stop meshrouter.service" ||
+        command === "systemctl --user disable --now meshrouter.service" ||
+        command === "systemctl --user restart --no-block meshrouter.service" ||
         command.startsWith("launchctl bootout --wait ") ||
         (input.command === SCHTASKS && input.args[0] === "/End")
       ) {
@@ -154,7 +156,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       }
       if (
         !failed &&
-        (command === "systemctl --user enable t3code.service" ||
+        (command === "systemctl --user enable meshrouter.service" ||
           command.startsWith("launchctl enable "))
       ) {
         control.enabled = true;
@@ -183,18 +185,18 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
       }
       // The manager loads units only from its own unit directory.
       const unitOutsideManager =
-        command === "systemctl --user enable t3code.service" &&
-        !(yield* fs.exists(path.join(managerUnitDir, "t3code.service")));
+        command === "systemctl --user enable meshrouter.service" &&
+        !(yield* fs.exists(path.join(managerUnitDir, "meshrouter.service")));
       // A timed-out stop may still stop the service.
       if (
-        command === "systemctl --user stop t3code.service" ||
+        command === "systemctl --user stop meshrouter.service" ||
         command.startsWith("launchctl bootout --wait ")
       ) {
         control.active = false;
       }
       if (
         control.stateAfterStop !== undefined &&
-        (command === "systemctl --user stop t3code.service" ||
+        (command === "systemctl --user stop meshrouter.service" ||
           command.startsWith("launchctl bootout --wait "))
       ) {
         yield* fs.writeFileString(statePath, control.stateAfterStop);
@@ -229,7 +231,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                   : input.command === "loginctl" && input.args[0] === "show-user"
                     ? `${control.linger ?? ""}\n`
                     : input.command === "launchctl" && input.args[0] === "print-disabled"
-                      ? `disabled services = {\n\t"${BootService.BOOT_SERVICE_LAUNCHD_LABEL}" => ${control.enabled ? "enabled" : "disabled"}\n}\n`
+                      ? `disabled services = {\n\t"${SERVICE_NAMES.launchdLabel}" => ${control.enabled ? "enabled" : "disabled"}\n}\n`
                       : input.args[1] === "is-enabled"
                         ? control.enabled
                           ? "enabled\n"
@@ -310,10 +312,10 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                   ? {
                       T3_BOOT_SERVICE_UNIT:
                         platform === "win32"
-                          ? "t3code-task.xml"
+                          ? "meshrouter-task.xml"
                           : platform === "darwin"
-                            ? "com.t3tools.t3code.service.plist"
-                            : "t3code.service",
+                            ? "com.meshrouter.app.service.plist"
+                            : "meshrouter.service",
                     }
                   : {}),
                 ...(underSudo ? { SUDO_USER: "julius" } : {}),
@@ -524,7 +526,7 @@ it.layer(withReleases)("boot service install", (it) => {
           : path.join(home, ".config"),
         "systemd",
         "user",
-        "t3code.service",
+        "meshrouter.service",
       );
       expect(yield* service.status).toMatchObject({ installed: false, unitPath });
       const plan = yield* service.install();
@@ -572,9 +574,29 @@ it.layer(withReleases)("boot service install", (it) => {
       expect(yield* fs.exists(unitPath)).toBe(false);
       expect((yield* discoveredService.status).installed).toBe(false);
       // systemd can take 90s to stop, exceeding the runner's 60s default.
-      expect(timeouts.get("systemctl --user disable --now t3code.service")).toEqual(
+      expect(timeouts.get("systemctl --user disable --now meshrouter.service")).toEqual(
         Duration.seconds(120),
       );
+    }),
+  );
+
+  it.effect("keeps a service installed under the old name, and only for its own data folder", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { service, makeService, fs, home } = yield* makeHarness();
+      const { unitPath } = yield* service.install();
+      const oldUnitPath = path.join(path.dirname(unitPath), OLD_SERVICE_NAMES.unitFile);
+      yield* fs.rename(unitPath, oldUnitPath);
+
+      const later = yield* makeService();
+      expect(yield* later.status).toMatchObject({ installed: true, unitPath: oldUnitPath });
+      expect((yield* later.install()).unitPath).toBe(oldUnitPath);
+      expect(yield* fs.exists(unitPath)).toBe(false);
+
+      const contents = yield* fs.readFileString(oldUnitPath);
+      yield* fs.writeFileString(oldUnitPath, contents.replaceAll(home, "/home/other"));
+      const other = yield* makeService();
+      expect(yield* other.status).toMatchObject({ installed: false, unitPath });
     }),
   );
 
@@ -709,9 +731,9 @@ it.layer(withReleases)("boot service install", (it) => {
           (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
         ),
       ).toEqual([
-        "systemctl --user stop t3code.service",
-        "systemctl --user reset-failed t3code.service",
-        "systemctl --user restart t3code.service",
+        "systemctl --user stop meshrouter.service",
+        "systemctl --user reset-failed meshrouter.service",
+        "systemctl --user restart meshrouter.service",
       ]);
     }),
   );
@@ -781,7 +803,7 @@ it.layer(withReleases)("boot service install", (it) => {
       expect(markersAtStop).toEqual([false]);
       expect(control.active).toBe(true);
 
-      control.failCommand = "systemctl --user stop t3code.service";
+      control.failCommand = "systemctl --user stop meshrouter.service";
       let ran = false;
       const stopFailure = yield* service
         .withStopped(
@@ -802,12 +824,12 @@ it.layer(withReleases)("boot service install", (it) => {
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands).toEqual([
-        "systemctl --user is-enabled t3code.service",
-        "systemctl --user is-active t3code.service",
-        "systemctl --user stop t3code.service",
+        "systemctl --user is-enabled meshrouter.service",
+        "systemctl --user is-active meshrouter.service",
+        "systemctl --user stop meshrouter.service",
         "repair",
-        "systemctl --user reset-failed t3code.service",
-        "systemctl --user restart t3code.service",
+        "systemctl --user reset-failed meshrouter.service",
+        "systemctl --user restart meshrouter.service",
       ]);
       expect(control.active).toBe(true);
       control.enabled = false;
@@ -817,8 +839,8 @@ it.layer(withReleases)("boot service install", (it) => {
       control.enabled = false;
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
-      expect(commands).toContain("systemctl --user stop t3code.service");
-      expect(commands).not.toContain("systemctl --user restart t3code.service");
+      expect(commands).toContain("systemctl --user stop meshrouter.service");
+      expect(commands).not.toContain("systemctl --user restart meshrouter.service");
       expect(control.active).toBe(false);
       control.enabled = true;
       control.active = true;
@@ -880,7 +902,7 @@ it.layer(withReleases)("boot service install", (it) => {
 
       expect(yield* fs.readFileString(statePath)).toBe(state);
       expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
-      expect(commands).not.toContain("systemctl --user stop t3code.service");
+      expect(commands).not.toContain("systemctl --user stop meshrouter.service");
       expect(result).toMatchObject({ handedOff: true, logPath: plan.logPath });
       const handoffs = invocations.filter(({ command }) => command === "systemd-run");
       expect(handoffs).toHaveLength(1);
@@ -906,7 +928,7 @@ it.layer(withReleases)("boot service install", (it) => {
       expect(yield* fs.readFileString(statePath)).toBe(state);
       expect(yield* fs.readFileString(plan.unitPath)).toBe(unit);
       expect(control.active).toBe(true);
-      expect(commands).not.toContain("systemctl --user stop t3code.service");
+      expect(commands).not.toContain("systemctl --user stop meshrouter.service");
     }),
   );
 
@@ -941,7 +963,7 @@ it.layer(withReleases)("boot service install", (it) => {
         expect(markersAtPreparation.at(-1)).toBe(false);
         expect(markersAtStop).toEqual([]);
 
-        const queueCommand = "systemctl --user restart --no-block t3code.service";
+        const queueCommand = "systemctl --user restart --no-block meshrouter.service";
         control.failCommand = queueCommand;
         expect((yield* inside.restart.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
         expect(markersAtStop).toEqual([true]);
@@ -961,9 +983,9 @@ it.layer(withReleases)("boot service install", (it) => {
         expect(commands).toEqual([
           "systemctl --user daemon-reload",
           `/bin/sh -c ${RESTORE_OOMD_WATCH_SCRIPT}`,
-          "systemctl --user enable t3code.service",
-          "systemctl --user reset-failed t3code.service",
-          "systemctl --user restart --no-block t3code.service",
+          "systemctl --user enable meshrouter.service",
+          "systemctl --user reset-failed meshrouter.service",
+          "systemctl --user restart --no-block meshrouter.service",
         ]);
         expect(outcome).toBe("queued");
         expect(markersAtStop).toEqual([true, true, true]);
@@ -1001,9 +1023,9 @@ it.layer(withReleases)("boot service install", (it) => {
             (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
           ),
         ).toEqual([
-          "systemctl --user stop t3code.service",
-          "systemctl --user reset-failed t3code.service",
-          "systemctl --user restart t3code.service",
+          "systemctl --user stop meshrouter.service",
+          "systemctl --user reset-failed meshrouter.service",
+          "systemctl --user restart meshrouter.service",
         ]);
       }
     }),
@@ -1018,7 +1040,7 @@ it.layer(withReleases)("boot service install", (it) => {
       const service = yield* makeService(undefined, "1.2.3", baseDir);
 
       const plan = yield* service.install();
-      const logDir = path.join(home, "Library", "Logs", "T3Code");
+      const logDir = path.join(home, "Library", "Logs", "MeshRouter");
       const logPath = path.join(logDir, "boot-service.log");
       expect(plan.logPath).toBe(logPath);
       expect(yield* fs.exists(logDir)).toBe(true);
@@ -1032,7 +1054,7 @@ it.layer(withReleases)("boot service install", (it) => {
     Effect.gen(function* () {
       const { service, fs, home, baseDir } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
-      const logPath = path.join(home, "Library", "Logs", "T3Code", "boot-service.log");
+      const logPath = path.join(home, "Library", "Logs", "MeshRouter", "boot-service.log");
       const plan = yield* service.install();
       const plist = yield* fs.readFileString(plan.unitPath);
       const legacyLogPath = path.join(baseDir, "userdata", "logs", "boot-service.log");
@@ -1055,7 +1077,7 @@ it.layer(withReleases)("boot service install", (it) => {
 
       expect(
         plan.unitPath.endsWith(
-          path.join("Library", "LaunchAgents", "com.t3tools.t3code.service.plist"),
+          path.join("Library", "LaunchAgents", "com.meshrouter.app.service.plist"),
         ),
       ).toBe(true);
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
@@ -1094,7 +1116,7 @@ it.layer(withReleases)("boot service install", (it) => {
       expect((yield* service.status).installed).toBe(false);
       expect(commands.some((command) => command.startsWith("systemctl "))).toBe(false);
       // launchd can take 90s to bootout; the runner's 60s default could let bootstrap race it.
-      expect(timeouts.get("launchctl bootout --wait gui/501/com.t3tools.t3code.service")).toEqual(
+      expect(timeouts.get("launchctl bootout --wait gui/501/com.meshrouter.app.service")).toEqual(
         Duration.seconds(120),
       );
     }),
@@ -1135,7 +1157,13 @@ it.layer(withReleases)("boot service install", (it) => {
       const task = decodeServiceUnit(yield* fs.readFile(plan.unitPath));
 
       expect(plan.unitPath).toBe(
-        path.join(path.dirname(plan.baseDir), "AppData", "Local", "t3code", "t3code-task.xml"),
+        path.join(
+          path.dirname(plan.baseDir),
+          "AppData",
+          "Local",
+          "meshrouter",
+          "meshrouter-task.xml",
+        ),
       );
       expect(BootService.bootServiceProgramOf(task)).toBe(runtime.entryPath);
       expect(BootService.bootServiceBaseDirOf(task)).toBe(plan.baseDir);
@@ -1355,7 +1383,7 @@ it.layer(withReleases)("boot service install", (it) => {
       const plan = yield* service.install();
       const state = yield* fs.readFileString(statePath);
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
-      const target = `gui/501/${BootService.BOOT_SERVICE_LAUNCHD_LABEL}`;
+      const target = `gui/501/${SERVICE_NAMES.launchdLabel}`;
       const bootout = `launchctl bootout --wait ${target}`;
       const relayMarker = path.join(baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
       const readHandoff = Effect.gen(function* () {
@@ -1532,7 +1560,7 @@ it.layer(withReleases)("boot service install", (it) => {
     Effect.gen(function* () {
       const { service, control } = yield* makeHarness("darwin");
       yield* service.install();
-      control.failCommand = "launchctl bootout --wait gui/501/com.t3tools.t3code.service";
+      control.failCommand = "launchctl bootout --wait gui/501/com.meshrouter.app.service";
 
       yield* service.install();
       expect((yield* service.status).current).toBe(true);

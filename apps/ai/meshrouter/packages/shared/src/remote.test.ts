@@ -1,3 +1,4 @@
+import { OLD_DESKTOP_SCHEME } from "@t3tools/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import { readPairingAppLink, resolveRemotePairingTarget } from "./remote.ts";
@@ -68,13 +69,14 @@ describe("remote", () => {
 
   it("reads pairing urls from app links on every channel scheme", () => {
     const pairingUrl = "https://vps.example.com/pair#token=ABC123";
-    const appLink = `t3code://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
+    const appLink = `meshrouter://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("t3code:", "t3code-dev:"))).toBe(pairingUrl);
-    expect(readPairingAppLink("t3code://pair")).toBeNull();
+    for (const scheme of ["meshrouter-dev", OLD_DESKTOP_SCHEME, `${OLD_DESKTOP_SCHEME}-dev`])
+      expect(readPairingAppLink(appLink.replace("meshrouter", scheme)), scheme).toBe(pairingUrl);
+    expect(readPairingAppLink("meshrouter://pair")).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(
-      readPairingAppLink(`t3code://threads?pairingUrl=${encodeURIComponent(pairingUrl)}`),
+      readPairingAppLink(`meshrouter://threads?pairingUrl=${encodeURIComponent(pairingUrl)}`),
     ).toBeNull();
     expect(
       readPairingAppLink(`https://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`),

@@ -17,6 +17,7 @@ import {
   ChatFileAttachment,
   ChatImageAttachment,
 } from "@t3tools/contracts/chatAttachment";
+import { OLD_MCP_SERVER, OLD_THREAD_SERVER } from "@t3tools/contracts/legacyNames";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderFailure,
@@ -127,9 +128,9 @@ const ev = (
 });
 
 const externalMcpRules = [
-  rule("t3-code-*", "*", "deny"),
+  ...[...new Set(["t3-code-*", `${OLD_MCP_SERVER}-*`])].map((action) => rule(action, "*", "deny")),
   rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
-  rule("t3u-*", "*", "deny"),
+  ...[...new Set(["t3u-*", `${OLD_THREAD_SERVER}*`])].map((action) => rule(action, "*", "deny")),
 ];
 const automationRules = [
   rule("automation_create", "*", "deny"),
@@ -5224,9 +5225,13 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             sessionID: FORK,
             permissions: [
               rule("*", "*", "allow"),
-              rule("t3-code-*", "*", "deny"),
+              ...[...new Set(["t3-code-*", `${OLD_MCP_SERVER}-*`])].map((action) =>
+                rule(action, "*", "deny"),
+              ),
               rule("t3-code-7c81f4ba96860743_*", "*", "allow"),
-              rule("t3u-*", "*", "deny"),
+              ...[...new Set(["t3u-*", `${OLD_THREAD_SERVER}*`])].map((action) =>
+                rule(action, "*", "deny"),
+              ),
               browserRule,
               ...automationRules,
             ],
