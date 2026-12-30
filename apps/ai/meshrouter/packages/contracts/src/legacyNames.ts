@@ -106,6 +106,8 @@ export const OLD_RULE_COPIES = ".t3-rule-copies.json";
 export const OLD_RUNTIME_MODES = "t3-runtime-modes.json";
 export const OLD_VOICE_DONE = ".t3-complete";
 export const OLD_COMMAND = "t3";
+/** The data folder beside the program, where the installers made one before `data`. */
+export const OLD_DATA_FOLDER = "t3";
 export const OLD_SERVICE = "t3code";
 /** The folder of its log in ~/Library/Logs. */
 export const OLD_LOG_FOLDER = "T3Code";

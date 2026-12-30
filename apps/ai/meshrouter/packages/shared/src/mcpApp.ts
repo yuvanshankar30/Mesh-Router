@@ -1,3 +1,4 @@
+import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
 import * as Predicate from "effect/Predicate";
 
 export const MCP_APP_PROTOCOL_VERSION = "2026-01-26";
@@ -291,7 +292,7 @@ port.onmessage=function(event){
     window.dispatchEvent(relayed);
   }
 };
-host.postMessage({t3:${JSON.stringify(MCP_APP_DOCUMENT_MESSAGE)},proof:${JSON.stringify(proof ?? null).replace(/</g, "\\u003c")}},"*",[channel.port2]);
+host.postMessage({${OLD_FRAME_FIELD}:${JSON.stringify(MCP_APP_DOCUMENT_MESSAGE)},proof:${JSON.stringify(proof ?? null).replace(/</g, "\\u003c")}},"*",[channel.port2]);
 })();</script>`;
   // Preserve captured CSP ahead of executable code, including this bootstrap.
   const prefix =

@@ -109,13 +109,14 @@ Then:
 ## On a computer set up with `meshrouter.sh` or `meshrouter.ps1`
 
 These commands back up by themselves before `install`, `update` and `undo` change the version. On
-these computers `t3` is not a command. Use the installed program instead, with its data folder:
+these computers `t3` is not a command. Use the installed program instead, with its data folder. An older
+install keeps the folder it has: `status` shows it, so use that name where these commands say `data`.
 
 Mac:
 
 ```sh
 cd ~/Library/Application\ Support/MeshRouter/runner
-./MeshRouter app/dist/bin.mjs backup --base-dir "$PWD/t3"
+./MeshRouter app/dist/bin.mjs backup --base-dir "$PWD/data"
 ```
 
 To put a backup back, stop the server and move the whole data folder aside. Never copy single
@@ -123,16 +124,16 @@ database files over each other: that can lose chats without an error.
 
 ```sh
 launchctl bootout "gui/$(id -u)/com.example.meshrouter.server"
-mv t3 t3.before-restore
-./MeshRouter app/dist/bin.mjs restore t3.before-restore/backups/BACKUP --into "$PWD/t3"
+mv data data.before-restore
+./MeshRouter app/dist/bin.mjs restore data.before-restore/backups/BACKUP --into "$PWD/data"
 ```
 
-**Do not delete `t3.before-restore`.** It holds your older backups, and folders that no backup has: `worktrees`, and
+**Do not delete `data.before-restore`.** It holds your older backups, and folders that no backup has: `worktrees`, and
 `projects`, `scratch` and `workflows` made in the app. Copy them back:
 
 ```sh
 for d in worktrees projects scratch workflows; do
-  [ ! -d "t3.before-restore/$d" ] || cp -Rn "t3.before-restore/$d" t3/
+  [ ! -d "data.before-restore/$d" ] || cp -Rn "data.before-restore/$d" data/
 done
 ```
 
@@ -143,7 +144,7 @@ away, check that the old version answers, then run `renew` and sign in to your a
 Otherwise, run `meshrouter.sh install` to start the server, `meshrouter.sh renew` to let the site in
 again, and sign in to your accounts.
 
-To undo the restore, stop the server again, move `t3` away, name `t3.before-restore` back to `t3`
+To undo the restore, stop the server again, move `data` away, name `data.before-restore` back to `data`
 and run `meshrouter.sh install`. The gate token from before works again if you did not `renew`.
 
 Windows, in an administrator PowerShell (not tried on a real PC yet):
@@ -152,17 +153,17 @@ Windows, in an administrator PowerShell (not tried on a real PC yet):
 $server = Get-Content C:\meshrouter\bin\server-path.txt
 Disable-ScheduledTask 'MeshRouter Server'; Stop-ScheduledTask 'MeshRouter Server'
 Get-Process node | Where-Object Path -eq 'C:\meshrouter\node\node.exe' | Stop-Process -Force
-Rename-Item C:\meshrouter\t3 t3.before-restore
-C:\meshrouter\node\node.exe $server restore C:\meshrouter\t3.before-restore\backups\BACKUP --into C:\meshrouter\t3
+Rename-Item C:\meshrouter\data data.before-restore
+C:\meshrouter\node\node.exe $server restore C:\meshrouter\data.before-restore\backups\BACKUP --into C:\meshrouter\data
 ```
 
-**Do not delete `t3.before-restore`.** It holds your older backups, and folders that no backup has: `worktrees`, and
+**Do not delete `data.before-restore`.** It holds your older backups, and folders that no backup has: `worktrees`, and
 `projects`, `scratch` and `workflows` made in the app. Copy them back:
 
 ```powershell
 foreach ($d in 'worktrees', 'projects', 'scratch', 'workflows') {
-  if (Test-Path "C:\meshrouter\t3.before-restore\$d") {
-    robocopy "C:\meshrouter\t3.before-restore\$d" "C:\meshrouter\t3\$d" /E /XC /XN /XO
+  if (Test-Path "C:\meshrouter\data.before-restore\$d") {
+    robocopy "C:\meshrouter\data.before-restore\$d" "C:\meshrouter\data\$d" /E /XC /XN /XO
   }
 }
 ```

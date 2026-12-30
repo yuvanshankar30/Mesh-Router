@@ -1,8 +1,38 @@
+import { OLD_THEME_DEFAULT, OLD_THEME_ROSE } from "@t3tools/contracts/legacyNames";
+
 export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
 
 export const MOBILE_DEFAULT_THEME_ID = "t3-code";
 
 export const MOBILE_THEME_IDS = [MOBILE_DEFAULT_THEME_ID, ...BUILT_IN_THEME_IDS] as const;
+
+const SHOWN_THEME_IDS = { [OLD_THEME_ROSE]: "rose", [OLD_THEME_DEFAULT]: "meshrouter" } as const;
+type ShownThemeIds = typeof SHOWN_THEME_IDS;
+export type ShownThemeId<Id extends string> = Id extends keyof ShownThemeIds
+  ? ShownThemeIds[Id]
+  : Id;
+
+/** What people, agents and CSS see. Two themes are saved and sent under the id they had before. */
+export function shownThemeId<Id extends string>(themeId: Id): ShownThemeId<Id> {
+  return (
+    Object.hasOwn(SHOWN_THEME_IDS, themeId)
+      ? SHOWN_THEME_IDS[themeId as unknown as keyof ShownThemeIds]
+      : themeId
+  ) as ShownThemeId<Id>;
+}
+
+/** The id to save for one a person or an agent gave. A theme of their own with that id wins. */
+export function savedThemeId(themeId: string, own: ReadonlyArray<string>): string {
+  if (own.includes(themeId)) return themeId;
+  return (
+    Object.entries(SHOWN_THEME_IDS).find(([, shown]) => shown === themeId)?.[0] ?? themeId
+  );
+}
+
+/** The page's `data-theme-id`. A theme of a person's own must not get the built-in Rose's styles. */
+export function themeAttribute(themeId: string): string {
+  return themeId === SHOWN_THEME_IDS[OLD_THEME_ROSE] ? `own-${themeId}` : shownThemeId(themeId);
+}
 
 /** Reserve appearance keywords, built-ins, and legacy aliases so custom themes cannot capture stored preferences. */
 export const RESERVED_THEME_IDS: ReadonlySet<string> = new Set([

@@ -118,8 +118,8 @@ must be running, and the phone must be able to reach it.
      scan, so skip step 2.
 
    `pair` has to know where a background server keeps its data. On a Mac, add
-   `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`; on Windows,
-   `--base-dir C:\meshrouter\t3`. If you use your own folder (`T3CODE_HOME`), add `--base-dir` and that
+   `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/data"`; on Windows,
+   `--base-dir C:\meshrouter\data`. An older install keeps the folder it has; `status` shows it. If you use your own folder (`T3CODE_HOME`), add `--base-dir` and that
    folder to these commands.
 2. In the web app on the computer, open the account menu at the bottom left and choose **Connect a phone**.
 3. On your phone, open MeshRouter, choose **Add a computer** and scan the code. The code and **Copy link**

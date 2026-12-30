@@ -25,6 +25,7 @@ import {
   mcpAppReferencesEqual,
   type McpAppReference,
 } from "@t3tools/shared/mcpApp";
+import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import * as Predicate from "effect/Predicate";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -665,11 +666,11 @@ export function ThreadMcpApp(props: {
             const message = envelope.message;
             if (
               Predicate.isObject(message) &&
-              (message.t3 === "navigated" || message.t3 === "unlinked")
+              (message[OLD_FRAME_FIELD] === "navigated" || message[OLD_FRAME_FIELD] === "unlinked")
             ) {
               currentHost.current = null;
               documentHost.dispose();
-              if (message.t3 === "navigated") setNavigatedAway(true);
+              if (message[OLD_FRAME_FIELD] === "navigated") setNavigatedAway(true);
               else setBridgeMissing(true);
               return;
             }

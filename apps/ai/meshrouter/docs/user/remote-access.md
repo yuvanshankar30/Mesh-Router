@@ -26,7 +26,7 @@ A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). MeshRout
 
 Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) enabled (on Linux, grant [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)).
 
-Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a phone** shows the Tailscale address. Or leave a running server as it is and run `node apps/server/dist/bin.mjs pair --tailscale`, which prints its own QR code (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`). For a server that runs in the background, add its data folder: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"` on a Mac, `--base-dir C:\meshrouter\t3` on Windows.
+Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a phone** shows the Tailscale address. Or leave a running server as it is and run `node apps/server/dist/bin.mjs pair --tailscale`, which prints its own QR code (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`). For a server that runs in the background, add its data folder: `--base-dir "$HOME/Library/Application Support/MeshRouter/runner/data"` on a Mac, `--base-dir C:\meshrouter\data` on Windows. An older install keeps the folder it has; its `status` command shows it.
 
 ### Balance new threads across machines
 

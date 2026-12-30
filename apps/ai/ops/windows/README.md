@@ -7,18 +7,20 @@ Everything lives in `C:\meshrouter`, or the folder you chose with `-Root`. Nothi
 | Path | What |
 |---|---|
 | `C:\meshrouter\projects`, `C:\meshrouter\worktrees` | Your work. New and cloned projects start in `projects`. The uninstaller never deletes these |
-| `C:\meshrouter\t3` | T3 server data (sessions, settings, signing keys), and projects made in the app (`projects`) |
+| `C:\meshrouter\data` | Server data (sessions, settings, signing keys), and projects made in the app (`projects`) |
 | `C:\meshrouter\app` | The server, built from `apps/ai/meshrouter`: a folder for the version in use and one for the version before |
 | `C:\meshrouter\node`, `C:\meshrouter\bin` | Its own copy of Node and cloudflared |
 | `C:\meshrouter\claude` | MeshRouter's own Claude Code. It uses your existing sign-in; the other install is untouched |
 | `C:\meshrouter\logs` | Logs, rotated at 10 MB |
 | `C:\meshrouter\secrets` | Tunnel token file, readable by you, SYSTEM and Administrators only |
 
+An older install keeps the folder it has; `meshrouter.ps1 status` shows it.
+
 Scripts that `meshrouter.ps1` runs (by hand: in an administrator PowerShell with `-ExecutionPolicy Bypass -File`, and `-Root` if the folder is not `C:\meshrouter`):
 
 - `install-service.ps1`: registers the scheduled tasks `MeshRouter Server` and, once `C:\meshrouter\secrets\tunnel-token` exists, `MeshRouter Tunnel`. Also `MeshRouter Token`, the daily gate token check. Safe to run again.
 - `status.ps1`: shows the tasks, the port and the last log lines.
-- `uninstall.ps1`: removes the tasks. `-RemoveProgram` also removes the app, Node, cloudflared and logs. `-RemoveFiles` also removes the app, Node, cloudflared, agent programs, accounts, logs and secrets. `-RemoveData` also removes `C:\meshrouter\t3`, except `projects`, `scratch`, `workflows` and `worktrees`, where the app keeps work.
+- `uninstall.ps1`: removes the tasks. `-RemoveProgram` also removes the app, Node, cloudflared and logs. `-RemoveFiles` also removes the app, Node, cloudflared, agent programs, accounts, logs and secrets. `-RemoveData` also removes `C:\meshrouter\data`, except `projects`, `scratch`, `workflows` and `worktrees`, where the app keeps work.
 
 The tasks start with the PC, run hidden as the existing user with limited rights (S4U: no stored password), and restart after a crash. The server listens on `127.0.0.1:47820` only.
 
@@ -46,7 +48,7 @@ git clone https://github.com/yuvanshankar30/Mesh-Router.git C:\src\Mesh-Router
 2. Copy the source and build it:
 
    ```powershell
-   if (Test-Path C:\meshrouter\t3) { throw 'MeshRouter is installed here. Use meshrouter.ps1 install.' }
+   if (Get-ScheduledTask 'MeshRouter Server' -ErrorAction SilentlyContinue) { throw 'MeshRouter is installed here. Use meshrouter.ps1 install.' }
    robocopy "C:\src\Mesh-Router\apps\ai\meshrouter" "C:\meshrouter\app\src" /MIR /XD node_modules dist
    $env:PATH = "C:\meshrouter\node;$env:PATH"
    node C:\meshrouter\node\node_modules\npm\bin\npm-cli.js install -g pnpm@12.26.0

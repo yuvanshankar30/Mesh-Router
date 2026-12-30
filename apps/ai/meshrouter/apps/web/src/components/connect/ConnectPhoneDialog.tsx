@@ -7,6 +7,7 @@ import {
 import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
 import type { AuthClientSession } from "@t3tools/contracts/auth";
 import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_DATA_FOLDER } from "@t3tools/contracts/legacyNames";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -26,8 +27,9 @@ import { Spinner } from "../ui/spinner";
 const MAC_SERVICE_COMMAND = "apps/ai/ops/mac/meshrouter.sh lan on";
 const SERVE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan";
 const TAILSCALE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale";
-// The background Mac server keeps its data in its own folder, so `pair` has to be told.
-const MAC_TAILSCALE_COMMAND = `${TAILSCALE_COMMAND} --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`;
+// The background Mac server keeps its data in its own folder, so `pair` has to be told. An older
+// install keeps the folder it has, so the command takes the one that is there.
+const MAC_TAILSCALE_COMMAND = `${TAILSCALE_COMMAND} --base-dir "$(ls -d "$HOME/Library/Application Support/MeshRouter/runner/"{${OLD_DATA_FOLDER},data} 2>/dev/null | head -1)"`;
 
 function Command({ children }: { children: string }) {
   return (

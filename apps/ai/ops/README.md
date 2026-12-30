@@ -141,7 +141,7 @@ apps/ai/ops/mac/uninstall.sh          # --remove-token also deletes the token fi
 | Installed                                                        | Undo                                  |
 | ---------------------------------------------------------------- | ------------------------------------- |
 | `~/Library/LaunchAgents/com.example.meshrouter.server.plist`    | `uninstall.sh`                        |
-| `MeshRouter/runner` app and program                              | `uninstall.sh` (keeps its `t3` data and `projects`) |
+| `MeshRouter/runner` app and program                              | `uninstall.sh` (keeps its `data` and `projects`) |
 | `~/Library/LaunchAgents/com.example.meshrouter.tunnel.plist`    | `uninstall.sh` (unloads and deletes)  |
 | `~/Library/LaunchAgents/com.example.meshrouter.token.plist`     | `uninstall.sh` (daily gate token check) |
 | `~/Library/Application Support/MeshRouter/` script, config, logs | `uninstall.sh`                        |
@@ -155,8 +155,10 @@ To see or end a session on this Mac's own server (without the website):
 "$HOME/Library/Application Support/MeshRouter/runner/MeshRouter" \
   "$HOME/Library/Application Support/MeshRouter/runner/app/dist/bin.mjs" \
   auth session list \
-  --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"
+  --base-dir "$HOME/Library/Application Support/MeshRouter/runner/data"
 ```
+
+An older install keeps the folder it has; `meshrouter.sh status` shows it.
 
 To end one session, replace `list` with `revoke <session-id>`.
 
@@ -173,11 +175,12 @@ What is installed there, the scripts and the Claude sign-in: [`windows/README.md
 | Tasks "MeshRouter Server", "MeshRouter Tunnel" and "MeshRouter Token" | `uninstall.ps1`                                          |
 | `C:\meshrouter` `app`, `node`, `bin`, `logs`               | `meshrouter.ps1 uninstall`                               |
 | Those and `C:\meshrouter` `accounts`, `claude`, `tools`, `secrets` | `uninstall.ps1 -RemoveFiles`                    |
-| `C:\meshrouter\t3` (T3 data)                               | `uninstall.ps1 -RemoveData`                              |
+| `C:\meshrouter\data` (its data)                            | `uninstall.ps1 -RemoveData`                              |
 | `C:\meshrouter\projects`, `C:\meshrouter\worktrees`                 | Never deleted by the uninstaller                         |
 | `C:\meshrouter` permissions (this user, SYSTEM, Administrators) | `icacls C:\meshrouter /inheritance:e`                        |
 
-`-RemoveData` keeps `C:\meshrouter\t3\worktrees`, where T3 Code puts the worktrees it creates.
+`-RemoveData` keeps `C:\meshrouter\data\worktrees`, where MeshRouter puts the worktrees it creates.
+An older install keeps the folder it has; `meshrouter.ps1 status` shows it.
 
 The gate's bearer token for each computer is made on that computer (`renew` does it) and stored only as a
 Worker secret: see [the website guide](../../../docs/guides/web-app.md#5-build-deploy-and-sign-in). Removing a task or a tunnel does not

@@ -1,3 +1,4 @@
+import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
 import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@t3tools/shared/mcpApp";
 
 const MAX_UNCONFIRMED_MESSAGES = 256;
@@ -36,7 +37,7 @@ export function attachMcpAppDocumentLink(
     if (port === undefined) {
       const candidate = event.ports[0];
       if (
-        event.data?.t3 !== MCP_APP_DOCUMENT_MESSAGE ||
+        event.data?.[OLD_FRAME_FIELD] !== MCP_APP_DOCUMENT_MESSAGE ||
         event.data?.proof !== proof ||
         event.ports.length !== 1 ||
         candidate === undefined
