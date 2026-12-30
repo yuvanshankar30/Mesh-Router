@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+setbuf(__stdoutp, nil)
 
 struct Noise {
     var seed: UInt64
@@ -112,7 +113,19 @@ for _ in 0..<10 {
     loadTimes.append(now() - t)
 }
 print("median warm load ms", loadTimes.sorted()[5])
-func run(_ name: String, _ words: ArraySlice<String>, seed: UInt64) {
+struct Accuracy {
+    var first = 0
+    var three = 0
+    var fixed = 0
+    var changed = 0
+
+    func check(_ count: Int) {
+        precondition(first * 100 >= count * 90 && three * 100 >= count * 97)
+        precondition(fixed * 100 >= count * 85 && changed * 200 < count)
+    }
+}
+
+func run(_ name: String, _ words: ArraySlice<String>, seed: UInt64, total: inout Accuracy) {
     var rng = Noise(seed: seed)
     var top = 0, three = 0, correct = 0, changed = 0
     var swipeTime = 0.0, tapTime = 0.0, completionTime = 0.0
@@ -155,6 +168,10 @@ func run(_ name: String, _ words: ArraySlice<String>, seed: UInt64) {
         precondition(falseChanges.isEmpty)
         return
     }
+    total.first += top
+    total.three += three
+    total.fixed += correct
+    total.changed += changed
     let n = Double(words.count)
     let path = rng.swipe("department", count: 60)
     let t = now()
@@ -170,48 +187,57 @@ func run(_ name: String, _ words: ArraySlice<String>, seed: UInt64) {
     if CommandLine.arguments.contains("--debug") { print("tap errors", mistakes) }
 }
 for seed: UInt64 in [42, 1987] {
-    run("common", words[..<500], seed: seed)
-    run("long", words[500..<600], seed: seed)
-    run("inflected", words[600..<750], seed: seed)
-    run("modern", words[750..<850], seed: seed)
-    run("rare", words[850...], seed: seed)
+    var total = Accuracy()
+    run("common", words[..<500], seed: seed, total: &total)
+    run("long", words[500..<600], seed: seed, total: &total)
+    total.check(600)
+    run("inflected", words[600..<750], seed: seed, total: &total)
+    run("modern", words[750..<850], seed: seed, total: &total)
+    total.check(850)
+    run("rare", words[850...], seed: seed, total: &total)
 }
 
 func replacement(_ word: String) -> String? { engine.correct([], typed: word, before: "").replacement }
 func examples() {
-    precondition((try? WordEngine(data: Data(data.prefix(256)))) == nil)
-    precondition(engine.next(after: "thank ").first?.word == "you")
-    precondition(engine.next(after: "good. ").first?.word == "I")
-    precondition(engine.complete("MOR", before: "good ").first?.word == "MORNING")
-    precondition(engine.complete("Hel", before: "").contains { $0.word == "Hello" })
-    precondition(engine.correct([], typed: "thankyou", before: "").guesses.contains { $0.word == "thank you" })
-    for (typed, expected) in [("dont", "don't"), ("im", "I'm"), ("DONT", "DON'T"), ("Teh", "The")] {
-        precondition(replacement(typed) == expected, "Unexpected correction of \(typed)")
+    func check(_ ok: Bool, _ hint: String = "", line: Int = #line) {
+        if !ok { FileHandle.standardError.write(Data("Check failed on line \(line) \(hint)\n".utf8)) }
+        precondition(ok)
     }
-    precondition(replacement("well") == nil)
-    precondition(replacement("i") == "I")
-    precondition(replacement("shit") == nil)
-    precondition(replacement("we’ll") == nil)
-    precondition(replacement("r2d2") == nil)
-    precondition(engine.swipe([], before: "").isEmpty)
+    check((try? WordEngine(data: Data(data.prefix(256)))) == nil)
+    check(engine.next(after: "Can you ").first?.word == "please")
+    check(engine.next(after: "can. You ").first?.word == "are")
+    check(engine.next(after: "thank ").first?.word == "you")
+    check(engine.next(after: "good. ").first?.word == "I")
+    check(engine.complete("MOR", before: "good ").first?.word == "MORNING")
+    check(engine.complete("Hel", before: "").contains { $0.word == "Hello" })
+    check(engine.correct([], typed: "thankyou", before: "").guesses.contains { $0.word == "thank you" })
+    for (typed, expected) in [("dont", "don't"), ("im", "I'm"), ("DONT", "DON'T"), ("Teh", "The")] {
+        check(replacement(typed) == expected, "Unexpected correction of \(typed)")
+    }
+    check(replacement("well") == nil)
+    check(replacement("i") == "I")
+    check(replacement("shit") == nil)
+    check(replacement("we’ll") == nil)
+    check(replacement("r2d2") == nil)
+    check(engine.swipe([], before: "").isEmpty)
     engine.addPersonal(["Zerovia", "fuck"])
-    precondition(replacement("zerovua") == "Zerovia")
+    check(replacement("zerovua") == "Zerovia")
     var rng = Noise(seed: 77)
-    precondition(engine.swipe(rng.swipe("zerovia"), before: "").first?.word == "Zerovia")
-    precondition(engine.complete("zerov", before: "").first?.word == "Zerovia")
+    check(engine.swipe(rng.swipe("zerovia"), before: "").first?.word == "Zerovia")
+    check(engine.complete("zerov", before: "").first?.word == "Zerovia")
     engine.learn("teh")
     engine.learn("teh")
-    precondition(replacement("teh") == nil)
+    check(replacement("teh") == nil)
     let saved = engine.learned
     engine.forget("teh")
-    precondition(replacement("teh") == "the")
+    check(replacement("teh") == "the")
     engine.restore(learned: saved)
-    precondition(replacement("teh") == nil)
-    precondition(!engine.complete("fuc", before: "").contains { $0.word == "fuck" })
+    check(replacement("teh") == nil)
+    check(!engine.complete("fuc", before: "").contains { $0.word == "fuck" })
     engine.learn("fuck")
-    precondition(engine.complete("fuc", before: "").contains { $0.word == "fuck" })
+    check(engine.complete("fuc", before: "").contains { $0.word == "fuck" })
     engine.forget("fuck")
-    precondition(!engine.complete("fuc", before: "").contains { $0.word == "fuck" })
+    check(!engine.complete("fuc", before: "").contains { $0.word == "fuck" })
     print("Behavior checks passed")
 }
 examples()
