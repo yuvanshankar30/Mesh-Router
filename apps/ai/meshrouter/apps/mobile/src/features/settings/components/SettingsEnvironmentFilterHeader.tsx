@@ -54,7 +54,7 @@ export function useSettingsEnvironmentMenu({
             id: "environments",
             title:
               selectedIds === null
-                ? gt`All environments`
+                ? gt`All computers`
                 : gt`${plural(
                     { count: selectedTargets.length },
                     {

@@ -70,7 +70,7 @@ function AccountEnvironments(props: {
   return (
     <SettingsSection
       separated
-      title={gt`Environments`}
+      title={gt`Computers`}
       {...(readOnly === undefined ? {} : { footer: m(readOnly) })}
     >
       {sortMatrixEnvironments(row, environments).map((environment) => {

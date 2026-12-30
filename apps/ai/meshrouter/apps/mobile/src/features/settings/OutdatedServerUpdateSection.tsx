@@ -97,7 +97,7 @@ export function OutdatedServerUpdateSection({
               ? release.targetVersion
                 ? gt`Version ${{ version: release.targetVersion }} is available.`
                 : gt`No newer version is available yet.`
-              : gt`This app needs a newer version of ${{ product: "MeshRouter" }} on this machine.`}
+              : gt`This app needs a newer version of ${{ product: "MeshRouter" }} on this computer.`}
         </Text>
         {failure ? (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">

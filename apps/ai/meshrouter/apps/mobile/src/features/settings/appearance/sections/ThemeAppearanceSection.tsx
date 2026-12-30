@@ -1,5 +1,5 @@
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { memo, useId } from "react";
+import { memo, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { ScopedTheme, ScopedVariables } from "uniwind";
@@ -9,6 +9,7 @@ import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@t3tools/shared
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
+  DEFAULT_MOBILE_THEME_ID,
   getMobileThemePreviewColors,
   MOBILE_THEME_OPTIONS,
   type MobileThemeAppearance,
@@ -36,7 +37,7 @@ function themeName(
   return name === undefined ? theme.label : resolve(name);
 }
 
-const APPEARANCE_MODES: ReadonlyArray<{
+export const APPEARANCE_MODES: ReadonlyArray<{
   readonly id: MobileThemeMode;
   readonly label: string | Msg;
 }> = [
@@ -328,6 +329,18 @@ export function ThemeAppearanceSection() {
     themeMode,
     systemColorsAvailable,
   } = useAppearancePreferences();
+  // Folded away until asked for, unless a coloured theme is already in use.
+  const coloured =
+    themeIds.light !== DEFAULT_MOBILE_THEME_ID || themeIds.dark !== DEFAULT_MOBILE_THEME_ID;
+  const [opened, setOpened] = useState<boolean | null>(null);
+  const open = opened ?? (isReady && coloured);
+  const themeLabel = [themeIds.light, themeIds.dark]
+    .filter((id, index, ids) => ids.indexOf(id) === index)
+    .map((id) => {
+      const theme = MOBILE_THEME_OPTIONS.find((option) => option.id === id);
+      return theme ? themeName(theme, m) : id;
+    })
+    .join(" · ");
 
   return (
     <View className="gap-6">
@@ -349,23 +362,43 @@ export function ThemeAppearanceSection() {
       </View>
 
       <View className="gap-3">
-        <SectionLabel>{gt`Themes`}</SectionLabel>
-        <View className="flex-row flex-wrap gap-3">
-          {MOBILE_THEME_OPTIONS.filter(
-            (theme) => theme.id !== "material-you" || systemColorsAvailable,
-          ).map((theme) => (
-            <ThemeCard
-              disabled={!isReady}
-              key={theme.id}
-              label={themeName(theme, m)}
-              darkSelected={theme.id === themeIds.dark}
-              lightSelected={theme.id === themeIds.light}
-              onSelect={(appearance) => setThemeIdForAppearance(appearance, theme.id)}
-              onSelectBoth={() => setThemeIdForBothAppearances(theme.id)}
-              themeId={theme.id}
-            />
-          ))}
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[gt`Theme`, themeLabel].join(", ")}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpened(!open)}
+          className="min-h-[48px] flex-row items-center gap-3 rounded-[24px] border-continuous bg-grouped-card px-4 py-3 active:opacity-70"
+        >
+          <Text textRole="rowTitle" className="flex-1">
+            {gt`Theme`}
+          </Text>
+          <Text textRole="rowDetail" className="shrink text-right text-foreground-muted">
+            {themeLabel}
+          </Text>
+          <SymbolView
+            name={open ? "chevron.down" : "chevron.right"}
+            size={12}
+            tintColorClassName="accent-icon-muted"
+          />
+        </Pressable>
+        {open ? (
+          <View className="flex-row flex-wrap gap-3">
+            {MOBILE_THEME_OPTIONS.filter(
+              (theme) => theme.id !== "material-you" || systemColorsAvailable,
+            ).map((theme) => (
+              <ThemeCard
+                disabled={!isReady}
+                key={theme.id}
+                label={themeName(theme, m)}
+                darkSelected={theme.id === themeIds.dark}
+                lightSelected={theme.id === themeIds.light}
+                onSelect={(appearance) => setThemeIdForAppearance(appearance, theme.id)}
+                onSelectBoth={() => setThemeIdForBothAppearances(theme.id)}
+                themeId={theme.id}
+              />
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );

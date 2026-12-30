@@ -51,12 +51,12 @@ export function ConnectionsRouteScreen() {
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <AppBar
-        title={gt`Environments`}
+        title={gt`Computers`}
         onClose={() => navigation.goBack()}
         closeAccessibilityLabel={gt`Close environments`}
         actions={[
           {
-            accessibilityLabel: gt`Add environment`,
+            accessibilityLabel: gt`Add computer`,
             icon: "plus",
             onPress: () => navigation.navigate("ConnectionsNew"),
           },
