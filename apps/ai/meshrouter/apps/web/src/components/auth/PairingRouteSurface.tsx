@@ -91,6 +91,7 @@ export function PairingRouteSurface({
   }, [autoPairToken]);
 
   // A pairing link pasted over this page changes only the part after "#", so nothing reloads.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens to the address bar while this page is open
   useEffect(() => {
     const onHashChange = () => {
       const token = takePairingTokenFromUrl();
