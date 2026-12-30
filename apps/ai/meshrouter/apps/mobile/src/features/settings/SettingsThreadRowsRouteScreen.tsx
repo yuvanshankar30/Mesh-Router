@@ -156,7 +156,7 @@ function PictureChoice(props: {
       onPress={props.onPress}
       className={cn(
         "flex-1 justify-between gap-3 rounded-[22px] border-2 bg-grouped-card p-3 active:opacity-70",
-        props.selected ? "border-primary" : "border-transparent",
+        props.selected ? "border-foreground" : "border-transparent",
       )}
     >
       {props.picture}
@@ -171,9 +171,7 @@ function PictureChoice(props: {
         <Text
           className={cn(
             "shrink",
-            props.selected
-              ? "font-t3-bold text-foreground"
-              : "font-t3-medium text-foreground-muted",
+            props.selected ? "font-t3-medium text-foreground" : "text-foreground-muted",
           )}
         >
           {props.label}
@@ -308,13 +306,13 @@ export function SettingsThreadRowsRouteScreen() {
     <SettingsScreen title={gt`Thread rows`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-6 px-4 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         scrollEnabled={!dragging}
       >
         <View className="gap-2">
           <View className="flex-row items-center justify-between gap-2 px-2">
-            <Text textRole="footnote" className="font-t3-medium text-foreground-muted">
+            <Text textRole="rowDetail" className="text-foreground-muted">
               {gt({ context: "sample of how thread rows look" })`Preview`}
             </Text>
             <Pressable
@@ -347,19 +345,15 @@ export function SettingsThreadRowsRouteScreen() {
                   accessibilityState={{ selected: active }}
                   onPress={() => setSeveral(value)}
                   className={cn(
-                    "flex-1 items-center rounded-full border px-3 py-1.5 active:opacity-70",
-                    active
-                      ? "border-primary bg-grouped-card"
-                      : "border-transparent bg-grouped-card/60",
+                    "flex-1 items-center rounded-full px-3 py-1.5 active:opacity-70",
+                    active ? "bg-primary" : "bg-subtle",
                   )}
                 >
                   <Text
                     numberOfLines={1}
                     className={cn(
                       "text-xs",
-                      active
-                        ? "font-t3-bold text-foreground"
-                        : "font-t3-medium text-foreground-muted",
+                      active ? "font-t3-medium text-primary-foreground" : "text-foreground-muted",
                     )}
                   >
                     {label}
@@ -617,7 +611,7 @@ function ItemFormSheet(props: {
     <Sheet title={gt`Show ${{ item: name }} as`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-4 px-5 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-4 pt-2 pb-8"
       >
         <View className="flex-row gap-2.5">
           {forms.map((form) => (

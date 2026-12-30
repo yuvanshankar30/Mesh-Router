@@ -77,7 +77,7 @@ export function WorkflowChip(props: { readonly name: string }) {
   const [surface, text] = (CHIP_CLASS[chip.tone % CHIP_CLASS.length] ?? CHIP_CLASS[0]).split(" ");
   return (
     <View className={cn("h-5 w-6 items-center justify-center rounded-md", surface)}>
-      <Text className={cn("font-t3-bold text-3xs", text)}>{chip.letters}</Text>
+      <Text className={cn("font-t3-medium text-3xs", text)}>{chip.letters}</Text>
     </View>
   );
 }
@@ -95,7 +95,7 @@ function RunRow(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${run.title}, ${state.word}`}
-      className="gap-1 border-b border-border-subtle px-5 py-3 active:bg-subtle"
+      className="gap-1 px-5 py-3 active:bg-subtle"
       onPress={props.onOpen}
     >
       <View className="flex-row items-center gap-2">

@@ -43,7 +43,7 @@ function TimelineEvent(props: {
       leading={
         <>
           <View className="absolute top-0 bottom-0 w-px bg-border-subtle" />
-          <View className="size-8 items-center justify-center rounded-full border border-border-subtle bg-grouped-card">
+          <View className="size-8 items-center justify-center rounded-full bg-grouped-card">
             {props.icon === "commit" ? (
               <View style={{ transform: [{ rotate: "90deg" }] }}>
                 <IconGitCommit
@@ -176,7 +176,7 @@ function TimelineComment({
         <View
           className={
             linked
-              ? "gap-2 overflow-hidden rounded-2xl border border-primary bg-primary/10 p-3"
+              ? "gap-2 overflow-hidden rounded-2xl bg-primary/10 p-3"
               : "gap-2 overflow-hidden rounded-2xl bg-grouped-card p-3"
           }
         >

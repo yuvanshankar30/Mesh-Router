@@ -17,7 +17,6 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
@@ -112,6 +111,9 @@ function PairingForm({
   );
   const connecting = isSubmitting || autoConnect.connecting;
   const pairingConnectionError = submitError ?? autoConnect.error;
+  // Only the first request to an address names this path, so its failure means no computer
+  // answered there. The path stays the same in every language.
+  const noAnswer = pairingConnectionError?.includes("/.well-known/t3/environment") === true;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const screenFocused = useIsFocused();
   const mountedRef = useRef(true);
@@ -283,13 +285,13 @@ function PairingForm({
           />
 
           <View collapsable={false} className="gap-2">
-            <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
+            <Text className="px-4 text-row-detail text-foreground-muted">
               {gt`Or enter the address and code`}
             </Text>
             <View
               collapsable={false}
               className={cn(
-                "overflow-hidden rounded-[26px] border-continuous border bg-grouped-card",
+                "overflow-hidden rounded-[24px] border-continuous border bg-grouped-card",
                 pairingConnectionError ? "border-danger-foreground" : "border-transparent",
               )}
             >
@@ -319,11 +321,21 @@ function PairingForm({
                 pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
               )}
             >
-              {pairingConnectionError ??
-                (linked
-                  ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
-                  : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
+              {noAnswer
+                ? gt`No computer answered at that address. Check the address, that ${{ product: "MeshRouter" }} is running on the computer, and that both are on the same network or tailnet.`
+                : (pairingConnectionError ??
+                  (linked
+                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
+                    : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`))}
             </Text>
+            {noAnswer ? (
+              <Button
+                size="compact"
+                tone="text"
+                label={gt`Show technical details`}
+                onPress={() => Dialog.alert(gt`Technical details`, pairingConnectionError)}
+              />
+            ) : null}
           </View>
 
           {account === "signed-in" ? <T3ConnectSection /> : null}
@@ -350,7 +362,7 @@ function PairingScanCard(props: {
   const hint = gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`;
   if (props.compact && !props.cameraActive) {
     return (
-      <View className="overflow-hidden rounded-[26px] border-continuous">
+      <View className="overflow-hidden rounded-[24px] border-continuous">
         <ListRow
           icon="qrcode.viewfinder"
           label={gt`Scan QR code`}
@@ -366,22 +378,9 @@ function PairingScanCard(props: {
       accessibilityLabel={props.cameraActive ? undefined : gt`Scan QR code`}
       disabled={props.cameraActive}
       onPress={props.onScanPress}
-      className={cn(
-        "overflow-hidden rounded-[26px] border-continuous",
-        light ? "bg-white" : "bg-black",
-      )}
+      className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card"
       style={{ height: SCAN_CARD_HEIGHT }}
     >
-      <Svg accessibilityElementsHidden height="100%" style={StyleSheet.absoluteFill} width="100%">
-        <Defs>
-          <RadialGradient id="pairing-scan-backdrop" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor={light ? "#f4f4f5" : "#2e2e2e"} />
-            <Stop offset="100%" stopColor={light ? "#d9d9dc" : "#0e0e0e"} />
-          </RadialGradient>
-        </Defs>
-        <Rect fill="url(#pairing-scan-backdrop)" height="100%" width="100%" />
-      </Svg>
-
       {props.cameraActive ? (
         <>
           <CameraView
@@ -406,10 +405,7 @@ function PairingScanCard(props: {
         style={{ top: SCAN_RETICLE_TOP }}
       >
         <View
-          className={cn(
-            "items-center justify-center gap-2 border-continuous border-[3px]",
-            light ? "border-black/70" : "border-white/80",
-          )}
+          className="items-center justify-center gap-2 border-continuous border-[1.5px] border-foreground"
           style={{
             borderRadius: SCAN_RETICLE_RADIUS,
             height: SCAN_RETICLE_SIZE,
@@ -421,19 +417,22 @@ function PairingScanCard(props: {
               <SymbolView
                 name="qrcode.viewfinder"
                 size={44}
-                tintColorClassName={light ? "accent-black/60" : "accent-white/70"}
+                tintColorClassName="accent-foreground-muted"
                 type="monochrome"
                 weight="light"
               />
-              <Text
-                className={cn("font-t3-medium text-sm", light ? "text-black/70" : "text-white/80")}
-              >
+              <Text className="text-sm text-foreground">
                 <T>Tap to scan</T>
               </Text>
             </>
           )}
         </View>
-        <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
+        <Text
+          className={cn(
+            "px-6 text-center text-sm",
+            props.cameraActive ? "text-foreground" : "text-foreground-muted",
+          )}
+        >
           {hint}
         </Text>
       </View>
@@ -451,7 +450,7 @@ function T3ConnectSection() {
 
   return (
     <View collapsable={false} className="gap-2">
-      <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
+      <Text className="px-4 text-row-detail text-foreground-muted">
         <T>Or use the managed relay</T>
       </Text>
       <CloudEnvironmentRows

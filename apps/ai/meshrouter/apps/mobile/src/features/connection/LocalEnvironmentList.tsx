@@ -54,7 +54,7 @@ export function LocalEnvironmentList({
             noComputers
           ) : (
             <T>
-              Tap <Text className="font-t3-bold text-foreground">+</Text> to add one.
+              Tap <Text className="font-t3-medium text-foreground">+</Text> to add one.
             </T>
           )}
         </Text>

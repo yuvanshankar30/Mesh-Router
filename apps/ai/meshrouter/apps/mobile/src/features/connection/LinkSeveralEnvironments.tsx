@@ -157,7 +157,7 @@ function LinkSeveralSheet(props: {
         nestedScrollEnabled
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-5"
+        contentContainerClassName="gap-5 p-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
       >
         <Text className="font-sans text-sm leading-5 text-foreground-muted">
@@ -196,8 +196,8 @@ function LinkSeveralSheet(props: {
                 />
               </View>
             ) : null}
-            <SettingsSection title={gt`Machines`}>
-              {candidates.map(({ machine, blocked }, index) => {
+            <SettingsSection title={gt`Machines`} separated>
+              {candidates.map(({ machine, blocked }) => {
                 const id = machine.environmentId;
                 const outcome = outcomes.get(id);
                 const available = blocked === null && outcome?.kind !== "linked";
@@ -218,11 +218,7 @@ function LinkSeveralSheet(props: {
                     accessibilityLabel={machine.label}
                     accessibilityHint={status ?? undefined}
                     accessibilityState={{ checked, disabled: busy || !available }}
-                    className={
-                      index > 0
-                        ? "flex-row items-center gap-3 border-t border-border-subtle p-4 active:opacity-70"
-                        : "flex-row items-center gap-3 p-4 active:opacity-70"
-                    }
+                    className="flex-row items-center gap-3 p-4 active:opacity-70"
                     disabled={busy || !available}
                     onPress={() => toggle(id)}
                   >

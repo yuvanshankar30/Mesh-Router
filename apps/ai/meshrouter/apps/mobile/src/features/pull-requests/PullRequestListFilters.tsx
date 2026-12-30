@@ -56,7 +56,7 @@ const resolveOptions = <Key extends string>(
 const ROW_STYLE =
   Platform.OS === "android"
     ? { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, gap: 8 }
-    : { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, gap: 8 };
+    : { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10, gap: 8 };
 const id = (field: string, value: string) => JSON.stringify([field, value]);
 function choices(field: string, options: Readonly<Record<string, string>>, selected: string) {
   return Object.entries(options).map(([value, title]) => ({
@@ -397,8 +397,8 @@ export function PullRequestListFilters(props: {
       // In the Android sidebar the first pill lines up with the rows' content instead
       // (8dp row margin + 12dp padding).
       contentContainerStyle={
-        props.sidebar && Platform.OS === "android"
-          ? { ...ROW_STYLE, paddingHorizontal: 20 }
+        props.sidebar
+          ? { ...ROW_STYLE, paddingHorizontal: Platform.OS === "android" ? 20 : 16 }
           : ROW_STYLE
       }
     >

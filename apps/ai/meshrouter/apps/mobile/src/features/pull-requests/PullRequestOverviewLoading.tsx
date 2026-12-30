@@ -94,7 +94,7 @@ export function PullRequestOverviewLoading({
                 : undefined
           }
         />
-        <View className="border-t border-border-subtle p-3">
+        <View className="p-3">
           <View className="h-11 rounded-xl bg-subtle-strong" />
         </View>
       </PullRequestCardGroup>

@@ -354,7 +354,7 @@ export function PullRequestMergeControls(props: {
     ]);
   };
   return (
-    <View className="gap-2 border-t border-border-subtle p-3">
+    <View className="gap-2 p-3">
       <SplitButton
         label={
           busy || stateAction.busy

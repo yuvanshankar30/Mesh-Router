@@ -29,7 +29,7 @@ export function PullRequestCardGroup(props: { readonly children: ReactNode }) {
   return (
     <Animated.View
       layout={PR_ROW_LAYOUT}
-      className="overflow-hidden rounded-[22px] border border-composer-border border-continuous bg-grouped-card"
+      className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card"
     >
       {props.children}
     </Animated.View>
@@ -45,7 +45,6 @@ export function PullRequestCardRow(props: {
   readonly onPress?: () => void;
   readonly accessibilityLabel?: string;
   readonly destructive?: boolean;
-  readonly last?: boolean;
   readonly compact?: boolean;
   readonly menu?: boolean;
   readonly expanded?: boolean;
@@ -58,7 +57,7 @@ export function PullRequestCardRow(props: {
       accessibilityState={props.expanded === undefined ? undefined : { expanded: props.expanded }}
       onPress={props.onPress}
       disabled={!props.onPress && !props.menu}
-      className={`${props.compact ? "min-h-11 py-2.5" : "min-h-13 py-3"} flex-row items-center gap-3 px-4 ${props.last || props.compact ? "" : "border-b border-border-subtle"} ${props.onPress ? "active:opacity-70" : ""}`}
+      className={`${props.compact ? "min-h-11 py-2.5" : "min-h-13 py-3"} flex-row items-center gap-3 px-4 ${props.onPress ? "active:opacity-70" : ""}`}
     >
       <SymbolView
         name={props.icon}

@@ -15,8 +15,9 @@ import {
   THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE,
 } from "../threads/thread-list-row-appearance";
 import {
+  ListRowDetailLine,
+  ListRowSlot,
   PullRequestAvatar,
-  PullRequestConflictBadge,
   PullRequestDiffStats,
 } from "./PullRequestPresentation";
 import {
@@ -33,21 +34,18 @@ import {
 } from "./pullRequestStatus";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
 
-/** A label as list rows show it: small, tinted by its color, truncating. */
+/** A label as list rows show it: its color as a dot, truncating. */
 export function ListRowLabel(props: {
   readonly label: { readonly name: string; readonly color: string | null };
   readonly textClassName: string;
 }) {
   const color = pullRequestLabelColor(props.label.color);
   return (
-    <View
-      className="min-w-0 shrink flex-row items-center gap-1 rounded-md bg-subtle px-1.5 py-0.5"
-      style={{ maxWidth: 160, ...(color ? { backgroundColor: `${color}20` } : {}) }}
-    >
+    <View className="min-w-0 shrink flex-row items-center gap-1" style={{ maxWidth: 160 }}>
       {color ? (
         <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
       ) : null}
-      <Text className={cn("shrink text-2xs font-t3-medium", props.textClassName)} numberOfLines={1}>
+      <Text className={cn("shrink text-2xs", props.textClassName)} numberOfLines={1}>
         {props.label.name}
       </Text>
     </View>
@@ -75,11 +73,16 @@ export const PullRequestListRow = memo(
       : props.sidebar
         ? "text-drawer-foreground-muted"
         : "text-foreground-muted";
-    const tertiaryForeground = props.selected
-      ? selectedThreadRowColors.mutedForegroundClassName
+    const mutedDot = props.selected
+      ? "bg-thread-selected-foreground-muted"
       : props.sidebar
-        ? "text-drawer-foreground-muted"
-        : "text-foreground-tertiary";
+        ? "bg-drawer-foreground-muted"
+        : "bg-foreground-muted";
+    const mutedTint = props.selected
+      ? selectedThreadRowColors.mutedIconTintClassName
+      : props.sidebar
+        ? "accent-drawer-foreground-muted"
+        : "accent-foreground-muted";
     const gt = useGT();
     const m = useMessages();
     const status = pullRequestStatus(item, m);
@@ -145,108 +148,90 @@ export const PullRequestListRow = memo(
             style={props.sidebar ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
             className={cn(
               "flex-row gap-3 overflow-hidden",
-              !props.sidebar && "px-4 active:bg-row-hover",
+              !props.sidebar && "px-6 py-[13px] active:bg-row-hover",
               props.sidebar && "bg-drawer",
               props.sidebar && !props.selected && "active:bg-thread-hover",
               props.selected && "bg-thread-selected",
               props.busy && "opacity-50",
             )}
           >
-            <View className={cn("self-start", props.sidebar ? "pt-0.5" : "pt-2.5")}>
-              <SymbolView name={status.icon} size={20} tintColorClassName={status.tint} />
-              {conflict ? (
-                <PullRequestConflictBadge
-                  surfaceClassName={
-                    props.selected
-                      ? "text-thread-selected"
-                      : props.sidebar
-                        ? "text-drawer"
-                        : "text-screen"
-                  }
-                />
-              ) : null}
-            </View>
-            <View
-              className={cn(
-                "min-w-0 flex-1 gap-1",
-                !props.sidebar && "border-b border-border-subtle py-2.5",
-              )}
-            >
-              <View className="flex-row items-center gap-1.5">
-                <PullRequestAvatar actor={item.author} size={16} />
-                <Text className={cn("min-w-0 flex-1 text-xs", mutedForeground)} numberOfLines={1}>
-                  {item.repository} <Text className={tertiaryForeground}>#{item.number}</Text>
-                </Text>
-                {item.visibility === "private" ? (
-                  <View>
-                    <SymbolView
-                      name={PullRequestGlyph.private}
-                      size={11}
-                      tintColorClassName={
-                        props.sidebar ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
-                      }
-                    />
-                  </View>
-                ) : null}
-                {item.stack ? (
-                  <View className="flex-row items-center gap-1">
-                    <SymbolView
-                      name={PullRequestGlyph.stack}
-                      size={12}
-                      tintColorClassName={
-                        props.selected
-                          ? selectedThreadRowColors.mutedIconTintClassName
-                          : props.sidebar
-                            ? "accent-drawer-foreground-muted"
-                            : "accent-foreground-muted"
-                      }
-                    />
-                    <Text className={cn("text-2xs tabular-nums", mutedForeground)}>
-                      {item.stack.position}/{item.stack.size}
-                    </Text>
-                  </View>
-                ) : null}
-                <Text className={cn("text-2xs tabular-nums", tertiaryForeground)}>
-                  <RelativeTime timestamp={item.updatedAt} />
-                </Text>
-              </View>
-              <Text
-                className={cn("text-base leading-5 font-t3-medium", foreground)}
-                numberOfLines={2}
-                ellipsizeMode="tail"
-              >
+            <View className="min-w-0 flex-1 gap-[3px]">
+              <Text textRole="rowTitle" className={foreground} numberOfLines={2}>
                 {item.title}
               </Text>
-              <View className="min-h-[20px] flex-row items-center gap-1.5">
-                <View className="min-w-0 flex-1 flex-row items-center gap-1">
+              <ListRowDetailLine
+                parts={[item.repository, `#${item.number}`]}
+                textClassName={mutedForeground}
+                dotClassName={mutedDot}
+                tail={
+                  item.additions || item.deletions ? (
+                    <PullRequestDiffStats additions={item.additions} deletions={item.deletions} />
+                  ) : (
+                    <Text textRole="rowDetail" className={cn("tabular-nums", mutedForeground)}>
+                      <RelativeTime timestamp={item.updatedAt} />
+                    </Text>
+                  )
+                }
+              />
+              {item.author ||
+              item.labels.length > 0 ||
+              item.visibility === "private" ||
+              item.stack ||
+              checks ||
+              review ||
+              conflict ? (
+                <View className="min-h-[20px] flex-row items-center gap-1.5">
+                  {item.author ? <PullRequestAvatar actor={item.author} size={16} /> : null}
                   {item.labels.slice(0, 2).map((label) => (
                     <ListRowLabel key={label.name} label={label} textClassName={mutedForeground} />
                   ))}
                   {item.labels.length > 2 ? (
-                    <Text className={cn("shrink-0 text-2xs", tertiaryForeground)}>
+                    <Text className={cn("shrink-0 text-2xs", mutedForeground)}>
                       +{item.labels.length - 2}
                     </Text>
                   ) : null}
+                  {item.visibility === "private" ? (
+                    <SymbolView
+                      name={PullRequestGlyph.private}
+                      size={11}
+                      tintColorClassName={mutedTint}
+                    />
+                  ) : null}
+                  {item.stack ? (
+                    <View className="shrink-0 flex-row items-center gap-1">
+                      <SymbolView
+                        name={PullRequestGlyph.stack}
+                        size={12}
+                        tintColorClassName={mutedTint}
+                      />
+                      <Text className={cn("text-2xs tabular-nums", mutedForeground)}>
+                        {item.stack.position}/{item.stack.size}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {checks ? (
+                    <View className="shrink-0" accessibilityLabel={checksLabel}>
+                      <SymbolView name={checks.icon} size={13} tintColorClassName={checks.tint} />
+                    </View>
+                  ) : null}
+                  {review ? (
+                    <View className="shrink-0" accessibilityLabel={review.accessibleLabel}>
+                      <SymbolView name={review.icon} size={13} tintColorClassName={review.tint} />
+                    </View>
+                  ) : null}
+                  {conflict ? (
+                    <View className="shrink-0" accessibilityLabel={conflict.label}>
+                      <SymbolView
+                        name="exclamationmark.triangle"
+                        size={13}
+                        tintColorClassName="accent-danger-foreground"
+                      />
+                    </View>
+                  ) : null}
                 </View>
-                {checks ? (
-                  <View className="shrink-0" accessibilityLabel={checksLabel}>
-                    <SymbolView name={checks.icon} size={13} tintColorClassName={checks.tint} />
-                  </View>
-                ) : null}
-                {review ? (
-                  <View className="shrink-0" accessibilityLabel={review.accessibleLabel}>
-                    <SymbolView name={review.icon} size={13} tintColorClassName={review.tint} />
-                  </View>
-                ) : null}
-                {item.additions || item.deletions ? (
-                  <PullRequestDiffStats
-                    additions={item.additions}
-                    deletions={item.deletions}
-                    compact
-                  />
-                ) : null}
-              </View>
+              ) : null}
             </View>
+            <ListRowSlot icon={status.icon} tint={status.tint} />
           </Pressable>
         </Menu>
       </View>

@@ -123,7 +123,7 @@ function ChecklistStep(props: {
         <SymbolView
           name={props.done ? "checkmark.circle.fill" : "circle"}
           size={20}
-          tintColorClassName={props.done ? "accent-primary-text" : "accent-icon-muted"}
+          tintColorClassName={props.done ? "accent-status-online" : "accent-icon-muted"}
           type="monochrome"
         />
       </View>
@@ -138,6 +138,21 @@ function ChecklistStep(props: {
         ))}
       </View>
     </View>
+  );
+}
+
+/** A row that opens a web page: the text's own colour, underlined. */
+function LinkRow(props: { readonly label: string; readonly url: string }) {
+  return (
+    <RowPressable
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(props.url)}
+      className="min-h-12 justify-center bg-grouped-card px-4 py-3 android:min-h-14"
+    >
+      <Text textRole="rowTitle" className="text-foreground underline">
+        {props.label}
+      </Text>
+    </RowPressable>
   );
 }
 
@@ -731,17 +746,9 @@ function DictationPage({
         <ListActionRow label={gt`Keep the old key`} onPress={() => resetKeyCard(false)} />
       ) : null}
       {state.key === "none" ? (
-        <ListActionRow
-          icon="globe"
-          label={gt`Get a key at ${{ url: "console.groq.com" }}`}
-          onPress={() => void Linking.openURL(GROQ_KEYS_URL)}
-        />
+        <LinkRow label={gt`Get a key at ${{ url: "console.groq.com" }}`} url={GROQ_KEYS_URL} />
       ) : null}
-      <ListActionRow
-        icon="globe"
-        label={gt`${{ provider: "Groq" }}’s data controls`}
-        onPress={() => void Linking.openURL(GROQ_DATA_CONTROLS_URL)}
-      />
+      <LinkRow label={gt`${{ provider: "Groq" }}’s data controls`} url={GROQ_DATA_CONTROLS_URL} />
     </SettingsSection>
   );
 
@@ -751,7 +758,7 @@ function DictationPage({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       className="flex-1"
-      contentContainerClassName="gap-6 px-5 pt-4"
+      contentContainerClassName="gap-6 px-4 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
     >
       <SettingsSection
@@ -779,7 +786,7 @@ function DictationPage({
                 <SymbolView
                   name="checkmark.circle.fill"
                   size={20}
-                  tintColorClassName="accent-primary-text"
+                  tintColorClassName="accent-status-online"
                   type="monochrome"
                 />
               }

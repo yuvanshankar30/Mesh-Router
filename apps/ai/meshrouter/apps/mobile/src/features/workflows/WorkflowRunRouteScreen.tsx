@@ -315,7 +315,9 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
     >
       <View className="gap-1 px-1">
         <View className="flex-row items-start gap-3">
-          <Text className="min-w-0 flex-1 font-t3-bold text-lg text-foreground">{run.title}</Text>
+          <Text className="min-w-0 flex-1 font-t3-semibold text-lg text-foreground">
+            {run.title}
+          </Text>
           <Text className={cn("font-t3-medium text-sm", WORKFLOW_TONE_CLASS[state.tone])}>
             {state.word}
           </Text>
@@ -372,7 +374,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
             openedAtMs={openedAtMs}
           />
           {ended && run.status === "completed" && resultSaysMore ? (
-            <View className="gap-2 border-t border-border pt-3">
+            <View className="gap-2 pt-3">
               <Facts
                 facts={resultLines.flatMap((line) =>
                   line.label === null ? [] : [{ label: line.label, value: line.value }],

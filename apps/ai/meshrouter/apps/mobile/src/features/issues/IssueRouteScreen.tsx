@@ -172,7 +172,7 @@ function IssueIdentity(props: {
         busy={props.busy}
         onMove={props.onMove}
       />
-      <Text selectable className="text-xl font-t3-bold leading-7">
+      <Text selectable className="text-xl font-t3-semibold leading-7">
         {issue.title}
       </Text>
       <View className="flex-row items-center gap-2">
@@ -371,7 +371,7 @@ function IssueCommentCard(props: {
     <View
       className={
         comment.internal
-          ? "gap-3 rounded-2xl border border-warning-border bg-warning p-3"
+          ? "gap-3 rounded-2xl bg-warning p-3"
           : "gap-3 rounded-2xl bg-grouped-card p-3"
       }
     >

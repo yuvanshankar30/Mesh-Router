@@ -14,7 +14,6 @@ export function SettingsSelectRow(props: {
   readonly valueIcon?: ReactNode;
   readonly actions: MenuAction[];
   readonly onSelect: (id: string) => void;
-  readonly borderTop?: boolean;
 }) {
   const gt = useGT();
   const value = (
@@ -31,13 +30,7 @@ export function SettingsSelectRow(props: {
   );
   if (props.actions.length === 0) {
     return (
-      <View
-        className={
-          props.borderTop
-            ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3"
-            : "min-h-14 flex-row items-center gap-3 px-4 py-3"
-        }
-      >
+      <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
         <Text textRole="body" className="text-foreground">
           {props.label}
         </Text>
@@ -53,11 +46,7 @@ export function SettingsSelectRow(props: {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
-        className={
-          props.borderTop
-            ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
-            : "min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70"
-        }
+        className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70"
       >
         <Text textRole="body" className="text-foreground">
           {props.label}

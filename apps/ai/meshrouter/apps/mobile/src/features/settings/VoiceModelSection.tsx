@@ -15,7 +15,7 @@ import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@t3tools/contr
 import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@t3tools/shared/speech";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useEffect, useState } from "react";
-import { Platform, Text as NativeText, View } from "react-native";
+import { Platform, StyleSheet, Text as NativeText, View } from "react-native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -261,7 +261,10 @@ export function VoiceModelRow(props: {
       : speechModelDownloadPercent(model.downloaded, model.size);
   if (isDownloading(model) || voice.requested === model.id)
     return (
-      <View className={separated ? "border-t border-border-subtle" : ""}>
+      <View>
+        {separated ? (
+          <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+        ) : null}
         <ListActionRow
           icon="xmark"
           label={model.name}
@@ -281,7 +284,10 @@ export function VoiceModelRow(props: {
       </View>
     );
   return (
-    <View className={separated ? "border-t border-border-subtle" : ""}>
+    <View>
+      {separated ? (
+        <View className="ml-4 bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      ) : null}
       <ListActionRow
         icon="tray.and.arrow.down"
         label={model.name}

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useGT } from "gt-react-native";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/ui/AppText";
@@ -46,7 +46,7 @@ export function SettingsProviderRow(props: {
             />
           </View>
         </View>
-        <Text className="min-w-0 shrink text-base font-t3-bold leading-snug text-foreground">
+        <Text className="min-w-0 shrink text-base font-t3-medium leading-snug text-foreground">
           {props.label}
         </Text>
         {props.detail ? (
@@ -64,12 +64,13 @@ export function SettingsProviderRow(props: {
     </View>
   );
   return (
-    <View
-      className={cn(
-        "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
-        props.separated && "border-t border-border-subtle",
-      )}
-    >
+    <View className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5">
+      {props.separated ? (
+        <View
+          className="absolute top-0 right-0 left-4 bg-border-subtle"
+          style={{ height: StyleSheet.hairlineWidth }}
+        />
+      ) : null}
       {props.onPress ? (
         <Pressable
           className="min-w-0 flex-1 active:opacity-70"
