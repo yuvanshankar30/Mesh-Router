@@ -50,7 +50,7 @@ export function AccountOfferCard({
   };
 
   return (
-    <View className="my-1 gap-2 rounded-[20px] border-continuous bg-grouped-card p-4">
+    <View className="my-1 gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]">
       <Text className="text-sm font-t3-medium text-foreground">
         {gt`${{ name: offer.full.name }} is full`}
       </Text>

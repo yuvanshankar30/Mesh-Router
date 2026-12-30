@@ -91,7 +91,7 @@ function NativeSheetHeader(props: SheetHeaderProps) {
           {confirmation?.loading ? (
             <Toolbar.Custom>
               <View
-                className="size-11 items-center justify-center"
+                className="size-[44px] items-center justify-center"
                 accessible
                 accessibilityLabel={confirmation.label}
                 accessibilityState={{ busy: true }}
@@ -134,8 +134,8 @@ function InlineConfirmation({
       onPress={confirmation.onPress}
       className={
         confirmDisabled
-          ? "size-11 items-center justify-center rounded-full bg-subtle-strong"
-          : "size-11 items-center justify-center rounded-full bg-prominent-action"
+          ? "size-[44px] items-center justify-center rounded-full bg-subtle-strong"
+          : "size-[44px] items-center justify-center rounded-full bg-prominent-action"
       }
     >
       {confirmation.loading ? (
@@ -155,7 +155,7 @@ function InlineConfirmation({
 
 function InlineSheetHeader(props: SheetHeaderProps) {
   const close = (
-    <GlassSurface className="size-11 items-center justify-center" style={{ borderRadius: 22 }}>
+    <GlassSurface className="size-[44px] items-center justify-center" style={{ borderRadius: 22 }}>
       <SheetCloseButton
         {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
         accessibilityLabel={props.accessibilityLabel}
@@ -181,11 +181,11 @@ function InlineSheetHeader(props: SheetHeaderProps) {
       </View>
     ) : (
       // Mirrors the close button, so the title stays centred.
-      <View className="size-11" />
+      <View className="size-[44px]" />
     );
 
   return (
-    <View className="flex-row items-center gap-3 px-4 pt-3 pb-3">
+    <View className="flex-row items-center gap-[12px] px-[16px] py-[12px]">
       {close}
       <View className="min-w-0 flex-1 gap-0.5">
         <AppText

@@ -151,7 +151,7 @@ export function ComposerDictationLevelPill(props: {
         animateLayout={false}
         style={{ borderRadius: 18, borderCurve: "circular", paddingHorizontal: 12 }}
       >
-        <View className="h-9 flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
+        <View className="h-[36px] flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
           <VoiceWaveform audioLevels={props.audioLevels} height={LEVEL_PILL_BAR_HEIGHT} />
         </View>
       </ComposerSurface>
@@ -204,7 +204,7 @@ function VoiceActionButton(props: {
     >
       <View
         className={
-          filled ? "size-9 items-center justify-center rounded-full bg-secondary" : undefined
+          filled ? "size-[36px] items-center justify-center rounded-full bg-secondary" : undefined
         }
       >
         {props.loading ? (
@@ -228,7 +228,7 @@ function VoiceActionButton(props: {
  */
 export function PlainWordsNote(props: { readonly text: string; readonly floating?: boolean }) {
   return (
-    <View className={cn("px-4 py-3", props.floating && "rounded-3xl bg-grouped-card")}>
+    <View className={cn("px-[16px] py-[12px]", props.floating && "rounded-3xl bg-grouped-card")}>
       <Text className="text-sm text-foreground-muted">{props.text}</Text>
     </View>
   );
@@ -258,7 +258,7 @@ export function ComposerDictationError(props: {
   return (
     <View
       className={cn(
-        "min-w-0 flex-row items-center gap-2 px-4 py-3",
+        "min-w-0 flex-row items-center gap-2 px-[16px] py-[12px]",
         props.floating && "rounded-3xl bg-grouped-card",
       )}
     >
@@ -276,7 +276,7 @@ export function ComposerDictationError(props: {
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}
           accessibilityRole="button"
-          className="size-7 items-center justify-center active:opacity-70"
+          className="size-[28px] items-center justify-center active:opacity-70"
           hitSlop={8}
           onPress={props.onDismiss}
         >

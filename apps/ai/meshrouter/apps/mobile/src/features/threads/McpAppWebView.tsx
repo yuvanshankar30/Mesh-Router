@@ -565,7 +565,7 @@ export function ThreadMcpApp(props: {
     return (
       <View
         style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center rounded-xl bg-grouped-card"
+        className="items-center justify-center rounded-[12px] bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -580,7 +580,7 @@ export function ThreadMcpApp(props: {
     return (
       <View
         style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center gap-2 rounded-xl bg-grouped-card"
+        className="items-center justify-center gap-2 rounded-[12px] bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -605,11 +605,11 @@ export function ThreadMcpApp(props: {
   return (
     <View
       style={fullscreen ? { flex: 1 } : { height, marginBottom: ROW_BOTTOM_MARGIN }}
-      className={framed ? "overflow-hidden rounded-xl bg-grouped-card" : undefined}
+      className={framed ? "overflow-hidden rounded-[12px] bg-grouped-card" : undefined}
     >
       {unsupported ? (
         // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
-        <View className="flex-1 items-center justify-center rounded-xl bg-grouped-card px-4">
+        <View className="flex-1 items-center justify-center rounded-[12px] bg-grouped-card px-4">
           <Text className="text-center text-sm text-foreground-muted">
             <T>
               The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this

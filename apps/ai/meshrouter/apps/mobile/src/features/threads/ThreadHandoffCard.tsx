@@ -51,7 +51,7 @@ function AdoptMovedThread(props: {
     );
   };
   return (
-    <View className="mx-4 mb-2 gap-2 rounded-[20px] border-continuous bg-grouped-card p-4">
+    <View className="mx-[16px] mb-2 gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]">
       <Text className="text-sm font-t3-medium text-foreground">
         {gt`This thread was moved here over a limited link`}
       </Text>
@@ -183,7 +183,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           : null;
 
   return (
-    <View className="mx-4 mb-2 gap-2 rounded-[20px] border-continuous bg-grouped-card p-4">
+    <View className="mx-[16px] mb-2 gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]">
       <Text
         className={cn(
           "text-sm font-t3-medium",

@@ -47,7 +47,7 @@ function ContextField(props: {
       <Text className="text-xs text-foreground-muted">{props.label}</Text>
       {props.code && props.language ? (
         <View
-          className="overflow-hidden rounded-xl bg-md-code-bg"
+          className="overflow-hidden rounded-[12px] bg-md-code-bg"
           style={{ height: Math.min(260, Math.max(100, props.value.split("\n").length * 22 + 36)) }}
         >
           <SourceFileSurface
@@ -251,7 +251,7 @@ export function ComposerContextSheet(props: {
           <>
             {record.kind === "terminal" ? (
               <View
-                className="overflow-hidden rounded-xl"
+                className="overflow-hidden rounded-[12px]"
                 style={{ backgroundColor: terminalTheme.background }}
               >
                 <ScrollView
@@ -457,7 +457,7 @@ export function ComposerContextSheet(props: {
                 ),
               );
             }}
-            className="rounded-xl bg-subtle p-4"
+            className="rounded-[12px] bg-subtle p-4"
           >
             <Text className="text-foreground">
               {gt`Open ${select(

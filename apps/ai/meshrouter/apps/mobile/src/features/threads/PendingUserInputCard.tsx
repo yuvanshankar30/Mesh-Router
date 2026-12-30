@@ -228,7 +228,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
       accessibilityElementsHidden={props.collapsed}
       importantForAccessibility={props.collapsed ? "no-hide-descendants" : "auto"}
       // RequestCard by hand: only a direct child of this height limit can shrink and scroll.
-      className="overflow-hidden gap-3 rounded-[20px] border-continuous bg-grouped-card p-4"
+      className="overflow-hidden gap-[12px] rounded-[20px] border-continuous bg-grouped-card p-[16px]"
       style={cardAnimatedStyle}
     >
       <View className="flex-row items-center gap-2">
@@ -296,7 +296,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   const description =
                     option.description !== option.label ? option.description : undefined;
                   return (
-                    <View key={optionValue} className="overflow-hidden rounded-xl bg-screen">
+                    <View key={optionValue} className="overflow-hidden rounded-[12px] bg-screen">
                       <Pressable
                         accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
                         accessibilityState={{ checked: selected, disabled: responseDisabled }}
@@ -379,7 +379,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           );
         })}
       </ScrollView>
-      <View className="flex-row items-center gap-3">
+      <View className="flex-row items-center gap-[12px]">
         <ControlPill
           accessibilityLabel={gt`Collapse user input`}
           icon="chevron.down"

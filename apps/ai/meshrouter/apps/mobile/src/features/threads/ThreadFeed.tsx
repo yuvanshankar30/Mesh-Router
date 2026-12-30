@@ -1010,7 +1010,7 @@ function MessageAttachmentFile(props: {
       className="my-1"
       style={{ width: 280, maxWidth: "100%" }}
     >
-      <View className="min-w-0 flex-row items-center overflow-hidden rounded-xl bg-grouped-card">
+      <View className="min-w-0 flex-row items-center overflow-hidden rounded-[12px] bg-grouped-card">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Open ${{ name: attachment.name }}`}
@@ -1049,7 +1049,7 @@ function MessageAttachmentFile(props: {
             accessibilityLabel={gt`Download ${{ name: attachment.name }}`}
             accessibilityState={{ disabled, busy: opening }}
             disabled={disabled}
-            className="mr-1 min-h-11 w-11 items-center justify-center rounded-lg active:bg-subtle disabled:opacity-40"
+            className="mr-1 min-h-[44px] w-[44px] items-center justify-center rounded-lg active:bg-subtle disabled:opacity-40"
             onPress={() => shareFile(sourceIdentifier)}
           >
             <SymbolView name="arrow.down" size={16} tintColorClassName="accent-foreground-muted" />
@@ -1155,7 +1155,7 @@ function UserMessageMedia(props: {
   ];
   return collage ? (
     <View
-      className="overflow-hidden rounded-xl"
+      className="overflow-hidden rounded-[12px]"
       style={{ width: 320, maxWidth: "100%", alignSelf: "flex-end", gap: COLLAGE_GAP }}
     >
       {media.length === 3 ? (
@@ -1188,7 +1188,7 @@ function UserMessageMedia(props: {
         <View
           // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; a new key would remount the media
           key={index}
-          className={loneVideo ? undefined : "overflow-hidden rounded-xl"}
+          className={loneVideo ? undefined : "overflow-hidden rounded-[12px]"}
           style={{ width: item.image ? undefined : 320, maxWidth: "100%" }}
         >
           {item.content}
@@ -1280,7 +1280,7 @@ function UserMessageVideo(props: {
   const source = current ?? shown;
   if (source === null) {
     return (
-      <View className="aspect-video items-center justify-center rounded-xl bg-black">
+      <View className="aspect-video items-center justify-center rounded-[12px] bg-black">
         {preview.error ? (
           <Text className="p-3 text-center text-xs text-white/70">{preview.error.message}</Text>
         ) : (
@@ -1446,10 +1446,10 @@ function ArtifactTemplateCard(props: {
   const direction = textDirection(props.template.displayName);
   return (
     <View
-      className="my-2 min-w-0 flex-row items-center gap-3 rounded-xl bg-grouped-card px-3 py-3"
+      className="my-2 min-w-0 flex-row items-center gap-3 rounded-[12px] bg-grouped-card px-3 py-3"
       style={direction ? { direction } : undefined}
     >
-      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
+      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-secondary">
         <SymbolView
           name={ARTIFACT_TEMPLATE_SYMBOL_BY_KIND[props.template.artifactKind]}
           size={20}
@@ -1920,7 +1920,7 @@ function OpenSenderThreadButton(props: {
 
 function ThreadHomeWidgetUnsupported() {
   return (
-    <View className="mb-3 gap-1 rounded-[20px] bg-grouped-card p-4">
+    <View className="mb-3 gap-1 rounded-[20px] bg-grouped-card p-[16px]">
       <Text className="font-t3-medium text-sm text-foreground">
         <T>Home Screen widget</T>
       </Text>
@@ -3022,7 +3022,7 @@ function renderFeedEntry(
                         attachmentId={attachment.uploadedAttachmentId}
                         name={attachment.name}
                         mimeType={attachment.mimeType}
-                        className="h-[140px] w-[180px] rounded-xl"
+                        className="h-[140px] w-[180px] rounded-[12px]"
                         onPressPreview={props.onPressPreview}
                       />
                     ) : attachment.type === "image" ? (
@@ -3073,8 +3073,8 @@ function renderFeedEntry(
                             mimeType={attachment.mimeType}
                             className={
                               inlineAttachmentIds.size
-                                ? "h-24 w-24 rounded-xl bg-user-bubble-foreground/15"
-                                : "aspect-[1.3] w-full rounded-xl bg-user-bubble-foreground/15"
+                                ? "h-24 w-24 rounded-[12px] bg-user-bubble-foreground/15"
+                                : "aspect-[1.3] w-full rounded-[12px] bg-user-bubble-foreground/15"
                             }
                             onPressPreview={props.onPressPreview}
                           />

@@ -335,7 +335,7 @@ function LinkRequestSheet(props: {
         nestedScrollEnabled
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-6 px-4 py-5"
+        contentContainerClassName="gap-6 px-[16px] py-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -353,7 +353,7 @@ function LinkRequestSheet(props: {
           ) : null}
         </View>
         {needsAddress && !useExisting && address.trim() ? (
-          <View accessibilityRole="alert" className="gap-1 rounded-xl bg-warning p-3">
+          <View accessibilityRole="alert" className="gap-1 rounded-[12px] bg-warning p-3">
             <Text className="font-t3-medium text-sm text-warning-foreground">
               <T>Check this address</T>
             </Text>
@@ -543,8 +543,8 @@ function LinkPairingWait(props: {
         accessibilityLiveRegion="polite"
         className={
           props.pairing.kind === "unavailable"
-            ? "gap-1 rounded-xl bg-warning p-3"
-            : "gap-1 rounded-xl bg-grouped-card p-3"
+            ? "gap-1 rounded-[12px] bg-warning p-3"
+            : "gap-1 rounded-[12px] bg-grouped-card p-3"
         }
       >
         <Text
@@ -610,7 +610,7 @@ function MachineRow(props: {
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
-      className="flex-row items-center gap-3 p-4 active:opacity-70"
+      className="flex-row items-center gap-3 p-[16px] active:opacity-70"
       disabled={props.disabled}
       onPress={props.onPress}
     >

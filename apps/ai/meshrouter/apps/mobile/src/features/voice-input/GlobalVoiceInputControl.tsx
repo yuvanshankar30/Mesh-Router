@@ -62,7 +62,11 @@ function EdgeDictationPill() {
 
   if (isError && voice.state.errorCode === "no-speech") {
     return (
-      <View pointerEvents="none" className="absolute inset-x-4 items-center" style={{ bottom }}>
+      <View
+        pointerEvents="none"
+        className="absolute inset-x-[16px] items-center"
+        style={{ bottom }}
+      >
         <ComposerDictationError
           floating
           error={voice.state.error}

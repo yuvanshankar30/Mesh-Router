@@ -20,8 +20,8 @@ export function RequestCard(props: {
   readonly actions?: ReactNode;
 }) {
   return (
-    <View className="gap-3 rounded-[20px] border-continuous bg-grouped-card p-4">
-      <View className="flex-row items-center gap-2">
+    <View className="gap-[12px] rounded-[20px] border-continuous bg-grouped-card p-[16px]">
+      <View className="flex-row items-center gap-[8px]">
         <SymbolView
           name={props.icon}
           size={18}

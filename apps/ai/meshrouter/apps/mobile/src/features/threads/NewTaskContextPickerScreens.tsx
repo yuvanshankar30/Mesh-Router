@@ -84,7 +84,7 @@ function EnvironmentPickerRow(props: {
           accessibilityState={{ checked: props.selected }}
           disabled={props.disabled}
           onPress={props.onPress}
-          className="min-h-16 flex-1 flex-row items-center gap-3 px-4 py-3 active:bg-subtle"
+          className="min-h-16 flex-1 flex-row items-center gap-3 px-[16px] py-3 active:bg-subtle"
         >
           <EnvironmentMachineSymbol
             kind={resolveEnvironmentMachineKind(presentation?.serverConfig ?? null)}
@@ -119,7 +119,7 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ selected: props.pinned }}
           onPress={props.onTogglePinned}
-          className="min-h-11 min-w-11 items-center justify-center active:opacity-65"
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
         >
           <SymbolView
             name="pin"
@@ -136,7 +136,7 @@ function EnvironmentPickerRow(props: {
           }
           accessibilityState={{ expanded }}
           onPress={() => setExpanded(!expanded)}
-          className="min-h-11 min-w-11 items-center justify-center active:opacity-65"
+          className="min-h-[44px] min-w-[44px] items-center justify-center active:opacity-65"
         >
           <SymbolView
             name={expanded ? "chevron.up" : "chevron.down"}
@@ -146,7 +146,7 @@ function EnvironmentPickerRow(props: {
         </Pressable>
       </View>
       {expanded ? (
-        <View className="gap-3 px-4 pb-4">
+        <View className="gap-3 px-[16px] pb-4">
           {diagnosis ? (
             <ConnectionDiagnosisDetails hostLabel={props.title} diagnosis={diagnosis} />
           ) : (
@@ -177,7 +177,7 @@ function ToggleRow(props: {
   readonly onValueChange: (value: boolean) => void;
 }) {
   return (
-    <View className="min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3">
+    <View className="min-h-14 flex-row items-center gap-3 bg-grouped-card px-[16px] py-3">
       <Text
         className={cn(
           "min-w-0 flex-1 text-base text-foreground",
@@ -452,7 +452,7 @@ export function NewTaskRepositoriesPickerRouteScreen() {
       <AppBar title={gt`Repositories`} hideBottomBorder onBack={() => navigation.goBack()} />
       <ScreenContent>
         {choices === null || choices.length === 0 ? (
-          <View className="flex-1 items-center justify-center gap-3 px-4">
+          <View className="flex-1 items-center justify-center gap-3 px-[16px]">
             {choices === null ? <AppActivityIndicator /> : null}
             <Text className="text-center text-sm text-foreground-muted">
               {choices === null
@@ -588,7 +588,7 @@ export function BranchPickerScreen(props: {
       >
         {branchListHeader}
         <View
-          className="flex-1 items-center justify-center gap-3 px-4"
+          className="flex-1 items-center justify-center gap-3 px-[16px]"
           style={{
             marginBottom: searchToolbarInset,
           }}

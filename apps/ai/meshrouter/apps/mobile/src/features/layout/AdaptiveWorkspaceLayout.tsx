@@ -66,6 +66,7 @@ import {
 import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useProjects } from "../../state/entities";
+import { claimNewChatIntent } from "../../state/new-chat-intent";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { environmentThreadShells } from "../../state/threads";
 import { withKnownPullRequestSummary } from "../../state/use-thread-pr";
@@ -655,9 +656,11 @@ function AdaptiveWorkspaceLayoutContent(
         .filter((environment) => environment.connectionState === "connected")
         .map((environment) => environment.environmentId),
     );
+    const requestId = uuidv4();
+    claimNewChatIntent(requestId);
     const destination = newTaskDestination({
       projects,
-      requestId: uuidv4(),
+      requestId,
       useLastProject: saved?.useLastProjectForNewThreads,
       currentProject: environmentId && projectId ? { environmentId, projectId } : undefined,
       filteredProject: filteredScope
@@ -673,7 +676,7 @@ function AdaptiveWorkspaceLayoutContent(
     });
     // Without a project the draft would only push the picker over itself a frame later; open it directly.
     if (destination.draft.projectId === undefined) {
-      navigation.dispatch(CommonActions.navigate("NewTaskProject"));
+      navigation.dispatch(CommonActions.navigate("NewTaskProject", { requestId }));
       return;
     }
     handleSelectThreadRoute(destination);
