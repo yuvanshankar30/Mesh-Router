@@ -80,7 +80,7 @@ export function previewStreamDocument(
   .agent-cursor svg { position: relative; display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
   .agent-cursor .ping {
     position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%;
-    background: rgba(59,130,246,.3); animation: agent-cursor-ping 600ms ease-out forwards;
+    background: rgba(127,127,127,.4); animation: agent-cursor-ping 600ms ease-out forwards;
   }
   @keyframes agent-cursor-ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
