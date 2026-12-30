@@ -792,6 +792,27 @@ class EnvironmentOrchestrationHttpApi extends HttpApiGroup.make("orchestration")
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 
+/** Answers a missing, ended or removed key with the one code the Watch app knows for it. */
+export class EnvironmentWatchKeyRefusal extends HttpApiMiddleware.Service<EnvironmentWatchKeyRefusal>()(
+  "EnvironmentWatchKeyRefusal",
+) {}
+
+/**
+ * The Apple Watch's calls. watchOS allows apps no WebSocket, so a few small answers and requests
+ * stand in for it. Bodies and answers are those of the website gate's `/gate/watch/*`, shaped by
+ * `@t3tools/shared/watchAnswers`; a failure is `{ error: code }` with that gate's codes.
+ */
+class EnvironmentWatchHttpApi extends HttpApiGroup.make("watch")
+  .add(HttpApiEndpoint.get("home", "/api/watch/home", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.get("thread", "/api/watch/thread", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.get("accounts", "/api/watch/accounts", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.post("send", "/api/watch/send", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.post("stop", "/api/watch/stop", { success: Schema.Unknown }))
+  .add(HttpApiEndpoint.post("stopAgents", "/api/watch/stop-agents", { success: Schema.Unknown }))
+  .middleware(EnvironmentAuthenticatedAuth)
+  // Last, so it is outermost and sees the refusal of the one above.
+  .middleware(EnvironmentWatchKeyRefusal) {}
+
 class EnvironmentProjectsHttpApi extends HttpApiGroup.make("projects")
   .add(
     HttpApiEndpoint.get("snapshot", "/api/projects", {
@@ -1217,6 +1238,7 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentAuthHttpApi)
   .add(EnvironmentMcpOAuthHttpApi)
   .add(EnvironmentOrchestrationHttpApi)
+  .add(EnvironmentWatchHttpApi)
   .add(EnvironmentPullRequestsHttpApi)
   .add(EnvironmentPreviewHttpApi)
   .add(EnvironmentProjectsHttpApi)

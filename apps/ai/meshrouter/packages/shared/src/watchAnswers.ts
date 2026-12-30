@@ -5,7 +5,8 @@
  * Imports nothing: the gate (apps/ai/gate) bundles this file by its path.
  */
 
-const THREADS = 25;
+/** How many chats of one computer the Watch lists. */
+export const WATCH_THREADS = 25;
 const MESSAGES = 30;
 const MESSAGE_CHARS = 4000;
 const PROBLEM_CHARS = 300;
@@ -97,7 +98,8 @@ export type WatchProjection = {
     | ReadonlyArray<{
         readonly type: string;
         readonly runId?: string | null | undefined;
-        readonly failure?: { readonly message?: string | undefined } | undefined;
+        /** Text on some tools' items, never on an error. */
+        readonly failure?: { readonly message?: string | undefined } | string | undefined;
       }>
     | undefined;
 };
@@ -120,7 +122,7 @@ export function watchLists(shell: WatchShell) {
     threads: shell.threads
       .filter((t) => !t.archivedAt && !t.deletedAt && !t.lineage?.parentThreadId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .slice(0, THREADS)
+      .slice(0, WATCH_THREADS)
       .map((thread) => ({
         id: thread.id,
         project: thread.projectId,
@@ -189,11 +191,12 @@ export function watchChat(id: string, projection: WatchProjection, agents?: Watc
       : last?.status === "failed"
         ? "failed"
         : "done";
-  const problem =
+  const failure =
     state === "failed"
       ? projection.turnItems?.findLast((one) => one.type === "error" && one.runId === last?.id)
-          ?.failure?.message
+          ?.failure
       : undefined;
+  const problem = typeof failure === "string" ? undefined : failure?.message;
   return {
     id,
     title: projection.thread.title,
