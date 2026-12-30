@@ -94,14 +94,22 @@ struct ChatOptionsView: View {
             .navigationTitle("Model")
         }
         .task {
+            if let known = model.knownAccounts(on: computer) { offer(known) }
             do {
-                let found = try await model.accounts(on: computer).first { $0.id == chat.account }
-                guard let found else { return problem = "This chat's account can't be changed here." }
-                draft = Picks(found, wanted: picks ?? Picks(chat))
-                account = found
+                offer(try await model.accounts(on: computer))
             } catch {
                 problem = model.explain(error)
             }
         }
+    }
+
+    private func offer(_ accounts: [Account]) {
+        guard let found = accounts.first(where: { $0.id == chat.account }) else {
+            account = nil
+            return problem = "This chat's account can't be changed here."
+        }
+        problem = nil
+        draft = Picks(found, wanted: picks ?? Picks(chat))
+        account = found
     }
 }

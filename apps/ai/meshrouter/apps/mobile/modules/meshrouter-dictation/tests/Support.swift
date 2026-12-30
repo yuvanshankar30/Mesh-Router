@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import os
 
@@ -206,6 +207,14 @@ nonisolated func samples(seconds: Double, level: Int, taps: [Double] = []) -> [I
         for index in Int(tap * 16_000)..<Int((tap + 0.03) * 16_000) { samples[index] = index % 2 == 0 ? 32_000 : -32_000 }
     }
     return samples
+}
+
+/// Every sample of a sound file, as the phone would play it.
+nonisolated func decoded(_ url: URL) -> [Int16] {
+    let file = try! AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: true)
+    let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+    try! file.read(into: buffer)
+    return Array(UnsafeBufferPointer(start: buffer.int16ChannelData![0], count: Int(buffer.frameLength)))
 }
 
 nonisolated func record(_ store: DictationStore, _ sound: [Int16] = samples(seconds: 1, level: 3_000)) -> URL {

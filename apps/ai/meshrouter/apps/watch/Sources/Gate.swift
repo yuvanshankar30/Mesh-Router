@@ -374,7 +374,8 @@ final class Gate {
     }
 
     func transcribe(_ recording: URL) async throws -> String {
-        let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: Data(contentsOf: recording)))
+        let audio = DictationAudio.compact(try Data(contentsOf: recording))
+        let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: audio))
         return answer["text"] ?? ""
     }
 
