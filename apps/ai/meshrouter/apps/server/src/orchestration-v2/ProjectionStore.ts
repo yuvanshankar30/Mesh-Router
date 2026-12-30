@@ -124,6 +124,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
+import { markdownFirstLine } from "@t3tools/shared/markdownFirstLine";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
@@ -2613,12 +2614,17 @@ const runlessTerminalStatus = (status: string | null | undefined) =>
     ? status
     : "idle";
 
-/** First line of what the agent said last, short enough to keep message bodies out of shell rows. */
-const activityLineOf = (text: string | null | undefined) =>
-  Array.from((/\S.*/.exec(text ?? "")?.[0] ?? "").replaceAll(/\s+/g, " "))
-    .slice(0, 80)
-    .join("")
-    .trimEnd() || null;
+/**
+ * First line of what the agent said last, short enough to keep message bodies out of shell rows.
+ * Only the first 1000 characters count, as the shell query reads no more.
+ */
+const activityLineOf = (text: string | null | undefined) => {
+  const start = Array.from((text ?? "").replace(/^[\t\n\r ]+/, ""))
+    .slice(0, 1000)
+    .join("");
+  const line = markdownFirstLine(start).replaceAll(/\s+/g, " ").trim();
+  return Array.from(line).slice(0, 80).join("").trimEnd() || null;
+};
 
 const shellChanges = (additions: number, deletions: number) =>
   additions + deletions === 0 ? null : { additions, deletions };
