@@ -7,6 +7,7 @@ import {
 import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
 import type { AuthClientSession } from "@t3tools/contracts/auth";
 import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
 import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -23,11 +24,27 @@ import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../
 import { Spinner } from "../ui/spinner";
 
 // Commands, typed from the MeshRouter folder. They stay as they are in every language.
-const MAC_SERVICE_COMMAND = "apps/ai/ops/mac/meshrouter.sh lan on";
+const WINDOWS_SCRIPT =
+  "powershell -ExecutionPolicy Bypass -File apps\\ai\\ops\\windows\\meshrouter.ps1";
+const BACKGROUND_COMMANDS = {
+  darwin: {
+    system: "Mac",
+    lanOn: "apps/ai/ops/mac/meshrouter.sh lan on",
+    tailscale: "apps/ai/ops/mac/meshrouter.sh link --tailscale",
+  },
+  linux: {
+    system: "Linux",
+    lanOn: "apps/ai/ops/linux/meshrouter.sh lan on",
+    tailscale: "apps/ai/ops/linux/meshrouter.sh link --tailscale",
+  },
+  windows: {
+    system: "Windows",
+    lanOn: `${WINDOWS_SCRIPT} lan on`,
+    tailscale: `${WINDOWS_SCRIPT} link -Tailscale`,
+  },
+} as const;
 const SERVE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan";
 const TAILSCALE_COMMAND = "node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale";
-// The background Mac server keeps its data in its own folder, so `pair` has to be told.
-const MAC_TAILSCALE_COMMAND = `${TAILSCALE_COMMAND} --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"`;
 
 function Command({ children }: { children: string }) {
   return (
@@ -37,7 +54,28 @@ function Command({ children }: { children: string }) {
   );
 }
 
-function Unreachable() {
+/** The commands for a MeshRouter that runs in the background, for each system named. */
+function BackgroundCommands({
+  platform,
+  command,
+}: {
+  platform: ExecutionEnvironmentPlatformOs;
+  command: "lanOn" | "tailscale";
+}) {
+  // A computer that does not say what it runs gets all three, each under its name.
+  const systems =
+    platform === "unknown" ? Object.values(BACKGROUND_COMMANDS) : [BACKGROUND_COMMANDS[platform]];
+  return systems.map((entry) => (
+    <div key={entry.system} className="flex flex-col gap-1">
+      {systems.length > 1 ? (
+        <span className="text-xs text-muted-foreground">{entry.system}</span>
+      ) : null}
+      <Command>{entry[command]}</Command>
+    </div>
+  ));
+}
+
+function Unreachable({ platform }: { platform: ExecutionEnvironmentPlatformOs }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="font-medium">
@@ -47,9 +85,9 @@ function Unreachable() {
         <T>Run one of these in your MeshRouter folder, then open this window again.</T>
       </p>
       <p>
-        <T>Same Wi-Fi, with MeshRouter running in the background on a Mac:</T>
+        <T>Same Wi-Fi, with MeshRouter running in the background:</T>
       </p>
-      <Command>{MAC_SERVICE_COMMAND}</Command>
+      <BackgroundCommands platform={platform} command="lanOn" />
       <p>
         <T>Same Wi-Fi, when you start MeshRouter yourself. Stop it first:</T>
       </p>
@@ -58,9 +96,9 @@ function Unreachable() {
         <T>With Tailscale. This shows its own code to scan:</T>
       </p>
       <p>
-        <T>With MeshRouter running in the background on a Mac:</T>
+        <T>With MeshRouter running in the background:</T>
       </p>
-      <Command>{MAC_TAILSCALE_COMMAND}</Command>
+      <BackgroundCommands platform={platform} command="tailscale" />
       <p>
         <T>When you start MeshRouter yourself:</T>
       </p>
@@ -258,17 +296,20 @@ function ConnectedDevices({
 
 export function ConnectPhoneView({
   endpoints,
+  platform = "unknown",
   createCredential,
   ...devices
 }: {
   /** The addresses other devices can use. None means this computer only answers itself. */
   endpoints: ReadonlyArray<ServerDirectEndpoint>;
+  /** What this computer runs, which decides the commands shown. */
+  platform?: ExecutionEnvironmentPlatformOs;
   createCredential: () => Promise<string | null>;
 } & Parameters<typeof ConnectedDevices>[0]) {
   return (
     <div className="flex flex-col gap-5">
       {endpoints.length === 0 ? (
-        <Unreachable />
+        <Unreachable platform={platform} />
       ) : (
         <PairingCode endpoints={endpoints} createCredential={createCredential} />
       )}
@@ -281,9 +322,11 @@ export function ConnectPhoneView({
 function ConnectPhone({
   environmentId,
   endpoints,
+  platform,
 }: {
   environmentId: EnvironmentId;
   endpoints: ReadonlyArray<ServerDirectEndpoint>;
+  platform: ExecutionEnvironmentPlatformOs;
 }) {
   const create = useAtomCommand(authEnvironment.createPairingCredential, { reportFailure: false });
   const revoke = useAtomCommand(authEnvironment.revokeClient, { reportFailure: false });
@@ -292,6 +335,7 @@ function ConnectPhone({
   return (
     <ConnectPhoneView
       endpoints={endpoints}
+      platform={platform}
       createCredential={async () => {
         const result = await create({ environmentId, input: {} });
         return result._tag === "Success" ? result.value.credential : null;
@@ -311,7 +355,11 @@ function PrimaryConnectPhone() {
   const config = primary?.serverConfig;
   if (!primary || !config) return <Spinner className="mx-auto" />;
   return (
-    <ConnectPhone environmentId={primary.environmentId} endpoints={config.directEndpoints ?? []} />
+    <ConnectPhone
+      environmentId={primary.environmentId}
+      endpoints={config.directEndpoints ?? []}
+      platform={config.environment.platform.os}
+    />
   );
 }
 

@@ -13,16 +13,26 @@ const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
   "t3nitro-dev:",
 ]);
 
-function isIpLiteral(host: string): boolean {
+/**
+ * An IP address, or a name only a home or office network answers. A computer there rarely has
+ * HTTPS, so an address typed without a scheme gets HTTP.
+ */
+function isLocalAddress(host: string): boolean {
   try {
     const hostname = new URL(`http://${host}`).hostname.replace(/^\[|\]$/g, "");
+    // IPv6.
     if (hostname.includes(":")) return true;
 
     const octets = hostname.split(".");
-    return (
+    if (
       octets.length === 4 &&
       octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255)
-    );
+    ) {
+      return true;
+    }
+    // A name without a dot, such as `localhost` or `myserver`, or one of the local domains.
+    const name = hostname.replace(/\.$/, "");
+    return !name.includes(".") || /\.(local|lan|home\.arpa)$/.test(name);
   } catch {
     return false;
   }
@@ -48,7 +58,7 @@ export function buildPairingUrl(host: string, code: string): string {
   if (!c) return h;
 
   try {
-    const url = new URL(h.includes("://") ? h : `${isIpLiteral(h) ? "http" : "https"}://${h}`);
+    const url = new URL(h.includes("://") ? h : `${isLocalAddress(h) ? "http" : "https"}://${h}`);
     // The code goes to the address shown, so a query cannot name another destination.
     url.search = "";
     url.hash = new URLSearchParams([["token", c]]).toString();

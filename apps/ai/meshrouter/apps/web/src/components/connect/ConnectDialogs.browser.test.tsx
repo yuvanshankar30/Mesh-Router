@@ -80,19 +80,41 @@ describe("Connect a phone", () => {
     await using _screen = await render(phoneView({ endpoints: [], createCredential }));
 
     await expect.element(page.getByText("Phones can't reach this computer yet.")).toBeVisible();
-    for (const command of ["meshrouter.sh lan on", "serve --lan"]) {
-      await expect.element(page.getByText(command, { exact: false })).toBeVisible();
-    }
-    // With the background server's data folder, and without for one started by hand.
-    for (const end of [
-      'pair --tailscale --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"',
-      "pair --tailscale",
+    // A computer that does not say what it runs gets all three systems.
+    for (const command of [
+      "apps/ai/ops/mac/meshrouter.sh lan on",
+      "apps/ai/ops/linux/meshrouter.sh lan on",
+      "windows\\meshrouter.ps1 lan on",
+      "apps/ai/ops/mac/meshrouter.sh link --tailscale",
+      "apps/ai/ops/linux/meshrouter.sh link --tailscale",
+      "windows\\meshrouter.ps1 link -Tailscale",
+      "bin.mjs serve --lan",
+      "bin.mjs pair --tailscale",
     ]) {
-      await expect.element(page.getByText(new RegExp(`${end.replace("$", "\\$")}$`))).toBeVisible();
+      await expect.element(page.getByText(command, { exact: false })).toBeVisible();
     }
     expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
     expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();
     expect(createCredential).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["darwin", "ops/mac/", ["ops/linux/", "ops\\windows\\"]],
+    ["linux", "ops/linux/", ["ops/mac/", "ops\\windows\\"]],
+    ["windows", "ops\\windows\\", ["ops/mac/", "ops/linux/"]],
+  ] as const)("shows a %s computer only its own commands", async (platform, own, others) => {
+    await using screen = await render(phoneView({ endpoints: [], platform }));
+
+    await expect.element(page.getByText("Phones can't reach this computer yet.")).toBeVisible();
+    const commands = [...screen.container.ownerDocument.querySelectorAll("code")].map(
+      (code) => code.textContent ?? "",
+    );
+    // Background and by hand, each for the same Wi-Fi and for Tailscale.
+    expect(commands).toHaveLength(4);
+    expect(commands.filter((command) => command.includes(own))).toHaveLength(2);
+    for (const other of others) {
+      expect(commands.filter((command) => command.includes(other))).toEqual([]);
+    }
   });
 
   it("removes a connected device after asking, never this browser", async () => {
@@ -194,6 +216,10 @@ describe("Computers", () => {
       </>,
     );
 
+    // The same paragraph as the sentence before it, so matched as a part of it.
+    await expect
+      .element(page.getByText(/On a computer without a screen, run its link command\./))
+      .toBeVisible();
     await paste(" http://192.168.1.30:3773/pair#token=ABC ");
     await expect.element(page.getByRole("textbox", { name: "Pairing link" })).toHaveValue("");
     expect(added).toHaveBeenCalledExactlyOnceWith("http://192.168.1.30:3773/pair#token=ABC");
