@@ -16,8 +16,9 @@ final class PhoneTests: XCTestCase {
     see(app.staticTexts["Welcome to MeshRouter"])
     try read("Welcome to MeshRouter")
     try picture("welcome")
-    tap(app.buttons["Add a computer"])
-    type(environment["ADDRESS"]!, into: app.textFields["Address"])
+    let address = app.textFields["Address"]
+    tap(app.buttons["Add a computer"], until: address)
+    type(environment["ADDRESS"]!, into: address)
     try picture("add-computer")
     type(environment["CODE"]!, into: app.textFields["Code"])
     tap(app.navigationBars["Add environment"].buttons["Add environment"])
@@ -183,6 +184,9 @@ final class PhoneTests: XCTestCase {
   func testLocalhostPage() throws {
     tap(chat)
     tap(app.buttons["Open localhost:\(environment["PAGE_PORT"]!)"])
+    // A computer too busy to list its pages at that moment makes the app ask first.
+    let ask = app.buttons["Open port \(environment["PAGE_PORT"]!)"]
+    if ask.waitForExistence(timeout: 10) { tap(ask) }
     tap(app.webViews.buttons["Tap me"])
     see(app.webViews.staticTexts["Button works"])
     try picture("localhost")
@@ -234,6 +238,15 @@ final class PhoneTests: XCTestCase {
     let ready = expectation(for: NSPredicate(format: "hittable == true AND enabled == true"), evaluatedWith: element)
     _ = XCTWaiter.wait(for: [ready], timeout: 5)
     element.tap()
+  }
+
+  /// A busy Mac can lose a tap while the app is still starting. Like a person, tap again.
+  private func tap(_ element: XCUIElement, until next: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    for _ in 1...3 {
+      tap(element, file: file, line: line)
+      if next.waitForExistence(timeout: 15) { return }
+    }
+    see(next, file: file, line: line)
   }
 
   /// On a busy Mac the first letters can get lost while the keyboard comes up, so look and type again.
