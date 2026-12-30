@@ -23,6 +23,8 @@ import { GestureDetector, useNativeGesture } from "react-native-gesture-handler"
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { Delayed } from "../../components/ui/Delayed";
+import { usePulledRefreshing } from "../../lib/usePulledRefreshing";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
@@ -56,30 +58,30 @@ function ArchivedThreadsHeader(props: {
   const hasCustomFilter = props.selectedEnvironmentId !== null || props.sortOrder !== "newest";
   return (
     <AppBar
-      title={gt`Archived threads`}
+      title={gt`Archived chats`}
       onBack={() => navigation.goBack()}
       search={{
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
-        placeholder: gt`Search archived threads`,
+        placeholder: gt`Search archived chats`,
         compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
         mode: listSearchMode,
         compactToolbar: width < 700,
       }}
       menus={[
         {
-          title: gt`Archived thread options`,
+          title: gt`Archived chat options`,
           icon: hasCustomFilter
             ? "line.3.horizontal.decrease.circle.fill"
             : "line.3.horizontal.decrease.circle",
           items: [
             {
               id: "environment",
-              title: gt({ context: "filter menu heading" })`Environment`,
+              title: gt({ context: "filter menu heading" })`Computer`,
               items: [
                 {
                   id: "all-environments",
-                  title: gt`All environments`,
+                  title: gt`All computers`,
                   selected: props.selectedEnvironmentId === null,
                   onPress: () => props.onEnvironmentChange(null),
                 },
@@ -112,7 +114,7 @@ function ArchivedThreadsHeader(props: {
             },
             {
               id: "refresh",
-              title: gt`Refresh archived threads`,
+              title: gt`Refresh archived chats`,
               onPress: props.onRefresh,
             },
           ],
@@ -357,6 +359,7 @@ export function ArchivedThreadsScreen(props: {
       openSwipeableRef.current = null;
     }
   };
+  const pull = usePulledRefreshing(props.isLoading, props.onRefresh);
   const isInitialLoad = props.isLoading && props.groups.length === 0 && props.error === null;
   const isFiltered = props.searchQuery.trim().length > 0 || props.selectedEnvironmentId !== null;
   const renderListItem = ({ item }: { item: ArchivedThreadListItem }) => {
@@ -389,26 +392,28 @@ export function ArchivedThreadsScreen(props: {
   const listEmptyComponent = useMemo(() => {
     if (isInitialLoad) {
       return (
-        <View className="items-center py-16">
+        <Delayed className="items-center py-16">
           <AppActivityIndicator colorClassName="accent-icon" />
           <Text className="mt-3 text-sm text-foreground-muted">
             <T>Loading archive...</T>
           </Text>
-        </View>
+        </Delayed>
       );
     }
 
+    // The error above the list says what happened; "nothing archived" would not be true.
+    if (props.error !== null) return null;
+
     return (
       <EmptyState
+        variant="plain"
         detail={
-          isFiltered
-            ? gt`Try another search or environment.`
-            : gt`Threads you archive will appear here.`
+          isFiltered ? gt`Try another search or computer.` : gt`Chats you archive will appear here.`
         }
-        title={isFiltered ? gt`No matching threads` : gt`No archived threads`}
+        title={isFiltered ? gt`No matching chats` : gt`No archived chats`}
       />
     );
-  }, [gt, isFiltered, isInitialLoad]);
+  }, [gt, isFiltered, isInitialLoad, props.error]);
 
   return (
     // Without this native container, formSheet resizing mistakes the background for a header and collapses the list.
@@ -448,8 +453,8 @@ export function ArchivedThreadsScreen(props: {
             onScrollBeginDrag={() => openSwipeableRef.current?.close()}
             refreshControl={
               <RefreshControl
-                onRefresh={props.onRefresh}
-                refreshing={props.isLoading && !isInitialLoad}
+                onRefresh={pull.onRefresh}
+                refreshing={pull.refreshing}
                 tintColorClassName={String("accent-icon")}
               />
             }

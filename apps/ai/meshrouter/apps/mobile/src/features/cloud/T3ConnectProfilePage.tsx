@@ -14,7 +14,9 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { Delayed } from "../../components/ui/Delayed";
 import * as Dialog from "../../components/ui/Dialog";
+import { usePulledRefreshing } from "../../lib/usePulledRefreshing";
 import { Menu } from "../../components/ui/Menu";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
@@ -151,6 +153,10 @@ Trace ID: ${{ traceId }}`
   );
   const isInitialLoad =
     !environmentsState.accountId || (environmentsState.data === null && !environmentsState.error);
+  const pull = usePulledRefreshing(environmentsState.isPending, () => {
+    environmentsState.refresh();
+    hostRequests.refresh();
+  });
   const errorTraceId = environmentsState.errorTraceId;
   const environmentMenuActions = [
     {
@@ -166,15 +172,7 @@ Trace ID: ${{ traceId }}`
       className="flex-1 bg-clerk-page"
       contentContainerClassName="pb-8"
       contentInsetAdjustmentBehavior="automatic"
-      refreshControl={
-        <RefreshControl
-          refreshing={environmentsState.isPending && environmentsState.data !== null}
-          onRefresh={() => {
-            environmentsState.refresh();
-            hostRequests.refresh();
-          }}
-        />
-      }
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />}
     >
       <HostRequestsSection />
       <ClerkSectionHeader>{gt`Registered servers`}</ClerkSectionHeader>
@@ -182,7 +180,7 @@ Trace ID: ${{ traceId }}`
       {environmentsState.error ? (
         <>
           <ClerkRow
-            title={gt`Could not load ${{ product: "MeshRouter Connect" }} environments`}
+            title={gt`Could not load ${{ product: "MeshRouter Connect" }} computers`}
             subtitle={environmentsState.error}
           />
           {errorTraceId ? (
@@ -195,12 +193,12 @@ Trace ID: ${{ traceId }}`
           ) : null}
         </>
       ) : isInitialLoad ? (
-        <View className="flex-row items-center gap-3 px-6 py-4">
+        <Delayed className="flex-row items-center gap-3 px-6 py-4">
           <AppActivityIndicator colorClassName={"accent-clerk-foreground-muted"} size="small" />
           <Text className="text-base text-clerk-foreground-muted">
-            <T>Loading environments</T>
+            <T>Loading computers</T>
           </Text>
-        </View>
+        </Delayed>
       ) : environments.length > 0 ? (
         environments.map((environment) => (
           <ClerkRow
