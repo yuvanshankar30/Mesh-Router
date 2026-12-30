@@ -151,9 +151,11 @@ computer yet.
    `sudo adduser meshrouter`, then sign in as that user (with `ssh`, not `su`).
 3. **Install the tools.** Git and `curl` from your system's installer,
    [Node](https://nodejs.org/en/download) 26.15.1, then `npm install -g pnpm@12.26.0`. Install the agents
-   you want there, such as Claude Code or Codex.
+   you want there, such as Claude Code or Codex. If you add one later, run the install line's last part again,
+   without `--tailscale`, so that the server finds it.
 4. **Install [Tailscale](https://tailscale.com/download)** on the machine and on your phone, and sign in to
-   both. On the machine, once: `sudo tailscale set --operator=meshrouter`.
+   both. In its admin console, on the DNS page, turn on HTTPS certificates. On the machine, once:
+   `sudo tailscale set --operator=meshrouter`.
 5. **Run one line.** It builds MeshRouter, keeps it running and ends with a QR code, a link and a code:
 
    ```bash
