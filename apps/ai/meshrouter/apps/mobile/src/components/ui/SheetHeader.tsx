@@ -5,6 +5,7 @@ import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { AppText } from "./AppText";
 import { SymbolView } from "./AppSymbol";
+import { GlassSurface } from "./GlassSurface";
 import { IconButton } from "./IconButton";
 import { Toolbar } from "./Toolbar";
 import { createNativeHeaderMenu } from "./nativeHeaderMenu.ios";
@@ -154,11 +155,13 @@ function InlineConfirmation({
 
 function InlineSheetHeader(props: SheetHeaderProps) {
   const close = (
-    <SheetCloseButton
-      {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
-      accessibilityLabel={props.accessibilityLabel}
-      disabled={props.dismissDisabled}
-    />
+    <GlassSurface className="size-11 items-center justify-center" style={{ borderRadius: 22 }}>
+      <SheetCloseButton
+        {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
+        accessibilityLabel={props.accessibilityLabel}
+        disabled={props.dismissDisabled}
+      />
+    </GlassSurface>
   );
   const confirm = props.confirm ? <InlineConfirmation confirmation={props.confirm} /> : null;
   const trailing =
@@ -178,7 +181,7 @@ function InlineSheetHeader(props: SheetHeaderProps) {
       </View>
     ) : (
       // Mirrors the close button, so the title stays centred.
-      <View className="size-12" />
+      <View className="size-11" />
     );
 
   return (
