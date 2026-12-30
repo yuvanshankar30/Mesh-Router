@@ -361,7 +361,7 @@ it("rewrites only the named service.env keys and keeps the user's lines", () => 
   expect(upsertServiceEnv("", { T3CODE_LAN: "false" })).toBe("MESHROUTER_LAN=false\n");
   // A line from before is the same setting. It keeps its name, so an older program still reads it.
   expect(
-    upsertServiceEnv(`${OLD_ENV}LAN=true\nMESHROUTER_LAN=true\n`, { MESHROUTER_LAN: "false" }),
+    upsertServiceEnv(`${OLD_ENV}LAN=true\nMESHROUTER_LAN=true\n`, { T3CODE_LAN: "false" }),
   ).toBe(`${OLD_ENV}LAN=false\n`);
   expect(
     upsertServiceEnv('T3CODE_LAN="a\nb"\nCUSTOM="x\nT3CODE_LAN=y"\nT3CODE_LAN=true\n', {

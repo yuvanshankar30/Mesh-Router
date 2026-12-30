@@ -1,3 +1,4 @@
+import { OLD_SESSION_COOKIE } from "@t3tools/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -122,8 +123,8 @@ describe("session cookie isolation", () => {
       development: true,
     });
 
-    expect(first).toMatch(/^t3_session_5775_[a-f0-9]{12}$/);
-    expect(second).toMatch(/^t3_session_5775_[a-f0-9]{12}$/);
+    expect(first).toMatch(new RegExp(`^${OLD_SESSION_COOKIE}_5775_[a-f0-9]{12}$`));
+    expect(second).toMatch(new RegExp(`^${OLD_SESSION_COOKIE}_5775_[a-f0-9]{12}$`));
     expect(first).not.toBe(second);
   });
 
@@ -146,8 +147,8 @@ describe("session cookie isolation", () => {
       development: false,
     });
 
-    expect(first).toMatch(/^t3_session_[a-f0-9]{12}$/);
-    expect(second).toMatch(/^t3_session_[a-f0-9]{12}$/);
+    expect(first).toMatch(new RegExp(`^${OLD_SESSION_COOKIE}_[a-f0-9]{12}$`));
+    expect(second).toMatch(new RegExp(`^${OLD_SESSION_COOKIE}_[a-f0-9]{12}$`));
     expect(first).not.toBe(second);
   });
 });

@@ -6,6 +6,11 @@ import { build } from "esbuild";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare, Response as MiniResponse } from "miniflare";
 import { buildAssets } from "../scripts/build-assets.mjs";
+import {
+  OLD_PROTOCOL_HEADER,
+  OLD_WELL_KNOWN,
+  OLD_X_HEADER,
+} from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { bindingName, type Settings } from "../src/settings.ts";
 
 export const ORIGIN = "https://meshrouter.example.net";
@@ -128,7 +133,9 @@ export async function gateOptions({
   apart = [],
 }: Options) {
   const flags = ["no_websocket_standard_binary_type"];
-  const standIn = await readFile(path.join(root, "test/computer.js"), "utf8");
+  const names = JSON.stringify({ OLD_PROTOCOL_HEADER, OLD_WELL_KNOWN, OLD_X_HEADER });
+  const standIn = `const { OLD_PROTOCOL_HEADER, OLD_WELL_KNOWN, OLD_X_HEADER } = ${names};
+${await readFile(path.join(root, "test/computer.js"), "utf8")}`;
   return convertV4MiniflareOptions({
     workers: [
       {
