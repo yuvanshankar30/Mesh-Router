@@ -64,10 +64,11 @@ part_gate() {
   pnpm typecheck
   pnpm test
 }
-# Uses its own temporary HOME, so nothing on this computer is installed or stopped.
+# Each uses its own temporary HOME, so nothing on this computer is installed or stopped.
 part_install() {
   python3 "$root/apps/ai/ops/test/voice-key.test.py"
   "$root/apps/ai/ops/test/install.test.sh"
+  "$root/apps/ai/ops/test/linux-install.test.sh"
 }
 part_scripts() {
   local failed=0

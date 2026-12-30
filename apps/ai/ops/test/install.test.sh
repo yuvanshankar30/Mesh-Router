@@ -103,7 +103,14 @@ const here = path.join(import.meta.dirname, "..");
 const version = readFileSync(path.join(here, "meshrouter-version"), "utf8").trim();
 const option = (name) => args[args.indexOf(name) + 1];
 
-if (args[0] === "backup") {
+if (args[0] === "pair") {
+  appendFileSync(path.join(fake, "pair.log"), `${args.join(" ")}\n`);
+  if (existsSync(path.join(fake, "pair-fails"))) {
+    console.error("Could not talk to Tailscale.");
+    process.exit(1);
+  }
+  console.log("Pairing URL: https://fake.example/pair#token=MADEUPCODE");
+} else if (args[0] === "backup") {
   const old = existsSync(path.join(here, "no-backup-command"));
   if (args.includes("--help")) console.log(old ? "usage: t3 [cwd]" : "t3 backup [--out] [--keep]");
   else if (old) writeFileSync(path.join(fake, "server-started"), version);
@@ -605,6 +612,60 @@ check "an existing token keeps working" loaded com.example.meshrouter.tunnel
 check "without asking again" silent "Tunnel token:"
 check "and the gate token is checked" says "gate token"
 run uninstall --remove-token
+
+# A code and link for a phone or another computer. The server's pair command makes them.
+codes() { cat "$fake/pair.log" 2>/dev/null | wc -l | tr -d ' '; }
+pairs() { [ "$(codes)" = "$1" ]; }
+paired() { [ "$(tail -n 1 "$fake/pair.log" 2>/dev/null)" = "pair --base-dir $runner/t3$1" ]; }
+rm -f "${fake:?}/pair.log"
+run link
+check "link needs an install" says "Install MeshRouter first"
+run install
+check "a plain install gives the choices" says "link --tailscale"
+check "all three of them" says "link --address https://"
+check "and no code" pairs 0
+run link
+check "link with nothing open stops" failed
+check "and says why" says "Other devices can't reach this computer yet. Pick one:"
+run link --tailscale
+check "link --tailscale asks pair for Tailscale" paired " --tailscale"
+run link --address https://vm.example.com
+check "link --address passes it on" paired " --address https://vm.example.com"
+run link --tailscale --address https://vm.example.com
+check "--tailscale and --address together are refused" says "not both"
+run install --tailscale
+check "install --tailscale ends with a code" says "MADEUPCODE"
+touch "$fake/pair-fails"
+run install --address https://vm.example.com
+check "a link that fails does not fail install" ok
+check "it shows the error" says "Could not talk to Tailscale"
+check "and says the server is installed" says "MeshRouter is installed, but there is no code yet"
+rm -f "${fake:?}/pair-fails"
+run install --lan
+check "install --lan turns lan on" on_the_network
+check "and ends with a code" says "MADEUPCODE"
+check "with no flag to pair" paired ""
+run lan on
+check "lan on names the way to a code" says "For a code: "
+before=$(codes)
+echo "v8 (2026-01-08)" >"$fake/next"
+run update
+check "update with lan on works" ok
+check "and prints no code" silent "MADEUPCODE"
+check "and makes none" pairs "$before"
+run lan off
+echo "v10 (2026-01-10)" >"$fake/head"
+echo "v10 (2026-01-10)" >"$fake/broken"
+run install --lan
+check "--lan with a version that does not start fails" failed
+check "and lan stays off" absent "$runner/lan"
+check "in the service too" this_mac_only
+rm -f "${fake:?}/broken" "${fake:?}/loaded/${server:?}"
+run link --tailscale
+check "link with the server down says where to look" says "MeshRouter is not running"
+# The installed stand-in server holds the text itself.
+no_code_saved() { ! grep -rqF --exclude=bin.mjs MADEUPCODE "$home"; }
+check "no code is kept in any file or log" no_code_saved
 
 if [ $failures != 0 ]; then echo "$failures failed."; exit 1; fi
 echo "All install checks passed."
