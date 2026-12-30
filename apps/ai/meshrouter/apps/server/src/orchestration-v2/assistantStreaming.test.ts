@@ -286,6 +286,27 @@ const paragraphCases: ReadonlyArray<{
     ],
   },
   {
+    name: "no first words with unfinished italics, formula or HTML",
+    steps: [
+      { id: "italic", at: 0, text: "The _very important. thing", shows: null },
+      { id: "formula", at: 0, text: "$$x = a + b + c + d. e", shows: null },
+      { id: "html", at: 0, text: "<details><summary>Hi there. All", shows: null },
+      {
+        id: "name",
+        at: 0,
+        text: "The file_name_here is wrong. It",
+        shows: "The file_name_here is wrong.",
+      },
+    ],
+  },
+  {
+    name: "no first words far into a text that offered none",
+    steps: [
+      { at: 0, text: `An open **mark ${"word. ".repeat(140)}`, shows: null },
+      { at: 500, text: `An open **mark ${"word. ".repeat(140)}** ends. Then`, shows: null },
+    ],
+  },
+  {
     name: "no sentence end after a number",
     steps: [{ at: 0, text: "The change is in version 2. It", shows: null }],
   },

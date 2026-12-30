@@ -175,6 +175,9 @@ function readyBoundary(scan: AssistantTextScan): number {
 // long at a word end. Shorter than the minimum, they would sit alone until the paragraph ends.
 const OPENING_WAIT_MS = 400;
 const OPENING_MIN_LENGTH = 20;
+// Only this much is searched for an opening, and not at all once the text is twice as long: the
+// search runs on every chunk, and text without one by then is no prose.
+const OPENING_MAX_LENGTH = 400;
 // The mark must follow a word, so "1." and "2.5" do not end a sentence.
 const SENTENCE_END_PATTERN = /[\p{L}\p{Pe}\p{Pf}"'`*_][.!?](?=\s)|[。！？]/gu;
 
@@ -182,7 +185,10 @@ const SENTENCE_END_PATTERN = /[\p{L}\p{Pe}\p{Pf}"'`*_][.!?](?=\s)|[。！？]/gu
 function hasOpenMarkdown(text: string): boolean {
   const count = (pattern: RegExp, source = text) => source.match(pattern)?.length ?? 0;
   return (
-    /```|~~~|^[ \t]*\||<[^>\n]*$|\]\([^)\n]*$/m.test(text) ||
+    /```|~~~|^[ \t]*\||^[ \t]*<|<[^>\n]*$|\]\([^)\n]*$/m.test(text) ||
+    count(/\$\$/g) % 2 === 1 ||
+    // A `_` inside a word is plain text.
+    count(/(?<![\p{L}\p{N}_])_(?=[^\s_])/gu) !== count(/(?<=[^\s_])_(?![\p{L}\p{N}_])/gu) ||
     count(/`/g) % 2 === 1 ||
     count(/\*\*/g) % 2 === 1 ||
     count(/\*/g, text.replaceAll("**", "")) % 2 === 1 ||
@@ -192,7 +198,9 @@ function hasOpenMarkdown(text: string): boolean {
 }
 
 /** The start of `text` to show before its first paragraph ends, or null to keep waiting. */
-function openingOf(text: string, overdue: boolean): string | null {
+function openingOf(message: string, overdue: boolean): string | null {
+  if (message.length > 2 * OPENING_MAX_LENGTH) return null;
+  const text = message.slice(0, OPENING_MAX_LENGTH);
   const fits = (end: number) => {
     const piece = text.slice(0, end);
     return piece.trim().length >= OPENING_MIN_LENGTH && !hasOpenMarkdown(piece) ? piece : null;
