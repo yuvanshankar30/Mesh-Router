@@ -145,8 +145,9 @@ final class PhoneTests: XCTestCase {
       .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
   }
 
+  /// Long, because GitHub's small Macs can take a minute for what takes a second here.
   private func see(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssert(element.waitForExistence(timeout: 60), "\(element) is not there", file: file, line: line)
+    XCTAssert(element.waitForExistence(timeout: 180), "\(element) is not there", file: file, line: line)
   }
 
   private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
