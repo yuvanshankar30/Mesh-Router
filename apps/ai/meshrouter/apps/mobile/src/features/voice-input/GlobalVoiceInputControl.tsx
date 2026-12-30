@@ -52,6 +52,7 @@ function EdgeDictationPill() {
   );
   const phase = voice.state.phase;
   const isError = phase === "error";
+  const nothingToWrite = voice.state.errorCode === "nothing-to-write";
   const openSettings = isError && voice.state.errorAction === "settings";
   const label = voice.label ?? gt({ context: "noun, the draft being dictated into" })`Draft`;
 
@@ -114,7 +115,11 @@ function EdgeDictationPill() {
               onPress={() => voice.session.openDraft()}
             >
               <Text
-                className="text-xs text-danger-foreground"
+                className={
+                  nothingToWrite
+                    ? "text-xs text-foreground-muted"
+                    : "text-xs text-danger-foreground"
+                }
                 // The pill keeps its height, so large text shrinks to fit instead of cutting off.
                 adjustsFontSizeToFit
                 numberOfLines={2}
@@ -127,9 +132,11 @@ function EdgeDictationPill() {
                 accessibilityLabel={
                   openSettings
                     ? gt`Open microphone settings`
-                    : voice.rawAudio
-                      ? gt`Retry`
-                      : gt`Retry dictation`
+                    : nothingToWrite
+                      ? gt`Use plain words`
+                      : voice.rawAudio
+                        ? gt`Retry`
+                        : gt`Retry dictation`
                 }
                 accessibilityRole="button"
                 className="size-[30px] items-center justify-center active:opacity-70"
@@ -143,7 +150,11 @@ function EdgeDictationPill() {
                   void Linking.openSettings();
                 }}
               >
-                <SymbolView name="mic" size={16} tintColorClassName="accent-icon" />
+                <SymbolView
+                  name={nothingToWrite ? "text.alignleft" : "mic"}
+                  size={16}
+                  tintColorClassName="accent-icon"
+                />
               </Pressable>
             ) : null}
           </>

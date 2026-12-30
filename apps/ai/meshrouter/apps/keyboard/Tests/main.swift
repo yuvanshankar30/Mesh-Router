@@ -79,7 +79,8 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
         try await wait()
         if let problem { throw problem }
         if store.settings.speech == .phone, let phone { _ = try await phone.hear(audio, language: nil) }
-        store.save(text)
+        // As the engine: nothing to write saves nothing, and an earlier text stays.
+        if !text.isEmpty { store.save(text) }
         store.discardKept()
         return DictationResult(text: text, heard: heard, plainBecause: plain)
     }
@@ -282,6 +283,84 @@ do {
     check(rig.state.canUndo && !rig.state.canUsePlainWords, "still undoable")
     rig.model.handle(.undo)
     check(rig.field.text == "Note: " && !rig.state.canUndo, "undo removes only what was inserted")
+}
+
+// All of it taken back: nothing goes in, and Dictate is there again.
+do {
+    let rig = Rig()
+    rig.field.text = "Note: "
+    rig.writer.text = ""
+    rig.writer.heard = "buy milk. scratch that"
+    await rig.dictate()
+    check(rig.field.text == "Note: " && rig.state.phase == .idle && rig.store.kept == nil, "nothing inserted")
+    check(rig.store.last == nil && !rig.state.canInsertLast && !rig.state.canUndo, "nothing to undo or insert")
+    check(rig.model.notice == KeyboardNotice(text: "Nothing to write.", buttons: [], isNote: true), "said calmly")
+    check(rig.said.contains("Nothing to write.") && !rig.said.contains("Text inserted"), "and to VoiceOver")
+    rig.model.fieldChanged()
+    check(rig.state.canUsePlainWords, "the way back stays")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "Note: buy milk. scratch that", "plain words go where the text would have")
+    check(rig.state.canUndo && !rig.state.canUsePlainWords && rig.model.notice == nil, "and can be undone")
+}
+
+// Typing ends it, and the cursor elsewhere in the same text does too.
+for typed in [true, false] {
+    let rig = Rig()
+    rig.writer.text = ""
+    await rig.dictate()
+    rig.field.text = "Moved "
+    if typed { rig.model.typed() } else { rig.model.fieldChanged() }
+    check(rig.model.notice == nil && !rig.state.canUsePlainWords, "note gone, typed \(typed)")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "Moved ", "nothing pasted elsewhere")
+}
+
+// Nothing to write after the person moved on: an earlier text still waits, and none is added.
+do {
+    let rig = Rig()
+    rig.store.save("Earlier.")
+    rig.model.appear()
+    rig.writer.text = ""
+    rig.writer.hold = true
+    rig.listen()
+    rig.model.handle(.done)
+    await rig.reach()
+    rig.field.id = UUID()
+    rig.writer.hold = false
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.store.last?.text == "Earlier.", "the earlier text is untouched")
+    check(rig.state.message == .nothingToWrite && !rig.state.canUsePlainWords, "no plain words elsewhere")
+    check(rig.model.barOffersLast && !rig.said.contains(KeyboardNotice.waiting), "Insert last in the bar")
+}
+
+// Tone again may find that all was taken back.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    rig.writer.retoned = ""
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    check(rig.field.text.isEmpty && rig.state.message == .nothingToWrite, "the plain words go")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "hello there", "and can come back")
+}
+
+// The same while iOS still shows the text just deleted, and then no longer.
+do {
+    let rig = Rig()
+    rig.writer.plain = .cleanupLimit
+    await rig.dictate()
+    rig.writer.retoned = ""
+    rig.field.stale = rig.field.text
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    rig.model.fieldChanged()
+    rig.field.stale = nil
+    rig.model.fieldChanged()
+    check(rig.state.message == .nothingToWrite && rig.state.canUsePlainWords, "a late field keeps the way back")
+    rig.model.handle(.usePlainWords)
+    check(rig.field.text == "hello there", "and it works")
 }
 
 // Lines, and a field where Return may send.

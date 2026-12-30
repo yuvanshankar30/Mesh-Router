@@ -9,6 +9,8 @@ public nonisolated protocol DictationWriting: Sendable {
 
     /// Turns a recording into text in the saved tone: `.pcm` as `DictationNames.keptSoundFile` says, or `.m4a`.
     /// Saves the text in the store before it returns, and then deletes the kept recording if that was `audio`.
+    /// The text is empty, with `heard` filled and no `plainBecause`, when the speaker took all of it back or said
+    /// only fillers: insert nothing and show no error. Then nothing is saved, and a text that waited still does.
     /// Always ends within its time limits. Throws `DictationProblem`, or `CancellationError` when its task is cancelled.
     func write(
         _ audio: URL, evenIfQuiet: Bool, onStage: (@Sendable (DictationStage) -> Void)?
@@ -358,7 +360,9 @@ public nonisolated final class DictationEngine: DictationWriting {
     ) async throws -> (String, PlainReason?) {
         let extra = Double(max(0, DictationCleanup.wordCount(heard) - 100)) / 100
         let clock = ContinuousClock()
-        let deadline = clock.now + .seconds((1.5 + extra) * limitScale)
+        // The plain words still hold what the speaker took back, so there a longer wait is worth it.
+        let usual = DictationCleanup.hasCorrection(heard) ? 6 : 1.5
+        let deadline = clock.now + .seconds((usual + extra) * limitScale)
         var failed = false
         for model in DictationCleanup.models where !store.isCoolingDown(model) {
             let left = deadline - clock.now

@@ -5,6 +5,8 @@ import Observation
 struct Heard: Equatable {
     var text: String
     var notice: String? = nil
+    /// All of it was taken back, or only fillers were said: what was said, for "Use plain words". `text` is empty.
+    var plainWords: String? = nil
 }
 
 /// A recording that ended without Done being tapped.
@@ -96,6 +98,8 @@ nonisolated struct PromptNotices: Equatable {
     var cut: String?
     var notice: String?
     var problem: String?
+    /// Offered beside "Nothing to write."
+    var plainWords: String?
     /// True when `problem` came from microphone access being denied in Settings.
     var microphoneDenied = false
 
@@ -103,7 +107,14 @@ nonisolated struct PromptNotices: Equatable {
         cut = nil
         notice = nil
         problem = nil
+        plainWords = nil
         microphoneDenied = false
+    }
+
+    /// Not a problem: clean-up left nothing of what was said.
+    mutating func showNothingToWrite(_ said: String) {
+        notice = "Nothing to write."
+        plainWords = said
     }
 
     mutating func showProblem(_ message: String?, microphoneDenied: Bool = false) {
@@ -115,6 +126,10 @@ nonisolated struct PromptNotices: Equatable {
     mutating func textChanged(isEmpty: Bool, canRetry: Bool) {
         problem = nil
         microphoneDenied = false
+        if plainWords != nil {
+            plainWords = nil
+            notice = nil
+        }
         if isEmpty, !canRetry {
             cut = nil
             notice = nil
@@ -281,7 +296,7 @@ final class Dictation {
             let heard = try await write(recording)
             // Nobody is left to see the text.
             try Task.checkCancellation()
-            if !heard.text.isEmpty { try? FileManager.default.removeItem(at: recording) }
+            if !heard.text.isEmpty || heard.plainWords != nil { try? FileManager.default.removeItem(at: recording) }
             return heard
         } catch {
             keyRefused = error as? DictationProblem == .badKey
@@ -348,7 +363,9 @@ final class Dictation {
             return Heard(text: try await gate.transcribe(recording))
         case .key, .unreadable:
             let result = try await engine.write(recording, evenIfQuiet: false, onStage: nil)
-            return Heard(text: result.text, notice: result.plainBecause?.notice)
+            return Heard(
+                text: result.text, notice: result.plainBecause?.notice,
+                plainWords: result.text.isEmpty && !result.heard.isEmpty ? result.heard : nil)
         }
     }
 

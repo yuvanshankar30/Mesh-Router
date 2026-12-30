@@ -193,6 +193,80 @@ for width in [320.0, 375, 393, 440, 667, 956] {
     }
 }
 
+// The voice buttons are white in both looks, with dark words. Nothing is the system's blue.
+for style in [UIUserInterfaceStyle.light, .dark] {
+    for high in [false, true] {
+        let screen = Screen(393)
+        screen.keyboard.traitOverrides.userInterfaceStyle = style
+        screen.keyboard.traitOverrides.accessibilityContrast = high ? .high : .normal
+        screen.keyboard.updateTraitsIfNeeded()
+        let at = "\(style == .dark ? "dark" : "light")\(high ? ", high contrast" : "")"
+        func face(_ button: KeyButton) -> FaceView { button.subviews.compactMap { $0 as? FaceView }.first! }
+        func rgb(_ color: UIColor?) -> [Int] {
+            var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+            color?.resolvedColor(with: screen.keyboard.traitCollection)
+                .getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            return [red, green, blue, alpha].map { Int(($0 * 255).rounded()) }
+        }
+        let white = [255, 255, 255, 255]
+        func isWhite(_ name: String) {
+            guard let button = screen.button(name) else { return check(false, "\(name) shown, \(at)") }
+            face(button).layoutIfNeeded()
+            check(rgb(face(button).backgroundColor) == white, "\(name) white, \(at)")
+            check(face(button).layer.borderWidth == (high ? 1.5 : 0.5), "\(name) edge, \(at)")
+            check(face(button).layer.shadowOpacity > 0, "\(name) shadow, \(at)")
+            let label = all(UILabel.self, in: button)[0]
+            check(rgb(label.textColor) == [28, 28, 28, 255], "\(name) words, \(at)")
+            button.isHighlighted = true
+            check(rgb(face(button).backgroundColor) == [228, 228, 231, 255] && face(button).alpha == 1, "\(name) pressed, \(at)")
+            button.isHighlighted = false
+            check(rgb(face(button).backgroundColor) == white, "\(name) let go, \(at)")
+        }
+        isWhite("Dictate")
+        screen.show(.listening)
+        isWhite("Done")
+        let cancel = face(screen.button("Cancel dictation")!)
+        cancel.layoutIfNeeded()
+        check(rgb(cancel.backgroundColor) != white && cancel.layer.borderWidth == (high ? 1.5 : 0), "Cancel grey, \(at)")
+        screen.show(.writing(slow: false))
+        let busy = all(FaceView.self, in: screen.keyboard).first { $0.accessibilityLabel == "Writing" }!
+        busy.layoutIfNeeded()
+        check(rgb(busy.backgroundColor) == white && busy.layer.shadowOpacity > 0, "writing box white, \(at)")
+        for view in all(UIView.self, in: screen.keyboard) {
+            let tint = rgb(view.tintColor)
+            check(tint[2] - tint[0] < 30, "no blue, \(at): \(type(of: view)) \(tint)")
+        }
+    }
+}
+
+// Nothing to write: a note without a button, and Dictate stays.
+for width in [320.0, 393, 667] {
+    for size in [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge] {
+        let screen = Screen(width, size)
+        let text = KeyboardMessage.nothingToWrite.text
+        var state = KeyboardState()
+        state.canUsePlainWords = true
+        for last in [false, true] {
+            state.canInsertLast = last
+            screen.show(state, KeyboardNotice(text: text, buttons: [], isNote: true), last: last)
+            guard let label = screen.label(text) else {
+                check(false, "note shown \(screen.at)")
+                continue
+            }
+            let needs = label.sizeThatFits(CGSize(width: label.bounds.width, height: .infinity)).height
+            check(label.bounds.height >= needs - 1, "note fits \(screen.at): \(label.bounds.height) of \(needs)")
+            check(screen.hit(screen.face("Dictate")) === screen.button("Dictate"), "Dictate stays \(screen.at)")
+            check(screen.buttons.allSatisfy { !($0.title ?? "").isEmpty || $0.accessibilityLabel != nil }, "no blank button \(screen.at)")
+            let pills = (last ? ["Use plain words", "Insert last"] : ["Use plain words"]).map {
+                screen.button($0) ?? screen.button("Plain words")
+            }
+            if !last, size == .large { check(screen.button("Use plain words") != nil, "alone it has its whole name \(screen.at)") }
+            check(pills.allSatisfy { $0 != nil && $0!.bounds.width >= 60 }, "pills can be hit \(screen.at), \(last)")
+            check(screen.face("Tone").maxX < screen.face(last ? "Insert last" : "Use plain words").minX, "beside the tone \(screen.at), \(last)")
+        }
+    }
+}
+
 // Without a tone to choose, nothing else moves and the status has more room.
 for width in [320.0, 393, 667] {
     let screen = Screen(width)

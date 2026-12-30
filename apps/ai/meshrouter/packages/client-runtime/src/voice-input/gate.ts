@@ -9,12 +9,15 @@ import {
 
 const VOICE_CHECK_TIMEOUT_MS = 2_000;
 
-/** Asks whether the gate has a transcription key. Asking is not use and renews nothing. */
+/**
+ * Asks whether the gate has a transcription key: true when it said yes, false when it gave no usable
+ * answer in time. Asking is not use and renews nothing.
+ */
 export async function checkGateVoice(input: {
   readonly fetch: typeof globalThis.fetch;
   readonly origin: string;
   readonly signal: AbortSignal;
-}): Promise<void> {
+}): Promise<boolean> {
   const { signal } = input;
   // Unbound: browsers refuse a `fetch` called as another object's method.
   const send = input.fetch;
@@ -23,11 +26,11 @@ export async function checkGateVoice(input: {
   const abortRequest = () => request.abort();
   signal.addEventListener("abort", abortRequest, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<void>((resolve) => {
+  const deadline = new Promise<false>((resolve) => {
     // oxlint-disable-next-line effecttsgo/global-timers -- Clients call this outside an Effect runtime.
     timer = setTimeout(() => {
       request.abort();
-      resolve();
+      resolve(false);
     }, VOICE_CHECK_TIMEOUT_MS);
   });
   const answer = (async () => {
@@ -36,18 +39,19 @@ export async function checkGateVoice(input: {
       response = await send(`${input.origin}/gate/voice`, { signal: request.signal });
     } catch {
       throwIfVoiceTranscriptionAborted(signal);
-      return;
+      return false;
     }
     throwIfVoiceTranscriptionAborted(signal);
     if (response.status === 401) throw statusFailure(401);
-    if (!response.ok) return;
+    if (!response.ok) return false;
     const body = (await response.json().catch(() => null)) as { available?: unknown } | null;
     throwIfVoiceTranscriptionAborted(signal);
     if (body?.available === false) throw notSetUp();
+    return body?.available === true;
   })();
   answer.catch(() => {});
   try {
-    await Promise.race([answer, deadline]);
+    return await Promise.race([answer, deadline]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     signal.removeEventListener("abort", abortRequest);

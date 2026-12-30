@@ -33,7 +33,8 @@ The gate does not save them. They are saved on your computer.
 - **Google** (Firebase) handles sign-in.
 - **Groq** turns voice recordings into text. Groq says it does not keep this data by default, but may log it
   for up to 30 days to fix errors or investigate abuse ([Groq: your data](https://console.groq.com/docs/your-data)).
-  Zero data retention for our account: `[BLANK: on or off]`.
+  Zero data retention for our account: `[BLANK: on or off]`. Groq gets no recording when the iPhone app uses
+  its speech model or Apple's built-in dictation, which run on the iPhone.
 - **Your AI providers** (for example Anthropic, OpenAI or Google) receive your messages, files and code when an
   agent runs, under the terms and privacy policy of your own account with them.
 - **Websites** see your IP address when the apps load something from them directly, not through our gate. This

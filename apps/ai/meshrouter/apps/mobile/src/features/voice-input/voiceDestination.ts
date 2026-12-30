@@ -41,10 +41,11 @@ import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { uuidv4 } from "../../lib/uuid";
 import { hasMeshRouterDictation, meshrouterDictation } from "../../native/meshrouterDictation";
-import { lastDictationAtom } from "./dictationState";
+import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
+import { lastDictationAtom, micWriterAtom } from "./dictationState";
 import { createDictationTranscriber } from "./dictationTranscriber";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
-import { gateTranscriber } from "./gateTranscriber";
+import { askGateVoice, gateTranscriber } from "./gateTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
@@ -281,12 +282,15 @@ export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
 
-// One object, so the session never sees its route change: a saved key is looked for per recording.
+// One object, so the session never sees its route change: who writes is decided per recording.
 const GATE_ROUTE = {
   transcriber: hasMeshRouterDictation
     ? createDictationTranscriber({
         dictation: meshrouterDictation,
-        withoutKey: gateTranscriber,
+        website: gateTranscriber,
+        askWebsite: askGateVoice,
+        getApple: () => getLocalVoiceTranscriber().catch(() => null),
+        onWriter: (writer) => appAtomRegistry.set(micWriterAtom, writer),
         onOutcome: (outcome) => appAtomRegistry.set(lastDictationAtom, outcome),
         newJobId: uuidv4,
       })
@@ -295,7 +299,7 @@ const GATE_ROUTE = {
 
 // null selects on-device; a grant with no usable transcriber must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {
-  // In MeshRouter audio goes to Groq with the owner's key, else to the gate: no grant, no computer.
+  // MeshRouter's mic needs no grant and no computer: see createDictationTranscriber for its order.
   if (isGateApp) return GATE_ROUTE;
   const grant = get(voiceGrantAtom);
   if (!grant) return null;

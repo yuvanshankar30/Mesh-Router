@@ -5,6 +5,7 @@ import {
   transcribeWithGate,
   VoiceTranscriptionError,
   type VoiceTranscriber,
+  type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
 import { File } from "expo-file-system";
 import { msg } from "gt-react-native";
@@ -23,11 +24,16 @@ function requireSignIn(): void {
   });
 }
 
+/** True when the website said it can write, false when it did not answer. Throws when it can't. */
+export async function askGateVoice({ signal }: VoiceTranscriptionOptions): Promise<boolean> {
+  requireSignIn();
+  return checkGateVoice({ fetch: gateFetch, origin: GATE_ORIGIN, signal });
+}
+
 /** Sends the recorder's M4A file as it is to the gate, which has Groq transcribe it. */
 export const gateTranscriber: VoiceTranscriber = {
-  async check({ signal }) {
-    requireSignIn();
-    return checkGateVoice({ fetch: gateFetch, origin: GATE_ORIGIN, signal });
+  async check(options) {
+    await askGateVoice(options);
   },
   async prepare({ signal }) {
     throwIfVoiceTranscriptionAborted(signal);

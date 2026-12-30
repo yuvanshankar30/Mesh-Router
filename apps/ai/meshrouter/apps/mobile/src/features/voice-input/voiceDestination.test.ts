@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Atom from "effect/reactivity/Atom";
 import * as Effect from "effect/Effect";
@@ -23,6 +24,7 @@ import {
   voicePrewarmConnectionAtom,
   voiceRouteAtom,
 } from "./voiceDestination";
+import { micWriterAtom } from "./dictationState";
 import { readVoiceGrant } from "./voiceGrantStorage";
 
 const mocks = vi.hoisted(() => ({
@@ -37,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   bytes: vi.fn<() => Promise<Uint8Array>>(),
   savedComputers: vi.fn<(key: string) => string | null>(() => null),
   forgetComputers: vi.fn(async (_key: string) => {}),
+  apple: vi.fn<() => Promise<VoiceTranscriber | null>>(async () => null),
   dictation: {
     getState: vi.fn(async () => ({ key: "none", settings: { tone: "formal" } })),
     warm: vi.fn(),
@@ -68,6 +71,7 @@ vi.mock("expo", () => ({
       ? mocks.dictation
       : { decodeRecording: async () => new Uint8Array([0, 0]) },
 }));
+vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: mocks.apple }));
 vi.mock("expo/fetch", () => ({ fetch: mocks.fetch }));
 vi.mock("expo-file-system", () => ({
   Paths: { document: "file:///app/" },
@@ -463,11 +467,15 @@ it("uses the gate with no grant or computer, and sends the M4A untouched", async
 
     const m4a = new Uint8Array([0, 0, 0, 24, 102]);
     mocks.bytes.mockResolvedValue(m4a);
-    mocks.gateFetch.mockResolvedValue(Response.json({ text: "hello" }));
+    mocks.gateFetch.mockImplementation(async (url) =>
+      Response.json(String(url).endsWith("/gate/voice") ? { available: true } : { text: "hello" }),
+    );
     const options = { signal: new AbortController().signal };
+    await route!.transcriber!.check!(options);
     const recording = await route!.transcriber!.prepare(options);
+    expect(appAtomRegistry.get(micWriterAtom)).toBe("website");
     await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe("hello");
-    const [url, init] = mocks.gateFetch.mock.calls[0]!;
+    const [url, init] = mocks.gateFetch.mock.calls[1]!;
     expect(url).toBe("https://gate.test/gate/transcribe");
     expect(init?.headers).toEqual({ "content-type": "audio/mp4" });
     expect(init?.body).toBe(m4a);
@@ -476,10 +484,38 @@ it("uses the gate with no grant or computer, and sends the M4A untouched", async
     await expect(recording.transcribe("file:///voice.m4a", options)).rejects.toMatchObject({
       code: "transcription-failed",
     });
-    expect(mocks.gateFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.gateFetch).toHaveBeenCalledTimes(2);
   } finally {
     mocks.gate = false;
     unmount();
+    appAtomRegistry.reset();
+  }
+});
+
+it.each([
+  { website: "signed out", asked: 0 },
+  { website: "without a Groq key", asked: 1 },
+])("uses Apple's dictation with no key and a website $website", async ({ asked }) => {
+  mocks.gate = true;
+  mocks.gateFetch.mockReset();
+  mocks.gateFetch.mockImplementation(async () => Response.json({ available: false }));
+  const transcribe = vi.fn(async () => "Hello from Apple.");
+  mocks.apple.mockResolvedValueOnce({ prepare: async () => ({ locale: "en-US", transcribe }) });
+  if (asked === 0) appAtomRegistry.set(gateSessionAtom, { state: "signed-out" });
+  try {
+    // The mic shows wherever the route has a transcriber.
+    const mic = appAtomRegistry.get(voiceRouteAtom)!.transcriber!;
+    const options = { signal: new AbortController().signal };
+    await mic.check!(options);
+    const recording = await mic.prepare(options);
+    expect(appAtomRegistry.get(micWriterAtom)).toBe("apple");
+    await expect(recording.transcribe("file:///voice.m4a", options)).resolves.toBe(
+      "Hello from Apple.",
+    );
+    expect(mocks.gateFetch).toHaveBeenCalledTimes(asked);
+    expect(mocks.dictation.warm).not.toHaveBeenCalled();
+  } finally {
+    mocks.gate = false;
     appAtomRegistry.reset();
   }
 });

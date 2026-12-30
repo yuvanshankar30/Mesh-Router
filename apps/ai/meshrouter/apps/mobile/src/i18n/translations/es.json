@@ -23453,11 +23453,14 @@
   "49c4cd88ca4d260a": "No hay actividad en esta ventana.",
   "a3edb5a4f8bb2dce": "Descartar el error de entrada de voz",
   "e530f384a0d19632": "Cancelar dictado",
+  "b123998c0a170063": "Usar el texto sin limpiar",
   "27462e1470f4846e": "Preparando la entrada de voz",
   "af3f008d527296eb": "Detener la entrada de voz",
   "90a904efa41ed1d8": "Abrir ajustes del micrófono",
   "7b24d6356be51736": "Iniciar dictado",
   "6cd19936ba9f9f89": "Reintentar dictado",
+  "3872e67f643e71fd": "El micrófono de la app usa el modelo de voz de este iPhone.",
+  "3e415ea6900d1c55": "Sin una clave, el micrófono de la app usa la escritura por voz de tu sitio web. Si el sitio no la tiene o no has iniciado sesión, usa el dictado integrado de Apple, que necesita iOS 26 o posterior.",
   "136e886dfbe5951a": "La grabadora de voz no está lista. Inténtalo de nuevo.",
   "54ce583005f0645b": "Actualiza MeshRouter para transcribir en un entorno.",
   "60fbd9ca94b40a70": [
@@ -25995,8 +25998,8 @@
     ],
     "."
   ],
-  "c43547340ad1ea3c": [
-    "Tu grabación, sus palabras y tus ajustes de tono, idioma y palabras van directamente a ",
+  "20de755a5cda7cb8": [
+    "Con tu clave, tu grabación, sus palabras y tus ajustes de tono, idioma y palabras van directamente a ",
     [
       "provider"
     ],
@@ -26020,13 +26023,7 @@
   ],
   "30b540ae90d705c1": "Tu Watch recibe esta clave automáticamente.",
   "bf2f8bb38ed0b398": "Solo los tonos necesitan una clave.",
-  "7b5c13452fd14848": [
-    "Mientras no haya una clave, el micrófono de la app usa la escritura por voz de ",
-    [
-      "product"
-    ],
-    ", sin tono. Dictate en el teclado sigue desactivado."
-  ],
+  "4dca39237caa717f": "Mientras no haya una clave, los tonos y Dictate en el teclado siguen desactivados.",
   "52ad2406c53b78e2": [
     "¿Quitar la clave de ",
     [
@@ -26041,12 +26038,8 @@
     ],
     " en él cerca de tu iPhone."
   ],
-  "253f274cbe018ac7": [
-    "El dictado en el teclado se detiene y se elimina cualquier grabación guardada. El micrófono de la app vuelve a usar la escritura por voz de ",
-    [
-      "product"
-    ],
-    ". Tu Watch elimina su copia la próxima vez que abras ",
+  "92316136b9a1be17": [
+    "El dictado en el teclado se detiene y se elimina cualquier grabación guardada. El micrófono de la app usará la escritura por voz de tu sitio web o, si no la hay, el dictado integrado de Apple. Tu Watch elimina su copia la próxima vez que abras ",
     [
       "product"
     ],
@@ -26233,6 +26226,13 @@
     ],
     ". Puedes descargarlo de nuevo."
   ],
+  "cab109d535f035ae": [
+    "Dictate en el teclado necesitará entonces una clave de ",
+    [
+      "provider"
+    ],
+    ". Puedes descargar el modelo de nuevo."
+  ],
   "66fb539d81f4fa86": "Tono",
   "f59e0d9f6e3775ba": "Lo usan el teclado, esta app y el Watch.",
   "229e87c9e0c77e2d": "Mis instrucciones",
@@ -26336,6 +26336,7 @@
   "a4526c7abac112e2": "Se usó el texto sin limpiar: se alcanzó el límite de Groq.",
   "a659f8dc734877da": "Se usó el texto sin limpiar: la limpieza no funcionó.",
   "f4fb0684b0d7e8dd": "Se usó el texto sin limpiar: no hay internet.",
+  "75c68693756e0b7f": "Nada que escribir.",
   "a497ed02864ad9d0": "No se oyó nada. Vuelve a tocar el micrófono para enviarlo de todos modos.",
   "f1ee4978b74c5e0a": "Aún hay una grabación esperando. ¿Eliminarla y empezar otra?",
   "d0e96f3fe761fab8": "Endpoint de API personalizado",
