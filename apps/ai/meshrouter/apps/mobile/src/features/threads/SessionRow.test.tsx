@@ -155,7 +155,7 @@ describe("the phone's chat row", () => {
       expect(part).toContain('data-lines="1"');
       expect(part).toContain("{&quot;flexShrink&quot;:100,&quot;minWidth&quot;:56}");
     }
-    expect(markup).toContain("shrink-0 flex-row items-center gap-1.5");
+    expect(markup).toContain("max-w-full shrink-0 flex-row flex-wrap items-center gap-x-[6px]");
     expect(markup).toMatch(/\+(<!-- -->)?462,060/);
     expect(markup).toMatch(/−(<!-- -->)?94,840/);
   });

@@ -310,7 +310,7 @@ function RunBody(props: { readonly environmentId: EnvironmentId; readonly node: 
       contentInsetAdjustmentBehavior="automatic"
       // With the reason's keyboard up, a tap on a choice answers; it does not only put it away.
       keyboardShouldPersistTaps="handled"
-      contentContainerClassName="gap-3 px-4 pt-3"
+      contentContainerClassName="gap-3 px-[16px] pt-3"
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
     >
       <View className="gap-1 px-1">

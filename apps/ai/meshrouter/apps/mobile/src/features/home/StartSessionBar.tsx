@@ -41,7 +41,7 @@ export function StartSessionBar(props: {
   const gt = useGT();
   const voiceAvailable = useAtomValue(voiceInputAvailableAtom);
   return (
-    <View className="absolute inset-x-4 z-10" style={{ bottom: props.dock.startBottom }}>
+    <View className="absolute inset-x-[16px] z-10" style={{ bottom: props.dock.startBottom }}>
       {/* Behind the content, as in the composer, so its rim does not move the buttons. */}
       <GlassSurface
         pointerEvents="none"

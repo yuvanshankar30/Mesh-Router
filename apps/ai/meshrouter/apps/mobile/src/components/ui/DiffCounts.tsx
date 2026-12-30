@@ -31,7 +31,7 @@ export function DiffCounts(props: {
           },
         )}, ${{ removed }} removed`
       }
-      className="shrink-0 flex-row items-center gap-1.5"
+      className="max-w-full shrink-0 flex-row flex-wrap items-center gap-x-[6px]"
     >
       <AppText textRole={textRole} numberOfLines={1} className="tabular-nums text-diff-added">
         +{added}

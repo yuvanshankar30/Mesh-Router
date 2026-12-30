@@ -228,7 +228,7 @@ function VoiceActionButton(props: {
  */
 export function PlainWordsNote(props: { readonly text: string; readonly floating?: boolean }) {
   return (
-    <View className={cn("px-[16px] py-[12px]", props.floating && "rounded-3xl bg-grouped-card")}>
+    <View className={cn("px-[16px] py-[12px]", props.floating && "rounded-[24px] bg-grouped-card")}>
       <Text className="text-sm text-foreground-muted">{props.text}</Text>
     </View>
   );
@@ -259,7 +259,7 @@ export function ComposerDictationError(props: {
     <View
       className={cn(
         "min-w-0 flex-row items-center gap-2 px-[16px] py-[12px]",
-        props.floating && "rounded-3xl bg-grouped-card",
+        props.floating && "rounded-[24px] bg-grouped-card",
       )}
     >
       <Text

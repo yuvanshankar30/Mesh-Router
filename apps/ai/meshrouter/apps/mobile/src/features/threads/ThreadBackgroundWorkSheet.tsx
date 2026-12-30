@@ -137,7 +137,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
           nestedScrollEnabled
           className="flex-1"
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-4 pt-2"
+          contentContainerClassName="px-[16px] pt-2"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
         >
           {presentation === null ? (
@@ -239,7 +239,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                       </View>
                     ) : null}
                     {command || execution ? (
-                      <View className="overflow-hidden rounded-xl bg-md-code-bg">
+                      <View className="overflow-hidden rounded-[12px] bg-md-code-bg">
                         {command ? (
                           <BackgroundCommand
                             command={command}
