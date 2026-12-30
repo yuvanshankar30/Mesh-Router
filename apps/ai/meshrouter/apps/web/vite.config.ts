@@ -21,6 +21,7 @@ import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { buildIdPlugin } from "./vite/buildId";
 import { desktopFrontendPlugin } from "./vite/desktopFrontend";
+import { preloadEntryPlugin } from "./vite/preloadEntry";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
@@ -445,6 +446,7 @@ export default defineConfig(({ command, mode }) => {
       devCompressionPlugin(),
       desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),
+      preloadEntryPlugin("/src/main.tsx"),
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),
       builtDev ? undefined : buildIdPlugin(),

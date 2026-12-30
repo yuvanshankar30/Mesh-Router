@@ -17,8 +17,13 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { TerminalViewport } from "../ThreadTerminalDrawer";
+import { lazyPanel } from "../../lib/lazyPanel";
 import { Button } from "../ui/button";
+
+const TerminalViewport = lazyPanel(async () => {
+  const { TerminalViewport } = await import("../ThreadTerminalDrawer");
+  return { default: TerminalViewport };
+});
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
 

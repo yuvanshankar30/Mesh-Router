@@ -898,7 +898,7 @@ function FolderRowStatus(props: {
               : topStatus.icon === "failed" && status !== "limited"
                 ? "bg-error"
                 : "bg-warning",
-          working && "animate-pulse motion-reduce:animate-none",
+          working && "motion-safe:animate-status-pulse",
         )}
       />
     </span>
