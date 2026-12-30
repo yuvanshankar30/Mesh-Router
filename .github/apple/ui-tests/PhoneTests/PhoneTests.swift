@@ -29,7 +29,7 @@ final class PhoneTests: XCTestCase {
     see(app.navigationBars[environment["CHAT"]!])
     see(app.buttons["Copy message"])
     try picture("chat")
-    tap(app.buttons["Back"])
+    tap(back)
     see(app.navigationBars["Chats"])
   }
 
@@ -83,7 +83,7 @@ final class PhoneTests: XCTestCase {
     tap(app.buttons[environment["COMPUTER"]!])
     tap(app.buttons["Manage computers"])
     see(app.navigationBars["Environments"])
-    tap(app.buttons["Back"])
+    tap(back)
 
     tap(tab("threads"))
     tap(app.buttons["workspace-search"])
@@ -113,11 +113,11 @@ final class PhoneTests: XCTestCase {
     tap(chat)
     see(app.buttons["Open localhost:\(environment["PAGE_PORT"]!)"])
     try look("chat")
-    tap(app.buttons["Back"])
+    tap(back)
     tap(app.buttons["start-session"])
     see(app.textViews["Ask anything"])
     try look("new-chat")
-    tap(app.buttons["Back"])
+    tap(back)
     tap(tab("usage"))
     // Asked once: the computer remembers the answer for the next looks.
     let refuse = app.buttons["Don't allow"]
@@ -139,7 +139,7 @@ final class PhoneTests: XCTestCase {
       tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch)
       see(app.navigationBars[row])
       try look(row.lowercased())
-      tap(app.buttons["Back"])
+      tap(back)
     }
     tap(tab("threads"))
     see(app.buttons["start-session"])
@@ -167,8 +167,11 @@ final class PhoneTests: XCTestCase {
   private func audit() throws -> [String] {
     var problems: [String] = []
     try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .hitRegion]) { issue in
-      // One without a place on the screen is already gone.
-      if let element = issue.element, !element.frame.isEmpty {
+      // One without a place on the screen is already gone. A row that only holds buttons needs no
+      // name: VoiceOver goes to the buttons.
+      if let element = issue.element, !element.frame.isEmpty,
+        issue.auditType != .sufficientElementDescription || element.buttons.count == 0
+      {
         problems.append("\(issue.compactDescription): \(element.label) \(element.frame)")
       }
       return true
@@ -190,6 +193,11 @@ final class PhoneTests: XCTestCase {
   // MARK: - Steps
 
   private var chat: XCUIElement { text(containing: environment["CHAT"]!) }
+
+  /// iOS 26 names it after the screen it goes to, iOS 27 calls it Back.
+  private var back: XCUIElement {
+    app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back'")).firstMatch
+  }
 
   private func text(containing words: String) -> XCUIElement {
     app.descendants(matching: .any)

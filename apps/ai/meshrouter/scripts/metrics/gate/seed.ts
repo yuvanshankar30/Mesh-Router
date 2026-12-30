@@ -83,6 +83,7 @@ const threadCreated = (
   title: string,
   at: DateTime.Utc,
   branch: string | null = null,
+  lastVisitedAt = at,
 ): OrchestrationV2DomainEvent => ({
   id: EventId.make(`created:${threadId}`),
   type: "thread.created",
@@ -108,7 +109,7 @@ const threadCreated = (
     archivedAt: null,
     settledOverride: null,
     settledAt: null,
-    lastVisitedAt: at,
+    lastVisitedAt,
     deletedAt: null,
   },
 });
@@ -380,8 +381,11 @@ const seed = Effect.fn("gateSeed.run")(function* (input: {
       const title = `${VERBS[index % VERBS.length]} ${THINGS[index % THINGS.length]} ${index + 1}`;
       const special = SPECIAL_CHATS[index + 1];
       const projectId = ProjectId.make(projectIdOf(index % input.projects));
+      // A chat only says it failed when nobody has opened it since.
+      const failed = special?.turns.some((turn) => turn.status === "failed") === true;
+      const visited = failed ? DateTime.subtract(at, { minutes: 1 }) : at;
       const events = [
-        threadCreated(threadId, projectId, title, at, special?.branch),
+        threadCreated(threadId, projectId, title, at, special?.branch, visited),
         ...turnEvents(threadId, 0, 2, 120, at, special?.turns[0]),
         ...turnEvents(threadId, 1, 2, 120, at, special?.turns[1]),
       ];
