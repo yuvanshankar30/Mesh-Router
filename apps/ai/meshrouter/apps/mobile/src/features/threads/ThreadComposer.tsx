@@ -180,6 +180,8 @@ const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  /** The new chat's id; see `claimNewChatIntent`. */
+  readonly newChatRequestId?: string | undefined;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
   /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
@@ -652,6 +654,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     );
   };
   useNewChatDictation({
+    requestId: props.newChatRequestId,
     draftKey: props.isDraft ? (props.draftKey ?? null) : null,
     isAvailable: voiceInput.isAvailable,
     start: startVoiceInput,
@@ -1027,7 +1030,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   return (
     <Animated.View
       onLayout={(event) => props.onHeightChange?.(event.nativeEvent.layout.height)}
-      className="px-4 android:px-[12px]"
+      className="px-[16px] android:px-[12px]"
       style={{
         paddingTop: 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
@@ -1140,7 +1143,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           {showsCommandMenu ? dictationError : null}
           {showAttachmentStrip ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
-            <View className="flex-row items-center gap-1.5 px-4 py-1.5">
+            <View className="flex-row items-center gap-1.5 px-[16px] py-1.5">
               <SymbolView
                 name="exclamationmark.triangle"
                 size={13}

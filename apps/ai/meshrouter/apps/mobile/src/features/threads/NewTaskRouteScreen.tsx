@@ -56,6 +56,8 @@ import { isGateApp } from "../../gate/isGateApp";
 import { useNoComputersText } from "../../gate/UnseenComputers";
 
 type NewTaskRouteParams = {
+  /** The new chat this picker was opened for; the draft it starts keeps the id. */
+  readonly requestId?: string;
   readonly incomingShareId?: string | string[];
   /** An existing draft whose project is gone; the chosen project takes it over. */
   readonly draftId?: string | string[];
@@ -307,6 +309,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
           projectId: String(project.id),
           draftId,
           incomingShareId: incomingShare?.id,
+          requestId: route.params?.requestId,
         },
       },
     });
