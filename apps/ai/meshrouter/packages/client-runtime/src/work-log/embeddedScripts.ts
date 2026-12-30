@@ -16,7 +16,6 @@ import {
   wrapperOption,
 } from "./commandArguments.ts";
 import { isPowerShellValueOption, powerShellParameter } from "./commandLabel.ts";
-import type { SyntaxToken } from "./syntaxTokens.ts";
 
 export { keyedLines, withEmbeddedScripts, wordsOf, type SyntaxToken } from "./syntaxTokens.ts";
 
@@ -27,8 +26,6 @@ export interface EmbeddedScript {
   readonly starts: ReadonlyArray<number>;
   readonly ends: ReadonlyArray<number>;
 }
-
-type TokenLines = ReadonlyArray<ReadonlyArray<SyntaxToken>>;
 
 interface MappedText {
   readonly text: string;
