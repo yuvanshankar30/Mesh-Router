@@ -202,6 +202,13 @@ describe("React Compiler coverage", () => {
     ).toEqual([true]);
   });
 
+  // A new map on every render once drew every chat row again, on each clock minute too.
+  it("caches the chat list's project map", () => {
+    expect(compilerCachedCalls("src/features/home/HomeScreen.tsx", "projectsByScopedKey")).toEqual([
+      true,
+    ]);
+  });
+
   it("lists only files that exist", () => {
     expect(Object.keys(KNOWN_BAILOUTS).filter((file) => !sourceFiles.includes(file))).toEqual([]);
   });
