@@ -1,11 +1,11 @@
-# iPhone test (26 minutes)
+# iPhone test (35 minutes)
 
 Use a real iPhone. Tick each box only when you see the result. If a line fails, write what you saw under it.
 
 Words in **bold** are what the app shows. The two computers appear as **pc** and **mac**
 ([gate](../../apps/ai/gate/src/core.ts)).
 
-## Before you start (not part of the 26 minutes)
+## Before you start (not part of the 35 minutes)
 
 - [ ] Your gate is running and your address is in the build: `origin` in `apps/ai/settings.json`, or
       `MESHROUTER_GATE_URL` without that file ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)
@@ -16,6 +16,7 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
       `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The
       install [stops opening after 7 days](https://developer.apple.com/support/compare-memberships/).
 - [ ] Both computers are on. Each has a project and a signed-in AI account.
+- [ ] One computer has two API accounts, for the account marks check.
 - [ ] One chat already exists with a long history (50 or more messages).
 - [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
 - [ ] You have your own Groq key from console.groq.com, not added to the app yet. The keyboard needs iOS 26.
@@ -25,12 +26,12 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 Have your website open and signed in on a computer. Start with a phone that is not connected and was never
 asked for the camera (delete the app first, or reset it in Settings > General > Transfer or Reset).
 
-- [ ] Open the app. **Expect:** **Welcome to MeshRouter**, **Scan code** and **Paste code**. No Google button.
-- [ ] Copy any other text, then tap **Paste code**. **Expect:** **That isn't a MeshRouter code.**
+- [ ] Open the app. **Expect:** **Welcome to MeshRouter**, **Scan website code** and **Paste website code**. No Google button.
+- [ ] Copy any other text, then tap **Paste website code**. **Expect:** **That isn't a MeshRouter code.**
 - [ ] On the website open the account menu, **Devices**, **Connect a device**, and sign in with Google.
       **Expect:** a QR code and **Copy code**.
-- [ ] Tap **Scan code** on the phone. **Expect:** iOS asks for the camera and names the code from your website. Allow it and scan.
-- [ ] **Expect:** both screens show the same four digits, and the phone is still not connected. Tap **Cancel** on the phone, then **Scan code**
+- [ ] Tap **Scan website code** on the phone. **Expect:** iOS asks for the camera and names the code from your website. Allow it and scan.
+- [ ] **Expect:** both screens show the same four digits, and the phone is still not connected. Tap **Cancel** on the phone, then **Scan website code**
       and scan the same QR code again. **Expect:** **That code was used or is too old. Get a new one.**
 - [ ] On the website choose **Cancel**, make a new code and scan it. Compare the digits, then choose **Connect** on the website.
       **Expect:** the website says **Approved** and the thread list opens on the phone.
@@ -40,19 +41,21 @@ asked for the camera (delete the app first, or reset it in Settings > General > 
 
 ## Chat and voice (4 min)
 
-- [ ] Go to the threads tab and tap the **New thread** button (pencil). Choose a project on **mac**. Type "Say hello" and tap **Send**. **Expect:** the answer appears as it is written.
+- [ ] On the **Chats** tab, tap **Start a session** at the bottom. Choose a project on **mac**. Type "Say hello" and tap **Send**. **Expect:** the answer appears as it is written.
 - [ ] Tap the microphone (**Start dictation**) for the first time. **Expect:** iOS asks to use the microphone. Allow it.
 - [ ] Say one sentence, then tap **Stop voice input**. **Expect:** your words appear in the message box. Nothing is sent yet.
 - [ ] Start dictation, stay silent, stop. **Expect:** **No speech was detected.** No invented words.
 - [ ] Start dictation, then press and hold the stop button. **Expect:** cancelled. The message box is unchanged.
 - [ ] Start dictation, press Home, come back after 10 seconds. **Expect:** the app is usable and the microphone is not still recording. Write down what happened to the words.
+- [ ] Go back to **Chats** and tap the microphone beside **Start a session**. **Expect:** a new chat opens and listens at once. Stop it and go back.
 - [ ] Send a task that takes a minute, then tap **Stop agent** (leave the message box empty). **Expect:** the run stops.
 
 ## Groq key, keyboard and Full Access (8 min)
 
 Do the voice checks above first: they are for voice typing through your gate, without your own key.
 
-- [ ] Open **Dictation**. **Expect:** **Setup** lists **Groq key**, **Microphone** and **Keyboard**, and says that until there is a key **Dictate** in the keyboard stays off.
+- [ ] Without a key and signed out of the website (iOS 26 or later), dictate one sentence in **Dictation > Try it**. **Expect:** iOS asks for nothing but the microphone, and your words appear, written by Apple's built-in dictation. Sign in again.
+- [ ] Open **Dictation**. **Expect:** **Setup** lists **Groq key**, **Microphone** and **Keyboard**, and the key card says that until there is a key tones and **Dictate** in the keyboard stay off.
 - [ ] Type a wrong key and tap **Save key**. **Expect:** it is refused.
 - [ ] Paste your key and tap **Save key**. **Expect:** **Groq key** is ticked.
 - [ ] Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, but leave **Allow Full Access** off. In Notes, hold the globe key and pick **MeshRouter**.
@@ -73,12 +76,25 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 - [ ] Tap **Scroll to end**. **Expect:** back at the newest message.
 - [ ] Tap the message box and type three lines. **Expect:** the keyboard does not cover the text or the Send button.
 
+## Appearance, text size and VoiceOver (4 min)
+
+- [ ] Tap the gear tab, then **Appearance**. Under **Color scheme**, choose **Dark**. **Expect:** the app changes to dark colors. Choose **Light**. **Expect:** light colors.
+- [ ] Start a new thread on the computer with two API accounts and open the model picker. **Expect:** the two API accounts show different initials and colors. Switch between **Light** and **Dark** in **Appearance**. **Expect:** both marks stay readable and different from each other.
+- [ ] In iOS Settings > Accessibility > Display & Text Size > Larger Text, choose the largest size. Open **Chats**, **Usage**, a chat and **Appearance**. **Expect:** text grows, labels wrap or put their value under them instead of overlapping, and the controls still work.
+- [ ] Turn on VoiceOver in iOS Settings > Accessibility. On **Chats** and in a chat, swipe through the controls. **Expect:** each button and tab has a name (for example **Start a session**, **More**, **Stop agent**, **View browser**), a chat row is read as one phrase with its state and project, and a background status line is read as one phrase with its task names. Turn VoiceOver off and put text size back.
+
+## Whole jobs, browser and background work (5 min)
+
+- [ ] From a computer, ask a chat to start two agents that each take a few minutes, then open that chat on the phone. Tap the agent count beside the duration to open **Agents**. **Expect:** **Stop whole job**. Tap it, then confirm **Stop the whole job?** with **Stop**. **Expect:** the lead and its helpers stop.
+- [ ] Start a chat that opens a browser page and keeps working. Tap the globe button above the message box. **Expect:** the browser preview opens.
+- [ ] Ask the agent to start a background task that takes about a minute and wait for it. **Expect:** the status line says **Waiting on a background task** while it waits. Tap it. **Expect:** **Background work** opens. When the task finishes, **Expect:** the line goes away.
+
 ## Switching computers (2 min)
 
 - [ ] Start a new thread on **pc**. **Expect:** it answers from the PC.
 - [ ] Open a **mac** thread, then a **pc** thread, then the **mac** one again. **Expect:** each shows its own messages.
-- [ ] In the thread list filter, pick **pc**, then **All environments**. **Expect:** only PC threads, then all.
-- [ ] Put the PC to sleep. Wait 30 seconds. **Expect:** **pc** shows as not connected. **mac** still works and PC threads stay in the list.
+- [ ] On **Chats**, tap the row under **Computers** and pick **pc**, then **All computers**. **Expect:** only PC chats, then all.
+- [ ] Put the PC to sleep. Wait 30 seconds. Tap the row under **Computers**. **Expect:** **pc** says **Offline**. **mac** still works and PC threads stay in the list.
 - [ ] Wake the PC. **Expect:** it reconnects by itself within a minute.
 
 ## Network lost and back (2 min)
@@ -98,7 +114,7 @@ Do the voice checks above first: they are for voice typing through your gate, wi
 - [ ] In Airplane Mode, gear tab, **Account**, **Sign out**. **Expect:** **Couldn't sign out**. You are still signed in.
 - [ ] Network on. **Account**, **Sign out**. **Expect:** the welcome screen. No threads show behind it.
 - [ ] Swipe the app away and open it. **Expect:** still the welcome screen.
-- [ ] Connect again, this time with **Copy code** on the website and **Paste code** on the phone (open the website in Safari
+- [ ] Connect again, this time with **Copy code** on the website and **Paste website code** on the phone (open the website in Safari
       on the phone, or use the shared clipboard). **Expect:** the thread list opens.
 - [ ] With a chat open on the phone, choose **Remove** next to it in **Devices**. **Expect:** the welcome screen within
       a minute, and no chats behind it. The Watch signs out too.

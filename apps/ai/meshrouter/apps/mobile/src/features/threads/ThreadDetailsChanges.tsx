@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import type { VcsStatusResult } from "@t3tools/contracts/git";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
+import { DiffCounts } from "../../components/ui/DiffCounts";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { Menu } from "../../components/ui/Menu";
@@ -19,7 +19,6 @@ import {
   useLinkedPullRequestLines,
 } from "./LinkedPullRequestList";
 import {
-  DetailDiffStat,
   DetailIconButton,
   DetailRow,
   DetailSection,
@@ -70,10 +69,7 @@ export function ThreadDetailsChanges(props: {
           icon="plusminus"
           label={gt`Uncommitted`}
           detail={
-            <DetailDiffStat
-              additions={formatDiffCount(uncommitted.insertions)}
-              deletions={formatDiffCount(uncommitted.deletions)}
-            />
+            <DiffCounts additions={uncommitted.insertions} deletions={uncommitted.deletions} />
           }
           onPress={props.onReview}
         />
@@ -84,12 +80,7 @@ export function ThreadDetailsChanges(props: {
           icon="arrow.triangle.branch"
           label={gt`vs ${{ ref: branchDiff.baseRef }}`}
           ellipsize="middle"
-          detail={
-            <DetailDiffStat
-              additions={formatDiffCount(branchDiff.insertions)}
-              deletions={formatDiffCount(branchDiff.deletions)}
-            />
-          }
+          detail={<DiffCounts additions={branchDiff.insertions} deletions={branchDiff.deletions} />}
           onPress={props.onReview}
         />
       ) : null}
@@ -108,7 +99,6 @@ export function ThreadDetailsChanges(props: {
             <View className="min-w-0 flex-1">
               <LinkedPullRequestRow
                 line={line}
-                separator={false}
                 surfaceClassName="text-sheet-solid"
                 openPullRequest={openPullRequest}
                 actions={actions}

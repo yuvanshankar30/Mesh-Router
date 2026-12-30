@@ -114,7 +114,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const supportUrl = managedPolicy?.supportUrl;
   // The server refuses checks and installs; say so instead of offering them.
   const updatesDenial = managedUpdatesDenial(managedPolicy, messages);
-  // T3's own releases would replace the MeshRouter server.
+  // MeshRouter's own releases would replace the MeshRouter server.
   const updatesHidden = isGateApp || updatesDenial !== undefined;
   const parsedError = error ? splitMoreInfoLink(error) : null;
   const updateFailure =
@@ -220,7 +220,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {!environment ? (

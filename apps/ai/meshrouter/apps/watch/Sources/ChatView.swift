@@ -5,6 +5,8 @@ struct ChatView: View {
 
     @Environment(Model.self) private var model
     @State private var chat: Chat?
+    /// The computer has answered since this screen opened. Until then the chat may show an old model.
+    @State private var fresh = false
     @State private var problem: String?
     @State private var speaking = false
     @State private var stopping = false
@@ -59,7 +61,7 @@ struct ChatView: View {
                     Button("Stop", systemImage: "stop.fill") { stop() }.tint(.red).disabled(stopping)
                 }
                 Spacer()
-                Button("Model", systemImage: "slider.horizontal.3") { choosing = true }.disabled(chat == nil)
+                Button("Model", systemImage: "slider.horizontal.3") { choosing = true }.disabled(!fresh)
                 Button("Reply", systemImage: "mic.fill") { speaking = true }.disabled(chat == nil)
             }
         }
@@ -89,15 +91,18 @@ struct ChatView: View {
     /// Looks often while an answer is being written, and now and then otherwise.
     private func follow() async {
         var soon = 3
+        // Seen before: show it at once, and look again below.
+        if chat == nil { chat = model.knownChat(link.id, on: link.computer) }
         while !Task.isCancelled {
             do {
-                chat = try await Gate.shared.chat(link.id, on: link.computer)
+                chat = try await model.chat(link.id, on: link.computer)
+                fresh = true
                 problem = nil
             } catch {
                 if let message = model.explain(error) { problem = message }
             }
             soon -= 1
-            let quick = chat?.state == .working || (turn > 0 && soon > 0) || chat == nil
+            let quick = chat?.needsQuickPoll == true || (turn > 0 && soon > 0) || chat == nil
             try? await Task.sleep(for: .seconds(quick ? 2 : 10))
         }
     }

@@ -357,7 +357,7 @@ export function ServerUpdateAction({
     });
   };
 
-  // MeshRouter publishes no packages: `npx t3` would start upstream T3 Code instead.
+  // MeshRouter publishes no packages: `npx t3` would start the upstream project instead.
   const refusal = updatesDenial ?? (selfUpdate === null ? messages(rebuildNote) : undefined);
   if (refusal !== undefined) {
     return appearance === "icon" ? (

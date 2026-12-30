@@ -93,7 +93,7 @@ const FileTreeRow = memo(function FileTreeRow(props: {
         className={cn(
           "min-w-0 flex-1 text-sm leading-normal",
           props.selected
-            ? "font-t3-bold text-thread-selected-foreground"
+            ? "font-t3-medium text-thread-selected-foreground"
             : props.ignored
               ? "font-t3-medium text-foreground-tertiary"
               : "font-t3-medium text-foreground-secondary",
@@ -288,7 +288,7 @@ export function FileTreeBrowser(props: {
         <View className="px-4 py-5">
           {props.error && props.entries.length === 0 ? (
             <>
-              <Text className="text-sm font-t3-bold text-foreground">
+              <Text className="text-sm font-t3-medium text-foreground">
                 <T>Files unavailable</T>
               </Text>
               <Text
@@ -310,7 +310,7 @@ export function FileTreeBrowser(props: {
             <AppActivityIndicator size="small" />
           ) : (
             <>
-              <Text className="text-sm font-t3-bold text-foreground">
+              <Text className="text-sm font-t3-medium text-foreground">
                 <T>No files found</T>
               </Text>
               <Text className="mt-1 text-xs leading-normal text-foreground-muted">

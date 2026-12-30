@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
 
-/** A quiet title over plain rows. A hairline parts it from the section above. */
+/** A quiet title over plain rows. Space parts it from the section above. */
 export function DetailSection(props: {
   /** Text, or a control that stands in for the title. */
   readonly title: ReactNode;
@@ -15,10 +15,7 @@ export function DetailSection(props: {
   readonly children?: ReactNode;
 }) {
   return (
-    <View className="pb-2">
-      {props.first ? null : (
-        <View className="mx-4 bg-border" style={{ height: StyleSheet.hairlineWidth }} />
-      )}
+    <View className={props.first ? "pb-2" : "pt-2 pb-2"}>
       {typeof props.title === "string" ? (
         <View className="min-h-11 flex-row items-center justify-between gap-3 px-4 pt-2">
           <Text
@@ -118,21 +115,6 @@ export function DetailText(props: { readonly children: ReactNode; readonly dange
       )}
     >
       {props.children}
-    </Text>
-  );
-}
-
-/** Added and removed line counts. */
-export function DetailDiffStat(props: { readonly additions: string; readonly deletions: string }) {
-  return (
-    <Text textRole="footnote" className="shrink-0 tabular-nums">
-      <Text textRole="footnote" className="text-adaptive-emerald-600-400">
-        +{props.additions}
-      </Text>
-      <Text textRole="footnote" className="text-danger-foreground">
-        {" "}
-        −{props.deletions}
-      </Text>
     </Text>
   );
 }

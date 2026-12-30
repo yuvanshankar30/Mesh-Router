@@ -243,7 +243,7 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 // Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.
 const T3_PREFIX = /^(?:mcp[-_]{1,2})?t3[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
-/** The bare name of a registered T3 tool however a provider prefixed it, else undefined. */
+/** The bare name of a registered MeshRouter tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
   const tool = resolveT3McpToolId(name) ?? name.replace(T3_PREFIX, "");
   if (toolNames.includes(tool)) return tool;

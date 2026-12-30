@@ -95,7 +95,19 @@ export const layer: Layer.Layer<
               thread.providerInstanceId === current.instanceId &&
               thread.nativeThreadRef !== null,
           );
+          // An API account can change programs under the same instance id, so what the thread ran on
+          // is read from the thread, not from the instance as it is now.
+          const currentDriver =
+            currentProviderThread?.driver ??
+            currentSession?.driver ??
+            (Option.isSome(currentInstance) ? currentInstance.value.driver : undefined);
+          const programChanged =
+            current.instanceId === targetModelSelection.instanceId &&
+            Option.isSome(targetInstance) &&
+            currentDriver !== undefined &&
+            currentDriver !== targetInstance.value.driver;
           const selectionTransition =
+            !programChanged &&
             current.instanceId === targetModelSelection.instanceId &&
             !modelSelectionsEqual(current, targetModelSelection) &&
             Option.isSome(targetAdapter) &&
@@ -123,12 +135,13 @@ export const layer: Layer.Layer<
               : decideProviderSessionTransition({
                   current:
                     Option.isNone(currentInstance) ||
+                    currentDriver === undefined ||
                     (currentSession === undefined && currentProviderThread === undefined)
                       ? null
                       : {
-                          driver: currentInstance.value.driver,
+                          driver: currentDriver,
                           continuationIdentity: {
-                            driverKind: currentInstance.value.driver,
+                            driverKind: currentDriver,
                             continuationKey: currentInstance.value.continuationKey,
                           },
                           modelSelection: current,
@@ -165,7 +178,11 @@ export const layer: Layer.Layer<
                 return session.id === currentSession?.id;
               }
               if (transition.type === "create_with_handoff") {
-                return session.providerInstanceId !== targetModelSelection.instanceId;
+                return (
+                  session.providerInstanceId !== targetModelSelection.instanceId ||
+                  // The same account's session of the program it has left.
+                  (Option.isSome(targetInstance) && session.driver !== targetInstance.value.driver)
+                );
               }
               return false;
             })

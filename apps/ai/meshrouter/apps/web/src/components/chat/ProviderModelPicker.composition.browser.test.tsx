@@ -33,7 +33,13 @@ const codex: ServerProvider = {
   skills: [],
 };
 
-function Picker({ accounts = [codex] }: { accounts?: readonly ServerProvider[] }) {
+function Picker({
+  accounts = [codex],
+  onManageAccount,
+}: {
+  accounts?: readonly ServerProvider[];
+  onManageAccount?: (instanceId: ProviderInstanceId) => void;
+}) {
   const [activeId, setActiveId] = useState(instanceId);
   const [model, setModel] = useState("original");
   return (
@@ -67,6 +73,8 @@ function Picker({ accounts = [codex] }: { accounts?: readonly ServerProvider[] }
           ])
         }
         triggerAriaLabel="Choose model"
+        onOpenProviderSetup={() => {}}
+        {...(onManageAccount ? { onManageAccount } : {})}
         onInstanceModelChange={(id, selected) => {
           setActiveId(id);
           setModel(selected);
@@ -142,6 +150,45 @@ it("keeps composition keys out of model selection and dismissal", async () => {
   await expect.element(search).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).not.toBeInTheDocument();
+});
+
+it("lists an account that still needs its sign-in by name, ready to pick", async () => {
+  await using screen = await render(
+    <Picker
+      accounts={[
+        codex,
+        {
+          ...codex,
+          instanceId: workId,
+          displayName: "Work",
+          status: "error",
+          auth: { status: "unauthenticated" },
+          message: "Sign in from a long note about folders and commands.",
+          setup: { canAuthenticate: true, canInstall: false },
+        },
+      ]}
+    />,
+  );
+  await screen.getByRole("button", { name: /Choose model/ }).click();
+  await page.getByRole("button", { name: /Account.*Codex/ }).click();
+  const work = page.getByRole("menuitemradio", { name: /Work/ });
+  // The name and the short state, not the provider's long note.
+  await vi.waitFor(() => expect(work.element().textContent).toBe("WorkNot signed in"));
+  await expect.element(work).not.toHaveAttribute("aria-disabled", "true");
+});
+
+it("leads from a signed-in account back to its sign-in", async () => {
+  const onManageAccount = vi.fn();
+  await using screen = await render(
+    <Picker
+      accounts={[{ ...codex, setup: { canAuthenticate: true, canInstall: false } }]}
+      onManageAccount={onManageAccount}
+    />,
+  );
+  await screen.getByRole("button", { name: /Choose model/ }).click();
+  await page.getByRole("button", { name: /Account.*Codex/ }).click();
+  await page.getByRole("menuitem", { name: "Manage account" }).click();
+  expect(onManageAccount).toHaveBeenCalledWith(instanceId);
 });
 
 it("moves the current model to the chosen account when model order differs", async () => {

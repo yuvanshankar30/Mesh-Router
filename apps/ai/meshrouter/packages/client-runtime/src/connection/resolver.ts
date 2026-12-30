@@ -16,6 +16,7 @@ import {
 } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import * as Persistence from "../platform/persistence.ts";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
@@ -39,6 +40,7 @@ import type {
   PreparedConnection,
   PrimaryConnectionTarget,
   RelayConnectionTarget,
+  SessionRead,
   SshConnectionTarget,
 } from "./model.ts";
 import { ConnectionBlockedError, type ConnectionAttemptError, isGateTarget } from "./model.ts";
@@ -47,9 +49,23 @@ import {
   appendOrchestrationProtocol,
   orchestrationProtocolCompatibilityError,
 } from "./compatibility.ts";
-import { describeGateComputer } from "./gateComputers.ts";
+import { describeGateComputer, readGateSession } from "./gateComputers.ts";
 import { credentialConnectionId } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
+
+/** A computer behind the gate that this device has connected to before. */
+export interface KnownGateConnection {
+  /** Carries the descriptor the computer gave last time. */
+  readonly prepared: PreparedConnection;
+  readonly readSession: Effect.Effect<SessionRead | null>;
+  /**
+   * What `prepare` would have checked first, given the session read. Its socket is refused without
+   * a reason, so a computer that is off, turned the gate away or was updated says so here.
+   */
+  readonly confirm: (
+    session: Effect.Effect<SessionRead | null>,
+  ) => Effect.Effect<void, ConnectionAttemptError>;
+}
 
 export class ConnectionResolver extends Context.Service<
   ConnectionResolver,
@@ -57,6 +73,14 @@ export class ConnectionResolver extends Context.Service<
     readonly prepare: (
       entry: ConnectionCatalogEntry,
     ) => Effect.Effect<PreparedConnection, ConnectionAttemptError>;
+    /**
+     * For a computer behind the gate whose last descriptor is saved: everything its socket needs,
+     * without asking the computer. The socket's first config still proves which computer it is, and
+     * the gate and the computer check the sign-in as they do for `prepare`. None: use `prepare`.
+     */
+    readonly prepareKnown: (
+      entry: ConnectionCatalogEntry,
+    ) => Effect.Effect<Option.Option<KnownGateConnection>>;
     /**
      * Authorizes a socket without the orchestration protocol gate, for hosts
      * too old to connect normally. Only update RPCs may run over it.
@@ -111,6 +135,24 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
   });
 });
 
+/** The gate's cookie authorizes the requests, so the address is all there is to prepare. */
+const gateConnection = Effect.fnUntraced(function* (
+  target: BearerConnectionTarget,
+  profile: BearerConnectionProfile,
+  metadata: ClientCapabilities.ClientPresentation["Service"]["metadata"],
+) {
+  const url = rpcSocketUrl(profile.wsBaseUrl);
+  yield* appendClientAnalyticsParams(url, metadata, "direct");
+  return {
+    environmentId: target.environmentId,
+    label: target.label,
+    httpBaseUrl: profile.httpBaseUrl,
+    socketUrl: url.toString(),
+    httpAuthorization: null,
+    target,
+  } satisfies PreparedConnection;
+});
+
 const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")(function* () {
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const presentation = yield* ClientCapabilities.ClientPresentation;
@@ -139,19 +181,19 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       });
     }
     if (isGateTarget(target)) {
+      const { httpBaseUrl } = profile;
+      const session = yield* readGateSession({ httpBaseUrl }).pipe(
+        Effect.provideService(HttpClient.HttpClient, httpClient),
+        Effect.cached,
+      );
       const descriptor = yield* describeGateComputer({
         label: target.label,
-        httpBaseUrl: profile.httpBaseUrl,
+        httpBaseUrl,
+        session,
       }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
-      const url = rpcSocketUrl(profile.wsBaseUrl);
-      yield* appendClientAnalyticsParams(url, presentation.metadata, "direct");
       return {
-        environmentId: target.environmentId,
-        label: target.label,
-        httpBaseUrl: profile.httpBaseUrl,
-        socketUrl: url.toString(),
-        httpAuthorization: null,
-        target,
+        ...(yield* gateConnection(target, profile, presentation.metadata)),
+        sessionRead: session,
         descriptor,
       } satisfies PreparedConnection;
     }
@@ -287,6 +329,21 @@ export const make = Effect.gen(function* () {
   const relay = yield* makeRelayBroker();
   const ssh = yield* makeSshBroker();
   const httpClient = yield* HttpClient.HttpClient;
+  const presentation = yield* ClientCapabilities.ClientPresentation;
+  const cacheStore = yield* Effect.serviceOption(Persistence.EnvironmentCacheStore);
+
+  const expectEnvironment = (
+    target: ConnectionTarget,
+    descriptor: ExecutionEnvironmentDescriptor,
+  ) =>
+    descriptor.environmentId === target.environmentId
+      ? Effect.void
+      : Effect.fail(
+          environmentMismatchError({
+            expected: target.environmentId,
+            actual: descriptor.environmentId,
+          }),
+        );
 
   const authorize = Effect.fn("clientRuntime.connection.broker.authorize")(function* (
     entry: ConnectionCatalogEntry,
@@ -319,12 +376,7 @@ export const make = Effect.gen(function* () {
         Effect.mapError(mapRemoteEnvironmentError),
         Effect.provideService(HttpClient.HttpClient, httpClient),
       ));
-    if (descriptor.environmentId !== target.environmentId) {
-      return yield* environmentMismatchError({
-        expected: target.environmentId,
-        actual: descriptor.environmentId,
-      });
-    }
+    yield* expectEnvironment(target, descriptor);
     // The descriptor fetch takes time, and the user can turn telemetry off during it.
     const socketUrl = yield* currentClientAnalyticsParams(prepared.socketUrl);
     return { prepared: { ...prepared, socketUrl }, descriptor };
@@ -345,7 +397,55 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  return ConnectionResolver.of({ prepare, prepareForUpdate: authorize });
+  const prepareKnown = Effect.fn("clientRuntime.connection.broker.prepareKnown")(function* (
+    entry: ConnectionCatalogEntry,
+  ) {
+    const { target } = entry;
+    const profile = Option.getOrUndefined(entry.profile);
+    if (
+      Option.isNone(cacheStore) ||
+      target._tag !== "BearerConnectionTarget" ||
+      !isGateTarget(target) ||
+      !isBearerProfile(profile) ||
+      profile.environmentId !== target.environmentId
+    ) {
+      return Option.none<KnownGateConnection>();
+    }
+    const saved = yield* cacheStore.value
+      .loadServerConfig(target.environmentId)
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    const descriptor = Option.getOrUndefined(saved)?.environment;
+    if (
+      descriptor?.environmentId !== target.environmentId ||
+      orchestrationProtocolCompatibilityError(descriptor) !== null
+    ) {
+      return Option.none<KnownGateConnection>();
+    }
+    const { httpBaseUrl } = profile;
+    const connection = yield* gateConnection(target, profile, presentation.metadata);
+    return Option.some<KnownGateConnection>({
+      prepared: {
+        ...connection,
+        descriptor,
+        socketUrl: appendOrchestrationProtocol(connection.socketUrl),
+      },
+      readSession: readGateSession({ httpBaseUrl }).pipe(
+        Effect.provideService(HttpClient.HttpClient, httpClient),
+      ),
+      confirm: Effect.fnUntraced(function* (session) {
+        const current = yield* describeGateComputer({
+          label: target.label,
+          httpBaseUrl,
+          session,
+        }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
+        yield* expectEnvironment(target, current);
+        const compatibilityError = orchestrationProtocolCompatibilityError(current);
+        if (compatibilityError !== null) return yield* compatibilityError;
+      }),
+    });
+  });
+
+  return ConnectionResolver.of({ prepare, prepareKnown, prepareForUpdate: authorize });
 });
 
 export const layer = Layer.effect(ConnectionResolver, make);

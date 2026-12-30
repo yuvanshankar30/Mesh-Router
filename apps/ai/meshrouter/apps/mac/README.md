@@ -41,18 +41,24 @@ quit it and open the new one.
 
 The first that fits, on launch and whenever the website signs the app out:
 
-1. Your website, if it knows this app.
-2. The MeshRouter server running on this Mac. It needs no sign-in and no internet.
-3. **Connect to your website**, if the website answers but does not know this app. On the website,
+1. The MeshRouter server running on this Mac, if the app showed this Mac last.
+2. Your website, if it knows this app.
+3. The server on this Mac. It needs no sign-in and no internet.
+4. **Connect to your website**, if the website answers but does not know this app. On the website,
    open **Devices**, choose **Connect a device**, copy the code, then choose **Paste code** here.
+   If the app showed this Mac last, it waits for this Mac's server instead of asking for a code.
 
 **View > Show All Computers**, **Show This Mac Only** and **Open Website in Browser** switch by hand.
 A build without a website address opens only this Mac's server.
 
-**MeshRouter > Connect a Device…** opens your website's connect page in the browser, where you make
-the one-time code for an iPhone or another Mac. The app cannot make one: the website lets only a
-browser you signed in to do that. A build without a website address says so and links to the
-[setup guide](../../../../../docs/guides/web-app.md).
+**MeshRouter > Connect a Phone…** on this Mac's own page shows a code for your phone to scan. No
+website is needed. For the phone to reach this Mac, see [the install scripts](../../../ops/README.md#phones-on-your-network).
+On your website it opens the connect page in the browser, where you make the one-time code for an
+iPhone or another Mac: the website lets only a browser you signed in to do that. With no page open it
+says to start MeshRouter on this Mac first.
+
+The Dock icon shows how many chats need you: ones waiting for an answer or an approval, and failed
+ones you have not opened. It counts the chats of the page in the window.
 
 To get into this Mac's server the app runs the server's own `auth pairing create`. To see and end
 such a session, use the server's `auth session list` and `auth session revoke`.
@@ -78,7 +84,7 @@ paid Apple Developer Program membership. `./release.sh --dry-run` needs none. Se
 - The page gets each keyboard shortcut first. The menus get what it leaves.
 - The session cookies are kept only in the web view's store.
 - The website's sign-in pages open in your default browser.
-- The microphone is for the website only.
+- The microphone is for the page in the window only, on your website or on this Mac. Never the camera.
 - Threads cannot be moved into their own window: there is one window.
-- A connected app has no Google (Firebase) user of its own. The web app's saved-sessions sync, which
-  reads Firestore as that user, does not run here. The sidebar says so while a computer is off.
+- A connected app uses its gate session to read and save the chat list. It needs no separate
+  Google sign-in.

@@ -11,6 +11,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   CodexShadowHomeEntryConflictError,
   CodexShadowHomePathConflictError,
+  codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
   withCodexSqliteHome,
@@ -60,6 +61,22 @@ const onWindowsWithoutSymlinks = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   });
 
 it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
+  it.effect("keeps an added account's sign-in in its folder, not in a shared keyring", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const args = (shadowHomePath: string) =>
+        resolveCodexHomeLayout(decodeCodexSettings({ shadowHomePath })).pipe(
+          Effect.map((layout) => codexHomeLaunchArgs(path, layout, "--user")),
+        );
+      const added = yield* args(
+        "/state/provider-accounts/codex/3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+      );
+      expect(added).toContain('-c "cli_auth_credentials_store=\\"file\\""');
+      expect(added.endsWith(" --user")).toBe(true);
+      expect(yield* args("/home/me/.codex-work")).not.toContain("cli_auth_credentials_store");
+    }),
+  );
+
   describe("resolveCodexHomeLayout", () => {
     it.effect("uses the shared home for continuation and the shadow home for runtime", () =>
       Effect.gen(function* () {
@@ -249,6 +266,19 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
             decodeCodexSettings({ homePath: sharedHome }),
           );
           expect(withCodexSqliteHome(direct, {}).CODEX_SQLITE_HOME).toBeUndefined();
+          // Launch args from the environment keep an added account's sign-in in its folder.
+          const added = {
+            ...layout,
+            effectiveHomePath: path.join(
+              shadowRoot,
+              "provider-accounts/codex/3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+            ),
+          };
+          const env = { T3CODE_CODEX_LAUNCH_ARGS: "--strict-config" };
+          expect(withCodexSqliteHome(added, env).T3CODE_CODEX_LAUNCH_ARGS).toBe(
+            `-c "cli_auth_credentials_store=\\"file\\"" --strict-config`,
+          );
+          expect(withCodexSqliteHome(layout, env).T3CODE_CODEX_LAUNCH_ARGS).toBe("--strict-config");
         }),
     );
 

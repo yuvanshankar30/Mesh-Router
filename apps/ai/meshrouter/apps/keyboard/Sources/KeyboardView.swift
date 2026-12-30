@@ -32,7 +32,7 @@ final class KeyboardView: UIView {
 
     private let idle = UIView()
     private let dictate = KeyButton(
-        "Dictate", symbol: "mic.fill", color: Palette.accent, words: Palette.onAccent, hint: "Starts listening")
+        "Dictate", symbol: "mic.fill", color: Palette.hero, words: Palette.onHero, hint: "Starts listening")
     private let note = UIView()
     private let noteScroll = UIScrollView()
     private let noteText = UILabel()
@@ -40,10 +40,11 @@ final class KeyboardView: UIView {
 
     private let work = UIView()
     private let level = LevelView()
-    private let cancel = KeyButton("Cancel", label: "Cancel dictation")
+    private let cancel = KeyButton("Cancel", color: Palette.quiet, label: "Cancel dictation")
     private let done = KeyButton(
-        "Done", color: Palette.accent, words: Palette.onAccent, hint: "Stops listening and writes it down")
-    private let busy = UIView()
+        "Done", symbol: "checkmark", color: Palette.hero, words: Palette.onHero,
+        hint: "Stops listening and writes it down")
+    private let busy = FaceView()
     private let spinner = UIActivityIndicatorView(style: .medium)
 
     private let card = UIView()
@@ -65,6 +66,12 @@ final class KeyboardView: UIView {
 
     init() {
         super.init(frame: .zero)
+        // Nothing here may fall back to the system's blue.
+        tintColor = Palette.text
+        dictate.raised = true
+        done.raised = true
+        busy.raised = true
+        cancel.outlined = true
         status.textColor = Palette.text
         status.textAlignment = .right
         status.adjustsFontSizeToFitWidth = true
@@ -74,7 +81,7 @@ final class KeyboardView: UIView {
             label.numberOfLines = 0
         }
         for (box, corner) in [(note, 16.0), (card, 24), (busy, 32)] {
-            box.backgroundColor = box === busy ? Palette.key : Palette.card
+            box.backgroundColor = box === busy ? Palette.hero : Palette.card
             box.layer.cornerRadius = corner
             box.layer.cornerCurve = .continuous
         }
@@ -91,7 +98,7 @@ final class KeyboardView: UIView {
         busy.isAccessibilityElement = true
         busy.accessibilityLabel = "Writing"
         busy.accessibilityValue = "busy"
-        spinner.color = Palette.text
+        spinner.color = Palette.onHero
         spinner.isAccessibilityElement = false
 
         cardScroll.addSubview(cardText)
@@ -246,6 +253,7 @@ final class KeyboardView: UIView {
             noteText.attributedText = words(notice.text, Self.noteSize)
             noteScroll.contentOffset = .zero
             noteButton.title = notice.buttons.last?.title
+            noteButton.isHidden = notice.buttons.isEmpty
         } else if let notice {
             cardText.attributedText = words(notice.text, Self.cardSize)
             cardScroll.contentOffset = .zero
@@ -300,7 +308,7 @@ final class KeyboardView: UIView {
     private struct Size {
         var points: CGFloat, line: CGFloat, weight: UIFont.Weight, limit: UIContentSizeCategory
     }
-    private static let bigSize = Size(points: 18, line: 23, weight: .semibold, limit: .extraExtraExtraLarge)
+    private static let bigSize = Size(points: 20, line: 25, weight: .semibold, limit: .extraExtraExtraLarge)
     private static let buttonSize = Size(points: 16, line: 23, weight: .medium, limit: .extraExtraExtraLarge)
     private static let barSize = Size(points: 14, line: 19, weight: .medium, limit: .extraExtraExtraLarge)
     private static let noteSize = Size(points: 14, line: 19, weight: .regular, limit: .accessibilityLarge)
@@ -324,8 +332,8 @@ final class KeyboardView: UIView {
     }
 
     private func scaleFonts() {
-        dictate.setFont(font(Self.bigSize), symbol: font(Self.bigSize, points: 22))
-        done.setFont(font(Self.bigSize))
+        dictate.setFont(font(Self.bigSize), symbol: font(Self.bigSize, points: 24))
+        done.setFont(font(Self.bigSize), symbol: font(Self.bigSize, points: 22))
         for button in [cancel, noteButton, grey, main] { button.setFont(font(Self.buttonSize)) }
         for choice in choices { choice.setFont(font(Self.buttonSize), symbol: font(Self.buttonSize, weight: .semibold), lines: 2) }
         for button in [last, plain, undo] { button.setFont(font(Self.barSize)) }
@@ -414,8 +422,9 @@ final class KeyboardView: UIView {
     private func noteWidth(_ frame: Measures) -> CGFloat { frame.sideways ? (frame.width - 6) / 2 : frame.width }
 
     private func noteHeight(_ text: String, button: String?, _ frame: Measures) -> CGFloat {
-        let words = (button ?? "") as NSString
-        let taken = ceil(words.size(withAttributes: [.font: font(Self.buttonSize)]).width) + 28
+        let taken = button.map {
+            ceil(($0 as NSString).size(withAttributes: [.font: font(Self.buttonSize)]).width) + 28
+        } ?? 14
         return max(52, textHeight(text, Self.noteSize, width: noteWidth(frame) - 14 - taken) + 14)
     }
 
@@ -458,7 +467,8 @@ final class KeyboardView: UIView {
             x: tone.frame.maxX + 6, y: frame.gap, width: max(0, end - 6 - tone.frame.maxX - 6), height: 44)
         plain.title = "Use plain words"
         let room = end - tone.frame.maxX - 6
-        if plain.naturalWidth + 6 + undo.naturalWidth > room { plain.title = "Plain words" }
+        let beside = state.canUndo ? undo.naturalWidth + 6 : barOffersLast ? last.naturalWidth + 6 : 0
+        if plain.naturalWidth + beside > room { plain.title = "Plain words" }
         var x = end
         for (pill, shows) in [
             (undo, state.canUndo), (plain, state.canUsePlainWords), (last, barOffersLast),
@@ -484,10 +494,11 @@ final class KeyboardView: UIView {
             dictate.frame = CGRect(x: 0, y: top, width: width, height: 64)
             note.frame = CGRect(x: 0, y: top + 72, width: width, height: min(height, size.height - top - 72))
         }
-        let button = noteButton.naturalWidth
-        place(noteText, notice.text, Self.noteSize, in: noteScroll, width: width - 14 - button) {
+        let button = notice.buttons.isEmpty ? 0 : noteButton.naturalWidth
+        let room = width - 14 - (notice.buttons.isEmpty ? 14 : button)
+        place(noteText, notice.text, Self.noteSize, in: noteScroll, width: room) {
             let shown = min($0, note.bounds.height)
-            return CGRect(x: 14, y: (note.bounds.height - shown) / 2, width: width - 14 - button, height: shown)
+            return CGRect(x: 14, y: (note.bounds.height - shown) / 2, width: room, height: shown)
         }
         noteButton.frame = CGRect(x: width - button, y: (note.bounds.height - 44) / 2, width: button, height: 44)
     }

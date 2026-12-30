@@ -135,6 +135,7 @@ func reached(_ path: String) async throws {
 /// Settings kept in memory, so a test leaves nothing on this Mac.
 nonisolated final class Memory: UserDefaults, @unchecked Sendable {
     private var values: [String: Any] = [:]
+    override func dictionaryRepresentation() -> [String: Any] { values }
     override func object(forKey key: String) -> Any? { values[key] }
     override func data(forKey key: String) -> Data? { values[key] as? Data }
     override func string(forKey key: String) -> String? { values[key] as? String }
@@ -206,7 +207,7 @@ nonisolated final class FakeEngine: DictationWriting, @unchecked Sendable {
 
 let settings = URLSessionConfiguration.ephemeral
 settings.protocolClasses = [FakeGate.self]
-let gate = Gate(settings: settings)
+let gate = Gate(settings: settings, origin: URL(string: "https://meshrouter.test")!)
 
 func expect(_ replies: [String: Reply]) {
     FakeGate.lock.withLock {
@@ -417,6 +418,15 @@ waiting.cancel()
 got = await thrown { try await waiting.value }
 check(got is CancellationError, "cancelled is not offline")
 
+// A build with no website asks nobody, not the iPhone either.
+expect([:])
+let asked0 = PhoneLink.shared.challenges.count
+let bare = Model(gate: Gate(settings: settings), store: Memory())
+await bare.refresh()
+await bare.signIn(asked: true)
+check(bare.phase == .signedOut && sent().isEmpty, "no website, no requests")
+check(PhoneLink.shared.challenges.count == asked0, "no website, no code asked of the iPhone")
+
 // Sign-in state
 let store = Memory()
 var model = Model(gate: gate, store: store)
@@ -428,7 +438,7 @@ check(model.phase == .signedOut && model.signInProblem == nil, "a quiet try fail
 
 PhoneLink.shared.answer = .failure(.phoneSignedOut)
 await model.signIn(asked: true)
-check(model.signInProblem == "Sign in to MeshRouter on your iPhone first.", "iPhone signed out")
+check(model.signInProblem == "Sign in to your website in MeshRouter on your iPhone first.", "iPhone signed out")
 PhoneLink.shared.answer = .failure(.phoneMissing)
 await model.signIn(asked: true)
 check(model.signInProblem == "Open MeshRouter on your iPhone, then try again.", "no iPhone")
@@ -474,12 +484,12 @@ check(traded["code"] as? String == "one-time-code", "code sent")
 check(verifier.count == 43 && !PhoneLink.shared.challenges.contains(verifier), "the iPhone never sees the verifier")
 check(PhoneLink.shared.challenges.last == challenge(of: verifier), "the challenge is the verifier's hash")
 
-// What was last seen shows at once, and stays when the connection is lost.
+// A saved list stays hidden until the gate confirms the session.
 model = Model(gate: gate, store: store)
-check(model.phase == .ready && model.home == home, "saved home")
+check(model.phase == .loading && model.home.computers.isEmpty, "saved titles hidden before the first answer")
 expect(["watch/home": .lost(.notConnectedToInternet)])
 await model.refresh()
-check(model.phase == .ready && model.home == home, "kept while offline")
+check(model.home.computers.isEmpty, "offline cannot confirm who signed in")
 check(model.problem == "No connection. Try again.", "says it is offline")
 check(model.explain(GateError.offline) == "No connection. Try again.", "screens say it too")
 check(model.explain(CancellationError()) == nil, "cancelling says nothing")
@@ -493,8 +503,10 @@ cookies.setCookie(HTTPCookie(properties: [
     .domain: gate.origin.host()!, .path: "/", .name: "session", .value: "test", .secure: "TRUE",
 ])!)
 check(cookies.cookies(for: gate.origin)?.isEmpty == false, "session cookie kept")
+model.remember("mac", as: "computer")
 expect(["signout": .answer(200, "{}")])
 await model.signOut()
+check(model.remembered("computer") == nil, "sign-out clears the previous computer")
 check(posted("signout"), "sign out is a POST with its origin")
 check(cookies.cookies(for: gate.origin)?.isEmpty != false, "session cookie removed")
 check(model.phase == .signedOut && model.home.computers.isEmpty, "signed out")
@@ -509,10 +521,47 @@ check(model.phase == .signedOut && PhoneLink.shared.challenges.count == asked, "
 expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
 await model.signIn(asked: true)
 check(model.phase == .ready && store.object(forKey: "signedOut") == nil, "signed in again")
-expect(["watch/home": signedOut, "app/session": .answer(200, "{}")])
+model.remember("p1", as: "project.mac")
+let slow = #"{"computers":[{"id":"mac","online":false,"problem":"slow","threads":[],"projects":[]}]}"#
+expect(["watch/home": .first(signedOut, then: .answer(200, slow)), "app/session": .answer(200, "{}")])
 let before = PhoneLink.shared.challenges.count
 await model.refresh()
+check(model.phase == .ready && model.home.computers.first?.threads.isEmpty == true, "a new session cannot inherit a title")
+check(model.remembered("project.mac") == nil, "a new session cannot inherit a project")
 check(PhoneLink.shared.challenges.count == before + 1, "tries by itself again")
+
+// What a computer answered is shown at once the next time, from memory only, and goes on sign-out.
+check(model.knownAccounts(on: "mac") == nil && model.knownChat("t1", on: "mac") == nil, "nothing known before it is asked")
+expect(["watch/accounts": .answer(200, #"{"accounts":[{"id":"a1","kind":"codex","name":"Main","model":"m1","models":[]}]}"#)])
+let listed = try await model.accounts(on: "mac")
+expect(["watch/thread": .answer(200, chatJSON)])
+let seen = try await model.chat("t1", on: "mac")
+check(model.knownAccounts(on: "mac") == listed && model.knownChat("t1", on: "mac") == seen, "kept for the next look")
+check(model.knownAccounts(on: "pc") == nil && model.knownChat("t1", on: "pc") == nil, "each computer has its own")
+for id in ["t2", "t3", "t4", "t5", "t6", "t7", "t8", "t8"] {
+    expect(["watch/thread": .answer(200, chatJSON)])
+    _ = try await model.chat(id, on: "mac")
+}
+check(model.knownChat("t1", on: "mac") == seen, "eight chats are kept, also when the last is asked again")
+expect(["watch/thread": .answer(200, chatJSON)])
+_ = try await model.chat("t9", on: "mac")
+check(model.knownChat("t1", on: "mac") == nil && model.knownChat("t2", on: "mac") != nil, "the oldest one goes first")
+expect(["signout": .answer(200, "{}")])
+await model.signOut()
+check(model.knownAccounts(on: "mac") == nil && model.knownChat("t1", on: "mac") == nil, "gone on sign-out")
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+
+// One asked before signing out is not kept after it.
+expect(["watch/thread": .held(200, chatJSON), "signout": .answer(200, "{}")])
+let lateChat = Task { try await model.chat("t1", on: "mac") }
+try await reached("watch/thread")
+await model.signOut()
+FakeGate.release()
+_ = try await lateChat.value
+check(model.knownChat("t1", on: "mac") == nil, "a late chat is not kept")
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
 
 // What was asked before signing out never shows after it.
 expect(["watch/home": .held(200, homeJSON), "signout": .answer(200, "{}")])
@@ -593,7 +642,7 @@ late = Task { await model.refresh() }
 try await reached("app/session")
 late.cancel()
 await late.value
-check(model.phase == .ready && model.home == home, "a cancelled sign-in forgets nothing")
+check(model.phase == .signedOut && model.home.computers.isEmpty, "cancelling renewal cannot restore expired titles")
 
 // An iPhone that never answers
 got = await thrown { try await answer(within: .milliseconds(20)) { (_: @escaping @Sendable (Result<Int, any Error>) -> Void) in } }
@@ -696,6 +745,19 @@ record()
 engine.result = DictationResult(text: "Hello there.", heard: "um hello there", plainBecause: .cleanupSlow)
 let plain = try await dictation.transcribe(recording)
 check(plain == Heard(text: "Hello there.", notice: "Plain words used: clean-up was slow."), "the plain-words notice")
+// All of it taken back: not "didn't hear anything", and what was said can still be used
+record()
+let usualResult = engine.result
+engine.result = DictationResult(text: "", heard: "call Sam, never mind", plainBecause: nil)
+let nothing = try await dictation.transcribe(recording)
+check(nothing == Heard(text: "", notice: nil, plainWords: "call Sam, never mind"), "nothing to write keeps the words")
+check(!kept() && !dictation.canRetry, "and the sound goes")
+engine.result = usualResult
+var offer = PromptNotices()
+offer.showNothingToWrite("call Sam, never mind")
+check(offer.notice == "Nothing to write." && offer.problem == nil && offer.plainWords != nil, "said calmly, with the words")
+offer.textChanged(isEmpty: false, canRetry: false)
+check(offer == PromptNotices(), "typing or using them ends it")
 check(PlainReason.cleanupLimit.notice == "Plain words used: Groq’s limit is reached.", "plain words because of a limit")
 check(PlainReason.cleanupFailed.notice == "Plain words used: clean-up didn’t work.", "plain words because clean-up failed")
 check(Tone.allCases.map(\.name) == ["Formal", "Clean", "Casual", "Short", "Exact words", "My own instructions"], "tone names")
@@ -947,19 +1009,18 @@ dictation.keepRecording()
 check(!started(signedOut: true).hasLeftOver && !isThere(), "signed out: it goes too")
 dictation.receive(keyed)
 
-// A session that ends while the prompt is open holds the sign-in screen until the prompt closes
+// A session ending while the prompt is open clears its draft before another sign-in.
 let held = Model(gate: gate, store: Memory(), dictation: dictation)
 dictation.receive(keyed)
 PhoneLink.shared.answer = .failure(.phoneMissing)
 record()
-held.promptOpened()
 expect(["watch/home": signedOut])
 let tries = PhoneLink.shared.challenges.count
 await held.refresh()
 check(PhoneLink.shared.challenges.count == tries + 1, "the session ended and could not be renewed")
-check(held.phase != .signedOut && kept() && vault.read() != .none, "the prompt keeps its sound and key")
+check(held.phase == .signedOut && !kept() && vault.read() == .none, "the prompt loses its sound and key")
 held.promptClosed()
-check(held.phase == .signedOut && !kept() && vault.read() == .none, "closing the prompt then signs out")
+check(!kept(), "closing the prompt cannot restore its sound")
 // With no prompt open it signs out at once
 let noPrompt = Model(gate: gate, store: Memory(), dictation: dictation)
 await dictation.signedIn()
@@ -967,6 +1028,39 @@ dictation.receive(keyed)
 await noPrompt.refresh()
 check(noPrompt.phase == .signedOut && vault.read() == .none, "a session that ends with no prompt open signs out at once")
 PhoneLink.shared.answer = .success("one-time-code")
+
+// Watch polls quickly while a chat's agents are still running, even after the chat's own reply ends.
+let idleWithAgents = Chat(
+    id: "t2", title: "Job", state: .done,
+    agents: Chat.Agents(running: 2, stoppable: 2, unreached: nil),
+    problem: nil, run: nil, account: "a1", model: "m1", options: [], messages: []
+)
+let idleNoAgents = Chat(
+    id: "t3", title: "Done", state: .done,
+    agents: Chat.Agents(running: 0, stoppable: 0, unreached: nil),
+    problem: nil, run: nil, account: "a1", model: "m1", options: [], messages: []
+)
+check(idleWithAgents.needsQuickPoll, "running job agents keep quick polling active")
+check(!idleNoAgents.needsQuickPoll, "finished job stops quick polling")
+
+// Microphone permission and recording messages clear once they no longer apply.
+var notices = PromptNotices()
+notices.showProblem("Allow the microphone for MeshRouter in Settings, or type here.", microphoneDenied: true)
+notices.becameActive(microphoneGranted: false)
+check(notices.problem != nil && notices.microphoneDenied, "denied microphone message stays while permission is still denied")
+notices.becameActive(microphoneGranted: true)
+check(notices.problem == nil && !notices.microphoneDenied, "denied microphone message clears when permission is granted")
+
+notices.showProblem("No internet. Try again.")
+notices.becameActive(microphoneGranted: true)
+check(notices.problem == "No internet. Try again.", "unrelated problem is not cleared by microphone permission")
+
+notices.cut = RecordingEnd.cutOff.notice
+notices.notice = PlainReason.cleanupSlow.notice
+notices.textChanged(isEmpty: false, canRetry: false)
+check(notices.problem == nil && notices.cut != nil && notices.notice != nil, "editing non-empty text clears problem but keeps recording notes")
+notices.textChanged(isEmpty: true, canRetry: false)
+check(notices.cut == nil && notices.notice == nil, "clearing all text without retryable sound clears stale recording notes")
 
 print(failures == 0 ? "\(checks) checks passed" : "\(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

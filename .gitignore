@@ -14,3 +14,7 @@ apps/ai/gate/wrangler.jsonc
 
 apps/ai/gate/wrangler.test.jsonc
 !apps/ai/settings.test.example.json
+
+# From .github/apple/build.sh and phone-tests.sh.
+/built/
+/screenshots/

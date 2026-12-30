@@ -16,20 +16,21 @@ import type {
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
-import { Pressable, type TextLayoutEvent, View } from "react-native";
+import { Pressable, type TextLayoutEvent, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { MarkedText } from "@t3tools/client-runtime/errors";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
 import { availableCloudEnvironmentPresentation } from "../cloud/cloudEnvironmentPresentation";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
-import { ConnectionStatusDot } from "./ConnectionStatusDot";
+import { EnvironmentConnectionIcon } from "./ConnectionStatusDot";
 import { useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { environmentStatusText } from "./environmentStatusText";
 import { type RelayEnvironmentView, useConnectionController } from "./useConnectionController";
@@ -101,13 +102,18 @@ function CloudEnvironmentRowsContent(
   return (
     <View collapsable={false} className={cn("gap-3", showHeader && "mt-5")}>
       {showHeader ? (
-        <View className="px-1">
-          <Text className="text-sm font-t3-bold uppercase text-foreground-muted">T3 Connect</Text>
+        <View className="px-[8px]">
+          <Text textRole="rowDetail" className="text-foreground-muted">
+            MeshRouter Connect
+          </Text>
         </View>
       ) : null}
 
       {hasCloudRows ? (
-        <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
+        <View
+          collapsable={false}
+          className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card"
+        >
           {props.connectedCloudEnvironments.map((environment) => (
             <ConnectedCloudEnvironmentRow
               key={environment.environmentId}
@@ -142,14 +148,17 @@ function CloudEnvironmentRowsContent(
           ))}
         </View>
       ) : controller.relayDiscovery.isRefreshing ? (
-        <View collapsable={false} className="items-center gap-3 rounded-[24px] bg-grouped-card p-6">
+        <View
+          collapsable={false}
+          className="items-center gap-3 rounded-[24px] border-continuous bg-grouped-card p-6"
+        >
           <AppActivityIndicator colorClassName={"accent-icon"} />
           <Text className="text-center text-sm leading-normal text-foreground-muted">
             <T>Loading linked cloud environments.</T>
           </Text>
         </View>
       ) : controller.relayDiscovery.error ? null : (
-        <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
+        <View collapsable={false} className="rounded-[24px] border-continuous bg-grouped-card p-5">
           <Text className="text-sm leading-normal text-foreground-muted">
             <T>No additional linked cloud environments.</T>
           </Text>
@@ -159,9 +168,12 @@ function CloudEnvironmentRowsContent(
       {discoveryAvailable &&
       controller.relayDiscovery.error &&
       !controller.relayDiscovery.isRefreshing ? (
-        <View collapsable={false} className="gap-3 rounded-[24px] bg-grouped-card p-5">
-          <Text className="text-base font-t3-bold text-foreground">
-            {gt`Could not load ${{ product: "T3 Connect" }} environments`}
+        <View
+          collapsable={false}
+          className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-5"
+        >
+          <Text className="text-base font-t3-medium text-foreground">
+            {gt`Could not load ${{ product: "MeshRouter Connect" }} environments`}
           </Text>
           <Text className="text-sm text-foreground-muted">{controller.relayDiscovery.error}</Text>
           {controller.relayDiscovery.errorTraceId ? (
@@ -304,9 +316,9 @@ function CloudEnvironmentRowShell(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const isRetrying =
-    props.connectionState === "connecting" || props.connectionState === "reconnecting";
-  const shouldPulse = isRetrying;
+  const { fontScale } = useWindowDimensions();
+  // Beside large text, the controls leave a name too little room for one word.
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const statusText =
     props.statusText ??
     environmentStatusText(
@@ -357,104 +369,113 @@ function CloudEnvironmentRowShell(props: {
       ? gt`Remove ${{ environment: props.label }} from this device`
       : undefined;
   return (
-    <View collapsable={false} className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5">
+    <View
+      collapsable={false}
+      className={cn(
+        "gap-3 bg-grouped-card px-4 py-3.5",
+        stacked ? "items-stretch" : "flex-row items-center",
+      )}
+    >
       <ContentContainer
-        className="min-w-0 flex-1 gap-0.5 active:opacity-70"
+        className={cn(
+          "flex-row items-center gap-[16px] active:opacity-70",
+          !stacked && "min-w-0 flex-1",
+        )}
         accessibilityHint={props.onRemove ? gt`Long press to remove from this device` : undefined}
         accessibilityRole={props.onOpen ? "button" : undefined}
         accessibilityLabel={rowActionLabel}
         onPress={props.onOpen}
         onLongPress={props.onRemove}
       >
-        <View className="min-w-0 flex-row items-center gap-2">
-          <ConnectionStatusDot state={props.connectionState} pulse={shouldPulse} size={7} />
-          <EnvironmentMachineSymbol
-            kind={props.machine}
-            size={14}
-            tintColorClassName="accent-foreground-muted"
-          />
+        <EnvironmentConnectionIcon kind={props.machine} state={props.connectionState} />
+        <View className="min-w-0 flex-1 gap-0.5">
           <Text
-            className="min-w-0 flex-shrink text-base font-t3-bold leading-snug text-foreground"
-            numberOfLines={1}
+            textRole="rowTitle"
+            className="text-foreground"
+            numberOfLines={lineLimit(1, fontScale)}
           >
             {props.label}
           </Text>
-        </View>
-        {props.connectionError ? (
-          <Text
-            aria-hidden
-            pointerEvents="none"
-            onTextLayout={onMeasuredErrorTextLayout}
-            className={cn("absolute inset-x-0 -z-[1] text-xs opacity-0", statusClassName)}
+          {props.connectionError ? (
+            <Text
+              aria-hidden
+              pointerEvents="none"
+              onTextLayout={onMeasuredErrorTextLayout}
+              textRole="rowDetail"
+              className={cn("absolute inset-x-0 -z-[1] opacity-0", statusClassName)}
+            >
+              {measuredErrorText}
+            </Text>
+          ) : null}
+          <StatusContainer
+            {...(errorCanExpand
+              ? { accessibilityRole: "button" as const, onPress: props.onToggleError }
+              : {})}
+            className="min-w-0 flex-row items-start gap-1"
           >
-            {measuredErrorText}
-          </Text>
-        ) : null}
-        <StatusContainer
-          {...(errorCanExpand
-            ? { accessibilityRole: "button" as const, onPress: props.onToggleError }
-            : {})}
-          className="min-w-0 flex-row items-start gap-1"
-        >
-          <Text
-            className={cn("min-w-0 flex-1 text-xs", statusClassName)}
-            numberOfLines={isErrorExpanded ? undefined : 1}
-          >
-            {statusText}
-            {errorTraceId ? (
-              <ConnectionTraceId
-                traceId={errorTraceId}
-                tone={
-                  props.connectionError && props.connectionState !== "unsupported"
-                    ? "danger"
-                    : "muted"
-                }
-                activation="longPress"
+            <Text
+              textRole="rowDetail"
+              className={cn("min-w-0 flex-1", statusClassName)}
+              numberOfLines={isErrorExpanded ? undefined : 1}
+            >
+              {statusText}
+              {errorTraceId ? (
+                <ConnectionTraceId
+                  traceId={errorTraceId}
+                  tone={
+                    props.connectionError && props.connectionState !== "unsupported"
+                      ? "danger"
+                      : "muted"
+                  }
+                  activation="longPress"
+                />
+              ) : null}
+            </Text>
+            {errorCanExpand ? (
+              <SymbolView
+                name="chevron.down"
+                size={10}
+                tintColorClassName={"accent-chevron"}
+                type="monochrome"
+                style={{
+                  marginTop: 3,
+                  transform: [{ rotate: isErrorExpanded ? "180deg" : "0deg" }],
+                }}
               />
             ) : null}
-          </Text>
-          {errorCanExpand ? (
-            <SymbolView
-              name="chevron.down"
-              size={10}
-              tintColorClassName={"accent-chevron"}
-              type="monochrome"
-              style={{
-                marginTop: 3,
-                transform: [{ rotate: isErrorExpanded ? "180deg" : "0deg" }],
-              }}
-            />
-          ) : null}
-        </StatusContainer>
+          </StatusContainer>
+        </View>
       </ContentContainer>
-      {props.onTogglePinned ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            props.pinned
-              ? gt`Unpin ${{ environment: props.label }}`
-              : gt`Pin ${{ environment: props.label }}`
-          }
-          accessibilityState={{ selected: props.pinned === true }}
-          onPress={props.onTogglePinned}
-          className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
-        >
-          <SymbolView
-            name="pin"
-            size={15}
-            tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-muted"}
-            type="monochrome"
-          />
-        </Pressable>
-      ) : null}
-      {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
-      <ThemedSwitch
-        accessibilityLabel={gt`Enable ${{ environment: props.label }}`}
-        style={{ alignSelf: "center" }}
-        disabled={props.disabled}
-        onValueChange={props.onValueChange}
-        value={props.value}
-      />
+      <View className="flex-row items-center justify-end gap-3">
+        {props.onTogglePinned ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              props.pinned
+                ? gt`Unpin ${{ environment: props.label }}`
+                : gt`Pin ${{ environment: props.label }}`
+            }
+            accessibilityState={{ selected: props.pinned === true }}
+            onPress={props.onTogglePinned}
+            hitSlop={5}
+            className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+          >
+            <SymbolView
+              name="pin"
+              size={15}
+              tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-muted"}
+              type="monochrome"
+            />
+          </Pressable>
+        ) : null}
+        <ThemedSwitch
+          accessibilityLabel={gt`Enable ${{ environment: props.label }}`}
+          style={{ alignSelf: "center" }}
+          disabled={props.disabled}
+          onValueChange={props.onValueChange}
+          value={props.value}
+        />
+      </View>
     </View>
   );
 }

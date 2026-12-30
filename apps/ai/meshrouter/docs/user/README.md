@@ -90,7 +90,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 
 ### Providers
 
-- [API providers](./api-providers.md) — Run Claude Code or Codex on an API key: OpenRouter, OpenAI, Gemini, open-model hosts, local servers, or your own address.
+- [API providers](./api-providers.md) — Run Claude Code, Codex or Pi on an API key: OpenRouter, OpenAI, Gemini, open-model hosts, local servers, or your own address.
 - [Codex](./providers-codex.md) — ChatGPT sign-in, multiple CLI accounts, image generation, async questions, Daybreak.
 - [Claude](./providers-claude.md) — Multi-account `CLAUDE_CONFIG_DIR`, idle compaction, skills, MCP OAuth, Claude in Chrome, CLIProxyAPI.
 - [Grok Build](./providers-grok.md) — SDK sign-in, existing threads, MCP/plugins, and permissions.

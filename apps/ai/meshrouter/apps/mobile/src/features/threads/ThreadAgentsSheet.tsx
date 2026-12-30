@@ -2,6 +2,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { LegendList } from "@legendapp/list/react-native";
 import {
+  canStopWholeJob,
   jobLeadOverviewRow,
   mergeJobOverviewRows,
   rowTokenReport,
@@ -44,7 +45,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useMemo, useState } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -55,10 +56,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { TreeBranch, TreeRow } from "../../components/ui/TreeRow";
 import type { TreeRowProps, TreeRowStop } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
+import { useNowAfterDeadlines } from "../../lib/clock";
 import { lineLimit } from "../../lib/lineLimit";
 import { LIST_SECTION_RADIUS } from "../../components/ui/ListSection";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { useEnvironmentServerConfig, useProjects, useServerConfigs } from "../../state/entities";
 import { useEnvironmentConnection } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -67,6 +69,7 @@ import {
   environmentThreadShells,
   threadFamilies,
 } from "../../state/threads";
+import { agentsSheetFailureCount } from "../home/agentsSheetSummary";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import {
@@ -75,7 +78,10 @@ import {
   type SubagentProviderLookup,
 } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
-import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
+import {
+  agentRowDisplaySubagent,
+  resolveSubagentRowPresentation,
+} from "./threadAgentsPresentation";
 import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useJobStop } from "./useJobStop";
 import { useSubagentStop } from "./useSubagentStop";
@@ -107,7 +113,6 @@ type AgentsListItem =
       readonly trunkLines: ReadonlyArray<TrunkLine>;
       readonly firstInCard: boolean;
       readonly lastInCard: boolean;
-      readonly topDivider: boolean;
       readonly gapBefore: boolean;
     }
   | {
@@ -134,7 +139,7 @@ function nestAgentRows(rows: ReadonlyArray<ThreadSubagentOverviewRow>): AgentNod
 
 /**
  * Flattens agent trees and workflow cards into virtualizable rows while preserving grouped card
- * corners, hairline dividers, and ancestor vertical trunk rails.
+ * corners and ancestor vertical trunk rails.
  */
 function flattenOverviewToListItems(
   rows: ReadonlyArray<ThreadSubagentOverviewRow>,
@@ -147,7 +152,6 @@ function flattenOverviewToListItems(
     readonly branch: TreeRowProps["branch"];
     readonly stem: TreeRowProps["stem"];
     readonly trunkLines: ReadonlyArray<TrunkLine>;
-    readonly topDivider: boolean;
   }> = [];
 
   const flushCard = () => {
@@ -166,7 +170,6 @@ function flattenOverviewToListItems(
         trunkLines: entry.trunkLines,
         firstInCard: i === 0,
         lastInCard: i === lastIndex,
-        topDivider: entry.topDivider,
         gapBefore: i === 0 && gapBefore,
       });
     }
@@ -178,7 +181,6 @@ function flattenOverviewToListItems(
     level: number,
     branch: TreeRowProps["branch"],
     trunkLines: ReadonlyArray<TrunkLine>,
-    isRootSiblingAfterFirst: boolean,
   ) => {
     const stem =
       node.children.length === 0
@@ -190,7 +192,6 @@ function flattenOverviewToListItems(
       branch,
       stem,
       trunkLines,
-      topDivider: isRootSiblingAfterFirst,
     });
     for (let i = 0; i < node.children.length; i += 1) {
       const child = node.children[i]!;
@@ -205,7 +206,6 @@ function flattenOverviewToListItems(
         childLevel,
         { last: next === undefined, active: child.row.subtreeActive },
         childTrunks,
-        false,
       );
     }
   };
@@ -214,7 +214,7 @@ function flattenOverviewToListItems(
   for (const node of roots) {
     const { workflowGroup, subagent, rawSubagent } = node.row;
     if (workflowGroup === null || subagent === null) {
-      pushSubtree(node, 0, null, [], pendingCardRows.length > 0);
+      pushSubtree(node, 0, null, []);
       continue;
     }
     flushCard();
@@ -227,7 +227,7 @@ function flattenOverviewToListItems(
       gapBefore: items.length > 0 || startWithGap,
     });
     for (const child of node.children) {
-      pushSubtree(child, 0, null, [], pendingCardRows.length > 0);
+      pushSubtree(child, 0, null, []);
     }
   }
   flushCard();
@@ -444,11 +444,29 @@ export function useThreadJob(
   useMountThreadFamily(target, "sheet");
   const { descendantShells, overview, job, jobRows, totals } = useThreadJobData(target);
   const leadShell = useAtomValue(environmentThreadShells.quietJobShellAtom(target));
+  const serverConfigs = useServerConfigs();
   const wholeJob = options?.wholeJob === true;
-  const canStopWhole =
-    !leadUnreachable &&
-    leadShell !== null &&
-    (jobLeadOverviewRow(leadShell).active || totals.running > 0);
+  const resetDeadlines: number[] = [];
+  if (leadShell?.source.usageLimitResetAt != null) {
+    resetDeadlines.push(Date.parse(leadShell.source.usageLimitResetAt));
+  }
+  for (const node of job.nodes) {
+    if (node.thread.source.usageLimitResetAt != null) {
+      resetDeadlines.push(Date.parse(node.thread.source.usageLimitResetAt));
+    }
+  }
+  const nowMs = useNowAfterDeadlines(resetDeadlines);
+  const settingsByEnvironment = new Map(
+    [...serverConfigs.entries()].map(([envId, config]) => [envId, config.settings]),
+  );
+  const canStopWhole = canStopWholeJob({
+    leadUnreachable,
+    leadShell,
+    job,
+    runningCount: totals.running,
+    settingsByEnvironment,
+    nowMs,
+  });
   const stopPlan = planJobStop(job, jobRows, { includeRoot: wholeJob });
   const jobStop = useJobStop({
     environmentId: target.environmentId,
@@ -482,8 +500,18 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   const gt = useGT();
   const { confirmDeleteThread } = useThreadListActions();
 
-  const { descendantShells, overview, job, totals, jobStop, target, leadShell, leadUnreachable } =
-    useThreadJob(requested, { wholeJob: true });
+  const {
+    descendantShells,
+    overview,
+    job,
+    jobRows,
+    totals,
+    jobStop,
+    target,
+    leadShell,
+    leadUnreachable,
+  } = useThreadJob(requested, { wholeJob: true });
+  const failedAgentCount = agentsSheetFailureCount(job.nodes, jobRows);
   const parentShell = leadShell?.source ?? null;
   const serverConfig = useEnvironmentServerConfig(target.environmentId);
   const allProjects = useProjects();
@@ -519,7 +547,8 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
   ];
   const rowScopes = new Map(scopedRows.map((row) => [row.key, row]));
   const labels = useSavedEnvironmentLabels();
-  const hasLiveAgent = totals.running > 0;
+  const hasLiveAgent =
+    totals.running > 0 || (leadShell !== null && jobLeadOverviewRow(leadShell).active);
 
   const openChildThread = (child: SubagentThreadTarget, title: string | null = null) => {
     void Haptics.selectionAsync();
@@ -603,7 +632,9 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
               <T>The lead's computer is not connected.</T>
             </Text>
           ) : null}
-          {scopedRows.length > 0 ? <JobSummary totals={totals} stop={jobStop} /> : null}
+          {scopedRows.length > 0 ? (
+            <JobSummary totals={totals} stop={jobStop} failed={failedAgentCount} />
+          ) : null}
         </>
       }
       ListEmptyComponent={
@@ -648,14 +679,13 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
         }
         return (
           <View
-            className="overflow-hidden border-continuous border-border bg-grouped-card"
+            className="overflow-hidden border-continuous bg-grouped-card"
             style={{
               marginTop: item.gapBefore ? 16 : 0,
               borderTopLeftRadius: item.firstInCard ? CARD_RADIUS : 0,
               borderTopRightRadius: item.firstInCard ? CARD_RADIUS : 0,
               borderBottomLeftRadius: item.lastInCard ? CARD_RADIUS : 0,
               borderBottomRightRadius: item.lastInCard ? CARD_RADIUS : 0,
-              borderTopWidth: item.topDivider ? StyleSheet.hairlineWidth : 0,
             }}
           >
             <AgentRow
@@ -822,21 +852,7 @@ function AgentRowBody(props: {
   const messages = useMessages();
   const { fontScale } = useWindowDimensions();
   const { childShell } = row;
-  const displaySubagent =
-    row.subagent ??
-    (row.childShell !== null
-      ? {
-          threadId: row.parentThreadId,
-          childThreadId: row.childThreadId,
-          model: row.childShell.modelSelection.model,
-          modelSelection: row.childShell.modelSelection,
-          providerInstanceId: row.childShell.providerInstanceId,
-          title: row.childShell.title || null,
-          prompt: "",
-          status: row.status,
-          result: null,
-        }
-      : null);
+  const displaySubagent = agentRowDisplaySubagent(row);
   if (displaySubagent === null) return null;
 
   const target: SubagentThreadTarget | null =
@@ -865,13 +881,13 @@ function AgentRowBody(props: {
       stem={props.stem}
       trunkLines={props.trunkLines}
       wrapMeta
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot tone={presentation.tone} />}
       title={lead ? gt`Lead · ${{ title: presentation.title }}` : presentation.title}
       meta={
         <>
           <Text
             textRole="label"
-            className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
             {presentation.statusLabel}
           </Text>
@@ -1015,9 +1031,12 @@ function AgentTokens(props: {
   const locale = useFormattingLocale();
   if (props.tokensUsed == null)
     return (
-      <Text textRole="label" className="shrink-0 text-foreground-muted">
-        <T>Tokens unknown</T>
-      </Text>
+      <>
+        <MetaSeparator />
+        <Text textRole="label" className="shrink-0 text-foreground-muted">
+          <T>Tokens unknown</T>
+        </Text>
+      </>
     );
   const tokens = formatTokens(props.tokensUsed, locale);
   return (
@@ -1032,6 +1051,7 @@ function AgentTokens(props: {
 function JobSummary(props: {
   readonly totals: JobTotals;
   readonly stop: ReturnType<typeof useJobStop>;
+  readonly failed: number;
 }) {
   const gt = useGT();
   const { running, total: count } = props.totals;
@@ -1049,10 +1069,21 @@ function JobSummary(props: {
           )}`}
         </Text>
         {props.totals.tokens !== null ? (
-          <Text
-            textRole="label"
-            className="text-foreground-muted"
-          >{gt`${{ count: formatTokens(props.totals.tokens, locale) }} reported tokens`}</Text>
+          <>
+            <MetaSeparator />
+            <Text
+              textRole="label"
+              className="text-foreground-muted"
+            >{gt`${{ count: formatTokens(props.totals.tokens, locale) }} reported tokens`}</Text>
+          </>
+        ) : null}
+        {props.failed > 0 ? (
+          <>
+            <MetaSeparator />
+            <Text textRole="label" className="shrink-0 tabular-nums text-danger-foreground">
+              {gt`${{ count: props.failed }} failed`}
+            </Text>
+          </>
         ) : null}
       </View>
       {props.stop === null ? null : (

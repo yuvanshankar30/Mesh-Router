@@ -51,12 +51,12 @@ export function Card(props: { readonly tone?: "input" | "failed"; readonly child
   return (
     <View
       className={cn(
-        "gap-2 rounded-2xl border p-4",
+        "gap-2 rounded-2xl p-4",
         props.tone === "input"
-          ? "border-warning-border bg-warning"
+          ? "bg-warning"
           : props.tone === "failed"
-            ? "border-danger-border bg-danger/5"
-            : "border-border bg-card",
+            ? "bg-danger"
+            : "bg-grouped-card",
       )}
     >
       {props.children}

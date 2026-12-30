@@ -23,6 +23,7 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import {
   checkOpenCodeProviderStatus,
+  openCodeHasNoSignIn,
   makeOpenCode2CatalogWatch,
   makeOpenCode2ModelLoader,
   openCode2ProviderModels,
@@ -421,6 +422,33 @@ const checkProvider = Effect.fn("checkProvider")(function* (
 });
 
 it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
+  it.effect("does not call OpenCode's free models a sign-in", () =>
+    Effect.gen(function* () {
+      const free = {
+        id: "opencode",
+        name: "OpenCode Zen",
+        options: { apiKey: "public" },
+        models: { "big-pickle": { id: "big-pickle", name: "Big Pickle", variants: {} } },
+      };
+      runtimeMock.state.inventory = {
+        providerList: { connected: ["opencode"], all: [free], default: {} },
+        agents: [],
+        skills: [],
+      };
+      const signedOut = yield* checkProvider(makeOpenCodeSettings());
+      NodeAssert.equal(signedOut.status, "ready");
+      NodeAssert.equal(signedOut.auth.status, "unknown");
+      NodeAssert.equal(signedOut.message, "Free models only. Not signed in.");
+      NodeAssert.ok(openCodeHasNoSignIn(signedOut));
+      NodeAssert.equal(signedOut.models.length, 1);
+
+      free.options.apiKey = "fake-key";
+      const signedIn = yield* checkProvider(makeOpenCodeSettings());
+      NodeAssert.equal(signedIn.auth.status, "authenticated");
+      NodeAssert.ok(!openCodeHasNoSignIn(signedIn));
+    }),
+  );
+
   it.effect("keeps an empty legacy catalog retryable until connected providers list models", () =>
     Effect.gen(function* () {
       const upstream = { id: "openai", name: "OpenAI", models: {} };

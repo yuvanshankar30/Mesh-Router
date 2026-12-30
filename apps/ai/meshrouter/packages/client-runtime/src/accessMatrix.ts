@@ -147,7 +147,7 @@ export interface AccessPlace {
   readonly environment: AccessEnvironment;
   /** The one connected last comes first. */
   readonly sessions: ReadonlyArray<AccessClientSession>;
-  /** The T3 Connect approval, which lets a device in even while it has no session. */
+  /** The MeshRouter Connect approval, which lets a device in even while it has no session. */
   readonly approved: AuthConnectDevice | null;
 }
 
@@ -232,7 +232,7 @@ function accessPlaceName(
   return session === undefined ? deviceName(approved, resolve) : clientSessionName(session);
 }
 
-/** What a T3 Connect device calls itself. */
+/** What a MeshRouter Connect device calls itself. */
 const deviceName = (
   device: { readonly client?: AuthClientMetadata | undefined } | null | undefined,
   resolve: M,

@@ -8,12 +8,12 @@ import {
   providersReadOnlyNote,
 } from "@t3tools/client-runtime/providers-matrix";
 import { apiHarnessLabel } from "@t3tools/client-runtime/api-accounts";
+import { resolveProviderInstanceBadges } from "@t3tools/client-runtime/state/provider-instance-display";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
@@ -43,6 +43,15 @@ export function SettingsProviderAccountsRouteScreen() {
   const canAdd = featured.length + more.length + agents.length > 0;
   const readOnly = providersReadOnlyNote(online);
   const [adding, setAdding] = useState(false);
+  const badgeEntries = rows.map((row) => ({
+    instanceId: row.key,
+    displayName: row.cells[0]?.instance.explicitInstance?.displayName ?? row.name,
+    driverKind: ProviderDriverKind.make(row.driver),
+    apiProviderId: row.apiProviderId,
+    accentColor: row.accentColor,
+    enabled: row.cells.some((cell) => cell.enabled),
+  }));
+  const badges = resolveProviderInstanceBadges(badgeEntries);
   const insets = useSafeAreaInsets();
   const open = (row: ProviderAccountRow) => {
     const [cell, ...others] = row.cells;
@@ -61,7 +70,7 @@ export function SettingsProviderAccountsRouteScreen() {
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {online.length === 0 ? (
@@ -86,7 +95,9 @@ export function SettingsProviderAccountsRouteScreen() {
             <EnvironmentMatrix
               rows={rows}
               environments={online}
-              renderIcon={(row) => <ProviderAccountIcon row={row} />}
+              renderIcon={(row) => (
+                <ProviderAccountIcon row={row} badgeText={badges.get(row.key)} />
+              )}
               aside={(row) => providerRowVersion(row, m)}
               note={(row) => {
                 const note = providerRowNote(row, m);
@@ -150,23 +161,25 @@ export function SettingsProviderAccountsRouteScreen() {
   );
 }
 
-/** An account's provider logo, with a dot in its accent color. */
-function ProviderAccountIcon({ row }: { readonly row: ProviderAccountRow }) {
+/** An account's provider logo, with its initials (and accent color when set). */
+function ProviderAccountIcon({
+  row,
+  badgeText,
+}: {
+  readonly row: ProviderAccountRow;
+  readonly badgeText: string | undefined;
+}) {
   return (
-    <View>
-      <ProviderIcon
-        provider={row.driver}
-        iconUrl={row.iconUrl}
-        apiProviderId={row.apiProviderId}
-        displayName={row.cells[0]?.instance.explicitInstance?.displayName}
-        size={22}
-      />
-      {row.accentColor === undefined ? null : (
-        <View
-          className="absolute -right-1 -bottom-1 size-2.5 rounded-full"
-          style={{ backgroundColor: row.accentColor }}
-        />
-      )}
-    </View>
+    <ProviderInstanceIcon
+      provider={row.driver}
+      iconUrl={row.iconUrl}
+      apiProviderId={row.apiProviderId}
+      displayName={row.cells[0]?.instance.explicitInstance?.displayName ?? row.name}
+      accentColor={row.accentColor}
+      showBadge={badgeText !== undefined}
+      badgeText={badgeText}
+      surfaceClassName="border-grouped-card"
+      size={22}
+    />
   );
 }

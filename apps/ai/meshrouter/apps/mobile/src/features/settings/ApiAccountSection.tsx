@@ -1,47 +1,67 @@
 import {
   apiAccountCheckMessage,
+  apiAccountHarnesses,
   apiAccountModelsOf,
   apiAccountProblems,
+  apiAccountsRunOnPi,
   apiHarnessLabel,
+  apiHarnessOfAccount,
+  apiProgramName,
+  isApiProgramMissing,
   savedApiModelChoice,
   withApiAccountAddress,
+  withApiAccountHarness,
   withApiAccountKey,
   withApiAccountModels,
   withFoundModels,
   type ApiAccountDraft,
 } from "@t3tools/client-runtime/api-accounts";
-import { API_ACCOUNT_KEY_VARIABLE, type ApiHarness } from "@t3tools/contracts/apiProvider";
+import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
 } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { accountUsesSmallestContextWindow, getApiProvider } from "@t3tools/shared/apiProviders";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
-import { ProviderIcon } from "../../components/ProviderIcon";
+import {
+  normalizeProviderAccentColor,
+  resolveProviderInstanceDisplayName,
+  shouldShowInstanceBadge,
+} from "@t3tools/client-runtime/state/provider-instance-display";
+import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
 import { Sheet } from "../../components/ui/Sheet";
 import { SheetFormScrollView } from "../../components/ui/SheetFormScrollView";
-import { ApiKeyFields, ApiModelSections, useApiKeyCheck } from "./ApiAccountDetails";
+import {
+  ApiHarnessSection,
+  ApiKeyFields,
+  ApiModelSections,
+  useApiKeyCheck,
+  usePiInstallText,
+} from "./ApiAccountDetails";
 import { SettingsSection } from "./components/SettingsSection";
 import type { SettingsTarget } from "./settings-environment-filter";
 
-type Edit = "key" | "address" | "models";
+type Edit = "key" | "address" | "models" | "program";
 type Save = (next: ProviderInstanceConfig) => Promise<{ saved: boolean; error: string | null }>;
 
 interface ApiAccountProps {
   readonly environment: SettingsTarget;
   readonly instanceId: ProviderInstanceId;
   readonly instance: ProviderInstanceConfig;
+  /** What the computer says about this account, once it has. */
+  readonly provider: ServerProvider | undefined;
   readonly disabled: boolean;
   readonly save: Save;
 }
 
-/** What can be changed on a saved API account. The program it runs on cannot. */
+/** What can be changed on a saved API account. */
 export function ApiAccountSection(props: ApiAccountProps) {
   const gt = useGT();
   const m = useMessages();
@@ -53,15 +73,42 @@ export function ApiAccountSection(props: ApiAccountProps) {
     (variable) => variable.name === API_ACCOUNT_KEY_VARIABLE,
   );
   const count = apiAccountModelsOf(instance).length;
+  const piInstallText = usePiInstallText();
+  const piMissing =
+    instance.driver === "pi" && props.provider !== undefined && isApiProgramMissing(props.provider);
+  const displayName = resolveProviderInstanceDisplayName({
+    instanceId: props.instanceId,
+    driver: instance.driver,
+    displayName: instance.displayName ?? provider?.name ?? providerId,
+  });
+  const accentColor = normalizeProviderAccentColor(instance.accentColor);
+  const showBadge = shouldShowInstanceBadge(
+    {
+      driverKind: instance.driver,
+      apiProviderId: providerId || undefined,
+      accentColor,
+      enabled: instance.enabled ?? true,
+    },
+    [],
+  );
   return (
     <>
-      <SettingsSection separated title={gt`API account`}>
+      <SettingsSection
+        separated
+        title={gt`API account`}
+        {...(piMissing
+          ? { footer: piInstallText(props.environment.label, props.environment.serverConfig) }
+          : {})}
+      >
         <ListRowLayout
           leading={
-            <ProviderIcon
+            <ProviderInstanceIcon
               provider={instance.driver}
               apiProviderId={providerId}
-              displayName={instance.displayName}
+              displayName={displayName}
+              accentColor={accentColor}
+              showBadge={showBadge}
+              surfaceClassName="border-grouped-card"
               size={22}
             />
           }
@@ -91,6 +138,12 @@ export function ApiAccountSection(props: ApiAccountProps) {
           />
         )}
         <ListRow
+          label={gt`Run it with`}
+          detail={apiProgramName(instance.driver)}
+          disabled={disabled}
+          onPress={() => setEdit("program")}
+        />
+        <ListRow
           label={gt`Models`}
           detail={String(count)}
           disabled={disabled}
@@ -118,7 +171,9 @@ function ApiAccountSheet(
   const { check } = checker;
   const providerId = instance.apiProvider?.id ?? "";
   const provider = getApiProvider(providerId);
-  const harness: ApiHarness = instance.driver === "codex" ? "codex" : "claudeAgent";
+  const savedHarness = apiHarnessOfAccount(instance.driver);
+  const [harness, setHarness] = useState(savedHarness);
+  const onPi = apiAccountsRunOnPi(environment.serverConfig);
   const [apiKey, setApiKey] = useState("");
   const savedUrl = instance.apiProvider?.baseUrl ?? provider?.chatBaseUrl ?? "";
   const [baseUrl, setBaseUrl] = useState(savedUrl);
@@ -145,6 +200,7 @@ function ApiAccountSheet(
     (edit === "key" ||
       (addressChanged && hasKey) ||
       (edit === "address" && !hasKey && provider?.keyRequired === true));
+  const programChanged = harness !== savedHarness;
   const canCheck =
     !saving &&
     check.state !== "checking" &&
@@ -178,11 +234,13 @@ function ApiAccountSheet(
     setSaving(true);
     setError(null);
     const { saved, error } = await props.save(
-      edit === "models"
-        ? withApiAccountModels(instance, models)
-        : edit === "key"
-          ? withApiAccountKey(instance, apiKey)
-          : withApiAccountModels(withApiAccountAddress(instance, baseUrl, apiKey), models),
+      edit === "program"
+        ? withApiAccountHarness(instance, harness)
+        : edit === "models"
+          ? withApiAccountModels(instance, models)
+          : edit === "key"
+            ? withApiAccountKey(instance, apiKey)
+            : withApiAccountModels(withApiAccountAddress(instance, baseUrl, apiKey), models),
     );
     setSaving(false);
     if (saved) props.onClose();
@@ -193,73 +251,104 @@ function ApiAccountSheet(
     undefined;
   return (
     <Sheet
-      title={edit === "key" ? gt`Change key` : edit === "address" ? gt`Address` : gt`Models`}
+      title={
+        edit === "key"
+          ? gt`Change key`
+          : edit === "address"
+            ? gt`Address`
+            : edit === "program"
+              ? gt`Run it with`
+              : gt`Models`
+      }
       fullHeight
       dismissDisabled={saving}
       confirm={{
         label: gt`Save`,
         loading: saving,
         disabled:
-          (edit !== "key" && models.length === 0) ||
-          (edit !== "models" && (!passed || needsKey || (!addressChanged && apiKey.trim() === ""))),
+          edit === "program"
+            ? !programChanged
+            : (edit !== "key" && models.length === 0) ||
+              (edit !== "models" &&
+                (!passed || needsKey || (!addressChanged && apiKey.trim() === ""))),
         onPress: () => void submit(),
       }}
       onClose={props.onClose}
     >
       <SheetFormScrollView>
-        {edit === "models" ? null : (
-          <ApiKeyFields
+        {edit === "program" ? (
+          <ApiHarnessSection
             providerId={providerId}
+            harnesses={apiAccountHarnesses(providerId, onPi)}
+            value={harness}
             computerName={environment.label}
-            baseUrl={baseUrl}
-            apiKey={apiKey}
-            showAddress={edit === "address"}
-            addressProblem={baseUrl ? (problems.address ?? undefined) : undefined}
-            addressFooter={hasKey ? gt`Enter the key again to use a new address.` : undefined}
+            runsOnPi={onPi}
             disabled={saving}
-            onChangeAddress={(next) => {
-              checker.reset();
-              setBaseUrl(next);
-            }}
-            onChangeKey={(next) => {
-              checker.reset();
-              setApiKey(next);
-            }}
-            onSubmitKey={() => void runCheck()}
+            status={error ?? undefined}
+            note={
+              programChanged
+                ? gt`Chats on this account carry on in ${{ program: apiProgramName(harness) }}. Each gets a summary of the conversation so far. A reply that is running now may stop.`
+                : undefined
+            }
+            onChange={setHarness}
           />
+        ) : (
+          <>
+            {edit === "models" ? null : (
+              <ApiKeyFields
+                providerId={providerId}
+                computerName={environment.label}
+                baseUrl={baseUrl}
+                apiKey={apiKey}
+                showAddress={edit === "address"}
+                addressProblem={baseUrl ? (problems.address ?? undefined) : undefined}
+                addressFooter={hasKey ? gt`Enter the key again to use a new address.` : undefined}
+                disabled={saving}
+                onChangeAddress={(next) => {
+                  checker.reset();
+                  setBaseUrl(next);
+                }}
+                onChangeKey={(next) => {
+                  checker.reset();
+                  setApiKey(next);
+                }}
+                onSubmitKey={() => void runCheck()}
+              />
+            )}
+            <ListSection
+              separated
+              problem={check.state === "failed" ? message : (error ?? undefined)}
+              status={check.state === "ok" ? message : undefined}
+              footer={edit === "models" ? undefined : gt`Chats running on this account will stop.`}
+            >
+              <ListActionRow
+                icon="checkmark"
+                label={
+                  edit === "models"
+                    ? gt`Find models`
+                    : edit === "key" || hasKey || apiKey.trim() !== ""
+                      ? gt`Check key`
+                      : gt`Check connection`
+                }
+                loading={check.state === "checking"}
+                disabled={!canCheck}
+                onPress={() => void runCheck()}
+              />
+            </ListSection>
+            {edit === "models" || (addressChanged && check.state === "ok") ? (
+              <ApiModelSections
+                found={check.state === "ok" ? check.models : []}
+                chosen={models}
+                disabled={saving}
+                usesSmallestContext={
+                  provider !== undefined && accountUsesSmallestContextWindow(provider, harness)
+                }
+                problem={problems.models}
+                onChange={(next) => setChoice((current) => ({ ...current, models: next }))}
+              />
+            ) : null}
+          </>
         )}
-        <ListSection
-          separated
-          problem={check.state === "failed" ? message : (error ?? undefined)}
-          status={check.state === "ok" ? message : undefined}
-          footer={edit === "models" ? undefined : gt`Chats running on this account will stop.`}
-        >
-          <ListActionRow
-            icon="checkmark"
-            label={
-              edit === "models"
-                ? gt`Find models`
-                : edit === "key" || hasKey || apiKey.trim() !== ""
-                  ? gt`Check key`
-                  : gt`Check connection`
-            }
-            loading={check.state === "checking"}
-            disabled={!canCheck}
-            onPress={() => void runCheck()}
-          />
-        </ListSection>
-        {edit === "models" || (addressChanged && check.state === "ok") ? (
-          <ApiModelSections
-            found={check.state === "ok" ? check.models : []}
-            chosen={models}
-            disabled={saving}
-            usesSmallestContext={
-              provider !== undefined && accountUsesSmallestContextWindow(provider, harness)
-            }
-            problem={problems.models}
-            onChange={(next) => setChoice((current) => ({ ...current, models: next }))}
-          />
-        ) : null}
       </SheetFormScrollView>
     </Sheet>
   );

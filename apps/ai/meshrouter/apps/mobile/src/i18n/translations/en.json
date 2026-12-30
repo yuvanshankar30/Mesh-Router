@@ -14,6 +14,31 @@
   "a959d634705a5dc5": "New chat",
   "744985ab3a0d1e4e": "Cancel",
   "e65bbe9fcd576a10": "OK",
+  "21bb8514e142e4be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " line added"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " lines added"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " removed"
+  ],
   "5c9546c1890c92e4": "Settings",
   "1c044052eb832c83": [
     "Sign in to ",
@@ -79,9 +104,33 @@
   "3bb1fedda0fd40c2": "Labels",
   "6f697fefbc14c702": "Request review",
   "e656320ba55dca04": "Terminal",
-  "714cc61bf53e7fc3": ["Use account ", ["instanceId"], " for the task \"", ["task"], "\" (request ", ["requestId"], ")."],
-  "f43176bafb240524": [["name"], " is full"],
-  "8a1642d4321c4add": ["Use ", ["name"]],
+  "714cc61bf53e7fc3": [
+    "Use account ",
+    [
+      "instanceId"
+    ],
+    " for the task \"",
+    [
+      "task"
+    ],
+    "\" (request ",
+    [
+      "requestId"
+    ],
+    ")."
+  ],
+  "f43176bafb240524": [
+    [
+      "name"
+    ],
+    " is full"
+  ],
+  "8a1642d4321c4add": [
+    "Use ",
+    [
+      "name"
+    ]
+  ],
   "77a9c767346f7aa5": "The helper has started.",
   "acb6c06bbfdcc6a8": "A helper was not started. Use another account, or wait.",
   "c65f0af16b71e8f6": "Could not send your choice. Try again.",
@@ -539,6 +588,28 @@
     ],
     " You can still use the streamed browser for this tab."
   ],
+  "c50f688d40703228": "HTTPS servers aren't supported yet",
+  "a0c45820ebcc1fc9": "Run the server over http, or open it in the streamed browser.",
+  "fc56bb3a62eb9a72": [
+    "Port ",
+    [
+      "port"
+    ],
+    " isn't a listed server"
+  ],
+  "3bab32b6ef44f5ca": [
+    "MeshRouter didn't see a chat on ",
+    [
+      "environment"
+    ],
+    " start it. Open it only if you know what it is."
+  ],
+  "49bd8c775909698f": [
+    "Open port ",
+    [
+      "port"
+    ]
+  ],
   "25c13d9b2310957b": [
     "Update MeshRouter on ",
     [
@@ -551,6 +622,7 @@
       "environment"
     ]
   ],
+  "3d74913bc878beea": "Couldn't load this page",
   "ef0966762e0bc8a2": [
     "Can't reach ",
     [
@@ -570,6 +642,13 @@
     ],
     "’s localhost load through its connection. Try again once it reconnects."
   ],
+  "60f167f2d3c0f8d5": [
+    "Something answered on port ",
+    [
+      "port"
+    ],
+    ", but not with a page iPhone can show. HTTPS servers aren't supported yet."
+  ],
   "07627d52520f91af": [
     "Nothing is listening on port ",
     [
@@ -580,6 +659,13 @@
       "environment"
     ],
     ". Start the server there, then try again."
+  ],
+  "bad87954cb430e68": [
+    "This page also asked for port ",
+    [
+      "port"
+    ],
+    "."
   ],
   "54aa046892677e0e": "Try again",
   "c6e1fb334b55c06c": "The page asks for files.",
@@ -616,6 +702,32 @@
   "70ea96f13745580c": "Copy",
   "79be67c8885af022": "Reconnect",
   "d3525873a1d4f72a": "New tab",
+  "71a99fb97f61e612": [
+    "Open localhost:",
+    [
+      "port"
+    ]
+  ],
+  "a014e35727e9e29e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "count"
+          ],
+          " local server"
+        ],
+        "other": [
+          [
+            "count"
+          ],
+          " local servers"
+        ]
+      }
+    ]
+  ],
   "f3ee9e0454701a5a": "Picture copied",
   "b6c0a2776e0121b4": "Could not copy the picture.",
   "06694eb14252f881": "Add",
@@ -912,6 +1024,25 @@
       }
     ]
   ],
+  "b41c331e472bbc3b": "All computers",
+  "d7df2c5fb0e63543": "Clear",
+  "2a70a5683e886b83": "Chats",
+  "0b69d02b64880eaf": "Computers",
+  "26986284221fd69e": "Showing chats that need you",
+  "c4bca2be772c9982": "Shows all chats",
+  "edfe3ec9056c7250": [
+    "Project: ",
+    [
+      "name"
+    ]
+  ],
+  "3e145b090941fb73": "Shows chats from all projects",
+  "f8040c6f1353c880": [
+    "New chat in ",
+    [
+      "name"
+    ]
+  ],
   "d39f4427827563b3": "Load more",
   "e97a2d246812a23c": "Image unavailable",
   "4349281c5fbbf97e": "Couldn't save the reaction",
@@ -956,9 +1087,17 @@
   ],
   "ec7b0cdfbad3781b": "Recent searches",
   "864ca44018ff0359": "Clear search history",
+  "1ffc8e933813db71": "Start a session",
+  "1aef12da26291488": "Opens a new chat",
+  "4e79cfa37e002042": "Start by voice",
   "9b5fb6b0463a9e37": "Environment",
   "51bac5d7ec223674": "All environments",
   "e5680bbaf9f83c44": "Project",
+  "53ed728036a33183": "Manage computers",
+  "4182eab3e6a0c77d": "Select chats",
+  "5c9e158fbe7587e6": "Projects",
+  "ccbbc3e6068263d0": "Group by project",
+  "e0577e44ffa720d7": "Arrange chats",
   "b80b9f86f2172c46": "All projects",
   "265b5694c307f960": "Searching thread messages…",
   "0a92a01bc45dbf9e": [
@@ -1105,7 +1244,13 @@
   "05c448e34ad034e3": "Could not delete pending task",
   "70989c70aca57392": "Unsent",
   "52bae2226f9ab016": "Delete",
-  "90473620c7581424": ["· ", ["tokens"], " tokens in context"],
+  "90473620c7581424": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " tokens in context"
+  ],
   "f2c2d92538d121a6": "Failed",
   "a71dbfe78544267d": [
     "Delete ",
@@ -1192,6 +1337,13 @@
   "a64bf8a49e0b84ca": "Working",
   "9842880493c5d4b3": "Waiting",
   "9a8534c8e2ca9b28": "Limited",
+  "a329638c558555d0": "Needs approval",
+  "bdf47a948f1a5895": "Has a question",
+  "4b29bef9099dd670": "Guest request",
+  "992a3bd026afa13d": "Limit reached",
+  "2b978ea9ab7cf2fb": "Sends on reconnect",
+  "44bb7656bc819d0e": "Draft",
+  "7ba1c69411efc91d": "This chat's reply and its commands stop, and so do any helpers it started.",
   "ceaaa8a697aee9fd": "Goal",
   "52faf41995975ee3": "Done",
   "b5c3f1ccd2e94ddb": "You:",
@@ -1238,11 +1390,17 @@
       }
     ]
   ],
-  "eaa6ba65160459ac": [["count"], " reported tokens"],
+  "eaa6ba65160459ac": [
+    [
+      "count"
+    ],
+    " reported tokens"
+  ],
   "94b808c0b14848a8": "Stop whole job",
   "f1466ebe5b270983": "The lead's computer is not connected.",
   "90a9287acbfc9f3c": "Stop all",
   "7925d13dd1086b70": "Pinned",
+  "da5a6380b044b195": "Recent",
   "1afc6188772d29dd": "Could not snooze thread",
   "feb74aaaa671c005": "That snooze time has passed. Choose another time.",
   "ac0e7f48d9a9bd7e": "Snooze",
@@ -1504,6 +1662,7 @@
   "c1d65ff684515b18": "Scheduled tasks",
   "66029954dc3532cb": "MCP servers",
   "6c6f3fe0e66aed59": "Usage",
+  "f114219cb0bb47a5": "Stop grouping by project",
   "3ef2f40a87c9dfca": "Archived threads",
   "9a9813c9ac981d18": "Triage an issue",
   "6c4164f24180e0ec": [
@@ -3354,24 +3513,32 @@
       "product"
     ]
   ],
-  "e797abc2a500fe88": "Connect once to reach all your computers.",
-  "86a2141e81ebee34": "This copy has no web app address.",
-  "2d3478ae56a1a867": "Scan code",
-  "3e4c1eee2a039f29": "Paste code",
+  "dd643b38d4c1f393": "Connect to your own computer, or to your website.",
+  "6ce97ba29c4551e7": "Add a computer",
+  "5b8ed698b348d67c": "Scan website code",
+  "886eeeadc2d5038a": "Paste website code",
   "91d295142611a5c8": "On your website, open Devices and choose Connect a device.",
   "51152091b17b1cf2": "Connect to all your computers automatically.",
-  "f98291ef4a631feb": [
-    "On desktop, open Sharing & access or run ",
-    [
-      "command"
-    ],
-    "."
-  ],
   "be83fe1c42b81898": "Or enter the address and code",
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
+  "65e45f57e950a862": [
+    [
+      "product"
+    ],
+    " did not answer at that address. Check the address, that it is running on the computer, and that both are on the same network or tailnet."
+  ],
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
+  "3837d6bb419c3031": "Show technical details",
+  "cdc79f89cc7f2c36": "Technical details",
+  "93e80f6c7eeec2a3": [
+    "On the computer, open ",
+    [
+      "product"
+    ],
+    " and choose Connect a phone."
+  ],
   "09133bc7b1948c35": "Add provider",
   "f26ff5861e819ae9": "More providers",
   "81c0015028c3f3ab": "Other agents",
@@ -3461,8 +3628,8 @@
   "be53fcb88a74fd09": "Edit",
   "a68b246164e32833": "Name, e.g. Work",
   "a7ddc2e3231f2462": "Refresh environments",
-  "b7a9f45c51f95881": [
-    "Sign in to your T3 account to set up ",
+  "dfe492774dbf530f": [
+    "Sign in to your MeshRouter account to set up ",
     [
       "product"
     ],
@@ -3508,6 +3675,7 @@
     ],
     "."
   ],
+  "dd7365ed16c81cb1": "That computer is already connected through your website.",
   "819a868b666b7c22": "Remove from this device?",
   "76f6f402837b10f8": [
     "Forget ",
@@ -3948,10 +4116,14 @@
   "03c71348cabe53ec": "Installation failed",
   "139d0f8f88f38576": "Sign-in failed",
   "06d3ece653f15dc6": "Docs",
+  "5d6502840b693b16": "Add a sign-in",
   "17d92bc7d0d96b75": "Switch account",
   "667cfc8bcb7590ba": "Open sign-in page",
   "19c9f7874920b6af": "Terminal response",
   "589f0207741dde84": "Send response",
+  "fca5110ec050c61c": "Press Enter",
+  "51db7704c76cd28b": "Press Up",
+  "19de560558d51bc7": "Press Down",
   "1f32e116266bab27": "Save without encryption",
   "9d0b4fc88b00d724": "Don't save",
   "54696ff0d5fe1b8e": "Connect",
@@ -4281,12 +4453,16 @@
   "ed2b58aa84b4ca1c": "Keep awake while agents work",
   "6422aaf10e826a7a": "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
   "b35682794f0edef1": "Connections",
-  "e629567149ce1724": "T3 Account",
+  "c495d95d3a80f076": "MeshRouter Account",
+  "b6794a7fb7d55609": "Couldn't remove a computer",
   "d24ed5637f46e40e": "Couldn't sign out",
   "3c7bc43755f39b53": "Check your connection and try again.",
+  "0b9a2ed5f9c0c1a5": "Computers you added yourself stay on this iPhone.",
   "7d1c2dd8802d86fe": "Sign out everywhere?",
   "414f06c150c4c63e": "This ends the session on every device.",
   "4f1c5a928c603dae": "Sign out everywhere",
+  "12c80dd48942159a": "Sign out and remove them too",
+  "eabb0a1ea60c1860": "Sign in to your website",
   "d29aa6295b2ed960": "sign in",
   "15368ca423bc9cd5": "sign out",
   "d84e696bb1658803": "login",
@@ -5227,7 +5403,6 @@
   "931fd6b251190295": "Don't send",
   "acb2dde56f6e0bf1": "Hide",
   "ed0e83be5c4c238b": "Show",
-  "335b054c9d4406dd": "Send this feedback report?",
   "76039f6be23b0a56": "Quote",
   "2b9c5e85ef930e1e": "Comment",
   "fc064ca26ee7531b": "Add an optional comment…",
@@ -5278,9 +5453,6 @@
   "662e12cf92efe4c9": "Could not change what this thread works as",
   "0da821c9ea7d44c7": "No matching pull requests.",
   "134dda79db45a126": "Copy ID",
-  "3511278d5dd9baa7": "ahead of pace",
-  "0917c826a5fdee5a": "on pace",
-  "6cd96f5df77bdddd": "under pace",
   "0d005f86cce397b6": "This provider does not currently report limits.",
   "809a44f7d19a7a67": "Manage usage",
   "6742616f8bdf1698": [
@@ -5483,10 +5655,8 @@
       }
     ]
   ],
-  "47e42d183b693f86": "Allow once",
   "24f078c46b1fd531": "Allow session",
-  "92c2bd8b839ab9ac": "Decline",
-  "641b628eee739c41": "Approval needed",
+  "1c8b58892a034d83": "Deny",
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -6190,21 +6360,13 @@
       }
     ]
   ],
-  "95937b8d260b6a03": [
-    [
-      "timeLeft"
-    ],
-    "% of the window left"
-  ],
   "5994784ab1680709": "Using…",
   "490557ab1227b83b": "Use a reset credit?",
   "29178d667d6088bb": "Use credit",
   "fb2fe827fc0ce688": "Signed in",
   "689e6589f69aad05": "Source",
   "b00acc791a8e0a29": "Ahead of pace",
-  "552e139c0166cffe": "On pace",
   "e9a32d3bc6c4b17d": "Under pace",
-  "b6ce3d3b43671157": "Account",
   "748868c96e771b99": "Select an environment to see limits.",
   "51aa0219340d940c": "No provider on the selected environments reports subscription limits.",
   "b8e877bba55ea3a9": "Cost",
@@ -6276,7 +6438,6 @@
   "7bb15878b4ca3ccb": "Ultrafast",
   "6c9aa89730dc32f3": "By model",
   "2f3938b87c64406c": "Unpriced",
-  "960c41b8acd78b7a": "resets now",
   "f7824e97228dad3e": "Resets momentarily",
   "cae675e4fe1f0bae": [
     "resets in ",
@@ -6284,32 +6445,9 @@
       "duration"
     ]
   ],
-  "7fc8f79fcdf6155a": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% now"
-  ],
-  "1072a927e7f1d2be": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% Resets momentarily"
-  ],
-  "1375fbce39327151": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    "% in ",
-    [
-      "duration"
-    ]
-  ],
   "acceb71163899fef": "Draft",
   "3c3a60f7ed588826": "This recording couldn’t be read. Try recording again.",
+  "2bc8dd8b4e1e9abb": "Add a Groq key in Settings > Voice, or use speech on this iPhone.",
   "392ddd7038b5cc2b": "Preparing",
   "b40f317a248dc666": "Recording",
   "ab3942bf93ba68fc": "Transcribing",
@@ -6598,6 +6736,9 @@
   "ee97d9388a5da031": "Commit message",
   "dd905a924a0fe461": "Describe your changes…",
   "6f083128b9828423": "Deselect all",
+  "af9c9b1a25dee5c6": "Local servers",
+  "84d72e038c648352": "Local server",
+  "f48c5d27e8f23682": "Pages load as plain http. Camera, passkeys, service workers and other secure-page features don't work here yet.",
   "cfcc3d020c77e1bb": "Select all",
   "17ba2250d62892e7": "Commit on a new branch",
   "536ceae8c288e98c": "Confirm",
@@ -6733,6 +6874,7 @@
   "aca65c58e0097e90": "Connectors",
   "a6f46b3ff310dda8": "Outputs",
   "37266f9174b14d46": "View",
+  "2a81ada236077479": "Move this thread to another machine?",
   "0fa16fcdb2476ac4": "Refreshing source control status",
   "86d82205f1fe5f7b": "Failed to refresh git status.",
   "7b8a4f8cd110064f": "Git action failed.",
@@ -7675,6 +7817,19 @@
     " isn't installed. You can install it when you sign in."
   ],
   "6f09460a39aa7994": "The details use a secret of another environment. Add the provider here separately.",
+  "7b08634723170a91": "Gets its own sign-in. Settings, skills and chat history are shared.",
+  "f2a79858eea07d70": "Gets its own sign-in. Skills, commands, agents and CLAUDE.md are shared, chat history is not.",
+  "06320ee34aacdf95": "Gets its own sign-in and chat history. Settings are shared.",
+  "0b33780fb95282b0": "Gets its own sign-in. Settings, skills, prompts, extensions, themes and installed packages are shared. Packages added from a local folder are not.",
+  "c38c5e8dc68201c8": "Gets its own sign-in.",
+  "f566d91daa23259b": [
+    [
+      "provider"
+    ],
+    " keeps one sign-in per computer. A second account needs its own key or token."
+  ],
+  "e1a96167e12d41f8": "Muse Code keeps one sign-in per computer.",
+  "a92ff95704e03d6a": "One account per agent.",
   "7e8b2685127adcda": [
     [
       "provider"
@@ -7732,6 +7887,7 @@
     ],
     " isn't installed"
   ],
+  "d2b1f87b40015543": "Shared sign-in",
   "a4656c0da1840e7b": [
     "Using ",
     [
@@ -18682,6 +18838,7 @@
     ],
     " environments are only available in the desktop app."
   ],
+  "e643741fae45a185": "Add a computer to begin.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
   "5cc512fd5cc02f57": "The local file is unavailable.",
   "42c2b330d1501e1d": "The attachment is unavailable.",
@@ -19774,6 +19931,8 @@
     ],
     ". Choose Connect there."
   ],
+  "3006e4b8f3be94c0": "Use only my own computers",
+  "74c0cbe22fc215bd": "Remove your website's computers from this iPhone? Unsent messages for them are deleted.",
   "98ea6718b81be04d": [
     "Permissions have changed for ",
     [
@@ -19951,7 +20110,15 @@
   "c4664e872a13bbbb": "Filter threads by environment",
   "52df2c66071357de": "Filter threads by project",
   "e0b74d6b4e32d3af": "Reset thread filters",
+  "f34631dc72469d74": [
+    "Needs you (",
+    [
+      "count"
+    ],
+    ")"
+  ],
   "f046283284b14165": "Opens environment settings",
+  "8f761dd2e82d6d3d": "Syncing…",
   "3018d45ab0ed387c": [
     "Usage for ",
     [
@@ -19966,6 +20133,9 @@
     ],
     "% used"
   ],
+  "0eb266975fce2afa": "No computers yet",
+  "e2e94c7ac24d6da6": "No chats yet",
+  "c5af2dd5e409ff67": "Start a session below.",
   "c9490daa2b447b64": "Discard draft?",
   "002002033d8524aa": [
     "“",
@@ -20989,7 +21159,7 @@
   "e53efea34895f488": "Update ready",
   "e0f68c2e11d6a0a1": "Restarting…",
   "18040c4f55f3b533": "Version",
-  "a1407ddfdd42a648": "Unofficial fork based on T3 Code source",
+  "b0b302e59a8b27cd": "Open source licenses",
   "89607fc089432360": [
     "Clear cache for ",
     [
@@ -21868,12 +22038,12 @@
   "cd33167e7c49cac0": "This action needs a saved thread.",
   "bd011a70a5d3a000": "Could not pull",
   "9a2be6faf8cd85c9": "Feedback report",
+  "71ee10a10e8106e6": "Send this feedback report?",
   "bddfc683c21e1362": "This is everything that leaves your machine. Nothing is sent unless you tap Send.",
   "bf19826f81484328": "Include the conversation",
   "ddb7e6f8ce99e657": "Only someone who can run agents on this machine can send or decline it.",
   "47d48991411b7be7": "Keep the current session",
   "c3b53d05717c10dd": "Source control",
-  "f857fb59247dda45": "Move this thread to another machine?",
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
   "8ecb601325fea12b": [
     "Open ",
@@ -22221,9 +22391,9 @@
   "37f13f7bf80e0cb6": "The shared content reservation could not be updated.",
   "65981672e5826f72": "Saved drafts could not be loaded. Try again.",
   "cf13d3cec58613fb": "No project",
-  "f2114d3e53c54952": "Start a task without a project",
   "7299e21472c048ce": "No matching projects",
   "d99c1065f27bc4be": "Try a different project name or workspace path.",
+  "ae5d2a575e74b823": "Allow",
   "a5060e6a344b5097": "The provider process for this request is no longer available. Interrupt or restart the run to continue.",
   "72eea7fa7943b0d7": "This connection cannot respond to approvals.",
   "87b0fa38f9b4a6f9": "Stop",
@@ -22848,6 +23018,47 @@
   "432b9348e3be0d06": "The server could not prepare triage.",
   "d709f5b9ca38b7d9": "Sending…",
   "55122b5dbc32e6d1": "Provider discovery failed.",
+  "b978bb896292ed02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " line added"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " lines added"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " removed ",
+    [
+      "source",
+      "select",
+      {
+        "cr": "in the change request",
+        "mr": "in the merge request",
+        "other": "by this chat",
+        "pr": "in the pull request"
+      }
+    ]
+  ],
+  "0eda05686e43d3fc": [
+    "Waiting ",
+    [
+      "time"
+    ]
+  ],
   "346e42415ac6d374": "Earlier output not shown",
   "fcbb0fb807f28ffe": "Show provider account",
   "ee1504893044fff8": "Maximize thread",
@@ -23074,6 +23285,7 @@
   ],
   "c28d4acb59f3bc45": "messages queued to send",
   "c222cb94d9e147e5": "regenerating title",
+  "cd9598d4afde5835": "Clear",
   "4b4347a583a51a97": "Needs you",
   "05ea8417f28c9689": "Unread",
   "3c63a2b469ed60dc": [
@@ -23182,6 +23394,8 @@
   "d661ab2eb2787728": "Pick the agents whose usage MeshRouter may read.",
   "203a9c38bae061ea": "You can change this in Settings → Providers.",
   "a4620bf76d66be52": "Allow",
+  "08e52c04aa0d7c2d": "Opens the account",
+  "e3a1e5cee9c008c0": "Accounts",
   "25c7d7571a5d3ccf": "Don't allow",
   "f1a98f131e72cfba": "offline",
   "52fdc5e02232a8d9": "update MeshRouter there",
@@ -23191,129 +23405,6 @@
   "847083a597d11acd": "Connect all",
   "6e703a0be8c78dec": "Reading your year…",
   "b72e8f72cbb9e9b3": "Start",
-  "ab1e5c251a7e98be": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "timeLeft"
-    ],
-    "% of the window left"
-  ],
-  "94cdb67e3a37baf6": "Show account details",
-  "4dc2eff55b627972": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    "% left, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Hide account email",
   "9028c87074e02483": "Reveal account email",
   "ef6f24ec951d5f6b": [
@@ -23324,13 +23415,6 @@
     " could not refresh limits. Showing the last known values."
   ],
   "726ece0c7139ce8a": "This account is no longer reporting limits on the selected environments.",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% left"
-  ],
   "1d5449700a1a967e": [
     "Resets",
     " ",
@@ -23414,11 +23498,14 @@
   "49c4cd88ca4d260a": "No activity in this window.",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",
+  "b123998c0a170063": "Use plain words",
   "27462e1470f4846e": "Preparing voice input",
   "af3f008d527296eb": "Stop voice input",
   "90a904efa41ed1d8": "Open microphone settings",
   "7b24d6356be51736": "Start dictation",
   "6cd19936ba9f9f89": "Retry dictation",
+  "3872e67f643e71fd": "The app’s mic uses the speech model on this iPhone.",
+  "3e415ea6900d1c55": "Without a key, the app’s mic uses your website’s voice typing. If the website has none or you’re not signed in, it uses Apple’s built-in dictation, which needs iOS 26 or later.",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
   "54ce583005f0645b": "Update MeshRouter to transcribe on an environment.",
   "60fbd9ca94b40a70": [
@@ -23492,6 +23579,8 @@
       "title"
     ]
   ],
+  "f79bbfb974bdf1f3": "More",
+  "5df9a093a88ded62": "A chat needs you",
   "d818bb7d6e141dec": "Threads",
   "266afba0a5935799": "Pulls",
   "d25bb6870d32fe56": [
@@ -23846,9 +23935,6 @@
   "60886391b6fa0380": "This request's key does not match. Reject it.",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "76d55f86413808ad": "Group color background",
-  "36cb362e5532a52c": "Turn off boring sidebar",
-  "2538540e3b2f58ed": "Turn on boring sidebar",
-  "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "016a8894ec3445da": "Ungroup threads",
   "dabce79473702a2b": "Wake group",
   "4c8a1ee83d5e3939": "Could not snooze group",
@@ -23860,6 +23946,17 @@
   ],
   "f5deed8066f7edd5": "Move to group",
   "56b266bf0bdd0a1c": "Add to group",
+  "fb581dbaf544ca9c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Open change request",
+        "mr": "Open merge request",
+        "other": "Open pull request"
+      }
+    ]
+  ],
   "f5abe37d221769d7": "New group…",
   "78b96e6088c4cb45": "Remove from group",
   "e94e473de6830d10": "Group",
@@ -23930,7 +24027,6 @@
   "1d712cbfb1c36bc6": "Group name",
   "908656813038aaad": "Remove icon",
   "2f50aa20dc2b1bf0": "Thread groups",
-  "d8869422c5aa73ba": "boring sidebar",
   "389e6062b31e2e28": "group by project",
   "d9de4536f5f3e2f0": "project folders",
   "84efc629c189806a": [
@@ -25078,6 +25174,7 @@
   ],
   "aee6ee218f9a6d73": "Deselects this thread.",
   "7e2ae05570ad9a39": "Selects this thread.",
+  "d60d765c10a63646": "Opens the chat",
   "56ef974c72b05473": "Take Photo",
   "140118abcfb24271": "Recording video",
   "551ac50634a4b00e": "Record video",
@@ -25105,7 +25202,7 @@
   "ef47854ab3206640": "Pairing…",
   "38d7dab5d4d934bd": "Pair directly",
   "e5b172ccc7d67441": "Paired directly",
-  "58e50732a57c3e94": "Removed when you sign out of T3 Connect or switch accounts.",
+  "f5b1685973aa6942": "Removed when you sign out of MeshRouter Connect or switch accounts.",
   "5a6ecd53c23f1ef1": [
     [
       "address"
@@ -25116,135 +25213,6 @@
   "cf60d69dc03bf548": "This route changed or was removed while pairing.",
   "c3a48b9bbe9004ae": "Show usage consumed",
   "9fb5b0ab2b41bf4d": "Fill usage limit bars from 0% to 100% used instead of draining the remaining allowance.",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% used"
-  ],
-  "38d68ba0b865e92e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used"
-  ],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "timeLeft"
-    ],
-    "% of the window left"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    "% used, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " reset credit banked"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " reset credits banked"
-        ]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "show usage consumed",
   "772245fdd12318ab": "usage bars",
   "71c594e13438765f": "bar direction",
@@ -25257,6 +25225,97 @@
       "used"
     ],
     "% used"
+  ],
+  "697d94cbf47768c3": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          [
+            "days"
+          ],
+          " day"
+        ],
+        "other": [
+          [
+            "days"
+          ],
+          " days"
+        ]
+      }
+    ]
+  ],
+  "5442667f61778c70": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          [
+            "hours"
+          ],
+          " hour"
+        ],
+        "other": [
+          [
+            "hours"
+          ],
+          " hours"
+        ]
+      }
+    ]
+  ],
+  "92c3df6cfcbd6ace": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          [
+            "minutes"
+          ],
+          " minute"
+        ],
+        "other": [
+          [
+            "minutes"
+          ],
+          " minutes"
+        ]
+      }
+    ]
+  ],
+  "10be04f0deb38648": "Resets now",
+  "e5e8ba5c8b18773d": [
+    "Resets in ",
+    [
+      "duration"
+    ]
+  ],
+  "61a9f136565a6f0a": [
+    [
+      "percent"
+    ],
+    "% back in less than a minute"
+  ],
+  "12e90fa770f18cc9": [
+    [
+      "percent"
+    ],
+    "% back in ",
+    [
+      "duration"
+    ]
+  ],
+  "5ecc2ff109859f2d": [
+    [
+      "percent"
+    ],
+    "% more in ",
+    [
+      "duration"
+    ]
   ],
   "e38451cf750023a4": [
     "Even pace: ",
@@ -25296,7 +25355,12 @@
       }
     ]
   ],
-  "22bd58185b10a01c": ["Lead · ", ["title"]],
+  "22bd58185b10a01c": [
+    "Lead · ",
+    [
+      "title"
+    ]
+  ],
   "bbf04c5214fca9bb": "Delivery",
   "cb6e80b32c4159b4": "Queue",
   "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
@@ -25709,6 +25773,16 @@
   "5a4824588f511bd9": "models",
   "bdd4f321d5e8a584": "The settings update failed.",
   "d6cd96276e3373fc": "Its saved settings, including any custom command, will be removed.",
+  "429e90816617ff74": "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
+  "65b2bd09ed92bcab": [
+    "Remove ",
+    [
+      "provider"
+    ],
+    "?"
+  ],
+  "047c13a2f1e27fd7": "Its saved settings are reset and it is turned off. You can turn it on again in Settings. Chats stay, but need another account to continue.",
+  "4f412d4561cea094": "Its saved settings, including any custom command, will be removed. Chats stay, but need another account to continue.",
   "2d27e987622232bd": [
     "Remove the ",
     [
@@ -25810,6 +25884,7 @@
   "ff96bb4d949b8f78": "Gemini or Vertex AI express key.",
   "945b72d3ecaa2705": "The project's ID, not its name.",
   "179f379d4573d10f": "e.g. dsh",
+  "d5dad9e69417968a": "Uses the same sign-in as another provider on this computer.",
   "0739a81c1e02a6b3": "Signed in.",
   "3a94f973b9a860e6": [
     "Turn on ",
@@ -26783,7 +26858,7 @@
   "a8e582922e9a7ff3": "Allowed",
   "874596678e6f3e2c": "Not granted",
   "0a570a74e01a6da5": "Tunnel not working",
-  "19bceaa4b0a695ee": "Couldn't check T3 Connect",
+  "7e80b1e254f06d1e": "Couldn't check MeshRouter Connect",
   "6c350cb3d31f0b1f": "Could not read environment cloud link state.",
   "e7ed649228ac3e85": [
     "Could not read environment cloud link state: ",
@@ -26998,9 +27073,6 @@
   "5361d09fdf72c0cd": "this computer",
   "94b617cace084a2a": "Add to",
   "14fbfdfe3942490e": "Run it with",
-  "596e5c600e51ba61": "To use both, add this provider twice.",
-  "44f99acd6f555bca": "Claude Code can't use this provider.",
-  "7f66b78bfb51c314": "Codex can't use this provider.",
   "3f43552a14e052fd": [
     [
       "program"
@@ -27160,6 +27232,7 @@
   "d181a1d2375f328d": "Too many tries. Wait a minute.",
   "d2f89e540d60ba77": "Update your website first, then try again.",
   "95a16b26eabf96a1": "MeshRouter can't use the camera. Allow it in Settings, or paste the code.",
+  "9860beb6114985f9": "Computers added by the last account were removed from this iPhone.",
   "609b49217b8da394": "This thread's computer is off or isn't one of yours. If it is off, turn it on; it appears here by itself.",
   "26e7c02c501cdbbc": "MeshRouter does not send notifications to phones yet. Open the app to see new replies.",
   "d3d0259c784b3963": "No providers match.",
@@ -27289,8 +27362,8 @@
     ],
     " key."
   ],
-  "c43547340ad1ea3c": [
-    "Your recording, its words and your tone, language and word settings go straight to ",
+  "20de755a5cda7cb8": [
+    "With your key, your recording, its words and your tone, language and word settings go straight to ",
     [
       "provider"
     ],
@@ -27313,13 +27386,7 @@
   ],
   "30b540ae90d705c1": "Your Watch gets this key by itself.",
   "bf2f8bb38ed0b398": "Only tones need a key.",
-  "7b5c13452fd14848": [
-    "Until there is a key, the app’s mic uses ",
-    [
-      "product"
-    ],
-    "’s own voice typing, without tone. Dictate in the keyboard stays off."
-  ],
+  "4dca39237caa717f": "Until there is a key, tones and Dictate in the keyboard stay off.",
   "52ad2406c53b78e2": [
     "Remove ",
     [
@@ -27334,12 +27401,8 @@
     ],
     " there near your iPhone."
   ],
-  "253f274cbe018ac7": [
-    "Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ",
-    [
-      "product"
-    ],
-    "’s own voice typing. Your Watch removes its copy the next time you open ",
+  "92316136b9a1be17": [
+    "Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic then uses your website’s voice typing, or Apple’s built-in dictation if there is none. Your Watch removes its copy the next time you open ",
     [
       "product"
     ],
@@ -27526,6 +27589,13 @@
     ],
     ". You can download it again."
   ],
+  "cab109d535f035ae": [
+    "Dictate in the keyboard then needs a ",
+    [
+      "provider"
+    ],
+    " key. You can download the model again."
+  ],
   "66fb539d81f4fa86": "Tone",
   "f59e0d9f6e3775ba": "Used by the keyboard, this app and the Watch.",
   "229e87c9e0c77e2d": "My own instructions",
@@ -27629,6 +27699,38 @@
   "a4526c7abac112e2": "Plain words used: Groq’s limit is reached.",
   "a659f8dc734877da": "Plain words used: clean-up didn’t work.",
   "f4fb0684b0d7e8dd": "Plain words used: no internet.",
+  "75c68693756e0b7f": "Nothing to write.",
   "a497ed02864ad9d0": "Didn’t hear anything. Tap the mic again to send it anyway.",
-  "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?"
+  "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?",
+  "87d2ccc19e37254a": [
+    [
+      "program"
+    ],
+    " can't use this provider."
+  ],
+  "e96af48095f996ea": [
+    "Update MeshRouter on ",
+    [
+      "computer"
+    ],
+    " to run this account on Pi."
+  ],
+  "1e7407469e97fa46": "Pi has no Plan mode, and runs commands without a sandbox.",
+  "e7c5095532619ab5": "Suggested",
+  "4763a5ccbc74e89d": [
+    "Pi isn't installed on ",
+    [
+      "computer"
+    ],
+    ". Run this in a terminal there:"
+  ],
+  "e73bc18388327c0e": [
+    "Chats on this account carry on in ",
+    [
+      "program"
+    ],
+    ". Each gets a summary of the conversation so far. A reply that is running now may stop."
+  ],
+  "b0a6c1486dce5ef7": "through Pi",
+  "8ff5b4549434296e": "To use more than one, add this provider again."
 }

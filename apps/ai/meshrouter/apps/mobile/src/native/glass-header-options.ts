@@ -7,6 +7,8 @@ import { nativeHeaderScrollEdgeEffects } from "./scrollEdgeEffects";
 export type AppScreenOptions = NativeStackNavigationOptions & {
   readonly unstable_navigationItemStyle?: "editor";
   readonly unstable_headerMinimizationBehavior?: "onScrollUp" | "never";
+  /** On a phone the bar takes its page's colour, without a band or a line. Sheets leave it out. */
+  readonly headerOnPage?: boolean;
 };
 
 /** A transparent bar that content scrolls under, with UIKit's scroll-edge blur where it has one. */
@@ -17,7 +19,7 @@ export const GLASS_HEADER_OPTIONS: AppScreenOptions = {
   headerShadowVisible: false,
   headerShown: true,
   headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED ? { backgroundColor: "transparent" } : undefined,
-  headerTitleStyle: { fontSize: 18, fontWeight: "800" },
+  headerTitleStyle: { fontSize: 17, fontWeight: "600" },
   headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
   scrollEdgeEffects: NATIVE_LIQUID_GLASS_SUPPORTED
     ? nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version)

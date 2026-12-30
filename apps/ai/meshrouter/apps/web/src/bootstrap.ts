@@ -1,3 +1,4 @@
+import { gateReady } from "./gate/installGuards";
 import { showBootError } from "./lib/bootError";
 import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 
@@ -11,8 +12,11 @@ for (const name of ["dispose", "asyncDispose"] as const) {
 }
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-export const boot = import("./main")
-  .then(({ startup }) => startup)
+// Importing main hydrates drafts and starts connections before the first React render.
+export const boot = gateReady
+  .then(async (ready) => {
+    if (ready) await (await import("./main")).startup;
+  })
   .catch((error: unknown) => {
     if (!chunkLoadState.reloadScheduled) showBootError(error);
   });

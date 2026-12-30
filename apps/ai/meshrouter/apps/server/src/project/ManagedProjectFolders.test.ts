@@ -171,6 +171,44 @@ it.effect("offers a Scratch folder when Git is not installed", () =>
   ),
 );
 
+it.effect("answers a connecting client without waiting for a stuck Git check", () =>
+  Effect.gen(function* () {
+    const gitStarted = yield* Deferred.make<void>();
+    let stuck = true;
+    const stuckAtStartup = Layer.effect(
+      VcsProcess.VcsProcess,
+      Effect.map(
+        VcsProcess.VcsProcess,
+        (real) =>
+          ({
+            run: (input) =>
+              stuck
+                ? Deferred.succeed(gitStarted, undefined).pipe(Effect.andThen(Effect.never))
+                : real.run(input),
+          }) satisfies VcsProcess.VcsProcess["Service"],
+      ),
+    ).pipe(Layer.provide(VcsProcess.layer), Layer.provide(NodeServices.layer));
+    yield* withScratch(
+      ({ baseDir }) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+          const quick = yield* Effect.forkChild(scratch.quickScratchRoot);
+          yield* Deferred.await(gitStarted);
+          yield* TestClock.adjust("200 millis");
+          assert.isTrue(Option.isNone(yield* Fiber.join(quick)));
+
+          stuck = false;
+          const root = Option.some(path.resolve(baseDir, "scratch"));
+          assert.deepEqual(yield* scratch.settledScratchRoot, root);
+          stuck = true;
+          assert.deepEqual(yield* scratch.quickScratchRoot, root);
+        }),
+      { vcsProcess: stuckAtStartup },
+    );
+  }),
+);
+
 it.effect("waits out timed-out Git checks until Git answers", () =>
   Effect.gen(function* () {
     const secondCheckFailed = yield* Deferred.make<void>();

@@ -322,6 +322,7 @@ const instanceName = ({ instanceId, driver, explicitInstance }: ProviderInstance
     instanceId,
     driver,
     displayName: explicitInstance?.displayName,
+    apiProvider: explicitInstance?.apiProvider,
   });
 
 /**

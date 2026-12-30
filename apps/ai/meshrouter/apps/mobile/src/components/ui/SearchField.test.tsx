@@ -11,6 +11,7 @@ const nativeInput = vi.hoisted(() => ({
 vi.mock("react-native", async () => {
   const { useLayoutEffect, useState } = await import("react");
   return {
+    Platform: { OS: "ios" },
     View: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     Pressable: ({ children, onPress }: { children: React.ReactNode; onPress: () => void }) => (
       <button onClick={onPress}>{children}</button>

@@ -11,22 +11,22 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
 import { ConnectionDiagnosisDetails, useConnectionDiagnosis } from "./ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "./ConnectionFormField";
-import { ConnectionStatusDot } from "./ConnectionStatusDot";
+import { EnvironmentConnectionIcon } from "./ConnectionStatusDot";
 import { environmentStatusText } from "./environmentStatusText";
-import { isGateApp } from "../../gate/isGateApp";
 import type { MessageResolver } from "../../i18n/messages";
 
 function connectionStatusLabel(
@@ -67,6 +67,9 @@ export function ConnectionEnvironmentRow(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { fontScale } = useWindowDimensions();
+  // Beside large text, the controls leave a name too little room for one word.
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
   const url = props.draftUrl ?? localUrl;
   const setUrl = (nextUrl: string) => {
@@ -89,10 +92,6 @@ export function ConnectionEnvironmentRow(props: {
   const freeze = enabled
     ? hostFreezeNotice(props.environment.environmentLabel, serverConfig?.lastEventLoopStall, m)
     : null;
-  const isRetrying =
-    enabled &&
-    (props.environment.connectionState === "connecting" ||
-      props.environment.connectionState === "reconnecting");
   const handleSave = async () => {
     const trimmedUrl = url.trim();
     const result = await props.onUpdate(props.environment.environmentId, {
@@ -114,7 +113,7 @@ export function ConnectionEnvironmentRow(props: {
   };
 
   // The gate decides which computers there are and where; the switch above turns one off.
-  const fixedAddress = isGateApp || props.environment.isRelayManaged;
+  const fixedAddress = props.environment.isGate || props.environment.isRelayManaged;
   const toggleLabel = props.opensDetails
     ? gt`Manage ${{ environment: props.environment.environmentLabel }}`
     : props.expanded
@@ -123,129 +122,135 @@ export function ConnectionEnvironmentRow(props: {
 
   return (
     <View className="bg-grouped-card">
-      <View className="flex-row items-center gap-3 px-4 py-3.5">
+      <View
+        className={cn("gap-3 px-4 py-3.5", stacked ? "items-stretch" : "flex-row items-center")}
+      >
         <Pressable
-          className="min-w-0 flex-1 gap-0.5 active:opacity-70"
+          className={cn(
+            "flex-row items-center gap-[16px] active:opacity-70",
+            !stacked && "min-w-0 flex-1",
+          )}
           accessibilityRole="button"
           accessibilityLabel={toggleLabel}
           onPress={props.onToggle}
         >
-          <View className="flex-row items-center gap-1.5">
-            <ConnectionStatusDot
-              state={enabled || unsupported ? props.environment.connectionState : "available"}
-              pulse={isRetrying}
-              size={8}
-            />
-            <EnvironmentMachineSymbol
-              kind={resolveEnvironmentMachineKind(serverConfig)}
-              size={14}
-              tintColorClassName="accent-foreground-muted"
-            />
+          <EnvironmentConnectionIcon
+            kind={resolveEnvironmentMachineKind(serverConfig)}
+            state={enabled || unsupported ? props.environment.connectionState : "available"}
+          />
+          <View className="min-w-0 flex-1 gap-0.5">
             <Text
-              className="min-w-0 flex-shrink text-base font-t3-bold leading-snug text-foreground"
-              numberOfLines={1}
+              textRole="rowTitle"
+              className="text-foreground"
+              numberOfLines={lineLimit(1, fontScale)}
             >
               {props.environment.environmentLabel}
             </Text>
-          </View>
-          {!props.environment.isRelayManaged && props.environment.displayUrl.trim() ? (
-            <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-              {props.environment.displayUrl}
-            </Text>
-          ) : null}
-          {diagnosis ? (
-            <>
-              <Text className="text-xs text-danger-foreground">{diagnosis.headline}</Text>
-              {diagnosis.retryAttempt !== null ? (
-                <Text className="text-xs text-foreground-muted">
-                  {gt`Retrying · attempt ${{ attempt: diagnosis.retryAttempt }}`}
+            {!props.environment.isRelayManaged && props.environment.displayUrl.trim() ? (
+              // In full: the port at its end tells two servers on one computer apart.
+              <Text textRole="rowDetail" className="text-foreground-muted">
+                {props.environment.displayUrl}
+              </Text>
+            ) : null}
+            {diagnosis ? (
+              <>
+                <Text textRole="rowDetail" className="text-danger-foreground">
+                  {diagnosis.headline}
                 </Text>
-              ) : null}
-            </>
-          ) : statusLabel ? (
-            <Text
-              className={cn(
-                "text-xs",
-                hasConnectionFailure ? "text-danger-foreground" : "text-foreground-muted",
-              )}
-              numberOfLines={props.expanded ? undefined : 1}
-              selectable={props.expanded}
-            >
-              {statusLabel}
-              {statusTraceId ? (
-                <ConnectionTraceId
-                  traceId={statusTraceId}
-                  tone={hasConnectionFailure ? "danger" : "muted"}
-                  activation="longPress"
-                />
-              ) : null}
-            </Text>
-          ) : null}
-          {freeze ? (
-            <Text
-              className="text-xs text-warning-foreground"
-              numberOfLines={props.expanded ? undefined : 1}
-            >
-              {`${freeze.title}. ${freeze.description}`}
-            </Text>
-          ) : null}
+                {diagnosis.retryAttempt !== null ? (
+                  <Text textRole="rowDetail" className="text-foreground-muted">
+                    {gt`Retrying · attempt ${{ attempt: diagnosis.retryAttempt }}`}
+                  </Text>
+                ) : null}
+              </>
+            ) : statusLabel ? (
+              <Text
+                textRole="rowDetail"
+                className={cn(
+                  hasConnectionFailure ? "text-danger-foreground" : "text-foreground-muted",
+                )}
+                numberOfLines={props.expanded ? undefined : lineLimit(2, fontScale)}
+                selectable={props.expanded}
+              >
+                {statusLabel}
+                {statusTraceId ? (
+                  <ConnectionTraceId
+                    traceId={statusTraceId}
+                    tone={hasConnectionFailure ? "danger" : "muted"}
+                    activation="longPress"
+                  />
+                ) : null}
+              </Text>
+            ) : null}
+            {freeze ? (
+              <Text
+                textRole="rowDetail"
+                className="text-warning-foreground"
+                numberOfLines={props.expanded ? undefined : lineLimit(1, fontScale)}
+              >
+                {`${freeze.title}. ${freeze.description}`}
+              </Text>
+            ) : null}
+          </View>
         </Pressable>
 
-        {props.onSetPinned ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              props.environment.isPinned
-                ? gt`Unpin ${{ environment: props.environment.environmentLabel }}`
-                : gt`Pin ${{ environment: props.environment.environmentLabel }}`
-            }
-            accessibilityState={{ selected: props.environment.isPinned }}
-            onPress={() =>
-              props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
-            }
-            className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
-          >
-            <SymbolView
-              name="pin"
-              size={15}
-              tintColorClassName={
-                props.environment.isPinned ? "accent-foreground" : "accent-icon-muted"
+        <View className="flex-row items-center justify-end gap-3">
+          {props.onSetPinned ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                props.environment.isPinned
+                  ? gt`Unpin ${{ environment: props.environment.environmentLabel }}`
+                  : gt`Pin ${{ environment: props.environment.environmentLabel }}`
               }
-              type="monochrome"
-            />
-          </Pressable>
-        ) : null}
+              accessibilityState={{ selected: props.environment.isPinned }}
+              onPress={() =>
+                props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
+              }
+              hitSlop={5}
+              className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+            >
+              <SymbolView
+                name="pin"
+                size={15}
+                tintColorClassName={
+                  props.environment.isPinned ? "accent-foreground" : "accent-icon-muted"
+                }
+                type="monochrome"
+              />
+            </Pressable>
+          ) : null}
 
-        {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
-        <ThemedSwitch
-          accessibilityLabel={gt`Enable ${{ environment: props.environment.environmentLabel }}`}
-          style={{ alignSelf: "center" }}
-          disabled={unsupported && !canRetry}
-          onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
-          value={enabled}
-        />
-        {!props.opensDetails ? (
-          <Pressable
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            onPress={props.onToggle}
-            style={{
-              minWidth: 44,
-              minHeight: 44,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <SymbolView
-              name="chevron.down"
-              size={12}
-              tintColorClassName="accent-icon-subtle"
-              type="monochrome"
-              style={{ transform: [{ rotate: props.expanded ? "180deg" : "0deg" }] }}
-            />
-          </Pressable>
-        ) : null}
+          <ThemedSwitch
+            accessibilityLabel={gt`Enable ${{ environment: props.environment.environmentLabel }}`}
+            style={{ alignSelf: "center" }}
+            disabled={unsupported && !canRetry}
+            onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
+            value={enabled}
+          />
+          {!props.opensDetails ? (
+            <Pressable
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              onPress={props.onToggle}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <SymbolView
+                name="chevron.down"
+                size={12}
+                tintColorClassName="accent-icon-subtle"
+                type="monochrome"
+                style={{ transform: [{ rotate: props.expanded ? "180deg" : "0deg" }] }}
+              />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {/* Opens in place without a resize or fade: those animations held the details back for
@@ -260,9 +265,9 @@ export function ConnectionEnvironmentRow(props: {
           ) : null}
           {props.environment.isRelayManaged ? (
             <Text className="text-sm text-foreground-muted">
-              {gt`Managed by ${{ product: "T3 Connect" }}. Tunnel details update automatically.`}
+              {gt`Managed by ${{ product: "MeshRouter Connect" }}. Tunnel details update automatically.`}
             </Text>
-          ) : isGateApp ? null : (
+          ) : props.environment.isGate ? null : (
             <ConnectionFormField
               label="URL"
               autoCapitalize="none"
@@ -274,88 +279,35 @@ export function ConnectionEnvironmentRow(props: {
             />
           )}
 
-          {Platform.OS === "android" ? (
-            <View className="flex-row items-center justify-end gap-2">
-              {fixedAddress ? null : (
-                <View className="flex-1">
-                  <Button
-                    label={gt`Save`}
-                    tone="primary"
-                    fullWidth
-                    onPress={() => {
-                      void handleSave();
-                    }}
-                  />
-                </View>
-              )}
+          <View className="flex-row items-center justify-end gap-2">
+            {fixedAddress ? null : (
+              <View className="flex-1">
+                <Button
+                  label={gt`Save`}
+                  tone="primary"
+                  fullWidth
+                  onPress={() => {
+                    void handleSave();
+                  }}
+                />
+              </View>
+            )}
+            <IconButton
+              accessibilityLabel={gt`Reconnect environment`}
+              icon="arrow.clockwise"
+              variant="tonal"
+              disabled={!enabled}
+              onPress={() => props.onReconnect(props.environment.environmentId)}
+            />
+            {props.environment.isGate ? null : (
               <IconButton
-                accessibilityLabel={gt`Reconnect environment`}
-                icon="arrow.clockwise"
-                variant="tonal"
-                disabled={!enabled}
-                onPress={() => props.onReconnect(props.environment.environmentId)}
+                accessibilityLabel={gt`Remove environment`}
+                icon="trash"
+                variant="danger"
+                onPress={() => props.onRemove(props.environment.environmentId)}
               />
-              {isGateApp ? null : (
-                <IconButton
-                  accessibilityLabel={gt`Remove environment`}
-                  icon="trash"
-                  variant="danger"
-                  onPress={() => props.onRemove(props.environment.environmentId)}
-                />
-              )}
-            </View>
-          ) : (
-            <View className="flex-row justify-end gap-2">
-              {fixedAddress ? null : (
-                <Pressable
-                  className="min-h-[42px] flex-1 flex-row items-center justify-center gap-1.5 rounded-[14px] bg-primary px-3.5 py-2.5 active:opacity-70"
-                  onPress={handleSave}
-                >
-                  <SymbolView
-                    name="checkmark"
-                    size={13}
-                    tintColorClassName="accent-primary-foreground"
-                    type="monochrome"
-                  />
-                  <Text className="text-xs font-t3-bold tracking-[0.8px] text-primary-foreground">
-                    {gt`Save`.toUpperCase()}
-                  </Text>
-                </Pressable>
-              )}
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={gt`Reconnect environment`}
-                accessibilityState={{ disabled: !enabled }}
-                className="h-[42px] w-[42px] items-center justify-center rounded-[14px] border border-input-border bg-input active:opacity-70 disabled:opacity-40"
-                disabled={!enabled}
-                onPress={() => props.onReconnect(props.environment.environmentId)}
-              >
-                <SymbolView
-                  name="arrow.clockwise"
-                  size={14}
-                  tintColorClassName="accent-icon-subtle"
-                  type="monochrome"
-                />
-              </Pressable>
-
-              {isGateApp ? null : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`Remove environment`}
-                  className="h-[42px] w-[42px] items-center justify-center rounded-[14px] border border-danger-border bg-danger active:opacity-70"
-                  onPress={() => props.onRemove(props.environment.environmentId)}
-                >
-                  <SymbolView
-                    name="trash"
-                    size={14}
-                    tintColorClassName="accent-danger-foreground"
-                    type="monochrome"
-                  />
-                </Pressable>
-              )}
-            </View>
-          )}
+            )}
+          </View>
         </View>
       ) : null}
     </View>

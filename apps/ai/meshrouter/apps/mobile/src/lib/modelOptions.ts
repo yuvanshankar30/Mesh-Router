@@ -2,6 +2,7 @@ import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   resolveProviderInstanceInitials,
+  sharesApiProviderLogo,
   shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import { msg, type M, mSource } from "gt-react-native";
@@ -414,6 +415,9 @@ export function pickerAccounts(config: T3ServerConfig | undefined, projectId: Pr
     instanceId: provider.instanceId,
     displayName: resolveProviderInstanceDisplayName(provider),
     driverKind: provider.driver,
+    accentColor: normalizeProviderAccentColor(
+      provider.accentColor ?? config?.settings?.providerInstances[provider.instanceId]?.accentColor,
+    ),
     snapshot: provider,
     enabled: isProviderEnabledForProject(config, provider, projectId),
     acpRegistryAgentId: registryAgentId(config, provider.instanceId),
@@ -454,6 +458,7 @@ function computeModelOptions(
         instanceId,
         driver,
         displayName: snapshot?.displayName ?? instance?.displayName,
+        apiProvider: snapshot?.apiProvider ?? instance?.apiProvider,
       }),
       driverKind: driver,
       acpRegistryAgentId: registryAgentId(config, instanceId),
@@ -463,8 +468,12 @@ function computeModelOptions(
     return {
       displayName: entry.displayName,
       ...(accentColor ? { accentColor } : {}),
-      showBadge: shouldShowInstanceBadge({ ...entry, accentColor }, badgeEntries),
-      initials: resolveProviderInstanceInitials(entry, badgeEntries),
+      showBadge: shouldShowInstanceBadge(
+        { ...entry, accentColor },
+        badgeEntries,
+        sharesApiProviderLogo,
+      ),
+      initials: resolveProviderInstanceInitials(entry, badgeEntries, sharesApiProviderLogo),
     };
   };
 

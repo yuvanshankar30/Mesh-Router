@@ -55,6 +55,8 @@ export interface ChatRequest {
   readonly topP?: number | undefined;
   readonly stop?: ReadonlyArray<string> | undefined;
   readonly responseFormat?: unknown;
+  /** The level the person picked; absent for Default. */
+  readonly effort?: string | undefined;
 }
 
 /** What a corrective retry has taken out of the body. */
@@ -64,7 +66,8 @@ export type Removed =
   | "streamOptions"
   | "parallelToolCalls"
   | "responseFormat"
-  | "stop";
+  | "stop"
+  | "effort";
 
 export const IMAGE_NOTE = "[Image left out: this model cannot see images.]";
 export const DOCUMENT_NOTE = "[A document was attached; this provider takes text only.]";
@@ -234,6 +237,11 @@ export const toChatBody = (request: ChatRequest, options: ChatBodyOptions): Json
     ...(request.responseFormat && !removed.has("responseFormat")
       ? { response_format: request.responseFormat }
       : {}),
+    ...(request.effort && !removed.has("effort")
+      ? quirks.has("reasoning-object")
+        ? { reasoning: { effort: request.effort } }
+        : { reasoning_effort: request.effort }
+      : {}),
     ...(request.tools.length > 0
       ? {
           tools: request.tools.map((tool) => ({
@@ -262,6 +270,9 @@ export const toChatBody = (request: ChatRequest, options: ChatBodyOptions): Json
   };
 };
 
+/** An error that names the effort field. `reasoning_content` and the like do not match. */
+export const EFFORT_REFUSAL = /reasoning_effort|output_config|\beffort\b|\breasoning\b/i;
+
 /**
  * What to take out after a refusal, going by the field the error names. Undefined when nothing
  * more can be removed.
@@ -289,6 +300,7 @@ export const correctiveRemoval = (
     ["parallelToolCalls", "parallel_tool_calls" in body, /parallel_tool_calls/i],
     ["responseFormat", "response_format" in body, /response_format|json_schema/i],
     ["stop", "stop" in body, /\bstop(_sequences?)?\b/i],
+    ["effort", "reasoning_effort" in body || "reasoning" in body, EFFORT_REFUSAL],
   ];
   const found = candidates.find(([, present, pattern]) => present && pattern.test(error))?.[0];
   // OpenRouter answers 404 when no model it has takes images. Any other 404 is a wrong model.

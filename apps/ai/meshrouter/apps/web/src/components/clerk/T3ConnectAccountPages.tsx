@@ -16,7 +16,6 @@ export const T3_CONNECT_ACCOUNT_PAGES = [
     content: <MobileClientsUserProfilePage />,
   },
   {
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- product name
     label: "MeshRouter Connect",
     url: "t3-connect",
     icon: <ServerIcon className="size-4" />,

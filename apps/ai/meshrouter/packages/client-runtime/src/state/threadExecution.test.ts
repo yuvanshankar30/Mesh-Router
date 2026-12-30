@@ -31,7 +31,9 @@ import {
   deriveThreadRuntime,
   formatSelectedEffort,
   isBackgroundWorkStopPending,
+  presentPendingBackgroundWork,
   presentRunStop,
+  splitPendingBackgroundWork,
   threadRuntimeHasInterruptibleRun,
   deriveThreadPendingBackgroundTasks,
 } from "./threadExecution.ts";
@@ -421,6 +423,42 @@ describe("thread execution presentation", () => {
       ])?.providerStarting,
     ).toEqual({ instanceId, driver, apiProviderId: "openrouter", displayName: "Office" });
   });
+
+  it("says Pi is starting for an API account on it, whatever the chat ran on before", () => {
+    const startingRun = run("run-starting", 1, "starting");
+    const instanceId = startingRun.providerInstanceId;
+    const projection = {
+      ...v2Projection,
+      runs: [startingRun],
+      // Left over from when the account ran on Claude Code.
+      providerSessions: [
+        {
+          providerInstanceId: instanceId,
+          driver: ProviderDriverKind.make("claudeAgent"),
+          status: "starting",
+          startupPhase: "hooks",
+        },
+      ] as unknown as typeof v2Projection.providerSessions,
+      updatedAt: now,
+    };
+    const driver = ProviderDriverKind.make("pi");
+
+    const activity = deriveThreadActivityRun(projection, [
+      {
+        instanceId,
+        driver,
+        displayName: "Token Factory",
+        apiProvider: { id: "nebius", name: "Nebius Token Factory" },
+      },
+    ]);
+    expect(activity?.providerStartingLabel).toBe("Starting Pi");
+    expect(activity?.providerStarting).toEqual({
+      instanceId,
+      driver,
+      apiProviderId: "nebius",
+      displayName: "Token Factory",
+    });
+  });
 });
 
 describe("formatSelectedEffort", () => {
@@ -720,5 +758,98 @@ describe("usageLimitNoticeResetAt", () => {
         nowMs: Date.parse(now),
       }),
     ).toBe(expected);
+  });
+});
+
+describe("background task status clearing", () => {
+  it("shows 'Waiting on a background task' while pending and clears after all tasks finish", () => {
+    const activeTasks = deriveThreadPendingBackgroundTasks(
+      {
+        ...v2Projection,
+        runs: [
+          {
+            id: RunId.make("run-bg"),
+            ordinal: 1,
+            status: "waiting",
+            triggerMessageId: null,
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            modelSelection: v2Projection.thread.modelSelection,
+            startedAt: DateTime.makeUnsafe(Date.parse("2026-12-27T12:00:00.000Z")),
+            completedAt: null,
+            errorMessage: null,
+            errorCode: null,
+            errorClass: null,
+            stopRequestedAt: null,
+            providerRunId: null,
+            providerThreadId: null,
+            usageLimitResetAt: null,
+            usageLimitRecoveredAt: null,
+            usageLimitRecoveryMode: null,
+            usageLimitHandoverToInstanceId: null,
+            backgroundWake: false,
+            latestAttemptId: null,
+          },
+        ],
+        providerThreads: [
+          {
+            id: ProviderThreadId.make("pt-1"),
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            pendingBackgroundTasks: [
+              { taskId: "task-1", kind: "background_task", awaited: true },
+            ],
+          },
+        ],
+      } as unknown as typeof v2Projection,
+      null,
+    );
+    expect(presentPendingBackgroundWork(activeTasks)?.title).toBe("Waiting on a background task");
+    expect(splitPendingBackgroundWork(activeTasks)).toMatchObject({
+      userAction: null,
+      background: { title: "Waiting on a background task", waiting: true },
+    });
+
+    const finishedTasks = deriveThreadPendingBackgroundTasks(
+      {
+        ...v2Projection,
+        runs: [
+          {
+            id: RunId.make("run-bg"),
+            ordinal: 1,
+            status: "completed",
+            triggerMessageId: null,
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            modelSelection: v2Projection.thread.modelSelection,
+            startedAt: DateTime.makeUnsafe(Date.parse("2026-12-27T12:00:00.000Z")),
+            completedAt: DateTime.makeUnsafe(Date.parse("2026-12-27T12:01:00.000Z")),
+            errorMessage: null,
+            errorCode: null,
+            errorClass: null,
+            stopRequestedAt: null,
+            providerRunId: null,
+            providerThreadId: null,
+            usageLimitResetAt: null,
+            usageLimitRecoveredAt: null,
+            usageLimitRecoveryMode: null,
+            usageLimitHandoverToInstanceId: null,
+            backgroundWake: false,
+            latestAttemptId: null,
+          },
+        ],
+        providerThreads: [
+          {
+            id: ProviderThreadId.make("pt-1"),
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            pendingBackgroundTasks: [],
+          },
+        ],
+      } as unknown as typeof v2Projection,
+      null,
+    );
+    expect(finishedTasks).toEqual([]);
+    expect(presentPendingBackgroundWork(finishedTasks)).toBeNull();
+    expect(splitPendingBackgroundWork(finishedTasks)).toEqual({
+      userAction: null,
+      background: null,
+    });
   });
 });

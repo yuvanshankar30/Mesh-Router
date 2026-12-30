@@ -2,6 +2,7 @@ import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -16,7 +17,8 @@ import type {
   ConnectionAttemptStage,
   PreparedConnection,
 } from "./model.ts";
-import { ConnectionTransientError } from "./model.ts";
+import { ConnectionTransientError, isGateTarget } from "./model.ts";
+import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import { isHostCredentialRefusal, mapRemoteEnvironmentError } from "./errors.ts";
 import * as ConnectionResolver from "./resolver.ts";
 import {
@@ -63,6 +65,11 @@ export type RoutePreflight = "ready" | "refused" | "unprepared" | "silent" | "un
 
 export type RouteOrder = "responsive" | "saved";
 
+/** The longest a socket waits for the host check of a resume. A live path answers well inside it. */
+const HOST_CHECK_SOCKET_WAIT_MS = 300;
+/** How long a refused socket waits for the reads beside it to say why. */
+const REFUSAL_REASON_WAIT_MS = 2_500;
+
 /**
  * "saved" waits for each route's check in saved order instead of giving direct
  * routes a shared head start, trading slower relay fallback for saved priority.
@@ -91,6 +98,11 @@ export interface ConnectionConnectOptions {
   readonly prioritizedRouteId?: string;
   /** Dials this route alone; the others stay in the entry for a credential it borrows. */
   readonly onlyRouteId?: string;
+  /**
+   * Clears pooled HTTP connections that may have died while the app was away. HTTP requests wait
+   * for it; a socket that needs none of them waits only `HOST_CHECK_SOCKET_WAIT_MS`.
+   */
+  readonly hostCheck?: Effect.Effect<void>;
 }
 
 export class ConnectionDriver extends Context.Service<
@@ -143,7 +155,7 @@ const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(functi
         transient ??= result.failure;
         firstTransient ??= result.failure;
       }
-      // A T3 Connect refusal cannot explain why a direct route failed.
+      // A MeshRouter Connect refusal cannot explain why a direct route failed.
       else if (result.failure.hop === "relay" || result.failure.hop === "tunnel")
         relayRefused ??= result.failure;
       else blocked ??= result.failure;
@@ -448,6 +460,64 @@ export const make = Effect.gen(function* () {
       }),
     );
 
+  /** Opens the socket at once, beside the reads that `resolver.prepare` puts in front of it. */
+  const connectKnown = Effect.fnUntraced(function* (
+    known: ConnectionResolver.KnownGateConnection,
+    hostChecked: Effect.Effect<void>,
+    reportProgress: (progress: ConnectionDriverProgress) => Effect.Effect<void>,
+  ) {
+    const reading = yield* hostChecked.pipe(Effect.andThen(known.readSession), Effect.forkScoped);
+    const sessionRead = Fiber.await(reading).pipe(
+      Effect.map((exit) => (Exit.isSuccess(exit) ? exit.value : null)),
+    );
+    const confirming = yield* hostChecked.pipe(
+      Effect.andThen(known.confirm(sessionRead)),
+      Effect.result,
+      Effect.forkScoped,
+    );
+    yield* hostChecked.pipe(Effect.timeoutOption(HOST_CHECK_SOCKET_WAIT_MS));
+    const prepared: PreparedConnection = { ...known.prepared, sessionRead };
+    yield* reportProgress({ stage: "opening", prepared });
+    const session = yield* sessions.connect(prepared);
+    yield* reportProgress({ stage: "synchronizing", prepared, session });
+    const config = yield* session.initialConfig.pipe(
+      // The gate answers a refused upgrade without a reason the socket can read.
+      Effect.catchTags({
+        ConnectionTransientError: (error) =>
+          Fiber.join(confirming).pipe(
+            Effect.timeoutOption(REFUSAL_REASON_WAIT_MS),
+            Effect.flatMap((confirmed) =>
+              Effect.fail(
+                Option.isSome(confirmed) && confirmed.value._tag === "Failure"
+                  ? confirmed.value.failure
+                  : error,
+              ),
+            ),
+          ),
+      }),
+      Effect.raceFirst(
+        Fiber.join(confirming).pipe(
+          // Only a computer that said no ends a socket that may still open.
+          Effect.flatMap((confirmed) =>
+            confirmed._tag === "Failure" && confirmed.failure._tag === "ConnectionBlockedError"
+              ? Effect.fail(confirmed.failure)
+              : Effect.never,
+          ),
+        ),
+      ),
+    );
+    // The computer may have been updated since its descriptor was saved.
+    const { environment } = config;
+    const compatibilityError = orchestrationProtocolCompatibilityError(environment);
+    if (compatibilityError !== null) return yield* compatibilityError;
+    return {
+      prepared: Equal.equals(environment, prepared.descriptor)
+        ? prepared
+        : { ...prepared, descriptor: environment },
+      session,
+    } satisfies RouteConnection;
+  });
+
   const connect = Effect.fn("ConnectionDriver.connect")(function* (
     entry: ConnectionCatalogEntry,
     reportProgress: (progress: ConnectionDriverProgress) => Effect.Effect<void>,
@@ -460,11 +530,25 @@ export const make = Effect.gen(function* () {
       "connection.route.count": connectionRoutes(entry).length,
     });
     yield* reportProgress({ stage: "preparing" });
+    const routes = usableRoutes(entry);
+    const isOneGateRoute = routes.length === 1 && isGateTarget(routes[0]!.target);
+    const hostChecked =
+      options?.hostCheck === undefined
+        ? Effect.void
+        : Fiber.await(yield* Effect.forkScoped(options.hostCheck)).pipe(Effect.asVoid);
+    if (!isOneGateRoute) yield* hostChecked;
     return yield* connectOverRoutes(
       entry,
       (route) => checkRoute(entry, route),
       Effect.fnUntraced(function* (route) {
         yield* reportProgress({ stage: "preparing" });
+        if (isOneGateRoute) {
+          const known = yield* resolver.prepareKnown(routeEntry(entry, route));
+          if (Option.isSome(known)) {
+            return yield* connectKnown(known.value, hostChecked, reportProgress);
+          }
+          yield* hostChecked;
+        }
         const prepared = yield* resolver.prepare(routeEntry(entry, route));
         const directBearerToken =
           prepared.socketHeaders !== undefined && prepared.httpAuthorization?._tag === "Bearer"

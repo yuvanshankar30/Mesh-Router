@@ -115,7 +115,7 @@ function tool(
   return { displayName, labels, icon, summaryAction };
 }
 
-// Codex registers "t3-code-direct" for T3 tools kept out of Code Mode.
+// Codex registers "t3-code-direct" for MeshRouter tools kept out of Code Mode.
 const T3_MCP_SERVER_ALIASES = new Set([
   "t3-code",
   "t3_code",
@@ -501,7 +501,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   tool_search: tool(["Search", "Searching", "Searched", "MeshRouter tools"], "tool-search"),
 } satisfies Record<string, T3McpToolDefinition>;
 
-/** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */
+/** Every MeshRouter MCP tool with row and summary copy; the server type-checks its toolkits against it. */
 export type T3McpToolId = keyof typeof T3_MCP_TOOL_DEFINITIONS;
 
 const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = T3_MCP_TOOL_DEFINITIONS;

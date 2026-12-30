@@ -1,6 +1,10 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+// These register something the whole app relies on, so they run at launch and not when first used
+// (`inlineRequires` in metro.config.js). Import no name from them here: Metro then drops these.
+import "./state/use-selected-thread-requests";
+import "@t3tools/client-runtime/highlighting-extensions";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -81,10 +85,14 @@ import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import {
   gateSessionAtom,
+  removalAtom,
   installGateSession,
+  LAUNCH_WAIT_MS,
+  hasWebsiteComputers,
   readKnownComputers,
   reportGateActivity,
 } from "./gate/session";
+import { hasDirectComputerAtom, installDirectComputerHooks } from "./gate/directComputers";
 import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
@@ -272,6 +280,8 @@ function installForegroundReturns(): () => void {
   return () => subscription.remove();
 }
 
+// First: the next line asks who is signed in, and another person waits for these.
+installDirectComputerHooks();
 const appServiceDisposers = [
   installGateSession(),
   installUiRuntimeMemoryWarningGc(),
@@ -318,7 +328,12 @@ const WELCOME_PRELOAD_MS = 1_500;
 function GateLaunch() {
   const session = useAtomValue(gateSessionAtom, (value) => value.state);
   const [hasComputers] = useState(() => readKnownComputers() !== null);
-  const pending = session === "unknown" && !hasComputers;
+  const catalogReady = useAtomValue(environmentCatalog.catalogValueAtom, (value) => value.isReady);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  // Signed out, Welcome waits to hear whether there is a computer to open without it.
+  const pending =
+    (session === "unknown" && !hasComputers && !hasDirectComputer) ||
+    (session === "signed-out" && !catalogReady);
   const decided = useRef(false);
   const { colorScheme } = useControlTheme();
 
@@ -326,7 +341,7 @@ function GateLaunch() {
   useLayoutEffect(() => {
     if (decided.current || pending) return;
     decided.current = true;
-    if (session !== "signed-out") return;
+    if (session !== "signed-out" || hasDirectComputer) return;
     whenRootNavigationReady(() => {
       // A notification or link already chose its own destination.
       const routes = rootNavigationRef.getRootState()?.routes;
@@ -343,7 +358,7 @@ function GateLaunch() {
         }
       });
     });
-  }, [colorScheme, pending, session]);
+  }, [colorScheme, hasDirectComputer, pending, session]);
 
   return <SplashScreenCoordinator welcomePending={pending} />;
 }
@@ -408,7 +423,7 @@ export default function App() {
       <CloudAuthProvider>
         <AppearancePreferencesProvider>
           <I18nProvider>
-            <AppContent />
+            <GateContent />
           </I18nProvider>
         </AppearancePreferencesProvider>
       </CloudAuthProvider>
@@ -416,7 +431,32 @@ export default function App() {
   );
 }
 
-function AppContent() {
+function GateContent() {
+  const session = useAtomValue(gateSessionAtom);
+  const removal = useAtomValue(removalAtom);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  const [waited, setWaited] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a gate that stays unwell must not keep the splash up: Welcome opens a little after the chats would have
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), LAUNCH_WAIT_MS + 500);
+    return () => clearTimeout(timer);
+  }, []);
+  if (removal || (session.state === "unknown" && !waited)) return null;
+  // Unmount the old navigation stack, sheets and composer state at a session boundary.
+  return (
+    <AppContent
+      key={session.state === "signed-in" ? session.email : "signed-out"}
+      // A website's chats show only to its person; your own computers need no sign-in.
+      hidePrevious={
+        hasWebsiteComputers()
+          ? session.state !== "signed-in"
+          : session.state === "unknown" && !hasDirectComputer
+      }
+    />
+  );
+}
+
+function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
 
@@ -451,6 +491,7 @@ function AppContent() {
               <NativeLayoutMetricsProvider>
                 <Navigation
                   ref={attachRootNavigation}
+                  initialState={hidePrevious ? { routes: [{ name: "Welcome" }] } : undefined}
                   linking={appLinking}
                   onReady={handleNavigationReady}
                   theme={navigationTheme}
@@ -463,7 +504,7 @@ function AppContent() {
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
             <OverlayPortalHost />
-            <WelcomeAfterSignOut />
+            {hidePrevious ? null : <WelcomeAfterSignOut />}
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

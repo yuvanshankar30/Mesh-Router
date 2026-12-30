@@ -1,10 +1,10 @@
-import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
 import {
   apiHarnessLabel,
   apiProgramMissingText,
   apiServiceName,
   isApiProgramMissing,
 } from "@t3tools/client-runtime/api-accounts";
+import { resolveProviderInstanceBadges } from "@t3tools/client-runtime/state/provider-instance-display";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { Toolbar } from "@base-ui/react/toolbar";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -15,12 +15,7 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
-import {
-  isProviderInstancePickerReady,
-  resolveProviderInstanceInitials,
-  shouldShowInstanceBadge,
-  type ProviderInstanceEntry,
-} from "../../providerInstances";
+import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
 
 export function describeUnavailableInstance(
   entry: ProviderInstanceEntry,
@@ -52,18 +47,6 @@ export function describeUnavailableInstance(
       : entry.status === "warning"
         ? msg`${{ label }}: Limited.`
         : msg`${{ label }}: Not ready.`,
-  );
-}
-
-function sharesApiProviderLogo(
-  entry: Pick<ProviderInstanceEntry, "apiProviderId">,
-  candidate: Pick<ProviderInstanceEntry, "apiProviderId">,
-): boolean {
-  const logo = apiProviderLogo(entry.apiProviderId);
-  return (
-    entry.apiProviderId !== undefined &&
-    (entry.apiProviderId === candidate.apiProviderId ||
-      (logo !== undefined && logo === apiProviderLogo(candidate.apiProviderId)))
   );
 }
 
@@ -156,19 +139,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   const showFavorites = props.showFavorites ?? true;
   const sidebarContentRef = useRef<HTMLDivElement>(null);
   const [selectedIndicatorTop, setSelectedIndicatorTop] = useState<number | null>(null);
-  const badgeTextByInstanceId = new Map(
-    props.instanceEntries
-      .filter((entry) =>
-        shouldShowInstanceBadge(entry, props.instanceEntries, sharesApiProviderLogo),
-      )
-      .map(
-        (entry) =>
-          [
-            entry.instanceId,
-            resolveProviderInstanceInitials(entry, props.instanceEntries, sharesApiProviderLogo),
-          ] as const,
-      ),
-  );
+  const badgeTextByInstanceId = resolveProviderInstanceBadges(props.instanceEntries);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected provider item's DOM offset to position the selection indicator
   useLayoutEffect(() => {
     const content = sidebarContentRef.current;

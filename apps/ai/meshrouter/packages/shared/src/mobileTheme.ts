@@ -11,10 +11,7 @@ import {
   type ThemeAppearance,
   type ThemeColors,
 } from "@t3tools/shared/themePalettes";
-import {
-  STANDARD_THEME_PREVIEW_COLORS,
-  type ThemePreviewColors,
-} from "@t3tools/shared/themePreview";
+import type { ThemePreviewColors } from "@t3tools/shared/themePreview";
 
 export const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
   gray: "#6b7280",
@@ -52,6 +49,206 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
   { id: "material-you", label: "Material You" },
   ...BUILT_IN_THEMES.map((theme) => ({ id: theme.id as MobileThemeId, label: theme.label })),
 ];
+
+/** The phone's own default palette. The web keeps the T3 Code one. */
+export const MOBILE_NEUTRAL_DARK: ThemeColors = {
+  ...T3_CODE_DARK_THEME_COLORS,
+  canvas: "#191919",
+  chrome: "#191919",
+  toolbar: "#191919",
+  toolbarForeground: "#ffffff",
+  toolbarBorder: "#2b2b2b",
+  toolbarControl: "#2a2a2a",
+  toolbarControlForeground: "#eeeeee",
+  toolbarControlHover: "#222222",
+  surface: "#212121",
+  surfaceRaised: "#212121",
+  surfaceOverlay: "#2a2a2a",
+  text: "#eeeeee",
+  textMuted: "#9c9c9c",
+  border: "#333333",
+  input: "#3d3d3d",
+  focus: "#eeeeee",
+  accent: "#eeeeee",
+  accentForeground: "#191919",
+  secondary: "#2d2d2d",
+  secondaryForeground: "#eeeeee",
+  muted: "#2a2a2a",
+  mutedForeground: "#9c9c9c",
+  placeholder: "#9c9c9c",
+  secondaryLabel: "#9c9c9c",
+  iconMuted: "#8c8c8c",
+  error: "#ff5c5c",
+  errorForeground: "#ff7a7a",
+  errorSurface: "#331d1d",
+  warning: "#f0b429",
+  warningForeground: "#f0b429",
+  warningSurface: "#2f2714",
+  update: "#eeeeee",
+  updateForeground: "#eeeeee",
+  updateSurface: "#2d2d2d",
+  accentSurface: "#2a2a2a",
+  accentSurfaceForeground: "#eeeeee",
+  messageSurface: "#2a2a2a",
+  messageForeground: "#eeeeee",
+  messageAction: "#eeeeee",
+  messageActionForeground: "#191919",
+  messageActionHover: "#d4d4d4",
+  codeBackground: "#212121",
+  codeForeground: "#eeeeee",
+  sidebar: "#191919",
+  sidebarForeground: "#eeeeee",
+  sidebarMutedForeground: "#9c9c9c",
+  sidebarControlSurface: "#2a2a2a",
+  sidebarRowHover: "#222222",
+  sidebarRowActive: "#242424",
+  sidebarRowSelected: "#2a2a2a",
+  sidebarBorder: "#2b2b2b",
+  terminalBackground: "#191919",
+  terminalForeground: "#eeeeee",
+  terminalCursor: "#eeeeee",
+  terminalSelection: "#454545",
+  terminalScrollbar: "#333333",
+  terminalScrollbarHover: "#4a4a4a",
+};
+
+export const MOBILE_NEUTRAL_LIGHT: ThemeColors = {
+  ...T3_CODE_LIGHT_THEME_COLORS,
+  canvas: "#ffffff",
+  chrome: "#ffffff",
+  toolbar: "#ffffff",
+  toolbarForeground: "#0d0d0d",
+  toolbarBorder: "#e6e6e6",
+  toolbarControl: "#ffffff",
+  toolbarControlForeground: "#1c1c1c",
+  toolbarControlHover: "#f4f4f4",
+  surface: "#ffffff",
+  surfaceRaised: "#ffffff",
+  surfaceOverlay: "#ffffff",
+  text: "#1c1c1c",
+  textMuted: "#666666",
+  border: "#e2e2e2",
+  input: "#cfcfcf",
+  focus: "#1c1c1c",
+  accent: "#1c1c1c",
+  accentForeground: "#ffffff",
+  secondary: "#ededed",
+  secondaryForeground: "#1c1c1c",
+  muted: "#f0f0f0",
+  mutedForeground: "#666666",
+  placeholder: "#666666",
+  secondaryLabel: "#666666",
+  iconMuted: "#757575",
+  error: "#d92d20",
+  errorForeground: "#b42318",
+  errorSurface: "#fbeaea",
+  warning: "#c98a00",
+  warningForeground: "#8a5200",
+  warningSurface: "#fbf3e2",
+  update: "#1c1c1c",
+  updateForeground: "#1c1c1c",
+  updateSurface: "#ededed",
+  accentSurface: "#f0f0f0",
+  accentSurfaceForeground: "#1c1c1c",
+  messageSurface: "#f2f2f2",
+  messageForeground: "#1c1c1c",
+  messageAction: "#1c1c1c",
+  messageActionForeground: "#ffffff",
+  messageActionHover: "#3a3a3a",
+  codeBackground: "#f7f7f7",
+  codeForeground: "#1c1c1c",
+  sidebar: "#f7f7f7",
+  sidebarForeground: "#1c1c1c",
+  sidebarMutedForeground: "#666666",
+  sidebarControlSurface: "#ededed",
+  sidebarRowHover: "#f0f0f0",
+  sidebarRowActive: "#ededed",
+  sidebarRowSelected: "#ededed",
+  sidebarBorder: "#e6e6e6",
+  terminalBackground: "#ffffff",
+  terminalForeground: "#1c1c1c",
+  terminalCursor: "#1c1c1c",
+  terminalSelection: "#d9d9d9",
+  terminalScrollbar: "#d6d6d6",
+  terminalScrollbarHover: "#bdbdbd",
+};
+
+type MobileStatusColor =
+  | "running"
+  | "waiting"
+  | "waitingDot"
+  | "failed"
+  | "done"
+  | "idle"
+  | "online"
+  | "added"
+  | "removed"
+  | "tabIdle"
+  | "tabSelected"
+  | "tabPill"
+  | "barTrack"
+  | "barFill"
+  | "disabled";
+
+/** Exact in the default theme; other themes keep the meaning colours and adapt their contrast. */
+const MOBILE_STATUS_COLORS: Readonly<
+  Record<MobileThemeAppearance, Readonly<Record<MobileStatusColor, string>>>
+> = {
+  dark: {
+    running: "#9c9c9c",
+    waiting: "#f0b429",
+    waitingDot: "#f0b429",
+    failed: "#ff7a7a",
+    done: "#eeeeee",
+    idle: "#7a7a7a",
+    online: "#2fb344",
+    added: "#32d74b",
+    removed: "#ff4f6d",
+    tabIdle: "#8c8c8c",
+    tabSelected: "#eeeeee",
+    tabPill: "#2a2a2a",
+    barTrack: "#3a3a3a",
+    barFill: "#eeeeee",
+    disabled: "#767676",
+  },
+  light: {
+    running: "#666666",
+    waiting: "#8a5200",
+    waitingDot: "#b27700",
+    failed: "#b42318",
+    done: "#1c1c1c",
+    idle: "#858585",
+    online: "#2c8a3a",
+    added: "#2c7a32",
+    removed: "#b63445",
+    tabIdle: "#757575",
+    tabSelected: "#1c1c1c",
+    tabPill: "#ededed",
+    barTrack: "#d6d6d6",
+    barFill: "#1c1c1c",
+    disabled: "#8f8f8f",
+  },
+};
+
+function mobileStatusVariables(colors: Readonly<Record<MobileStatusColor, string>>) {
+  return {
+    "--color-status-running": colors.running,
+    "--color-status-waiting": colors.waiting,
+    "--color-status-waiting-dot": colors.waitingDot,
+    "--color-status-failed": colors.failed,
+    "--color-status-done": colors.done,
+    "--color-status-idle": colors.idle,
+    "--color-status-online": colors.online,
+    "--color-diff-added": colors.added,
+    "--color-diff-removed": colors.removed,
+    "--color-tab-idle": colors.tabIdle,
+    "--color-tab-selected": colors.tabSelected,
+    "--color-tab-pill": colors.tabPill,
+    "--color-bar-track": colors.barTrack,
+    "--color-bar-fill": colors.barFill,
+    "--color-disabled": colors.disabled,
+  };
+}
 
 export type MobileThemeVariable = keyof ReturnType<typeof createMobileThemeVariables>;
 export type MobileThemeVariables = Readonly<Record<MobileThemeVariable, string>>;
@@ -542,7 +739,27 @@ export function createMobileThemeVariables(
     c.secondary,
     groupedCard,
   ];
+  const status = MOBILE_STATUS_COLORS[appearance];
+  const readable = (color: string) =>
+    themeColorWithContrast(color, [c.canvas, c.surface, c.toolbarControlHover]);
   return {
+    ...mobileStatusVariables({
+      running: readable(c.textMuted),
+      waiting: readable(status.waiting),
+      waitingDot: readable(status.waitingDot),
+      failed: readable(status.failed),
+      done: c.text,
+      idle: c.iconMuted,
+      online: readable(status.online),
+      added: readable(status.added),
+      removed: readable(status.removed),
+      tabIdle: readable(c.iconMuted),
+      tabSelected: c.text,
+      tabPill: c.secondary,
+      barTrack: c.input,
+      barFill: c.text,
+      disabled: themeColorWithAlpha(c.iconMuted, 0.7),
+    }),
     "--color-screen": c.canvas,
     "--color-sheet": withAlpha(c.chrome, 0.98),
     "--color-sheet-solid": c.chrome,
@@ -613,7 +830,7 @@ export function createMobileThemeVariables(
     "--color-header-foreground": c.toolbarForeground,
     "--color-header-border": c.toolbarBorder,
     "--color-glass-surface": withAlpha(c.surfaceOverlay, 0.74),
-    "--color-glass-fallback": themeColorWithAlpha(groupedCard, appearance === "dark" ? 0.9 : 0.94),
+    "--color-glass-fallback": c.surface,
     "--color-glass-tint": withAlpha(c.surfaceOverlay, 0.22),
     "--color-status-bar": c.canvas,
     "--color-md-body": c.text,
@@ -646,7 +863,7 @@ export function createMobileThemeVariables(
     "--color-drawer-shadow": withAlpha("#000000", appearance === "dark" ? 0.32 : 0.12),
     "--color-dot-separator": withAlpha(c.textMuted, 0.35),
     "--color-wordmark": c.text,
-    "--color-chevron": withAlpha(c.textMuted, 0.42),
+    "--color-chevron": c.iconMuted,
   };
 }
 
@@ -655,7 +872,7 @@ export function getMobileThemeColors(
   appearance: MobileThemeAppearance,
 ): ThemeColors {
   if (themeId === DEFAULT_MOBILE_THEME_ID) {
-    return appearance === "dark" ? T3_CODE_DARK_THEME_COLORS : T3_CODE_LIGHT_THEME_COLORS;
+    return appearance === "dark" ? MOBILE_NEUTRAL_DARK : MOBILE_NEUTRAL_LIGHT;
   }
   const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? T3_CHAT_THEME;
   return getThemeColorsForAppearance(theme, appearance) ?? theme.colors;
@@ -690,7 +907,7 @@ export function getMobileThemeVariables(
           ),
         }
       : colors;
-  const baseVariables = createMobileThemeVariables(
+  const themedVariables = createMobileThemeVariables(
     mobileColors,
     appearance,
     groupedCard,
@@ -700,6 +917,16 @@ export function getMobileThemeVariables(
         ? [colors.messageAction, colors.messageActionForeground]
         : undefined,
   );
+  const baseVariables: MobileThemeVariables =
+    themeId === DEFAULT_MOBILE_THEME_ID
+      ? {
+          ...themedVariables,
+          ...mobileStatusVariables(MOBILE_STATUS_COLORS[appearance]),
+          "--color-thread-selected": colors.sidebarRowSelected,
+          // The iOS switch thumb is always white and would vanish on the near-white action colour.
+          ...(appearance === "dark" ? { "--color-switch-active-track": "#6e6e73" } : {}),
+        }
+      : themedVariables;
 
   return overrides ? ({ ...baseVariables, ...overrides } as MobileThemeVariables) : baseVariables;
 }
@@ -708,10 +935,10 @@ export function getMobileThemePreviewColors(
   themeId: MobileThemeId,
   appearance: MobileThemeAppearance,
 ): ThemePreviewColors {
-  if (themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you")
-    return STANDARD_THEME_PREVIEW_COLORS[appearance];
-  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? T3_CHAT_THEME;
-  const colors = getThemeColorsForAppearance(theme, appearance) ?? theme.colors;
+  const colors = getMobileThemeColors(
+    themeId === "material-you" ? DEFAULT_MOBILE_THEME_ID : themeId,
+    appearance,
+  );
   return {
     canvas: themeColorToNativeColor(colors.canvas),
     accent: themeColorToNativeColor(colors.accent),

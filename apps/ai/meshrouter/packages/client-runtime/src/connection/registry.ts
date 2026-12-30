@@ -114,7 +114,7 @@ export class EnvironmentRegistry extends Context.Service<
     readonly start: Effect.Effect<void>;
     /**
      * Succeeds with `false` and changes nothing for a platform-managed environment. `adopt` is the
-     * `relayGeneration` of a T3 Connect listing: it skips an environment saved or removed here, or a
+     * `relayGeneration` of a MeshRouter Connect listing: it skips an environment saved or removed here, or a
      * listing a later sign-out ended. `knownAddressOnly` fails like `assertKnownAddress`. Every
      * route takes the registration's label, the name its server reported.
      */
@@ -122,7 +122,7 @@ export class EnvironmentRegistry extends Context.Service<
       registration: ConnectionRegistration,
       options?: RegistrationOptions,
     ) => Effect.Effect<boolean, Persistence.ConnectionPersistenceError | ConnectionBlockedError>;
-    /** Counts sign-out cleanups, each of which ends the T3 Connect listings before it. */
+    /** Counts sign-out cleanups, each of which ends the MeshRouter Connect listings before it. */
     readonly relayGeneration: Effect.Effect<number>;
     /**
      * Fails when the route would add a new address to a saved user environment. Pairing that does
@@ -783,6 +783,14 @@ export const make = Effect.gen(function* () {
       return yield* withLeaseLock(
         target.environmentId,
         Effect.gen(function* () {
+          // A computer the person added themselves stays theirs: a website that lists it too
+          // neither replaces it nor, when it later drops it, deletes it.
+          if (
+            isGateTarget(target) &&
+            (yield* Ref.get(persistedEnvironmentIds)).has(target.environmentId)
+          ) {
+            return true;
+          }
           let applied = true;
           const previous = (yield* SubscriptionRef.get(entries)).get(target.environmentId);
           // The live server name, once followed, outranks the label a refreshed registration
@@ -1010,6 +1018,7 @@ export const make = Effect.gen(function* () {
 
   const reconcileLock = yield* Semaphore.make(1);
   let appliedPlatformRegistrations: ReadonlyArray<PlatformConnectionRegistration> | undefined;
+  let removals = 0;
   // Untraced: platforms repeat unchanged registrations every few seconds, and a
   // span per poll would make idle clients export traces continuously.
   const reconcilePlatform = Effect.fnUntraced(function* (
@@ -1017,7 +1026,9 @@ export const make = Effect.gen(function* () {
   ) {
     if (Equal.equals(appliedPlatformRegistrations, platformRegistrations)) return;
     appliedPlatformRegistrations = undefined;
-    if (yield* applyPlatformRegistrations(platformRegistrations)) {
+    const removalsBefore = removals;
+    // A removal while this ran may have been of a computer this list skipped.
+    if ((yield* applyPlatformRegistrations(platformRegistrations)) && removals === removalsBefore) {
       appliedPlatformRegistrations = platformRegistrations;
     }
   }, reconcileLock.withPermits(1));
@@ -1035,6 +1046,9 @@ export const make = Effect.gen(function* () {
 
     yield* pullRequestRoutingPermissions.forget(environmentId);
     yield* registrations.remove(environmentId);
+    // A platform may list this computer too. Apply its unchanged list again, so that copy returns.
+    removals++;
+    appliedPlatformRegistrations = undefined;
     yield* Ref.update(persistedEnvironmentIds, (current) => {
       const next = new Set(current);
       next.delete(environmentId);

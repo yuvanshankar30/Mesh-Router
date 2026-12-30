@@ -127,6 +127,8 @@ const setup = Effect.fn("TestThreadPr.setup")(function* () {
                 headBranch: "feature",
                 isDraft: false,
                 updatedAt: null,
+                additions: 310,
+                deletions: 24,
               };
             }),
           [WS_METHODS.pullRequestsSubscribeRefreshes]: () => Stream.never,
@@ -165,7 +167,11 @@ const setup = Effect.fn("TestThreadPr.setup")(function* () {
     const [passive] = useState(() => ++mounts);
     const pr = useThreadPr(value);
     return (
-      <output data-name={name} data-passive={passive}>
+      <output
+        data-name={name}
+        data-passive={passive}
+        data-changes={pr?.changes ? `+${pr.changes.additions} -${pr.changes.deletions}` : undefined}
+      >
         {pr?.accessibilityLabel ?? "none"}
       </output>
     );
@@ -189,6 +195,9 @@ const setup = Effect.fn("TestThreadPr.setup")(function* () {
     },
     badge(name = "sidebar") {
       return container.querySelector(`output[data-name="${name}"]`)?.textContent;
+    },
+    changes() {
+      return container.querySelector("output")?.getAttribute("data-changes");
     },
     passive() {
       return container.querySelector("output")?.getAttribute("data-passive");
@@ -245,6 +254,7 @@ it.effect(
       yield* Effect.promise(async () => {
         await h.render();
         expect(h.badge()).toBe("#12 pull request open");
+        expect(h.changes()).toBe("+310 -24");
         const passive = h.passive();
         expect(h.requests).toHaveLength(1);
         await h.render({ visible: false });

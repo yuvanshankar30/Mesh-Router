@@ -817,7 +817,7 @@ describe("AcpAdapter", () => {
       assert.deepEqual(promptTexts.slice(3), ["continue"], "a turn resumes only once");
       assert.deepEqual(turnStarts, [undefined, watchedChecks[0], undefined, watchedChecks[2]]);
 
-      // A blank reply keeps the runtime, and may follow a T3 tool that worked.
+      // A blank reply keeps the runtime, and may follow a MeshRouter tool that worked.
       blankReply = { blankReply: true };
       yield* acp.thread.turn("turn 3");
       const spawned = acp.spawnCount();
@@ -2811,9 +2811,9 @@ describe("AcpAdapter", () => {
                 rawInput: { variant: "WebFetch", url: "https://t3.codes" },
                 rawOutput: {
                   type: "WebFetch",
-                  Content: { url: "https://t3.codes", content: "T3 Code page" },
+                  Content: { url: "https://t3.codes", content: "MeshRouter page" },
                 },
-                content: [{ type: "content", content: { type: "text", text: "T3 Code page" } }],
+                content: [{ type: "content", content: { type: "text", text: "MeshRouter page" } }],
               }),
               u.done("antigravity-shell", {
                 title: "run_command",
@@ -3015,7 +3015,7 @@ describe("AcpAdapter", () => {
         (c) => c.type === "web_search" && c.nativeItemRef?.nativeId?.endsWith("grok-web-fetch"),
       );
       assert.deepEqual(fetchItem?.type === "web_search" ? fetchItem.results : null, [
-        { url: "https://t3.codes", snippet: "T3 Code page" },
+        { url: "https://t3.codes", snippet: "MeshRouter page" },
       ]);
       assert.equal(fetchItem?.title, "Fetch: https://t3.codes");
 
@@ -3108,7 +3108,7 @@ describe("AcpAdapter", () => {
         initialNativeThreadId: "persisted-session",
         runtime: {
           sessionId: "persisted-session",
-          // agy 1.6 replays T3's whole prompt envelope as one user_message_chunk on session/load.
+          // agy 1.6 replays MeshRouter's whole prompt envelope as one user_message_chunk on session/load.
           onStart: Effect.fn("longReplay.onStart")(function* (ctrl) {
             const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
             const envelope = t3AcpPromptWithInstructions({

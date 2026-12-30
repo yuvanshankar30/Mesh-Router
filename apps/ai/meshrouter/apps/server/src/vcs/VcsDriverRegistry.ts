@@ -135,7 +135,7 @@ const make = Effect.gen(function* () {
       ).pipe(Effect.map((results) => results.every(Boolean))),
     }).pipe(Effect.orElseSucceed(() => null));
 
-  // T3 unsets inherited GIT_DIR and GIT_WORK_TREE and refuses implicit bare repositories, so without
+  // MeshRouter unsets inherited GIT_DIR and GIT_WORK_TREE and refuses implicit bare repositories, so without
   // a .git entry here or above Git finds nothing. Paths that cannot be read count as unknown.
   const hasNoGitEntry = Effect.fn("VcsDriverRegistry.hasNoGitEntry")(
     function* (cwd: string) {

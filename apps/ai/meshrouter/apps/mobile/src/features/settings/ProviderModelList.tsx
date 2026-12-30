@@ -244,7 +244,7 @@ export function ProviderModelList(props: {
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
             filtering ? null : (
-              <View className="px-5 pb-2">
+              <View className="px-4 pb-2">
                 <SettingsSection separated title={props.counts} footer={props.note}>
                   {customModels === null ? null : (
                     <ListActionRow

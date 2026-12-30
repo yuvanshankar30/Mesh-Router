@@ -7,8 +7,8 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in MeshRouter with yo
 1. Install the Kiro CLI on the server machine:
    - macOS / Linux: `curl -fsSL https://cli.kiro.dev/install | bash`
    - Windows 11 (PowerShell): `irm 'https://cli.kiro.dev/install.ps1' | iex`
-2. Run `kiro-cli login` (or choose **Use API key** in Kiro's settings on Kiro Pro+).
-3. Open **Settings → Providers**, enable **Kiro**, and refresh. Set **Command** if `kiro-cli` (typically `~/.local/bin`) isn't on `PATH`.
+2. Open **Settings → Providers**, enable **Kiro**, and refresh. Set **Command** if `kiro-cli` (typically `~/.local/bin`) isn't on `PATH`.
+3. Choose **Sign in** (or choose **Use API key** in Kiro's settings on Kiro Pro+). Kiro keeps one sign-in per computer, so a second account needs its own API key.
 
 ## Models and custom agents
 

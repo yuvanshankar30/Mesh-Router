@@ -1,19 +1,33 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import { useAtomValue } from "@effect/atom-react";
+import { Link } from "@tanstack/react-router";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react";
-import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
+import { FolderOpenIcon, MessageSquareDashedIcon, PlusIcon } from "lucide-react";
 
 import { openCommandPalette } from "../commandPaletteBus";
 import { environmentCatalog } from "../connection/catalog";
 import { isElectron } from "../env";
 import { useScratchProject } from "../hooks/useScratchProject";
-import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { openFolder } from "../lib/openFolder";
+import {
+  useEnvironmentLabel,
+  useEnvironments,
+  usePrimaryEnvironmentId,
+} from "../state/environments";
+import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
-import { connectionFailures } from "./NoProjectsHero.logic";
+import { connectionFailures, noUsableAgent } from "./NoProjectsHero.logic";
 import { Button } from "./ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
+
+const NO_PROVIDERS_ATOM = Atom.make<ReadonlyArray<ServerProvider> | null>(null);
+const NO_SETTINGS_ATOM = Atom.make<ServerSettings | null>(null);
 
 export function NoProjectsHero() {
   const gt = useGT();
@@ -24,6 +38,18 @@ export function NoProjectsHero() {
   const { failed, allFailed } = connectionFailures(environments);
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const primaryLabel = useEnvironmentLabel(primaryEnvironmentId);
+  const providers = useAtomValue(
+    primaryEnvironmentId === null
+      ? NO_PROVIDERS_ATOM
+      : serverEnvironment.providersValueAtom(primaryEnvironmentId),
+  );
+  const settings = useAtomValue(
+    primaryEnvironmentId === null
+      ? NO_SETTINGS_ATOM
+      : serverEnvironment.settingsValueAtom(primaryEnvironmentId),
+  );
+  const showNoAgent = !allFailed && primaryLabel !== null && noUsableAgent(providers, settings);
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
 
@@ -54,7 +80,12 @@ export function NoProjectsHero() {
                     : gt`Add a project, or start without one.`}
                 </EmptyDescription>
               )}
-              <div className="mt-6 flex justify-center gap-2">
+              {showNoAgent && primaryLabel !== null ? (
+                <EmptyDescription>
+                  {gt`No agent is signed in on ${{ computer: primaryLabel }}`}
+                </EmptyDescription>
+              ) : null}
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
                 {allFailed ? (
                   <Button
                     size="sm"
@@ -65,10 +96,20 @@ export function NoProjectsHero() {
                     <T>Retry now</T>
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
-                    <PlusIcon className="size-4" />
-                    <T>Add project</T>
-                  </Button>
+                  <>
+                    <Button size="sm" onClick={() => void openFolder()}>
+                      <FolderOpenIcon className="size-4" />
+                      <T>Open folder</T>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openCommandPalette({ open: "add-project" })}
+                    >
+                      <PlusIcon className="size-4" />
+                      <T>Add project</T>
+                    </Button>
+                  </>
                 )}
                 {scratchTargetEnvironmentId === null ? null : (
                   <Button
@@ -80,6 +121,11 @@ export function NoProjectsHero() {
                     <T>Start without a project</T>
                   </Button>
                 )}
+                {showNoAgent ? (
+                  <Button size="sm" variant="outline" render={<Link to="/welcome" />}>
+                    <T>Set up an agent</T>
+                  </Button>
+                ) : null}
               </div>
             </EmptyHeader>
           </div>

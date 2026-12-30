@@ -796,7 +796,7 @@ export const isDelegatedAppThread = (
   // MCP-launched threads store `delegatedFrom: null` at runtime, so check both absent shapes.
   thread.lineage.relationshipToParent === "subagent" || thread.delegatedFrom != null;
 
-/** Provider-native children cannot receive messages; T3 delegate_task children can. */
+/** Provider-native children cannot receive messages; MeshRouter delegate_task children can. */
 export function isProviderNativeSubagentThread(thread: {
   readonly lineage: Pick<OrchestrationV2AppThreadLineage, "relationshipToParent">;
   readonly creationSource: OrchestrationV2AppThread["creationSource"];
@@ -894,7 +894,7 @@ export function parseGoalCommand(message: {
   }
 }
 
-/** Why T3 Code sent this `/compact` on its own, or undefined for one someone asked for. */
+/** Why MeshRouter sent this `/compact` on its own, or undefined for one someone asked for. */
 export function idleCompactionOf(
   message: CompactionMessageFields,
 ): OrchestrationV2IdleCompaction | undefined {
@@ -1514,7 +1514,7 @@ export const OrchestrationV2ProviderThreadNativeMetadata = Schema.Struct({
   ),
   /** MCP app notes and the session type in the Claude session's messages: key to a digest of the text. */
   claudeDeliveredAppContext: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  /** Digests of the T3 instructions already in this native conversation's history. */
+  /** Digests of the MeshRouter instructions already in this native conversation's history. */
   deliveredInstructions: Schema.optional(
     Schema.Struct({
       nativeThreadId: TrimmedNonEmptyString,
@@ -1866,7 +1866,7 @@ export const OrchestrationV2Notification = Schema.Struct({
 });
 export type OrchestrationV2Notification = typeof OrchestrationV2Notification.Type;
 
-/** Why T3 Code compacted a thread on its own, on the `/compact` it sent. */
+/** Why MeshRouter compacted a thread on its own, on the `/compact` it sent. */
 export const OrchestrationV2IdleCompaction = Schema.Literals(["beforeCacheExpires", "onReturn"]);
 export type OrchestrationV2IdleCompaction = typeof OrchestrationV2IdleCompaction.Type;
 
@@ -2356,7 +2356,7 @@ const OrchestrationV2HandoffRequestFields = {
 } as const;
 
 /**
- * A report the user asked the agent to send to the T3 team, shown for approval. Send stores and
+ * A report the user asked the agent to send to the MeshRouter team, shown for approval. Send stores and
  * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
  * conversation. Once answered, the card keeps only what was sent.
  */
@@ -2925,6 +2925,13 @@ export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
 export type OrchestrationV2LatestVisibleMessageSummary =
   typeof OrchestrationV2LatestVisibleMessageSummary.Type;
 
+/** Lines this thread's turns changed, summed over turns: not a diff against a base branch. */
+export const OrchestrationV2ThreadChanges = Schema.Struct({
+  additions: NonNegativeInt,
+  deletions: NonNegativeInt,
+});
+export type OrchestrationV2ThreadChanges = typeof OrchestrationV2ThreadChanges.Type;
+
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -2967,6 +2974,10 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   ),
   /** Tokens in the running chat's context, as its latest turn reported. Null when nothing runs; absent from older servers. */
   activityTokensUsed: Schema.optional(Schema.NullOr(NonNegativeInt)),
+  /** Start of the last thing the agent said in the running turn, on one line. Null when nothing runs; absent from older servers. */
+  activityLine: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Null when no turn changed a line or the numbers are unknown; absent from older servers. */
+  changes: Schema.optional(Schema.NullOr(OrchestrationV2ThreadChanges)),
   blockedOnThreadWait: Schema.optional(Schema.Boolean),
   /** Set only while some run blocks a user-started move, a queued one held after Stop included. */
   handoffBlocked: Schema.optional(Schema.Literal(true)),
@@ -3079,6 +3090,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activityRunStartedAt: OrchestrationV2ThreadShell.fields.activityRunStartedAt,
   activityRunStatus: OrchestrationV2ThreadShell.fields.activityRunStatus,
   activityTokensUsed: OrchestrationV2ThreadShell.fields.activityTokensUsed,
+  activityLine: OrchestrationV2ThreadShell.fields.activityLine,
+  changes: OrchestrationV2ThreadShell.fields.changes,
   blockedOnThreadWait: OrchestrationV2ThreadShell.fields.blockedOnThreadWait,
   handoffBlocked: OrchestrationV2ThreadShell.fields.handoffBlocked,
   status: Schema.optionalKey(OrchestrationV2ThreadShell.fields.status),
@@ -4389,7 +4402,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     runId: RunId,
     value: Schema.Json,
   }),
-  // Guest share commands the server issues after checking T3 Connect and the guest token.
+  // Guest share commands the server issues after checking MeshRouter Connect and the guest token.
   Schema.Struct({
     type: Schema.Literal("thread.guest-share.open"),
     commandId: CommandId,

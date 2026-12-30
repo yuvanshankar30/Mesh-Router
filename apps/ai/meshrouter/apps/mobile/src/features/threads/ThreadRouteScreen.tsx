@@ -273,7 +273,7 @@ function ThreadRouteMessage(props: {
         {/* One fixed width for every message, so the buttons are the same size on each screen. The
         bottom margin lifts the block a little above center, where it reads as centered. */}
         <View className="mb-24 w-[256px] max-w-full items-center">
-          <Text textRole="title" className="text-center font-t3-bold text-foreground">
+          <Text textRole="title" className="text-center font-t3-medium text-foreground">
             {props.title}
           </Text>
           <Text
@@ -305,7 +305,7 @@ function ThreadRouteButton(props: {
       onPress={props.onPress}
       className={cn(
         "min-h-[44px] flex-1 flex-row items-center justify-center gap-2 rounded-full px-3 active:opacity-70 android:min-h-[48px]",
-        props.tone === "primary" ? "bg-primary" : "border border-foreground/15",
+        props.tone === "primary" ? "bg-primary" : "bg-secondary",
         busy && "opacity-55",
       )}
     >
@@ -317,7 +317,7 @@ function ThreadRouteButton(props: {
         adjustsFontSizeToFit
         minimumFontScale={0.7}
         className={cn(
-          "shrink font-t3-bold",
+          "shrink font-t3-medium",
           props.tone === "primary" ? "text-primary-foreground" : "text-foreground",
         )}
       >
@@ -346,13 +346,11 @@ function ThreadUnavailableScreen(props: {
             : gt`Add it to open this thread.`
         }
       >
-        {isGateApp ? null : (
-          <ThreadRouteButton
-            tone="primary"
-            label={gt`Add environment`}
-            onPress={props.onAddEnvironment}
-          />
-        )}
+        <ThreadRouteButton
+          tone="primary"
+          label={gt`Add environment`}
+          onPress={props.onAddEnvironment}
+        />
       </ThreadRouteMessage>
     );
   }

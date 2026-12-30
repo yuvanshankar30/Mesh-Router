@@ -32,7 +32,9 @@ if [ -n "${MESHROUTER_SETTINGS:-}" ] || [ -f "$mobile/../../../settings.json" ];
   gate=$(node "$mobile/../../../gate/scripts/settings.mjs" get origin)
   app_id=$(node "$mobile/../../../gate/scripts/settings.mjs" get appBundleId)
 fi
-export MESHROUTER_GATE_URL=$gate MESHROUTER_APP_ID=$app_id
+# With no website the app connects straight to your computers, and carries the example address.
+if [ -n "$gate" ]; then export MESHROUTER_GATE_URL=$gate; else unset MESHROUTER_GATE_URL; fi
+export MESHROUTER_APP_ID=$app_id
 mkdir -p "$work"
 
 stop() { echo "$1" >&2; exit 1; }
@@ -47,7 +49,9 @@ check_settings() {
   elif [[ $app_id == com.example.* ]]; then
     no "MESHROUTER_APP_ID: com.example ids are placeholders; use your own"
   else ok "MESHROUTER_APP_ID"; fi
-  if [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
+  if [ -z "$gate" ]; then
+    ok "No website: the app connects straight to your computers"
+  elif [[ ! $gate =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then
     no "MESHROUTER_GATE_URL: set it to your site, https://host with nothing after it"
   elif [[ $gate =~ (^https://|\.)example\.(com|org|net)(:|$) ]]; then
     no "MESHROUTER_GATE_URL: that is the placeholder address; use your own site"
@@ -188,7 +192,7 @@ verify_archive() {
     [ -f "$bundle/PrivacyInfo.xcprivacy" ] || stop "$(basename "$bundle") has no privacy manifest."
   done
   for bundle in "$app" "$watch_app"; do
-    [ "$(plist_value "$bundle" MeshRouterGateURL)" = "$gate" ] ||
+    [ "$(plist_value "$bundle" MeshRouterGateURL)" = "${gate:-https://meshrouter.example.com}" ] ||
       stop "$(basename "$bundle") does not use MESHROUTER_GATE_URL."
   done
   [ "$(plist_value "$app" CFBundleIdentifier)" = "$app_id" ] ||
@@ -201,7 +205,7 @@ case "$command" in
 
   archive)
     run_check || stop "Nothing was built. Fix the lines marked MISSING."
-    "$ops/check-gate.sh" "$gate" || stop "Nothing was built."
+    [ -z "$gate" ] || "$ops/check-gate.sh" "$gate" || stop "Nothing was built."
     export MESHROUTER_BUILD_NUMBER=${MESHROUTER_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
     cd "$mobile"
     rm -rf "$archive"

@@ -33,6 +33,19 @@ describe("mergeProviderInstanceEnvironment", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("marks only the API account itself, not one the server's own shell carried", () =>
+    Effect.gen(function* () {
+      const base = { MeshRouter_Api_Account: "1", KEPT: "yes" };
+      expect(yield* mergeProviderInstanceEnvironment(undefined, base)).toEqual({ KEPT: "yes" });
+      expect(
+        yield* mergeProviderInstanceEnvironment(
+          [{ name: "MESHROUTER_API_ACCOUNT", value: "1", sensitive: false }],
+          base,
+        ),
+      ).toEqual({ KEPT: "yes", MESHROUTER_API_ACCOUNT: "1" });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect.each([{ value: "~/.account", tail: ".account" }])(
     "expands configured provider homes set to $value",
     ({ value, tail }) =>

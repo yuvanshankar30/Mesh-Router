@@ -64,12 +64,12 @@ export function ReviewGuideExcerpt({
       {excerpt.caption.trim() ? (
         <PullRequestMarkdown lineBreaks={false} markdown={excerpt.caption} />
       ) : null}
-      <View className="overflow-hidden rounded-lg border border-border-subtle">
+      <View className="overflow-hidden rounded-lg bg-grouped-card">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Open ${{ path: excerpt.path }} at line ${{ line: excerpt.start }} in full diff`}
           onPress={onOpen}
-          className="min-h-11 flex-row items-center gap-3 border-b border-border-subtle px-3 py-2 active:opacity-60"
+          className="min-h-11 flex-row items-center gap-3 px-3 py-2 active:opacity-60"
         >
           <Text
             className="min-w-0 flex-1 text-xs text-foreground-muted"

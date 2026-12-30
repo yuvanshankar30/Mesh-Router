@@ -88,6 +88,8 @@ export const THREAD_SHELL_WIRE_POLICY = {
   activityRunStartedAt: "null",
   activityRunStatus: "null",
   activityTokensUsed: "null",
+  activityLine: "null",
+  changes: "null",
   blockedOnThreadWait: { default: false },
   handoffBlocked: "keep",
   status: { default: "idle" },

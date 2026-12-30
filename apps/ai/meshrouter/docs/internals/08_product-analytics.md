@@ -1,13 +1,13 @@
 # Product analytics
 
-**MeshRouter sends none.** The tier defaults to `off`, and `resolveTelemetryStatus` locks it to `off` while `T3CODE_TELEMETRY_HOST` is unset. There is no default host. The rest of this page describes the T3 Code pipeline that a configured host would use.
+**MeshRouter sends none.** The tier defaults to `off`, and `resolveTelemetryStatus` locks it to `off` while `T3CODE_TELEMETRY_HOST` is unset. There is no default host. The rest of this page describes the pipeline that a configured host would use.
 
 The server owns delivery and tier enforcement for usage events. The web and desktop clients also enforce their own tier before sending analytics fields to a host. The mobile apps have no tier on purpose: a phone can connect to several computers and each computer sends the events, so each computer's level decides. Clients never load an analytics browser SDK, and visiting hosted web without an authenticated connection does not count as product use.
 
 ## Identity
 
 - **`installId` is the install hash.** Compute it on the first permitted event from a random ID in the state directory. Hosts at Off or waiting for the shell skip identity creation and the startup heartbeat. Ingest stores it as sent.
-- **Identity never comes from a provider.** Do not read a provider's sign-in files or derive an id or owner from a user's OpenAI, Claude, or other provider account, even hashed: users did not sign in to those to be identified by T3 Code.
+- **Identity never comes from a provider.** Do not read a provider's sign-in files or derive an id or owner from a user's OpenAI, Claude, or other provider account, even hashed: users did not sign in to those to be identified by MeshRouter.
 - **Resolve owners at query time.** `install.owner_observed` links installs to owners (Connect account, client device). Two Connect accounts are never merged as one person. Off clears the deduplication set and queued links. Active sockets keep their original metadata until they disconnect. When collection resumes, the server reads the linked account again and counts the clients that are still connected as observed now.
 - **Stored owner IDs are keyed.** Ingest replaces each `ownerId` with an HMAC under a key only ingest holds, before it stores or forwards the row. A raw account or device ID alone does not match stored rows; lookups go through ingest.
 - **Hash everywhere with [one helper](../../packages/shared/src/telemetryId.ts).** Clients and servers hash with the same SHA-256 helper so IDs correlate; the server accepts only hashes from clients.
@@ -19,7 +19,7 @@ The server owns delivery and tier enforcement for usage events. The web and desk
   server-global "current client". Keep client and server dimensions separate, and leave missing
   client metadata unknown rather than backfilling from server properties.
 - Active-use reports count `client.turn.requested` (deduplicated by command ID), not connections
-  (T3 Connect sessions renew hourly).
+  (MeshRouter Connect sessions renew hourly).
 
 ## Tiers, precedence, and fleet sync
 

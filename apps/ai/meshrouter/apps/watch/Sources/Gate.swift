@@ -123,6 +123,9 @@ struct Chat: Codable, Equatable {
     var model: String
     var options: [SentOption]
     var messages: [Message]
+
+    /// True while the chat itself or any agent in its job is still running, so the view should poll frequently.
+    var needsQuickPoll: Bool { state == .working || (agents?.running ?? 0) > 0 }
 }
 
 struct Account: Codable, Equatable, Identifiable, Hashable {
@@ -261,7 +264,15 @@ private struct Message: Encodable {
 final class Gate {
     static let shared = Gate()
 
-    let origin: URL = {
+    let origin: URL
+
+    /// False in a build nobody gave a website, which only has the example address.
+    var hasWebsite: Bool {
+        let host = origin.host() ?? ""
+        return host != "example.com" && !host.hasSuffix(".example.com")
+    }
+
+    private static let built: URL = {
         #if DEBUG
         if let test = ProcessInfo.processInfo.environment["MESHROUTER_GATE_URL"], let url = URL(string: test) {
             return url
@@ -275,7 +286,8 @@ final class Gate {
     private let session: URLSession
 
     /// Tests pass `settings` that answer in place of the gate.
-    init(settings: URLSessionConfiguration = .default) {
+    init(settings: URLSessionConfiguration = .default, origin: URL? = nil) {
+        self.origin = origin ?? Gate.built
         settings.httpCookieStorage = .shared
         settings.requestCachePolicy = .reloadIgnoringLocalCacheData
         settings.urlCache = nil
@@ -362,7 +374,8 @@ final class Gate {
     }
 
     func transcribe(_ recording: URL) async throws -> String {
-        let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: Data(contentsOf: recording)))
+        let audio = DictationAudio.compact(try Data(contentsOf: recording))
+        let answer: [String: String] = try decode(await call("transcribe", type: "audio/mp4", body: audio))
         return answer["text"] ?? ""
     }
 

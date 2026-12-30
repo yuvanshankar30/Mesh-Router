@@ -27,7 +27,10 @@ import { useGT, useMessages } from "gt-react-native";
 import { createContext, type ReactNode, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText } from "../../components/ui/AppText";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import * as Dialog from "../../components/ui/Dialog";
 import { Toast } from "../../components/ui/Toast";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -57,14 +60,18 @@ type Strained = {
 const CollapseWarning = createContext<() => void>(() => {});
 
 /**
- * One pill however many machines are strained. It expands in place to explain and offer hide
+ * One notice however many machines are strained. It expands in place to explain and offer hide
  * options; swiping it away hides it until the problem clears.
  */
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
-  readonly onCollapsedHeightChange: (height: number) => void;
+  readonly onCollapsedHeightChange?: (height: number) => void;
   /** Shown while no machine is strained. */
   readonly fallback: ReactNode;
+  /** Part of the list, not over it. */
+  readonly inline?: boolean;
+  /** One quiet line over the phone's chat list, in place of the notice. */
+  readonly line?: boolean;
 }) {
   const m = useMessages();
   const configs = useServerConfigs();
@@ -73,6 +80,7 @@ export function HostPressurePill(props: {
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const now = useNowMinuteMs();
   const [expanded, setExpanded] = useState(false);
+  const { fontScale } = useWindowDimensions();
   // Until preferences load it is unknown what was hidden, so nothing shows rather than flashing.
   const dismissals = AsyncResult.isSuccess(preferences)
     ? (preferences.value.hostPressureDismissals ?? [])
@@ -118,33 +126,69 @@ export function HostPressurePill(props: {
       }),
     });
   };
-  return (
+  const details = (
+    <CollapseWarning value={() => setExpanded(false)}>
+      <Details
+        strained={strained}
+        machineName={only?.label ?? null}
+        canHideUntilClear={canHideUntilClear}
+        onHide={hide}
+        onOpenThread={(target) => {
+          setExpanded(false);
+          props.onOpenThread(target);
+        }}
+      />
+    </CollapseWarning>
+  );
+  if (props.line) {
+    return (
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((current) => !current)}
+          className="min-h-[44px] flex-row items-center gap-[16px] px-[24px] active:bg-row-hover"
+        >
+          <View className="w-[24px] items-center">
+            <SymbolView
+              name="exclamationmark.triangle"
+              size={16}
+              tintColorClassName="accent-status-waiting"
+              type="monochrome"
+            />
+          </View>
+          <AppText
+            textRole="rowDetail"
+            numberOfLines={lineLimit(1, fontScale)}
+            className="min-w-0 flex-1 text-foreground"
+          >
+            {title}
+          </AppText>
+        </Pressable>
+        {expanded ? <View className="px-[24px] pt-[4px] pb-[8px]">{details}</View> : null}
+      </View>
+    );
+  }
+  const notice = (
     <Toast
+      inline={props.inline}
       // A swipe leaves the toast parked off screen until the hide saves; other warnings start afresh.
       key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
       message={title}
       tone="warning"
-      singleLine
+      // At the largest text one line would cut off what is wrong.
+      singleLine={fontScale < LARGE_TEXT_SCALE}
       dismissMode="swipe"
       onDismiss={() => hide(canHideUntilClear ? "untilClear" : "hour")}
       expanded={expanded}
       onExpandedChange={setExpanded}
       onCollapsedHeightChange={props.onCollapsedHeightChange}
     >
-      <CollapseWarning value={() => setExpanded(false)}>
-        <Details
-          strained={strained}
-          machineName={only?.label ?? null}
-          canHideUntilClear={canHideUntilClear}
-          onHide={hide}
-          onOpenThread={(target) => {
-            setExpanded(false);
-            props.onOpenThread(target);
-          }}
-        />
-      </CollapseWarning>
+      {details}
     </Toast>
   );
+  return props.inline ? <View className="px-5 pt-1 pb-3">{notice}</View> : notice;
 }
 
 function Details(props: {
@@ -190,9 +234,9 @@ function HideOption(props: { readonly label: string; readonly onPress: () => voi
   return (
     <Pressable
       accessibilityRole="button"
-      hitSlop={12}
+      hitSlop={6}
       onPress={props.onPress}
-      className="active:opacity-70"
+      className="min-h-[44px] justify-center active:opacity-70"
     >
       <AppText textRole="footnote" className="font-t3-medium text-primary-text">
         {props.label}
@@ -251,7 +295,7 @@ function MachinesDetails(props: {
         </View>
       ))}
       {props.strained.map((entry) => (
-        <View key={entry.environmentId} className="gap-2 border-t border-border pt-2">
+        <View key={entry.environmentId} className="gap-2 pt-2">
           <View className="gap-0.5">
             <AppText textRole="footnote" className="font-t3-medium text-foreground">
               {entry.label}

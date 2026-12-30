@@ -46,26 +46,34 @@ final class Model {
     private(set) var signingIn = false
     @ObservationIgnored private var entering: Task<Void, any Error>?
     /// Changes when someone signs out, so that what was asked before it is not shown after it.
-    @ObservationIgnored private var visit = 0
+    private(set) var visit = 0
     /// Telling the gate about a sign-out, which can take a while.
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private let gate: Gate
     @ObservationIgnored private let store: UserDefaults
     @ObservationIgnored private let dictation: Dictation?
-    @ObservationIgnored private var promptOpen = false
-    /// The session ended while the voice prompt was open. Its sound is not lost to the sign-in screen.
-    @ObservationIgnored private var signOutHeld = false
+    /// Kept for a slow computer only after the gate confirms the session.
+    @ObservationIgnored private var cached: Home?
+    /// What a computer last answered, so a screen opened again shows it at once while it asks anew. In memory
+    /// only, and gone on sign-out.
+    @ObservationIgnored private var accountLists: [String: [Account]] = [:]
+    @ObservationIgnored private var chats: [String: Chat] = [:]
+    @ObservationIgnored private var chatOrder: [String] = []
 
     init(gate: Gate = .shared, store: UserDefaults = .standard, dictation: Dictation? = nil) {
         self.gate = gate
         self.store = store
         self.dictation = dictation
         guard let data = store.data(forKey: "home"), let saved = try? JSONDecoder().decode(Home.self, from: data) else { return }
-        home = saved
-        phase = .ready
+        cached = saved
     }
 
+    var hasWebsite: Bool { gate.hasWebsite }
+
     func refresh() async {
+        // With no website there is nobody to ask.
+        guard hasWebsite else { return phase = .signedOut }
+        guard entering == nil else { return }
         // Signed out, but the app ended before the gate heard of it.
         if !signingIn, store.bool(forKey: "signedOut") {
             forget()
@@ -78,6 +86,9 @@ final class Model {
             if visit == self.visit { show(answer) }
         } catch _ where visit != self.visit {
         } catch GateError.signedOut {
+            // The phone can vouch for a different person. Drop navigation, prompts and
+            // the cached list before the exchange, even if renewal is later cancelled.
+            forget()
             await signIn(asked: false)
         } catch let error as GateError {
             problem = error.message
@@ -88,16 +99,17 @@ final class Model {
     }
 
     private func show(_ answer: Home) {
-        home = answer.keeping(home)
+        home = answer.keeping(cached ?? home)
+        cached = nil
         store.set(try? JSONEncoder().encode(home), forKey: "home")
         problem = nil
         phase = .ready
-        signOutHeld = false
         if let dictation { Task { await dictation.signedIn() } }
     }
 
     /// Signs in through the iPhone. `asked` is false when the watch tries by itself.
     func signIn(asked: Bool) async {
+        guard hasWebsite else { return }
         if asked {
             guard !signingIn else { return }
             signingIn = true
@@ -126,13 +138,10 @@ final class Model {
         } catch is CancellationError where !asked {
             // The screen turned off. The next refresh tries again.
         } catch {
-            guard asked else {
-                if promptOpen { signOutHeld = true } else { forget() }
-                return
-            }
+            guard asked else { return }
             forget()
             signInProblem = switch error {
-            case PhoneLinkError.phoneSignedOut: "Sign in to MeshRouter on your iPhone first."
+            case PhoneLinkError.phoneSignedOut: "Sign in to your website in MeshRouter on your iPhone first."
             case PhoneLinkError.phoneMissing: "Open MeshRouter on your iPhone, then try again."
             case let error as GateError: error.message
             default: "Couldn't sign you in."
@@ -181,21 +190,23 @@ final class Model {
         await task.value
     }
 
-    func promptOpened() { promptOpen = true }
-
-    /// The voice prompt was left: its sound goes, and a sign-out that waited for it happens.
     func promptClosed() {
-        promptOpen = false
         dictation?.promptClosed()
-        if signOutHeld { forget() }
     }
 
     private func forget() {
-        signOutHeld = false
         dictation?.signOut()
         visit += 1
         home = Home(computers: [])
+        cached = nil
+        accountLists = [:]
+        chats = [:]
+        chatOrder = []
+        problem = nil
         store.removeObject(forKey: "home")
+        for key in store.dictionaryRepresentation().keys where key.hasPrefix("last.") || key.hasPrefix("picks.") {
+            store.removeObject(forKey: key)
+        }
         phase = .signedOut
     }
 
@@ -210,8 +221,29 @@ final class Model {
     }
 
     func accounts(on computer: String) async throws -> [Account] {
-        try await gate.accounts(on: computer)
+        let visit = visit
+        let found = try await gate.accounts(on: computer)
+        if visit == self.visit { accountLists[computer] = found }
+        return found
     }
+
+    func knownAccounts(on computer: String) -> [Account]? { accountLists[computer] }
+
+    func chat(_ id: String, on computer: String) async throws -> Chat {
+        let visit = visit
+        let found = try await gate.chat(id, on: computer)
+        if visit == self.visit {
+            // A few chats are plenty on a Watch, which has little memory. The one asked longest ago goes.
+            let key = "\(computer) \(id)"
+            chatOrder.removeAll { $0 == key }
+            if chatOrder.count >= 8 { chats[chatOrder.removeFirst()] = nil }
+            chatOrder.append(key)
+            chats[key] = found
+        }
+        return found
+    }
+
+    func knownChat(_ id: String, on computer: String) -> Chat? { chats["\(computer) \(id)"] }
 
     /// What each account was last asked to use, so the next chat starts the same way.
     func rememberedPicks(_ account: Account, on computer: String) -> Picks {

@@ -96,8 +96,13 @@ describe("HtmlRenderDocument", () => {
     await revenue.dblClick();
     await expect.element(cite).toBeVisible();
     const chord = { modifiers: 10, key: "U", code: "KeyU", windowsVirtualKeyCode: 85 };
-    await cdp().send("Input.dispatchKeyEvent", { ...chord, type: "rawKeyDown" });
-    await expect.element(menu).toHaveFocus();
+    // The frame learns the shortcut just after the menu shows, so press until it takes it.
+    const pressChord = () =>
+      vi.waitFor(async () => {
+        await cdp().send("Input.dispatchKeyEvent", { ...chord, type: "rawKeyDown" });
+        expect(document.activeElement).toBe(menu.element());
+      });
+    await pressChord();
     await userEvent.keyboard("{Enter}");
     await cdp().send("Input.dispatchKeyEvent", { ...chord, type: "keyUp" });
     expect(onCite).toHaveBeenCalledTimes(1);
@@ -105,16 +110,17 @@ describe("HtmlRenderDocument", () => {
     await revenue.click();
     await revenue.dblClick();
     await expect.element(cite).toBeVisible();
-    await cdp().send("Input.dispatchKeyEvent", { ...chord, type: "rawKeyDown" });
-    await expect.element(menu).toHaveFocus();
+    await pressChord();
     await cdp().send("Input.dispatchKeyEvent", { ...chord, type: "keyUp" });
     await vi.waitFor(() => expect(onCite).toHaveBeenCalledTimes(2));
     await expect.element(cite).not.toBeInTheDocument();
 
     await revenue.dblClick();
     await expect.element(cite).toBeVisible();
-    await userEvent.keyboard("{Control>}{Shift>}{u>}");
-    await expect.element(menu).toHaveFocus();
+    await vi.waitFor(async () => {
+      await userEvent.keyboard("{Control>}{Shift>}{u>}");
+      expect(document.activeElement).toBe(menu.element());
+    });
     await userEvent.keyboard("{/Shift}{/Control}");
     expect(onCite).toHaveBeenCalledTimes(2);
     await userEvent.keyboard("{/u}");

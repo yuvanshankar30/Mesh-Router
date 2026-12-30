@@ -1,3 +1,5 @@
+import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import { fxSignsIn, makeFxSignIn } from "./auth.ts";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import { FxSettings } from "../settings.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -105,13 +107,18 @@ export const FxDriver: ProviderDriver<FxSettings, FxDriverEnv> = {
       driverKind: FX_DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const stampInstance = withInstanceIdentity({
       instanceId,
       driverKind: FX_DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const canAuthenticate = fxSignsIn(processEnv) && (yield* hasSignInTerminal);
+    const stampIdentity: typeof stampInstance = (draft) =>
+      withSignInSetup(stampInstance(draft), {
+        canAuthenticate,
+      });
     const effectiveConfig = {
       ...config,
       enabled,
@@ -192,7 +199,19 @@ export const FxDriver: ProviderDriver<FxSettings, FxDriverEnv> = {
         }),
     });
 
+    const auth = canAuthenticate
+      ? yield* makeFxSignIn({
+          instanceId,
+          binaryPath: effectiveConfig.binaryPath,
+          environment: processEnv,
+          cwd: yield* HostProcess.HomeDirectory,
+          enabled,
+          onChanged: snapshot.refresh.pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
+        })
+      : undefined;
+
     return {
+      ...(auth === undefined ? {} : { auth }),
       instanceId,
       driverKind: FX_DRIVER_KIND,
       continuationIdentity,

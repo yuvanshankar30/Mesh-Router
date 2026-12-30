@@ -18,6 +18,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
 
+import { API_ACCOUNT_MARKER_VARIABLE } from "@t3tools/contracts/apiProvider";
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -131,9 +132,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
     const catalogService = yield* ModelCatalog.ModelCatalog;
-    const modelCatalog = catalogService
-      .current(DRIVER_KIND)
-      .pipe(Effect.map(resolveClaudeModelCatalog));
+    const chosenEffortOnly = environment.some(
+      (variable) => variable.name === API_ACCOUNT_MARKER_VARIABLE,
+    );
+    const modelCatalog = catalogService.current(DRIVER_KIND).pipe(
+      Effect.map((current) => {
+        const catalog = resolveClaudeModelCatalog(current);
+        return chosenEffortOnly ? { ...catalog, chosenEffortOnly } : catalog;
+      }),
+    );
     const processEnv = yield* mergeClaudeProcessEnvironment(
       { ...config, enabled },
       environment,
@@ -237,7 +244,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       modelRoutes.route,
     );
 
-    // The organization ID comes from Claude's sign-in file, which T3 reads only with usage access.
+    // The organization ID comes from Claude's sign-in file, which MeshRouter reads only with usage access.
     const readOrganizationId = usageAccess.pipe(
       Effect.flatMap((allowed) =>
         allowed ? ClaudeResetCredits.readClaudeOrganizationId(accountConfigPath) : Effect.undefined,
@@ -358,7 +365,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
               stateDir,
               catalog,
               scopedLimitNames,
-              // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
+              // Reset credits need Claude's sign-in token, which MeshRouter reads only with usage access.
               (version) =>
                 usageAccess.pipe(
                   Effect.flatMap((allowed) =>
@@ -437,7 +444,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
         response: capabilities.usage,
         checkedAt: capabilities.usageCheckedAt ?? checkedAt,
       });
-      // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
+      // Reset credits need Claude's sign-in token, which MeshRouter reads only with usage access.
       const resetCredits =
         usesSavedOAuth && !usageLimits.unavailable && version && (yield* usageAccess)
           ? yield* ClaudeResetCredits.readClaudeResetCredits(configDir, version)

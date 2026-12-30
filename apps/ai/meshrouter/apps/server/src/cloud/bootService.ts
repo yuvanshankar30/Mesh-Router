@@ -88,7 +88,7 @@ const resolveBootServiceLogPath = Effect.fn("cloud.boot_service.resolve_log_path
   const path = yield* Path.Path;
   const homeDir = yield* launchdHomeDir;
   if (homeDir === "") return path.join(logsDir, BOOT_SERVICE_LOG_FILE);
-  // launchd opens these before t3 runs and may lack access to an external T3 home.
+  // launchd opens these before t3 runs and may lack access to an external MeshRouter home.
   return path.join(homeDir, "Library", "Logs", "T3Code", BOOT_SERVICE_LOG_FILE);
 });
 
@@ -103,7 +103,7 @@ const legacyBootServiceLogPathOf = (
   if (unitPath === undefined || path.basename(unitPath) !== BOOT_SERVICE_LOG_FILE) {
     return Effect.undefined;
   }
-  // The unit may name a linked T3 home by its other path.
+  // The unit may name a linked MeshRouter home by its other path.
   const canonicalPath = (dir: string) =>
     fs.realPath(dir).pipe(Effect.orElseSucceed(() => path.resolve(dir)));
   return Effect.zipWith(
@@ -144,7 +144,7 @@ export interface BootServicePlan {
 }
 
 // systemd refuses an executable with a quote, backslash or control character even when
-// quoted. The executable lives under the T3 home, so this also catches a home with a newline.
+// quoted. The executable lives under the MeshRouter home, so this also catches a home with a newline.
 const systemdUnsafeValue = (plan: BootServicePlan) =>
   /[\x00-\x1f\x7f"'\\]/.test(plan.program[0] ?? "");
 
@@ -393,7 +393,7 @@ const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
 const launchdPlistPath = (path: Path.Path, homeDir: string) =>
   path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
 
-/** A launch agent installed before logs moved to Library appends to the T3 home until repaired. */
+/** A launch agent installed before logs moved to Library appends to the MeshRouter home until repaired. */
 export const installedBootServiceLogPath = Effect.fn("cloud.boot_service.installed_log_path")(
   function* (logsDir: string) {
     const fs = yield* FileSystem.FileSystem;
@@ -909,7 +909,7 @@ export interface BootServiceStatus {
   readonly current: boolean;
   readonly installedVersion?: string;
   readonly installedBaseDir?: string;
-  /** Set when the installed unit serves a different T3 home than this CLI. */
+  /** Set when the installed unit serves a different MeshRouter home than this CLI. */
   readonly otherBaseDir?: string;
   readonly problems?: ReadonlyArray<BootServiceProblem>;
   readonly unitPath: string;
@@ -1038,7 +1038,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }),
   );
   // During an update, the running CLI and a PATH inherited from the service name the runtime
-  // being replaced, possibly through another spelling of a symlinked T3 home. The service and
+  // being replaced, possibly through another spelling of a symlinked MeshRouter home. The service and
   // its agent shells should find the runtime it starts.
   const realVersionsDir = yield* canonicalPath(versionsDir);
   // The npm launcher runs its default home's runtime even when installing for another home.

@@ -558,11 +558,17 @@ function buildProjectFolderSections(input: {
     const tail = threads.slice(previewCount);
     const isSelected = (thread: EnvironmentThreadShell) =>
       `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
-    const hidden = tail.filter((thread) => !isSelected(thread));
+    const keptInFolder = (thread: EnvironmentThreadShell) => {
+      if (isSelected(thread)) return true;
+      if (collapsed) return false;
+      const dot = resolveProjectFolderDot([thread]);
+      return dot === "attention" || dot === "failed";
+    };
+    const hidden = tail.filter((thread) => !keptInFolder(thread));
     const listsAll = showAll || hidden.length === 0;
     const shown = listsAll
       ? threads
-      : [...threads.slice(0, previewCount), ...tail.filter(isSelected)];
+      : [...threads.slice(0, previewCount), ...tail.filter(keptInFolder)];
     const hiddenThreads = listsAll ? [] : hidden;
     folders.push({
       key: group.key,
@@ -821,6 +827,8 @@ export interface ThreadListLayout {
   readonly contentOnlyThreadKeys: ReadonlySet<string>;
   /** In list order. */
   readonly groupHeadings?: ReadonlyArray<ThreadListGroupHeadingPlacement>;
+  /** How many of `items`, from the first, are listed under Pinned; 0 in search results. */
+  readonly pinnedEndIndex: number;
 }
 
 export interface ThreadListGroupListItem {
@@ -836,7 +844,6 @@ export interface ThreadListThreadRow {
   readonly item: ThreadListItem;
   readonly snoozeWakeLabelText: string | undefined;
   readonly timeLabel: string;
-  readonly showTrailingDivider: boolean;
   /** Include queued state in item equality; outbox writes do not update thread shells. */
   readonly hasQueuedMessages: boolean;
   readonly reorderSupported: boolean;
@@ -851,7 +858,6 @@ export interface ThreadListPendingListItem<
   readonly key: string;
   readonly pendingTask: P;
   readonly showPendingDivider: boolean;
-  readonly showTrailingDivider: boolean;
 }
 
 export interface ThreadListWorkingShelfListItem {
@@ -1006,7 +1012,6 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.item.wokeAt === item.item.wokeAt &&
         previous.snoozeWakeLabelText === item.snoozeWakeLabelText &&
         previous.timeLabel === item.timeLabel &&
-        previous.showTrailingDivider === item.showTrailingDivider &&
         previous.hasQueuedMessages === item.hasQueuedMessages &&
         previous.reorderSupported === item.reorderSupported &&
         previous.canMoveUp === item.canMoveUp &&
@@ -1023,8 +1028,7 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.type === "list-pending" &&
         previous.key === item.key &&
         previous.pendingTask === item.pendingTask &&
-        previous.showPendingDivider === item.showPendingDivider &&
-        previous.showTrailingDivider === item.showTrailingDivider
+        previous.showPendingDivider === item.showPendingDivider
       );
     case "list-project-folder":
     case "list-project-folder-more":
@@ -1161,7 +1165,6 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       item,
       snoozeWakeLabelText,
       timeLabel: timeLabel(item, snoozeWakeLabelText !== undefined),
-      showTrailingDivider: false,
       hasQueuedMessages:
         queuedThreadKeys?.has(`${item.thread.environmentId}:${item.thread.id}`) === true,
       reorderSupported,
@@ -1174,7 +1177,6 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
     key: `list-${pendingTask.key}`,
     pendingTask,
     showPendingDivider: index === 0,
-    showTrailingDivider: false,
   }));
   const workingCount = input.workingCount ?? 0;
   const workingShelfHeaderIndex = input.workingShelfHeaderIndex ?? null;
@@ -1241,15 +1243,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
     });
     result.push(...section(settledShelfHeaderIndex, threadItems.length, ["settled"]));
   }
-  return result.map((entry, index) => {
-    if (entry.type !== "list-thread" && entry.type !== "list-pending") return entry;
-    const next = result[index + 1];
-    const showTrailingDivider =
-      next?.type === "list-thread" || (next?.type === "list-pending" && !next.showPendingDivider);
-    return showTrailingDivider === entry.showTrailingDivider
-      ? entry
-      : { ...entry, showTrailingDivider };
-  });
+  return result;
 }
 
 // threadList.ts re-exports this module and is the entry apps import, so this module runs first:
@@ -1380,6 +1374,7 @@ export function buildThreadListItems(input: {
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
       contentOnlyThreadKeys,
+      pinnedEndIndex: 0,
     };
   }
 
@@ -1447,6 +1442,7 @@ export function buildThreadListItems(input: {
     }
   };
   push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  const pinnedEndIndex = items.length;
   let folders: ThreadListProjectFolder[] | null = null;
   if (projectFolders !== null) {
     const built = buildProjectFolderSections({
@@ -1499,5 +1495,6 @@ export function buildThreadListItems(input: {
     nextSnoozeWakeAt: partition.nextSnoozeWakeAt,
     contentOnlyThreadKeys: NO_CONTENT_ONLY_KEYS,
     groupHeadings,
+    pinnedEndIndex,
   };
 }

@@ -14,7 +14,9 @@ import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/threa
 import {
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { mSource, msg } from "gt-react-native";
@@ -204,5 +206,32 @@ export function workflowMemberDetail(
   return {
     detail: subagentCardPreview(member),
     error: member.status === "failed" ? subagentCardDetail(member.error) : null,
+  };
+}
+
+/**
+ * Builds the display payload for an agent row backed only by a child thread shell.
+ * Provider-created threads copy their parent's model when the provider reports none,
+ * so that unverified model is omitted rather than shown as fact.
+ */
+export function agentRowDisplaySubagent(
+  row: Pick<
+    ThreadSubagentOverviewRow,
+    "subagent" | "parentThreadId" | "childThreadId" | "status"
+  > & { readonly childShell: OrchestrationV2ThreadShell | null },
+) {
+  if (row.subagent !== null) return row.subagent;
+  if (row.childShell === null) return null;
+  const providerCreated = row.childShell.creationSource === "provider";
+  return {
+    threadId: row.parentThreadId,
+    childThreadId: row.childThreadId,
+    model: providerCreated ? null : row.childShell.modelSelection.model,
+    modelSelection: providerCreated ? undefined : row.childShell.modelSelection,
+    providerInstanceId: row.childShell.providerInstanceId,
+    title: row.childShell.title || null,
+    prompt: "",
+    status: row.status,
+    result: null,
   };
 }

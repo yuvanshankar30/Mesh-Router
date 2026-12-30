@@ -258,7 +258,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   SettingsLegal: msg("Legal"),
-  ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
+  ConnectOnboarding: msg`Set up ${{ product: "MeshRouter Connect" }}`,
   Connections: msg("Environments"),
   ConnectionsNew: msg("Add Environment"),
 };
@@ -280,9 +280,13 @@ const THREAD_SETTINGS_ROUTE = {
 // header peeking above it once the keyboard opens.
 const SEARCH_SHEET_ROUTE = sheetRoute({ detent: 0.75, android: "card", itemStyle: "editor" });
 
+// Each screen but Home is a getter: its module then runs when the screen is first opened, not at
+// launch (`inlineRequires` in metro.config.js). Reading `screen` here would undo that.
 const SETTINGS_SCREENS = {
   Settings: createNativeStackScreen({
-    screen: SettingsRouteScreen,
+    get screen() {
+      return SettingsRouteScreen;
+    },
     linking: "settings",
     options: {
       ...pageRoute({ itemStyle: "standard", root: true }),
@@ -290,264 +294,371 @@ const SETTINGS_SCREENS = {
     },
   }),
   SettingsEnvironments: createNativeStackScreen({
-    screen: SettingsEnvironmentsRouteScreen,
+    get screen() {
+      return SettingsEnvironmentsRouteScreen;
+    },
     linking: "settings/environments",
     options: settingsPage(),
   }),
   SettingsEnvironmentDetail: createNativeStackScreen({
-    screen: SettingsEnvironmentDetailRouteScreen,
+    get screen() {
+      return SettingsEnvironmentDetailRouteScreen;
+    },
     linking: "settings/environments/:environmentId",
     options: settingsPage(),
   }),
   SettingsAccess: createNativeStackScreen({
-    screen: SettingsAccessRouteScreen,
+    get screen() {
+      return SettingsAccessRouteScreen;
+    },
     linking: "settings/access",
     options: settingsPage(),
   }),
   SettingsAccessClient: createNativeStackScreen({
-    screen: SettingsAccessClientRouteScreen,
+    get screen() {
+      return SettingsAccessClientRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsAccessPermissions: createNativeStackScreen({
-    screen: SettingsAccessPermissionsRouteScreen,
+    get screen() {
+      return SettingsAccessPermissionsRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsPairingLink: createNativeStackScreen({
-    screen: SettingsPairingLinkRouteScreen,
+    get screen() {
+      return SettingsPairingLinkRouteScreen;
+    },
     options: settingsPage(),
   }),
   // Old links to New threads and Agent behavior open Threads, which absorbed them.
   SettingsEnvironmentNewThreads: createNativeStackScreen({
-    screen: SettingsThreadsRouteScreen,
+    get screen() {
+      return SettingsThreadsRouteScreen;
+    },
     linking: "settings/new-threads",
     options: settingsPage(),
   }),
   SettingsEnvironmentSourceControl: createNativeStackScreen({
-    screen: SettingsEnvironmentSourceControlRouteScreen,
+    get screen() {
+      return SettingsEnvironmentSourceControlRouteScreen;
+    },
     linking: "settings/source-control",
     options: settingsPage(),
   }),
   SettingsSourceControlProvider: createNativeStackScreen({
-    screen: SettingsSourceControlProviderRouteScreen,
+    get screen() {
+      return SettingsSourceControlProviderRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsIssueTracker: createNativeStackScreen({
-    screen: SettingsIssueTrackerRouteScreen,
+    get screen() {
+      return SettingsIssueTrackerRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsEnvironmentAgentBehavior: createNativeStackScreen({
-    screen: SettingsThreadsRouteScreen,
+    get screen() {
+      return SettingsThreadsRouteScreen;
+    },
     linking: "settings/agent-behavior",
     options: settingsPage(),
   }),
   SettingsWorktrees: createNativeStackScreen({
-    screen: SettingsWorktreesRouteScreen,
+    get screen() {
+      return SettingsWorktreesRouteScreen;
+    },
     linking: "settings/worktrees",
     options: settingsPage(),
   }),
   SettingsLabs: createNativeStackScreen({
-    screen: SettingsLabsRouteScreen,
+    get screen() {
+      return SettingsLabsRouteScreen;
+    },
     linking: "settings/labs",
     options: settingsPage(),
   }),
   SettingsProviderAccounts: createNativeStackScreen({
-    screen: SettingsProviderAccountsRouteScreen,
+    get screen() {
+      return SettingsProviderAccountsRouteScreen;
+    },
     linking: "settings/provider-accounts",
     options: settingsPage(),
   }),
   SettingsProviderEnvironments: createNativeStackScreen({
-    screen: SettingsProviderEnvironmentsRouteScreen,
+    get screen() {
+      return SettingsProviderEnvironmentsRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsTextGenerator: createNativeStackScreen({
-    screen: SettingsTextGeneratorRouteScreen,
+    get screen() {
+      return SettingsTextGeneratorRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsUsageSource: createNativeStackScreen({
-    screen: SettingsUsageSourceRouteScreen,
+    get screen() {
+      return SettingsUsageSourceRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsProviderSessions: createNativeStackScreen({
-    screen: SettingsProviderSessionsRouteScreen,
+    get screen() {
+      return SettingsProviderSessionsRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsProvider: createNativeStackScreen({
-    screen: SettingsProviderRouteScreen,
+    get screen() {
+      return SettingsProviderRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsProviderModels: createNativeStackScreen({
-    screen: SettingsProviderModelsRouteScreen,
+    get screen() {
+      return SettingsProviderModelsRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsEnvironmentMaintenance: createNativeStackScreen({
-    screen: SettingsEnvironmentMaintenanceRouteScreen,
+    get screen() {
+      return SettingsEnvironmentMaintenanceRouteScreen;
+    },
     linking: "settings/maintenance",
     options: settingsPage(),
   }),
   SettingsNotifications: createNativeStackScreen({
-    screen: SettingsNotificationsRouteScreen,
+    get screen() {
+      return SettingsNotificationsRouteScreen;
+    },
     linking: "settings/notifications",
     options: settingsPage(),
   }),
   SettingsThreads: createNativeStackScreen({
-    screen: SettingsThreadsRouteScreen,
+    get screen() {
+      return SettingsThreadsRouteScreen;
+    },
     linking: "settings/thread-preferences",
     options: settingsPage(),
   }),
   SettingsAbout: createNativeStackScreen({
-    screen: SettingsAboutRouteScreen,
+    get screen() {
+      return SettingsAboutRouteScreen;
+    },
     linking: "settings/about",
     options: settingsPage(),
   }),
   SettingsEnvironmentNew: createNativeStackScreen({
-    screen: ConnectionsNewRouteScreen,
+    get screen() {
+      return ConnectionsNewRouteScreen;
+    },
     linking: "settings/environment-new",
     options: settingsPage(),
   }),
   SettingsArchive: createNativeStackScreen({
-    screen: ArchivedThreadsRouteScreen,
+    get screen() {
+      return ArchivedThreadsRouteScreen;
+    },
     linking: "settings/archive",
     options: settingsPage(),
   }),
   SettingsNavigation: createNativeStackScreen({
-    screen: SettingsNavigationRouteScreen,
+    get screen() {
+      return SettingsNavigationRouteScreen;
+    },
     linking: "settings/navigation-tabs",
     options: settingsPage(),
   }),
   SettingsThreadRows: createNativeStackScreen({
-    screen: SettingsThreadRowsRouteScreen,
+    get screen() {
+      return SettingsThreadRowsRouteScreen;
+    },
     linking: "settings/thread-rows",
     options: settingsPage(),
   }),
   SettingsAppearance: createNativeStackScreen({
-    screen: SettingsAppearanceRouteScreen,
+    get screen() {
+      return SettingsAppearanceRouteScreen;
+    },
     linking: "settings/appearance",
     options: settingsPage(),
   }),
   SettingsProjectGrouping: createNativeStackScreen({
-    screen: SettingsProjectGroupingRouteScreen,
+    get screen() {
+      return SettingsProjectGroupingRouteScreen;
+    },
     linking: "settings/project-grouping",
     options: settingsPage(),
   }),
   SettingsOrganization: createNativeStackScreen({
-    screen: SettingsProjectGroupingRouteScreen,
+    get screen() {
+      return SettingsProjectGroupingRouteScreen;
+    },
     linking: "settings/organization",
     options: settingsPage(),
   }),
   SettingsLanguage: createNativeStackScreen({
-    screen: SettingsLanguageRouteScreen,
+    get screen() {
+      return SettingsLanguageRouteScreen;
+    },
     linking: "settings/language",
     options: settingsPage(),
   }),
   SettingsProjectOverview: createNativeStackScreen({
-    screen: SettingsProjectOverviewRouteScreen,
+    get screen() {
+      return SettingsProjectOverviewRouteScreen;
+    },
     linking: "settings/project",
     options: settingsPage(),
   }),
   SettingsKeyboard: createNativeStackScreen({
-    screen: SettingsKeyboardRouteScreen,
+    get screen() {
+      return SettingsKeyboardRouteScreen;
+    },
     linking: "settings/keyboard",
     options: settingsPage(),
   }),
   SettingsVoice: createNativeStackScreen({
-    screen: SettingsVoiceRouteScreen,
+    get screen() {
+      return SettingsVoiceRouteScreen;
+    },
     linking: { path: "settings/voice", alias: ["settings/microphone"] },
     options: settingsPage(),
   }),
   SettingsVoiceAdvanced: createNativeStackScreen({
-    screen: SettingsVoiceAdvancedRouteScreen,
+    get screen() {
+      return SettingsVoiceAdvancedRouteScreen;
+    },
     linking: "settings/voice/advanced",
     options: settingsPage(),
   }),
   SettingsTextGeneratorModels: createNativeStackScreen({
-    screen: SettingsTextGeneratorModelsRouteScreen,
+    get screen() {
+      return SettingsTextGeneratorModelsRouteScreen;
+    },
     options: SEARCH_SHEET_ROUTE,
   }),
   SettingsVoiceModels: createNativeStackScreen({
-    screen: SettingsVoiceModelsRouteScreen,
+    get screen() {
+      return SettingsVoiceModelsRouteScreen;
+    },
     options: SEARCH_SHEET_ROUTE,
   }),
   SettingsFollowUp: createNativeStackScreen({
-    screen: SettingsFollowUpRouteScreen,
+    get screen() {
+      return SettingsFollowUpRouteScreen;
+    },
     linking: "settings/follow-ups",
     options: settingsPage(),
   }),
   SettingsTools: createNativeStackScreen({
-    screen: SettingsToolsRouteScreen,
+    get screen() {
+      return SettingsToolsRouteScreen;
+    },
     linking: "settings/tools",
     options: settingsPage(),
   }),
   SettingsToolsServer: createNativeStackScreen({
-    screen: SettingsToolsServerRouteScreen,
+    get screen() {
+      return SettingsToolsServerRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({
-    screen: SettingsScheduledTasksRouteScreen,
-    linking: "settings/scheduled-tasks",
-    options: {
-      ...settingsPage(),
-      headerTitleStyle: { fontSize: 16, fontWeight: "800" },
+    get screen() {
+      return SettingsScheduledTasksRouteScreen;
     },
+    linking: "settings/scheduled-tasks",
+    options: settingsPage(),
   }),
   SettingsScheduledTaskNew: createNativeStackScreen({
-    screen: SettingsScheduledTaskNewRouteScreen,
+    get screen() {
+      return SettingsScheduledTaskNewRouteScreen;
+    },
     linking: "settings/scheduled-tasks/new",
     options: settingsPage(),
   }),
   SettingsScheduledTaskEdit: createNativeStackScreen({
-    screen: SettingsScheduledTaskEditRouteScreen,
+    get screen() {
+      return SettingsScheduledTaskEditRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsScheduledTaskBranch: createNativeStackScreen({
-    screen: ScheduledTaskBranchPickerRouteScreen,
+    get screen() {
+      return ScheduledTaskBranchPickerRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsScheduledTaskThread: createNativeStackScreen({
-    screen: ScheduledTaskThreadPickerRouteScreen,
+    get screen() {
+      return ScheduledTaskThreadPickerRouteScreen;
+    },
     options: settingsPage(),
   }),
   SettingsScheduledTaskModel: createNativeStackScreen({
-    screen: ScheduledTaskModelPickerRouteScreen,
+    get screen() {
+      return ScheduledTaskModelPickerRouteScreen;
+    },
     options: THREAD_SETTINGS_ROUTE,
   }),
   SettingsClientStorage: createNativeStackScreen({
-    screen: SettingsClientStorageRouteScreen,
+    get screen() {
+      return SettingsClientStorageRouteScreen;
+    },
     linking: "settings/client-storage",
     options: settingsPage(),
   }),
   SettingsDiagnostics: createNativeStackScreen({
-    screen: SettingsDiagnosticsRouteScreen,
+    get screen() {
+      return SettingsDiagnosticsRouteScreen;
+    },
     linking: "settings/diagnostics",
     options: settingsPage(),
   }),
   // These params snapshot the tap time, local filters, and freshly aggregated pools.
   // A linking path would round-trip them as URL query strings and preserve stale values.
   SettingsUsageAccount: createNativeStackScreen({
-    screen: UsageLimitAccountScreen,
+    get screen() {
+      return UsageLimitAccountScreen;
+    },
     options: settingsPage(),
   }),
   SettingsOpenSourceLicenses: createNativeStackScreen({
-    screen: SettingsOpenSourceLicensesRouteScreen,
+    get screen() {
+      return SettingsOpenSourceLicensesRouteScreen;
+    },
     linking: "settings/open-source-licenses",
     options: settingsPage(),
   }),
   SettingsOpenSourceLicense: createNativeStackScreen({
-    screen: SettingsOpenSourceLicenseRouteScreen,
+    get screen() {
+      return SettingsOpenSourceLicenseRouteScreen;
+    },
     linking: "settings/open-source-licenses/:entryKey",
     options: settingsPage(),
   }),
   SettingsUsage: createNativeStackScreen({
-    screen: UsageRouteScreen,
+    get screen() {
+      return UsageRouteScreen;
+    },
     linking: "settings/usage",
     options: settingsPage(),
   }),
   SettingsAuth: createNativeStackScreen({
-    screen: AccountRouteScreen,
+    get screen() {
+      return AccountRouteScreen;
+    },
     linking: "settings/auth",
     options: { headerShown: false, presentation: "modal" },
   }),
   SettingsWaitlist: createNativeStackScreen({
-    screen: AccountRouteScreen,
+    get screen() {
+      return AccountRouteScreen;
+    },
     linking: "settings/waitlist",
     options: { headerShown: false, presentation: "modal" },
   }),
@@ -653,14 +764,14 @@ function NotFoundScreen() {
       }}
       style={[{ flex: 1 }, screenBgStyle]}
     >
-      <Text className="text-3xl font-t3-bold text-foreground" selectable>
+      <Text textRole="pageTitle" className="font-t3-semibold text-foreground" selectable>
         <T>Route not found</T>
       </Text>
       <Pressable
         style={returnHomeButtonStyle}
         onPress={() => navigation.dispatch(StackActions.replace("Home"))}
       >
-        <Text className="text-base font-t3-bold text-primary-foreground">
+        <Text className="text-base font-t3-medium text-primary-foreground">
           <T>Return home</T>
         </Text>
       </Pressable>
@@ -678,7 +789,9 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ...(__DEV__
       ? {
           ComponentCatalog: createNativeStackScreen({
-            screen: ComponentCatalogScreen,
+            get screen() {
+              return ComponentCatalogScreen;
+            },
             linking: "dev/components",
           }),
         }
@@ -698,7 +811,9 @@ const RootStackConfig = createWorkspaceStackNavigator({
       },
     }),
     PullRequest: createNativeStackScreen({
-      screen: PullRequestRouteScreen,
+      get screen() {
+        return PullRequestRouteScreen;
+      },
       linking: {
         path: "pull-requests/:environmentId/:projectId/:repository/:number",
         parse: { number: Number },
@@ -706,294 +821,420 @@ const RootStackConfig = createWorkspaceStackNavigator({
       options: pageRoute({ duoMinimize: "never" }),
     }),
     PullRequestGuideStop: createNativeStackScreen({
-      screen: PullRequestGuideStopScreen,
+      get screen() {
+        return PullRequestGuideStopScreen;
+      },
       options: pageRoute(),
     }),
     PullRequestFile: createNativeStackScreen({
-      screen: PullRequestFileRouteScreen,
+      get screen() {
+        return PullRequestFileRouteScreen;
+      },
       options: pageRoute(),
     }),
     PullRequestFiles: createNativeStackScreen({
-      screen: PullRequestFilesSheet,
+      get screen() {
+        return PullRequestFilesSheet;
+      },
       options: sheetRoute({ detent: 0.6 }),
     }),
     PullRequestReviewers: createNativeStackScreen({
-      screen: PullRequestReviewersScreen,
+      get screen() {
+        return PullRequestReviewersScreen;
+      },
       options: sheetRoute({ detent: 0.75, itemStyle: "editor", duoMinimize: "never" }),
     }),
     PullRequestLabels: createNativeStackScreen({
-      screen: PullRequestLabelsScreen,
+      get screen() {
+        return PullRequestLabelsScreen;
+      },
       options: SEARCH_SHEET_ROUTE,
     }),
     PullRequestFilterSearch: createNativeStackScreen({
-      screen: PullRequestFilterSearchScreen,
+      get screen() {
+        return PullRequestFilterSearchScreen;
+      },
       options: SEARCH_SHEET_ROUTE,
     }),
     PullRequestDiscussion: createNativeStackScreen({
-      screen: PullRequestDiscussionScreen,
+      get screen() {
+        return PullRequestDiscussionScreen;
+      },
       options: pageRoute(),
     }),
     PullRequestInlineComment: createNativeStackScreen({
-      screen: PullRequestInlineCommentScreen,
+      get screen() {
+        return PullRequestInlineCommentScreen;
+      },
       options: sheetRoute({ detent: 0.75, android: "fullScreen" }),
     }),
     PullRequestReview: createNativeStackScreen({
-      screen: PullRequestReviewSheet,
+      get screen() {
+        return PullRequestReviewSheet;
+      },
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     PullRequestEdit: createNativeStackScreen({
-      screen: PullRequestEditScreen,
+      get screen() {
+        return PullRequestEditScreen;
+      },
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     Issue: createNativeStackScreen({
-      screen: IssueRouteScreen,
+      get screen() {
+        return IssueRouteScreen;
+      },
       linking: "issues/:environmentId/:projectId/:tracker/:scope/:issueKey",
       options: pageRoute({ duoMinimize: "never" }),
     }),
     IssueEdit: createNativeStackScreen({
-      screen: IssueEditScreen,
+      get screen() {
+        return IssueEditScreen;
+      },
       options: sheetRoute({ detent: 0.75, androidFit: true }),
     }),
     IssueLabels: createNativeStackScreen({
-      screen: IssueLabelsScreen,
+      get screen() {
+        return IssueLabelsScreen;
+      },
       options: SEARCH_SHEET_ROUTE,
     }),
     IssueAssignees: createNativeStackScreen({
-      screen: IssueAssigneesScreen,
+      get screen() {
+        return IssueAssigneesScreen;
+      },
       options: SEARCH_SHEET_ROUTE,
     }),
     IssueFilterSearch: createNativeStackScreen({
-      screen: IssueFilterSearchScreen,
+      get screen() {
+        return IssueFilterSearchScreen;
+      },
       options: SEARCH_SHEET_ROUTE,
     }),
     Thread: createNativeStackScreen({
-      screen: ThreadRouteScreen,
+      get screen() {
+        return ThreadRouteScreen;
+      },
       linking: { path: "threads/:environmentId?/:threadId?", alias: ["new/draft"] },
       options: pageRoute({ duoMinimize: "onScrollUp" }),
     }),
     NewTaskProject: createNativeStackScreen({
-      screen: NewTaskRouteScreen,
+      get screen() {
+        return NewTaskRouteScreen;
+      },
       linking: { path: "new", alias: ["new/project"] },
       options: pageRoute(),
     }),
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",
-      screen: NewTaskEnvironmentPickerRouteScreen,
+      get screen() {
+        return NewTaskEnvironmentPickerRouteScreen;
+      },
       options: pageRoute(),
     }),
     NewTaskBranch: createNativeStackScreen({
       linking: "new/draft/branch",
-      screen: NewTaskBranchPickerRouteScreen,
+      get screen() {
+        return NewTaskBranchPickerRouteScreen;
+      },
       options: pageRoute(),
     }),
     NewTaskRepositories: createNativeStackScreen({
       linking: "new/draft/repositories",
-      screen: NewTaskRepositoriesPickerRouteScreen,
+      get screen() {
+        return NewTaskRepositoriesPickerRouteScreen;
+      },
       options: pageRoute(),
     }),
     AddProject: createNativeStackScreen({
       linking: "new/add-project",
-      screen: AddProjectSourceRoute,
+      get screen() {
+        return AddProjectSourceRoute;
+      },
 
       options: pageRoute(),
     }),
     AddProjectRepository: createNativeStackScreen({
       linking: "new/add-project/repository",
-      screen: AddProjectRepositoryRoute,
+      get screen() {
+        return AddProjectRepositoryRoute;
+      },
       options: pageRoute(),
     }),
     AddProjectDestination: createNativeStackScreen({
       linking: "new/add-project/destination",
-      screen: AddProjectDestinationRoute,
+      get screen() {
+        return AddProjectDestinationRoute;
+      },
       options: pageRoute(),
     }),
     AddProjectLocal: createNativeStackScreen({
       linking: "new/add-project/local",
-      screen: AddProjectLocalRoute,
+      get screen() {
+        return AddProjectLocalRoute;
+      },
       options: pageRoute(),
     }),
     AddProjectNew: createNativeStackScreen({
       linking: "new/add-project/new",
-      screen: AddProjectNewRoute,
+      get screen() {
+        return AddProjectNewRoute;
+      },
       options: pageRoute(),
     }),
     NewTaskFiles: createNativeStackScreen({
       linking: "new/draft/files",
-      screen: ThreadFilesTreeScreen,
+      get screen() {
+        return ThreadFilesTreeScreen;
+      },
       options: pageRoute({ header: "solid" }),
     }),
     NewTaskFile: createNativeStackScreen({
       linking: `new/draft/files/${FILE_PATH_LINK_PARAM}`,
-      screen: ThreadFileScreen,
+      get screen() {
+        return ThreadFileScreen;
+      },
       options: pageRoute({ header: "solid" }),
     }),
     NewTaskAttachment: createNativeStackScreen({
-      screen: AttachmentFileScreen,
+      get screen() {
+        return AttachmentFileScreen;
+      },
       linking: "new/draft/attachments/:attachmentId",
       options: pageRoute({ header: "solid" }),
     }),
     NewTaskThreadSettings: createNativeStackScreen({
-      screen: NewTaskThreadSettingsRouteScreen,
+      get screen() {
+        return NewTaskThreadSettingsRouteScreen;
+      },
       linking: "new/draft/settings",
       options: THREAD_SETTINGS_ROUTE,
     }),
     ThreadTerminal: createNativeStackScreen({
-      screen: ThreadTerminalRouteScreen,
+      get screen() {
+        return ThreadTerminalRouteScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/terminal`,
       options: pageRoute({ header: "solid" }),
     }),
     ThreadInspectorFullscreen: createNativeStackScreen({
-      screen: FullscreenThreadRouteScreen,
+      get screen() {
+        return FullscreenThreadRouteScreen;
+      },
       options: modalRoute({ header: "glass", itemStyle: "editor", duoMinimize: "onScrollUp" }),
     }),
     ThreadDevicePreview: createNativeStackScreen({
-      screen: DevicePreviewRouteScreen,
+      get screen() {
+        return DevicePreviewRouteScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/devices`,
       options: immersiveRoute({ hideSystemBars: true }),
     }),
     ThreadBrowserPreview: createNativeStackScreen({
-      screen: BrowserPreviewRouteScreen,
+      get screen() {
+        return BrowserPreviewRouteScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/browser`,
       options: immersiveRoute({ fullWidth: true }),
     }),
     ThreadLocalPreview: createNativeStackScreen({
-      screen: LocalPreviewRouteScreen,
+      get screen() {
+        return LocalPreviewRouteScreen;
+      },
       linking: "environments/:environmentId/local-preview",
       options: immersiveRoute({ fullWidth: true }),
     }),
     ThreadReview: createNativeStackScreen({
-      screen: ReviewSheet,
+      get screen() {
+        return ReviewSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/review`,
       options: pageRoute(),
     }),
     ThreadReviewComment: createNativeStackScreen({
-      screen: ReviewCommentComposerSheet,
+      get screen() {
+        return ReviewCommentComposerSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/review-comment`,
       options: sheetRoute({ detent: 0.55, android: "fullScreen" }),
     }),
     ThreadFiles: createNativeStackScreen({
-      screen: ThreadFilesTreeScreen,
+      get screen() {
+        return ThreadFilesTreeScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/files`,
       options: pageRoute(),
     }),
     ThreadFile: createNativeStackScreen({
-      screen: ThreadFileScreen,
+      get screen() {
+        return ThreadFileScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/files/${FILE_PATH_LINK_PARAM}`,
       options: pageRoute(),
     }),
     ThreadMcpApp: createNativeStackScreen({
-      screen: McpAppFullscreenScreen,
+      get screen() {
+        return McpAppFullscreenScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/apps/:itemId`,
       options: { ...modalRoute({ header: "solid" }), gestureEnabled: false },
     }),
     ThreadAttachment: createNativeStackScreen({
-      screen: AttachmentFileScreen,
+      get screen() {
+        return AttachmentFileScreen;
+      },
       linking: `${THREAD_LINKING_PREFIX}/attachments/:attachmentId`,
       options: pageRoute({ header: "solid" }),
     }),
     ThreadSettingsSheet: createNativeStackScreen({
-      screen: ExistingThreadSettingsRouteScreen,
+      get screen() {
+        return ExistingThreadSettingsRouteScreen;
+      },
       options: THREAD_SETTINGS_ROUTE,
     }),
     ThreadQueue: createNativeStackScreen({
-      screen: ThreadQueueSheet,
+      get screen() {
+        return ThreadQueueSheet;
+      },
       options: sheetRoute({ detent: 0.65, androidMaxDetent: 0.95 }),
     }),
     WorkflowRun: createNativeStackScreen({
-      screen: WorkflowRunRouteScreen,
+      get screen() {
+        return WorkflowRunRouteScreen;
+      },
       linking: { path: "workflows/:environmentId/:runId" },
       options: pageRoute(),
     }),
     WorkflowStep: createNativeStackScreen({
-      screen: WorkflowStepSheet,
+      get screen() {
+        return WorkflowStepSheet;
+      },
       options: sheetRoute({ detent: 0.6, androidMaxDetent: 0.95 }),
     }),
     ThreadBackgroundWork: createNativeStackScreen({
-      screen: ThreadBackgroundWorkSheet,
+      get screen() {
+        return ThreadBackgroundWorkSheet;
+      },
       options: sheetRoute({ detent: 0.82, androidMaxDetent: 0.95 }),
     }),
     ThreadGroupEdit: createNativeStackScreen({
-      screen: ThreadGroupEditSheet,
+      get screen() {
+        return ThreadGroupEditSheet;
+      },
       options: sheetRoute({ detent: 0.82, itemStyle: "editor" }),
     }),
     ThreadDetails: createNativeStackScreen({
-      screen: ThreadDetailsSheet,
+      get screen() {
+        return ThreadDetailsSheet;
+      },
       options: sheetRoute({ detent: 0.82, androidMaxDetent: 0.95 }),
     }),
     ThreadAgents: createNativeStackScreen({
-      screen: ThreadAgentsSheet,
+      get screen() {
+        return ThreadAgentsSheet;
+      },
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
     }),
     LinkedThread: createNativeStackScreen({
-      screen: LinkedThreadSheet,
+      get screen() {
+        return LinkedThreadSheet;
+      },
       options: sheetRoute({ detent: 0.9, android: "fullScreen" }),
     }),
     // Maximized from the inspector, like ThreadInspectorFullscreen.
     LinkedThreadFullscreen: createNativeStackScreen({
-      screen: LinkedThreadSheet,
+      get screen() {
+        return LinkedThreadSheet;
+      },
       options: modalRoute({ header: "glass", itemStyle: "editor", duoMinimize: "onScrollUp" }),
     }),
     ThreadGuestShare: createNativeStackScreen({
-      screen: ThreadGuestShareSheet,
+      get screen() {
+        return ThreadGuestShareSheet;
+      },
       options: sheetRoute({ detent: 0.5 }),
     }),
     ThreadWorkspaceFolder: createNativeStackScreen({
-      screen: ThreadWorkspaceFolderRoute,
+      get screen() {
+        return ThreadWorkspaceFolderRoute;
+      },
       options: pageRoute(),
     }),
     ThreadWorkspace: createNativeStackScreen({
-      screen: ThreadWorkspaceSheet,
+      get screen() {
+        return ThreadWorkspaceSheet;
+      },
       options: sheetRoute({ detent: 0.62, androidMaxDetent: 0.9 }),
     }),
     ThreadHandoff: createNativeStackScreen({
-      screen: ThreadHandoffSheet,
+      get screen() {
+        return ThreadHandoffSheet;
+      },
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
     }),
     GitOverview: createNativeStackScreen({
-      screen: GitOverviewSheet,
+      get screen() {
+        return GitOverviewSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/git`,
       options: sheetRoute({ detent: 0.55 }),
     }),
     ThreadPullRequests: createNativeStackScreen({
-      screen: ThreadPullRequestsSheet,
+      get screen() {
+        return ThreadPullRequestsSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/pull-requests`,
       options: sheetRoute({ detent: 0.55 }),
     }),
     GitCommit: createNativeStackScreen({
-      screen: GitCommitSheet,
+      get screen() {
+        return GitCommitSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/git/commit`,
       options: sheetRoute({ detent: 0.8, androidFit: true }),
     }),
     GitBranches: createNativeStackScreen({
-      screen: GitBranchesSheet,
+      get screen() {
+        return GitBranchesSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/git/branches`,
       options: sheetRoute({ detent: 0.55, androidFit: true }),
     }),
     GitConfirm: createNativeStackScreen({
-      screen: GitConfirmSheet,
+      get screen() {
+        return GitConfirmSheet;
+      },
       linking: `${THREAD_LINKING_PREFIX}/git-confirm`,
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, androidFit: true }),
     }),
     ...SETTINGS_SCREENS,
     SettingsLegal: createNativeStackScreen({
-      screen: SettingsLegalRouteScreen,
+      get screen() {
+        return SettingsLegalRouteScreen;
+      },
       linking: "settings/legal",
       options: modalRoute({ header: "solid" }),
     }),
     Wrapped: createNativeStackScreen({
-      screen: WrappedRouteScreen,
+      get screen() {
+        return WrappedRouteScreen;
+      },
       linking: "wrapped",
       options: modalRoute({ header: "none" }),
     }),
     Welcome: createNativeStackScreen({
-      screen: WelcomeRouteScreen,
+      get screen() {
+        return WelcomeRouteScreen;
+      },
       options: {
         ...immersiveRoute({ spansRail: true }),
         animation: "none",
       },
     }),
     ConnectOnboarding: createNativeStackScreen({
-      screen: ConnectOnboardingRouteScreen,
+      get screen() {
+        return ConnectOnboardingRouteScreen;
+      },
       linking: "connect-onboarding",
       options: sheetRoute({
         header: "solid",
@@ -1002,12 +1243,16 @@ const RootStackConfig = createWorkspaceStackNavigator({
       }),
     }),
     Connections: createNativeStackScreen({
-      screen: ConnectionsRouteScreen,
+      get screen() {
+        return ConnectionsRouteScreen;
+      },
       linking: "connections",
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, android: "card" }),
     }),
     ConnectionsNew: createNativeStackScreen({
-      screen: ConnectionsNewRouteScreen,
+      get screen() {
+        return ConnectionsNewRouteScreen;
+      },
       linking: "connections/new",
       options: ({ route }) =>
         route.params?.mode === "direct"

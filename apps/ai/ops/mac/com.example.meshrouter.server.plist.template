@@ -37,8 +37,9 @@
   <true/>
   <key>ThrottleInterval</key>
   <integer>30</integer>
+  <!-- The server prints its one-time pairing link on stdout. Keep only errors. -->
   <key>StandardOutPath</key>
-  <string>__RUNNER__/server.log</string>
+  <string>/dev/null</string>
   <key>StandardErrorPath</key>
   <string>__RUNNER__/server.log</string>
 </dict>

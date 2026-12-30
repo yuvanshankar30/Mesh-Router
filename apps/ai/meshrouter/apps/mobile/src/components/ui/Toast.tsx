@@ -29,6 +29,7 @@ import { Button } from "./Button";
 import { GlassSurface } from "./GlassSurface";
 import { useControlTheme } from "./useControlTheme";
 import { IconButton } from "./IconButton";
+import { LIST_SECTION_RADIUS } from "./ListSection";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { type AppSymbolName, SymbolView } from "./AppSymbol";
 
@@ -40,6 +41,8 @@ export type ToastProps = {
   /** Replaces the icon the tone gives. */
   readonly icon?: AppSymbolName;
   readonly busy?: boolean;
+  /** A flat card among other content, not one that floats over it. */
+  readonly inline?: boolean;
   readonly action?: { readonly label: string; readonly onPress: () => void };
   /** Details a chevron beside the message reveals below it while `expanded`. */
   readonly children?: ReactNode;
@@ -83,14 +86,8 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
   useEffect(() => {
     if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(props.message);
   }, [props.message]);
-  const surface = (
-    <GlassSurface
-      key={props.glassReady === false ? "entering" : "settled"}
-      chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
-      tintColor={Platform.OS === "ios" ? null : undefined}
-      className={Platform.OS === "ios" ? "bg-transparent p-2" : "p-3"}
-      style={{ borderRadius }}
-    >
+  const content = (
+    <>
       <View
         onLayout={
           onCollapsedHeightChange &&
@@ -132,7 +129,7 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
           <View className="min-w-0 flex-1" accessibilityLiveRegion="polite">
             <AppText
               textRole="footnote"
-              className="font-t3-semibold"
+              className="font-t3-medium"
               numberOfLines={props.singleLine ? 1 : undefined}
               accessibilityLabel={props.singleLine ? message : undefined}
             >
@@ -149,6 +146,7 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
             <Disclosure
               expanded={props.expanded === true}
               onExpandedChange={props.onExpandedChange}
+              icon={props.inline ? "chevron.down" : "chevron.up"}
             />
           ) : null}
           {props.onDismiss && props.dismissMode !== "swipe" ? (
@@ -164,32 +162,36 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
       {props.children ? (
         <ToastExpansion expanded={props.expanded === true}>{props.children}</ToastExpansion>
       ) : null}
-    </GlassSurface>
+    </>
   );
-  return Platform.OS === "ios" ? (
-    <View
-      style={{
-        borderRadius,
-        boxShadow: [
-          {
-            offsetX: 0,
-            offsetY: 0,
-            blurRadius: 8,
-            color: colorScheme === "dark" ? "rgba(0, 0, 0, 0.22)" : "rgba(0, 0, 0, 0.08)",
-          },
-        ],
-      }}
+  if (props.inline) {
+    return (
+      <View
+        className="border-continuous bg-grouped-card p-2"
+        style={{ borderRadius: LIST_SECTION_RADIUS }}
+      >
+        {content}
+      </View>
+    );
+  }
+  return (
+    <GlassSurface
+      key={props.glassReady === false ? "entering" : "settled"}
+      chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
+      tintColor={Platform.OS === "ios" ? null : undefined}
+      className={Platform.OS === "ios" ? "bg-transparent p-2" : "p-3"}
+      style={{ borderRadius }}
     >
-      {surface}
-    </View>
-  ) : (
-    surface
+      {content}
+    </GlassSurface>
   );
 }
 
 function Disclosure(props: {
   readonly expanded: boolean;
   readonly onExpandedChange: (expanded: boolean) => void;
+  /** Points the way the details open. */
+  readonly icon: "chevron.up" | "chevron.down";
 }) {
   const gt = useGT();
   const { expanded } = props;
@@ -212,7 +214,7 @@ function Disclosure(props: {
       )}
     >
       <Animated.View style={chevronStyle}>
-        <SymbolView name="chevron.up" size={16} tintColorClassName="accent-secondary-foreground" />
+        <SymbolView name={props.icon} size={16} tintColorClassName="accent-secondary-foreground" />
       </Animated.View>
     </Pressable>
   );
@@ -327,7 +329,11 @@ function SwipeableToast(props: ToastProps & { readonly onDismiss: () => void }) 
       }}
     >
       <GestureDetector gesture={gesture}>
-        <Animated.View collapsable={false} entering={toastEntering} style={animatedStyle}>
+        <Animated.View
+          collapsable={false}
+          entering={props.inline ? undefined : toastEntering}
+          style={animatedStyle}
+        >
           {Platform.OS === "android" ? (
             // Keep the dismiss target separate so TalkBack can also focus the action button.
             <View

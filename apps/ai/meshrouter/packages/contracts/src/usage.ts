@@ -65,7 +65,7 @@ export const UsageBucket = Schema.Struct({
   sourcePath: Schema.optional(NonBlankString),
   totals: UsageTokenTotals,
   costUsd: Schema.Number,
-  /** The part of `costUsd` from sessions T3 Code is known to have run. Absent when there is none. */
+  /** The part of `costUsd` from sessions MeshRouter is known to have run. Absent when there is none. */
   t3CostUsd: Schema.optional(Schema.Number),
   cacheSavingsUsd: Schema.Number,
   /** Cached input with a known rate, even when the provider supplies the total. Absent on older servers. */
@@ -166,12 +166,12 @@ export const UsageSummaryInput = Schema.Struct({
 });
 export type UsageSummaryInput = typeof UsageSummaryInput.Type;
 
-/** An enabled provider whose usage files T3 has not been allowed to read yet. Nothing was read. */
+/** An enabled provider whose usage files MeshRouter has not been allowed to read yet. Nothing was read. */
 export const UsageAccessRequest = Schema.Struct({
   instanceId: ProviderInstanceId,
   driver: ProviderDriverKind,
   provider: UsageProviderKind,
-  /** Folders a grant would let T3 read; empty when finding them would itself read the provider. */
+  /** Folders a grant would let MeshRouter read; empty when finding them would itself read the provider. */
   paths: Schema.Array(TrimmedNonEmptyString),
 });
 export type UsageAccessRequest = typeof UsageAccessRequest.Type;

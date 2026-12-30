@@ -159,8 +159,8 @@ function ResizableOutput({ label, children }: { label: string; children: React.R
   });
   const style = useAnimatedStyle(() => ({ maxHeight: Math.min(max, height.value) }));
   return (
-    <View className="border-t border-border-subtle pt-1.5">
-      <Animated.View className="pl-3" style={style}>
+    <View className="pb-2">
+      <Animated.View className="px-3" style={style}>
         {children}
       </Animated.View>
       <GestureDetector gesture={gesture}>

@@ -34,7 +34,7 @@ function unansweredFetch() {
 describe("checkGateVoice", () => {
   it("asks the gate whether voice typing has a key", async () => {
     const send = vi.fn<typeof fetch>(async () => reply(200, { available: true }));
-    await expect(check(send)).resolves.toBeUndefined();
+    await expect(check(send)).resolves.toBe(true);
     expect(send.mock.calls[0]?.[0]).toBe("https://gate.test/gate/voice");
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -53,12 +53,12 @@ describe("checkGateVoice", () => {
       code: "unavailable",
       message: "Sign in again to use voice typing.",
     });
-    await expect(check(async () => reply(503))).resolves.toBeUndefined();
+    await expect(check(async () => reply(503))).resolves.toBe(false);
     await expect(
       check(async () => {
         throw new TypeError("offline");
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
 
   it("carries on after two seconds when the gate does not answer", async () => {
@@ -67,7 +67,7 @@ describe("checkGateVoice", () => {
       const send = unansweredFetch();
       const pending = check(send);
       await vi.advanceTimersByTimeAsync(2_000);
-      await expect(pending).resolves.toBeUndefined();
+      await expect(pending).resolves.toBe(false);
       expect(send).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

@@ -1,8 +1,8 @@
-# Apple Watch test (21 minutes)
+# Apple Watch test (23 minutes)
 
 Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only when you see the result.
 
-## Before you start (not part of the 21 minutes)
+## Before you start (not part of the 23 minutes)
 
 - [ ] **Set your gate address.** Set `origin` in `apps/ai/settings.json`, or `MESHROUTER_GATE_URL` without
       that file, before building the iPhone app. The watch app gets the same address. Do not write your
@@ -78,6 +78,11 @@ Tap **Sign out** on the watch first. Tap **Sign in with iPhone** for each line. 
 - [ ] Tap **Sign in with iPhone** (iPhone app open). **Expect:** signed in.
 - [ ] Sign out on the **iPhone**. Within a minute, with the watch app open, **expect:** the watch is signed out too.
 - [ ] Leave the watch app open, connect the iPhone again with a code. **Expect:** the watch signs in by itself within a minute.
+
+## Large text and VoiceOver (2 min)
+
+- [ ] On the watch, open Settings > Display & Brightness > Text Size and choose the largest. Open a chat, **New chat** and the list. **Expect:** titles and labels wrap or scroll instead of being cut off, and buttons stay reachable.
+- [ ] Turn on VoiceOver. On the list, a chat and the prompt screen, swipe through. **Expect:** a chat row reads as one item with its title and note, listening reads **Listening, tone Formal** or **Listening**, the red stop button is **Done** with the hint **Stops listening and writes it down**, and after dictation VoiceOver reads your words or the problem. Turn VoiceOver off and put text size back.
 
 ## After the test
 

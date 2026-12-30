@@ -15,7 +15,7 @@ import {
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useAuth, useUser } from "@clerk/expo";
-import { useNavigationState } from "@react-navigation/native";
+import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -37,7 +37,8 @@ import { msg, useGT, useMessages } from "gt-react-native";
 import { openAccount } from "../layout/account-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
-import { gateSessionAtom, signOutOfGate } from "../../gate/session";
+import { gateSessionAtom, HAS_GATE_ADDRESS, signOutOfGate } from "../../gate/session";
+import { hasDirectComputerAtom, signOutRemovingDirect } from "../../gate/directComputers";
 import { isGateApp } from "../../gate/isGateApp";
 
 export function SettingsRouteScreen() {
@@ -132,7 +133,7 @@ function ConfiguredSettingsRouteScreen() {
         {
           id: "account",
           icon: "person.crop.circle",
-          label: gt`T3 Account`,
+          label: gt`MeshRouter Account`,
           value: accountLabel,
           disabled: !isLoaded,
           onPress: openAccount,
@@ -149,12 +150,40 @@ function LocalSettingsRouteScreen() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const session = useAtomValue(gateSessionAtom);
+  const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
+  const navigation = useNavigation();
 
-  function signOut(everywhere: boolean) {
-    signOutOfGate(everywhere).catch((error: unknown) => {
+  function signOut(everywhere: boolean, removeOwnToo = false) {
+    const signingOut = removeOwnToo
+      ? signOutRemovingDirect(everywhere, (error) => {
+          console.warn("[gate] could not remove your own computers", error);
+          Dialog.alert(gt`Couldn't remove a computer`);
+        })
+      : signOutOfGate(everywhere);
+    signingOut.catch((error: unknown) => {
       console.warn("[gate] sign-out failed", error);
       Dialog.alert(gt`Couldn't sign out`, gt`Check your connection and try again.`);
     });
+  }
+
+  function confirmSignOutKeepingOwn(everywhere: boolean) {
+    const stay = gt`Computers you added yourself stay on this iPhone.`;
+    Dialog.alert(
+      everywhere ? gt`Sign out everywhere?` : gt`Sign out?`,
+      everywhere ? `${gt`This ends the session on every device.`} ${stay}` : stay,
+      [
+        {
+          text: everywhere ? gt`Sign out everywhere` : gt`Sign out`,
+          onPress: () => signOut(everywhere),
+        },
+        {
+          text: gt`Sign out and remove them too`,
+          style: "destructive",
+          onPress: () => signOut(everywhere, true),
+        },
+        { text: gt`Cancel`, style: "cancel" },
+      ],
+    );
   }
 
   function confirmSignOutEverywhere() {
@@ -167,25 +196,36 @@ function LocalSettingsRouteScreen() {
     });
   }
 
+  const signedOut = session.state === "signed-out";
+  const accountRow: SettingsListRow = {
+    id: "account",
+    icon: "person.crop.circle",
+    label: signedOut ? gt`Sign in to your website` : gt`Account`,
+    value: session.state === "signed-in" ? session.email : signedOut ? undefined : gt`Checking`,
+    disabled: session.state === "unknown",
+    onPress: signedOut
+      ? () => navigation.navigate("Welcome")
+      : () =>
+          void Dialog.choose(gt`Account`, [
+            {
+              text: gt`Sign out`,
+              style: "destructive",
+              onPress: () => (hasDirectComputer ? confirmSignOutKeepingOwn(false) : signOut(false)),
+            },
+            {
+              text: gt`Sign out everywhere`,
+              style: "destructive",
+              onPress: () =>
+                hasDirectComputer ? confirmSignOutKeepingOwn(true) : confirmSignOutEverywhere(),
+            },
+          ]),
+  };
+
   return (
     <SettingsList
       connections={[
-        {
-          id: "account",
-          icon: "person.crop.circle",
-          label: gt`Account`,
-          value: session.state === "signed-in" ? session.email : gt`Checking`,
-          disabled: session.state !== "signed-in",
-          onPress: () =>
-            void Dialog.choose(gt`Account`, [
-              { text: gt`Sign out`, style: "destructive", onPress: () => signOut(false) },
-              {
-                text: gt`Sign out everywhere`,
-                style: "destructive",
-                onPress: confirmSignOutEverywhere,
-              },
-            ]),
-        },
+        // A build with no website address has nothing to sign in to.
+        ...(HAS_GATE_ADDRESS || session.state === "signed-in" ? [accountRow] : []),
         environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
         ...(isGateApp
           ? []
@@ -253,7 +293,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className={`flex-1 ${listSurface}`}
-        contentContainerClassName="gap-4 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{
           // The workspace's clearance keeps the last row above its search field and keyboard.
           paddingBottom:

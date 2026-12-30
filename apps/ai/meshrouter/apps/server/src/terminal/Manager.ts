@@ -88,6 +88,7 @@ import {
   withCodexSqliteHome,
 } from "../provider/Drivers/CodexHomeLayout.ts";
 import { makeClaudeEnvironment } from "../provider/Drivers/ClaudeHome.ts";
+import { inheritedTerminalCredentialNames } from "../provider/providerAccountFolders.ts";
 import type { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
@@ -2160,7 +2161,7 @@ function createTerminalSpawnEnv(
     spawnEnv[key] = value;
   }
   // The server inherits its launcher's identity (e.g. Apple_Terminal); shells
-  // and tools inside the integrated terminal should see T3 Code instead.
+  // and tools inside the integrated terminal should see MeshRouter instead.
   spawnEnv.TERM_PROGRAM = "t3code";
   spawnEnv.TERM_PROGRAM_VERSION = packageJson.version;
   if (runtimeEnv) {
@@ -2177,7 +2178,7 @@ function createTerminalSpawnEnv(
     }
   }
   spawnEnv[PortScanner.AGENT_THREAD_ENV] = threadId;
-  // A BROWSER the user or provider set, even an empty one, wins over T3's browser,
+  // A BROWSER the user or provider set, even an empty one, wins over MeshRouter's browser,
   // and so does a provider instance that removes BROWSER.
   if (
     browserCommand !== undefined &&
@@ -2343,9 +2344,12 @@ export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
     env: Object.fromEntries(
       Object.entries(resolved).filter((entry): entry is [string, string] => entry[1] !== undefined),
     ),
-    unset: (instance.environment ?? []).flatMap((variable) =>
-      typeof variable.value === "string" ? [] : [variable.name],
-    ),
+    unset: [
+      ...(instance.environment ?? []).flatMap((variable) =>
+        typeof variable.value === "string" ? [] : [variable.name],
+      ),
+      ...inheritedTerminalCredentialNames(instance),
+    ],
   } satisfies ProviderInstanceTerminalEnvironment;
 });
 

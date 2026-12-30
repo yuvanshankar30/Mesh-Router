@@ -50,7 +50,6 @@ import {
   useEnvironmentPreviewTunnelOff,
   useThreadShell,
 } from "../../state/entities";
-import { GATE_ORIGIN } from "../../gate/session";
 import { mcpAppEnvironment } from "../../state/mcpApps";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -65,8 +64,6 @@ import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
 
 const ROW_BOTTOM_MARGIN = 8;
 const PRODUCT_NAME = "MeshRouter";
-
-const RELAY_BASE_URL = `${GATE_ORIGIN}/`;
 
 const commandFailure = (result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
@@ -310,11 +307,7 @@ export function ThreadMcpApp(props: {
               height: current.props.height ?? MCP_APP_INLINE_MAX_HEIGHT,
             }
           : {
-              // A framed row's border sits inside its width.
-              width: Math.max(
-                0,
-                current.props.width - (current.props.app.prefersBorder === true ? 2 : 0),
-              ),
+              width: current.props.width,
               maxHeight: MCP_APP_INLINE_MAX_HEIGHT,
             },
         platform: "mobile",
@@ -553,6 +546,7 @@ export function ThreadMcpApp(props: {
     };
   });
 
+  const relayBaseUrl = appDocument === null ? undefined : `${new URL(appDocument.uri).origin}/`;
   const source =
     appDocument === null
       ? null
@@ -563,18 +557,15 @@ export function ThreadMcpApp(props: {
             documentIdentity.relaySecret,
             appDocument.proof,
           ),
-          // The gate refuses frames from any page but its own, as it does on the web.
-          baseUrl: RELAY_BASE_URL,
+          // A computer refuses frames from any page but its own, or its website's.
+          baseUrl: relayBaseUrl,
         };
-
-  // React Native draws the border inside the height, so a framed row adds it back.
-  const framedHeight = app.prefersBorder === true ? height + 2 : height;
 
   if (presentedFullscreen) {
     return (
       <View
-        style={{ height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center rounded-lg border border-border"
+        style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
+        className="items-center justify-center rounded-[12px] bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -588,8 +579,8 @@ export function ThreadMcpApp(props: {
   if (closed) {
     return (
       <View
-        style={{ height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center gap-2 rounded-lg border border-border"
+        style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
+        className="items-center justify-center gap-2 rounded-[12px] bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -613,12 +604,12 @@ export function ThreadMcpApp(props: {
   const framed = app.prefersBorder === true && !fullscreen && !unsupported;
   return (
     <View
-      style={fullscreen ? { flex: 1 } : { height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-      className={framed ? "overflow-hidden rounded-lg border border-border" : undefined}
+      style={fullscreen ? { flex: 1 } : { height, marginBottom: ROW_BOTTOM_MARGIN }}
+      className={framed ? "overflow-hidden rounded-[12px] bg-grouped-card" : undefined}
     >
       {unsupported ? (
         // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
-        <View className="flex-1 items-center justify-center rounded-lg border border-border px-4">
+        <View className="flex-1 items-center justify-center rounded-[12px] bg-grouped-card px-4">
           <Text className="text-center text-sm text-foreground-muted">
             <T>
               The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this
@@ -652,7 +643,7 @@ export function ThreadMcpApp(props: {
             Platform.OS === "android" ||
             request.isTopFrame === false ||
             request.url === "about:blank" ||
-            request.url === RELAY_BASE_URL
+            request.url === relayBaseUrl
           }
           setSupportMultipleWindows={false}
           onLoadEnd={() => setLoaded(true)}

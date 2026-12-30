@@ -104,7 +104,22 @@ export function createThreadOutboxManager(options: ThreadOutboxManagerOptions) {
     return loadPromise;
   };
 
-  const enqueue = (message: QueuedThreadMessage): Promise<void> => {
+  // Messages first written in this run of the app and not sent yet. One read from storage may
+  // have been sent before the app closed.
+  const neverSentMessageIds = new Set<MessageId>();
+
+  /** `restored`: read back from storage, so an earlier run of the app may have sent it. */
+  const enqueue = (
+    message: QueuedThreadMessage,
+    { restored = false }: { readonly restored?: boolean } = {},
+  ): Promise<void> => {
+    if (
+      !restored &&
+      !revisions.has(message.messageId) &&
+      !currentMessages().some((candidate) => candidate.messageId === message.messageId)
+    ) {
+      neverSentMessageIds.add(message.messageId);
+    }
     bumpRevision(message.messageId);
     setMessages([
       ...currentMessages().filter((candidate) => candidate.messageId !== message.messageId),
@@ -386,6 +401,8 @@ export function createThreadOutboxManager(options: ThreadOutboxManagerOptions) {
     load,
     enqueue,
     confirmQueued,
+    isNeverSent: (messageId: MessageId): boolean => neverSentMessageIds.has(messageId),
+    noteSent: (messageId: MessageId): void => void neverSentMessageIds.delete(messageId),
     revisionOf: (messageId: MessageId): number => revisions.get(messageId) ?? 0,
     update,
     modify,

@@ -444,8 +444,12 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const gt = useGT();
   const messages = useMessages();
   const openLink = useOpenLink(props.threadRef);
+  // Discovery runs each host's command-line tool on the computer, so only an opened dialog asks.
+  // The answer is kept after that, for the dialog's closing animation and the next opening.
+  const [opened, setOpened] = useState(props.open);
+  if (props.open && !opened) setOpened(true);
   const sourceControlDiscovery = useEnvironmentQuery(
-    props.environmentId === null
+    !opened || props.environmentId === null
       ? null
       : sourceControlEnvironment.discovery({
           environmentId: props.environmentId,
@@ -664,15 +668,21 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <SharedTooltipTrigger
-                        render={
-                          <Badge variant="warning">
-                            <T>Setup Required</T>
-                          </Badge>
-                        }
-                        label={readiness.hint ?? gt`This provider is not set up on this computer.`}
-                        align="end"
-                      />
+                      {sourceControlDiscovery.isPending && sourceControlDiscovery.data === null ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <SharedTooltipTrigger
+                          render={
+                            <Badge variant="warning">
+                              <T>Setup Required</T>
+                            </Badge>
+                          }
+                          label={
+                            readiness.hint ?? gt`This provider is not set up on this computer.`
+                          }
+                          align="end"
+                        />
+                      )}
                     </div>
                   );
                 }
@@ -2216,7 +2226,7 @@ function CheckoutGitActionsControl({
         </DialogPopup>
       </Dialog>
 
-      {/* Its discovery query should stop when the Git actions row that opens it is hidden. */}
+      {/* An opened dialog's discovery query should stop when the Git actions row is hidden. */}
       {showActions ? (
         <PublishRepositoryDialog
           open={isPublishDialogOpen}

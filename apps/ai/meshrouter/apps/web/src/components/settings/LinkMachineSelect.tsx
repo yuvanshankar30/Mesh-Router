@@ -12,7 +12,7 @@ import { useId } from "react";
 import { environmentCatalog } from "~/connection/catalog";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { retryClerkLoad } from "../clerk/clerkLoadFailure";
+import { retryClerkLoad } from "../clerk/retryClerkLoad";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -132,7 +132,7 @@ function MachineName({ machine }: { readonly machine: LinkableMachine }) {
   );
 }
 
-/** The user's other machines, including those on their T3 Connect account, then an address. */
+/** The user's other machines, including those on their MeshRouter Connect account, then an address. */
 export function LinkMachineSelect({
   machines,
   value,

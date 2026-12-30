@@ -23,6 +23,7 @@ import {
 } from "@t3tools/client-runtime/connection";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
@@ -159,14 +160,24 @@ export const layer = Layer.effectContext(
             ),
           ),
         ),
+      // Each computer's credential is put again at every launch, so an unchanged one leaves the
+      // document alone and nothing is written to the Keychain.
       put: (connectionId, credential) =>
-        catalog.update((document) => ({
-          ...document,
-          credentials: replaceCatalogValue(document.credentials, (value) => value.connectionId, {
-            connectionId,
-            credential,
-          }),
-        })),
+        catalog.update((document) =>
+          document.credentials.some(
+            (entry) =>
+              entry.connectionId === connectionId && Equal.equals(entry.credential, credential),
+          )
+            ? document
+            : {
+                ...document,
+                credentials: replaceCatalogValue(
+                  document.credentials,
+                  (value) => value.connectionId,
+                  { connectionId, credential },
+                ),
+              },
+        ),
       remove: (connectionId) =>
         catalog.update((document) => ({
           ...document,

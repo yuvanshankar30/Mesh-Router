@@ -93,6 +93,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
+import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -484,7 +485,7 @@ const makeLayerConfigSources = () => {
       resolveSettledFileManagerRevealKind: () => Effect.undefined,
     }),
     overrideService(ManagedProjectFolders.ManagedProjectFolders, {
-      scratchRoot: Effect.succeedNone,
+      quickScratchRoot: Effect.succeedNone,
       settledScratchRoot: Effect.succeedNone,
       namedProjectsRoot: process.cwd(),
     }),
@@ -1671,7 +1672,13 @@ it.live.each([
       }),
       layerTestAnalytics,
     ).pipe(Layer.provide(Layer.fresh(layerConfigSources)));
-    const route = Ws.makeWsRoute(() => RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS));
+    let opsPerTurn = 0;
+    const route = Ws.makeWsRoute(() =>
+      Scheduler.MaxOpsBeforeYield.pipe(
+        Effect.tap((ops) => Effect.sync(() => (opsPerTurn = ops))),
+        Effect.andThen(RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS)),
+      ),
+    );
     const context = yield* Layer.build(
       HttpRouter.serve(route, { disableListenLog: true }).pipe(
         Layer.provideMerge(
@@ -1706,6 +1713,8 @@ it.live.each([
         }),
     );
     assert.equal(socket.extensions, extensions);
+    // Below this a chat list waits dozens of turns behind other work on a busy server.
+    assert.equal(opsPerTurn, 16_384);
   }).pipe(Effect.scoped),
 );
 
@@ -1990,10 +1999,15 @@ it.effect.each([
     }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
 );
 
-it.effect(
-  "subscribeServerConfig with discoveryDeltas emits compact discoveryUpdated events and delivers late scratch-root recovery",
-  () =>
+it.effect.each([
+  { known: "no", scratchFolder: undefined },
+  { known: "an old", scratchFolder: "/t3/old-scratch" },
+  { known: "the current", scratchFolder: "/t3/scratch" },
+])(
+  "subscribeServerConfig with discoveryDeltas emits compact discoveryUpdated events and corrects $known scratch root",
+  ({ scratchFolder }) =>
     Effect.gen(function* () {
+      const settings = yield* ServerSettings.ServerSettingsService;
       const finishEditors = yield* Deferred.make<void>();
       const finishRemote = yield* Deferred.make<void>();
       const finishDirect = yield* Deferred.make<void>();
@@ -2034,7 +2048,7 @@ it.effect(
           }),
         ),
         overrideService(ManagedProjectFolders.ManagedProjectFolders, {
-          scratchRoot: Effect.succeedNone,
+          quickScratchRoot: Effect.succeed(Option.fromUndefinedOr(scratchFolder)),
           settledScratchRoot: Deferred.await(finishScratch).pipe(
             Effect.as(Option.some("/t3/scratch")),
           ),
@@ -2070,7 +2084,7 @@ it.effect(
       const snapshot = yield* Queue.take(responses);
       assert.equal(snapshot.type, "snapshot");
       if (snapshot.type !== "snapshot") return yield* Effect.die("Missing initial snapshot");
-      assert.isUndefined(snapshot.config.scratchWorkspaceRoot);
+      assert.equal(snapshot.config.scratchWorkspaceRoot, scratchFolder);
       const snapshotBytes = JSON.stringify(snapshot).length;
       yield* acknowledge;
 
@@ -2114,6 +2128,12 @@ it.effect(
       assert.isBelow(deltaBytes, snapshotBytes * 0.25);
 
       yield* Deferred.succeed(finishScratch, undefined);
+      if (scratchFolder === "/t3/scratch") {
+        yield* settings.updateSettings({ defaultAutoPull: false });
+        assert.equal((yield* Queue.take(responses)).type, "settingsUpdated");
+        yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
+        return;
+      }
       const recovered = yield* Queue.take(responses);
       if (recovered.type !== "snapshot") return yield* Effect.die("Expected a config snapshot");
       assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");

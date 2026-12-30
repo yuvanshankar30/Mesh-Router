@@ -28,7 +28,12 @@ declare global {
     webkit?: {
       readonly messageHandlers?: {
         readonly meshrouterRestart?: { readonly postMessage: (message: null) => void };
-        readonly meshrouterConnectDevice?: { readonly postMessage: (message: null) => void };
+        /** Takes the folder to start in. Answers with the chosen one, or null when cancelled. */
+        readonly meshrouterPickFolder?: {
+          readonly postMessage: (initialPath: string | null) => Promise<string | null>;
+        };
+        /** The Dock badge: how many chats need the person. */
+        readonly meshrouterBadge?: { readonly postMessage: (count: number) => void };
       };
     };
   }

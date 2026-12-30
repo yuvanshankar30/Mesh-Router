@@ -29,6 +29,7 @@ elif name == "xcodebuild":
     else:
         env = os.environ
         app_id, group = env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"]
+        gate = env.get("MESHROUTER_GATE_URL", "https://meshrouter.example.com")
         app = pathlib.Path(value("-derivedDataPath")) / "Build/Products/Release-iphoneos/MeshRouter.app"
         common = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "NSMicrophoneUsageDescription": "x"}
         def part(path, info, rights, devices):
@@ -40,13 +41,13 @@ elif name == "xcodebuild":
                 {"ExpirationDate": datetime.datetime(2030, 1, 8), "ProvisionedDevices": devices}))
         shared = {"com.apple.security.application-groups": [group], "keychain-access-groups": ["T." + group]}
         known = ["PHONE-UDID"] + ([] if scene["watch_build"] else ["WATCH-UDID"])
-        part(app, {"CFBundleIdentifier": app_id, "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "NSCameraUsageDescription": "x",
+        part(app, {"CFBundleIdentifier": app_id, "MeshRouterGateURL": gate, "NSCameraUsageDescription": "x",
                    "UIBackgroundModes": ["audio"], "MinimumOSVersion": "18.0"}, {**shared, **scene["rights"]}, known)
         part(app / "PlugIns/MeshRouterKeyboard.appex", {"CFBundleIdentifier": app_id + ".keyboard", "NSExtension": {
             "NSExtensionPointIdentifier": "com.apple.keyboard-service",
             "NSExtensionAttributes": {"RequestsOpenAccess": scene["full_access"]}}}, shared, known)
         if env.get("MESHROUTER_NO_WATCH") != "1": part(app / "Watch/MeshRouterWatch.app", {"CFBundleIdentifier": app_id + ".watchkitapp", "MinimumOSVersion": "10.0",
-            "MeshRouterGateURL": env["MESHROUTER_GATE_URL"], "WKCompanionAppBundleIdentifier": app_id}, {}, known)
+            "MeshRouterGateURL": gate, "WKCompanionAppBundleIdentifier": app_id}, {}, known)
         (app / "main.jsbundle").write_bytes(b"x" * 1_000_001)
 elif name == "xcrun":
     if args[1:3] == ["list", "devices"]:
@@ -202,6 +203,16 @@ class Install(unittest.TestCase):
         self.stops("placeholder", env={"MESHROUTER_APP_ID": "com.example.meshrouter", "MESHROUTER_GATE_URL": SITE})
         self.stops("https://host", env={"MESHROUTER_APP_ID": APP, "MESHROUTER_GATE_URL": "http://meshrouter.test"})
         self.stops("MESHROUTER_APP_ID", env={})
+
+    def test_installs_with_no_website(self):
+        code, out = self.run_it(env={"MESHROUTER_APP_ID": APP})
+        self.assertEqual(code, 0, out)
+        self.assertIn("No website", out)
+        self.assertIn("Add a computer", out)
+        self.assertNotIn("Your site", out)
+        self.assertNotIn("curl", self.calls)
+        self.assertNotIn("Watch/MeshRouterWatch.app", self.calls)
+        self.assertIn("site=\n", self.saved.read_text())
 
     def test_keeps_the_app_id_and_team_of_the_first_install(self):
         self.saved.parent.mkdir(parents=True)

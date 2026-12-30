@@ -39,10 +39,8 @@ export const TREE_DISCLOSURE_SIZE = DISCLOSURE_SIZE;
 /** Where row text starts, for content under a row that aligns with its title. */
 export const TREE_TEXT_INSET = PAD_X + MARK + MARK_GAP;
 
-const lineFill = (active: boolean) =>
-  active ? "bg-adaptive-sky-500-a25-400-a25" : "bg-dot-separator";
-const lineBorder = (active: boolean) =>
-  active ? "border-adaptive-sky-500-a25-400-a25" : "border-dot-separator";
+const lineFill = (active: boolean) => (active ? "bg-border" : "bg-separator");
+const lineBorder = (active: boolean) => (active ? "border-border" : "border-separator");
 
 const indentOf = (level: number) =>
   PAD_X + Math.min(level, WIDE_LEVELS) * INDENT + Math.max(level - WIDE_LEVELS, 0) * DEEP_INDENT;

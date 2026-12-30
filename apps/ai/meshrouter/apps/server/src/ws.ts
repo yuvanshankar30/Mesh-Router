@@ -164,6 +164,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -262,6 +263,7 @@ import {
   userFacingDispatchErrorMessage,
 } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import * as ProviderUpkeep from "./provider/ProviderUpkeep.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -387,6 +389,9 @@ import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
+// Effect gives up its turn every 2,048 steps by default, and on a busy server every turn waits
+// behind other work: a chat list took 35. Work for a connected client gets more done per turn.
+const CONNECTION_OPS_PER_TURN = 16_384;
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
@@ -497,15 +502,13 @@ const withLateConfigDiscovery = <E, R>(
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
-  // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
-  const lateScratchRoot =
-    config.scratchWorkspaceRoot === undefined
-      ? Stream.fromEffect(scratchRoot).pipe(
-          Stream.catchCause(() => Stream.empty),
-          Stream.filter(Option.isSome),
-          Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
-        )
-      : Stream.empty;
+  // The snapshot does not wait for the disk or Git, so its scratch folder can be missing or old.
+  const lateScratchRoot = Stream.fromEffect(scratchRoot).pipe(
+    Stream.catchCause(() => Stream.empty),
+    Stream.filter(Option.isSome),
+    Stream.filter((root) => root.value !== config.scratchWorkspaceRoot),
+    Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
+  );
 
   return Stream.merge(
     labelledUpdates,
@@ -1503,7 +1506,7 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
 }
 
 /**
- * Owners a connecting client reports: its hashed T3 Connect account and its
+ * Owners a connecting client reports: its hashed MeshRouter Connect account and its
  * hashed device id. Only hashes are accepted, so a raw id never reaches analytics.
  */
 function readClientOwners(
@@ -2368,7 +2371,7 @@ export const layerServerConfigWsRpc = (options: {
             currentSettings: serverSettings.getSettings,
             environment: serverEnvironment.getDescriptor,
             auth: serverAuth.getDescriptor(),
-            scratchWorkspaceRoot: managedFolders.scratchRoot,
+            scratchWorkspaceRoot: managedFolders.quickScratchRoot,
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
           },
           { concurrency: "unbounded" },
@@ -2545,6 +2548,8 @@ export const layerServerConfigWsRpc = (options: {
                   input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
                   providerRegistry.refreshUsageLimits(input.instanceId, {
                     fresh: input.fresh === true,
+                    // Absent for a timer, such as the widget's.
+                    viewed: input.fresh === false,
                   }),
                 ],
                 { concurrency: "unbounded", discard: true },
@@ -2585,6 +2590,8 @@ export const layerServerConfigWsRpc = (options: {
                   cwd: input.cwd,
                   scanCwd: yield* projectService.workspaceScanDirectory(input.cwd),
                   fresh: input.fresh === true,
+                  // A composer gets the last scan at once; a change reaches it after the rescan.
+                  allowStale: input.workspaceSnapshotsOnDemand === true,
                 })
               : input.reloadSecrets === true
                 ? providerRegistry.reloadSecretsAndRefresh(input.instanceId)
@@ -5229,6 +5236,9 @@ export const makeWsRoute = <E, R>(
           failEnvironmentInternal("internal_error", error),
         ),
       );
+      // Whoever just connected goes first: upkeep waits.
+      const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
+      if (Option.isSome(upkeep)) yield* upkeep.value.clientConnected;
       // Desktop bootstrap sessions connect to their own backend, including same-machine WSL.
       if (session.subject === "desktop-bootstrap") {
         delete NodeHttpServerRequest.toIncomingMessage(request).headers["sec-websocket-extensions"];
@@ -5275,6 +5285,7 @@ export const makeWsRoute = <E, R>(
         const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
         yield* startRpcServer(connection).pipe(
           Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
+          Effect.provideService(Scheduler.MaxOpsBeforeYield, CONNECTION_OPS_PER_TURN),
           Effect.forkScoped,
         );
         return httpEffect;

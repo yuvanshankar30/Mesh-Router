@@ -251,6 +251,10 @@ export interface EnvironmentThreadShell {
   readonly runningSubagentCount?: number;
   /** Tokens in the running chat's context. Null when nothing runs or the server is older. */
   readonly activityTokensUsed?: number | null;
+  /** The agent's last words in the running turn. Null when nothing runs or the server is older. */
+  readonly activityLine?: string | null;
+  /** Lines this thread's turns changed. Null when none did or the server is older. */
+  readonly changes?: OrchestrationV2ThreadShell["changes"];
   readonly providerInstanceHistory: ReadonlyArray<ProviderInstanceId>;
   readonly goal: OrchestrationV2ProviderGoal | null;
   readonly itemCount: number;
@@ -445,6 +449,8 @@ export function presentThreadShell(
       thread.runningSubagentCount ??
       (thread.pendingBackgroundTasks ?? []).filter((task) => task.kind === "subagent").length,
     activityTokensUsed: thread.activityTokensUsed ?? null,
+    activityLine: thread.activityLine ?? null,
+    changes: thread.changes ?? null,
     providerInstanceHistory: thread.providerInstanceHistory ?? [],
     goal: thread.goal ?? null,
     itemCount: thread.itemCount,

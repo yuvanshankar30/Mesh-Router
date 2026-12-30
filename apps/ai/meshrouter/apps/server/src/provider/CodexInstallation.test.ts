@@ -42,6 +42,8 @@ const makeHarness = Effect.fn("test.makeCodexInstallation")(function* (
     environment?: NodeJS.ProcessEnv;
     /** Served by URL instead of the pinned package. */
     responses?: Readonly<Record<string, () => Response>>;
+    /** Returns while the startup check still runs. */
+    unsettled?: boolean;
   } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -99,6 +101,7 @@ const makeHarness = Effect.fn("test.makeCodexInstallation")(function* (
       ),
     ),
   );
+  if (!input.unsettled) yield* installation.settled!;
   return {
     installation,
     fs,
@@ -144,6 +147,27 @@ it.effect.each(["0.156.0"])(
       expect(yield* h.fs.exists(h.localBinaryPath)).toBe(true);
       expect((yield* h.installation.state).source).toBe("local");
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+it.effect("starts without waiting for the installed Codex to answer", () =>
+  Effect.gen(function* () {
+    const gate = yield* Deferred.make<void>();
+    const real = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const h = yield* makeHarness({
+      local: { version: "0.156.0" },
+      spawner: ChildProcessSpawner.make((command) =>
+        Deferred.await(gate).pipe(Effect.andThen(real.spawn(command))),
+      ),
+      unsettled: true,
+    });
+    // Checking, not missing.
+    expect((yield* h.installation.state).phase).toBe("verifying");
+    yield* Deferred.succeed(gate, undefined);
+    yield* h.installation.settled!;
+    expect(yield* h.installation.state).toMatchObject({
+      source: "local",
+      installedVersion: "0.156.0",
+    });
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 it.effect("probes an installed Codex without the server's AppImage runtime", () =>
   Effect.gen(function* () {

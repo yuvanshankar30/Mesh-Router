@@ -93,10 +93,14 @@ export function threadListRowAccessibilityValue(
 }
 
 /**
- * Adds the folder list's Pinned heading, turns pinned rows into one-line rows and lists
- * delegated sub-chats under their parents.
+ * Adds the Pinned heading and lists delegated sub-chats under their parents. In "folders", the
+ * list with project folders, pinned rows become one-line rows. In "recent", the phone's flat
+ * list, a Recent heading starts the other active threads.
  */
 export function nestThreadListRows(input: {
+  readonly mode: "folders" | "recent";
+  /** How many thread rows, from the first, are pinned or came along with a pinned group. */
+  readonly pinnedEndIndex: number;
   readonly items: ReadonlyArray<ThreadListRowItem>;
   readonly delegatedChildren: ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>>;
   readonly collapsedKeys: ReadonlySet<string>;
@@ -110,7 +114,7 @@ export function nestThreadListRows(input: {
     input.items.flatMap((item) => (item.type === "list-thread" ? [keyOf(item.item.thread)] : [])),
   );
   const out: ThreadListRowItem[] = [];
-  const push = (row: ThreadListThreadItem, depth: number) => {
+  const push = (row: ThreadListThreadItem, depth: number, subchat = false) => {
     const key = keyOf(row.item.thread);
     const children =
       depth < MAX_NESTED_DEPTH
@@ -122,6 +126,7 @@ export function nestThreadListRows(input: {
     out.push({
       ...row,
       ...(depth > 0 ? { depth } : {}),
+      ...(subchat ? { subchat } : {}),
       ...(children.length > 0 ? { nestedCollapsed: collapsed, nestedFoldKey: foldKey } : {}),
     });
     if (children.length === 0 || collapsed) return;
@@ -143,26 +148,35 @@ export function nestThreadListRows(input: {
           },
           snoozeWakeLabelText: undefined,
           timeLabel: "",
-          showTrailingDivider: false,
           hasQueuedMessages: input.queuedThreadKeys.has(childKey),
           reorderSupported: false,
           canMoveUp: false,
           canMoveDown: false,
         },
         depth + 1,
+        true,
       );
     }
   };
-  // Everything between the pending tasks and the first folder or shelf is pinned.
-  let inPinned = true;
+  const flat = input.mode === "recent";
+  let threadRows = 0;
+  let inShelves = false;
   let pinnedHeading = false;
+  let recentHeading = false;
   const pinnedCollapsed = input.collapsedKeys.has(PINNED_SECTION_FOLD_KEY);
   for (const item of input.items) {
-    if (item.type !== "list-thread" && item.type !== "list-group" && item.type !== "list-pending") {
-      inPinned = false;
-    }
-    if (!inPinned || item.type === "list-pending") {
-      if (item.type === "list-thread") push(item, 0);
+    const inPinned =
+      item.type === "list-group"
+        ? item.heading.section === "pinned"
+        : item.type === "list-thread" && threadRows < input.pinnedEndIndex;
+    if (item.type === "list-thread") threadRows += 1;
+    else if (item.type !== "list-group" && item.type !== "list-pending") inShelves = true;
+    if (!inPinned) {
+      if (flat && !recentHeading && !inShelves && item.type !== "list-pending") {
+        recentHeading = true;
+        out.push({ type: "list-recent-header", key: "list-recent-header" });
+      }
+      if (item.type === "list-thread") push(item, flat && item.item.outline !== undefined ? 1 : 0);
       else out.push(item);
       continue;
     }
@@ -185,10 +199,9 @@ export function nestThreadListRows(input: {
       out.push(item);
       continue;
     }
-    const grouped = item.item.outline !== undefined;
     push(
-      { ...item, item: { ...item.item, variant: "folder", outline: undefined } },
-      grouped ? 1 : 0,
+      flat ? item : { ...item, item: { ...item.item, variant: "folder", outline: undefined } },
+      item.item.outline !== undefined ? 1 : 0,
     );
   }
   return out;
@@ -201,11 +214,16 @@ export function threadListItemsAreEqual(
   if (item.type === "list-pinned-header") {
     return previous.type === "list-pinned-header" && previous.collapsed === item.collapsed;
   }
-  if (previous.type === "list-pinned-header") return false;
+  if (item.type === "list-recent-header") return previous.type === "list-recent-header";
+  if (previous.type === "list-pinned-header" || previous.type === "list-recent-header") {
+    return false;
+  }
   if (
     item.type === "list-thread" &&
     previous.type === "list-thread" &&
     (previous.depth !== item.depth ||
+      previous.subchat !== item.subchat ||
+      previous.elapsedLabel !== item.elapsedLabel ||
       previous.nestedCollapsed !== item.nestedCollapsed ||
       previous.nestedFoldKey !== item.nestedFoldKey)
   ) {

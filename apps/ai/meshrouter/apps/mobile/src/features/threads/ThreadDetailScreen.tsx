@@ -181,6 +181,8 @@ import { editPendingThreadMessage } from "../../state/edit-pending-thread-messag
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
+import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
+import { useThreadLocalServers } from "../browser/useThreadLocalServers";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
@@ -281,6 +283,8 @@ import { McpServerIconsProvider } from "./McpServerIconsContext";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
+    /** The new chat's id; see `claimNewChatIntent`. */
+    readonly requestId: string | undefined;
     /** viewportHeight excludes the composer so draft chrome can resize it without feedback. */
     readonly content: (
       headerInset: number,
@@ -636,6 +640,18 @@ function ThreadDetailBody(
       threadId: props.selectedThread.id,
       ...(tabId === undefined ? {} : { tabId }),
     });
+  };
+  const openLocalPreview = useOpenLocalPreview();
+  const localPorts = useThreadLocalServers(
+    props.environmentId,
+    props.selectedThread.id,
+  ).servers.map((server) => server.port);
+  const openLocalServers = () => {
+    Keyboard.dismiss();
+    const target = { environmentId: props.environmentId, threadId: props.selectedThread.id };
+    // Several open Details, which lists them.
+    if (localPorts.length > 1) return navigation.navigate("ThreadDetails", target);
+    openLocalPreview(target, `http://localhost:${localPorts[0]}`);
   };
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
   const liveKeyboardHeight = useKeyboardState((state) => state.height);
@@ -1143,7 +1159,8 @@ function ThreadDetailBody(
     queuedCount > 0 ||
     agentsSegment !== null ||
     devicePreviewCount > 0 ||
-    browserTabCount > 0;
+    browserTabCount > 0 ||
+    localPorts.length > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   const rowsRef = selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null;
   // A palette message result opens the thread at that message: earlier
@@ -1259,9 +1276,9 @@ function ThreadDetailBody(
       props.selectedThread.latestUserMessageAt !== null);
   const composerOverlapHeight =
     composerHeight ??
-    COMPOSER_COLLAPSED_CHROME +
-      (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar) ? 14 : 0) +
-      composerBottomInset;
+    (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar)
+      ? COMPOSER_COLLAPSED_CHROME.large
+      : COMPOSER_COLLAPSED_CHROME.regular) + composerBottomInset;
   // The last collapse toggle; it only applies to the request it was made on.
   const [userInputToggle, setUserInputToggle] = useState<{
     readonly requestId: RuntimeRequestId;
@@ -1784,8 +1801,7 @@ function ThreadDetailBody(
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
-  const { themeAppearance, themeVariables } = useAppearancePreferences();
-  const isDarkMode = themeAppearance === "dark";
+  const { themeVariables } = useAppearancePreferences();
 
   const clearFeedLongPress = () => {
     if (feedLongPressTimerRef.current !== null) clearTimeout(feedLongPressTimerRef.current);
@@ -2063,7 +2079,6 @@ function ThreadDetailBody(
               >
                 <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
                   <FloatingWorkingControl
-                    colorScheme={isDarkMode ? "dark" : "light"}
                     status={floatingStatus}
                     extensionStatus={
                       floatingStatus !== null && floatingStatus.kind === "goal"
@@ -2079,6 +2094,11 @@ function ThreadDetailBody(
                     browserPreview={
                       browserTabCount > 0
                         ? { count: browserTabCount, onPress: () => openBrowserPreview() }
+                        : null
+                    }
+                    localServers={
+                      localPorts.length > 0
+                        ? { ports: localPorts, onPress: openLocalServers }
                         : null
                     }
                     showScrollToEnd={showScrollToEndButton}
@@ -2199,7 +2219,7 @@ function ThreadDetailBody(
                     ) : null}
                     {usageLimitsReport && activeUserInputRequestId === null ? (
                       <Animated.View
-                        className="shrink-0 px-4"
+                        className="shrink-0 px-[16px]"
                         style={{ paddingBottom: USAGE_LIMITS_PANEL_GAP }}
                         onLayout={handleUsageLimitsLayout}
                         entering={FadeInDown.duration(220)}
@@ -2215,7 +2235,7 @@ function ThreadDetailBody(
                     ) : null}
                     {props.creationState?.kind === "failed" ? (
                       <Animated.View
-                        className="shrink-0 px-4"
+                        className="shrink-0 px-[16px]"
                         style={{ paddingBottom: composerBottomInset }}
                         entering={FadeInDown.duration(220)}
                         exiting={FadeOut.duration(140)}
@@ -2232,7 +2252,7 @@ function ThreadDetailBody(
                     />
                     {props.activePendingApproval || props.activePendingUserInput ? (
                       <Animated.View
-                        className="shrink-0 gap-3 px-4 pb-3"
+                        className="shrink-0 gap-[12px] px-[16px] pb-[12px]"
                         style={
                           activeUserInputRequestId !== null
                             ? { paddingBottom: composerBottomInset }
@@ -2340,6 +2360,7 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        newChatRequestId={props.draftMode?.requestId}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}

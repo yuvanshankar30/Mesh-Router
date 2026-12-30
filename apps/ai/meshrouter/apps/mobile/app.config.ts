@@ -238,7 +238,7 @@ const config: ExpoConfig = {
   slug: "meshrouter",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: "0.1.0",
+  version: "1.0.0",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -246,7 +246,7 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: ASSETS.appIcon,
   userInterfaceStyle: "automatic",
-  // This fork must never download T3's over-the-air updates.
+  // This fork must never download MeshRouter's over-the-air updates.
   updates: {
     enabled: false,
   },
@@ -289,6 +289,10 @@ const config: ExpoConfig = {
         "Allow MeshRouter to connect to MeshRouter servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
+      // Apple's dictation runs on the iPhone and asks for nothing. iOS closes an app without this
+      // text if it ever does ask.
+      NSSpeechRecognitionUsageDescription:
+        "Lets MeshRouter turn what you say into text on this iPhone.",
       NSPhotoLibraryAddUsageDescription:
         "Allow MeshRouter to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
@@ -504,7 +508,7 @@ const config: ExpoConfig = {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
-    // T3 Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
+    // MeshRouter Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
     relay: {
       url: null,
     },

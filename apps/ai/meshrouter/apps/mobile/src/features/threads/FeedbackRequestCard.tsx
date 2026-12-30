@@ -24,6 +24,7 @@ import { Pressable, View, type ColorValue } from "react-native";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { RequestCard } from "../../components/ui/RequestCard";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -115,56 +116,61 @@ function PendingFeedbackRequest(props: {
   };
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
-      <View className="gap-1">
-        <Text className="font-t3-bold text-base text-foreground">
-          <T>Send this feedback report?</T>
-        </Text>
+    <View className="mb-3">
+      <RequestCard
+        icon="quote.bubble"
+        title={gt`Send this feedback report?`}
+        actions={
+          <View className="gap-1">
+            <Button
+              label={gt`Send`}
+              tone="primary"
+              fullWidth
+              disabled={submitting || !canAnswer}
+              onPress={() => void send("send")}
+            />
+            <Button
+              label={gt`Don't send`}
+              tone="text"
+              fullWidth
+              disabled={submitting || !canAnswer}
+              onPress={() => void send("decline")}
+            />
+          </View>
+        }
+      >
         <Text className="font-sans text-xs text-foreground-muted">
           <T>This is everything that leaves your machine. Nothing is sent unless you tap Send.</T>
         </Text>
-      </View>
-      {props.item.conversationTrace !== undefined ? (
-        <View className="flex-row items-center gap-3">
-          <View className="flex-1 gap-0.5">
-            <Text className="font-sans text-sm text-foreground">
-              <T>Include the conversation</T>
-            </Text>
-            <Text className="font-sans text-xs text-foreground-muted">
-              {feedbackConversationHint(props.item.conversationTrace, m)}
-            </Text>
+        {props.item.conversationTrace !== undefined ? (
+          <View className="flex-row items-center gap-3">
+            <View className="flex-1 gap-0.5">
+              <Text className="font-sans text-sm text-foreground">
+                <T>Include the conversation</T>
+              </Text>
+              <Text className="font-sans text-xs text-foreground-muted">
+                {feedbackConversationHint(props.item.conversationTrace, m)}
+              </Text>
+            </View>
+            <ThemedSwitch
+              accessibilityLabel={gt`Include the conversation`}
+              disabled={submitting || !canAnswer}
+              onValueChange={setIncludeConversation}
+              value={includeConversation}
+            />
           </View>
-          <ThemedSwitch
-            accessibilityLabel={gt`Include the conversation`}
-            disabled={submitting || !canAnswer}
-            onValueChange={setIncludeConversation}
-            value={includeConversation}
-          />
-        </View>
-      ) : null}
-      <FeedbackPreview preview={feedbackCardPreview(props.item, includeConversation)} />
-      {error !== null ? (
-        <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
-          {error}
-        </Text>
-      ) : !canAnswer ? (
-        <Text className="font-sans text-xs text-foreground-muted">
-          <T>Only someone who can run agents on this machine can send or decline it.</T>
-        </Text>
-      ) : null}
-      <Button
-        label={gt`Send`}
-        tone="primary"
-        fullWidth
-        disabled={submitting || !canAnswer}
-        onPress={() => void send("send")}
-      />
-      <Button
-        label={gt`Don't send`}
-        tone="text"
-        disabled={submitting || !canAnswer}
-        onPress={() => void send("decline")}
-      />
+        ) : null}
+        <FeedbackPreview preview={feedbackCardPreview(props.item, includeConversation)} />
+        {error !== null ? (
+          <Text accessibilityRole="alert" className="font-sans text-sm text-danger-foreground">
+            {error}
+          </Text>
+        ) : !canAnswer ? (
+          <Text className="font-sans text-xs text-foreground-muted">
+            <T>Only someone who can run agents on this machine can send or decline it.</T>
+          </Text>
+        ) : null}
+      </RequestCard>
     </View>
   );
 }

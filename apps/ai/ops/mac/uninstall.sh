@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stops and removes the LaunchAgents. The token file is kept unless --remove-token is given, and
 # the runner's threads and projects (runner/t3, runner/projects) are always kept.
-# T3 Code is not touched.
+# MeshRouter is not touched.
 set -eu
 
 label=com.example.meshrouter.tunnel
@@ -21,7 +21,7 @@ if [ "${MESHROUTER_NO_LAUNCHCTL:-}" != 1 ]; then
   launchctl bootout "gui/$(id -u)/$reminder" 2>/dev/null || true
 fi
 rm -rf "$app/runner/app" "$app/runner/app.new" "$app/runner/app.old"
-rm -f "$app/runner/switch.note"
+rm -f "$app/runner/switch.note" "$app/runner/lan"
 rm -f "$HOME/Library/LaunchAgents/$reminder.plist" "$app/gate-token.mjs"
 rm -f "$HOME/Library/LaunchAgents/$server.plist" "$app/runner/MeshRouter" "$app/runner/server.log"
 rm -f "$plist" "$app/meshrouter-tunnel.mjs" "$app/config.json" \

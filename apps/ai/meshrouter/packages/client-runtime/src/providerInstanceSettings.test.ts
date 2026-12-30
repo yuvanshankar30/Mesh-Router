@@ -2,7 +2,7 @@ import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,6 +11,10 @@ import {
   canWriteProviderOverride,
   resolveProviderInstanceEnablement,
   resolveRemoteOperateAccess,
+  planProviderInstanceRemoval,
+  providerInstanceRemovalPrompt,
+  withProviderAccentColor,
+  withProviderDisplayName,
 } from "./providerInstanceSettings.ts";
 
 describe("buildProviderInstanceOverridePatch", () => {
@@ -164,5 +168,86 @@ describe("managedInstanceLocks", () => {
     expect(locks && [...locks.configKeys]).toEqual(["binaryPath"]);
     expect(locks && [...locks.environmentNames]).toEqual(["OPENAI_BASE_URL", "HTTPS_PROXY"]);
     expect(locks?.reason).toBe("Managed by Example Corp.");
+  });
+});
+
+describe("providerInstanceRemovalPrompt", () => {
+  const folder = "/state/provider-accounts/x/0f8fad5b-d9cb-469f-a165-70867728950e";
+  const variable = (name: string, value: string) => ({ name, value, sensitive: false });
+  const asked = (driver: string, extra: object, isDefault = false) =>
+    providerInstanceRemovalPrompt({
+      instanceId: ProviderInstanceId.make(isDefault ? driver : `${driver}_work`),
+      driver: ProviderDriverKind.make(driver),
+      explicitInstance: { driver: ProviderDriverKind.make(driver), ...extra },
+      isDefault,
+    }).consequence;
+
+  it("says the sign-in stays when the account has a folder the server made", () => {
+    for (const [driver, extra] of [
+      ["claudeAgent", { config: { homePath: folder } }],
+      ["codex", { config: { shadowHomePath: folder } }],
+      ["opencode", { environment: [variable("XDG_DATA_HOME", `${folder}/data`)] }],
+      ["pi", { environment: [variable("PI_CODING_AGENT_DIR", folder)] }],
+    ] as const) {
+      for (const isDefault of [false, true]) {
+        expect(asked(driver, extra, isDefault)).toContain("sign out before you remove");
+      }
+    }
+  });
+
+  it("says nothing of a sign-in for a folder the server did not make", () => {
+    expect(asked("claudeAgent", { config: { homePath: "~/.claude-work" } })).not.toContain(
+      "sign-in",
+    );
+    expect(asked("kiro", {})).not.toContain("sign-in");
+  });
+});
+
+describe("planProviderInstanceRemoval", () => {
+  const plan = (driver: string, id: string, isDefault: boolean) =>
+    planProviderInstanceRemoval({
+      settings: DEFAULT_SERVER_SETTINGS,
+      providers: [],
+      canWriteSettings: true,
+      row: {
+        instanceId: ProviderInstanceId.make(id),
+        driver: ProviderDriverKind.make(driver),
+        explicitInstance: { driver: ProviderDriverKind.make(driver), displayName: "Work" },
+        isDefault,
+      },
+    }).providerInstanceMutation;
+
+  it("turns off a built-in provider that a plain removal would bring straight back", () => {
+    expect(plan("codex", "codex", true)).toEqual({
+      operation: "upsert",
+      instanceId: "codex",
+      instance: { driver: "codex", enabled: false },
+    });
+  });
+
+  it("deletes added accounts and built-in providers that are off by default", () => {
+    expect(plan("codex", "codex_work", false)).toEqual({
+      operation: "remove",
+      instanceId: "codex_work",
+    });
+    expect(plan("opencode", "opencode", true)).toEqual({
+      operation: "remove",
+      instanceId: "opencode",
+    });
+  });
+});
+
+it("goes back to the provider's own name and no color, and leaves the other settings", () => {
+  const saved = {
+    driver: ProviderDriverKind.make("claudeAgent"),
+    displayName: "Work",
+    accentColor: "#2563eb",
+    config: { homePath: "~/.claude-work" },
+  };
+  const { driver, config } = saved;
+  expect(withProviderDisplayName(saved, " Office ")).toEqual({ ...saved, displayName: "Office" });
+  expect(withProviderAccentColor(withProviderDisplayName(saved, " "), "")).toEqual({
+    driver,
+    config,
   });
 });

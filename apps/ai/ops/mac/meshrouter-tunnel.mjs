@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Runs the Cloudflare tunnel only while T3 Code answers on this Mac. It only ever GETs one
-// URL of T3 Code; it never starts, stops or signals it.
+// Runs the Cloudflare tunnel only while MeshRouter answers on this Mac. It only ever GETs one
+// URL of MeshRouter; it never starts, stops or signals it.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { get } from "node:http";
@@ -135,12 +135,12 @@ async function tick() {
   misses = answered ? 0 : misses + 1;
   if (answered && !online) {
     online = true;
-    log(`T3 Code is running on port ${config.port}`);
+    log(`MeshRouter is running on port ${config.port}`);
   } else if (online && misses >= 2) {
     online = false;
     failures = 0;
     nextStartAt = 0;
-    log("T3 Code stopped");
+    log("MeshRouter stopped");
   }
   if (!online) stop();
   else if (answered && !child && Date.now() >= nextStartAt) start();

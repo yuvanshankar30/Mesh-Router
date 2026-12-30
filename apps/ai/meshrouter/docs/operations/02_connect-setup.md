@@ -1,10 +1,10 @@
-# T3 Connect setup
+# MeshRouter Connect setup
 
-Deployment and client configuration for T3 Connect. See [T3 Connect](../internals/06_t3-connect.md) for trust boundaries and [infra/relay/README.md](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/infra/relay/README.md#deployment) for relay provisioning.
+Deployment and client configuration for MeshRouter Connect. See [MeshRouter Connect](../internals/06_t3-connect.md) for trust boundaries and [infra/relay/README.md](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/infra/relay/README.md#deployment) for relay provisioning.
 
 ## Public application configuration
 
-T3 Connect is disabled in a fresh clone. Copy `.env.example` to `.env` for production, or set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
+MeshRouter Connect is disabled in a fresh clone. Copy `.env.example` to `.env` for production, or set these public identifiers in `.env` / `.env.local` (process env > `.env.local` > `.env`):
 
 ```dotenv
 T3CODE_CLERK_PUBLISHABLE_KEY=<publishable key>
@@ -75,5 +75,5 @@ Unsigned `dev:desktop` cannot exercise passkeys. For renderer HMR with passkeys,
 
 ```sh
 VITE_DEV_SERVER_URL=http://127.0.0.1:5733 T3CODE_PORT=13773 \
-  "/Applications/T3 Code (Alpha).app/Contents/MacOS/T3 Code (Alpha)"
+  "/Applications/MeshRouter (Alpha).app/Contents/MacOS/MeshRouter (Alpha)"
 ```

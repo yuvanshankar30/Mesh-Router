@@ -8,7 +8,7 @@ import Network
 /// Any app on the device can reach the port, and the tunnel carries this app's own sign-in, so
 /// only a client that knows `password` gets past the greeting.
 final class T3SocksListener {
-  typealias AccessRequest = (@escaping (String?) -> Void) -> Void
+  typealias AccessRequest = (_ port: UInt16, _ done: @escaping (String?) -> Void) -> Void
 
   static let username = "t3"
 
@@ -83,6 +83,7 @@ enum T3TunnelFailure: String {
   case environment
   case port
   case outdated
+  case blocked
 }
 
 extension T3TunnelFailure {
@@ -260,8 +261,10 @@ private final class T3SocksConnection {
       case .connect(let port, let consumed):
         received.removeFirst(consumed)
         T3TunnelDiagnostics.shared.note { $0.asked += 1 }
-        requestAccess { [weak self] url in
-          T3TunnelDiagnostics.shared.note { url == nil ? ($0.denied += 1) : ($0.granted += 1) }
+        requestAccess(port) { [weak self] url in
+          T3TunnelDiagnostics.shared.note {
+            if url?.isEmpty ?? true { $0.denied += 1 } else { $0.granted += 1 }
+          }
           self?.queue.async { self?.openTunnel(base: url, port: port) }
         }
       }
@@ -270,6 +273,10 @@ private final class T3SocksConnection {
 
   private func openTunnel(base: String?, port: UInt16) {
     guard !closed else { return }
+    if base == "" {
+      onOutcome(.blocked)
+      return finish(socksReply(replyNotAllowed))
+    }
     guard let base, var components = URLComponents(string: base) else {
       onOutcome(.environment)
       return finish(socksReply(replyFailure))

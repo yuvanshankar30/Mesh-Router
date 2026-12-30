@@ -1,7 +1,7 @@
 # MeshRouter: rules for agents and people
 
-Public repo: yuvanshankar30/Mesh-Router. MeshRouter is an unofficial fork based on the T3 Code
-source (MIT, apps/ai/meshrouter/LICENSE). It is not made, endorsed or supported by the T3 Code
+Public repo: yuvanshankar30/Mesh-Router. MeshRouter is an unofficial fork of an MIT project
+(apps/ai/meshrouter/LICENSE, credit in README.md). It is not made, endorsed or supported by that
 team. Keep the credit and the MIT licence.
 
 MeshRouter prompts coding agents from a browser, Mac, iPhone or Apple Watch. The agents run on
@@ -47,12 +47,11 @@ it from the repo root:
 ./checks.sh types web    # only the parts your change touches
 ./checks.sh gate         # the gate package
 ./checks.sh apple        # dictation, watch, mac, iphone. Needs a Mac with Xcode
-./checks.sh all          # everything except scripts
+./checks.sh all          # every part
 ```
 
 It prints one PASS or FAIL line per part. A part that could not run counts as FAIL.
-`scripts` is T3 Code's and fails today; on GitHub it does not block. In the pull request, name
-the parts of `./checks.sh` you ran and their result. Fix every red GitHub check.
+In the pull request, name the parts of `./checks.sh` you ran and their result. Fix every red GitHub check.
 
 ## Change it
 
@@ -72,5 +71,5 @@ the parts of `./checks.sh` you ran and their result. Fix every red GitHub check.
 - docs/guides/meshrouter-setup.md: run it on your own computer.
 - docs/guides/install-iphone.md: put it on your own iPhone and Watch with a free Apple ID.
 - apps/ai/gate/README.md and apps/ai/ops/README.md: hosting and services.
-- apps/ai/meshrouter/TRADEMARK.md and LICENSE: T3 Code names, logos and licence.
+- apps/ai/meshrouter/LICENSE: the licence. Its copyright lines must stay.
 - apps/ai/meshrouter/SNAPSHOT.md: what this fork left out.

@@ -1,0 +1,260 @@
+import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
+import type { AuthClientSession } from "@t3tools/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+import { act, render } from "../../../test/render";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { ComputersView, pairingLinkProblem } from "./AddComputerDialog";
+import { ConnectComputerButton } from "./ConnectComputerButton";
+import { ConnectDialogsHost } from "./ConnectDialogsHost";
+import { openComputers, openConnectPhone } from "./connectEvents";
+import { ConnectPhoneView } from "./ConnectPhoneDialog";
+
+const session = (sessionId: string, label: string, current: boolean) =>
+  ({
+    sessionId: AuthSessionId.make(sessionId),
+    subject: "one-time-token",
+    method: "bearer-access-token",
+    client: { label, deviceType: "mobile" },
+    connected: !current,
+    current,
+  }) as AuthClientSession;
+
+const phoneView = (
+  overrides: Partial<Parameters<typeof ConnectPhoneView>[0]> & {
+    endpoints: ReadonlyArray<ServerDirectEndpoint>;
+  },
+) => (
+  <ConnectPhoneView
+    createCredential={async () => "CODE"}
+    sessions={[]}
+    error={null}
+    deviceKey={null}
+    onRemove={async () => true}
+    {...overrides}
+  />
+);
+
+const qrPath = () =>
+  page.getByRole("img", { name: "QR code" }).element().querySelector("path")?.getAttribute("d");
+
+describe("Connect a phone", () => {
+  it("draws and copies a link to the same-network address, new at each opening", async () => {
+    // Tailscale is listed first here: the same network still comes first.
+    const endpoints = [
+      { kind: "tailnet", httpBaseUrl: "https://box.example.com/" },
+      { kind: "lan", httpBaseUrl: "http://192.168.1.20:3773/" },
+    ] as const;
+    let minted = 0;
+    const createCredential = async () => `CODE${++minted}`;
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    using _clipboard = { [Symbol.dispose]: () => writeText.mockRestore() };
+
+    await using screen = await render(phoneView({ endpoints, createCredential }));
+    const first = "http://192.168.1.20:3773/pair#token=CODE1";
+    await expect.element(page.getByRole("img", { name: "QR code" })).toBeVisible();
+    expect(qrPath()).toBe(qrCodePath(first, "M", 2).path);
+    // The secret is drawn, never written into the page.
+    expect(document.body.innerHTML).not.toContain("CODE1");
+    await userEvent.click(page.getByRole("button", { name: "Copy link" }));
+    await expect.poll(() => writeText.mock.calls).toEqual([[first]]);
+
+    await userEvent.click(page.getByRole("button", { name: "box.example.com" }));
+    expect(qrPath()).toBe(qrCodePath("https://box.example.com/pair#token=CODE1", "M", 2).path);
+
+    // Closing the window unmounts this; the next opening asks again.
+    await screen.rerender(null);
+    await screen.rerender(phoneView({ endpoints, createCredential }));
+    await expect.element(page.getByRole("img", { name: "QR code" })).toBeVisible();
+    expect(qrPath()).toBe(qrCodePath("http://192.168.1.20:3773/pair#token=CODE2", "M", 2).path);
+    expect(minted).toBe(2);
+  });
+
+  it("says how to let phones in when no address is reachable, and makes no link", async () => {
+    const createCredential = vi.fn(async () => "CODE");
+    await using _screen = await render(phoneView({ endpoints: [], createCredential }));
+
+    await expect.element(page.getByText("Phones can't reach this computer yet.")).toBeVisible();
+    for (const command of ["meshrouter.sh lan on", "serve --lan"]) {
+      await expect.element(page.getByText(command, { exact: false })).toBeVisible();
+    }
+    // With the background server's data folder, and without for one started by hand.
+    for (const end of [
+      'pair --tailscale --base-dir "$HOME/Library/Application Support/MeshRouter/runner/t3"',
+      "pair --tailscale",
+    ]) {
+      await expect.element(page.getByText(new RegExp(`${end.replace("$", "\\$")}$`))).toBeVisible();
+    }
+    expect(page.getByRole("img", { name: "QR code" }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Copy link" }).query()).toBeNull();
+    expect(createCredential).not.toHaveBeenCalled();
+  });
+
+  it("removes a connected device after asking, never this browser", async () => {
+    const removed = vi.fn();
+    function Devices() {
+      const [sessions, setSessions] = useState([
+        session("here", "This Mac", true),
+        session("phone", "iPhone", false),
+      ]);
+      return phoneView({
+        endpoints: [],
+        sessions,
+        onRemove: async (sessionId) => {
+          removed(sessionId);
+          setSessions((all) => all.filter((entry) => entry.sessionId !== sessionId));
+          return true;
+        },
+      });
+    }
+    await using _screen = await render(
+      <>
+        <Devices />
+        <ConfirmDialogHost />
+      </>,
+    );
+
+    await expect.element(page.getByText("iPhone", { exact: true })).toBeVisible();
+    expect(page.getByText("This Mac", { exact: true }).query()).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Remove" }));
+    await expect.element(page.getByText("Remove iPhone?")).toBeVisible();
+    expect(removed).not.toHaveBeenCalled();
+    await userEvent.click(page.getByRole("button", { name: "Confirm" }));
+    await expect.element(page.getByText("No other devices are connected.")).toBeVisible();
+    expect(removed).toHaveBeenCalledExactlyOnceWith("phone");
+  });
+});
+
+describe("the website's own token", () => {
+  it("is named, and removing it says how to get it back", async () => {
+    await using _screen = await render(
+      <>
+        {phoneView({ endpoints: [], sessions: [session("gate", "gate:mac@example", false)] })}
+        <ConfirmDialogHost />
+      </>,
+    );
+    await expect.element(page.getByText("Your website", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("gate:mac@example")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Remove" }));
+    await expect.element(page.getByText(/until you run renew on it/)).toBeVisible();
+    expect(page.getByText(/new pairing link/).query()).toBeNull();
+  });
+});
+
+describe("the Connect a computer button", () => {
+  it("opens the Computers window on this computer's own page", async () => {
+    await using _screen = await render(
+      <>
+        <ConnectComputerButton />
+        <ConnectDialogsHost />
+      </>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Connect a computer" }));
+    await expect.element(page.getByRole("dialog", { name: "Computers" })).toBeVisible();
+  });
+
+  it("goes to the website's connect page on the website", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "meshrouter-gate";
+    meta.content = "1";
+    document.head.append(meta);
+    using _gate = { [Symbol.dispose]: () => meta.remove() };
+    await using _screen = await render(<ConnectComputerButton />);
+    await expect
+      .element(page.getByRole("link", { name: "Connect a computer" }))
+      .toHaveAttribute("href", "/signin/connect");
+  });
+});
+
+describe("Computers", () => {
+  const here = EnvironmentId.make("environment-1");
+  const studio = EnvironmentId.make("environment-2");
+  const paste = async (link: string) => {
+    await page.getByRole("textbox", { name: "Pairing link" }).fill(link);
+    await userEvent.click(page.getByRole("button", { name: "Add a computer" }));
+  };
+
+  it("adds a computer from its link and removes it after asking", async () => {
+    const added = vi.fn(async (_link: string) => ({ environmentId: studio }));
+    const removed = vi.fn();
+    await using _screen = await render(
+      <>
+        <ComputersView
+          computers={[{ environmentId: studio, label: "Studio", displayUrl: "192.168.1.30:3773" }]}
+          primaryEnvironmentId={here}
+          onAdd={added}
+          onRemove={removed}
+        />
+        <ConfirmDialogHost />
+      </>,
+    );
+
+    await paste(" http://192.168.1.30:3773/pair#token=ABC ");
+    await expect.element(page.getByRole("textbox", { name: "Pairing link" })).toHaveValue("");
+    expect(added).toHaveBeenCalledExactlyOnceWith("http://192.168.1.30:3773/pair#token=ABC");
+
+    await userEvent.click(page.getByRole("button", { name: "Remove" }));
+    await expect.element(page.getByText("Remove Studio?")).toBeVisible();
+    expect(removed).not.toHaveBeenCalled();
+    await userEvent.click(page.getByRole("button", { name: "Confirm" }));
+    await expect.poll(() => removed.mock.calls).toEqual([[studio]]);
+  });
+
+  it("does not try a link that cannot work, and says when it is this computer's", async () => {
+    const added = vi.fn(async (_link: string) => ({ environmentId: here }));
+    await using _screen = await render(
+      <ComputersView
+        computers={[]}
+        primaryEnvironmentId={here}
+        onAdd={added}
+        onRemove={() => {}}
+      />,
+    );
+
+    await paste("http://127.0.0.1:3773/pair#token=ABC");
+    await expect.element(page.getByText(/only works on the computer that made it/)).toBeVisible();
+    expect(added).not.toHaveBeenCalled();
+
+    await paste("http://192.168.1.20:3773/pair#token=ABC");
+    await expect.element(page.getByText("That link is for this computer.")).toBeVisible();
+  });
+
+  it("knows which links a page can use", () => {
+    expect(pairingLinkProblem("http://192.168.1.30:3773/pair#token=A", "http:")).toBeNull();
+    expect(pairingLinkProblem("http://192.168.1.30:3773/pair#token=A", "https:")).toBe("insecure");
+    expect(pairingLinkProblem("https://box.example.com/pair#token=A", "https:")).toBeNull();
+    expect(pairingLinkProblem("http://localhost:3773/pair#token=A", "http:")).toBe("loopback");
+    expect(pairingLinkProblem("http://[::1]:3773/pair#token=A", "http:")).toBe("loopback");
+    expect(pairingLinkProblem("not a link", "https:")).toBeNull();
+  });
+});
+
+describe("the menu and Mac app events", () => {
+  const open = () => render(<ConnectDialogsHost />);
+
+  it.each([
+    ["Connect a phone", openConnectPhone],
+    ["Computers", openComputers],
+  ])("open %s on this computer's own page", async (name, send) => {
+    await using _screen = await open();
+    await act(send);
+    await expect.element(page.getByRole("dialog", { name })).toBeVisible();
+  });
+
+  it("open nothing on the website", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "meshrouter-gate";
+    meta.content = "1";
+    document.head.append(meta);
+    using _gate = { [Symbol.dispose]: () => meta.remove() };
+    await using _screen = await open();
+    await act(openConnectPhone);
+    await act(openComputers);
+    expect(page.getByRole("dialog").query()).toBeNull();
+  });
+});

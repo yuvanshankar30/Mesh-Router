@@ -18,7 +18,7 @@ import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
 
-// Run in the MeshRouter folder. It publishes no packages, so `npx t3` would start upstream T3 Code.
+// Run in the MeshRouter folder. It publishes no packages, so `npx t3` would start the upstream project.
 export const TRIAGE_CLI_COMMAND = "node apps/server/dist/bin.mjs triage";
 
 const copyTriageCliCommand = (m: M) =>

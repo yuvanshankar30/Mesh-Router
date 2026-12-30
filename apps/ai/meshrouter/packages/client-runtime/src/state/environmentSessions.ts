@@ -1,4 +1,5 @@
 import {
+  type AuthEnvironmentScope,
   type AuthSessionState,
   type EnvironmentAuthorizationError,
   sessionGrantsScope,
@@ -21,7 +22,11 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as HttpClient from "effect/http/HttpClient";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
-import type { PreparedConnection, SupervisorConnectionState } from "../connection/model.ts";
+import type {
+  PreparedConnection,
+  SessionRead,
+  SupervisorConnectionState,
+} from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
@@ -39,6 +44,8 @@ export class SessionHttpClientUnavailable extends Schema.TaggedError<SessionHttp
 
 const DEFAULT_SESSION_STATE_TIMEOUT_MS = 6_000;
 const MAX_SESSION_STATE_TIMEOUT_MS = 60_000;
+// Matches the session state atom's stale time.
+const SESSION_STATE_STALE_MS = 30_000;
 
 export const fetchEnvironmentSessionState = Effect.fn(
   "clientRuntime.state.fetchEnvironmentSessionState",
@@ -103,9 +110,29 @@ const fetchSessionStateWith = Effect.fnUntraced(function* (
   }).pipe(Effect.provideService(HttpClient.HttpClient, services.httpClient.value));
 });
 
-/** The host's session state over the platform's optional signer, authorization and HTTP client. */
-export const loadEnvironmentSessionState = (prepared: PreparedConnection) =>
-  Effect.flatMap(sessionStateServices, (services) => fetchSessionStateWith(prepared, services));
+/** The `first` read of a connection takes the answer its connect already asked for. */
+const readSessionState = Effect.fnUntraced(function* (
+  prepared: PreparedConnection,
+  services: SessionStateServices,
+  first: boolean,
+) {
+  if (first && prepared.sessionRead !== undefined) {
+    const read = yield* prepared.sessionRead;
+    const now = yield* Clock.currentTimeMillis;
+    if (read !== null && now - read.at < SESSION_STATE_STALE_MS) return read;
+  }
+  const state = yield* fetchSessionStateWith(prepared, services);
+  return { state, at: yield* Clock.currentTimeMillis } satisfies SessionRead;
+});
+
+/**
+ * The host's session state over the platform's optional signer, authorization and HTTP client.
+ * `first` is the first read of a connection.
+ */
+export const loadEnvironmentSessionState = (prepared: PreparedConnection, first = false) =>
+  Effect.flatMap(sessionStateServices, (services) =>
+    Effect.map(readSessionState(prepared, services, first), ({ state }) => state),
+  );
 
 function initialConfigOption<E>(
   initialConfig: Effect.Effect<ServerConfig, E>,
@@ -198,8 +225,6 @@ export function nextSessionGeneration(
 }
 
 const AUTHORIZE_TIMEOUT = "6 seconds";
-// Matches the session state atom's stale time.
-const SESSION_STATE_STALE_MS = 30_000;
 
 /**
  * Every environment's transport session, synced once per environment and shared by everyone
@@ -258,6 +283,7 @@ interface SessionEntry {
 }
 
 const make = Effect.gen(function* () {
+  const layerScope = yield* Effect.scope;
   const services = yield* sessionStateServices;
   // Covered by the enclosing `EnvironmentSessions.sync` span; per-stream spans add noise on every env.
   const follow = Effect.fnUntraced(function* <A, R>(
@@ -382,7 +408,11 @@ const make = Effect.gen(function* () {
               ) {
                 return Option.some(cached.state);
               }
-              const state = yield* fetchSessionStateWith(prepared, services);
+              const { state, at } = yield* readSessionState(
+                prepared,
+                services,
+                cached?.session !== session,
+              );
               const afterPrepared = yield* SubscriptionRef.get(entry.prepared);
               const afterSession = yield* SubscriptionRef.get(entry.session);
               const stillMatches =
@@ -398,7 +428,7 @@ const make = Effect.gen(function* () {
                   Option.some({
                     session,
                     httpAuthorization: prepared.httpAuthorization,
-                    at: yield* Clock.currentTimeMillis,
+                    at,
                     state,
                   }),
                 );
@@ -413,6 +443,38 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  /**
+   * Whether the last answer for this credential grants the scopes, however old it is. The host
+   * checks every request itself, so a command need not wait while an old answer is read again.
+   * A refusal is never taken from an old answer.
+   */
+  const grantedBefore = (
+    environmentId: EnvironmentId,
+    scopes: ReadonlyArray<AuthEnvironmentScope>,
+  ) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const entry = yield* RcMap.get(entries, environmentId);
+        const prepared = Option.getOrUndefined(yield* SubscriptionRef.get(entry.prepared));
+        const session = Option.getOrUndefined(yield* SubscriptionRef.get(entry.session));
+        const cached = Option.getOrUndefined(yield* Ref.get(entry.sessionState));
+        if (
+          prepared === undefined ||
+          session === undefined ||
+          cached === undefined ||
+          !sameHttpAuthorization(cached.httpAuthorization, prepared.httpAuthorization) ||
+          !scopes.every((scope) => sessionGrantsScope(cached.state, scope))
+        ) {
+          return false;
+        }
+        const now = yield* Clock.currentTimeMillis;
+        if (cached.session !== session || now - cached.at >= SESSION_STATE_STALE_MS) {
+          yield* sessionState(environmentId).pipe(Effect.ignore, Effect.forkIn(layerScope));
+        }
+        return true;
+      }),
+    );
+
   const authorize = Effect.fn("EnvironmentSessions.authorize")(function* (
     environmentId: EnvironmentId,
     method: string,
@@ -420,6 +482,7 @@ const make = Effect.gen(function* () {
   ) {
     const scopes = clientRpcRequiredScopes(method, input);
     if (scopes.length === 0) return;
+    if (yield* grantedBefore(environmentId, scopes)) return;
     const state = yield* sessionState(environmentId).pipe(
       Effect.timeoutOption(AUTHORIZE_TIMEOUT),
       Effect.map(Option.flatten),

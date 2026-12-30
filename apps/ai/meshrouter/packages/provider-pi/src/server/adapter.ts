@@ -69,6 +69,7 @@ import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { isCommandMissingCause } from "@t3tools/provider-core/server/snapshotProbe";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import {
   ProviderAdapterDriverCreateError,
@@ -83,6 +84,7 @@ import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/sel
 import { sessionTypeSections } from "@t3tools/provider-core/server/sessionTypes";
 import {
   findReportedPiModel,
+  piModelSlug,
   makePiRpcConnection,
   resolvePiModelSlug,
   piRecordField as recordField,
@@ -108,7 +110,7 @@ import {
   PI_T3_SERVICE_TIER_COMMAND,
   PI_T3_SESSION_TYPE_COMMAND,
 } from "./mcpExtensionSource.ts";
-import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
+import { PI_STANDARD_SERVICE_TIER, piThinkingSelection } from "./modelCapabilities.ts";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
 const PI_DRIVER_KIND = PI_PROVIDER;
@@ -590,6 +592,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             new ProviderAdapter.ProviderAdapterOpenSessionError({
               driver: PI_PROVIDER,
               providerSessionId: input.providerSessionId,
+              ...("cause" in cause && isCommandMissingCause(cause.cause)
+                ? { detail: "Pi isn't installed on this computer." }
+                : {}),
               cause,
             }),
         ),
@@ -604,6 +609,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         driver: PI_PROVIDER,
         providerInstanceId: options.instanceId,
         status: "ready",
+        // Pi is still loading until it first answers, which is what clients show while they wait.
+        startupPhase: "starting",
         cwd,
         model: input.modelSelection.model,
         capabilities: PiProviderCapabilities,
@@ -735,7 +742,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       // Pi rejects every prompt while it compacts, including compaction an
       // extension starts after the turn settled. Hold prompts until it ends.
       let nativeCompacting = false;
-      // Whether T3's extension may hold a prepared summary. Extension commands run even
+      // Whether MeshRouter's extension may hold a prepared summary. Extension commands run even
       // mid-compaction, so clears wait for compaction_end, which clears any summary: the
       // scheduler forgets its copy on every compaction, and a failed one leaves it installed.
       let preparedMayBeInstalled = false;
@@ -1041,7 +1048,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         const id = recordString(model, "id");
         const capacity = nonNegativeInteger(model, "contextWindow");
         if (provider !== undefined && id !== undefined && capacity !== undefined && capacity > 0) {
-          modelContextWindows.set(`${provider}/${id}`, capacity);
+          modelContextWindows.set(piModelSlug(provider, id), capacity);
           return capacity;
         }
         return null;
@@ -2709,7 +2716,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const reportedProvider = recordString(message, "provider");
             const reportedModelId = recordString(message, "model");
             if (reportedProvider && reportedModelId) {
-              turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
+              turn.reportedModel = piModelSlug(reportedProvider, reportedModelId);
             }
             const stopReason = recordString(message, "stopReason");
             if (stopReason !== undefined && stopReason !== "toolUse") {
@@ -3598,7 +3605,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         "orchestration-v2.pi-prompt-suggestion-failed",
       );
 
-      // Pi's own compaction on a copy of the session, handed to T3's extension in the live Pi,
+      // Pi's own compaction on a copy of the session, handed to MeshRouter's extension in the live Pi,
       // which uses it the next time Pi compacts. The live session keeps working meanwhile.
       const prepareCompaction = Effect.fn("PiAdapter.prepareCompaction")(
         function* (prepareInput: {
@@ -4088,12 +4095,12 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             () =>
               Effect.sync(() => {
                 registrationInProgress = false;
-              }),
+              }).pipe(Effect.andThen(reportStartupPhase(undefined))),
           ),
       );
 
       const applySelection = Effect.fnUntraced(function* (modelSelection: ModelSelection) {
-        const thinking = getModelSelectionStringOptionValue(modelSelection, "thinking");
+        const thinking = piThinkingSelection(modelSelection);
         // pi.setModel and /preset can change the model without an RPC event.
         // Confirm cached selections against Pi before skipping them.
         const modelCached =
@@ -4102,7 +4109,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (modelCached || (thinking !== undefined && thinking === appliedThinking)) {
           const state = yield* request({ type: "get_state" });
           const stateModel = recordField(state, "model");
-          const piModel = `${recordString(stateModel, "provider")}/${recordString(stateModel, "id")}`;
+          const piModel = piModelSlug(
+            recordString(stateModel, "provider") ?? "",
+            recordString(stateModel, "id") ?? "",
+          );
           modelDrifted = modelCached && piModel !== appliedModel;
           appliedThinking = recordString(state, "thinkingLevel") ?? null;
         }
@@ -4137,7 +4147,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           if (findReportedPiModel(modelSelection.model, discoveredModels) === undefined) {
             yield* discoverModels();
           }
-          const parsed = resolvePiModelSlug(modelSelection.model, discoveredModels);
+          const parsed = resolvePiModelSlug(
+            modelSelection.model,
+            discoveredModels,
+            options.environment,
+          );
           if (parsed === null) {
             return yield* protocolError(
               `Pi model '${modelSelection.model}' must use provider/model format`,
@@ -4218,7 +4232,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           );
           return;
         }
-        // Turned off since: nothing T3 handed over may outlive the setting.
+        // Turned off since: nothing MeshRouter handed over may outlive the setting.
         yield* clearPreparedCompaction;
         if (!compactionPointReporting) return;
         yield* request({ type: "prompt", message: `/${PI_T3_COMPACTION_POINT_COMMAND} off` }).pipe(
@@ -4289,7 +4303,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             selection.model === PI_INHERIT_MODEL_SLUG
               ? baselineModel === null
                 ? undefined
-                : `${baselineModel.provider}/${baselineModel.modelId}`
+                : piModelSlug(baselineModel.provider, baselineModel.modelId)
               : selection.model;
           return slug === undefined ? undefined : modelContextWindows.get(slug);
         },
@@ -5549,7 +5563,7 @@ function piForkEntry<E>(
 }
 
 /**
- * Pi shares the server clock. An adopted wake can precede its T3 turn, so search from the target
+ * Pi shares the server clock. An adopted wake can precede its MeshRouter turn, so search from the target
  * turn's end through the boundary turn's end. A boundary turn still running has no end yet, so
  * the window stays open through the tree read. At thread start, use the earlier of thread
  * creation and turn start to include adopted wakes while preserving inherited session history.

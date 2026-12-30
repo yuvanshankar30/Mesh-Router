@@ -3,7 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { normalizePreviewUrl } from "@t3tools/shared/preview";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../../components/ui/AppText";
@@ -14,7 +14,8 @@ import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BrowserChrome } from "./BrowserBar";
-import { localPreviewUrlForDevice } from "./browserTabs";
+import { localPreviewUrlForDevice, loopbackUrlForDevice } from "./browserTabs";
+import { allowLocalPort } from "./localServerAccess";
 import { TunnelWebView, type TunnelNavigation, type TunnelWebViewRef } from "./TunnelWebView";
 
 type LocalPreviewRouteScreenProps = StaticScreenProps<{
@@ -60,8 +61,18 @@ export function LocalPreviewScreen(props: {
   const [outdated, setOutdated] = useState(false);
   const [debug, setDebug] = useState<string | undefined>(undefined);
   const [unsupported, setUnsupported] = useState<string | null>(null);
+  // Ports this device refused the page, until they are allowed.
+  const [blocked, setBlocked] = useState<ReadonlyArray<number>>([]);
+  // The tunnel worked, but what answered did not load as a page.
+  const [answered, setAnswered] = useState(false);
   // After a failed load the webview reports no URL, so the address stays on the one asked for.
   const current = (!failed && page?.url) || requested;
+  const local = loopbackUrlForDevice(current) !== null;
+  const https = local && current.startsWith("https:");
+  const currentPort = Number(portOf(current));
+  // The page itself was refused, or it loaded and only asked for another port.
+  const refusedPage = failed && blocked.includes(currentPort);
+  const askedPort = blocked.find((port) => !(failed && port === currentPort));
 
   const open = (value: string) => {
     const normalized = normalizedOrNull(value);
@@ -71,16 +82,25 @@ export function LocalPreviewScreen(props: {
       return;
     }
     setFailed(false);
+    setBlocked([]);
     setRequested(next);
     void webView.current?.loadUrl(next);
   };
   const retry = () => {
     setFailed(false);
+    setBlocked([]);
+    void webView.current?.reload();
+  };
+  const allow = (port: number) => {
+    allowLocalPort(environmentId, port);
+    setFailed(false);
+    setBlocked((ports) => ports.filter((candidate) => candidate !== port));
     void webView.current?.reload();
   };
   const back = () => void webView.current?.goBack();
   const canGoBack = page?.canGoBack ?? false;
-  const pageColor = failed || tunnelOff || unsupported !== null ? null : page?.pageColor || null;
+  const pageColor =
+    failed || https || tunnelOff || unsupported !== null ? null : page?.pageColor || null;
 
   return (
     // Full screen spans the Duo's rail, so it insets its own sides; the pane is inset already.
@@ -91,7 +111,7 @@ export function LocalPreviewScreen(props: {
       <BrowserChrome
         scrollsUnderBar
         inPane={onMaximize !== undefined}
-        holdExpanded={failed}
+        holdExpanded={failed || https}
         bar={{
           url: current,
           editable: true,
@@ -115,10 +135,15 @@ export function LocalPreviewScreen(props: {
               topInset={topInset}
               onNavigationChange={(next) => {
                 if (next.loading) setFailed(false);
+                // Refusals belong to the page that asked, so a new load starts with none.
+                if (next.loading && !page?.loading) setBlocked([]);
                 setPage(next);
               }}
               onScrollDirection={onScrollDirection}
               onAccess={(available) => setDisconnected(!available)}
+              onBlocked={(port) =>
+                setBlocked((ports) => (ports.includes(port) ? ports : [...ports, port]))
+              }
               onLoadError={(failure) => {
                 if (failure.unsupported) return setUnsupported(failure.description);
                 // A link to another port fails with that port's address, not the one typed earlier.
@@ -127,6 +152,7 @@ export function LocalPreviewScreen(props: {
                 // Without a cause, a refused tunnel request reported through onAccess stands in.
                 if (failure.cause) setDisconnected(failure.cause === "environment");
                 setOutdated(failure.cause === "outdated");
+                setAnswered(!failure.cause && Boolean(failure.debug));
                 setFailed(true);
               }}
             />
@@ -156,6 +182,34 @@ export function LocalPreviewScreen(props: {
                   />
                 </View>
               </View>
+            ) : https ? (
+              <View
+                className="absolute inset-0 items-center justify-center"
+                style={{ backgroundColor: themeVariables["--color-sheet-solid"] }}
+              >
+                <View className="w-full max-w-md">
+                  <EmptyState
+                    variant="plain"
+                    title={gt`HTTPS servers aren't supported yet`}
+                    detail={gt`Run the server over http, or open it in the streamed browser.`}
+                  />
+                </View>
+              </View>
+            ) : refusedPage ? (
+              <View
+                className="absolute inset-0 items-center justify-center"
+                style={{ backgroundColor: themeVariables["--color-sheet-solid"] }}
+              >
+                <View className="w-full max-w-md">
+                  <EmptyState
+                    variant="plain"
+                    title={gt`Port ${{ port: currentPort }} isn't a listed server`}
+                    detail={gt`MeshRouter didn't see a chat on ${{ environment: environmentLabel }} start it. Open it only if you know what it is.`}
+                    actionLabel={gt`Open port ${{ port: currentPort }}`}
+                    onAction={() => allow(currentPort)}
+                  />
+                </View>
+              </View>
             ) : failed ? (
               // Opaque, so the webview's own error page never shows through the sheet color.
               <View
@@ -170,14 +224,18 @@ export function LocalPreviewScreen(props: {
                         ? gt`Update MeshRouter on ${{ environment: environmentLabel }}`
                         : disconnected
                           ? gt`Not connected to ${{ environment: environmentLabel }}`
-                          : gt`Can't reach ${{ host: hostOf(current) }}`
+                          : local && answered
+                            ? gt`Couldn't load this page`
+                            : gt`Can't reach ${{ host: hostOf(current) }}`
                     }
                     detail={
                       outdated
                         ? gt`${{ environment: environmentLabel }} runs a version of MeshRouter that can't open its localhost pages on this device. Update it there, then try again.`
                         : disconnected
                           ? gt`Pages on ${{ environment: environmentLabel }}’s localhost load through its connection. Try again once it reconnects.`
-                          : gt`Nothing is listening on port ${{ port: portOf(current) }} on ${{ environment: environmentLabel }}. Start the server there, then try again.`
+                          : local && answered
+                            ? gt`Something answered on port ${{ port: portOf(current) }}, but not with a page iPhone can show. HTTPS servers aren't supported yet.`
+                            : gt`Nothing is listening on port ${{ port: portOf(current) }} on ${{ environment: environmentLabel }}. Start the server there, then try again.`
                     }
                     actionLabel={gt`Try again`}
                     onAction={retry}
@@ -191,6 +249,22 @@ export function LocalPreviewScreen(props: {
                     </AppText>
                   ) : null}
                 </View>
+              </View>
+            ) : null}
+            {askedPort !== undefined && !tunnelOff && unsupported === null && !https ? (
+              <View className="absolute inset-x-3 bottom-10 flex-row items-center gap-3 self-center rounded-2xl bg-secondary px-4 py-2">
+                <AppText className="min-w-0 flex-1 text-sm text-foreground">
+                  {gt`This page also asked for port ${{ port: askedPort }}.`}
+                </AppText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => allow(askedPort)}
+                  className="min-h-11 justify-center px-2 active:opacity-70"
+                >
+                  <AppText className="font-t3-medium text-sm text-primary-text">
+                    {gt({ context: "verb, confirm button" })`Allow`}
+                  </AppText>
+                </Pressable>
               </View>
             ) : null}
           </>

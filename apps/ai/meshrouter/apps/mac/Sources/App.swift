@@ -18,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var retry: () -> Void = {}
     private var window: NSWindow!
     private var shown = Shown.nothing
+    /// Seconds between looks for this Mac's server while it is away.
+    private var waits = 2
     /// Outdates the answers of checks that are still on their way.
     private var generation = 0
     private var colourWatchers: [NSKeyValueObservation] = []
@@ -60,7 +62,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         web.onSignedOut = { [weak self] in self?.siteSignedOut() }
         web.onRestart = { [weak self] in self?.restartToUpdate() }
         web.onLocalReload = { [weak self] in self?.reopenThisMac() }
-        web.onConnectDevice = { [weak self] in self?.connectDevice() }
         watchColours()
         start()
         updater.isReady = { [weak self] in await self?.canRestart() ?? false }
@@ -170,15 +171,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func follow(_ state: SessionState?, _ local: LocalState, _ server: LocalServer?, _ current: Int) async {
-        switch launch(site: state, local: local) {
+        let lastShown = UserDefaults.standard.string(forKey: Self.lastShownKey)
+        switch launch(site: state, local: local, usedThisMac: lastShown == "mac") {
         case .site: showSite()
         case .thisMac:
-            let lastShown = UserDefaults.standard.string(forKey: Self.lastShownKey)
             guard let server, await openThisMac(server, current) else {
                 guard current == generation else { return }
                 return await follow(state, .none, nil, current)
             }
-            if current == generation, site != nil, showedSite(lastShown: lastShown, ranBefore: ranBefore) {
+            guard current == generation else { return }
+            let usedSite = showedSite(lastShown: lastShown, ranBefore: ranBefore)
+            note(lastShownAfterThisMac(site: state, showedSite: usedSite))
+            if site != nil, usedSite {
                 tell("Showing this Mac only.", "To see all your computers, choose View > Show All Computers.")
             }
         case .connect: showConnect()
@@ -195,8 +199,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// Only a choice is noted, not a reload or a fallback.
+    private func note(_ shown: String) { UserDefaults.standard.set(shown, forKey: Self.lastShownKey) }
+
     private func showSite() {
         guard let site else { return }
+        note("site")
         showWeb(site, isSite: true)
     }
 
@@ -245,6 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showThisMacOnly() {
+        note("mac")
         guard !(shown == .web && !web.isSite) || asksToPair(web.webView.url, isSite: web.isSite) else { return }
         showWindow()
         reopenThisMac()
@@ -270,20 +279,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let site { NSWorkspace.shared.open(site.url("/")) }
     }
 
-    @objc private func connectDevice() {
-        switch ConnectDevice(site: site) {
-        case .website(let url): NSWorkspace.shared.open(url)
-        case .guide(let url):
+    @objc private func connectPhone() {
+        switch ConnectDevice(showing: shown == .web ? web.isSite : nil, site: site) {
+        case .thisMac:
             showWindow()
-            guard window.attachedSheet == nil else { return }
-            let alert = NSAlert()
-            alert.messageText = ConnectDevice.noSite
-            alert.informativeText = ConnectDevice.noSiteAdvice
-            alert.addButton(withTitle: "Open Guide")
-            alert.addButton(withTitle: "Cancel")
-            alert.beginSheetModal(for: window) { response in
-                if response == .alertFirstButtonReturn { NSWorkspace.shared.open(url) }
-            }
+            web.connectPhone()
+        case .website(let url): NSWorkspace.shared.open(url)
+        case .startFirst:
+            if window.attachedSheet == nil { tell(ConnectDevice.startFirstWords(site: site), "") }
         }
     }
 
@@ -358,8 +361,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showWeb(_ origin: Origin, isSite: Bool, at url: URL? = nil, page: URL? = nil) {
         web.point(at: origin, isSite: isSite)
-        UserDefaults.standard.set(isSite ? "site" : "mac", forKey: Self.lastShownKey)
         show(.web)
+        waits = 2
         if let url, url.path() == "/pair" {
             // A pairing link is loaded as it is, once.
             web.webView.load(URLRequest(url: url))
@@ -378,6 +381,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showUnavailable(_ screen: Shown) {
         web.unload()
         show(screen)
+        if case .notRunning = screen { waitForThisMac() }
+    }
+
+    /// Opens this Mac's server as soon as it is back, for example after an update restarted it.
+    private func waitForThisMac() {
+        let current = generation
+        let pause = waits
+        // A server that runs but does not let the app in is asked less and less often.
+        waits = min(waits * 2, 60)
+        Task {
+            while true {
+                try? await Task.sleep(for: .seconds(pause))
+                guard current == generation, case .notRunning = shown else { return }
+                let (local, _) = await findLocal()
+                guard current == generation, case .notRunning = shown else { return }
+                if local == .running { return retry() }
+            }
+        }
     }
 
     private func retryScreen(_ title: String, _ advice: String?) -> NSView {
@@ -521,7 +542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("About MeshRouter", #selector(showAbout), target: self),
             restartItem,
             .separator(),
-            item("Connect a Device…", #selector(connectDevice), target: self),
+            item("Connect a Phone…", #selector(connectPhone), target: self),
             .separator(),
             item("Hide MeshRouter", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

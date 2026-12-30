@@ -127,15 +127,12 @@ export function ThreadSubagentGroup(props: {
             <WorkLogIconSlot>
               <AgentMark item={agent} environmentId={props.environmentId} />
             </WorkLogIconSlot>
-            <Text
-              numberOfLines={1}
-              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-            >
+            <Text numberOfLines={1} className="min-w-0 flex-1 text-row-detail text-foreground">
               {presentation.title}
             </Text>
             <AgentElapsed agent={agent} />
             <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
-            <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+            <SubagentStatusDot tone={presentation.tone} />
           </WorkLogPressable>
         );
       })}
@@ -145,9 +142,9 @@ export function ThreadSubagentGroup(props: {
           accessibilityState={{ expanded: toggle.expanded }}
           accessibilityValue={{ text: toggle.summary }}
           onPress={() => props.onToggle(toggle.groupId, props.entry.id)}
-          className="min-h-[44px] justify-center pl-8 active:opacity-70"
+          className="min-h-[44px] justify-center pl-7 active:opacity-70"
         >
-          <Text className="text-sm text-foreground-muted">
+          <Text className="text-row-detail text-foreground-muted">
             {toggle.expanded
               ? gt`Show less`
               : gt`${plural({ count: toggle.count }, { one: part`Show ${{ count: toggle.count }} more`, other: part`Show ${{ count: toggle.count }} more` })}`}

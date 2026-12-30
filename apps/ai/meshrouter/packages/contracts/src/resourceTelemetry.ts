@@ -49,13 +49,13 @@ export const HostPressure = Schema.Struct({
   cpu: HostPressureLevel,
   /** Work waiting on storage reads and writes. */
   io: HostPressureLevel,
-  /** Free space where T3 keeps its data and worktrees. */
+  /** Free space where MeshRouter keeps its data and worktrees. */
   disk: HostPressureLevel,
   /** Free bytes on the fullest of those volumes, coarsely rounded; null when unreadable. */
   diskFreeBytes: Schema.NullOr(NonNegativeInt),
   /** The largest agents by the resource under pressure; empty while memory and CPU are calm. */
   heaviestAgents: Schema.Array(HostPressureAgent),
-  /** Null when macOS reports pressure but T3 is below the alert threshold or cannot be measured. */
+  /** Null when macOS reports pressure but MeshRouter is below the alert threshold or cannot be measured. */
   macOSMemory: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -127,7 +127,7 @@ export const HostDiskSnapshot = Schema.Struct({
   label: Schema.optionalKey(TrimmedNonEmptyString),
   freeBytes: NonNegativeInt,
   totalBytes: NonNegativeInt,
-  /** True when T3 Code keeps its data or worktrees on this volume. */
+  /** True when MeshRouter keeps its data or worktrees on this volume. */
   isT3Storage: Schema.optionalKey(Schema.Boolean),
   /** A Windows drive mounted in WSL can also hold the distro's virtual disk. */
   isWslDrive: Schema.optionalKey(Schema.Boolean),

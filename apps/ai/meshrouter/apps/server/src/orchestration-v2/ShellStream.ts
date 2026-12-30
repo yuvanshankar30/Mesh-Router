@@ -527,9 +527,14 @@ export const loadSubscriberShellSnapshot = Effect.fn("ShellStream.loadSubscriber
             : undefined;
           return {
             facts: selection?.facts,
-            decodeThreads: yield* input.readThreads(selection?.ids),
-            projects: yield* input.listProjects,
-            snapshotSequence: yield* input.latestSequence,
+            ...(yield* Effect.all(
+              {
+                decodeThreads: input.readThreads(selection?.ids),
+                projects: input.listProjects,
+                snapshotSequence: input.latestSequence,
+              },
+              { concurrency: "unbounded" },
+            )),
           };
         }),
       )

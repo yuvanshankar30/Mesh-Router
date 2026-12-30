@@ -204,9 +204,9 @@ export const ENDING: SlideLook = {
 };
 
 /**
- * What the machines slide can say: how much of all spend was in T3 Code, or the least it was when
+ * What the machines slide can say: how much of all spend was in MeshRouter, or the least it was when
  * other tools could not be counted everywhere. Without them it is the person's place among others,
- * else which machine spent the most, as the spend slide has already told T3 Code's total.
+ * else which machine spent the most, as the spend slide has already told MeshRouter's total.
  */
 function machinesStory({
   machines,

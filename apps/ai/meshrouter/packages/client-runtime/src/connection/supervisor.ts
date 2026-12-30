@@ -78,9 +78,9 @@ const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 // whichever answers first wins. A healthy LAN or tailnet socket answers sooner.
 const RESUME_REPLACEMENT_AFTER = "150 millis";
 // Pooled HTTP connections usually died with the socket, and a request on one
-// stalls until it times out. Before a replacement connects, host checks start
-// this far apart, each taking one such connection. The first answer drops the
-// stalled ones, so the connect's own requests open fresh connections.
+// stalls until it times out. Before a replacement sends its own requests, host
+// checks start this far apart, each taking one such connection. The first answer
+// drops the stalled ones, so the connect's own requests open fresh connections.
 const RESUME_HOST_CHECK_EVERY = Duration.millis(300);
 const RESUME_HOST_CHECKS = 3;
 const RESUME_HOST_CHECK_LIMIT = "1 second";
@@ -1029,16 +1029,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
   });
   const connectReplacement = Effect.fnUntraced(function* (lease: ConnectedLease) {
-    yield* Effect.raceAll(
+    const hostCheck = Effect.raceAll(
       Array.from({ length: RESUME_HOST_CHECKS }, (_, turn) =>
         Effect.sleep(Duration.times(RESUME_HOST_CHECK_EVERY, turn)).pipe(
           Effect.andThen(driver.checkHost(lease.prepared)),
           Effect.filterOrFail((check) => check !== "silent"),
         ),
       ),
-    ).pipe(Effect.ignore, Effect.timeoutOption(RESUME_HOST_CHECK_LIMIT));
+    ).pipe(Effect.ignore, Effect.timeoutOption(RESUME_HOST_CHECK_LIMIT), Effect.asVoid);
     const plan = yield* planFrom(Option.some(connectionRouteId(lease.prepared.target)));
-    return yield* connectBeside(lease, plan.entry, plan.options, (progress) =>
+    return yield* connectBeside(lease, plan.entry, { ...plan.options, hostCheck }, (progress) =>
       progress.stage === "synchronizing"
         ? Ref.update(replacementSynchronizedRoutes, (count) => count + 1)
         : Effect.void,
@@ -1189,7 +1189,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       replacementReady = true;
       return "reset" as const;
     }
-    // Only a session over T3 Connect holds the old account's credential.
+    // Only a session over MeshRouter Connect holds the old account's credential.
     if (next._tag === "Wakeup" && next.reason === "credentials-changed" && isRelayLease(lease)) {
       yield* logManagedRelayAccountChange;
       yield* dropReplacement;

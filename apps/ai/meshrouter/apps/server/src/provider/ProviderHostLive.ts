@@ -1,3 +1,4 @@
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { ProviderCredentialError } from "@t3tools/provider-core/server/errors";
 import * as Digest from "effect/crypto/Digest";
@@ -5,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 
 import { canReadThreadAttachment, resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -17,6 +19,12 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as DocumentText from "./DocumentText.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderCredentialStore from "./ProviderCredentialStore.ts";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
+import {
+  isCachedProviderCorrelated,
+  readProviderStatusCache,
+  resolveProviderStatusCachePath,
+} from "./providerStatusCache.ts";
 
 export const layer = Layer.effect(
   ProviderHost.ProviderHost,
@@ -27,12 +35,15 @@ export const layer = Layer.effect(
     const secrets = yield* ServerSecretStore.ServerSecretStore;
     const digest = yield* Digest.Digest;
     const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     // Optional so standalone provider layers in tests probe at once.
     const lifecycleEvents = yield* Effect.serviceOption(
       ServerLifecycleEvents.ServerLifecycleEvents,
     );
     // Optional so hosts built without the preview layer still construct.
     const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
+    // Optional for the same reason as the lifecycle events.
+    const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
     // Optional like the services above; without it the bundled policy still applies.
     const manifest = yield* Effect.serviceOption(ModelManifest.ModelManifest);
     const currentManifest = Option.match(manifest, {
@@ -56,11 +67,50 @@ export const layer = Layer.effect(
         changes: serverSettings.streamChanges,
         subscribe: serverSettings.subscribeChanges,
       },
-      shouldRunBackgroundWork: backgroundPolicy.shouldRunScopeWork,
+      shouldRunBackgroundWork: Option.match(upkeep, {
+        onNone: () => backgroundPolicy.shouldRunScopeWork,
+        // A provider asks twice, without and with its instance. Only the second can be paced.
+        onSome: (pacing) => (scope) =>
+          scope.type !== "provider-status"
+            ? backgroundPolicy.shouldRunScopeWork(scope)
+            : scope.instanceId === undefined
+              ? Effect.succeed(false)
+              : Effect.gen(function* () {
+                  const wanted =
+                    (yield* backgroundPolicy.shouldRunScopeWork({ type: scope.type })) ||
+                    (yield* backgroundPolicy.shouldRunScopeWork(scope));
+                  return wanted && (yield* pacing.checkDue(scope.instanceId!));
+                }),
+      }),
       isBaseDirShared: Effect.sync(() => isOtherServerOnBaseDir(config.baseDir, config.stateDir)),
       ...Option.match(lifecycleEvents, {
         onNone: () => ({}),
-        onSome: (events) => ({ awaitServerReady: events.awaitReady }),
+        onSome: (events) => ({
+          awaitServerReady: events.awaitReady,
+        }),
+      }),
+      ...Option.match(upkeep, {
+        onNone: () => ({}),
+        onSome: (pacing) => ({
+          paceFirstCheck: (provider: ServerProvider, check: Effect.Effect<void>) =>
+            provider.enabled
+              ? resolveProviderStatusCachePath({
+                  cacheDir: config.providerStatusCacheDir,
+                  instanceId: provider.instanceId,
+                }).pipe(
+                  Effect.flatMap(readProviderStatusCache),
+                  Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  Effect.provideService(Path.Path, path),
+                  Effect.flatMap((cachedProvider) =>
+                    pacing.firstCheck(
+                      cachedProvider?.enabled === true &&
+                        isCachedProviderCorrelated({ cachedProvider, fallbackProvider: provider }),
+                      check,
+                    ),
+                  ),
+                )
+              : check,
+        }),
       }),
       ...Option.match(portDiscovery, {
         onNone: () => ({}),

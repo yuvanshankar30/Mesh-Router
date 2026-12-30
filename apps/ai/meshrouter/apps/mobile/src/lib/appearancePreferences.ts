@@ -174,6 +174,9 @@ const TEXT_SCALE_VARIABLE_ROLES = {
   "--text-xl": MOBILE_TYPOGRAPHY.title,
   "--text-2xl": MOBILE_TYPOGRAPHY.largeTitle,
   "--text-3xl": MOBILE_TYPOGRAPHY.display,
+  "--text-page-title": MOBILE_TYPOGRAPHY.pageTitle,
+  "--text-row-title": MOBILE_TYPOGRAPHY.rowTitle,
+  "--text-row-detail": MOBILE_TYPOGRAPHY.rowDetail,
 } as const;
 
 export function resolveTextScaleVariables(baseFontSize: number): Record<string, number> {

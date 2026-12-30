@@ -10,6 +10,9 @@ import { signInChoices } from "@t3tools/client-runtime/chatgpt-accounts";
 import {
   isDiscoveringSignInMethods,
   isProviderSignedIn,
+  isProviderSignInShared,
+  onlySignInHint,
+  SHARED_SIGN_IN_NOTE,
   isProviderSignInActive,
   plaintextStorageQuestion,
   providerAccountHasContent,
@@ -176,6 +179,18 @@ export function ProviderAuthenticationSection({
           },
           m,
         );
+  // OpenCode keeps a sign-in per service, and says itself what works without one.
+  const addsSignIns = provider.driver === "opencode";
+  const note =
+    active || signedIn
+      ? null
+      : auth?.phase === "cancelled"
+        ? gt`Sign-in cancelled.`
+        : addsSignIns && provider.auth.status === "unknown"
+          ? (provider.message ?? null)
+          : null;
+  const howTo = active || !signedIn ? onlySignInHint(signInMethods) : null;
+  const shared = !active && isProviderSignInShared(provider);
   const signInEnd = providerSignInEndMessage(provider.auth.signInEnd, m, locale);
   const problem = error ?? query.error ?? (auth?.phase === "failed" ? auth.message : null);
   const disabled = readOnly || pending !== null || query.error !== null || isDiscovering;
@@ -300,8 +315,11 @@ export function ProviderAuthenticationSection({
         )
       }
       status={
-        problem || signInEnd ? (
+        problem || signInEnd || note || howTo || shared ? (
           <div className="space-y-1">
+            {howTo ? <p>{howTo}</p> : null}
+            {shared ? <p>{m(SHARED_SIGN_IN_NOTE)}</p> : null}
+            {note ? <p role="status">{note}</p> : null}
             {signInEnd ? <p>{signInEnd}</p> : null}
             {problem ? (
               <p role="alert" className="text-destructive [overflow-wrap:anywhere]">
@@ -374,7 +392,9 @@ export function ProviderAuthenticationSection({
                   provider.setup?.canAuthenticate !== false && canStart
                     ? usesCredentials
                       ? gt`Reconnect`
-                      : gt`Switch account`
+                      : addsSignIns
+                        ? gt`Add a sign-in`
+                        : gt`Switch account`
                     : null
                 }
                 methods={methods}

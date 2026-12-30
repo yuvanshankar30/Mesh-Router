@@ -1,12 +1,14 @@
+import { HeaderHeightContext } from "@react-navigation/elements";
 import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenu,
 } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
-import { isValidElement, useEffect, useRef } from "react";
-import { StyleSheet } from "react-native";
+import { isValidElement, use, useEffect, useRef } from "react";
+import { StyleSheet, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
+import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import type { ScreenOptions } from "./StackHeader";
@@ -27,6 +29,10 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+// Not quite opaque, or UIKit may lay pages out below the bar instead of under it.
+const PAGE_HEADER_ALPHA = 0.97;
+// Content starts at least this far below the bar on the main pages, so none is veiled at rest.
+const PAGE_HEADER_FADE_HEIGHT = 10;
 
 type HeaderItem = NonNullable<NonNullable<StackHeaderConfigProps["ios"]>["leadingItems"]>[number];
 type ToolbarItem =
@@ -36,6 +42,7 @@ type ToolbarItem =
 type Options = ScreenOptions & {
   readonly unstable_navigationItemStyle?: "editor" | "navigator";
   readonly unstable_headerMinimizationBehavior?: StackHeaderMinimizationBehaviorIOS;
+  readonly headerOnPage?: boolean;
   readonly headerSubtitle?: string;
   readonly headerTitleMenu?: StackHeaderMenuIOS;
   readonly unstable_headerSubtitle?: string;
@@ -151,6 +158,38 @@ function convertItems(items: NativeStackHeaderItem[], prefix: string): HeaderIte
   });
 }
 
+/** The page's colour for its bar, or undefined where the bar does not take it. */
+function usePageHeaderColor(options: Options) {
+  const theme = useMobileNavigationTheme();
+  const phone = useDeviceType() === "phone";
+  if (!phone || !options.headerTransparent || !options.headerOnPage) return undefined;
+  const pageColor = StyleSheet.flatten(options.contentStyle)?.backgroundColor;
+  return typeof pageColor === "string" && pageColor !== "transparent"
+    ? pageColor
+    : theme.colors.background;
+}
+
+/** Fades content out below a bar in the page's colour, which would otherwise cut it off flat. */
+export function PageHeaderFade(props: { readonly options: Options }) {
+  const color = usePageHeaderColor(props.options);
+  const top = use(HeaderHeightContext);
+  if (color === undefined || top === undefined || props.options.headerShown === false) return null;
+  const from = themeColorWithAlpha(color, PAGE_HEADER_ALPHA);
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        top,
+        height: PAGE_HEADER_FADE_HEIGHT,
+        experimental_backgroundImage: `linear-gradient(to bottom, ${from}, ${themeColorWithAlpha(color, 0)})`,
+      }}
+    />
+  );
+}
+
 export function V5StackHeader(props: {
   readonly options: Options;
   readonly canGoBack: boolean;
@@ -162,6 +201,7 @@ export function V5StackHeader(props: {
   const { options } = props;
   const gt = useGT();
   const theme = useMobileNavigationTheme();
+  const pageHeaderColor = usePageHeaderColor(options);
   const nativeMetrics = useNativeLayoutMetrics();
   const deviceType = useDeviceType();
   const keyboardVisible = useKeyboardState((state) => state.isVisible);
@@ -309,7 +349,7 @@ export function V5StackHeader(props: {
   const appearance = {
     // Clear colors remove UIKit material; let translucent bars supply their own blur background.
     backgroundColor: options.headerTransparent
-      ? undefined
+      ? pageHeaderColor && themeColorWithAlpha(pageHeaderColor, PAGE_HEADER_ALPHA)
       : (headerStyle?.backgroundColor ?? theme.colors.card),
     shadowColor: options.headerShadowVisible === false ? "transparent" : undefined,
     titleFontSize: titleStyle?.fontSize,

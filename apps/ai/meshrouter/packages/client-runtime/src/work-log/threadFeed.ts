@@ -1,5 +1,6 @@
 import type { ThreadPendingApproval, ThreadPendingUserInput } from "../state/threadRequests.ts";
 import { getProjectionArrayReplacementIndex } from "../state/orchestrationV2Projection.ts";
+import { knownLineChanges } from "../state/threadLineChanges.ts";
 import type { CutOffRun, ThreadHistoryRow } from "../state/threadHistoryMerge.ts";
 import { linkRequestTargetName } from "../linkRequest.ts";
 import {
@@ -77,6 +78,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2RunStatus,
+  type OrchestrationV2ThreadChanges,
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserMessageInputIntent,
   idleCompactionOf,
@@ -290,6 +292,8 @@ type ThreadFeedEntryContent =
       readonly expanded: boolean;
       readonly summary: string;
       readonly summaryKind: ToolGroupSummaryKind;
+      /** Lines the group's finished edits changed; missing while live or when any count is unknown. */
+      readonly lineChanges?: OrchestrationV2ThreadChanges;
       readonly toolSurface?: WorkLogPresentationEntry["toolSurface"];
       readonly toolIcon?: WorkLogPresentationEntry["toolIcon"];
       /** The group's tool source, so a client can show an icon the provider didn't send. */
@@ -3206,6 +3210,21 @@ function appendActivityGroupRows(
   flushGroupableRun(true);
 }
 
+function groupLineChanges(
+  activities: ReadonlyArray<ThreadFeedActivity>,
+): OrchestrationV2ThreadChanges | null {
+  let additions = 0;
+  let deletions = 0;
+  for (const { projectedItem } of activities) {
+    const { item } = projectedItem;
+    if (item.type !== "file_change" || item.status !== "completed") continue;
+    if (item.additions === undefined || item.deletions === undefined) return null;
+    additions += item.additions;
+    deletions += item.deletions;
+  }
+  return knownLineChanges({ additions, deletions });
+}
+
 function appendToolGroupRows(
   result: ThreadFeedEntry[],
   sourceGroup: Extract<ThreadFeedEntry, { readonly type: "activity-group" }>,
@@ -3310,6 +3329,7 @@ function appendToolGroupRows(
     latestActivity.workEntry.toolIcon ??
     headerActivities.findLast((activity) => activity.workEntry.toolIcon !== undefined)?.workEntry
       .toolIcon;
+  const lineChanges = live ? null : groupLineChanges(activities);
   const summaryToolIcon = live
     ? resolveWorkEntryToolPresentation(latestActivity.workEntry, undefined, resolve)?.icon
     : undefined;
@@ -3324,6 +3344,7 @@ function appendToolGroupRows(
     expanded,
     summary,
     summaryKind: toolGroupSummaryKind(headerActivities.map((activity) => activity.workEntry)),
+    ...(lineChanges ? { lineChanges } : {}),
     ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
     ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
     ...(primarySourceKey ? { toolSourceKey: primarySourceKey } : {}),

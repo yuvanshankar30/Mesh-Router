@@ -12,10 +12,13 @@ export function ThreadSearchMatchExcerpt(props: {
   readonly query: string;
   readonly selected?: boolean;
   readonly compact?: boolean;
+  /** The size of the grey line it stands in for on a phone. */
+  readonly phone?: boolean;
   readonly sidebar?: boolean;
 }) {
   const gt = useGT();
   const isUser = props.match.source === "user";
+  const sizeClassName = props.phone ? "text-row-detail" : props.compact ? "text-sm" : "text-xs";
   const parts = splitSearchText(
     props.match.snippet,
     findSearchTokenRanges(props.match.snippet, props.query),
@@ -23,7 +26,7 @@ export function ThreadSearchMatchExcerpt(props: {
   return (
     <Text
       className={cn(
-        props.compact ? "text-sm" : "text-xs",
+        sizeClassName,
         props.selected
           ? "text-thread-selected-foreground-muted"
           : props.sidebar
@@ -34,14 +37,12 @@ export function ThreadSearchMatchExcerpt(props: {
     >
       <Text
         className={cn(
-          props.compact ? "text-sm font-t3-medium" : "text-xs font-t3-medium",
+          sizeClassName,
           props.selected
             ? "text-thread-selected-foreground"
-            : isUser
-              ? props.sidebar
-                ? "text-drawer-foreground-muted"
-                : "text-foreground-secondary"
-              : "text-adaptive-emerald-600-400",
+            : props.sidebar
+              ? "text-drawer-foreground-muted"
+              : "text-foreground-secondary",
         )}
       >
         {isUser
@@ -52,8 +53,8 @@ export function ThreadSearchMatchExcerpt(props: {
       {parts.map((part) => (
         <Text
           className={cn(
-            props.compact ? "text-sm" : "text-xs",
-            part.highlighted && "font-t3-bold",
+            sizeClassName,
+            part.highlighted && "font-t3-medium",
             props.selected
               ? "text-thread-selected-foreground"
               : part.highlighted

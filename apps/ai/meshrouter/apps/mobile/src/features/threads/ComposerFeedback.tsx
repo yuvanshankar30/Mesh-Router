@@ -22,8 +22,8 @@ export function ComposerFeedback({
   const notice = codexFeedbackNotice(submission, m);
   if (!notice) return null;
   return (
-    <View className="px-4 pb-3">
-      <View className="gap-2 rounded-[20px] border-continuous bg-card p-4">
+    <View className="px-[16px] pb-[12px]">
+      <View className="gap-2 rounded-[20px] border-continuous bg-card p-[16px]">
         <View className="flex-row items-center gap-3">
           <Text accessibilityLiveRegion="polite" className="min-w-0 flex-1 text-sm text-foreground">
             {notice.title}

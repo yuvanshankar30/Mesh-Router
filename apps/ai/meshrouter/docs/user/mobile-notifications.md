@@ -4,7 +4,7 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 
 ## Prerequisites
 
-- Background push notifications need T3 Connect. MeshRouter does not include T3 Connect, so they do not arrive.
+- Background push notifications need MeshRouter Connect. MeshRouter does not include MeshRouter Connect, so they do not arrive.
 - Enable **Device Notifications** in **Settings → Notifications** on mobile (Android requires Android 7.0+ and Google Play services).
 
 ## Live updates and widgets

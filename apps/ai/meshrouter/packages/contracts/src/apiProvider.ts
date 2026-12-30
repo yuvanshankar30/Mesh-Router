@@ -9,6 +9,9 @@ export { ApiProviderModelInfo, ApiProviderRef } from "./providerInstance.ts";
 /** The environment variable of an API account that holds its key. Only the server reads it. */
 export const API_ACCOUNT_KEY_VARIABLE = "MESHROUTER_API_KEY";
 
+/** Set in the environment an API account's Claude Code or Codex launches with. */
+export const API_ACCOUNT_MARKER_VARIABLE = "MESHROUTER_API_ACCOUNT";
+
 /** What a snapshot tells clients. */
 export const ServerApiProvider = Schema.Struct({
   id: TrimmedNonEmptyString,
@@ -17,7 +20,7 @@ export const ServerApiProvider = Schema.Struct({
 export type ServerApiProvider = typeof ServerApiProvider.Type;
 
 /** Equals the driver kind of the account. */
-export const ApiHarness = Schema.Literals(["claudeAgent", "codex"]);
+export const ApiHarness = Schema.Literals(["claudeAgent", "codex", "pi"]);
 export type ApiHarness = typeof ApiHarness.Type;
 
 const ApiKeyInput = Schema.String.check(Schema.isMaxLength(4096));

@@ -1,5 +1,5 @@
 import { useState, type RefObject } from "react";
-import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
+import { Platform, Pressable, TextInput, type TextInputInstance, View } from "react-native";
 
 import { SymbolView } from "./AppSymbol";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
@@ -28,6 +28,7 @@ export function SearchField({
   onClear,
 }: SearchFieldProps) {
   const { scale, mediumIconSize } = useAndroidControlSizing();
+  const minHeight = Platform.OS === "android" ? Math.max(48, 42 * scale) : 44;
   // The owner's query can reach this field several commits after a keystroke. Show the native
   // text locally and skip `value`s this field sent itself, so a late one cannot rewrite the field.
   const [field, setField] = useState({ text: value, value, sent: [] as string[] });
@@ -45,9 +46,9 @@ export function SearchField({
   };
   return (
     <View
-      className="min-w-0 flex-1 flex-row items-center rounded-full border border-input-border bg-input"
+      className="min-w-0 flex-1 flex-row items-center rounded-[22px] bg-subtle"
       style={{
-        minHeight: Math.max(48, 42 * scale),
+        minHeight,
         gap: 7 * scale,
         paddingHorizontal: 10.5 * scale,
       }}
@@ -70,7 +71,7 @@ export function SearchField({
         cursorColorClassName="accent-focus"
         selectionHandleColorClassName="accent-focus"
         className="min-w-0 flex-1 font-sans text-base text-foreground"
-        style={{ minHeight: Math.max(48, 42 * scale), paddingVertical: 7 * scale }}
+        style={{ minHeight, paddingVertical: 7 * scale }}
         value={field.text}
         onChangeText={changeText}
         onSubmitEditing={onSubmit}

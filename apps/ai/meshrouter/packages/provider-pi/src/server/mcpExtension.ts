@@ -137,7 +137,7 @@ async function isWorkspaceEdit(toolName: string, input: unknown, cwd: string): P
   }
 }
 
-// T3 keys "Always allow this session" on this text, so a cut summary ends with the
+// MeshRouter keys "Always allow this session" on this text, so a cut summary ends with the
 // full input's hash: calls that differ only past the cut get separate grants.
 function toolInputSummary(input: unknown): string {
   let text: string;
@@ -334,7 +334,7 @@ function createMcpClient(endpoint: string, token: string) {
 
 export default async function t3McpExtension(pi: ExtensionAPI) {
   // RPC has no trust prompt, so Pi skips an untrusted folder's protected resources. Session
-  // replacement reruns this factory without project_trust, and T3 drops notices outside a turn,
+  // replacement reruns this factory without project_trust, and MeshRouter drops notices outside a turn,
   // so check each session's first turn. An explicit --no-approve is deliberate and stays quiet.
   let projectTrustChecked = false;
   pi.on("before_agent_start", (_event, ctx) => {
@@ -387,7 +387,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     };
   });
 
-  // Pi has no service tier setting, so T3 sets one through this command before each turn.
+  // Pi has no service tier setting, so MeshRouter sets one through this command before each turn.
   // Only a tier the active model offers is sent; Standard sends none.
   let serviceTier: string | undefined;
   pi.registerCommand(piMcpConfig.SERVICE_TIER_COMMAND, {
@@ -397,7 +397,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     },
   });
 
-  // The thread's session type can change between turns, so T3 sends it here, not at process start.
+  // The thread's session type can change between turns, so MeshRouter sends it here, not at process start.
   let sessionType = "";
   pi.registerCommand(piMcpConfig.SESSION_TYPE_COMMAND, {
     description: "Set what this MeshRouter thread works as",
@@ -419,7 +419,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     return { systemPrompt: event.systemPrompt + "\n\n" + sessionType };
   });
 
-  // Off until T3 asks, so the status exists only while background compaction is on.
+  // Off until MeshRouter asks, so the status exists only while background compaction is on.
   let reportsCompactionPoint = false;
   const reportCompactionPoint = (
     model: ExtensionContext["model"],
@@ -464,7 +464,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     },
   });
 
-  // A compaction T3 ran on a copy of this session while it worked. Pi keeps every entry from
+  // A compaction MeshRouter ran on a copy of this session while it worked. Pi keeps every entry from
   // firstKeptEntryId on, so it is used only while the copy's cut and last entry are still on the
   // branch. A later context edit can replace or remove a message the summary already covers.
   type PreparedCompaction = CompactionResult & {
@@ -630,7 +630,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     )
       return false;
     // A user extension may own the same name. Only our registered HTTP bridge
-    // may inherit the canonical T3 server's read-only annotation.
+    // may inherit the canonical MeshRouter server's read-only annotation.
     return pi
       .getAllTools()
       .some(
@@ -716,7 +716,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           label: name,
           // Pi records active declarations in the transcript even when hidden, and
           // estimates context from them. The model sees only the public schema;
-          // T3's server still validates the arguments.
+          // MeshRouter's server still validates the arguments.
           description: isAlias ? "Same as mcp__t3-code__" + name + "." : (tool.description ?? name),
           parameters: jsonSchemaToTypebox(isAlias ? { type: "object" } : tool.inputSchema),
           ...(supportsExposure ? { outputSchema: mcpOutputSchema(tool) } : {}),
@@ -785,7 +785,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   };
 
   // CLI extensions load before builtins, and Pi keeps the first registration
-  // of a tool name. Register now so the bridge owns the T3 namespace even when
+  // of a tool name. Register now so the bridge owns the MeshRouter namespace even when
   // mcp.json configures it; retry a failed connection at session_start.
   await ensureStarted().catch(() => undefined);
 
@@ -797,7 +797,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     deferOptionalTools = hasToolSearch;
     if (exposureChanged) registerTools();
     // Completion gateways can silently drop calls to undeclared tools named
-    // in history or guidance. Eagerly load T3 schemas, including after tree
+    // in history or guidance. Eagerly load MeshRouter schemas, including after tree
     // restores, while retaining deferred exposure for Pi's allowlist rules.
     // Pi still applies --tools/--exclude-tools to this active loadout.
     const eagerSchemas = ctx?.model?.api === "openai-completions";
@@ -848,7 +848,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   pi.on("session_tree", (_event, ctx) => reconcileDiscovery(ctx));
   pi.on("model_select", (_event, ctx) => reconcileDiscovery(ctx));
   pi.on("session_start", async (_event, ctx) => {
-    // T3 selects the thread's model over RPC after session_start. Eager tools
+    // MeshRouter selects the thread's model over RPC after session_start. Eager tools
     // loaded for Pi's default model would stay active after that switch.
     reconcileDiscovery();
     try {

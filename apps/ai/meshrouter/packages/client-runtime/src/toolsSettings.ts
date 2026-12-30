@@ -413,7 +413,7 @@ function sameVariables(found: McpServerTransport, saved: McpServerTransport): bo
 }
 
 /**
- * Added when T3 has the server at the same address and variables under the agent's name, or the
+ * Added when MeshRouter has the server at the same address and variables under the agent's name, or the
  * `-<n>` name an import picks when that one is taken; a different server sharing the name is still
  * offered.
  */
@@ -470,7 +470,7 @@ export function agentMcpServerList(
   ];
   // An agent whose servers are gone falls back to all of them.
   const shown = agents.some((source) => source.driver === agentFilter) ? agentFilter : ALL_AGENTS;
-  // A disabled server may come from a file T3 doesn't read, such as a plugin's.
+  // A disabled server may come from a file MeshRouter doesn't read, such as a plugin's.
   const found = new Set((servers ?? []).map((server) => server.name));
   return {
     agents,

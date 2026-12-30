@@ -41,7 +41,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
-import type * as PlatformError from "effect/PlatformError";
+import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -767,6 +767,33 @@ describe("PiAdapter", () => {
         T3_PI_RUNTIME_MODE: "full-access",
         T3CODE_THREAD_ID: THREAD_ID,
       });
+    }),
+  );
+
+  piTest(
+    "says it is starting until Pi first answers",
+    Effect.gen(function* () {
+      const { harness } = yield* openPiSession();
+      assert.equal(harness.session.providerSession.startupPhase, "starting");
+      yield* harness.ensureThread();
+      assert.isUndefined(harness.session.providerSession.startupPhase);
+    }),
+  );
+
+  piTest(
+    "says plainly that Pi is missing",
+    Effect.gen(function* () {
+      const spawner = ChildProcessSpawner.make(() =>
+        Effect.fail(
+          PlatformError.systemError({
+            _tag: "NotFound",
+            module: "ChildProcess",
+            method: "spawn",
+          }),
+        ),
+      );
+      const error = yield* openPiSession({ spawner }).pipe(Effect.flip);
+      assert.equal(error.message, "Pi isn't installed on this computer.");
     }),
   );
 
@@ -2416,7 +2443,7 @@ describe("PiAdapter", () => {
       );
       assert.deepEqual(forkedEntries(), ["u3"]);
 
-      // An adopted wake precedes its T3 turn, but follows turn 1 and its steer.
+      // An adopted wake precedes its MeshRouter turn, but follows turn 1 and its steer.
       fake.queueEntries(UNCAPTURED_TREE);
       yield* rollBackToFirst(uncapturedTurns(id));
       assert.deepEqual(forkedEntries(), ["u3", "u2"]);

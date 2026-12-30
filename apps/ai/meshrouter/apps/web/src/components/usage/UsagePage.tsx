@@ -70,6 +70,7 @@ import {
   usageSourceMessages,
 } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
+import { ConnectComputerButton } from "../connect/ConnectComputerButton";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -552,15 +553,18 @@ export function UsagePage() {
             {accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {environments.length === 0
-                  ? showingLimits
-                    ? gt`Connect an environment to see limits.`
-                    : gt`Connect an environment to see usage.`
-                  : showingLimits
-                    ? gt`Select an environment to see limits.`
-                    : gt`Select an environment to see usage.`}
-              </p>
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-sm text-muted-foreground">
+                  {environments.length === 0
+                    ? showingLimits
+                      ? gt`Connect a computer to see limits.`
+                      : gt`Connect a computer to see usage.`
+                    : showingLimits
+                      ? gt`Select a computer to see limits.`
+                      : gt`Select a computer to see usage.`}
+                </p>
+                {environments.length === 0 ? <ConnectComputerButton /> : null}
+              </div>
             ) : showingLimits ? (
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}

@@ -1,11 +1,16 @@
 # Decision: who can use MeshRouter
 
-Status: open. Terms and prices read on 2026-12-26. This is not legal advice.
+Status: open. The owner has not decided these questions for their own site. The code now supports both one person per
+install and invited people on one gate ([people design](../guides/people-design.md)). Terms and prices read on
+2026-12-26. This is not legal advice.
 
 **Recommendation: one person per install.** Each person uses their own computer, their own gate, their own AI
 accounts, and pays their own bills.
 
-## How it works today
+## How it worked when this was written
+
+Since then the gate can hold [more than one person](../guides/people-design.md), each with their own computers.
+An older settings file with only `allowedEmails` still works as one person.
 
 - The gate admits a fixed list of addresses, `allowedEmails` in the [hosting settings](../../apps/ai/gate/README.md#hosting-settings).
 - There is no separation between them. Anyone signed in reaches the same computers with the same token
@@ -39,7 +44,7 @@ accounts, and pays their own bills.
 | Choice | Cost | Work | Risk |
 |---|---|---|---|
 | A. Only the owner | None extra | None. List one address | Low |
-| B. Owner and a few trusted people on one gate | Low | Large: per-person computers, tokens and data do not exist | High: today everyone sees everything |
+| B. Owner and a few trusted people on one gate | Low | Built: per-person computers, tokens and data ([people design](../guides/people-design.md)); test 10 by hand still to do | Medium: the host could use an invited person's computer. Until test 10 passes, add nobody |
 | C. Anyone, as a public service | Hosting, support, Apple fee | Very large | Very high: you hold other people's code and need API keys or provider approval |
 
 **Recommend A.** Others who want it install their own copy.
@@ -87,5 +92,5 @@ Not checked: ChatGPT Business seat price, Groq, Firebase, a domain name, tax, el
 
 ## What would change the answer
 
-A real need for a second person on the same computers. Then plan per-person servers and accounts first, and only
-then add the address to the gate.
+A real need for a second person on the same computers. Then read the [people design](../guides/people-design.md),
+pass test 10 by hand on the test copy, and only then add the address to the gate.

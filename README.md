@@ -25,10 +25,12 @@ pnpm start
 Then open the `pairingUrl:` link that appears in the terminal. Set up your agent, add a project folder and send
 a message ([full steps](docs/guides/meshrouter-setup.md#run-it)).
 
+To use your phone, [connect it straight to your computer](docs/guides/meshrouter-setup.md#connect-a-phone). No website is needed.
+
 ## Guides
 
 - [Set up on one computer](docs/guides/meshrouter-setup.md): start here
-- [Your own website](docs/guides/web-app.md): reach your computers from anywhere. Needs Cloudflare, Firebase and your own domain. The iPhone and Watch apps need it
+- [Your own website](docs/guides/web-app.md), optional: reach your computers from any browser. Needs Cloudflare, Firebase and your own domain. Only the Apple Watch app cannot work without it
 - [iPhone and Apple Watch](docs/guides/install-iphone.md): install with a free Apple ID
 - [Mac app](apps/ai/meshrouter/apps/mac/README.md): build it yourself
 - [All guides](docs/README.md), including dictation and help
@@ -37,4 +39,4 @@ There is no App Store version and no Android app. To change the code, read [CONT
 
 ## Credit and licence
 
-MeshRouter is an unofficial fork (a changed copy) of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc., under the [MIT licence](apps/ai/meshrouter/LICENSE). It is not made, endorsed or supported by the T3 Code team. Their [name and logos](apps/ai/meshrouter/TRADEMARK.md) are not covered by that licence. The [skills](skills/README.md) come from other people and keep their own licences.
+MeshRouter is an unofficial fork (a changed copy) of [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools, Inc., under the [MIT licence](apps/ai/meshrouter/LICENSE). It is not made, endorsed or supported by the T3 Code team. Their name and logos are not covered by that licence, so MeshRouter does not use them. The [skills](skills/README.md) come from other people and keep their own licences.

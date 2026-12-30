@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { checkIsolation, wranglerConfig } from "../scripts/settings.mjs";
-import { checkSettings } from "../src/settings.ts";
+import { checkSettings, computersOf, type Settings } from "../src/settings.ts";
 import { SETTINGS } from "./harness.ts";
 
 const problems = (value: unknown) => {
@@ -15,6 +15,12 @@ const problems = (value: unknown) => {
 };
 const firebase = SETTINGS.firebase;
 const computer = SETTINGS.computers[0];
+const a = { id: "person-a", emails: ["a@kite.example"] };
+const b = { id: "person-b", emails: ["b@kite.example"] };
+const aMac = { id: "a-mac", label: "Mac", owner: a.id, vpcServiceId: "service-a" };
+const bMac = { id: "b-mac", label: "Mac", owner: b.id, vpcServiceId: "service-b" };
+const { allowedEmails: _, ...rest } = SETTINGS;
+const PEOPLE = { ...rest, people: [a, b], computers: [aMac, bMac] };
 
 describe("settings", () => {
   it("accepts complete settings", () => {
@@ -58,10 +64,69 @@ describe("settings", () => {
     expect(problems(value).join("\n")).toContain(problem);
   });
 
+  it("accepts people who each own computers, and one with none yet", () => {
+    expect(checkSettings(PEOPLE)).toEqual({ settings: PEOPLE });
+    const third = { id: "person-c", emails: ["c@kite.example"] };
+    expect(problems({ ...PEOPLE, people: [...PEOPLE.people, third] })).toEqual([]);
+  });
+
+  // Test 8 of docs/guides/people-design.md.
+  it.each([
+    [{ ...PEOPLE, people: undefined }, "people must be a list of at least one"],
+    [{ ...PEOPLE, people: [] }, "people must be a list of at least one"],
+    [{ ...SETTINGS, allowedEmails: undefined }, "people or allowedEmails is missing"],
+    [{ ...PEOPLE, allowedEmails: ["a@kite.example"] }, "allowedEmails and people cannot both"],
+    [{ ...PEOPLE, people: ["a"] }, "people[0] must be { }"],
+    [{ ...PEOPLE, people: [{ ...a, id: undefined }, b] }, "people[0].id is missing"],
+    [{ ...PEOPLE, people: [{ ...a, id: "Person A" }, b] }, "people[0].id must start with"],
+    [{ ...PEOPLE, people: [a, { ...b, id: a.id }] }, "people[1].id is used twice"],
+    [{ ...PEOPLE, people: [{ ...a, admin: true }, b] }, "people[0] contains an unknown setting"],
+    [{ ...PEOPLE, people: [a, { ...b, emails: [] }] }, "people[1].emails must be a list"],
+    [{ ...PEOPLE, people: [a, { ...b, emails: a.emails }] }, "people[1].emails[0] is used twice"],
+    [{ ...PEOPLE, people: [a, { ...b, emails: ["B@kite.example"] }] }, "people[1].emails[0] must"],
+    [
+      { ...PEOPLE, people: [a, { ...b, emails: ["b@example.com"] }] },
+      "people[1].emails[0] is still",
+    ],
+    [
+      { ...PEOPLE, computers: [aMac, { ...bMac, owner: undefined }] },
+      "computers[1].owner is missing",
+    ],
+    [{ ...PEOPLE, computers: [aMac, { ...bMac, owner: "" }] }, "computers[1].owner is missing"],
+    [{ ...PEOPLE, computers: [aMac, { ...bMac, owner: "x" }] }, "computers[1].owner is not the id"],
+    [{ ...PEOPLE, computers: [aMac, { ...bMac, owner: [b.id] }] }, "computers[1].owner is not the"],
+    [{ ...PEOPLE, computers: [aMac, { ...bMac, id: "a-mac" }] }, "computers[1].id is used twice"],
+    [{ ...PEOPLE, computers: "x" }, "computers must be a list of at least one"],
+    [{ ...SETTINGS, computers: [aMac] }, "computers[0].owner needs people"],
+  ])("refuses people or owners that are not clear: %j", (value, problem) => {
+    expect(problems(value).join("\n")).toContain(problem);
+  });
+
+  it("gives each email its own person's computers, and an unclear one none", () => {
+    const labels = (settings: Settings, email: string) =>
+      computersOf(settings, email).map(({ id }) => id);
+    expect(labels(PEOPLE, "a@kite.example")).toEqual(["a-mac"]);
+    expect(labels(PEOPLE, "b@kite.example")).toEqual(["b-mac"]);
+    for (const email of ["c@kite.example", "A@kite.example", "", "person-a"])
+      expect(labels(PEOPLE, email)).toEqual([]);
+    // The check refuses such a file. Should one ever get past it, it still opens nothing.
+    expect(
+      labels({ ...PEOPLE, people: [a, { ...b, emails: a.emails }] }, "a@kite.example"),
+    ).toEqual([]);
+    expect(labels({ ...PEOPLE, computers: SETTINGS.computers }, "a@kite.example")).toEqual([]);
+    // An older file is one person who owns every computer.
+    for (const email of SETTINGS.allowedEmails ?? [])
+      expect(labels(SETTINGS, email)).toEqual(["pc", "mac"]);
+    expect(labels(SETTINGS, "a@kite.example")).toEqual([]);
+  });
+
   it("never repeats a value", () => {
     const secret = "oops a secret";
     const all = { origin: secret, allowedEmails: [secret], firebase: { apiKey: secret } };
     expect(problems(all).join("\n")).not.toContain(secret);
+    const people = [{ id: secret, emails: [secret], [secret]: 1 }];
+    const computers = [{ ...computer, owner: secret }];
+    expect(problems({ ...PEOPLE, people, computers }).join("\n")).not.toContain(secret);
   });
 
   it("refuses the example until every value is filled in", async () => {

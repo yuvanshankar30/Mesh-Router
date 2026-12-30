@@ -259,7 +259,7 @@ export interface CopilotSessionHandle {
   readonly compact: (instructions?: string) => Promise<boolean>;
   /** `abort` leaves a running `compact` alone. */
   readonly abortCompaction: () => Promise<void>;
-  /** The skills, and those of Copilot's own commands that T3 offers. */
+  /** The skills, and those of Copilot's own commands that MeshRouter offers. */
   readonly commandNames: () => Promise<ReadonlyArray<string>>;
   /** The prompt a skill or command stands for, as when it is invoked in Copilot's own CLI. */
   readonly commandPrompt: (name: string, input: string) => Promise<string>;
@@ -574,7 +574,7 @@ function sessionHandle(
         ({ name, status }) => name === server && status === "connected",
       ),
     signInToMcp: async (server) =>
-      (await session.rpc.mcp.oauth.login({ serverName: server, clientName: "T3 Code" }))
+      (await session.rpc.mcp.oauth.login({ serverName: server, clientName: "MeshRouter" }))
         .authorizationUrl,
     events: () => session.getEvents(),
     disconnect: () => session.disconnect(),

@@ -523,6 +523,21 @@ describe("thread outbox", () => {
     ).toBe("wait");
   });
 
+  it("sends a creation it never sent as soon as it is connected", () => {
+    const created = {
+      isCreation: true,
+      neverSent: true,
+      threadExists: false,
+      shellStatus: "synchronizing",
+    } as const;
+    expect(resolveThreadOutboxDeliveryAction({ ...created, environmentConnected: true })).toBe(
+      "send",
+    );
+    expect(resolveThreadOutboxDeliveryAction({ ...created, environmentConnected: false })).toBe(
+      "wait",
+    );
+  });
+
   it("sends queued creations once connected and live, removing already-created ones", () => {
     expect(
       resolveThreadOutboxDeliveryAction({

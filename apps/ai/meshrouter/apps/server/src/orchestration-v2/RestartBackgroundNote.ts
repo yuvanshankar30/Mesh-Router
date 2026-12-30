@@ -148,7 +148,7 @@ export function cancelledRosterTaskWork(task: OrchestrationV2PendingBackgroundTa
 
 const MAX_NOTE_ENTRIES = 10;
 
-/** Why background work stopped: a T3 server restart, or the provider process exiting under a live server. */
+/** Why background work stopped: a MeshRouter server restart, or the provider process exiting under a live server. */
 export type BackgroundWorkLossCause = "server_restart" | "provider_exit";
 
 /** Bounds entries and labels to protect the context budget. */
@@ -313,7 +313,7 @@ export function stoppedPullRequestWatchesNote(links: ReadonlyArray<ThreadPullReq
 }
 
 /**
- * Whether the run before this one on its provider thread failed and T3 interrupted its turn.
+ * Whether the run before this one on its provider thread failed and MeshRouter interrupted its turn.
  * Claude records that interrupt as the user rejecting the running tool, so the next turn corrects it.
  */
 export function previousTurnInterruptedOnFailure(input: {
@@ -707,7 +707,10 @@ export function restartContinuationBlockReason(
   projection: {
     readonly thread: Pick<
       OrchestrationV2AppThread,
-      "archivedAt" | "deletedAt" | "settledOverride" | "snoozedUntil"
+      "archivedAt" | "deletedAt" | "settledOverride" | "snoozedUntil" | "delegatedFrom"
+    >;
+    readonly messages: ReadonlyArray<
+      Pick<OrchestrationV2ConversationMessage, "id" | "linkedSender">
     >;
     readonly runtimeRequests: ReadonlyArray<
       Pick<
@@ -723,11 +726,28 @@ export function restartContinuationBlockReason(
     >;
     readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
   },
-  source: Pick<OrchestrationV2Run, "id" | "activeAttemptId" | "completedAt">,
+  source: Pick<
+    OrchestrationV2Run,
+    "id" | "userMessageId" | "activeAttemptId" | "startedAt" | "completedAt"
+  >,
   now: DateTime.Utc,
   settled: boolean,
 ) {
   const { thread } = projection;
+  // A linked lead owns the retry of a turn it sent and a restart cut short: a new prompt here
+  // could repeat an edit it already made. A turn a person started later has no lead to retry it,
+  // and a turn that never started or only lost background work cannot repeat an edit.
+  if (thread.delegatedFrom != null && !settled && source.startedAt !== null) {
+    const sourceMessage = projection.messages.find(
+      (message) => message.id === source.userMessageId,
+    );
+    if (
+      sourceMessage === undefined ||
+      (sourceMessage.linkedSender?.environmentId === thread.delegatedFrom.environmentId &&
+        sourceMessage.linkedSender.threadId === thread.delegatedFrom.threadId)
+    )
+      return "linked-delegation";
+  }
   if (thread.archivedAt !== null) return "archived";
   if (thread.deletedAt !== null) return "deleted";
   if (thread.settledOverride === "settled") return "settled";

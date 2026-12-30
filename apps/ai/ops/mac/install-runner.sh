@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs (or updates) this Mac's own MeshRouter server as a LaunchAgent, so the Mac can be chosen
-# as a runner whenever it is awake. T3 Code, its data and its port are not touched.
+# as a runner whenever it is awake. MeshRouter, its data and its port are not touched.
 #   install-runner.sh <folder made by: pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts DIR>
 # meshrouter.sh builds that folder and runs this. The version it replaces is kept in runner/app.old.
 set -eu
@@ -65,12 +65,19 @@ if [ -d "$runner/app" ] && ! cmp -s "$runner/app/meshrouter-version" "$runner/ap
 fi
 rm -rf "$runner/app"
 mv "$runner/app.new" "$runner/app"
-RUNNER=$runner PORT=$port AGENT_PATH=$path "$node" -e '
+# "meshrouter.sh lan on" leaves this file. Without it only this Mac can reach the server.
+lan=
+[ ! -f "$runner/lan" ] || lan=1
+RUNNER=$runner PORT=$port AGENT_PATH=$path LAN=$lan "$node" -e '
   const { readFileSync, writeFileSync } = require("node:fs");
   const xml = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-  const { RUNNER, PORT, AGENT_PATH } = process.env;
+  const { RUNNER, PORT, AGENT_PATH, LAN } = process.env;
   const [template, plist] = process.argv.slice(1);
-  writeFileSync(plist, readFileSync(template, "utf8").replaceAll("__RUNNER__", xml(RUNNER))
+  let text = readFileSync(template, "utf8");
+  // A set host would win over T3CODE_LAN, so it has to go.
+  if (LAN) text = text.replace(/<key>T3CODE_HOST<\/key>(\s*)<string>127\.0\.0\.1<\/string>/,
+    "<key>T3CODE_LAN</key>$1<string>true</string>");
+  writeFileSync(plist, text.replaceAll("__RUNNER__", xml(RUNNER))
     .replaceAll("__PORT__", PORT).replaceAll("__PATH__", xml(AGENT_PATH)));
 ' "$here/$label.plist.template" "$plist"
 plutil -lint -s "$plist"

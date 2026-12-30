@@ -62,6 +62,7 @@ import {
   settleProviderVariable,
 } from "./providerSecretForms.ts";
 import { deriveProviderSettingsFields } from "./providerSettingsForm.ts";
+import { isProviderSignInShared, SHARED_SIGN_IN_NOTE } from "./providerSignIn.ts";
 import { getProviderSummary } from "./providerStatus.ts";
 import type { ProvidersEnvironment } from "./providersMatrix.ts";
 import {
@@ -93,7 +94,7 @@ export interface NewProviderOption extends Pick<
 
 const CHATGPT_KEY = "chatgpt";
 
-/** Codex on a ChatGPT account, with a runtime T3 Code installs and signs in itself. */
+/** Codex on a ChatGPT account, with a runtime MeshRouter installs and signs in itself. */
 const CHATGPT_OPTION: NewProviderOption = {
   key: CHATGPT_KEY,
   driverKind: CODEX_DRIVER,
@@ -528,6 +529,78 @@ export function addProviderTo(
 
 const providerName = (driver: ProviderDriverKind) =>
   providerClients.get(driver)?.label ?? String(driver);
+
+export type NewProviderAccountKind = "separate" | "single";
+
+const SINGLE_ACCOUNT_DRIVERS: ReadonlySet<string> = new Set([
+  "githubCopilot",
+  "kiro",
+  "muse",
+  "fx",
+  ACP_REGISTRY_DRIVER,
+]);
+
+/** Whether a second provider of this kind can have a sign-in of its own. */
+export function newProviderAccountKind(driver: ProviderDriverKind): NewProviderAccountKind {
+  return SINGLE_ACCOUNT_DRIVERS.has(driver) ? "single" : "separate";
+}
+
+/** One line for the details page of an already-added driver; null when nothing to say. */
+export function newProviderAccountNote(
+  driver: ProviderDriverKind,
+  serverMakesAccountFolders: boolean,
+  resolve: M = mSource,
+): string | null {
+  const folder = (note: string) => (serverMakesAccountFolders ? resolve(note) : null);
+  switch (String(driver)) {
+    case "codex":
+      return folder(msg("Gets its own sign-in. Settings, skills and chat history are shared."));
+    case "claudeAgent":
+      return folder(
+        msg(
+          "Gets its own sign-in. Skills, commands, agents and CLAUDE.md are shared, chat history is not.",
+        ),
+      );
+    case "opencode":
+      return folder(msg("Gets its own sign-in and chat history. Settings are shared."));
+    case "pi":
+      return folder(
+        msg(
+          "Gets its own sign-in. Settings, skills, prompts, extensions, themes and installed packages are shared. Packages added from a local folder are not.",
+        ),
+      );
+    case "cursor":
+    case "antigravity":
+      return resolve(msg("Gets its own sign-in."));
+    case "githubCopilot":
+    case "kiro":
+    case "fx":
+      return resolve(
+        msg`${{ provider: providerName(driver) }} keeps one sign-in per computer. A second account needs its own key or token.`,
+      );
+    case "muse":
+      return resolve(msg("Muse Code keeps one sign-in per computer."));
+    case ACP_REGISTRY_DRIVER:
+      return resolve(msg("One account per agent."));
+    default:
+      return null;
+  }
+}
+
+/** Whether adding a provider goes on to its sign-in. */
+export function newProviderSignsInAfterAdding({
+  driver,
+  apiProvider,
+  serverMakesAccountFolders,
+}: {
+  readonly driver: ProviderDriverKind;
+  readonly apiProvider: boolean;
+  readonly serverMakesAccountFolders: boolean;
+}): boolean {
+  if (apiProvider) return false;
+  // An older server gives a second account the first one's folder, where signing in replaces it.
+  return serverMakesAccountFolders || driver === CODEX_DRIVER || driver === ACP_REGISTRY_DRIVER;
+}
 
 /** Where the provider is known to be missing, and where nothing has looked yet. */
 function missingProviderPrograms(
@@ -1172,7 +1245,7 @@ export function newProviderEnvironmentNote(
 
 /**
  * What the sign-in step shows for an environment the provider was just added to: its account, if
- * T3 Code can sign it in, and how it is doing, if it can't or an agent failed its checks.
+ * MeshRouter can sign it in, and how it is doing, if it can't or an agent failed its checks.
  */
 export function newProviderSignIn(
   { providers }: Pick<ProvidersEnvironment, "providers">,
@@ -1192,6 +1265,16 @@ export function newProviderSignIn(
     provider?.driver === ACP_REGISTRY_DRIVER &&
     provider.installed &&
     (provider.status === "warning" || provider.status === "error");
+  if (provider !== undefined && isProviderSignInShared(provider)) {
+    return {
+      account: null,
+      status: {
+        tone: "muted",
+        title: resolve(msg("Shared sign-in")),
+        detail: resolve(SHARED_SIGN_IN_NOTE),
+      },
+    };
+  }
   const account =
     provider !== undefined &&
     canManageProviderAccount(provider) &&

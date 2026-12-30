@@ -54,6 +54,7 @@ function fixture() {
     "meshrouter/apps/mac/build.sh",
     "meshrouter/apps/mac/release.sh",
     "meshrouter/scripts/lib/hosting-settings-schema.ts",
+    "meshrouter/scripts/lib/hosting-people.ts",
   ]) {
     mkdirSync(path.dirname(path.join(ai, f)), { recursive: true });
     cpSync(path.join(source, f), path.join(ai, f));
@@ -144,6 +145,30 @@ it("fixes release and generated configurations to their own settings files", () 
   expect(f.payload()).toMatchObject({ name: test.workerName, vars: { GATE_SETTINGS: test } });
   expect(f.run("release", ["live"]).status).toBe(0);
   expect(f.payload()).toMatchObject({ name: live.workerName });
+});
+
+it("deploys people and owners, and stops when it is not clear whose a computer is", () => {
+  const f = fixture();
+  const { allowedEmails, computers, ...rest } = live;
+  const me = { id: "me", emails: allowedEmails };
+  const owned = computers.map((one) => ({ ...one, owner: "me" }));
+  const write = (settings: unknown) =>
+    writeFileSync(path.join(f.ai, "settings.json"), JSON.stringify(settings));
+  for (const [settings, problem] of [
+    [{ ...rest, people: [], computers: owned }, "people must be a list"],
+    [{ ...rest, people: [me], computers }, "computers[0].owner is missing"],
+    [{ ...rest, people: [{ ...me, id: "you" }], computers: owned }, "computers[0].owner is not"],
+    [{ ...rest, people: [me, { ...me, id: "you" }], computers: owned }, "is used twice"],
+  ] as const) {
+    write(settings);
+    const release = f.run("release", ["live"]);
+    expect([release.status, release.stderr]).toEqual([1, expect.stringContaining(problem)]);
+    expect(f.payload).toThrow();
+  }
+  const good = { ...rest, people: [me], computers: owned };
+  write(good);
+  expect(f.run("release", ["live"]).status).toBe(0);
+  expect(f.payload()).toMatchObject({ vars: { GATE_SETTINGS: good } });
 });
 
 it.each(["SHARED_TUNNEL", "MISSING_TUNNEL"])("blocks deploy on %s", (reason) => {

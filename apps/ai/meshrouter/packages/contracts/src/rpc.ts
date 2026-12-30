@@ -873,10 +873,9 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
      */
     modelCatalogOnly: Schema.optional(Schema.Boolean),
     /**
-     * Usage limits view refreshed: refresh usage limit sources and provider usage limits in
-     * parallel without full provider health checks, PATH/maintenance lookups, or model discovery.
-     * The config stream carries the result. Set `fresh` only for a user's refresh, so providers
-     * that read limits at most once per interval, such as Antigravity, read again now.
+     * Refresh usage limits only, with no health checks or model discovery. The config stream
+     * carries the result. `fresh` is true for a user's refresh, which reads every provider again
+     * now, false when a person opened the limits, and left out by a timer, whose reads may wait.
      */
     limitsOnly: Schema.optional(Schema.Boolean),
     /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
@@ -1045,7 +1044,7 @@ const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
   error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
-/** Servers the environment's agents load from their own configs, ready to add to T3's list. */
+/** Servers the environment's agents load from their own configs, ready to add to MeshRouter's list. */
 const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,

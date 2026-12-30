@@ -1655,7 +1655,7 @@ type RequirePresentation<Tools> = [Exclude<keyof Tools & string, T3McpToolId>] e
   ? unknown
   : { readonly missingT3McpToolPresentation: Exclude<keyof Tools & string, T3McpToolId> };
 
-/** Registers one of T3's own toolkits. */
+/** Registers one of MeshRouter's own toolkits. */
 const servedToolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX> & RequirePresentation<Tools>,
@@ -1794,6 +1794,7 @@ export const layerInProcessMcpServer = McpServer.middleware<{
 
 export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
   McpServer.layerHttp({
+    // The tool-name parsers and the tools already approved go by this name, so it stays.
     name: "T3 Code",
     version: packageJson.version,
     path: MCP_HTTP_PATH,
@@ -1802,7 +1803,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
     registrations,
   }).pipe(Layer.provide(layerMcpAuthMiddleware));
 
-/** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
+/** Every tool the MeshRouter MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
   layerPreviewToolkit,
   layerOrchestratorToolkit,
@@ -1880,7 +1881,7 @@ const withoutUndeclaredToolSummary = (
 };
 
 /**
- * Runs a deferred T3 MCP tool by name for ACP harnesses that freeze their tool list
+ * Runs a deferred MeshRouter MCP tool by name for ACP harnesses that freeze their tool list
  * per turn. Registered directly on `McpServer` so image results pass through intact.
  */
 const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* () {

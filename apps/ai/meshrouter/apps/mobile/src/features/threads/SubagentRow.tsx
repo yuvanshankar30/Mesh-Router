@@ -1,8 +1,8 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   normalizeProviderAccentColor,
+  resolveProviderInstanceBadges,
   resolveProviderInstanceDisplayName,
-  shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 import { resolveSubagentMetadata } from "@t3tools/client-runtime/state/subagent-display";
 import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
@@ -54,6 +54,7 @@ export function SubagentRow(props: {
   readonly canOpenRemote?: boolean;
 }) {
   const messages = useMessages();
+  const { fontScale } = useWindowDimensions();
   const presentation = resolveSubagentRowPresentation(
     props.subagent,
     props.canOpenRemote,
@@ -63,14 +64,14 @@ export function SubagentRow(props: {
   return (
     <View className="flex-row gap-3">
       <View className="h-5 justify-center">
-        <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+        <SubagentStatusDot tone={presentation.tone} />
       </View>
       <View className="min-w-0 flex-1 gap-1">
-        <View className="min-h-5 flex-row items-center gap-2">
-          <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
+        <View className="min-h-5 flex-row flex-wrap items-center gap-2">
+          <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-1.5">
             <Text
-              numberOfLines={1}
-              className="min-w-0 shrink font-t3-medium text-sm text-foreground"
+              numberOfLines={lineLimit(1, fontScale)}
+              className="min-w-0 shrink text-row-detail text-foreground"
             >
               {presentation.title}
             </Text>
@@ -81,16 +82,14 @@ export function SubagentRow(props: {
             >
               ·
             </Text>
-            <Text
-              className={cn(
-                "shrink-0 text-xs font-t3-medium",
-                SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
-              )}
-            >
+            <Text className={cn("shrink-0 text-xs", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}>
               {presentation.statusLabel}
             </Text>
             {presentation.runsOn !== null ? (
-              <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
+              <Text
+                numberOfLines={lineLimit(1, fontScale)}
+                className="shrink text-xs text-foreground-muted"
+              >
                 <T>
                   on <Var>{presentation.runsOn}</Var>
                 </T>
@@ -108,7 +107,7 @@ export function SubagentRow(props: {
         ) : null}
         {detail ? (
           <Text
-            numberOfLines={3}
+            numberOfLines={lineLimit(3, fontScale)}
             className={cn(
               "text-xs text-foreground-muted",
               presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,
@@ -139,6 +138,7 @@ export interface SubagentProviderLookup {
     {
       readonly provider: ReturnType<typeof normalizeServerProviders>[number];
       readonly showBadge: boolean;
+      readonly badgeText: string | undefined;
     }
   >;
 }
@@ -153,6 +153,7 @@ function normalizeServerProviders(config: ServerConfig | null | undefined) {
     const agentId = instanceConfig?.source === "local" ? undefined : instanceConfig?.agentId;
     return {
       ...candidate,
+      displayName: resolveProviderInstanceDisplayName(candidate),
       driverKind: candidate.driver,
       apiProviderId: candidate.apiProvider?.id,
       accentColor: normalizeProviderAccentColor(candidate.accentColor),
@@ -166,14 +167,21 @@ export function buildSubagentProviderLookup(
   config: ServerConfig | null | undefined,
 ): SubagentProviderLookup {
   const providers = normalizeServerProviders(config);
+  const badges = resolveProviderInstanceBadges(providers);
   const byInstanceId = new Map<
     ProviderInstanceId,
-    { readonly provider: (typeof providers)[number]; readonly showBadge: boolean }
+    {
+      readonly provider: (typeof providers)[number];
+      readonly showBadge: boolean;
+      readonly badgeText: string | undefined;
+    }
   >();
   for (const provider of providers) {
+    const badgeText = badges.get(provider.instanceId);
     byInstanceId.set(provider.instanceId, {
       provider,
-      showBadge: shouldShowInstanceBadge(provider, providers),
+      showBadge: badgeText !== undefined,
+      badgeText,
     });
   }
   return { byInstanceId };
@@ -187,6 +195,7 @@ export function resolveSubagentProviderFromLookup(
   return {
     provider: entry?.provider,
     showBadge: entry?.showBadge ?? false,
+    badgeText: entry?.badgeText,
     driver:
       entry?.provider.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
   };
@@ -205,9 +214,13 @@ export function useSubagentProvider(
   const provider = providers.find(
     (candidate) => candidate.instanceId === subagent.providerInstanceId,
   );
+  const badgeText = provider
+    ? resolveProviderInstanceBadges(providers).get(provider.instanceId)
+    : undefined;
   return {
     provider,
-    showBadge: provider !== undefined && shouldShowInstanceBadge(provider, providers),
+    showBadge: badgeText !== undefined,
+    badgeText,
     driver: provider?.driver ?? (subagent.remoteChild === undefined ? subagent.driver : undefined),
   };
 }
@@ -218,15 +231,16 @@ export function SubagentProviderMark(props: {
   readonly provider: SubagentProvider;
   readonly size: number;
 }) {
-  const { provider, showBadge, driver } = props.provider;
+  const { provider, showBadge, badgeText, driver } = props.provider;
   return showBadge && provider ? (
     <ProviderInstanceIcon
       provider={provider.driver}
       iconUrl={provider.iconUrl}
       apiProviderId={provider.apiProviderId}
       size={props.size}
-      displayName={resolveProviderInstanceDisplayName(provider)}
+      displayName={provider.displayName}
       accentColor={provider.accentColor}
+      badgeText={badgeText}
       showBadge
     />
   ) : driver === undefined ? (

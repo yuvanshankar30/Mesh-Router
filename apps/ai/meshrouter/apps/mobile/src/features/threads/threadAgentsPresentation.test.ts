@@ -3,10 +3,19 @@ import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2SubagentWorkflow } from "@t3tools/contracts/orchestrationV2";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2SubagentWorkflow,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
-import { resolveSubagentRowPresentation, workflowRail } from "./threadAgentsPresentation";
+import {
+  agentRowDisplaySubagent,
+  resolveSubagentRowPresentation,
+  workflowRail,
+} from "./threadAgentsPresentation";
 
 const base = {
   title: null,
@@ -90,5 +99,43 @@ describe("workflowRail", () => {
       ["Report", "queued", 0],
       ["Other", "queued", 1],
     ]);
+  });
+});
+
+describe("agentRowDisplaySubagent", () => {
+  const parentThreadId = ThreadId.make("lead");
+  const childThreadId = ThreadId.make("helper");
+  const shellBase = {
+    id: childThreadId,
+    title: "Helper task",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    modelSelection: {
+      driver: ProviderDriverKind.make("codex"),
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "gpt-5.4",
+    },
+  } as unknown as OrchestrationV2ThreadShell;
+
+  it("omits unverified copied model for provider-created helper threads", () => {
+    const providerRow = agentRowDisplaySubagent({
+      subagent: null,
+      parentThreadId,
+      childThreadId,
+      status: "running",
+      childShell: { ...shellBase, creationSource: "provider" },
+    });
+    expect(providerRow?.model).toBeNull();
+    expect(providerRow?.modelSelection).toBeUndefined();
+    expect(providerRow?.title).toBe("Helper task");
+
+    const appRow = agentRowDisplaySubagent({
+      subagent: null,
+      parentThreadId,
+      childThreadId,
+      status: "running",
+      childShell: { ...shellBase, creationSource: "mobile" },
+    });
+    expect(appRow?.model).toBe("gpt-5.4");
+    expect(appRow?.modelSelection).toEqual(shellBase.modelSelection);
   });
 });

@@ -19,8 +19,10 @@ import {
   getFallbackThreadIdAfterDelete,
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
+  resolveNextThreadNeedingYou,
   resolveThreadStatusPill,
   resolveSidebarDropTarget,
+  selectThreadsNeedingYou,
   sidebarMarkerId,
   planSidebarGroupMove,
   planSidebarThreadDrop,
@@ -1096,5 +1098,110 @@ describe("applySidebarThreadDrop", () => {
         (thread) => thread.id,
       ),
     ).toEqual(["b1", "a2"]);
+  });
+});
+
+describe("selectThreadsNeedingYou", () => {
+  const ready = makeThread({ id: ThreadId.make("ready") });
+  const approval = makeThread({
+    id: ThreadId.make("approval"),
+    hasPendingApprovals: true,
+  });
+  const input = makeThread({
+    id: ThreadId.make("input"),
+    hasPendingUserInput: true,
+  });
+  const action = makeThread({
+    id: ThreadId.make("action"),
+    hasPendingUserInput: true,
+    pendingBackgroundTasks: [
+      {
+        taskId: "task-1",
+        description: "Watching pull request #7",
+        kind: "monitor",
+        awaited: true,
+        needsUserAction: true,
+      },
+    ],
+  });
+  const request = makeThread({
+    id: ThreadId.make("request"),
+    pendingGuestMessageCount: 1,
+  });
+  const pinnedApproval = makeThread({
+    id: ThreadId.make("pinned-approval"),
+    hasPendingApprovals: true,
+  });
+  const running = makeThread({
+    id: ThreadId.make("running"),
+    runtime: {
+      status: "running",
+      activeRunId: RunId.make("run-1"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: null,
+      lastError: null,
+      updatedAt: "2026-03-09T10:00:00.000Z",
+    },
+  });
+
+  it("keeps pinned then active threads wanting approval, input, action or a guest", () => {
+    expect(
+      selectThreadsNeedingYou({
+        pinnedThreads: [pinnedApproval, ready],
+        activeThreads: [approval, input, action, request, ready, running],
+      }).map((thread) => thread.id),
+    ).toEqual([
+      ThreadId.make("pinned-approval"),
+      ThreadId.make("approval"),
+      ThreadId.make("input"),
+      ThreadId.make("action"),
+      ThreadId.make("request"),
+    ]);
+  });
+
+  it("is empty when no thread needs the user", () => {
+    expect(selectThreadsNeedingYou({ pinnedThreads: [ready], activeThreads: [running] })).toEqual(
+      [],
+    );
+  });
+});
+
+describe("resolveNextThreadNeedingYou", () => {
+  const first = makeThread({
+    environmentId: EnvironmentId.make("env-a"),
+    id: ThreadId.make("first"),
+  });
+  const second = makeThread({
+    environmentId: EnvironmentId.make("env-b"),
+    id: ThreadId.make("second"),
+  });
+  const third = makeThread({ id: ThreadId.make("third") });
+  const threads = [first, second, third];
+
+  it("picks the next thread after the open one and wraps around", () => {
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:first" })?.id).toBe(
+      ThreadId.make("second"),
+    );
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-b:second" })?.id).toBe(
+      ThreadId.make("third"),
+    );
+    expect(
+      resolveNextThreadNeedingYou({ threads, currentThreadKey: "environment-local:third" })?.id,
+    ).toBe(ThreadId.make("first"));
+  });
+
+  it("starts at the first needing thread when the open thread is not among them", () => {
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: "env-a:other" })?.id).toBe(
+      ThreadId.make("first"),
+    );
+    expect(resolveNextThreadNeedingYou({ threads, currentThreadKey: null })?.id).toBe(
+      ThreadId.make("first"),
+    );
+  });
+
+  it("returns null when no thread needs the user", () => {
+    expect(
+      resolveNextThreadNeedingYou({ threads: [], currentThreadKey: "env-a:first" }),
+    ).toBeNull();
   });
 });

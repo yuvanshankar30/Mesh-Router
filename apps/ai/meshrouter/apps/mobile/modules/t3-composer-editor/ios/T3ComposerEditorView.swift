@@ -1426,7 +1426,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     textView.textColor = UIColor(composerHex: theme.text) ?? .label
     placeholderLabel.textColor = UIColor(composerHex: theme.placeholder) ?? .placeholderText
     applyPlaceholder()
-    tintColor = UIColor.systemBlue
+    tintColor = UIColor(composerHex: theme.text) ?? .label
   }
 
   private func emitTextChange() {

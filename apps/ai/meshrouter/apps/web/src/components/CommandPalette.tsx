@@ -75,6 +75,7 @@ import {
   FolderIcon,
   ArrowLeftRightIcon,
   FoldersIcon,
+  FolderOpenIcon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -89,6 +90,7 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  SettingsIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -97,6 +99,7 @@ import { previewBridge } from "./preview/previewBridge";
 import {
   useDeferredValue,
   useEffect,
+  useEffectEvent,
   useId,
   useImperativeHandle,
   useReducer,
@@ -116,7 +119,9 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
+import { macFolderPicker } from "../lib/macFolder";
 import { moveDraftToProject } from "../lib/moveDraftToProject";
+import { openFolder } from "../lib/openFolder";
 import {
   queueWorkspaceFocusFromPalette,
   restoreWorkspaceFocusFromPalette,
@@ -679,6 +684,9 @@ function OpenCommandPaletteDialog(props: {
   // "Add project" from a draft's project picker picks the new project for that draft.
   const [addProjectDraftId] = useState(() =>
     props.openIntent?.kind === "add-project" ? (props.openIntent.draftId ?? null) : null,
+  );
+  const [folderRequest] = useState(() =>
+    props.openIntent?.kind === "add-project" ? (props.openIntent.folder ?? null) : null,
   );
   const captureProjectOpen = () => {
     const draftId = addProjectDraftId;
@@ -1402,10 +1410,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: environment
             ? gt`${{ environment: environment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -1519,7 +1527,20 @@ function OpenCommandPaletteDialog(props: {
           },
         ];
       case "choose-environment":
-        return addProjectEnvironmentGroups;
+        return folderRequest === null
+          ? addProjectEnvironmentGroups
+          : [
+              {
+                value: "environments",
+                label: gt`Environments`,
+                items: orderedAddProjectEnvironmentOptions.map((option) => {
+                  const value = `action:open-folder:environment:${option.environmentId}`;
+                  return buildEnvironmentItem(option, value, (environmentId) => {
+                    void startAddProjectBrowse(environmentId, value);
+                  });
+                }),
+              },
+            ];
       case "choose-source":
         return buildAddProjectSourceGroups(
           addProjectEntry.environmentId,
@@ -1923,6 +1944,14 @@ function OpenCommandPaletteDialog(props: {
     },
   };
   actionItems.push(addProjectAction);
+  actionItems.push({
+    kind: "action",
+    value: "action:open-folder",
+    searchTerms: ["open folder", "add project", "directory", "browse", "finder"],
+    title: gt`Open folder`,
+    icon: <FolderOpenIcon className={ITEM_ICON_CLASS} />,
+    run: () => openFolder(addProjectDraftId),
+  });
 
   if (wslAddProjectEnvironmentOption) {
     actionItems.push({
@@ -2193,6 +2222,17 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push({
     kind: "action",
+    value: "action:settings",
+    searchTerms: ["settings", "preferences", "providers", "accounts", "rename", "color", "remove"],
+    title: gt`Open settings`,
+    icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/settings/$", params: { _splat: "" } });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
     value: "action:usage",
     searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
     title: gt`Open usage`,
@@ -2446,10 +2486,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: environment
             ? gt`${{ environment: environment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -2724,10 +2764,10 @@ function OpenCommandPaletteDialog(props: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Environment unavailable`,
+          title: gt`Computer unavailable`,
           description: browseEnvironment
             ? gt`${{ environment: browseEnvironment.label }} is not connected.`
-            : gt`The selected environment is not connected.`,
+            : gt`The selected computer is not connected.`,
         }),
       );
       return;
@@ -3237,7 +3277,7 @@ function OpenCommandPaletteDialog(props: {
         (browseEnvironmentIsDesktopLocal && browseDesktopInstanceId !== null)
       : workspaceCanUseFileManager) &&
     typeof window !== "undefined" &&
-    window.desktopBridge !== undefined;
+    (window.desktopBridge !== undefined || macFolderPicker() !== undefined);
   const fileManagerInitialPath = (() => {
     if (!canOpenProjectFromFileManager) {
       return undefined;
@@ -3614,6 +3654,34 @@ function OpenCommandPaletteDialog(props: {
     }
     await submitBrowseFolder(pickedPath, closeProjectView, "picked");
   };
+
+  const startFolderRequest = useEffectEvent(() => {
+    if (folderRequest === null) return;
+    if (folderRequest.path !== null && primaryEnvironmentId !== null) {
+      void handleAddProjectForEnvironment({
+        environmentId: primaryEnvironmentId,
+        rawCwd: folderRequest.path,
+        platform: getEnvironmentBrowsePlatform(
+          environments.find(({ environmentId }) => environmentId === primaryEnvironmentId)
+            ?.serverConfig?.environment.platform.os,
+        ),
+        currentProjectCwd: null,
+        pathSource: "picked",
+      });
+    } else if (addProjectEntry.kind === "choose-source") {
+      void startAddProjectBrowse(
+        addProjectEntry.environmentId,
+        `action:add-project:${addProjectEntry.environmentId}:local`,
+      );
+    }
+  });
+  const folderRequestStarted = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the folder step this palette was opened for, once
+  useEffect(() => {
+    if (folderRequestStarted.current) return;
+    folderRequestStarted.current = true;
+    startFolderRequest();
+  }, []);
 
   const submitButtonId = useId();
   const browseSubmitLabel =

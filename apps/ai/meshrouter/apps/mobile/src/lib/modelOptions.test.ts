@@ -133,6 +133,19 @@ describe("mobile model options", () => {
       ],
     } as unknown as ServerConfig;
 
+    const onPi = {
+      providers: [
+        account("api-example", {
+          driver: "pi",
+          displayName: "Pi",
+          apiProvider: { id: "openrouter", name: "OpenRouter" },
+        }),
+      ],
+    } as unknown as ServerConfig;
+    expect(buildModelOptions(onPi, null, undefined, null)[0]?.providerBadge?.displayName).toBe(
+      "Pi",
+    );
+
     expect(
       buildModelOptions(config, null, undefined, null).map((option) => [
         option.providerApiId,
@@ -146,6 +159,45 @@ describe("mobile model options", () => {
       undefined,
       "openrouter",
     ]);
+  });
+
+  it("distinguishes two API accounts on Pi with initials and accent color", () => {
+    const config = {
+      providers: [
+        {
+          instanceId: "api-deepseek",
+          driver: "pi",
+          displayName: "DeepSeek",
+          accentColor: "#2563eb",
+          apiProvider: { id: "deepseek", name: "DeepSeek" },
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: [{ slug: "deepseek-r1", name: "DeepSeek R1", capabilities: null }],
+        },
+        {
+          instanceId: "api-sandbox",
+          driver: "pi",
+          displayName: "Demo Sandbox",
+          apiProvider: { id: "custom-openai", name: "Demo Sandbox" },
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          models: [{ slug: "gpt-mini", name: "GPT Mini", capabilities: null }],
+        },
+      ],
+    } as unknown as ServerConfig;
+
+    const options = buildModelOptions(config, null, undefined, null);
+    const accounts = pickerAccounts(config, null);
+
+    expect(accounts.map((entry) => entry.accentColor)).toEqual(["#2563eb", undefined]);
+    expect(options.map((option) => option.providerBadge?.showBadge)).toEqual([true, true]);
+    expect(options.map((option) => option.providerBadge?.accentColor)).toEqual([
+      "#2563eb",
+      undefined,
+    ]);
+    expect(new Set(options.map((option) => option.providerBadge?.initials)).size).toBe(2);
   });
 
   it("names two accounts of one provider apart when the server gives both the driver's name", () => {

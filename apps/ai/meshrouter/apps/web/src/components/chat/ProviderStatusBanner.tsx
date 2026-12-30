@@ -8,7 +8,6 @@ import {
   apiProgramName,
   isApiProgramMissing,
 } from "@t3tools/client-runtime/api-accounts";
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
@@ -22,8 +21,10 @@ import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
 import type { MessageResolver } from "../../i18n/messages";
-import { ProviderSignInDialog } from "../onboarding/ProviderSignInDialog";
+import { lazyPanel } from "../../lib/lazyPanel";
+import { PiInstallHint } from "../settings/PiInstallHint";
 import { welcomeGuidesInstance } from "../../onboarding/welcomePage.logic";
+import { welcomeSetupFor } from "../../onboarding/welcomeSetup.logic";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useEnvironments } from "../../state/environments";
@@ -32,6 +33,11 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+const ProviderSignInDialog = lazyPanel(async () => {
+  const { ProviderSignInDialog } = await import("../onboarding/ProviderSignInDialog");
+  return { default: ProviderSignInDialog };
+});
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
@@ -129,17 +135,7 @@ export function hasProviderSetup(status: ServerProvider): boolean {
   );
 }
 
-/**
- * What the Welcome page can do for a provider the server can set up: install a CLI that was never
- * installed, or sign in a signed-out one. Null for every other state, which keeps its usual banner.
- */
-export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | null {
-  if (isProviderCheckPending(status)) return null;
-  if (!status.installed) return status.setup?.canInstall === true ? "install" : null;
-  return status.auth.status === "unauthenticated" && status.setup?.canAuthenticate === true
-    ? "signIn"
-    : null;
-}
+export { welcomeSetupFor };
 
 /** Components pass `useMessages()` so the message follows a language switch. */
 export function getProviderStatusMessage(
@@ -353,13 +349,22 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
           <AlertTitle>{title}</AlertTitle>
           <AlertDescription>
             <div className="flex flex-col gap-2">
-              <SharedTooltipTrigger
-                render={<div className="line-clamp-3" />}
-                label={message}
-                className="whitespace-pre-wrap"
-              >
-                {message}
-              </SharedTooltipTrigger>
+              {/* The hint says Pi is missing itself, with the command that puts it there. */}
+              {status.driver === "pi" && isApiProgramMissing(status) ? (
+                <PiInstallHint
+                  environmentId={environmentId}
+                  environmentLabel={computer}
+                  instanceId={status.instanceId}
+                />
+              ) : (
+                <SharedTooltipTrigger
+                  render={<div className="line-clamp-3" />}
+                  label={message}
+                  className="whitespace-pre-wrap"
+                >
+                  {message}
+                </SharedTooltipTrigger>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-3">
                 {onOpenProviderSetup && hasProviderSetup(status) ? (
                   <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>

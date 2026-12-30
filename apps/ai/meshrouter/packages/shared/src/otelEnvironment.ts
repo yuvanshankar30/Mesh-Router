@@ -341,7 +341,7 @@ const CI_VARIABLES = [
   "APPVEYOR",
 ] as const;
 
-/** CI runs are not installs, so telemetry is off there unless a T3 Code variable says otherwise. */
+/** CI runs are not installs, so telemetry is off there unless a MeshRouter variable says otherwise. */
 const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
   CI_VARIABLES.some((name) => {
     const value = env[name]?.trim().toLowerCase();
@@ -380,7 +380,7 @@ export function resolveTelemetryStatus(input: {
   if (T3CODE_TRUE.includes(read("DO_NOT_TRACK"))) return locked("off", "DO_NOT_TRACK");
   const enabled = read("T3CODE_TELEMETRY_ENABLED");
   if (T3CODE_FALSE.includes(enabled)) return locked("off", "T3CODE_TELEMETRY_ENABLED");
-  // MeshRouter has no telemetry service, and a home shared with T3 Code can hold a saved opt-in.
+  // MeshRouter has no telemetry service, and a shared `~/.t3` home can hold a saved opt-in.
   if (read("T3CODE_TELEMETRY_HOST") === "") return locked("off", "T3CODE_TELEMETRY_HOST");
   const tier = read("T3CODE_TELEMETRY_TIER");
   // A value we cannot read may be an opt-out, so it never turns telemetry on.

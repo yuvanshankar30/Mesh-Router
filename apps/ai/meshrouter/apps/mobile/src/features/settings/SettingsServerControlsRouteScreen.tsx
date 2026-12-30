@@ -318,7 +318,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {!hasConnectedSelection || reference === null ? (
@@ -502,7 +502,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                                 environmentId,
                                 codexMcpToolApprovalKey(approval),
                               ])}
-                              className="min-h-16 flex-row items-center gap-2 border-t border-border-subtle ps-4 pe-1"
+                              className="min-h-16 flex-row items-center gap-2 ps-4 pe-1"
                             >
                               <View className="min-w-0 flex-1 gap-1 py-3">
                                 <Text textRole="body" className="text-foreground">
@@ -529,7 +529,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={gt`Reset all`}
-                          className="min-h-[48px] items-center justify-center border-t border-border-subtle px-4 active:opacity-60 disabled:opacity-45"
+                          className="min-h-[48px] items-center justify-center px-4 active:opacity-60 disabled:opacity-45"
                           disabled={
                             !rememberedApprovals.every(({ environmentId }) =>
                               writableEnvironments.has(environmentId),
@@ -703,34 +703,30 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     disabled={disabledFor("enableProviderUpdateChecks")}
                     onValueChange={(value) => write({ enableProviderUpdateChecks: value })}
                   />
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="arrow.uturn.forward"
-                      label={gt`Continue after restart`}
-                      subtitle={managedSubtitle(
-                        "continueThreadsAfterServerUpdate",
-                        gt`Resume interrupted threads after an update or restart.`,
-                      )}
-                      value={uniform("continueThreadsAfterServerUpdate")}
-                      disabled={disabledFor("continueThreadsAfterServerUpdate")}
-                      onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
-                    />
-                  </View>
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="bolt.circle"
-                      label={gt`Keep awake while agents work`}
-                      subtitle={managedSubtitle(
-                        "keepAwakeWhileAgentsWork",
-                        projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
-                      )}
-                      value={uniform("keepAwakeWhileAgentsWork")}
-                      disabled={disabledFor("keepAwakeWhileAgentsWork")}
-                      onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
-                    />
-                  </View>
+                  <SettingsSwitchRow
+                    icon="arrow.uturn.forward"
+                    label={gt`Continue after restart`}
+                    subtitle={managedSubtitle(
+                      "continueThreadsAfterServerUpdate",
+                      gt`Resume interrupted threads after an update or restart.`,
+                    )}
+                    value={uniform("continueThreadsAfterServerUpdate")}
+                    disabled={disabledFor("continueThreadsAfterServerUpdate")}
+                    onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
+                  />
+                  <SettingsSwitchRow
+                    icon="bolt.circle"
+                    label={gt`Keep awake while agents work`}
+                    subtitle={managedSubtitle(
+                      "keepAwakeWhileAgentsWork",
+                      projectSelected
+                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
+                    )}
+                    value={uniform("keepAwakeWhileAgentsWork")}
+                    disabled={disabledFor("keepAwakeWhileAgentsWork")}
+                    onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
+                  />
                 </SettingsSection>
                 {!projectSelected ? (
                   <AgentFeedbackSection targets={selectedTargets} writable={writableEnvironments} />

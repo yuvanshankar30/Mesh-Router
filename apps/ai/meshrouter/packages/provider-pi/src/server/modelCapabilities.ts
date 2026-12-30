@@ -3,7 +3,8 @@ import type {
   ProviderOptionChoice,
   ProviderOptionDescriptor,
 } from "@t3tools/contracts/model";
-import { createModelCapabilities } from "@t3tools/shared/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { createModelCapabilities, getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import * as Predicate from "effect/Predicate";
 import { PI_ANTHROPIC_FAST_MODE_MODELS } from "./mcpExtensionSource.ts";
 
@@ -14,6 +15,12 @@ export type PiThinkingLevel = (typeof PI_THINKING_LEVELS)[number];
 
 export function isPiThinkingLevel(value: string): value is PiThinkingLevel {
   return PI_THINKING_LEVELS.some((level) => level === value);
+}
+
+/** The picked level. An API account's "Default" is Pi's "off", for which nothing is sent. */
+export function piThinkingSelection(selection: ModelSelection): string | undefined {
+  const picked = getModelSelectionStringOptionValue(selection, "thinking");
+  return picked === "default" ? "off" : picked;
 }
 
 const PI_THINKING_LEVEL_LABELS: Record<PiThinkingLevel, string> = {

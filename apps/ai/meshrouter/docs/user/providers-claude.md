@@ -14,14 +14,11 @@ Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
 
 ## Multiple accounts and presets
 
-Isolate separate Claude accounts or router presets with distinct `CLAUDE_CONFIG_DIR` directories:
+To add another Claude account, open the model picker in a chat, select Claude, then **Account → Add account** (or **+**) and choose **Claude** again. On a phone, open **Settings → Providers → Add provider**. Then sign in there. Leave **Config folder** empty and MeshRouter gives the new account a folder of its own. It shares your skills, commands, agents and `CLAUDE.md`, but not the sign-in, settings, plugins, MCP servers or chat history.
 
-```bash
-mkdir -p ~/.claude_personal
-CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
-```
+To use an account that is already signed in elsewhere, such as one in `~/.claude_personal`, set **Config folder** to that folder. To make a new one share your first account's folder instead, clear **Config folder** in its settings on a phone; both then use one sign-in. Always use `CLAUDE_CONFIG_DIR` rather than `HOME` in a terminal so system keychain paths stay intact.
 
-Add a second Claude instance with **Add provider** in **Settings → Providers**, pointing **Config folder** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
+To sign out or switch the sign-in of an account, choose **Account → Manage account**. The same window renames the account, sets its color or removes it. After a removal its folder and saved sign-in stay on the server, so **Sign out** first if you don't want the sign-in there.
 
 - Existing threads can only switch between Claude instances sharing the same config directory.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).

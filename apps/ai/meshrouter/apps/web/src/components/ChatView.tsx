@@ -1678,14 +1678,16 @@ export default function ChatView(props: ChatViewProps) {
     activeProject?.id ?? null,
   );
   const activeThreadModelInstanceId = activeThread?.modelSelection.instanceId;
+  const threadStarted = threadHasStarted(activeThread);
   const { selectedProviderEntry, requestedDriverKind } = resolveComposerProviderSelection({
     entries: providerInstanceEntries,
+    threadStarted,
     manualAccountIds,
     candidateInstanceIds: [
       selectedProviderByThreadId,
       activeRuntime?.providerInstanceId,
       activeThreadModelInstanceId,
-      activeProjectDefaultModelSelection?.instanceId,
+      threadStarted ? null : activeProjectDefaultModelSelection?.instanceId,
     ],
     lockedProvider,
     lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
@@ -1902,6 +1904,7 @@ export default function ChatView(props: ChatViewProps) {
             instanceId: dispatchedProviderEntry.instanceId,
             driver: dispatchedProviderEntry.driverKind,
             displayName: dispatchedProviderEntry.snapshot.displayName,
+            apiProviderId: dispatchedProviderEntry.apiProviderId,
             phase: dispatchedProviderStartup.phase,
           })
         : null;

@@ -23,7 +23,7 @@ export function ProjectCloneBanner(props: {
   const name = projectCloneDisplayName(clone);
   if (clone.phase === "running") {
     return (
-      <View className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-3">
+      <View className="flex-row items-center gap-3 rounded-[20px] bg-grouped-card px-4 py-3">
         <AppActivityIndicator size="small" />
         <View className="min-w-0 flex-1">
           <Text className="font-t3-medium text-sm" numberOfLines={1}>
@@ -41,12 +41,7 @@ export function ProjectCloneBanner(props: {
   }
   const cancelled = clone.phase === "cancelled";
   return (
-    <View
-      className={cn(
-        "rounded-2xl border px-3.5 py-3",
-        cancelled ? "border-warning-border bg-warning" : "border-danger-border bg-danger",
-      )}
-    >
+    <View className={cn("rounded-[20px] px-4 py-3", cancelled ? "bg-warning" : "bg-danger")}>
       <Text
         className={cn(
           "font-t3-medium text-sm",

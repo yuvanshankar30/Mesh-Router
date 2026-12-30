@@ -30,6 +30,7 @@ import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { browserTabUrl, loopbackUrlForDevice } from "./browserTabs";
+import { allowLocalPort } from "./localServerAccess";
 import { useOpenLocalPreview } from "./useOpenLocalPreview";
 
 const APPEARANCES = [
@@ -205,6 +206,9 @@ export function BrowserTabMenu({
       return;
     }
     if (id === "open-on-device" && deviceUrl) {
+      // Choosing the tab here is the person's say-so for its port.
+      const { port, protocol } = new URL(deviceUrl);
+      allowLocalPort(environmentId, Number(port || (protocol === "https:" ? 443 : 80)));
       return openLocalPreview({ environmentId, threadId: tab.threadId }, deviceUrl);
     }
     if (id === "annotate") return onAnnotate?.();

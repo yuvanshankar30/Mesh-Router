@@ -8,6 +8,7 @@ import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { getClientSettings } from "../../hooks/useSettings";
+import { COMPUTERS_EVENT, CONNECT_PHONE_EVENT } from "../connect/connectEvents";
 import { ToastProvider } from "../ui/toast";
 import { Sidebar, SidebarProvider } from "../ui/sidebar";
 import { SidebarChromeFooter } from "./SidebarChrome";
@@ -252,7 +253,7 @@ describe("account menu", () => {
   });
 });
 
-describe("account menu in the Mac app", () => {
+describe("account menu without a website", () => {
   const openMenu = async () => {
     await page.viewport(1280, 800);
     setup(null, { isElectron: false });
@@ -268,23 +269,22 @@ describe("account menu in the Mac app", () => {
     await userEvent.click(page.getByRole("button", { name: "Account" }));
     return screen;
   };
-  const macApp = () => {
-    const postMessage = vi.fn();
-    const stub = stubGlobal("webkit", {
-      messageHandlers: { meshrouterConnectDevice: { postMessage } },
-    });
-    return { postMessage, [Symbol.dispose]: () => stub[Symbol.dispose]() };
-  };
 
-  it("asks the app to connect a device from this Mac's own page", async () => {
-    using app = macApp();
+  it.each([
+    ["Connect a phone", CONNECT_PHONE_EVENT],
+    ["Computers", COMPUTERS_EVENT],
+  ])("opens %s from this computer's own page", async (name, event) => {
+    const opened = vi.fn();
+    window.addEventListener(event, opened);
+    using _listener = {
+      [Symbol.dispose]: () => window.removeEventListener(event, opened),
+    };
     await using _screen = await openMenu();
-    await userEvent.click(page.getByRole("menuitem", { name: "Connect a device" }));
-    expect(app.postMessage).toHaveBeenCalledExactlyOnceWith(null);
+    await userEvent.click(page.getByRole("menuitem", { name }));
+    expect(opened).toHaveBeenCalledOnce();
   });
 
   it("leaves it to the Devices window on the website", async () => {
-    using _app = macApp();
     const meta = document.createElement("meta");
     meta.name = "meshrouter-gate";
     meta.content = "1";
@@ -292,16 +292,16 @@ describe("account menu in the Mac app", () => {
     using _gate = { [Symbol.dispose]: () => meta.remove() };
     await using _screen = await openMenu();
     await expect.element(page.getByRole("menuitem", { name: "Devices" })).toBeVisible();
-    await expect
-      .element(page.getByRole("menuitem", { name: "Connect a device" }))
-      .not.toBeInTheDocument();
+    for (const name of ["Connect a phone", "Computers"]) {
+      await expect.element(page.getByRole("menuitem", { name })).not.toBeInTheDocument();
+    }
   });
 });
 
 describe("SidebarChromeFooter at the narrowest sidebar", () => {
   it.each([
-    ["one update button", "up-to-date", 3],
-    ["the manual update notice and Update everything", "manual", 4],
+    ["one update button", "up-to-date", 4],
+    ["the manual update notice and Update everything", "manual", 5],
   ] as const)("keeps every button inside with %s", async (_, status, count) => {
     await page.viewport(1280, 800);
     setup({ ...nightlyUpdate([]), status }, { hasUpdates: true });
@@ -317,7 +317,7 @@ describe("SidebarChromeFooter at the narrowest sidebar", () => {
     const footer = update.element().closest('[data-sidebar="footer"]')!;
     const buttons = [...footer.querySelectorAll("button")];
     expect(buttons).toHaveLength(count);
-    // The usage ring comes after the updates.
+    // Settings and the usage ring come after the updates.
     expect(
       Math.max(...buttons.map((button) => button.getBoundingClientRect().right)),
     ).toBeLessThanOrEqual(footer.getBoundingClientRect().right);

@@ -1,10 +1,12 @@
 /**
- * The API providers MeshRouter can run Claude Code or Codex on. Pure data and pure functions:
+ * The API providers MeshRouter can run Claude Code, Codex or Pi on. Pure data and pure functions:
  * the server and both clients read the same list.
  */
 import { isPrivateNetworkHost } from "./hostClassification.ts";
 
-export type ApiHarness = "claudeAgent" | "codex";
+export type ApiHarness = "claudeAgent" | "codex" | "pi";
+/** The programs whose wire format the bridge accepts. Pi sends one of the two. */
+export type ApiWireProgram = Exclude<ApiHarness, "pi">;
 /** direct = the provider's own wire format passes through; translate = Chat Completions. */
 export type ApiRoute = "direct" | "translate";
 export type ApiProviderQuirk =
@@ -16,7 +18,9 @@ export type ApiProviderQuirk =
   | "no-stop"
   | "thought-signature"
   | "echo-reasoning-content"
-  | "echo-reasoning-details";
+  | "echo-reasoning-details"
+  /** Takes `reasoning: {effort}` rather than `reasoning_effort`. */
+  | "reasoning-object";
 
 export interface ApiProviderDefinition {
   readonly id: string;
@@ -42,6 +46,8 @@ export interface ApiProviderDefinition {
   readonly auth: "bearer" | "x-api-key";
   readonly claudeAgent: ApiRoute | null;
   readonly codex: ApiRoute | null;
+  /** The program the add form starts on. Every provider also runs on the others it allows. */
+  readonly suggestedHarness?: "pi";
   readonly anthropicDialect: "full" | "basic";
   readonly defaultModels: ReadonlyArray<string>;
   readonly smallModel?: string;
@@ -94,7 +100,7 @@ export const API_PROVIDERS: ReadonlyArray<ApiProviderDefinition> = [
     modelsUrl: "https://openrouter.ai/api/v1/models/user",
     keyUrl: "https://openrouter.ai/settings/keys",
     defaultModels: ["anthropic/claude-sonnet-5.6", "openai/gpt-6.3-astra", "z-ai/glm-5.4"],
-    quirks: ["echo-reasoning-details"],
+    quirks: ["echo-reasoning-details", "reasoning-object"],
   }),
   provider({
     id: "anthropic",
@@ -199,6 +205,7 @@ export const API_PROVIDERS: ReadonlyArray<ApiProviderDefinition> = [
     keyUrl: "https://platform.deepseek.com/api_keys",
     defaultModels: ["deepseek-v4-pro", "deepseek-flash"],
     smallModel: "deepseek-flash",
+    suggestedHarness: "pi",
     quirks: ["echo-reasoning-content"],
   }),
   provider({
@@ -325,6 +332,7 @@ export const API_PROVIDERS: ReadonlyArray<ApiProviderDefinition> = [
     group: "open",
     chatBaseUrl: "https://api.tokenfactory.nebius.com/v1",
     keyUrl: "https://tokenfactory.nebius.com",
+    suggestedHarness: "pi",
     defaultModels: ["zai-org/GLM-5.4", "zai-org/GLM-5.3"],
   }),
   provider({
@@ -367,6 +375,7 @@ export const API_PROVIDERS: ReadonlyArray<ApiProviderDefinition> = [
     keyRequired: false,
     address: "required",
     claudeAgent: "translate",
+    suggestedHarness: "pi",
     defaultModels: [],
   }),
   provider({
@@ -388,15 +397,40 @@ const byId = new Map(API_PROVIDERS.map((definition) => [definition.id, definitio
 export const getApiProvider = (id: string | undefined): ApiProviderDefinition | undefined =>
   id === undefined ? undefined : byId.get(id);
 
-/** A translated provider may cap the context below what the chosen models allow. */
+/** The effort levels an account of this provider offers, lowest first. */
+export const apiEffortLevels = (providerId: string | undefined): ReadonlyArray<string> => [
+  "low",
+  "medium",
+  "high",
+  ...(providerId === "openai" ? ["xhigh"] : providerId === "anthropic" ? ["xhigh", "max"] : []),
+];
+
+/**
+ * A translated provider may cap the context below what the chosen models allow. Pi takes a limit
+ * for each model, so it never needs the smallest.
+ */
 export const accountUsesSmallestContextWindow = (
   provider: Pick<ApiProviderDefinition, "id">,
   harness: ApiHarness,
-): boolean => (harness === "claudeAgent" ? provider.id !== "anthropic" : provider.id !== "openai");
+): boolean =>
+  harness !== "pi" &&
+  (harness === "claudeAgent" ? provider.id !== "anthropic" : provider.id !== "openai");
+
+/** The programs an account of this provider can run on. Pi speaks to every one of them. */
+export const apiProviderHarnesses = (
+  definition: Pick<ApiProviderDefinition, "claudeAgent" | "codex">,
+): ReadonlyArray<ApiHarness> => [
+  ...(definition.claudeAgent === null ? [] : (["claudeAgent"] as const)),
+  ...(definition.codex === null ? [] : (["codex"] as const)),
+  "pi",
+];
 
 export interface ApiProviderEndpoint {
   readonly provider: ApiProviderDefinition;
-  readonly harness: ApiHarness;
+  /** Whose format the bridge is sent. Pi sends Codex's where the provider allows it. */
+  readonly harness: ApiWireProgram;
+  /** Pi is the program sending it. */
+  readonly pi?: true;
   /** What the bridge speaks upstream. */
   readonly wire: "anthropic" | "responses" | "chat";
   /**
@@ -458,9 +492,12 @@ export const resolveApiProviderEndpoint = (
   | { readonly ok: false; readonly problem: ApiProviderEndpointProblem } => {
   const definition = getApiProvider(ref.id);
   if (!definition) return { ok: false, problem: "unknownProvider" };
-  const route = definition[harness];
+  // Pi can send either format, and takes Codex's where the provider has a route for it.
+  const program: ApiWireProgram =
+    harness === "pi" ? (definition.codex === null ? "claudeAgent" : "codex") : harness;
+  const route = definition[program];
   if (route === null) return { ok: false, problem: "harnessUnavailable" };
-  const wire = route === "translate" ? "chat" : harness === "codex" ? "responses" : "anthropic";
+  const wire = route === "translate" ? "chat" : program === "codex" ? "responses" : "anthropic";
   const fixed = {
     chat: definition.chatBaseUrl,
     anthropic: definition.anthropicBaseUrl,
@@ -479,11 +516,17 @@ export const resolveApiProviderEndpoint = (
   if (!baseUrl) return { ok: false, problem: "addressMissing" };
   const modelsUrl =
     definition.modelsUrl ?? `${baseUrl}${wire === "anthropic" ? "/v1/models" : "/models"}`;
+  // Vercel's gateway arrives as a custom address.
+  const provider =
+    URL.parse(baseUrl)?.hostname === "ai-gateway.vercel.sh"
+      ? { ...definition, quirks: [...definition.quirks, "reasoning-object" as const] }
+      : definition;
   return {
     ok: true,
     endpoint: {
-      provider: definition,
-      harness,
+      provider,
+      harness: program,
+      ...(harness === "pi" ? { pi: true as const } : {}),
       wire,
       baseUrl,
       modelsUrl,

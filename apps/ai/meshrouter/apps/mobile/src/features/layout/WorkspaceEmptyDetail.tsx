@@ -8,7 +8,6 @@ import { FloatingActionButton } from "../../components/ui/FloatingActionButton";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace/workspace-tabs-state";
-import { isGateApp } from "../../gate/isGateApp";
 
 export function WorkspaceEmptyDetail(props: {
   readonly tab?: WorkspaceTab | "settings";
@@ -30,7 +29,7 @@ export function WorkspaceEmptyDetail(props: {
             : "flex-1 items-center justify-center bg-screen px-10"
         }
       >
-        {props.onAddConnection && !isGateApp ? (
+        {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
             <EmptyState
               title={gt`No environments connected`}
@@ -55,7 +54,7 @@ export function WorkspaceEmptyDetail(props: {
               tintColorClassName="accent-icon-subtle"
               type="hierarchical"
             />
-            <Text className="text-center text-xl font-t3-bold">
+            <Text className="text-center text-xl font-t3-medium">
               {settings
                 ? gt`Select a setting`
                 : pullRequests
@@ -84,7 +83,7 @@ export function WorkspaceEmptyDetail(props: {
                   className="mt-2 flex-row items-center gap-2 rounded-full bg-primary px-5 py-3 active:opacity-70"
                   onPress={props.onStartNewTask}
                 >
-                  <Text className="text-base font-t3-bold text-primary-foreground">
+                  <Text className="text-base font-t3-medium text-primary-foreground">
                     <T>New thread</T>
                   </Text>
                 </Pressable>

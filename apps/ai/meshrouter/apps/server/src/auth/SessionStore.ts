@@ -63,7 +63,7 @@ export interface VerifiedSession {
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly proofKeyThumbprint?: string;
   readonly runtimeModeCeiling?: RuntimeMode;
-  /** An MCP client that is another T3 Code environment's peer link. */
+  /** An MCP client that is another MeshRouter environment's peer link. */
   readonly peerLink?: true;
 }
 
@@ -653,6 +653,9 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const storeScope = yield* Effect.scope;
+  // The count changes before this returns, so expiry and disconnects see the new socket. Saving and
+  // announcing it follow behind: a busy database must not hold up the socket's handshake.
   const markConnected: SessionStore["Service"]["markConnected"] = (sessionId) =>
     Ref.modify(connectedSessionsRef, (current) => {
       const next = new Map(current);
@@ -661,17 +664,25 @@ const make = Effect.gen(function* () {
       return [wasDisconnected, next] as const;
     }).pipe(
       Effect.flatMap((wasDisconnected) =>
-        wasDisconnected
-          ? DateTime.now.pipe(
-              Effect.flatMap((lastConnectedAt) =>
-                authSessions.setLastConnectedAt({
-                  sessionId,
-                  lastConnectedAt,
-                }),
-              ),
-            )
-          : Effect.void,
+        announceConnected(sessionId, wasDisconnected).pipe(
+          Effect.forkIn(storeScope, { startImmediately: true }),
+        ),
       ),
+      Effect.asVoid,
+    );
+
+  const announceConnected = (sessionId: AuthSessionId, wasDisconnected: boolean) =>
+    (wasDisconnected
+      ? DateTime.now.pipe(
+          Effect.flatMap((lastConnectedAt) =>
+            authSessions.setLastConnectedAt({
+              sessionId,
+              lastConnectedAt,
+            }),
+          ),
+        )
+      : Effect.void
+    ).pipe(
       Effect.flatMap(() => loadActiveSession(sessionId)),
       Effect.flatMap((session) =>
         Option.isSome(session) ? emitUpsert(session.value) : Effect.void,

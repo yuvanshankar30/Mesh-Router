@@ -29,7 +29,7 @@ import {
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useState } from "react";
-import { ScrollView, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";
 import * as Dialog from "../../components/ui/Dialog";
 import { ProviderIcon } from "../../components/ProviderIcon";
@@ -144,7 +144,12 @@ function ModelPicker({
 
 /** A hairline above a row that has no `separated` prop of its own. */
 function Separated({ children }: { children: ReactNode }) {
-  return <View className="border-t border-border-subtle">{children}</View>;
+  return (
+    <View>
+      <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      {children}
+    </View>
+  );
 }
 
 /** The provider sheet: pick a provider, add or replace its key, and choose an OpenRouter model. */
@@ -502,7 +507,7 @@ export function CloudVoiceSheet({ environment, active, onClose }: Props & { onCl
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-4 px-5 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-[16px] pt-2 pb-8"
       >
         {content}
       </ScrollView>

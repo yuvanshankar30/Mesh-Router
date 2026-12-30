@@ -208,6 +208,8 @@ public nonisolated final class DictationStore: Sendable {
 
     /// False when the text could not be written, so the recording must stay. Call inside `locked`.
     private func keep(_ text: String, heard: String?, after waited: String? = nil) -> Bool {
+        // All of it was taken back: there is nothing to insert or to list, and the text before it stays.
+        if text.isEmpty { return true }
         var saved = SavedText(text: text, at: Date())
         if settings.keepsHistory {
             let before = read([SavedText].self, DictationNames.historyFile) ?? []

@@ -22,15 +22,14 @@ interface ContextChipPresentation {
 }
 
 /**
- * These are the sRGB form of the same OKLCH set web uses, so a chip looks the same on every
- * surface. See `ContextChip.tsx`.
+ * The sRGB form of the OKLCH set web uses (`ContextChip.tsx`), except mentions, threads and pull
+ * requests without a known state: web tints those, and here they take the text's color.
  */
 const CONTEXT_CHIP_PRESENTATIONS = {
-  // Attachments take the text's color: their tiles show them, the words only name them.
   image: { icon: "image" },
   video: { icon: "film" },
   file: { icon: null },
-  mention: { accent: "#0096af", icon: null },
+  mention: { icon: null },
   terminal: { accent: "#009f6e", icon: "terminal" },
   element: { accent: "#b87501", icon: "mouse-pointer-click" },
   "preview-annotation": {
@@ -39,15 +38,9 @@ const CONTEXT_CHIP_PRESENTATIONS = {
   },
   "review-comment": { accent: "#8a70dd", icon: "message-circle" },
   citation: { accent: "#8a70dd", icon: "message-circle" },
-  "pull-request": {
-    accent: "#7079e4",
-    icon: "git-pull-request-arrow",
-  },
+  "pull-request": { icon: "git-pull-request-arrow" },
   skill: { accent: "#b261be", icon: "skill" },
-  thread: {
-    accent: "#009c96",
-    icon: "messages-square",
-  },
+  thread: { icon: "messages-square" },
   // A key saved out of chat; the reference names its file, never the value.
   secret: { accent: "#009f6e", icon: "lock" },
   // A machine: the record carries only its identity, so every machine wears one glyph.

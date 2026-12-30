@@ -6,6 +6,8 @@ import {
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { graphemeCutIndex } from "@t3tools/shared/String";
 
+import { apiProviderLogo } from "../apiProviderLogos.ts";
+
 function humanizeSlug(slug: string): string {
   return slug
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -15,9 +17,13 @@ function humanizeSlug(slug: string): string {
 }
 
 export function resolveProviderInstanceDisplayName(
-  snapshot: Pick<ServerProvider, "instanceId" | "driver" | "displayName">,
+  snapshot: Pick<ServerProvider, "instanceId" | "driver" | "displayName"> & {
+    readonly apiProvider?: { readonly id: string; readonly name?: string } | undefined;
+  },
 ): string {
   const trimmedSnapshotName = snapshot.displayName?.trim();
+  if (snapshot.apiProvider)
+    return trimmedSnapshotName || snapshot.apiProvider.name || snapshot.apiProvider.id;
   const kindLabel = PROVIDER_DISPLAY_NAMES[snapshot.driver] ?? humanizeSlug(snapshot.driver);
   if (trimmedSnapshotName && trimmedSnapshotName !== kindLabel) return trimmedSnapshotName;
   if (snapshot.instanceId !== defaultInstanceIdForDriver(snapshot.driver)) {
@@ -176,10 +182,27 @@ type SharesProviderLogo = (
   candidate: ProviderInstanceBadgeEntry,
 ) => boolean;
 
+// Every account that runs on Pi draws Pi's logo, whichever provider it pays.
 const sharesProviderLogo: SharesProviderLogo = (entry, candidate) =>
   candidate.driverKind === entry.driverKind &&
-  candidate.apiProviderId === entry.apiProviderId &&
+  (entry.driverKind === "pi" || candidate.apiProviderId === entry.apiProviderId) &&
   (entry.driverKind !== "acpRegistry" || candidate.acpRegistryAgentId === entry.acpRegistryAgentId);
+
+/** Two non-Pi API accounts that draw the same provider logo share a badge sibling group. */
+export function sharesApiProviderLogo(
+  entry: Pick<ProviderInstanceBadgeEntry, "apiProviderId" | "driverKind">,
+  candidate: Pick<ProviderInstanceBadgeEntry, "apiProviderId" | "driverKind">,
+): boolean {
+  const logo = apiProviderLogo(entry.apiProviderId);
+  return (
+    // An account on Pi draws Pi's logo, so only its driver decides who looks like it.
+    entry.driverKind !== "pi" &&
+    candidate.driverKind !== "pi" &&
+    entry.apiProviderId !== undefined &&
+    (entry.apiProviderId === candidate.apiProviderId ||
+      (logo !== undefined && logo === apiProviderLogo(candidate.apiProviderId)))
+  );
+}
 
 function isBadgeSibling(
   entry: ProviderInstanceBadgeEntry,
@@ -199,11 +222,32 @@ export function shouldShowInstanceBadge(
   shareLogo?: SharesProviderLogo,
 ): boolean {
   if (normalizeProviderAccentColor(entry.accentColor)) return true;
+  // Pi's logo does not say whose account this is, so the initials always do.
+  if (entry.driverKind === "pi" && entry.apiProviderId !== undefined) return true;
   let sharedProviderCount = 0;
   for (const candidate of entries) {
     if (isBadgeSibling(entry, candidate, shareLogo) && ++sharedProviderCount > 1) return true;
   }
   return false;
+}
+
+/**
+ * Initials for every account that needs a badge, keyed by instance id. Accounts that need no badge
+ * are omitted. Shared by web and mobile so two API accounts on Pi (or any logo siblings) always get
+ * the same distinguishing initials.
+ */
+export function resolveProviderInstanceBadges(
+  entries: ReadonlyArray<
+    ProviderInstanceInitialsEntry & { readonly accentColor?: string | undefined }
+  >,
+  shareLogo: SharesProviderLogo = sharesApiProviderLogo,
+): ReadonlyMap<string, string> {
+  const badges = new Map<string, string>();
+  for (const entry of entries) {
+    if (!shouldShowInstanceBadge(entry, entries, shareLogo)) continue;
+    badges.set(entry.instanceId, resolveProviderInstanceInitials(entry, entries, shareLogo));
+  }
+  return badges;
 }
 
 type ProviderReadinessSnapshot = Pick<

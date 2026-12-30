@@ -251,7 +251,7 @@ interface ModelRetry {
   readonly retry: OrchestrationV2ProviderRetry;
 }
 
-/** Work Copilot began by itself, held until T3 starts the run that shows it. */
+/** Work Copilot began by itself, held until MeshRouter starts the run that shows it. */
 interface CopilotWake {
   readonly held: Array<ThreadInput>;
   offered: boolean;
@@ -293,7 +293,7 @@ interface ThreadState {
   policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   turn: ActiveTurn | null;
   wake: CopilotWake | null;
-  /** Work T3 gave up on is still winding down; its output belongs to no run. */
+  /** Work MeshRouter gave up on is still winding down; its output belongs to no run. */
   discarding: "reply" | "reply-and-idle" | null;
   readonly droppedSteers: Set<string>;
   readonly agents: Map<string, CopilotSubagent>;
@@ -590,7 +590,7 @@ const forgetToldSessionType = (state: ThreadState) => {
 // Continuations and manual compactions have a stored event instead of a user prompt.
 const EVENT_TURN_PREFIX = "wake:";
 
-/** Root events that mean the agent is working, seen while no T3 run is. */
+/** Root events that mean the agent is working, seen while no MeshRouter run is. */
 const WORK_EVENTS: ReadonlySet<CopilotEvent["type"]> = new Set([
   "assistant.turn_start",
   "assistant.message",
@@ -931,7 +931,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       });
 
       let usageReadAt = 0;
-      /** A turn spends the allowance, which T3 otherwise reads only every few minutes. */
+      /** A turn spends the allowance, which MeshRouter otherwise reads only every few minutes. */
       const refreshUsageLimits = Effect.gen(function* () {
         const { onUsageLimits } = options;
         const now = yield* DateTime.now;
@@ -1303,7 +1303,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       ) {
         const agent = state.agents.get(agentId);
         if (event.type === "subagent.started") {
-          // An agent can start its own; T3 shows them all under the run.
+          // An agent can start its own; MeshRouter shows them all under the run.
           const { parentId } = event.data;
           const turn =
             (parentId === undefined ? undefined : state.agentTurns.get(parentId)) ?? state.turn;
@@ -1658,7 +1658,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         });
       };
 
-      /** Holds what Copilot does while no run is active, and asks T3 for a run once it works. */
+      /** Holds what Copilot does while no run is active, and asks MeshRouter for a run once it works. */
       const holdForWake = Effect.fnUntraced(function* (state: ThreadState, held: ThreadInput) {
         const type = held.type === "event" ? held.event.type : undefined;
         const works = type === undefined || WORK_EVENTS.has(type);
@@ -1705,7 +1705,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         );
       });
 
-      /** Copilot settled a request without T3's answer, so nobody waits for one any more. */
+      /** Copilot settled a request without MeshRouter's answer, so nobody waits for one any more. */
       const dismissRequest = Effect.fnUntraced(function* (state: ThreadState, nativeId: string) {
         yield* cancelRequests(({ request }) => request.nativeRequestId === nativeId);
         const held = state.wake?.held ?? [];
@@ -2112,7 +2112,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             onElicitationRequest: async (
               request: CopilotElicitation,
             ): Promise<CopilotElicitationResult> => {
-              // T3 Code's own tools ask for approval this way, and only the user can give it.
+              // MeshRouter's own tools ask for approval this way, and only the user can give it.
               const own = await runPromise(
                 mcpSessions.findApprovalRequest(state.appThreadId, request.message),
               );
@@ -2260,7 +2260,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
 
       /** The runtime lets two processes write one session, and each then misses the other's turns. */
       const awaitClosedElsewhere = Effect.fnUntraced(function* (state: ThreadState) {
-        // T3's own previous process for this thread can still be closing.
+        // MeshRouter's own previous process for this thread can still be closing.
         const open = yield* isOpenElsewhere(state).pipe(
           Effect.repeat({
             while: (inUse) => inUse,

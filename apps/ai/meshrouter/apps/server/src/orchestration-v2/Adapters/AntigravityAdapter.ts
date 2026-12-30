@@ -421,7 +421,7 @@ export function makeAntigravityAcpAdapterFlavor(
     // Loading history replays tool calls; resume avoids replay.
     preferResumeSession: true,
     idleTimeoutMs: ANTIGRAVITY_IDLE_TIMEOUT_MS,
-    // agy auto-resumes interrupted sessions during startup before session/resume attaches T3 MCP;
+    // agy auto-resumes interrupted sessions during startup before session/resume attaches MeshRouter MCP;
     // cancelling before the restart continuation keeps MCP tools bound to the resumed turn.
     cancelResumedSessionBeforeRestartContinuation: true,
     subagentsIdleOnTurnCompletion: true,

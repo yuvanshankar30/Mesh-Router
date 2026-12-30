@@ -6,7 +6,7 @@ Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any 
 
 Open the command palette (`Cmd/Ctrl+K`) and run **Use MeshRouter in another app (MCP)** (or open **Settings → Sharing & access**), pick your app, and follow the prompts.
 
-- Cloud assistants (like ChatGPT or Claude) require T3 Connect. MeshRouter does not include T3 Connect.
+- Cloud assistants (like ChatGPT or Claude) require MeshRouter Connect. MeshRouter does not include MeshRouter Connect.
 - To also reach other machines through the same connection, [link them](./remote-access.md#link-another-environment).
 - On a headless host, run `t3 mcp url` to print the running server's MCP endpoint.
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the machine you are on, use **MCP URL** in **Settings → Sharing & access**: it is a `localhost` or `https://` address. For a saved remote environment, open its menu in **Settings → Environments → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).

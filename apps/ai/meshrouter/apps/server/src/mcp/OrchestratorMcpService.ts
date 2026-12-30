@@ -204,6 +204,7 @@ import {
   withoutAgentModePicks,
 } from "./delegatedTaskModes.ts";
 import { helperLimitFailure } from "./helperLimitFailure.ts";
+import { assertSameLink } from "./linkOrigin.ts";
 import { TASK_EVIDENCE_TURN_ITEM_TYPES, taskVerification } from "./delegatedTaskProof.ts";
 import {
   assertSendableThread,
@@ -3302,25 +3303,31 @@ const make = Effect.gen(function* () {
     job: NonNullable<OrchestratorMcpThreadInterruptInput["job"]>,
   ) => {
     const failed = failure("orchestration_error", "Unable to stop every thread of this job here.");
+    // Only the computer the lead runs on may stop its job this way. Checked first: a stop that has
+    // begun refuses the job new helpers.
+    if (
+      scope.client?.linked !== true ||
+      scope.client.senderThread?.environmentId !== job.environmentId
+    )
+      return Effect.fail(failed);
     const stopMembers = Effect.gen(function* () {
-      // Only the computer the lead runs on may stop its job this way.
-      if (
-        scope.client?.linked !== true ||
-        scope.client.senderThread?.environmentId !== job.environmentId
-      )
-        return yield* failed;
       const members = yield* threadManagement.helperPlaces
         .localWorkingMembers(job.threadId, job.environmentId)
         .pipe(Effect.mapError(() => failed));
       const key = yield* requestKey(input.clientRequestId);
       // Every member is tried, whichever of them refuses.
       const stops = yield* Effect.forEach(members, (threadId) =>
-        Effect.exit(
-          service.interruptThread(scope, {
-            threadId,
-            stop: true,
-            clientRequestId: `${key}:${threadId}`,
-          }),
+        // The tool's own link check saw only the lead, and the link itself says whose lead that is.
+        loadTargetThread(scope, threadId).pipe(
+          Effect.flatMap(({ thread }) => assertSameLink({ scope, caller: undefined }, thread)),
+          Effect.andThen(
+            service.interruptThread(scope, {
+              threadId,
+              stop: true,
+              clientRequestId: `${key}:${threadId}`,
+            }),
+          ),
+          Effect.exit,
         ),
       );
       if (stops.some(Exit.isFailure)) return yield* failed;

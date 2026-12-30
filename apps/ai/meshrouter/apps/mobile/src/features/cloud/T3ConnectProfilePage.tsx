@@ -53,7 +53,7 @@ function confirmDeregister(
 ) {
   const title = m(msg("Deregister server?"));
   const message = m(
-    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "T3 Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
+    msg`“${{ environment: environment.label }}” will be removed from this account. ${{ product: "MeshRouter Connect" }} access will be revoked, any managed tunnel will be removed, and a host space will become available. Local connections on your devices are not changed.`,
   );
   Dialog.confirm({
     title,
@@ -182,7 +182,7 @@ Trace ID: ${{ traceId }}`
       {environmentsState.error ? (
         <>
           <ClerkRow
-            title={gt`Could not load ${{ product: "T3 Connect" }} environments`}
+            title={gt`Could not load ${{ product: "MeshRouter Connect" }} environments`}
             subtitle={environmentsState.error}
           />
           {errorTraceId ? (
@@ -246,7 +246,7 @@ Trace ID: ${{ traceId }}`
       ) : (
         <ClerkRow
           title={gt`No servers registered`}
-          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "T3 Connect" }}.`}
+          subtitle={gt`Link a server from its local Settings to reach it through ${{ product: "MeshRouter Connect" }}.`}
         />
       )}
 
@@ -259,7 +259,7 @@ Trace ID: ${{ traceId }}`
 
 function ClerkSectionHeader(props: { readonly children: string }) {
   return (
-    <Text className="min-h-4 border-b border-clerk-border px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted">
+    <Text className="min-h-4 px-6 pt-8 pb-4 text-xs font-medium tracking-[0.3px] text-clerk-foreground-muted">
       {props.children.toUpperCase()}
     </Text>
   );
@@ -271,10 +271,7 @@ function ClerkRow(props: {
   readonly accessory?: ReactNode;
 }) {
   return (
-    <View
-      collapsable={false}
-      className="flex-row items-center gap-3 border-b border-clerk-border px-6 py-4"
-    >
+    <View collapsable={false} className="flex-row items-center gap-3 px-6 py-4">
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="min-h-[22px] text-base text-clerk-foreground" numberOfLines={1}>
           {props.title}
@@ -293,7 +290,7 @@ function ClerkButtonRow(props: { readonly label: string; readonly onPress: () =>
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      className="border-b border-clerk-border px-6 py-4 active:opacity-60"
+      className="px-6 py-4 active:opacity-60"
     >
       <Text className="text-base font-semibold text-clerk-foreground">{props.label}</Text>
     </Pressable>

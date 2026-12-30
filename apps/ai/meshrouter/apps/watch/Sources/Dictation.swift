@@ -5,6 +5,8 @@ import Observation
 struct Heard: Equatable {
     var text: String
     var notice: String? = nil
+    /// All of it was taken back, or only fillers were said: what was said, for "Use plain words". `text` is empty.
+    var plainWords: String? = nil
 }
 
 /// A recording that ended without Done being tapped.
@@ -88,6 +90,58 @@ nonisolated enum PromptButton: Equatable {
     static func under(canRetry: Bool, isEmpty: Bool) -> [PromptButton] {
         if !canRetry { return [.send, .speakAgain] }
         return isEmpty ? [.tryAgain, .speakAgain] : [.send, .writeAgain, .speakAgain]
+    }
+}
+
+/// Transient microphone and recording messages shown on the prompt screen.
+nonisolated struct PromptNotices: Equatable {
+    var cut: String?
+    var notice: String?
+    var problem: String?
+    /// Offered beside "Nothing to write."
+    var plainWords: String?
+    /// True when `problem` came from microphone access being denied in Settings.
+    var microphoneDenied = false
+
+    mutating func clearAll() {
+        cut = nil
+        notice = nil
+        problem = nil
+        plainWords = nil
+        microphoneDenied = false
+    }
+
+    /// Not a problem: clean-up left nothing of what was said.
+    mutating func showNothingToWrite(_ said: String) {
+        notice = "Nothing to write."
+        plainWords = said
+    }
+
+    mutating func showProblem(_ message: String?, microphoneDenied: Bool = false) {
+        problem = message
+        self.microphoneDenied = message != nil && microphoneDenied
+    }
+
+    /// Typing clears a failure; emptying the text with no retryable sound also clears recording notes.
+    mutating func textChanged(isEmpty: Bool, canRetry: Bool) {
+        problem = nil
+        microphoneDenied = false
+        if plainWords != nil {
+            plainWords = nil
+            notice = nil
+        }
+        if isEmpty, !canRetry {
+            cut = nil
+            notice = nil
+        }
+    }
+
+    /// Returning from Settings after allowing the microphone clears the permission message.
+    mutating func becameActive(microphoneGranted: Bool) {
+        if microphoneGranted, microphoneDenied {
+            problem = nil
+            microphoneDenied = false
+        }
     }
 }
 
@@ -242,7 +296,7 @@ final class Dictation {
             let heard = try await write(recording)
             // Nobody is left to see the text.
             try Task.checkCancellation()
-            if !heard.text.isEmpty { try? FileManager.default.removeItem(at: recording) }
+            if !heard.text.isEmpty || heard.plainWords != nil { try? FileManager.default.removeItem(at: recording) }
             return heard
         } catch {
             keyRefused = error as? DictationProblem == .badKey
@@ -309,7 +363,9 @@ final class Dictation {
             return Heard(text: try await gate.transcribe(recording))
         case .key, .unreadable:
             let result = try await engine.write(recording, evenIfQuiet: false, onStage: nil)
-            return Heard(text: result.text, notice: result.plainBecause?.notice)
+            return Heard(
+                text: result.text, notice: result.plainBecause?.notice,
+                plainWords: result.text.isEmpty && !result.heard.isEmpty ? result.heard : nil)
         }
     }
 

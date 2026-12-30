@@ -29,6 +29,10 @@ import {
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
 import type { ProviderSignInKey } from "@t3tools/provider-core/client";
+import {
+  isProviderAccountFolder,
+  openCodeAccountFolder,
+} from "@t3tools/provider-core/server/accountFolder";
 import { mSource, msg, type M } from "gt-i18n";
 
 import {
@@ -560,6 +564,77 @@ export function providerInstanceFailureText(
     : resolve(msg("The settings update failed."));
 }
 
+function withSignInStaysNote(instance: ProviderInstanceConfig, text: string, resolve: M): string {
+  // Only a folder the server made holds a sign-in that no other account uses.
+  const signInStays = [
+    readProviderConfigText(instance.config, "homePath"),
+    readProviderConfigText(instance.config, "shadowHomePath"),
+    openCodeAccountFolder(instance.environment),
+    instance.environment?.find((variable) => variable.name === "PI_CODING_AGENT_DIR")?.value,
+  ].some((folder) => typeof folder === "string" && isProviderAccountFolder(folder));
+  return signInStays
+    ? `${text}\n\n${resolve(msg("Its sign-in stays on the computer. To remove it, sign out before you remove the account."))}`
+    : text;
+}
+
+/**
+ * The write that takes a provider off the list, and what confirming it asks. A built-in provider
+ * that is on by default would come straight back, so it is reset and turned off instead.
+ */
+export function planProviderInstanceRemoval(
+  input: Omit<
+    Parameters<typeof planProviderInstanceUpdate>[0],
+    "instanceId" | "previous" | "next"
+  > & {
+    readonly row: ProviderInstanceRow;
+  },
+  resolve: M = mSource,
+): {
+  readonly patch: ServerSettingsPatch;
+  readonly providerInstanceMutation: ProviderInstanceMutation;
+  readonly question: string;
+  readonly consequence: string;
+} {
+  const { row, ...rest } = input;
+  const { driver, instanceId } = row;
+  const instance = row.explicitInstance ?? { driver };
+  const question = resolve(msg`Remove ${{ provider: providerInstanceName(instance) }}?`);
+  if (row.isDefault && resolveProviderInstanceEnabled({ driver })) {
+    return {
+      ...planProviderInstanceUpdate({
+        ...rest,
+        instanceId,
+        previous: instance,
+        next: { driver, enabled: false },
+      }),
+      question,
+      consequence: withSignInStaysNote(
+        instance,
+        resolve(
+          msg(
+            "Its saved settings are reset and it is turned off. You can turn it on again in Settings. Chats stay, but need another account to continue.",
+          ),
+        ),
+        resolve,
+      ),
+    };
+  }
+  return {
+    patch: {},
+    providerInstanceMutation: { operation: "remove", instanceId },
+    question,
+    consequence: withSignInStaysNote(
+      instance,
+      resolve(
+        msg(
+          "Its saved settings, including any custom command, will be removed. Chats stay, but need another account to continue.",
+        ),
+      ),
+      resolve,
+    ),
+  };
+}
+
 /** What confirming a delete, or a default instance's reset, asks. */
 export function providerInstanceRemovalPrompt(
   { explicitInstance, driver, isDefault }: ProviderInstanceRow,
@@ -568,22 +643,25 @@ export function providerInstanceRemovalPrompt(
   const instance = explicitInstance ?? { driver };
   const provider = providerInstanceName(instance);
   const removed = msg("Its saved settings, including any custom command, will be removed.");
+  const andSignIn = (text: string) => withSignInStaysNote(instance, text, resolve);
   if (!isDefault) {
     return {
       question: resolve(msg`Remove the ${{ provider }} provider?`),
-      consequence: resolve(removed),
+      consequence: andSignIn(resolve(removed)),
     };
   }
   const turnsOff =
     resolveProviderInstanceEnabled(instance) && !resolveProviderInstanceEnabled({ driver });
   return {
     question: resolve(msg`Reset the ${{ provider }} provider to its defaults?`),
-    consequence: resolve(
-      turnsOff
-        ? msg(
-            "Its saved settings, including any custom command, will be removed. It will also be turned off.",
-          )
-        : removed,
+    consequence: andSignIn(
+      resolve(
+        turnsOff
+          ? msg(
+              "Its saved settings, including any custom command, will be removed. It will also be turned off.",
+            )
+          : removed,
+      ),
     ),
   };
 }
@@ -697,7 +775,7 @@ export function describeProviderInstance(
       isManagedSettingPath(managedPolicy, `providerInstances.${instanceId}`)
         ? resolve(msg`Managed by ${{ organization: managedPolicy.organization }}.`)
         : undefined,
-    /** A managed Codex runtime takes its path and home from T3 Code, so it has no fields. */
+    /** A managed Codex runtime takes its path and home from MeshRouter, so it has no fields. */
     configFields:
       definition === undefined ||
       (driver === "codex" && readCodexSetupMode(instance.config) === "managed")

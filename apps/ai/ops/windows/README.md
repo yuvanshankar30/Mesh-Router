@@ -22,6 +22,8 @@ Scripts that `meshrouter.ps1` runs (by hand: in an administrator PowerShell with
 
 The tasks start with the PC, run hidden as the existing user with limited rights (S4U: no stored password), and restart after a crash. The server listens on `127.0.0.1:47820` only.
 
+To let phones on your network reach it, make an empty file named `lan` in `C:\meshrouter`, then restart the task `MeshRouter Server` (or the PC). Windows Firewall may also have to allow `C:\meshrouter\node\node.exe` on private networks. Delete the file and restart the task to stop. See [phones on your network](../README.md#phones-on-your-network) first: the connection is not encrypted.
+
 ## Install
 
 These steps are only for a PC that has no MeshRouter yet. Over an installed one they replace the app
@@ -39,7 +41,8 @@ git clone https://github.com/yuvanshankar30/Mesh-Router.git C:\src\Mesh-Router
    [nodejs.org](https://nodejs.org/dist/v26.15.1/) and put its contents in `C:\meshrouter\node`, so that
    `C:\meshrouter\node\node.exe` exists. Download `cloudflared-windows-amd64.exe` (2025.7.0 or newer) from
    [Cloudflare](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
-   and save it as `C:\meshrouter\bin\cloudflared.exe`.
+   and save it as `C:\meshrouter\bin\cloudflared.exe`. Windows needs cloudflared even without
+   a website.
 2. Copy the source and build it:
 
    ```powershell

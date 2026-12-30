@@ -124,6 +124,15 @@ if (args[0] === "backup") {
   if (args[2] === "list") console.log(JSON.stringify(sessions));
   else if (args[2] === "revoke") save(sessions.filter((item) => item.sessionId !== args[3]));
   else {
+    if (existsSync(path.join(fake, "bad-reply"))) {
+      console.error("private server diagnostic");
+      console.log("private server reply");
+      process.exit(0);
+    }
+    if (existsSync(path.join(fake, "no-token"))) {
+      console.log("{}");
+      process.exit(0);
+    }
     const issued = {
       sessionId: `session-${sessions.length + 1}`,
       client: { label: option("--label") },
@@ -145,7 +154,10 @@ const { readFileSync, writeFileSync } = require("node:fs");
 const [, verb, name] = process.argv.slice(2);
 if (verb === "put") writeFileSync(`${process.env.FAKE_DIR}/secrets/${name}`, readFileSync(0));
 // The secret is saved, but the answer never arrives.
-if (verb === "put" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/answer-lost`)) process.exit(1);
+if (verb === "put" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/answer-lost`)) {
+  console.error("private upload diagnostic");
+  process.exit(1);
+}
 END
 example_gate='{ "routes": [{ "pattern": "meshrouter.example.com" }], "vars": { "K": "YOUR_KEY" } }'
 own_gate='// Comments may name example.com.
@@ -183,12 +195,27 @@ v1="v1 (2026-01-01)" v2="v2 (2026-01-02)" v3="v3 (2026-01-03)" v4="v4 (2026-01-0
 run install
 check "install works" ok
 check "install runs the server" loaded $server
+check "the server's pairing output is discarded" grep -qx /dev/null \
+  <(plutil -extract StandardOutPath raw -o - "$agents/$server.plist")
+check "the reminder folder is private without a tunnel" test "$(stat -f %Lp "$app")" = 700
 check "install has nothing to back up" backups 0
 mkdir -p "$runner/t3/userdata"
 echo "my chat" >"$runner/t3/userdata/chat"
 run install
 check "installing again is safe" ok
 check "the same version needs no backup" backups 0
+mv "$bin/cloudflared" "$tmp/cloudflared"
+run install
+check "without a website, cloudflared is not needed" ok
+run install --website
+check "a website needs cloudflared" failed
+check "and says so" says "cloudflared 2025.7.0"
+mkdir -p "$app"
+echo token >"$app/tunnel-token"
+run install
+check "so does a saved tunnel token" says "cloudflared 2025.7.0"
+rm "$app/tunnel-token"
+mv "$tmp/cloudflared" "$bin/cloudflared"
 
 echo "$v2" >"$fake/next"
 echo feature >"$fake/branch"
@@ -259,6 +286,16 @@ check "and issues nothing" absent "$runner/t3/sessions.json"
 echo "$own_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
 run renew 'mac; rm -rf /'
 check "renew refuses an unsafe name" failed
+touch "$fake/bad-reply"
+run renew
+check "renew stops on a broken server reply" failed
+private_output_hidden() { ! says "private "; }
+check "renew keeps the server response private" private_output_hidden
+rm "$fake/bad-reply"
+touch "$fake/no-token"
+run renew
+check "an empty reply leaves the gate alone" absent "$fake/secrets/T3_TOKEN_MAC"
+rm "$fake/no-token"
 sessions() { [ "$(grep -o sessionId "$runner/t3/sessions.json" | wc -l | tr -d ' ')" = "$1" ]; }
 run renew
 check "renew works" ok
@@ -281,8 +318,67 @@ rm "$fake/gate-connects"
 touch "$fake/answer-lost"
 run renew
 check "renew fails when the answer is lost" failed
+check "renew keeps the upload response private" private_output_hidden
 check "and ends no token" sessions 3
 rm "$fake/answer-lost"
+
+# gate-token.mjs check and remind around the token's last week. The real message program is at a
+# fixed path, so a preload stands in for it and logs what would have opened.
+cat >"$tmp/osascript-hook.mjs" <<'END'
+import { appendFileSync } from "node:fs";
+import { createRequire, syncBuiltinESMExports } from "node:module";
+
+const require = createRequire(import.meta.url);
+const childProcess = require("node:child_process");
+const run = childProcess.execFileSync;
+childProcess.execFileSync = (file, args, options) => {
+  if (file === "/usr/bin/osascript" || file === "osascript") {
+    appendFileSync(`${process.env.FAKE_DIR}/messages`, `${JSON.stringify(args ?? [])}\n`);
+    return "";
+  }
+  return run.call(childProcess, file, args, options);
+};
+syncBuiltinESMExports();
+END
+hook=$("$node" -e 'console.log(require("node:url").pathToFileURL(process.argv[1]).href)' "$tmp/osascript-hook.mjs")
+in_days() { "$node" -e 'console.log(new Date(Date.now() + Number(process.argv[1]) * 86400000).toISOString())' -- "$1"; }
+set_gate_token() {
+  mkdir -p "$tmp/t3"
+  printf '[{"sessionId":"gate-1","client":{"label":"gate"},"issuedAt":"2026-01-01T00:00:00.000Z","expiresAt":"%s","lastConnectedAt":null}]\n' \
+    "$1" >"$tmp/t3/sessions.json"
+  rm -f "$tmp/t3/gate-token-ends"
+}
+gate_token() {
+  status=0
+  sandbox "$node" --import "$hook" "$ops/gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$tmp/t3" \
+    >"$tmp/out" 2>&1 </dev/null || status=$?
+}
+messages() { [ "$(cat "$fake/messages" 2>/dev/null | wc -l | tr -d ' ')" = "$1" ]; }
+message_says() { grep -qF -- "$1" "$fake/messages"; }
+
+set_gate_token "$(in_days 30.5)"
+rm -f "$fake/messages"
+gate_token check
+check "a token with 30 days left is fine" ok
+check "and says until when it works" says "works until"
+gate_token remind
+check "remind works well before the last week" ok
+check "remind opens no message then" messages 0
+
+set_gate_token "$(in_days 3.5)"
+gate_token check
+check "a token with 3 days left warns" ok
+check "and says it runs out soon" says "RUNS OUT SOON"
+rm -f "$fake/messages"
+gate_token remind
+check "remind works in the last week" ok
+check "remind opens the message once" messages 1
+check "and says it runs out soon" message_says "RUNS OUT SOON"
+
+set_gate_token "$(in_days -1)"
+gate_token check
+check "a token that ran out says so" ok
+check "and says it ran out" says "RAN OUT"
 
 run uninstall
 check "uninstall works" ok
@@ -431,6 +527,84 @@ printf '\tpath = /elsewhere/%s.plist\n' "$server" >"$fake/loaded/$server"
 run uninstall
 check "a job loaded from another file is left running" loaded $server
 check "and uninstall says so" says "$server"
+
+# Phones on your network: off at first, and the choice outlasts an update.
+rm -f "$agents/$server.plist" "$fake/loaded/$server"
+run uninstall
+env_of() { plutil -extract "EnvironmentVariables.$1" raw -o - "$agents/$server.plist" 2>/dev/null; }
+this_mac_only() { [ "$(env_of T3CODE_HOST)" = 127.0.0.1 ] && ! env_of T3CODE_LAN >/dev/null; }
+on_the_network() { [ "$(env_of T3CODE_LAN)" = true ] && ! env_of T3CODE_HOST >/dev/null; }
+run lan on
+check "lan needs an install" failed
+run install
+check "a new install is for this Mac only" this_mac_only
+check "and says how to reach it from a phone" says "For a phone: meshrouter.sh lan on"
+run lan
+check "lan needs on or off" failed
+run lan on
+check "lan on works" ok
+check "lan on lets the network in" on_the_network
+check "with the server running" loaded $server
+run status
+check "status says lan is on" says "lan:        on"
+echo "v7 (2026-01-07)" >"$fake/head"
+run install
+check "an update works with lan on" installed "v7 (2026-01-07)"
+check "and keeps it on" on_the_network
+run lan off
+check "lan off works" ok
+check "lan off is for this Mac only again" this_mac_only
+run lan on
+run uninstall
+run install
+check "uninstall forgets lan" this_mac_only
+
+# The tunnel token is for a website only: asked with --website, and an existing one keeps working.
+# Runs the script in a terminal of its own, and presses Return when asked for the token.
+in_terminal() {
+  status=0
+  python3 - env -i HOME="$home" PATH="$bin:/usr/bin:/bin" TMPDIR="$tmp" FAKE_DIR="$fake" \
+    "$script" "$@" >"$tmp/out" 2>&1 <<'END' || status=$?
+import os, pty, select, sys
+
+pid, terminal = pty.fork()
+if pid == 0:
+    os.execv("/usr/bin/env", ["env", *sys.argv[2:]])
+seen, answered = b"", False
+while True:
+    if not select.select([terminal], [], [], 120)[0]:
+        os.kill(pid, 9)
+        break
+    try:
+        data = os.read(terminal, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    seen += data
+    if not answered and b"Paste it here" in seen:
+        os.write(terminal, b"\n")
+        answered = True
+sys.stdout.buffer.write(seen)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) & 255)
+END
+}
+silent() { ! says "$1"; }
+in_terminal install
+check "install without --website works" ok
+check "and asks for no tunnel token" silent "Tunnel token:"
+check "and checks no gate token" silent "gate token"
+run status
+check "status without a tunnel checks no gate token" silent "gate token"
+in_terminal install --website
+check "install --website works" ok
+check "and asks for the tunnel token" says "Tunnel token:"
+(umask 077 && echo "made-up" >"$app/tunnel-token")
+in_terminal install
+check "an existing token keeps working" loaded com.example.meshrouter.tunnel
+check "without asking again" silent "Tunnel token:"
+check "and the gate token is checked" says "gate token"
+run uninstall --remove-token
 
 if [ $failures != 0 ]; then echo "$failures failed."; exit 1; fi
 echo "All install checks passed."

@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -13,7 +14,7 @@ import {
   BearerConnectionRegistration,
 } from "./catalog.ts";
 import { gateTokenRefusedError, mapRemoteEnvironmentError } from "./errors.ts";
-import { BearerConnectionTarget, GATE_CONNECTION_ID_PREFIX } from "./model.ts";
+import { BearerConnectionTarget, GATE_CONNECTION_ID_PREFIX, type SessionRead } from "./model.ts";
 
 const GateComputer = Schema.Struct({
   id: Schema.String,
@@ -57,23 +58,35 @@ export function gateRegistration(computer: KnownComputer, origin: string) {
   });
 }
 
+/** What the computer says about the gate's session with it; null without an answer. */
+export const readGateSession = Effect.fn("clientRuntime.connection.readGateSession")(
+  function* (input: { readonly httpBaseUrl: string }) {
+    const state = yield* Effect.option(fetchRemoteSessionState(input));
+    if (Option.isNone(state)) return null;
+    return { state: state.value, at: yield* Clock.currentTimeMillis } satisfies SessionRead;
+  },
+);
+
 /**
- * Reads a computer's descriptor. That is public, so it also asks whether the computer accepts the
+ * Reads a computer's descriptor. That is public, so it also takes the computer's answer about the
  * gate's credential: a refused WebSocket tells a browser nothing.
  */
 export const describeGateComputer = Effect.fn("clientRuntime.connection.describeGateComputer")(
-  function* (input: { readonly label: string; readonly httpBaseUrl: string }) {
-    const { httpBaseUrl } = input;
+  function* (input: {
+    readonly label: string;
+    readonly httpBaseUrl: string;
+    readonly session: Effect.Effect<SessionRead | null>;
+  }) {
     const [descriptor, session] = yield* Effect.all(
       [
-        fetchRemoteEnvironmentDescriptor({ httpBaseUrl }).pipe(
+        fetchRemoteEnvironmentDescriptor({ httpBaseUrl: input.httpBaseUrl }).pipe(
           Effect.mapError((error) => mapRemoteEnvironmentError(error)),
         ),
-        Effect.option(fetchRemoteSessionState({ httpBaseUrl })),
+        input.session,
       ],
       { concurrency: "unbounded" },
     );
-    if (Option.isSome(session) && !session.value.authenticated) {
+    if (session?.state.authenticated === false) {
       return yield* gateTokenRefusedError(input.label);
     }
     return descriptor;
@@ -117,11 +130,15 @@ export interface GateComputersInput {
     known: number,
     unseen: ReadonlyArray<string>,
     offlineNames: ReadonlyArray<string>,
+    listed: ReadonlyArray<string>,
   ) => void;
   readonly onCameOnline: () => void;
 }
 
-/** Each emission is the full set of computers the connection registry should hold. */
+/**
+ * Each emission is the full set of computers the connection registry should hold. A poll that
+ * finds new computers may emit more than once, as each one answers.
+ */
 export const makeGateRegistrations = (input: GateComputersInput) =>
   Stream.suspend(() => {
     const { origin } = input;
@@ -161,44 +178,70 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
     const poll = Effect.gen(function* () {
       const list = yield* listComputers;
       // A list that could not be read changes nothing.
-      if (Option.isNone(list)) return registrations();
+      if (Option.isNone(list)) return Stream.succeed(registrations());
       const { computers } = list.value;
       const off = computers.flatMap(({ id, online }) => (online ? [] : [id]));
       for (const id of off) {
         offline.add(id);
         described.delete(id);
       }
-      const answers = yield* Effect.forEach(
-        computers.filter((computer) => computer.online && !described.has(computer.id)),
-        describe,
-        { concurrency: "unbounded" },
-      );
-      for (const answer of answers) {
-        if (Option.isNone(answer)) continue;
-        const { id } = answer.value;
-        described.set(id, answer.value);
-        if (offline.delete(id)) input.onCameOnline();
-      }
+
       for (const { id, online, problem } of computers) {
         if (!online) continue;
         if (problem === "token") refusing.add(id);
         else if (refusing.delete(id)) input.onCameOnline();
       }
-      known = nextKnownComputers(known, computers, described);
-      input.write(encodeKnown(known));
-      const unseen = computers.flatMap(({ id, label, online }) =>
-        online || known.some((computer) => computer.id === id) ? [] : [label],
+
+      // Each answer counts as it arrives, so a slow computer holds up no other.
+      const unread = computers.filter((computer) => computer.online && !described.has(computer.id));
+      let waiting = unread.length;
+      const take = (answer: Option.Option<KnownComputer>) => {
+        waiting -= 1;
+        if (Option.isNone(answer)) return [];
+        const { id } = answer.value;
+        described.set(id, answer.value);
+        if (offline.delete(id)) input.onCameOnline();
+        const next = nextKnownComputers(known, computers, described);
+        // Early only to add: dropping a computer deletes its threads, and one still being
+        // read may turn out to be the same environment under a new id.
+        const onlyAdds =
+          next.length > known.length &&
+          known.every((was) => next.some((is) => is.environmentId === was.environmentId));
+        // The last answer's list is the one `finish` emits.
+        if (!onlyAdds || waiting === 0) return [];
+        known = next;
+        return [registrations()];
+      };
+
+      const finish = Effect.sync(() => {
+        known = nextKnownComputers(known, computers, described);
+        input.write(encodeKnown(known));
+        const unseen = computers.flatMap(({ id, label, online }) =>
+          online || known.some((computer) => computer.id === id) ? [] : [label],
+        );
+        // A computer's own name, as the app shows it while it is on, over the gate's short one.
+        const offlineNames = computers.flatMap(({ id, label, online }) =>
+          online ? [] : [known.find((computer) => computer.id === id)?.label ?? label],
+        );
+        input.onPolled(
+          off,
+          known.length,
+          unseen,
+          offlineNames,
+          computers.map(({ id }) => id),
+        );
+        return registrations();
+      });
+
+      return Stream.fromIterable(unread).pipe(
+        Stream.mapEffect(describe, { concurrency: "unbounded", unordered: true }),
+        Stream.flatMap((answer) => Stream.fromIterable(take(answer))),
+        Stream.concat(Stream.fromEffect(finish)),
       );
-      // A computer's own name, as the app shows it while it is on, over the gate's short one.
-      const offlineNames = computers.flatMap(({ id, label, online }) =>
-        online ? [] : [known.find((computer) => computer.id === id)?.label ?? label],
-      );
-      input.onPolled(off, known.length, unseen, offlineNames);
-      return registrations();
     });
 
     return Stream.concat(
       Stream.succeed(registrations()),
-      input.ticks.pipe(Stream.mapEffect(() => poll)),
+      input.ticks.pipe(Stream.flatMap(() => Stream.unwrap(poll))),
     );
   });

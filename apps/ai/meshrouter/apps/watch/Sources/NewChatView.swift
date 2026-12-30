@@ -5,6 +5,7 @@ struct NewChatView: View {
     var started: (ChatLink) -> Void
 
     @Environment(Model.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var computer = ""
     @State private var project = ""
     @State private var account = ""
@@ -60,7 +61,7 @@ struct NewChatView: View {
                 Label("Speak", systemImage: "mic.fill").font(.headline)
             }
             .listItemTint(.white.opacity(0.22))
-            .disabled(picks == nil || project.isEmpty)
+            .disabled(chosen == nil || picks == nil || project.isEmpty)
             if let problem {
                 Text(problem).font(.footnote).foregroundStyle(.red).listRowBackground(Color.clear)
             }
@@ -86,8 +87,8 @@ struct NewChatView: View {
                                     Text(one.name)
                                 }
                             }
-                            // Wrapped, an address gets hyphens it does not have.
-                            .lineLimit(1)
+                            // Wrapped, an address gets hyphens it does not have; at accessibility sizes let it wrap so it is not cut off.
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             .truncationMode(.middle)
                             .tag(one.id)
                         }
@@ -111,14 +112,24 @@ struct NewChatView: View {
         problem = projects.isEmpty ? "Add a project on this computer first." : nil
         accounts = nil
         picks = nil
+        // Asked before: Speak works at once, and the answer below puts right what changed.
+        if let known = model.knownAccounts(on: computer) { offer(known) }
         do {
             let found = try await model.accounts(on: computer)
-            let before = model.remembered("account.\(computer)")
-            accounts = found
-            choose(found.toStartWith(remembered: before)?.id ?? "")
+            if found != accounts { offer(found) }
             if found.isEmpty { problem = "No account is signed in on this computer." }
         } catch {
             if let message = model.explain(error) { problem = message }
+        }
+    }
+
+    private func offer(_ found: [Account]) {
+        accounts = found
+        if let chosen, let picks {
+            self.picks = Picks(chosen, wanted: picks)
+        } else if !speaking {
+            // While speaking the choice stays: the computer refuses an account it no longer has.
+            choose(found.toStartWith(remembered: model.remembered("account.\(computer)"))?.id ?? "")
         }
     }
 

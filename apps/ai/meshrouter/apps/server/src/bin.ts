@@ -5,6 +5,7 @@ import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
 
 import { isEntrypoint } from "./entrypoint.ts";
+import { startWorkerThreads } from "./workerThreads.ts";
 
 // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
 async function loadCliMain(): Promise<typeof import("./binMain.ts")> {
@@ -80,6 +81,8 @@ if (
     const { run } = await import("@effect/platform-node-shared/NodeChildProcessProxy");
     run();
   } else {
+    // Helpers such as `__document-text` and `acp-mcp-call` are short-lived and serve no clients.
+    if (!/^(?:__|acp-mcp-)/.test(process.argv[2] ?? "")) startWorkerThreads();
     const { runCliCommand } = await loadCliMain();
     await runCliCommand();
   }

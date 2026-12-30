@@ -1,3 +1,5 @@
+import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import { makeOpenCodeSignIn } from "./auth.ts";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
@@ -53,6 +55,7 @@ import {
   openCode2CommandsToServerProviderSlashCommands,
   openCode2ProviderModels,
   openCode2SkillsToServerProviderSkills,
+  openCodeHasNoSignIn,
   openCodeSkillsToServerProviderSkills,
   openCodeCommandsToServerProviderSlashCommands,
   openCodeProviderModels,
@@ -77,6 +80,11 @@ import {
   type ProviderInstance,
 } from "@t3tools/provider-core/server/driver";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
+import {
+  inheritedProviderCredentialNames,
+  openCodeAccountFolder,
+  withoutVariables,
+} from "@t3tools/provider-core/server/accountFolder";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { providerProbeEnvironment } from "@t3tools/provider-core/server/snapshotProbe";
 import {
@@ -293,18 +301,32 @@ export const OpenCodeDriver: ProviderDriver<
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const digest = yield* Digest.Digest;
     const host = yield* ProviderHost.ProviderHost;
-    const processEnv = yield* mergeProviderInstanceEnvironment(environment);
+    const processEnv = yield* mergeProviderInstanceEnvironment(
+      environment,
+      withoutVariables(
+        yield* HostProcess.Environment,
+        inheritedProviderCredentialNames(
+          "opencode",
+          openCodeAccountFolder(environment),
+          environment,
+        ),
+      ),
+    );
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const stampInstance = withInstanceIdentity({
       instanceId,
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    // A configured server holds its own sign-ins, on whatever machine it runs.
+    const canAuthenticate = config.serverUrl.trim() === "" && (yield* hasSignInTerminal);
+    const stampIdentity: typeof stampInstance = (draft) =>
+      withSignInSetup(stampInstance(draft), { canAuthenticate });
     const effectiveConfig = {
       ...config,
       enabled,
@@ -443,14 +465,14 @@ export const OpenCodeDriver: ProviderDriver<
         connection.events,
         loadOpenCode2DirectoryCatalog(connection.client, machineDirectory(connection)),
       );
-    // Locations whose scan T3 saw end on the current server; a scan is announced only once.
+    // Locations whose scan MeshRouter saw end on the current server; a scan is announced only once.
     let scans = { url: "", scanned: new Set<string>() };
     // Skills that appear after a location's scan, such as a new SKILL.md or an MCP server's skills,
     // are announced by another skill.updated.
     const skillRescans = yield* Queue.unbounded<string, Cause.Done>();
     yield* Effect.addFinalizer(() => Queue.end(skillRescans));
     const skillUpdates = new Map<string, number>();
-    // Locations T3 has listed, by the cwd the registry asked for.
+    // Locations MeshRouter has listed, by the cwd the registry asked for.
     const listed = new Map<string, string>();
     const driverScope = yield* Effect.scope;
     // A configured server keeps one connection, so a dropped event stream is resubscribed on read.
@@ -561,7 +583,7 @@ export const OpenCodeDriver: ProviderDriver<
             stream._tag === "None" || seen.has(directory),
             processEnv,
           );
-          // A location loaded before T3 watched never announces its scan; wait for it only once.
+          // A location loaded before MeshRouter watched never announces its scan; wait for it only once.
           seen.add(directory);
           listed.set(directory, cwd);
           // The listener rescans a listed location itself; a first read may miss what it announced.
@@ -886,7 +908,38 @@ export const OpenCodeDriver: ProviderDriver<
       ),
     );
 
+    const auth = canAuthenticate
+      ? yield* makeOpenCodeSignIn({
+          instanceId,
+          binaryPath: effectiveConfig.binaryPath,
+          environment: processEnv,
+          home: yield* HostProcess.HomeDirectory,
+          cwd: host.paths.cwd,
+          enabled,
+          generation: runtimeProbe.get.pipe(
+            Effect.map((probed) => probed.generation),
+            Effect.orElseSucceed(() => "v1" as const),
+          ),
+          run: (args) =>
+            openCodeRuntime
+              .runOpenCodeCommand({
+                binaryPath: effectiveConfig.binaryPath,
+                args,
+                environment: processEnv,
+              })
+              .pipe(Effect.ignore),
+          // A running server has read the old sign-ins.
+          onChanged: serverOwner.closeIdle.pipe(
+            Effect.andThen(openCode2Server.closeIdle),
+            Effect.andThen(snapshot.refresh),
+            Effect.ignoreCause({ log: true }),
+          ),
+          hasNoSignIn: snapshot.getSnapshot.pipe(Effect.map(openCodeHasNoSignIn)),
+        })
+      : undefined;
+
     return {
+      ...(auth === undefined ? {} : { auth }),
       instanceId,
       driverKind: DRIVER_KIND,
       continuationIdentity,

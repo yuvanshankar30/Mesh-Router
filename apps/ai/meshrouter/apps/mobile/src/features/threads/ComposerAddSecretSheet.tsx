@@ -127,7 +127,7 @@ export function ComposerAddSecretSheet(props: {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="always"
-        contentContainerClassName="gap-4 px-5 pt-2 pb-8"
+        contentContainerClassName="gap-4 px-[20px] pt-2 pb-8"
       >
         <Text className="font-sans text-sm leading-5 text-foreground-muted">
           {secretRequestPrivacyNote({ delivery: "file" }, m)}

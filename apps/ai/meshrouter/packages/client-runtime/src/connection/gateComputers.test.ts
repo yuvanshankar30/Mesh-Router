@@ -1,5 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
@@ -11,6 +12,7 @@ import {
   gateRegistration,
   makeGateRegistrations,
   nextKnownComputers,
+  readGateSession,
 } from "./gateComputers.ts";
 
 const ORIGIN = "https://ai.example.com";
@@ -91,9 +93,13 @@ describe("gate computers", () => {
   it.effect("says when the computer refuses the gate's token", () =>
     Effect.gen(function* () {
       const state = { tokenWorks: false };
+      const { httpBaseUrl } = gateBaseUrls(ORIGIN, "pc");
       const describeIt = describeGateComputer({
         label: "Workshop",
-        httpBaseUrl: gateBaseUrls(ORIGIN, "pc").httpBaseUrl,
+        httpBaseUrl,
+        session: readGateSession({ httpBaseUrl }).pipe(
+          Effect.provideService(HttpClient.HttpClient, gate(state)),
+        ),
       }).pipe(Effect.provideService(HttpClient.HttpClient, gate(state)));
       expect(yield* Effect.flip(describeIt)).toMatchObject({
         _tag: "ConnectionBlockedError",
@@ -157,6 +163,79 @@ describe("gate computers", () => {
       expect(polls).toBe(3);
       expect(online).toEqual([1]);
       expect(written.at(-1)).toBe('[{"id":"pc","label":"Workshop","environmentId":"env-pc"}]');
+    }),
+  );
+
+  /** A gate listing these computers; `answer` says when and as what each describes itself. */
+  const listing = (ids: ReadonlyArray<string>, answer: (id: string) => Effect.Effect<string>) =>
+    HttpClient.make((request) => {
+      const path = new URL(request.url).pathname;
+      const reply = (body: unknown) => HttpClientResponse.fromWeb(request, Response.json(body));
+      if (path === "/gate/computers") {
+        return Effect.succeed(
+          reply({ computers: ids.map((id) => ({ id, label: id, online: true })) }),
+        );
+      }
+      const id = path.split("/")[2]!;
+      return Effect.map(answer(id), (environmentId) =>
+        reply({
+          environmentId,
+          label: id,
+          platform: { os: "linux", arch: "x64" },
+          serverVersion: "1.0.0",
+          capabilities: { repositoryIdentity: true },
+        }),
+      );
+    });
+
+  const connectionIds = (
+    emissions: ReadonlyArray<ReadonlyArray<ReturnType<typeof gateRegistration>>>,
+  ) => emissions.map((entries) => entries.map((entry) => entry.target.connectionId));
+
+  it.effect("registers a computer that answers while another stays silent", () =>
+    Effect.gen(function* () {
+      const emitted = yield* makeGateRegistrations({
+        origin: ORIGIN,
+        ticks: Stream.make(1),
+        read: () => null,
+        write: () => {},
+        onPolled: () => {},
+        onCameOnline: () => {},
+      }).pipe(
+        Stream.take(2),
+        Stream.runCollect,
+        Effect.provideService(
+          HttpClient.HttpClient,
+          listing(["mac", "pc"], (id) => (id === "mac" ? Effect.never : Effect.succeed("env-pc"))),
+        ),
+      );
+      expect(connectionIds(emitted)).toEqual([[], ["gate:pc"]]);
+    }),
+  );
+
+  it.effect("never drops an environment while its new id is still being read", () =>
+    Effect.gen(function* () {
+      // The other computer answers first.
+      const macAnswered = yield* Deferred.make<void>();
+      const emitted = yield* makeGateRegistrations({
+        origin: ORIGIN,
+        ticks: Stream.make(1),
+        read: () => JSON.stringify([pc]),
+        write: () => {},
+        onPolled: () => {},
+        onCameOnline: () => {},
+      }).pipe(
+        Stream.runCollect,
+        Effect.provideService(
+          HttpClient.HttpClient,
+          listing(["pc-new", "mac"], (id) =>
+            id === "mac"
+              ? Effect.as(Deferred.succeed(macAnswered, undefined), "env-mac")
+              : Effect.as(Deferred.await(macAnswered), "env-pc"),
+          ),
+        ),
+      );
+      expect(connectionIds(emitted)).toEqual([["gate:pc"], ["gate:pc-new", "gate:mac"]]);
     }),
   );
 });

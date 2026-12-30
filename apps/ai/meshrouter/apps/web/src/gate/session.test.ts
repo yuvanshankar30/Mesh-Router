@@ -104,21 +104,14 @@ describe("gate session", () => {
       vi.stubGlobal("WebSocket", vi.fn());
       vi.stubGlobal("BroadcastChannel", undefined);
       vi.stubGlobal("fetch", async (input: string) =>
-        // The guard's own look at the session on opening is not a question about a refusal.
-        input !== "/gate/session"
-          ? signedOutFrom(input)
-          : asked.mock.calls.length === 0 && !refused
-            ? new Response(null, { status: 503 })
-            : asked(),
+        input !== "/gate/session" ? signedOutFrom(input) : asked(),
       );
-      let refused = false;
       Object.assign(window, { addEventListener: vi.fn() });
       session.installGateGuards();
       local.setItem("t3code:composer-drafts:v1", "draft");
       return {
         asked,
         request: (path: string) => {
-          refused = true;
           return fetch(path);
         },
       };
@@ -254,8 +247,91 @@ describe("gate session", () => {
     expect(deleted).toEqual(["t3code:connection-runtime"]);
   });
 
+  it.each(["email", "expired", "signed out"])(
+    "blocks startup with old titles, drafts and computers after a change (%s)",
+    async (change) => {
+      let info = { email: "a@example.com", createdAt: "first" };
+      vi.stubGlobal("fetch", async (url: string) =>
+        url === "/gate/session" ? Response.json(info) : new Response(null, { status: 204 }),
+      );
+      await session.clearEarlierSession();
+      const keys = ["t3code:composer-drafts:v1", "meshrouter:computers", "thread-title"];
+      for (const key of keys) local.setItem(key, "old");
+      tab.setItem("thread", "old");
+      if (change === "signed out") await session.signOut();
+      info = {
+        email: change === "expired" ? info.email : "b@example.com",
+        createdAt: change === "email" ? "first" : "second",
+      };
+      expect(await session.clearEarlierSession()).toBe(false);
+      for (const key of keys) expect(local.getItem(key)).toBeNull();
+      expect(tab.getItem("thread")).toBeNull();
+      expect(deleted).toContain("t3code:connection-runtime");
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("clears only itself when a tab from an earlier sign-in is opened again", async () => {
+    let info = { email: "a@example.com", createdAt: "first" };
+    vi.stubGlobal("fetch", async () => Response.json(info));
+    await session.clearEarlierSession();
+    const oldTab = tab;
+    oldTab.setItem("t3code:sidebar-project-scope:v1", "old");
+
+    // Another tab signs in again and gets a draft.
+    stubBrowser();
+    info = { email: "b@example.com", createdAt: "second" };
+    await session.clearEarlierSession();
+    local.setItem("t3code:composer-drafts:v1", "new draft");
+    deleted.length = 0;
+
+    Object.assign(window, { sessionStorage: oldTab });
+    expect(await session.clearEarlierSession()).toBe(true);
+    expect(oldTab.getItem("t3code:sidebar-project-scope:v1")).toBeNull();
+    expect(local.getItem("t3code:composer-drafts:v1")).toBe("new draft");
+    expect(deleted).toEqual([]);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it.each(["read", "write"])(
+    "clears cached chats after a saved list %s gets a 401",
+    async (action) => {
+      const { readSaved, writeSaved } = await import("./savedSessions/remote");
+      local.setItem("t3code:composer-drafts:v1", "old draft");
+      const refused = async () => Response.json({ error: "signed_out" }, { status: 401 });
+      if (action === "read") {
+        expect(await readSaved(refused, new Set(["lab"]))).toEqual({ kind: "signed-out" });
+      } else {
+        expect(await writeSaved(refused, [{ id: "lab_one", session: null }])).toBe("signed-out");
+      }
+      expect(local.getItem("t3code:composer-drafts:v1")).toBeNull();
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("does not claim old caches when a database cannot be cleared", async () => {
+    stubBrowser(true);
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ email: "b@example.com", createdAt: "second" }),
+    );
+    const checked = expect(session.clearEarlierSession()).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await checked;
+    expect(local.getItem("meshrouter:gate-session:v2")).toBeNull();
+  });
+
+  it("does not open cached chats without an answer from the gate", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+    await expect(session.clearEarlierSession()).rejects.toThrow();
+  });
+
   it("clears data left by an earlier sign-in, once", async () => {
-    let info = { createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-01-01T08:00:00.000Z" };
+    let info = {
+      email: "a@example.com",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      expiresAt: "2026-01-01T08:00:00.000Z",
+    };
     vi.stubGlobal("fetch", async () => Response.json(info));
     local.setItem("t3code:composer-drafts:v1", "draft");
     local.setItem("meshrouter:gate-session", "2026-01-01T08:00:00.000Z");
@@ -273,7 +349,11 @@ describe("gate session", () => {
     expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
     expect(reload).not.toHaveBeenCalled();
 
-    info = { createdAt: "2026-01-03T00:00:00.000Z", expiresAt: "2026-01-03T08:00:00.000Z" };
+    info = {
+      ...info,
+      createdAt: "2026-01-03T00:00:00.000Z",
+      expiresAt: "2026-01-03T08:00:00.000Z",
+    };
     await session.clearEarlierSession();
     expect([...local.items.keys()]).toEqual([]);
     expect(deleted).toEqual(["t3code:connection-runtime"]);
@@ -283,6 +363,7 @@ describe("gate session", () => {
   it("clears drafts when an old stored expiry does not match the current session", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({
+        email: "a@example.com",
         createdAt: "2026-01-03T00:00:00.000Z",
         expiresAt: "2026-01-03T08:00:00.000Z",
       }),
@@ -297,17 +378,16 @@ describe("gate session", () => {
   });
 
   it("compares the old expiry when the gate sends no start time", async () => {
-    let info: { expiresAt: string } = { expiresAt: "2026-01-01T08:00:00.000Z" };
+    let info = { email: "a@example.com", expiresAt: "2026-01-01T08:00:00.000Z" };
     vi.stubGlobal("fetch", async () => Response.json(info));
-    local.setItem("t3code:composer-drafts:v1", "draft");
-
     await session.clearEarlierSession();
+    local.setItem("t3code:composer-drafts:v1", "draft");
     await session.clearEarlierSession();
     expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
     expect(local.getItem("meshrouter:gate-session")).toBe("2026-01-01T08:00:00.000Z");
     expect(reload).not.toHaveBeenCalled();
 
-    info = { expiresAt: "2026-01-02T08:00:00.000Z" };
+    info = { ...info, expiresAt: "2026-01-02T08:00:00.000Z" };
     await session.clearEarlierSession();
     expect([...local.items.keys()]).toEqual([]);
     expect(reload).toHaveBeenCalledTimes(1);

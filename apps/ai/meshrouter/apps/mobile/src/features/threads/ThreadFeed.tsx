@@ -237,6 +237,8 @@ import {
   subscribeClipboardWriteStart,
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE, MAX_CONTROL_TEXT_SCALE } from "../../lib/typography";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -396,7 +398,7 @@ import {
 } from "../../state/entities";
 import { useThreadChipIcons } from "./useThreadChipIcons";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { GATE_ORIGIN } from "../../gate/session";
+import { GATE_ORIGIN, HAS_GATE_ADDRESS } from "../../gate/session";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -478,8 +480,8 @@ const TURN_FOLD_HEIGHT = 42;
 const REFLOW_ANCHOR_TTL_MS = 1_000;
 const FEED_PADDING_TOP = 12;
 const VIEWED_IMAGE_GAP = 8;
+const COLLAGE_GAP = 2;
 const USER_BUBBLE_HORIZONTAL_PADDING = 3.5 * 3.5;
-const ASSISTANT_ROW_HORIZONTAL_PADDING = 3.5;
 // Virtualization remounts old rows; only newly created content should replay an entrance.
 const FRESH_ENTRY_WINDOW_MS = 3_000;
 function isFreshTimestamp(input: string): boolean {
@@ -637,6 +639,7 @@ function AssistantForkButton(props: {
       accessibilityRole="button"
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
+      hitSlop={8}
       onPress={() => {
         fork({ sourceThreadId: props.projectedItem.sourceThreadId, runId });
       }}
@@ -674,6 +677,7 @@ function AssistantShareButton(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={gt`Share response`}
+      hitSlop={8}
       onPress={() => {
         void Haptics.selectionAsync();
         Share.share({ message: props.text }).catch((cause: unknown) =>
@@ -1006,7 +1010,7 @@ function MessageAttachmentFile(props: {
       className="my-1"
       style={{ width: 280, maxWidth: "100%" }}
     >
-      <View className="min-w-0 flex-row items-center overflow-hidden rounded-xl border border-border bg-card">
+      <View className="min-w-0 flex-row items-center overflow-hidden rounded-[12px] bg-grouped-card">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Open ${{ name: attachment.name }}`}
@@ -1045,7 +1049,7 @@ function MessageAttachmentFile(props: {
             accessibilityLabel={gt`Download ${{ name: attachment.name }}`}
             accessibilityState={{ disabled, busy: opening }}
             disabled={disabled}
-            className="mr-1 min-h-11 w-11 items-center justify-center rounded-lg active:bg-subtle disabled:opacity-40"
+            className="mr-1 min-h-[44px] w-[44px] items-center justify-center rounded-lg active:bg-subtle disabled:opacity-40"
             onPress={() => shareFile(sourceIdentifier)}
           >
             <SymbolView name="arrow.down" size={16} tintColorClassName="accent-foreground-muted" />
@@ -1079,7 +1083,7 @@ function UserMessageMedia(props: {
       : attachments.length === 2 || (attachments.length === 3 && index === 0)
         ? 192
         : attachments.length === 3
-          ? (192 - StyleSheet.hairlineWidth) / 2
+          ? (192 - COLLAGE_GAP) / 2
           : 96,
   });
   const media = [
@@ -1151,15 +1155,15 @@ function UserMessageMedia(props: {
   ];
   return collage ? (
     <View
-      className="overflow-hidden rounded-[20px] bg-border"
-      style={{ width: 320, maxWidth: "100%", alignSelf: "flex-end", gap: StyleSheet.hairlineWidth }}
+      className="overflow-hidden rounded-[12px]"
+      style={{ width: 320, maxWidth: "100%", alignSelf: "flex-end", gap: COLLAGE_GAP }}
     >
       {media.length === 3 ? (
-        <View className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
+        <View className="flex-row" style={{ gap: COLLAGE_GAP }}>
           <View className="min-w-0" style={{ flex: 3 }}>
             {media[0]!.content}
           </View>
-          <View className="min-w-0" style={{ flex: 2, gap: StyleSheet.hairlineWidth }}>
+          <View className="min-w-0" style={{ flex: 2, gap: COLLAGE_GAP }}>
             {media[1]!.content}
             {media[2]!.content}
           </View>
@@ -1169,7 +1173,7 @@ function UserMessageMedia(props: {
           .filter((_, index) => index % 2 === 0)
           .map((item, index) => (
             // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; position is the stable identity
-            <View key={index} className="flex-row" style={{ gap: StyleSheet.hairlineWidth }}>
+            <View key={index} className="flex-row" style={{ gap: COLLAGE_GAP }}>
               <View className="min-w-0 flex-1">{item.content}</View>
               {media[index * 2 + 1] ? (
                 <View className="min-w-0 flex-1">{media[index * 2 + 1]!.content}</View>
@@ -1177,7 +1181,6 @@ function UserMessageMedia(props: {
             </View>
           ))
       )}
-      <View pointerEvents="none" className="absolute inset-0 rounded-[20px] border border-border" />
     </View>
   ) : (
     <View className="items-end gap-2">
@@ -1185,17 +1188,10 @@ function UserMessageMedia(props: {
         <View
           // oxlint-disable-next-line react/no-array-index-key -- delivery re-ids attachments; a new key would remount the media
           key={index}
-          className={loneVideo ? undefined : "overflow-hidden rounded-[20px]"}
+          className={loneVideo ? undefined : "overflow-hidden rounded-[12px]"}
           style={{ width: item.image ? undefined : 320, maxWidth: "100%" }}
         >
           {item.content}
-          {/* A lone video draws its own edge; its frame can be narrower than its actions. */}
-          {loneVideo ? null : (
-            <View
-              pointerEvents="none"
-              className="absolute inset-0 rounded-[20px] border border-border"
-            />
-          )}
         </View>
       ))}
     </View>
@@ -1284,7 +1280,7 @@ function UserMessageVideo(props: {
   const source = current ?? shown;
   if (source === null) {
     return (
-      <View className="aspect-video items-center justify-center rounded-[20px] bg-black">
+      <View className="aspect-video items-center justify-center rounded-[12px] bg-black">
         {preview.error ? (
           <Text className="p-3 text-center text-xs text-white/70">{preview.error.message}</Text>
         ) : (
@@ -1298,7 +1294,7 @@ function UserMessageVideo(props: {
       source={source}
       thumbnailKey={JSON.stringify(["user-message-video", props.messageId, props.index])}
       onPlaybackStart={props.onPlaybackStart}
-      borderRadius={20}
+      borderRadius={12}
       loneMaxWidth={props.loneMaxWidth}
     />
   );
@@ -1450,10 +1446,10 @@ function ArtifactTemplateCard(props: {
   const direction = textDirection(props.template.displayName);
   return (
     <View
-      className="my-2 min-w-0 flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3"
+      className="my-2 min-w-0 flex-row items-center gap-3 rounded-[12px] bg-grouped-card px-3 py-3"
       style={direction ? { direction } : undefined}
     >
-      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-subtle">
+      <View className="h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-secondary">
         <SymbolView
           name={ARTIFACT_TEMPLATE_SYMBOL_BY_KIND[props.template.artifactKind]}
           size={20}
@@ -1462,7 +1458,7 @@ function ArtifactTemplateCard(props: {
         />
       </View>
       <View className="min-w-0 flex-1">
-        <Text className="font-t3-bold text-sm text-foreground" numberOfLines={1}>
+        <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
           {props.template.displayName}
         </Text>
         <Text className="text-xs text-foreground-muted">
@@ -1732,7 +1728,7 @@ function MarkdownDetailsFold(props: {
   const [expanded, setExpanded] = useState(props.initiallyOpen);
   const iconSubtleColor = useUniwindTheme()["--color-icon-subtle"];
   return (
-    <View className="my-2 border-y border-border">
+    <View className="my-2">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={props.summary}
@@ -1907,7 +1903,7 @@ function OpenSenderThreadButton(props: {
   return (
     <Pressable
       accessibilityRole="link"
-      hitSlop={6}
+      hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
       onPress={() =>
         openLinkedThread({
           environmentId: String(props.environmentId),
@@ -1924,7 +1920,7 @@ function OpenSenderThreadButton(props: {
 
 function ThreadHomeWidgetUnsupported() {
   return (
-    <View className="mb-3 gap-1 rounded-[20px] border border-border bg-card-alt p-4">
+    <View className="mb-3 gap-1 rounded-[20px] bg-grouped-card p-[16px]">
       <Text className="font-t3-medium text-sm text-foreground">
         <T>Home Screen widget</T>
       </Text>
@@ -2034,7 +2030,7 @@ function ThreadAutomationMessageRow(props: {
           {props.scheduledTaskId ? (
             <Pressable
               accessibilityRole="link"
-              hitSlop={6}
+              hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
               onPress={() => openSettings(navigation, "SettingsScheduledTasks")}
             >
               <Text className="font-t3-medium text-xs text-foreground-secondary">
@@ -2042,7 +2038,7 @@ function ThreadAutomationMessageRow(props: {
               </Text>
             </Pressable>
           ) : null}
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          <Text className="text-xs tabular-nums text-foreground-secondary">
             {props.timestampLabel}
           </Text>
           <UserMessageCopyButton
@@ -2057,7 +2053,7 @@ function ThreadAutomationMessageRow(props: {
   );
 }
 
-/** Leads with why T3 Code compacted, when it did so without being asked. */
+/** Leads with why MeshRouter compacted, when it did so without being asked. */
 function compactionLabel(
   label: string,
   title: string | undefined,
@@ -2094,7 +2090,7 @@ function RunFoldWorking(props: {
     <Text
       key={props.rowSizing.textSizeKey}
       numberOfLines={1}
-      className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+      className="shrink text-row-detail tabular-nums text-foreground-muted"
     >
       {gt`Working for ${{
         duration: formatWholeSecondsDuration(nowMs - Date.parse(props.startedAt), messages),
@@ -2147,13 +2143,15 @@ function RunFoldButton({
     else onToggle(entry.runId);
   };
 
+  const { fontScale } = useWindowDimensions();
+
   return (
     <View className="min-w-0 flex-1">
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: entry.expanded, busy: loading }}
         onPress={toggle}
-        hitSlop={4}
+        hitSlop={8}
         className="min-w-0 flex-1 flex-row items-center gap-2"
         style={{
           minHeight: Math.max(
@@ -2171,8 +2169,8 @@ function RunFoldButton({
         ) : (
           <Text
             key={rowSizing.textSizeKey}
-            numberOfLines={1}
-            className="shrink font-t3-medium text-sm tabular-nums text-foreground-muted"
+            numberOfLines={lineLimit(1, fontScale)}
+            className="shrink text-row-detail tabular-nums text-foreground-muted"
           >
             {entry.label}
             {error ? ` · ${error}` : ""}
@@ -2189,7 +2187,7 @@ function RunFoldButton({
         <View
           accessible={false}
           importantForAccessibility="no-hide-descendants"
-          className="gap-2 px-1 pb-2"
+          className="gap-2 pb-2"
         >
           {(["40%", "60%", "33%"] as const).map((width) => (
             <View key={width} className="flex-row items-center gap-2">
@@ -2217,7 +2215,7 @@ type AssistantMessageRowProps = {
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly showAssistantMeta: boolean;
   readonly failedRun: boolean;
-  readonly markdownContentWidth: number;
+  readonly contentWidth: number;
   readonly markdownStyles: MarkdownStyleSet;
   readonly markdownLinkHandlers: MarkdownLinkHandlers;
   readonly renderMarkdownImage: MarkdownImageRenderer;
@@ -2259,14 +2257,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
   const enterAnimated = isFreshTimestamp(message.createdAt);
   const content = (
     <Animated.View
-      className={cn(
-        showAssistantMeta && !failedRun ? "mb-5 px-1" : "mb-1 px-1",
-        hasWideBlock && "w-full",
-      )}
+      className={cn(showAssistantMeta && !failedRun ? "mb-5" : "mb-1", hasWideBlock && "w-full")}
       {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
     >
       {renderedText.trim().length > 0 ? (
-        <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+        <MarkdownImageAvailableWidthContext value={props.contentWidth}>
           <AssistantMarkdownContent
             markdown={shownMarkdown}
             environmentId={props.environmentId}
@@ -2290,7 +2285,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         onPlaybackStart={props.onPlaybackStart}
       />
       {showAssistantMeta ? (
-        <View className="mt-1 flex-row items-center gap-1">
+        <View className="mt-1 flex-row items-center gap-1 ios:-ml-[8px]">
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
             text={renderedText}
@@ -2322,7 +2317,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconSize={props.replyActionSize.icon}
             windowsDrivePaths={props.markdownLinkHandlers.windowsDrivePaths}
           />
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          <Text className="text-xs tabular-nums text-foreground-secondary">
             {props.formatMessageTime(message.updatedAt)}
           </Text>
         </View>
@@ -2371,6 +2366,7 @@ function renderFeedEntry(
     readonly copiedRowId: string | null;
     readonly expandedWorkRows: Record<string, boolean>;
     readonly workRowSizing: ReturnType<typeof deriveThreadWorkLogSizing>;
+    readonly fontScale: number;
     readonly workGroupScrollPositions: Map<string, ThreadWorkGroupScrollPosition>;
     readonly expandedWorkRowHeights: Map<string, number>;
     readonly onWorkGroupResize: (key: string, height: number) => void;
@@ -2401,7 +2397,6 @@ function renderFeedEntry(
     readonly themeAppearance: "light" | "dark";
     readonly duoColumns: boolean;
     readonly userBubbleMaxWidth: number;
-    readonly markdownContentWidth: number;
     readonly contentWidth: number;
     readonly threadTitle: string;
     readonly workflowOpening: WorkflowOpening | null;
@@ -2432,7 +2427,7 @@ function renderFeedEntry(
 
   if (entry.type === "pending-fold") {
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
+      <View className="mb-1 flex-row items-center">
         <View
           className="min-h-11 min-w-0 flex-1 flex-row items-center"
           style={{
@@ -2442,7 +2437,7 @@ function renderFeedEntry(
           <Text
             key={props.workRowSizing.textSizeKey}
             numberOfLines={1}
-            className="shrink font-t3-medium text-sm text-foreground-muted"
+            className="shrink text-row-detail text-foreground-muted"
           >
             {m(msg({ context: "message not yet sent" })`Pending`)}
           </Text>
@@ -2466,7 +2461,7 @@ function renderFeedEntry(
               msg`${plural({ count }, { one: part`${{ count }} agent`, other: part`${{ count }} agents` })}`,
             );
     return (
-      <View className="mb-1 flex-row items-center border-b border-border-subtle px-2">
+      <View className="mb-1 flex-row items-center">
         {entry.agentsOnly ? null : entry.workingSince && !entry.agents ? (
           <View className="min-h-11 min-w-0 flex-1 flex-row items-center">
             <RunFoldWorking
@@ -2492,9 +2487,15 @@ function renderFeedEntry(
             accessibilityLabel={m(msg`Open agents, ${{ agents: agentsLabel }}`)}
             accessibilityHint={m(msg("Opens this turn's subagents"))}
             onPress={props.onOpenAgents}
-            className="min-h-[44px] max-w-[52%] flex-row items-center gap-1 pl-2 active:opacity-70"
+            className={cn(
+              "min-h-[44px] flex-row items-center gap-1 pl-2 active:opacity-70",
+              props.fontScale < LARGE_TEXT_SCALE && "max-w-[52%]",
+            )}
           >
-            <Text numberOfLines={1} className="shrink font-t3-medium text-sm text-foreground-muted">
+            <Text
+              numberOfLines={lineLimit(1, props.fontScale)}
+              className="shrink text-row-detail text-foreground-muted"
+            >
               {agentsLabel}
             </Text>
             <SymbolView name="chevron.right" size={12} tintColor={iconSubtleColor} />
@@ -2550,8 +2551,8 @@ function renderFeedEntry(
 
   if (entry.type === "sent-message") {
     return (
-      <View className="mb-1 px-1">
-        <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+      <View className="mb-1">
+        <MarkdownImageAvailableWidthContext value={props.contentWidth}>
           <AssistantMarkdownContent
             markdown={entry.text}
             environmentId={props.environmentId}
@@ -2630,6 +2631,7 @@ function renderFeedEntry(
         iconSubtleColor={iconSubtleColor}
         summary={entry.summary}
         summaryKind={entry.summaryKind}
+        lineChanges={entry.lineChanges}
         themeAppearance={props.themeAppearance}
         toolSurface={entry.toolSurface}
         toolIcon={entry.toolIcon}
@@ -3020,7 +3022,7 @@ function renderFeedEntry(
                         attachmentId={attachment.uploadedAttachmentId}
                         name={attachment.name}
                         mimeType={attachment.mimeType}
-                        className="h-[140px] w-[180px] rounded-[14px]"
+                        className="h-[140px] w-[180px] rounded-[12px]"
                         onPressPreview={props.onPressPreview}
                       />
                     ) : attachment.type === "image" ? (
@@ -3042,7 +3044,7 @@ function renderFeedEntry(
                       >
                         <Image
                           source={{ uri: attachment.previewUri }}
-                          style={{ width: 180, height: 140, borderRadius: 14 }}
+                          style={{ width: 180, height: 140, borderRadius: 12 }}
                         />
                       </Pressable>
                     ) : voiceMessageDuration(attachment) !== null ? (
@@ -3071,8 +3073,8 @@ function renderFeedEntry(
                             mimeType={attachment.mimeType}
                             className={
                               inlineAttachmentIds.size
-                                ? "h-24 w-24 rounded-[14px] bg-user-bubble-foreground/15"
-                                : "aspect-[1.3] w-full rounded-[14px] bg-user-bubble-foreground/15"
+                                ? "h-24 w-24 rounded-[12px] bg-user-bubble-foreground/15"
+                                : "aspect-[1.3] w-full rounded-[12px] bg-user-bubble-foreground/15"
                             }
                             onPressPreview={props.onPressPreview}
                           />
@@ -3149,7 +3151,7 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+              <Text className="text-xs tabular-nums text-foreground-secondary">
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
                 entry.id !== props.pendingFoldMessageId
@@ -3209,7 +3211,7 @@ function renderFeedEntry(
         attachments={attachments}
         showAssistantMeta={showAssistantMeta}
         failedRun={entry.failedRun}
-        markdownContentWidth={props.markdownContentWidth}
+        contentWidth={props.contentWidth}
         markdownStyles={styles}
         markdownLinkHandlers={props.markdownLinkHandlers}
         renderMarkdownImage={props.renderMarkdownImage}
@@ -3562,7 +3564,7 @@ function ThreadFeedPlaceholder(props: {
       }}
     >
       <View className="max-w-[320px] items-center gap-2">
-        <Text className="text-center font-t3-bold text-lg text-foreground">{props.title}</Text>
+        <Text className="text-center font-t3-medium text-lg text-foreground">{props.title}</Text>
         <Text className="text-center text-sm leading-normal text-foreground-secondary">
           {props.detail}
         </Text>
@@ -3880,7 +3882,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     fileShareSourceIdentifier,
     () => showToast(gt`Saved to Photos`),
   );
-  const horizontalPadding = splitLayout ? 20 : 16;
+  const horizontalPadding = splitLayout ? 24 : 20;
   const contentLeftInset = props.contentSideInsets?.left ?? 0;
   const contentRightInset = props.contentSideInsets?.right ?? 0;
   const usableViewportWidth = Math.max(0, viewportWidth - contentLeftInset - contentRightInset);
@@ -3891,7 +3893,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const contentWidth = Math.max(0, usableViewportWidth - contentHorizontalPadding * 2);
   const userBubbleMaxWidth = contentWidth * 0.85;
-  const markdownContentWidth = Math.max(0, contentWidth - ASSISTANT_ROW_HORIZONTAL_PADDING * 2);
   const reviewCommentBubbleWidth = Math.min(Math.max(280, contentWidth * 0.85), contentWidth);
   const barInset = useBarInset();
   const columnTopInset = useContentTopInset();
@@ -3906,13 +3907,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const iconSubtleColor = theme["--color-icon-subtle"];
   const { buttonSize: androidButtonSize, smallIconSize: androidIconSize } =
     useAndroidControlSizing();
-  const replyActionSize = useMemo(
-    () =>
-      Platform.OS === "android"
-        ? { button: androidButtonSize, icon: androidIconSize }
-        : { button: 28, icon: 13 },
-    [androidButtonSize, androidIconSize],
-  );
+  const replyActionSize = useMemo(() => {
+    if (Platform.OS === "android") return { button: androidButtonSize, icon: androidIconSize };
+    const scale = Math.min(fontScale, MAX_CONTROL_TEXT_SCALE);
+    return { button: Math.round(28 * scale), icon: Math.round(16 * scale) };
+  }, [androidButtonSize, androidIconSize, fontScale]);
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
   const openSkillInstructions = (path: string) => {
@@ -3923,7 +3922,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       path: fileRoutePathSegments(path),
     });
   };
-  // The message's own server serves T3 Code, so its thread routes open here too.
+  // The message's own server serves MeshRouter, so its thread routes open here too.
   const parseMessageThreadLink = (href: string) => {
     const connection = appAtomRegistry.get(
       environmentSession.preparedConnectionValueAtom(props.environmentId),
@@ -4300,7 +4299,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             gt`Thread`,
           actions: [
             { id: "open-thread", title: gt`Open thread` },
-            { id: "copy-thread-link", title: gt`Copy link` },
+            // The link opens on the website, so a build without one has none to copy.
+            ...(HAS_GATE_ADDRESS ? [{ id: "copy-thread-link", title: gt`Copy link` }] : []),
           ],
         };
       }
@@ -5496,6 +5496,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             copiedRowId,
             expandedWorkRows,
             workRowSizing,
+            fontScale,
             workGroupScrollPositions,
             expandedWorkRowHeights,
             unsettledTurnId,
@@ -5525,7 +5526,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             themeAppearance,
             duoColumns,
             userBubbleMaxWidth,
-            markdownContentWidth,
             contentWidth,
             threadTitle: props.threadTitle,
             skills: props.skills,

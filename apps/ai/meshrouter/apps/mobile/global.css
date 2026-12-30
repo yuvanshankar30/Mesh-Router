@@ -42,6 +42,12 @@
   --text-2xl--line-height: 32px;
   --text-3xl: 30px;
   --text-3xl--line-height: 36px;
+  --text-page-title: 22px;
+  --text-page-title--line-height: 28px;
+  --text-row-title: 17px;
+  --text-row-title--line-height: 22px;
+  --text-row-detail: 15px;
+  --text-row-detail--line-height: 20px;
 }
 
 /* ─── Custom utilities ──────────────────────────────────────────────── */

@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
@@ -23,8 +23,8 @@ import { requestConfirmDialog } from "../../confirmDialog";
 import { isGateApp } from "../../env";
 import { useAccountName } from "../../gate/accountName";
 import { DevicesDialog } from "../../gate/DevicesDialog";
-import { macConnectDevice } from "../../gate/devices";
 import { signOut, signOutEverywhere } from "../../gate/session";
+import { openComputers, openConnectPhone } from "../connect/connectEvents";
 import { NOTIFICATION_MODE_LABELS } from "../../threadNotifications";
 import { useTheme } from "../../hooks/useTheme";
 import { toastManager } from "../ui/toast";
@@ -276,8 +276,6 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
   };
   const name = useAccountName() ?? gt`Account`;
   const [devicesOpen, setDevicesOpen] = useState(false);
-  // On the website this is in the Devices window. This Mac's own page asks the Mac app.
-  const macConnect = isGateApp() ? undefined : macConnectDevice();
   const endSession = (end: () => Promise<void>) =>
     void end().catch(() =>
       toastManager.add({
@@ -345,12 +343,7 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
           <MenuItem onClick={onOpenWrapped}>
             <T>Wrapped 2026</T>
           </MenuItem>
-          {/* A local app has no sign-in and so nothing to list or end. */}
-          {macConnect ? (
-            <MenuItem onClick={macConnect}>
-              <T>Connect a device</T>
-            </MenuItem>
-          ) : null}
+          {/* With no website, this computer connects phones and other computers itself. */}
           {isGateApp() ? (
             <>
               <MenuItem onClick={() => setDevicesOpen(true)}>
@@ -363,13 +356,22 @@ function SidebarAccountMenu({ onOpenWrapped }: { onOpenWrapped: () => void }) {
                 <T>Sign out everywhere</T>
               </MenuItem>
             </>
-          ) : null}
+          ) : (
+            <>
+              <MenuItem onClick={openConnectPhone}>
+                <T>Connect a phone</T>
+              </MenuItem>
+              <MenuItem onClick={openComputers}>
+                <T>Computers</T>
+              </MenuItem>
+            </>
+          )}
           <MenuSeparator />
           <MenuItem
             className="text-xs text-muted-foreground"
             render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}
           >
-            <T>Unofficial fork based on T3 Code source</T>
+            <T>Open source licenses</T>
           </MenuItem>
         </MenuPopup>
       </Menu>
@@ -420,6 +422,7 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
 });
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+  const gt = useGT();
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -459,6 +462,23 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           <SidebarHostPressureWarning />
           <SidebarUpdatePill />
         </ul>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              aria-label={gt`Settings`}
+              size="icon-sm"
+              variant="ghost-muted"
+              onClick={() => {
+                closeMobileSidebar();
+                void navigate({ to: "/settings/$", params: { _splat: "" } });
+              }}
+            />
+          }
+          label={gt`Settings`}
+          side="top"
+        >
+          <SettingsIcon className="size-4" />
+        </SharedTooltipTrigger>
         <SidebarUsageRing
           onOpenUsage={() => {
             closeMobileSidebar();

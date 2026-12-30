@@ -13,7 +13,8 @@ import {
   type MonitorState,
 } from "./monitor.ts";
 import { computer, offline, requestHeaders, startsWithin } from "./proxy.ts";
-import type { Settings } from "./settings.ts";
+import type { SavedChange, SavedRow } from "./saved.ts";
+import { computersOf, peopleOf, personOf, type Settings } from "./settings.ts";
 import { type WatchInput, type WatchReply, watchCall } from "./watch.ts";
 
 /** `device` was connected with a code, `watch` was vouched for by a phone, `website` is the rest. */
@@ -50,7 +51,7 @@ type Connect = {
   number: string | null;
   approved: number;
 };
-type Live = { hash: string; upstream: WebSocket };
+type Live = { hash: string; person: string; upstream: WebSocket };
 
 const SIGNED_OUT_CODE = 4401;
 const PORT_REFUSED = "x-t3-tunnel-port-refused";
@@ -97,7 +98,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
   return class Gate extends DurableObject<E> {
     readonly sockets = new Map<WebSocket, Live>();
     readonly busy = new Map<string, { start: number; n: number }>();
-    connecting = 0;
+    /** Connections being made, by person. */
+    readonly connecting = new Map<string, number>();
     private monitorRunning = false;
     readonly settings: Settings;
 
@@ -114,8 +116,65 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
          CREATE TABLE IF NOT EXISTS one_time_codes (hash TEXT PRIMARY KEY, challenge TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, parent TEXT);
          CREATE TABLE IF NOT EXISTS devices (hash TEXT PRIMARY KEY, name TEXT NOT NULL, removed INTEGER);
          CREATE TABLE IF NOT EXISTS connects (parent TEXT PRIMARY KEY, hash TEXT NOT NULL, email TEXT NOT NULL, created INTEGER NOT NULL, challenge TEXT, name TEXT, number TEXT, approved INTEGER NOT NULL DEFAULT 0);
-         CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);`,
+         CREATE TABLE IF NOT EXISTS rate (key TEXT PRIMARY KEY, start INTEGER NOT NULL, n INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS saved (person TEXT NOT NULL, computer TEXT NOT NULL, session TEXT NOT NULL, updated TEXT NOT NULL, row TEXT NOT NULL, PRIMARY KEY (person, computer, session));
+         CREATE TABLE IF NOT EXISTS emails (email TEXT PRIMARY KEY, person TEXT NOT NULL);`,
       );
+      this.forgetRemoved();
+    }
+
+    /**
+     * New settings arrive with a new start. Whatever belongs to a person or computer that is no
+     * longer in them goes now, so that adding the same one again brings nothing back.
+     */
+    forgetRemoved(): void {
+      const sql = this.ctx.storage.sql;
+      this.sweep();
+      // An email can be another person's now, and what it signed in before is not theirs. An older
+      // gate kept no note of whose it was: it had one person, who is `owner`.
+      const was = new Map(
+        sql
+          .exec<{ email: string; person: string }>("SELECT email, person FROM emails")
+          .toArray()
+          .map(({ email, person }) => [email, person]),
+      );
+      const moved = ({ email }: { email: string }) =>
+        personOf(this.settings, email) !== (was.get(email) ?? "owner");
+      const sessions = sql.exec<{ hash: string; email: string }>("SELECT hash, email FROM sessions");
+      for (const { hash } of sessions.toArray().filter(moved)) this.end(hash);
+      for (const table of ["one_time_codes", "connects"]) {
+        const emails = sql.exec<{ email: string }>(`SELECT DISTINCT email FROM ${table}`).toArray();
+        for (const { email } of emails.filter(moved))
+          sql.exec(`DELETE FROM ${table} WHERE email = ?`, email);
+      }
+      sql.exec("DELETE FROM emails");
+      for (const { id, emails } of peopleOf(this.settings))
+        for (const email of emails)
+          sql.exec("INSERT OR REPLACE INTO emails (email, person) VALUES (?, ?)", email, id);
+      const kept = new Set(
+        peopleOf(this.settings).flatMap(({ id, emails }) =>
+          computersOf(this.settings, emails[0] ?? "").map((entry) => `${id}/${entry.id}`),
+        ),
+      );
+      const saved = sql
+        .exec<{ person: string; computer: string }>("SELECT DISTINCT person, computer FROM saved")
+        .toArray();
+      for (const { person, computer } of saved)
+        if (!kept.has(`${person}/${computer}`))
+          sql.exec("DELETE FROM saved WHERE person = ? AND computer = ?", person, computer);
+    }
+
+    /** The person behind a session that still stands, and their own computers. */
+    caller(hash: string) {
+      const session = this.find(hash);
+      const person = session && personOf(this.settings, session.email);
+      return session && person
+        ? { person, computers: computersOf(this.settings, session.email) }
+        : null;
+    }
+
+    emailsOf(person: string | null): string[] {
+      return peopleOf(this.settings).find(({ id }) => id === person)?.emails ?? [];
     }
 
     /** Cron calls this RPC directly. It is not a browser route. */
@@ -198,10 +257,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     }
 
     signInAllowed(ip: string): boolean {
-      // Per address first, so one blocked address does not use up everyone's share.
-      return (
-        this.count(`signin:${ip}`, LIMITS.signInPerIp) && this.count("signin", LIMITS.signInOverall)
-      );
+      return this.count(`signin:${ip}`, LIMITS.signInPerIp);
     }
 
     connectAllowed(ip: string): boolean {
@@ -220,9 +276,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       const token = newToken();
       const hash = await sha256(token);
       if (previous) this.end(previous);
-      const from = parent === null ? null : this.find(parent);
-      if (parent !== null && !from) return null;
-      this.insert(hash, email, from ?? undefined);
+      if (parent !== null && this.find(parent)?.email !== email) return null;
+      this.insert(hash, email, parent);
       if (parent !== null)
         this.ctx.storage.sql.exec(
           "INSERT INTO children (hash, parent) VALUES (?, ?)",
@@ -243,10 +298,21 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       );
     }
 
-    insert(hash: string, email: string, from?: Session): void {
+    insert(hash: string, email: string, parent: string | null = null): void {
       const now = Date.now();
+      const { sql } = this.ctx.storage;
       this.sweep();
-      this.ctx.storage.sql.exec(
+      const from = parent === null ? null : this.find(parent);
+      // The phone that vouches for this watch stays, however long it was unused: they end together.
+      const over = sql.exec<{ hash: string }>(
+        `SELECT hash FROM sessions WHERE email IN (SELECT value FROM json_each(?))
+         ORDER BY hash IS ? DESC, seen DESC LIMIT -1 OFFSET ?`,
+        JSON.stringify(this.emailsOf(personOf(this.settings, email))),
+        parent,
+        LIMITS.sessionsPerPerson - 1,
+      );
+      for (const old of over.toArray()) this.end(old.hash);
+      sql.exec(
         "INSERT INTO sessions (hash, email, created, seen) VALUES (?, ?, ?, ?)",
         hash,
         email,
@@ -293,16 +359,19 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .toArray()[0];
       if (!row || row.challenge !== challenge) return null;
       if (Date.now() - row.created >= LIMITS.appCodeMs) return null;
-      return this.settings.allowedEmails.includes(row.email)
-        ? { email: row.email, parent: row.parent }
-        : null;
+      return personOf(this.settings, row.email) === null
+        ? null
+        : { email: row.email, parent: row.parent };
     }
 
-    /** A code that connects one device. It replaces the older one this browser session made. */
+    /**
+     * A code that connects one device. It replaces the older one this browser session made. The
+     * Google sign-in behind `email` must be of the person whose browser this is.
+     */
     async createConnectCode(email: string, parent: string): Promise<string | null> {
       const code = newToken();
       const hash = await sha256(code);
-      if (!this.find(parent)) return null;
+      if (!this.isTheirs(parent, email)) return null;
       this.ctx.storage.sql.exec(
         "INSERT OR REPLACE INTO connects (parent, hash, email, created) VALUES (?, ?, ?, ?)",
         parent,
@@ -322,7 +391,13 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         )
         .toArray()[0];
       if (!row || Date.now() - row.created >= LIMITS.connectCodeMs) return null;
-      return this.find(row.parent) && this.settings.allowedEmails.includes(row.email) ? row : null;
+      return this.isTheirs(row.parent, row.email) ? row : null;
+    }
+
+    /** Whether a session stands and an email is of the same person as it. */
+    isTheirs(hash: string, email: string): boolean {
+      const caller = this.caller(hash);
+      return caller !== null && caller.person === personOf(this.settings, email);
     }
 
     codeState(parent: string): CodeState {
@@ -390,7 +465,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .toArray()
         .flatMap(({ hash }) => {
           const session = this.find(hash);
-          if (!session) return [];
+          if (!session || !this.isTheirs(own, session.email)) return [];
           return {
             id: hash,
             name: this.nameOf(hash),
@@ -403,9 +478,13 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         });
     }
 
-    /** Ends a session, and remembers that a person did so: the device then deletes its chats. */
-    remove(hash: string): void {
-      if (!this.find(hash)) return;
+    /**
+     * Ends a session of the person who asks from session `by`, and remembers that a person did so:
+     * the device then deletes its chats. Another person's is left alone, like one that is not there.
+     */
+    remove(by: string, hash: string): void {
+      const session = this.find(hash);
+      if (!session || !this.isTheirs(by, session.email)) return;
       this.ctx.storage.sql.exec(
         "UPDATE devices SET removed = ? WHERE hash = ? AND removed IS NULL",
         Date.now(),
@@ -426,21 +505,96 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       );
     }
 
-    voiceAllowed(): boolean {
-      return this.count("voice", LIMITS.voicePerMinute);
+    voiceAllowed(hash: string): boolean {
+      const caller = this.caller(hash);
+      return caller !== null && this.count(`voice:${caller.person}`, LIMITS.voicePerMinute);
+    }
+
+    savedAllowed(hash: string): boolean {
+      const caller = this.caller(hash);
+      return caller !== null && this.count(`saved:${caller.person}`, LIMITS.savedPerMinute);
+    }
+
+    /** Whether this person has as many live connections as one may have. */
+    isFull(person: string): boolean {
+      let open = this.connecting.get(person) ?? 0;
+      for (const live of this.sockets.values()) if (live.person === person) open++;
+      return open >= LIMITS.sockets;
+    }
+
+    /** Counts a connection as the person's while it is being made. */
+    async whileConnecting<T>(person: string, connect: () => Promise<T>): Promise<T> {
+      this.connecting.set(person, (this.connecting.get(person) ?? 0) + 1);
+      try {
+        return await connect();
+      } finally {
+        const left = (this.connecting.get(person) ?? 1) - 1;
+        if (left > 0) this.connecting.set(person, left);
+        else this.connecting.delete(person);
+      }
     }
 
     /** The Apple Watch's calls. Here, not in the Worker: a computer's answers can be megabytes. */
     async watch(hash: string, action: string, input: WatchInput): Promise<WatchReply> {
-      if (!this.find(hash)) return { status: 401, body: { error: "signed_out" } };
-      if (this.sockets.size + this.connecting >= LIMITS.sockets)
-        return { status: 503, body: { error: "too_many_sockets" } };
-      this.connecting++;
-      try {
-        return await watchCall(config, this.env, this.settings.computers, action, input);
-      } finally {
-        this.connecting--;
-      }
+      const caller = this.caller(hash);
+      if (!caller) return { status: 401, body: { error: "signed_out" } };
+      if (this.isFull(caller.person)) return { status: 503, body: { error: "too_many_sockets" } };
+      return this.whileConnecting(caller.person, () =>
+        watchCall(config, this.env, caller.computers, action, input),
+      );
+    }
+
+    /** The caller's saved chats on their own computers, the newest first. Null once signed out. */
+    savedRows(hash: string): SavedRow[] | null {
+      const caller = this.caller(hash);
+      if (!caller) return null;
+      return this.ctx.storage.sql
+        .exec<{ row: string }>(
+          `SELECT row FROM saved WHERE person = ? AND computer IN (SELECT value FROM json_each(?))
+           ORDER BY updated DESC LIMIT ?`,
+          caller.person,
+          JSON.stringify(caller.computers.map(({ id }) => id)),
+          LIMITS.savedListed,
+        )
+        .toArray()
+        .map(({ row }) => JSON.parse(row) as SavedRow);
+    }
+
+    /** Saves and removes the caller's rows: all of them, or none if one is not on their computers. */
+    saveRows(hash: string, { upsert, remove }: SavedChange): "saved" | "unknown" | "signed_out" {
+      const caller = this.caller(hash);
+      if (!caller) return "signed_out";
+      const own = new Set(caller.computers.map(({ id }) => id));
+      if (![...upsert, ...remove].every(({ computer }) => own.has(computer))) return "unknown";
+      const { person } = caller;
+      const { storage } = this.ctx;
+      const { sql } = storage;
+      storage.transactionSync(() => {
+        for (const row of upsert)
+          sql.exec(
+            "INSERT OR REPLACE INTO saved (person, computer, session, updated, row) VALUES (?, ?, ?, ?, ?)",
+            person,
+            row.computer,
+            row.sessionId,
+            row.updatedAt,
+            JSON.stringify(row),
+          );
+        for (const { computer, sessionId } of remove)
+          sql.exec(
+            "DELETE FROM saved WHERE person = ? AND computer = ? AND session = ?",
+            person,
+            computer,
+            sessionId,
+          );
+        if (upsert.length > 0)
+          sql.exec(
+            `DELETE FROM saved WHERE rowid IN
+             (SELECT rowid FROM saved WHERE person = ? ORDER BY updated DESC LIMIT -1 OFFSET ?)`,
+            person,
+            LIMITS.savedPerPerson,
+          );
+      });
+      return "saved";
     }
 
     /** The session behind a hash, if it still stands. Ends it (and its sockets) if not. */
@@ -449,7 +603,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", hash)
         .toArray()[0];
       if (!session) return null;
-      if (this.times(hash).endsAt > Date.now() && this.settings.allowedEmails.includes(session.email)) {
+      if (this.times(hash).endsAt > Date.now() && personOf(this.settings, session.email) !== null) {
         const parent = this.parentOf(hash);
         if (parent === null || this.find(parent)) return session;
       }
@@ -553,16 +707,20 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       for (const child of children) this.end(child.hash);
     }
 
-    endAll(): void {
+    /** Ends every session and unused code of the person behind one session, and nobody else's. */
+    endAll(by: string): void {
+      const emails = this.emailsOf(this.caller(by)?.person ?? null);
       // First, so a device whose time was already up does not count as removed.
       this.sweep();
-      this.ctx.storage.sql.exec("DELETE FROM sessions");
-      this.ctx.storage.sql.exec("DELETE FROM children");
-      this.ctx.storage.sql.exec("DELETE FROM one_time_codes");
-      this.ctx.storage.sql.exec("DELETE FROM connects");
-      this.ctx.storage.sql.exec("UPDATE devices SET removed = ? WHERE removed IS NULL", Date.now());
-      this.busy.clear();
-      this.drop(() => true);
+      const sql = this.ctx.storage.sql;
+      for (const email of emails) {
+        const sessions = sql
+          .exec<{ hash: string }>("SELECT hash FROM sessions WHERE email = ?", email)
+          .toArray();
+        for (const { hash } of sessions) this.remove(hash, hash);
+        sql.exec("DELETE FROM one_time_codes WHERE email = ?", email);
+        sql.exec("DELETE FROM connects WHERE email = ?", email);
+      }
     }
 
     drop(which: (live: Live) => boolean): void {
@@ -587,34 +745,39 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       await this.arm();
     }
 
-    /** WebSocket relay. Only the Worker can call this; it has checked Origin and the path. */
+    /**
+     * WebSocket relay. Only the Worker can call this; it has checked Origin, the path and whose
+     * computer it is. That last is checked again here, and on every message from the browser.
+     */
     override async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
-      const id = this.settings.computers.find((known) =>
-        url.pathname.startsWith(`/${known.id}/`),
-      )?.id;
       const hash = request.headers.get("x-gate-session");
-      if (!id || !hash || !this.find(hash)) return json(401, { error: "signed_out" });
-      if (this.sockets.size + this.connecting >= LIMITS.sockets)
-        return json(503, { error: "too_many_sockets" });
-      const upstream = computer(config, this.env, id);
+      const caller = hash && this.caller(hash);
+      if (!hash || !caller) return json(401, { error: "signed_out" });
+      const { person } = caller;
+      const entry = caller.computers.find((known) => url.pathname.startsWith(`/${known.id}/`));
+      if (!entry) return json(404, { error: "unknown_computer" });
+      const { id } = entry;
+      if (this.isFull(person)) return json(503, { error: "too_many_sockets" });
+      const upstream = computer(config, this.env, entry);
       if (!upstream) return offline();
 
       const headers = requestHeaders(request.headers, upstream.token);
       headers.set("upgrade", "websocket");
+      // Asked for by the gate itself, never copied from the browser. A list of 500 chats is 300 KB without it.
+      headers.set("sec-websocket-extensions", "permessage-deflate");
       let response: Response;
-      this.connecting++;
       try {
         const path = url.pathname.slice(id.length + 1) + url.search;
         const preview = path.split("?", 1)[0] === "/api/preview-stream/ws";
         const limit = preview ? LIMITS.previewConnectMs : LIMITS.connectMs;
-        response = await startsWithin(limit, (signal) =>
-          upstream.send(path, { headers, redirect: "manual", signal }),
+        response = await this.whileConnecting(person, () =>
+          startsWithin(limit, (signal) =>
+            upstream.send(path, { headers, redirect: "manual", signal }),
+          ),
         );
       } catch {
         return offline();
-      } finally {
-        this.connecting--;
       }
       const far = response.webSocket;
       if (response.status !== 101 || !far) {
@@ -626,8 +789,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       far.binaryType = "arraybuffer";
       far.accept();
       // The session may have ended while the computer was answering.
-      const session = this.find(hash);
-      if (!session) {
+      const allowed = () => this.caller(hash)?.computers.some((own) => own.id === id) === true;
+      if (!allowed()) {
         close(far, 1000);
         return json(401, { error: "signed_out" });
       }
@@ -635,7 +798,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       const [browser, near] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
       near.binaryType = "arraybuffer";
       near.accept();
-      this.sockets.set(near, { hash, upstream: far });
+      const live = { hash, person, upstream: far };
+      this.sockets.set(near, live);
       const forward = (to: WebSocket, data: string | ArrayBuffer) => {
         if (!this.sockets.has(near)) return;
         try {
@@ -647,7 +811,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         }
       };
       near.addEventListener("message", (event) => {
-        if (this.find(hash)) forward(far, event.data as string | ArrayBuffer);
+        if (allowed()) forward(far, event.data as string | ArrayBuffer);
+        else this.drop((one) => one === live);
       });
       far.addEventListener("message", (event) => forward(near, event.data as string | ArrayBuffer));
       const ended = (other: WebSocket) => (event: { code?: number; reason?: string }) => {

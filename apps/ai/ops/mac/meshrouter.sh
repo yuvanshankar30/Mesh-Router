@@ -1,15 +1,17 @@
 #!/bin/bash
 # MeshRouter on this Mac, one command each. Chats and projects are never deleted.
 #   meshrouter.sh install     checks what is needed, then builds, installs and starts it
+#                             (--website: also asks for the tunnel token a website needs)
 #   meshrouter.sh update      gets the newest version of main and installs it
 #   meshrouter.sh undo        goes back to the version before (run it again to go forward)
 #   meshrouter.sh status      shows the version, server, tunnel and gate token
+#   meshrouter.sh lan on|off  lets phones on your network reach this Mac, or stops that (off at first)
 #   meshrouter.sh renew [ID]  gives the gate a new token for this Mac (ID: its name there, mac)
 #   meshrouter.sh uninstall   removes the program (--remove-token: the tunnel token too)
 # Every one is safe to run again. install, update and undo back up the chats before the version
-# changes, and restart the server, which stops agents that are working right then. A MeshRouter
-# service that this script did not set up is left alone: install, update, undo and uninstall stop
-# and say so, unless --replace is given.
+# changes. Those and lan restart the server, which stops agents that are working right then. A
+# MeshRouter service that this script did not set up is left alone: install, update, undo, lan and
+# uninstall stop and say so, unless --replace is given.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +24,7 @@ agents="$HOME/Library/LaunchAgents"
 port=47821
 domain="gui/$(id -u)"
 replace=
+website=
 
 stop() { echo "$1" >&2; exit 1; }
 answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; }
@@ -45,9 +48,12 @@ check_needs() {
     need "Node 26 or newer from https://nodejs.org/en/download (found: ${found:-none})"
   fi
   pnpm --version >/dev/null 2>&1 || need "pnpm. Run: npm install -g pnpm@12.26.0 (put sudo in front if it says permission denied)"
-  found=$(cloudflared --version 2>/dev/null | awk '{ print $3; exit }') || true
-  [ "$(printf '%s\n' 2025.7.0 "${found:-0}" | sort -V | head -1)" = 2025.7.0 ] ||
-    need "cloudflared 2025.7.0 or newer (found: ${found:-none}). Run: brew install cloudflared, or get it from https://developers.cloudflare.com/tunnel/downloads/"
+  # Only a website has a tunnel.
+  if [ -n "$website" ] || [ -f "$app/tunnel-token" ]; then
+    found=$(cloudflared --version 2>/dev/null | awk '{ print $3; exit }') || true
+    [ "$(printf '%s\n' 2025.7.0 "${found:-0}" | sort -V | head -1)" = 2025.7.0 ] ||
+      need "cloudflared 2025.7.0 or newer (found: ${found:-none}). Run: brew install cloudflared, or get it from https://developers.cloudflare.com/tunnel/downloads/"
+  fi
   free=$(df -g "$HOME" | awk 'NR == 2 { print $4 }')
   [ "$free" -ge 8 ] || need "8 GB of free disk space (found: $free GB)"
   launchctl print "$domain" >/dev/null 2>&1 || need "You to be signed in at its own screen, so background programs can start"
@@ -66,7 +72,7 @@ check_needs() {
 }
 
 ask_tunnel_token() {
-  [ ! -f "$app/tunnel-token" ] && [ -t 0 ] || return 0
+  [ -n "$website" ] && [ ! -f "$app/tunnel-token" ] && [ -t 0 ] || return 0
   local text
   echo
   echo "Tunnel token: lets the MeshRouter site reach this Mac. In the Cloudflare dashboard, make a"
@@ -75,9 +81,7 @@ ask_tunnel_token() {
   echo
   [ -n "$text" ] || return 0
   text=$(grep -oE 'eyJ[A-Za-z0-9+/=_-]{20,}' <<<"$text" | tail -1) ||
-    stop "That is not a tunnel token (they start with eyJ). Run install again to retry."
-  mkdir -p "$app"
-  chmod 700 "$app"
+    stop "That is not a tunnel token (they start with eyJ). Run install --website again to retry."
   (umask 077 && printf '%s\n' "$text" >"$app/tunnel-token")
 }
 
@@ -231,6 +235,9 @@ install() {
   # Before anything that can refuse to go on: the service may be down.
   finish_way_back all
   check_needs
+  # The daily reminder runs from here even when no tunnel is set up.
+  mkdir -p "$app"
+  chmod 700 "$app"
   ask_tunnel_token
   local new work had=
   # Only changes to the app itself make a new version.
@@ -259,12 +266,39 @@ install() {
   "$here/install-runner.sh" "$work/app" || go_back "$had" "$new"
   if [ -f "$app/tunnel-token" ]; then
     "$here/install.sh" --node "$runner/MeshRouter"
+  elif [ -f "$runner/lan" ]; then
+    echo "Phones on your network can reach it. To stop that: meshrouter.sh lan off"
   else
-    echo "No tunnel yet, so only this Mac can reach the server. Run install again to add it."
+    echo "Only this computer can reach it. For a phone: meshrouter.sh lan on"
   fi
   install_reminder
   echo "Installed version $new."
-  gate_token check || true
+  check_gate_token
+}
+
+# Only a website uses the gate token, and only with a tunnel.
+check_gate_token() {
+  [ ! -f "$app/tunnel-token" ] || gate_token check || true
+}
+
+# The server reads this choice when install-runner.sh writes its service, so it outlasts an update.
+lan() {
+  case $1 in
+    on | off) ;;
+    *) stop "Use: meshrouter.sh lan on, or meshrouter.sh lan off" ;;
+  esac
+  refuse_other_services ours
+  finish_way_back ours
+  [ -d "$runner/app" ] || stop "Install MeshRouter first."
+  replace_services ours
+  if [ "$1" = on ]; then touch "$runner/lan"; else rm -f "$runner/lan"; fi
+  MESHROUTER_NODE="$runner/MeshRouter" "$here/install-runner.sh" "$runner/app" ||
+    stop "MeshRouter did not start. See $runner/server.log"
+  if [ "$1" = on ]; then
+    echo "Phones on your network can now reach this Mac. What they send is not encrypted there."
+  else
+    echo "Only this Mac can reach it now."
+  fi
 }
 
 # After a new version did not start: puts the one before back, and stops with a failure either way.
@@ -300,7 +334,8 @@ status() {
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi
-  gate_token check || true
+  if [ -f "$runner/lan" ]; then echo "lan:        on"; else echo "lan:        off"; fi
+  check_gate_token
   if [ -f "$app/config.json" ]; then "$here/status.sh"; else echo "tunnel:     not installed"; fi
 }
 
@@ -326,6 +361,7 @@ args=()
 for arg; do
   case $arg in
     --replace) replace=1 ;;
+    --website) website=1 ;;
     *) args+=("$arg") ;;
   esac
 done
@@ -334,6 +370,7 @@ case $action in
   update) update ;;
   undo) undo ;;
   status) status ;;
+  lan) lan "${args[0]:-}" ;;
   renew)
     [ -d "$runner/app" ] || stop "Install MeshRouter first."
     gate_token renew "${args[0]:-mac}" ;;

@@ -47,6 +47,20 @@ $switchFile = "$Root\bin\switch.txt"
 # This user, SYSTEM and Administrators.
 $trusted = $user.User.Value, 'S-1-5-18', 'S-1-5-32-544'
 
+# All commands use the install folder. Check it before reading a version, recovering a
+# stopped update or asking the installed programs for their versions as administrator.
+foreach ($path in $Root, "$Root\bin", "$Root\node", "$Root\app", "$Root\secrets",
+    "$Root\node\node.exe", "$Root\bin\cloudflared.exe", "$Root\secrets\tunnel-token",
+    $currentFile, $earlierFile, $switchFile) {
+  if (-not (Test-Path -LiteralPath $path)) { continue }
+  if ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    Stop-Here "Nothing was changed: $path is a link."
+  }
+  if ((Get-Acl -LiteralPath $path).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
+    Stop-Here "Nothing was changed: $path belongs to another account."
+  }
+}
+
 function Read-Server([string]$File) {
   if (Test-Path $File) { return (Get-Content $File -Raw).Trim() }
   # Installs from before this script have one fixed folder.
@@ -172,10 +186,6 @@ function Get-Needs {
   $drive = Get-PSDrive ($Root.Substring(0, 1)) -ErrorAction SilentlyContinue
   if (-not $drive) { $missing += "A drive for $Root (or choose another folder with -Root)" }
   elseif ($drive.Free -lt 10GB) { $missing += "10 GB of free space on drive $($drive.Name)" }
-  # Someone else's folder could hold programs that this script would then run as administrator.
-  if ((Test-Path $Root) -and (Get-Acl $Root).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
-    $missing += "A folder of your own: $Root belongs to another account (choose another with -Root)"
-  }
   if ((Test-Path "$Root\*") -and -not (Test-Ours)) {
     $missing += "An empty folder: $Root holds other files (choose another with -Root)"
   }
@@ -289,10 +299,6 @@ function Exit-WithRestoreSteps {
 # An install or undo that stopped halfway left a note. The next run finishes going back first.
 function Complete-Switch {
   if (-not (Test-Path $switchFile)) { return }
-  # This runs before the other checks, and the note names a program that would run as administrator.
-  if ((Get-Acl $Root).GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) {
-    Stop-Here "Nothing was changed: $Root belongs to another account."
-  }
   $old, $new = @(Get-Content $switchFile)
   Write-Host "An earlier change from $(Get-ServerVersion $old) to $(Get-ServerVersion $new) stopped halfway. Going back."
   Disable-OtherTasks

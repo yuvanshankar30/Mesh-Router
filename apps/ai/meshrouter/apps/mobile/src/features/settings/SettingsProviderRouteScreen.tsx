@@ -186,7 +186,7 @@ function ProviderPage({
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-[24px] px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {children}
@@ -256,7 +256,7 @@ function ProviderDetail(props: {
   if (!row) {
     return (
       <ProviderPage title={gt`Provider`} guarded={hasProviderDraft(draft)}>
-        <Text className="px-2 text-foreground-muted">
+        <Text className="px-4 text-foreground-muted">
           {gt`This provider is no longer available on this device.`}
         </Text>
       </ProviderPage>
@@ -440,6 +440,7 @@ function ProviderDetail(props: {
             environment={environment}
             instanceId={instanceId}
             instance={instance}
+            provider={provider}
             disabled={disabled}
             save={save}
           />

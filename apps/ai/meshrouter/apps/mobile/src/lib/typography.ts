@@ -8,6 +8,9 @@ export const MOBILE_TYPOGRAPHY = {
   title: { fontSize: 21, lineHeight: 28 },
   largeTitle: { fontSize: 26, lineHeight: 32 },
   display: { fontSize: 30, lineHeight: 36 },
+  pageTitle: { fontSize: 22, lineHeight: 28 },
+  rowTitle: { fontSize: 17, lineHeight: 22 },
+  rowDetail: { fontSize: 15, lineHeight: 20 },
 } as const;
 
 /** Twice the size, as WCAG 1.4.4 asks. iOS goes past three times, which leaves a row one word. */
@@ -37,4 +40,7 @@ export const MOBILE_TEXT_CLASSES = {
   title: "text-xl",
   largeTitle: "text-2xl",
   display: "text-3xl",
+  pageTitle: "text-page-title",
+  rowTitle: "text-row-title",
+  rowDetail: "text-row-detail",
 } as const satisfies Record<keyof typeof MOBILE_TYPOGRAPHY, string>;

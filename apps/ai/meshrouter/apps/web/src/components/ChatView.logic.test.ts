@@ -385,6 +385,80 @@ describe("resolveComposerProviderSelection", () => {
     ).toBe(api);
   });
 
+  it.each([
+    ["codex", "pi"],
+    ["pi", "codex"],
+  ])("uses the new program after an API account moves from %s to %s", (previous, current) => {
+    const api = entry(current, "api-openrouter", {
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    });
+    const thread = importedThread(api.instanceId);
+    expect(
+      deriveLockedProvider({
+        thread: {
+          ...thread,
+          runtime: {
+            ...readySession,
+            providerName: ProviderDriverKind.make(previous),
+            providerInstanceId: api.instanceId,
+          },
+        },
+        selectedProvider: null,
+        threadProvider: api.instanceId,
+        providers: [api.snapshot],
+      }),
+    ).toBe(current);
+  });
+
+  it.each(["removed", "disabled"])(
+    "requires a choice after a started chat's account is %s",
+    (state) => {
+      const account = entry("pi", "api-openrouter", {
+        apiProvider: { id: "openrouter", name: "OpenRouter" },
+        enabled: false,
+      });
+      const other = entry("pi", "api-other", {
+        apiProvider: { id: "deepseek", name: "DeepSeek" },
+        models: catalogModels,
+      });
+      const input = {
+        entries: state === "removed" ? [other] : [account, other],
+        lockedProvider: null,
+        lockedInstanceId: account.instanceId,
+        threadStarted: true,
+      };
+      const selection = resolveComposerProviderSelection({
+        ...input,
+        candidateInstanceIds: [account.instanceId],
+      });
+      expect(selection.selectedProviderEntry?.instanceId).toBeUndefined();
+      expect(selection.unavailableProviderInstanceId).toBe(account.instanceId);
+      expect(selection.compatibleEntries).toContain(other);
+      expect(
+        resolveComposerProviderSelection({
+          ...input,
+          candidateInstanceIds: [other.instanceId, account.instanceId],
+        }).selectedProviderEntry,
+      ).toBe(other);
+    },
+  );
+
+  it("keeps a started chat's own account when the pick runs on another program", () => {
+    const own = entry("pi", "api-openrouter", {
+      apiProvider: { id: "openrouter", name: "OpenRouter" },
+    });
+    const picked = entry("codex");
+    expect(
+      resolveComposerProviderSelection({
+        entries: [picked, own],
+        threadStarted: true,
+        candidateInstanceIds: [picked.instanceId, own.instanceId],
+        lockedProvider: own.driverKind,
+        lockedInstanceId: own.instanceId,
+      }).selectedProviderEntry,
+    ).toBe(own);
+  });
+
   it("keeps the session driver authoritative over instance and draft selections", () => {
     const selected = entry("claudeAgent", "claude_work");
     const sessionEntry = entry("ollama", "local_models");

@@ -5,8 +5,11 @@ import { expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as TestClock from "effect/testing/TestClock";
 
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -366,6 +369,67 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
         const disabled = yield* serverEnvironment.getDescriptor;
         expect(disabled.capabilities.agentActivityPublishing).toBe(false);
       }).pipe(Effect.provide(layerTest));
+    }),
+  );
+
+  it.effect("answers with the last values when the disk stalls, then with the late ones", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-server-environment-stall-test-",
+      });
+      const encode = (value: string) => new TextEncoder().encode(value);
+      const stored = new Map([
+        [PUBLISH_AGENT_ACTIVITY_SECRET, encode("true")],
+        [RELAY_URL_SECRET, encode("https://relay.example")],
+        [RELAY_ENVIRONMENT_CREDENTIAL_SECRET, encode("credential")],
+      ]);
+      const stalled = yield* Deferred.make<void>();
+      const diskBack = yield* Deferred.make<void>();
+      let stall = false;
+      const layerSecrets = Layer.succeed(
+        ServerSecretStore.ServerSecretStore,
+        ServerSecretStore.ServerSecretStore.of({
+          get: (name) =>
+            Effect.suspend(() =>
+              stall
+                ? Deferred.succeed(stalled, undefined).pipe(
+                    Effect.andThen(Deferred.await(diskBack)),
+                  )
+                : Effect.void,
+            ).pipe(Effect.map(() => Option.fromUndefinedOr(stored.get(name)))),
+          set: () => Effect.void,
+          create: () => Effect.void,
+          getOrCreateRandom: () => Effect.succeed(new Uint8Array()),
+          remove: () => Effect.void,
+        }),
+      );
+      yield* Effect.gen(function* () {
+        const { getDescriptor } = yield* ServerEnvironment.ServerEnvironment;
+        const publishing = getDescriptor.pipe(
+          Effect.map((descriptor) => descriptor.capabilities.agentActivityPublishing),
+        );
+        expect(yield* publishing).toBe(true);
+
+        stall = true;
+        stored.set(PUBLISH_AGENT_ACTIVITY_SECRET, encode("false"));
+        const waiting = yield* Effect.forkChild(publishing, { startImmediately: true });
+        yield* Deferred.await(stalled);
+        yield* TestClock.adjust("50 millis");
+        expect(yield* Fiber.join(waiting)).toBe(true);
+
+        stall = false;
+        yield* Deferred.succeed(diskBack, undefined);
+        expect(yield* publishing).toBe(false);
+      }).pipe(
+        Effect.provide(
+          ServerEnvironment.layer.pipe(
+            Layer.provide(layerSecrets),
+            Layer.provide(ServerSettings.layerTest()),
+            Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
+          ),
+        ),
+      );
     }),
   );
 });

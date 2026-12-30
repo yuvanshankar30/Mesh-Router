@@ -107,7 +107,7 @@ it.layer(layerTest)("service commands", (it) => {
   );
 
   it.effect.each(["install", "update"] as const)(
-    "%s changes nothing without a release source, so upstream T3 Code never replaces this server",
+    "%s changes nothing without a release source, so the upstream project never replaces this server",
     (command) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

@@ -33,12 +33,22 @@ export class Gate extends Production {
   rename(email: string) {
     this.ctx.storage.sql.exec("UPDATE sessions SET email = ?", email);
   }
+  forgetEmails() {
+    this.ctx.storage.sql.exec("DELETE FROM emails");
+  }
+  /** Every table but the request counts, as text. */
+  stored() {
+    const { sql } = this.ctx.storage;
+    return ["sessions", "children", "one_time_codes", "devices", "connects", "saved", "emails"]
+      .map((table) => `${table} ${JSON.stringify(sql.exec(`SELECT * FROM ${table}`).toArray())}`)
+      .join("\n");
+  }
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/__test/")) return handler.fetch(request, env);
+    if (!url.pathname.startsWith("/__test/")) return handler.fetch(request, env, ctx);
     const stub = env.GATE.get(env.GATE.idFromName("gate")) as unknown as Gate;
     const value = url.searchParams.get("value") ?? "";
     if (url.pathname === "/__test/monitor") await stub.monitorComputers(Number(value));
@@ -50,6 +60,15 @@ export default {
     if (url.pathname === "/__test/drop-alarm") await stub.dropAlarm();
     if (url.pathname === "/__test/rearm") await stub.rearm();
     if (url.pathname === "/__test/rename") await stub.rename(value);
+    if (url.pathname === "/__test/forget-emails") await stub.forgetEmails();
+    if (url.pathname === "/__test/stored") return new Response(await stub.stored());
+    // A live connection as the Worker would ask for it, without the Worker's own check.
+    if (url.pathname.startsWith("/__test/relay/"))
+      return stub.fetch(
+        new Request(`https://gate.internal/${value}/ws`, {
+          headers: { upgrade: "websocket", "x-gate-session": url.pathname.split("/")[3] ?? "" },
+        }),
+      );
     return new Response("ok");
   },
 };

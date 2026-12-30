@@ -110,12 +110,21 @@ const reply = (body, type, extra = {}) =>
   new Response(body, { headers: { "content-type": type, ...extra } });
 
 let monitorDown = false;
+/** How long its status takes. */
+let stall = 0;
+/** How many bytes of nothing come before its status and its chat list. */
+let pad = 0;
+const padded = (value) => reply(" ".repeat(pad) + JSON.stringify(value), "application/json");
+/** Everything this computer was asked since the last look. */
+const asked = [];
 
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     const headers = Object.fromEntries(request.headers);
     const path = url.pathname;
+    if (path === "/asked") return Response.json(asked.splice(0));
+    asked.push(`${request.method} ${path}${url.search}`);
     // Accepts the request and never answers, like a frozen server.
     if (headers.authorization === "Bearer frozen")
       await new Promise((resolve) => setTimeout(resolve, 60_000));
@@ -126,9 +135,28 @@ export default {
       monitorDown = url.search === "?on";
       return new Response("");
     }
+    if (path === "/stall") {
+      stall = Number(url.search.slice(1));
+      return new Response("");
+    }
+    // Packed when asked for, as a T3 server packs a big answer.
+    if (path === "/packed") {
+      const body = new Blob([JSON.stringify({ asked: headers["accept-encoding"] })]).stream();
+      return headers["accept-encoding"] === "gzip"
+        ? new Response(body.pipeThrough(new CompressionStream("gzip")), {
+            headers: { "content-type": "application/json", "content-encoding": "gzip" },
+            encodeBody: "manual",
+          })
+        : new Response(body, { headers: { "content-type": "application/json" } });
+    }
     if (path === "/api/auth/session") {
+      if (stall) await new Promise((resolve) => setTimeout(resolve, stall));
       if (monitorDown) return new Response("private detail", { status: 503 });
-      return Response.json({ authenticated: !expired });
+      return padded({ authenticated: !expired });
+    }
+    if (path === "/pad") {
+      pad = Number(url.search.slice(1));
+      return new Response("");
     }
     if (expired && (path.startsWith("/api/") || path === "/ws"))
       return Response.json({ code: "auth_invalid" }, { status: 401 });
@@ -143,6 +171,7 @@ export default {
       server.binaryType = "arraybuffer";
       server.accept();
       server.addEventListener("message", (event) => {
+        asked.push(`message ${event.data}`);
         if (event.data === "headers")
           server.send(JSON.stringify({ path: path + url.search, headers }));
         else if (event.data === "close-me") server.close(4001, "bye");
@@ -167,6 +196,16 @@ export default {
       linked = url.search.slice(1);
       return new Response("");
     }
+    // A chat and a signed file link that only the computer with this token has made.
+    const mine = headers.authorization?.slice("Bearer ".length);
+    if (path === `/api/orchestration/threads/chat-${mine}/bounded`)
+      return Response.json({
+        projection: { thread: thread(`chat-${mine}`), runs: [], runtimeRequests: [], messages: [] },
+      });
+    if (path.startsWith("/api/assets/"))
+      return path === `/api/assets/signed-${mine}/note.txt`
+        ? reply(`note of ${mine}`, "text/plain")
+        : new Response("", { status: 403 });
     if (path === "/closes") return Response.json(closes);
     if (path === "/calls") return Response.json(calls.splice(0));
     if (path === "/api/orchestration/shell") {
@@ -176,7 +215,7 @@ export default {
         if (linked === "silent") await new Promise((resolve) => setTimeout(resolve, 10_000));
         return Response.json({ projects: [], threads: [] });
       }
-      return Response.json({
+      return padded({
         projects: [{ id: "p1", title: "hello" }],
         threads: [
           thread("old", { updatedAt: "2026-12-25T10:00:00.000Z" }),

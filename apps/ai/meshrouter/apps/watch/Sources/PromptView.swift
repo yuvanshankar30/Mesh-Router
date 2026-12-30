@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import WatchKit
 
@@ -13,13 +14,11 @@ struct PromptView: View {
     @Environment(Model.self) private var model
     @Environment(Dictation.self) private var dictation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scene
     @State private var recorder = Recorder()
     @State private var step = Step.starting
     @State private var text = ""
-    @State private var notice: String?
-    /// Why the recording stopped before Done.
-    @State private var cut: String?
-    @State private var problem: String?
+    @State private var notices = PromptNotices()
     @State private var takingLong = false
     @State private var id = UUID()
     @State private var work: Task<Void, Never>?
@@ -44,10 +43,14 @@ struct PromptView: View {
         }
         .onChange(of: text) {
             id = UUID()
-            problem = nil
+            notices.textChanged(isEmpty: isEmpty, canRetry: dictation.canRetry)
+        }
+        .onChange(of: scene) {
+            if scene == .active {
+                notices.becameActive(microphoneGranted: AVAudioApplication.shared.recordPermission == .granted)
+            }
         }
         .onAppear {
-            model.promptOpened()
             if work == nil {
                 if dictation.offersLeftOver() { step = .leftOver } else { listen() }
             }
@@ -111,7 +114,7 @@ struct PromptView: View {
     private var hearing: some View {
         VStack(spacing: 8) {
             ProgressView("Writing it down…")
-            if let cut {
+            if let cut = notices.cut {
                 Text(cut).font(.footnote).foregroundStyle(.secondary)
             }
             if takingLong {
@@ -130,15 +133,20 @@ struct PromptView: View {
                     Text(text).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
                 // Right under the text, so the person sees why clean-up didn't touch it.
-                if let cut {
+                if let cut = notices.cut {
                     Text(cut).font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
-                if let notice {
+                if let notice = notices.notice {
                     Text(notice).font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
-                if let problem {
+                if let plain = notices.plainWords {
+                    Button("Use plain words") {
+                        text = Dictation.adding(plain, to: text)
+                    }
+                }
+                if let problem = notices.problem {
                     Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
                 let buttons = PromptButton.under(canRetry: dictation.canRetry, isEmpty: isEmpty)
@@ -185,9 +193,7 @@ struct PromptView: View {
 
     private func listen() {
         discard()
-        cut = nil
-        problem = nil
-        notice = nil
+        notices.clearAll()
         takingLong = false
         step = .starting
         dictation.warm()
@@ -198,7 +204,7 @@ struct PromptView: View {
                 WKInterfaceDevice.current().play(.start)
             } catch is CancellationError {
             } catch Recorder.Failure.notAllowed {
-                show("Allow the microphone for MeshRouter in Settings, or type here.")
+                show("Allow the microphone for MeshRouter in Settings, or type here.", microphoneDenied: true)
             } catch {
                 show("The microphone isn't available. You can type here.")
             }
@@ -208,15 +214,16 @@ struct PromptView: View {
     private func hear() {
         guard recorder.finish() != nil else { return }
         dictation.keepRecording()
-        cut = recorder.ended?.notice
+        notices.cut = recorder.ended?.notice
         WKInterfaceDevice.current().play(.stop)
         write(adding: false)
     }
 
     /// Also Try again, with the same sound.
     private func write(adding: Bool) {
-        problem = nil
-        notice = nil
+        notices.showProblem(nil)
+        notices.notice = nil
+        notices.plainWords = nil
         step = .hearing
         takingLong = false
         let slow = Task {
@@ -227,10 +234,15 @@ struct PromptView: View {
             defer { slow.cancel() }
             do {
                 let heard = try await dictation.transcribe(dictation.sound)
+                if let plain = heard.plainWords {
+                    notices.showNothingToWrite(plain)
+                    step = .checking
+                    return AccessibilityNotification.Announcement("Nothing to write.").post()
+                }
                 if heard.text.isEmpty { return show("Didn’t hear anything.") }
                 text = adding ? Dictation.adding(heard.text, to: text) : heard.text
                 id = UUID()
-                notice = heard.notice
+                notices.notice = heard.notice
                 dictation.textShown()
                 show(nil)
             } catch {
@@ -246,7 +258,7 @@ struct PromptView: View {
     }
 
     private func submit() {
-        problem = nil
+        notices.showProblem(nil)
         step = .sending
         Gate.shared.reportActivity()
         work = Task {
@@ -264,8 +276,8 @@ struct PromptView: View {
         }
     }
 
-    private func show(_ message: String?) {
-        problem = message
+    private func show(_ message: String?, microphoneDenied: Bool = false) {
+        notices.showProblem(message, microphoneDenied: microphoneDenied)
         step = .checking
         // VoiceOver hears what came of it: the problem, or the text to check.
         AccessibilityNotification.Announcement(message ?? text).post()

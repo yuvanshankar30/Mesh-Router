@@ -1,15 +1,43 @@
-/** How an API account's snapshot differs from what the Claude or Codex driver reports. */
+/** How an API account's snapshot differs from what the program's driver reports. */
 import type { ServerApiProvider } from "@t3tools/contracts/apiProvider";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
-import { getApiProvider } from "@t3tools/shared/apiProviders";
+import { apiEffortLevels, getApiProvider } from "@t3tools/shared/apiProviders";
 import { readCustomModelEntries } from "@t3tools/shared/model";
+
+import { apiHarnessOf } from "./problems.ts";
 
 export const serverApiProvider = (entry: ProviderInstanceConfig): ServerApiProvider | undefined => {
   const id = entry.apiProvider?.id;
   return id === undefined ? undefined : { id, name: getApiProvider(id)?.name ?? id };
 };
+
+const EFFORT_LABELS: Readonly<Record<string, string>> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra High",
+  max: "Max",
+};
+
+// What each program's driver reads the picked level from.
+const EFFORT_OPTION_IDS = { claudeAgent: "effort", codex: "reasoningEffort", pi: "thinking" };
+
+// The model lists don't say which models reason, so every one gets the control. "default" is
+// never sent to the provider.
+const effortDescriptor = (entry: ProviderInstanceConfig): ProviderOptionDescriptor => ({
+  id: EFFORT_OPTION_IDS[apiHarnessOf(entry.driver) ?? "claudeAgent"],
+  label: "Reasoning",
+  type: "select",
+  currentValue: "default",
+  options: [
+    // No `isDefault`: the pickers would add a "Default" badge to the option named Default.
+    { id: "default", label: "Default" },
+    ...apiEffortLevels(entry.apiProvider?.id).map((id) => ({ id, label: EFFORT_LABELS[id] ?? id })),
+  ],
+});
 
 /** The account's models in saved order; the first is the default. No built-in ones. */
 export const apiAccountModels = (
@@ -21,7 +49,7 @@ export const apiAccountModels = (
     name: model.name,
     isCustom: true,
     ...(index === 0 ? { isDefault: true } : {}),
-    capabilities: { optionDescriptors: [] },
+    capabilities: { optionDescriptors: [effortDescriptor(entry)] },
   }));
 };
 

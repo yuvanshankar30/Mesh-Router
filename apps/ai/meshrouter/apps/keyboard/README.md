@@ -36,6 +36,20 @@ To check on a phone:
 - Key clicks, dark fields in a light app, sideways, the largest text and VoiceOver.
 - The path in the Full Access message.
 
+## Taking words back
+
+"Meet on Thursday, no, Wednesday" writes only Wednesday. "Scratch that" or "never mind" can take back whole
+sentences. If all of it is taken back, nothing is written; **Use plain words** puts in what was said. It needs
+clean-up (a Groq key, any tone except Exact words) and works inside one dictation only. The full list of rules is
+in the [voice input guide](../../docs/user/voice-input.md#taking-words-back).
+
+The tests use made-up answers. To try it with the real models, run this in Terminal; it asks for your Groq key
+with hidden typing, keeps it only in memory, and takes a few minutes, because it keeps to Groq's limits:
+
+    ../mobile/modules/meshrouter-dictation/tests/live.sh
+
+`--rehearse` runs it without a key or network.
+
 ## Copied work
 
 The app lists each of these from `third-party-licenses.config.json`. All MIT.

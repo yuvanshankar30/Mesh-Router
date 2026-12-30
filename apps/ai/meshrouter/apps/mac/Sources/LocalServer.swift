@@ -1,4 +1,4 @@
-// This Mac's own MeshRouter server: finding it, and T3's one-use pairing to get in. Being able to run
+// This Mac's own MeshRouter server: finding it, and MeshRouter's one-use pairing to get in. Being able to run
 // its program on its own data, as the same macOS user, is the proof.
 import Foundation
 
@@ -11,7 +11,7 @@ struct LocalServer: Equatable, Sendable {
 
     struct Folder {
         let base: URL
-        /// False for T3 Code's folder, where a server without `cli` is T3 Code and not an old MeshRouter.
+        /// False for the shared `~/.t3` folder, where a server without `cli` is another app and not an old MeshRouter.
         let meshRouter: Bool
     }
 

@@ -3,7 +3,7 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useEnvironmentLabel } from "../../state/environments";
 import type { ApiAccountSaveAttempt } from "../settings/ApiAccountForm";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
-import { ManageApiAccountDialog } from "../settings/ManageApiAccountDialog";
+import { ManageAccountDialog } from "../settings/ManageAccountDialog";
 
 /** The dialogs the model picker opens, adding or managing an account. Loaded only when opened. */
 export function ComposerAddProviderDialog(props: {
@@ -17,7 +17,7 @@ export function ComposerAddProviderDialog(props: {
   const environmentLabel = useEnvironmentLabel(props.environmentId) ?? "";
   if (props.manageInstanceId !== undefined) {
     return (
-      <ManageApiAccountDialog
+      <ManageAccountDialog
         environmentId={props.environmentId}
         environmentLabel={environmentLabel}
         instanceId={props.manageInstanceId}

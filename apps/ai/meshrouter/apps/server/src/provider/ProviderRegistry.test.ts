@@ -6,6 +6,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ModelInfo } from "@anthropic-ai/claude-agent-sdk";
 import { describe, it, assert, expect } from "@effect/vitest";
+import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -84,6 +86,7 @@ import type {
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
@@ -169,7 +172,9 @@ const layerBackgroundPolicyAlwaysRun = Layer.succeed(
   }),
 );
 
-const makeWorkspaceRescanHarness = Effect.gen(function* () {
+const makeWorkspaceRescanHarness = Effect.fnUntraced(function* (options?: {
+  readonly upkeep: boolean;
+}) {
   const instanceId = ProviderInstanceId.make("claude");
   const driver = ProviderDriverKind.make("claudeCode");
   const provider = {
@@ -189,6 +194,7 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     readonly cwd: string;
     readonly result: Deferred.Deferred<ProviderWorkspaceSnapshot>;
   }>();
+  const usageReads = yield* Ref.make<ReadonlyArray<boolean>>([]);
   const makeInstance = Effect.gen(function* () {
     const rescans = yield* Queue.unbounded<string>();
     const reports = yield* Queue.unbounded<string>();
@@ -210,6 +216,8 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
         refresh: Effect.succeed(provider),
         streamChanges: Stream.empty,
         applyUsageLimits: () => Effect.void,
+        refreshUsage: (options) =>
+          Ref.update(usageReads, (reads) => [...reads, options?.fresh === true]),
       },
       // A pull-based stream pulls the next report only after the registry queued the last.
       workspaceRescans: Stream.fromQueue(rescans).pipe(
@@ -234,6 +242,11 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
   const services = yield* Layer.build(
     ProviderRegistry.layer.pipe(
       Layer.provide(layerUnusedMutator),
+      Layer.provideMerge(
+        options?.upkeep
+          ? ProviderUpkeep.layer.pipe(Layer.provide(layerBackgroundPolicyAlwaysRun))
+          : Layer.empty,
+      ),
       Layer.provideMerge(
         Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
           getInstance: (id) =>
@@ -299,6 +312,8 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
     drainRescans,
     skillsOf,
     rescannedAtOf,
+    usageReads: Ref.get(usageReads),
+    upkeep: Context.getOption(services, ProviderUpkeep.ProviderUpkeep),
   };
 });
 
@@ -809,6 +824,111 @@ it.layer(
   });
 
   describe("ProviderRegistry.layer", () => {
+    it.effect("marks a sign-in that another instance also uses", () =>
+      Effect.gen(function* () {
+        const driver = ProviderDriverKind.make("kiro");
+        const makeInstance = (id: string, key: string, enabled = true): ProviderInstance => {
+          const provider: ServerProvider = {
+            instanceId: ProviderInstanceId.make(id),
+            driver,
+            status: "ready",
+            enabled: true,
+            installed: true,
+            auth: { status: "authenticated" },
+            checkedAt: "2026-06-10T00:00:00.000Z",
+            version: "1.0.0",
+            models: [],
+            slashCommands: [],
+            skills: [],
+            setup: { canAuthenticate: true, canInstall: false },
+          };
+          return {
+            instanceId: provider.instanceId,
+            driverKind: driver,
+            continuationIdentity: { driverKind: driver, continuationKey: id },
+            displayName: undefined,
+            enabled,
+            auth: { credentialBinding: { owner: "provider", key } } as NonNullable<
+              ProviderInstance["auth"]
+            >,
+            snapshot: {
+              resolveMaintenance: () =>
+                Effect.succeed(
+                  makeManualOnlyProviderMaintenanceCapabilities({
+                    provider: driver,
+                    packageName: null,
+                  }),
+                ),
+              getSnapshot: Effect.succeed(provider),
+              refresh: Effect.succeed(provider),
+              streamChanges: Stream.empty,
+              applyUsageLimits: () => Effect.void,
+            },
+            orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+            textGeneration: {} as ProviderInstance["textGeneration"],
+          };
+        };
+        const instances = yield* Ref.make([
+          makeInstance("kiro", "kiro-login"),
+          makeInstance("kiro_work", "kiro-login"),
+          makeInstance("kiro_other", "other"),
+          // Turned off, so it takes no sign-in button away from the one in use.
+          makeInstance("kiro_off", "other", false),
+        ]);
+        const changes = yield* PubSub.unbounded<void>();
+        const scope = yield* Scope.make();
+        yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
+        const services = yield* Layer.build(
+          ProviderRegistry.layer.pipe(
+            Layer.provide(layerUnusedMutator),
+            Layer.provideMerge(
+              Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+                getInstance: (id) =>
+                  Ref.get(instances).pipe(
+                    Effect.map((all) => all.find((entry) => entry.instanceId === id)),
+                  ),
+                listInstances: Ref.get(instances),
+                listUnavailable: Effect.succeed([]),
+                streamChanges: Stream.fromPubSub(changes),
+                subscribeChanges: PubSub.subscribe(changes),
+              }),
+            ),
+            Layer.provideMerge(
+              ServerConfig.layerTest(process.cwd(), { prefix: "t3-shared-sign-in-" }),
+            ),
+            Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
+            Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
+        ).pipe(Scope.provide(scope));
+        const registry = yield* ProviderRegistry.ProviderRegistry.pipe(Effect.provide(services));
+        const shared = Effect.map(registry.getProviders, (providers) =>
+          providers
+            .filter((provider) => provider.setup?.sharedSignIn === true)
+            .map((provider) => String(provider.instanceId))
+            .toSorted(),
+        );
+        assert.deepStrictEqual(yield* shared, ["kiro", "kiro_off", "kiro_work"]);
+
+        // The other account is removed, so the sign-in is no longer shared.
+        const removed = yield* registry.streamChanges.pipe(
+          Stream.filter((providers) =>
+            providers.every(
+              (provider) =>
+                provider.instanceId === "kiro_off" || provider.setup?.sharedSignIn !== true,
+            ),
+          ),
+          Stream.runHead,
+          Effect.forkChild({ startImmediately: true }),
+        );
+        yield* Ref.update(instances, (all) =>
+          all.filter((entry) => entry.instanceId !== "kiro_work"),
+        );
+        yield* PubSub.publish(changes, undefined);
+        yield* Fiber.join(removed);
+        assert.deepStrictEqual(yield* shared, ["kiro_off"]);
+      }),
+    );
+
     it("marks folder catalogs pending when a machine refresh changes the machine models", () => {
       const machineModel = {
         slug: "opencode/big-pickle",
@@ -1456,7 +1576,7 @@ it.layer(
         checkedAt: "2026-10-03T00:02:00.000Z",
         status: "ready",
         version: "1.0.0",
-        message: "Pi is available, but T3 Code could not refresh its models and commands.",
+        message: "Pi is available, but MeshRouter could not refresh its models and commands.",
       } satisfies ServerProvider;
 
       it("retains Pi inventories during incomplete probes without restoring removed custom models", () => {
@@ -2525,7 +2645,7 @@ it.layer(
 
     it.effect("scans a cwd whose folder came back while its fallback scan was running", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         const instanceId = h.first.instance.instanceId;
         const fallback = yield* h.registry
           .refreshWorkspaceSnapshot({ instanceId, cwd: "/workspace", scanCwd: "/project" })
@@ -2555,7 +2675,7 @@ it.layer(
       "skips the scan of a provider without workspace models for a models-only lookup",
       () =>
         Effect.gen(function* () {
-          const h = yield* makeWorkspaceRescanHarness;
+          const h = yield* makeWorkspaceRescanHarness();
           const instanceId = h.first.instance.instanceId;
           yield* h.registry.refreshWorkspaceSnapshot({
             instanceId,
@@ -2569,7 +2689,7 @@ it.layer(
 
     it.effect("rescans a requested cwd whose snapshot is still current", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
         yield* h.seed("/workspace");
         assert.deepEqual(yield* h.skillsOf("/workspace"), ["initial"]);
@@ -2589,7 +2709,7 @@ it.layer(
 
     it.effect("rescans a current cwd when T3 changed its workspace", () =>
       Effect.gen(function* () {
-        const h = yield* makeWorkspaceRescanHarness;
+        const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
         yield* h.seed("/workspace");
         yield* h.registry.rescanWorkspace("/workspace");
@@ -2598,6 +2718,77 @@ it.layer(
         yield* h.drainRescans;
         assert.deepEqual(yield* h.skillsOf("/workspace"), ["linked"]);
         assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect(
+      "answers from an expired scan at once and tells clients when the rescan differs",
+      () =>
+        Effect.gen(function* () {
+          const h = yield* makeWorkspaceRescanHarness();
+          yield* h.seed("/barrier");
+          yield* h.seed("/workspace");
+          yield* TestClock.adjust("6 minutes");
+          // No scan has been answered yet when this returns.
+          const stale = yield* h.registry.refreshWorkspaceSnapshot({
+            instanceId: h.first.instance.instanceId,
+            cwd: "/workspace",
+            allowStale: true,
+          });
+          assert.deepEqual(
+            stale[0]?.workspaceSnapshots
+              ?.find((snapshot) => snapshot.cwd === "/workspace")
+              ?.skills.map((skill) => skill.name),
+            ["initial"],
+          );
+          const complete = yield* h.nextScan("/workspace");
+          yield* complete("added");
+          yield* h.drainRescans;
+          assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+          assert.isString(yield* h.rescannedAtOf);
+        }),
+    );
+
+    it.effect("tells of a change that a scan already running for someone else finds", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        yield* h.seed("/workspace");
+        yield* TestClock.adjust("6 minutes");
+        const other = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        const complete = yield* h.nextScan("/workspace");
+        yield* h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        yield* complete("added");
+        yield* Fiber.join(other);
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
+    it.effect("puts off a usage read nobody asked for, and none that a person did", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness({ upkeep: true });
+        const upkeep = Option.getOrThrow(h.upkeep);
+        yield* TestClock.adjust("1 hour");
+        yield* upkeep.clientConnected;
+        yield* h.registry.refreshUsageLimits();
+        yield* TestClock.adjust("9 seconds");
+        assert.deepEqual(yield* h.usageReads, []);
+        // Opening the limits does not wait behind the read held back, which then has no more to do.
+        yield* h.registry.refreshUsageLimits(undefined, { viewed: true });
+        assert.deepEqual(yield* h.usageReads, [false]);
+        yield* TestClock.adjust("1 minute");
+        yield* h.registry.refreshUsageLimits();
+        yield* h.registry.refreshUsageLimits(undefined, { viewed: true });
+        yield* TestClock.adjust("1 minute");
+        assert.deepEqual(yield* h.usageReads, [false]);
+        yield* h.registry.refreshUsageLimits(undefined, { fresh: true });
+        assert.deepEqual(yield* h.usageReads, [false, true]);
       }),
     );
 
@@ -3675,6 +3866,39 @@ it.layer(
           );
           assert.ok(!status.message?.includes("private-token"));
         }
+      }),
+    );
+
+    it.effect("shares a version between accounts, but not one a launcher answers", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fake-claude-" });
+        let asked = 0;
+        const versionsOf = Effect.fnUntraced(function* (content: string) {
+          const binaryPath = path.join(directory, `claude-${asked}`);
+          yield* fs.writeFileString(binaryPath, content);
+          yield* fs.chmod(binaryPath, 0o755);
+          const check = checkClaudeProviderStatus({ ...defaultClaudeSettings, binaryPath }).pipe(
+            Effect.map((status) => status.version),
+          );
+          return [yield* check, yield* check];
+        });
+        yield* Effect.gen(function* () {
+          assert.deepEqual(yield* versionsOf("program"), ["2.1.1", "2.1.1"]);
+          // The Claude behind a launcher can be updated while the launcher stays the same.
+          assert.deepEqual(yield* versionsOf("#!/bin/sh\n"), ["2.1.2", "2.1.3"]);
+        }).pipe(
+          Effect.provide(
+            Layer.merge(
+              layerMockSpawner(() => ({ stdout: `2.1.${++asked}\n`, stderr: "", code: 0 })),
+              ProviderUpkeep.layer.pipe(
+                Layer.provide(layerBackgroundPolicyAlwaysRun),
+                Layer.provide(ServerSettingsModule.layerTest()),
+              ),
+            ),
+          ),
+        );
       }),
     );
 

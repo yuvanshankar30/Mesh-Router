@@ -1,4 +1,7 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
+import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import { makePiSignIn } from "./auth.ts";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { PiSettings } from "../settings.ts";
@@ -52,6 +55,7 @@ const decodePiSettings = Schema.decodeSync(PiSettings);
 const DRIVER_KIND = ProviderDriverKind.make("pi");
 
 export type PiDriverEnv =
+  | SecureRandom.SecureRandom
   | PiAdapterDriverEnv
   | ProviderHost.ProviderHost
   | ChildProcessSpawner.ChildProcessSpawner
@@ -106,12 +110,15 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       driverKind: DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const stampInstance = withInstanceIdentity({
       instanceId,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const canAuthenticate = yield* hasSignInTerminal;
+    const stampIdentity: typeof stampInstance = (draft) =>
+      withSignInSetup(stampInstance(draft), { canAuthenticate });
     const effectiveConfig = {
       ...config,
       enabled,
@@ -200,7 +207,19 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       ),
     );
 
+    const auth = yield* makePiSignIn({
+      instanceId,
+      binaryPath: effectiveConfig.binaryPath,
+      environment: processEnv,
+      home: yield* HostProcess.HomeDirectory,
+      cwd: probeCwd,
+      enabled,
+      prepare: fileSystem.makeDirectory(probeCwd, { recursive: true }).pipe(Effect.ignore),
+      onChanged: snapshot.refresh.pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
+    });
+
     return {
+      ...(auth === undefined ? {} : { auth }),
       instanceId,
       driverKind: DRIVER_KIND,
       continuationIdentity,

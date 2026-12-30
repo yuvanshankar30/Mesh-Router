@@ -41,8 +41,8 @@ export const ManagedProviderLimits = Schema.Struct({
 export type ManagedProviderLimits = typeof ManagedProviderLimits.Type;
 
 /**
- * How T3 Code updates itself. `auto` is the default: it checks, and installs only when a user
- * asks. `off` never checks, for machines that get T3 Code through MDM.
+ * How MeshRouter updates itself. `auto` is the default: it checks, and installs only when a user
+ * asks. `off` never checks, for machines that get MeshRouter through MDM.
  */
 export const ManagedUpdatesMode = Schema.Literals(["auto", "off"]);
 export type ManagedUpdatesMode = typeof ManagedUpdatesMode.Type;
@@ -75,7 +75,7 @@ export const ManagedPolicyLimits = Schema.Struct({
   maxRuntimeMode: Schema.optionalKey(RuntimeMode),
   /** Clients the server accepts. Without `remote`, nothing off this machine can pair. */
   clients: Schema.optionalKey(Schema.NonEmptyArray(ManagedPolicyClient)),
-  /** `false` turns T3 Connect off and unlinks this machine. */
+  /** `false` turns MeshRouter Connect off and unlinks this machine. */
   connect: Schema.optionalKey(Schema.Boolean),
   webhookTasks: Schema.optionalKey(Schema.Boolean),
   /** Can only turn product analytics off, never force it on. */
@@ -178,6 +178,27 @@ export const ManagedPolicySummary = Schema.Struct({
 });
 export type ManagedPolicySummary = typeof ManagedPolicySummary.Type;
 
+// What the server writes to give a further account a folder of its own.
+const ACCOUNT_FOLDER_FIELDS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  claudeAgent: ["config.homePath"],
+  codex: ["config.shadowHomePath"],
+  opencode: ["environment", "environment.XDG_DATA_HOME", "environment.XDG_STATE_HOME"],
+  pi: ["environment", "environment.PI_CODING_AGENT_DIR"],
+};
+
+/**
+ * Whether the policy owns what an account folder is set with, so that another account of `driver`
+ * gets none and uses the first one's sign-in. `locked` is the driver's `lockedInstanceFields`.
+ */
+export function managedPolicyKeepsAccountFolder(
+  locked: ReadonlyArray<string> | undefined,
+  driver: string,
+): boolean {
+  // Windows reads variable names without regard to case, so compare them all that way.
+  const owned = new Set(locked?.map((path) => path.toUpperCase()));
+  return (ACCOUNT_FOLDER_FIELDS[driver] ?? []).some((path) => owned.has(path.toUpperCase()));
+}
+
 /** The message every surface shows when the policy stops an update. */
 export function managedUpdatesMessage(organization: string): string {
   return `${organization} manages MeshRouter updates.`;
@@ -243,7 +264,7 @@ export function clampManagedRuntimeMode(
 
 const CAPABILITY_LABELS = {
   remoteClients: "connecting from other devices",
-  connect: "T3 Connect",
+  connect: "MeshRouter Connect",
   webhookTasks: "webhook tasks",
   browserCookieImport: "importing browser cookies",
   previewTunnel: "opening this machine's local servers on other devices",

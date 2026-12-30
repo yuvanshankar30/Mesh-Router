@@ -2,7 +2,7 @@ import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy"
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
 
-// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
+// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle the app, so
 // only Codex carries this line.
 const THEME_ROUTING = `- A user who asks by name to restyle MeshRouter itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on MeshRouter's source, or on a project's own styles, wants a file edit.
 `;
@@ -47,7 +47,7 @@ Ordinary coding tasks need no MeshRouter tools.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. If \`sudo -n\` needs a password, reuse this thread's valid sudo file (<24h, same user@host), else \`delivery: "file"\`. \`sudo -S -p '' <cmd> < "$file"\` (other input: file arg). Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for MeshRouter's agents: \`t3_mcp_server_update\`, never settings.json.
 ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
-    // Leading with the tool makes a harness that reads its description peek at T3's theme before a project edit.
+    // Leading with the tool makes a harness that reads its description peek at MeshRouter's theme before a project edit.
     themeRouting
       ? `Asked by name to change what MeshRouter's own sidebar thread rows show: \`t3_theme_set\` does that too`
       : `\`t3_theme_set\` also arranges MeshRouter's own sidebar thread rows. Asked by name to change what they show: use it`
@@ -195,7 +195,7 @@ function isT3RuntimeBlock(text: string): boolean {
   );
 }
 
-/** Whether text opens like T3's prompt envelope, before its end has been seen. */
+/** Whether text opens like MeshRouter's prompt envelope, before its end has been seen. */
 export function startsWithT3PromptInstructions(text: string): boolean {
   return T3_PROMPT_START.test(text);
 }
@@ -212,7 +212,7 @@ export function t3RuntimeSuffixStart(text: string): number {
   return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;
 }
 
-/** Unwraps T3's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
+/** Unwraps MeshRouter's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
 export function stripT3PromptInstructions(text: string): string {
   if (T3_PROMPT_START.test(text)) {
     const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);

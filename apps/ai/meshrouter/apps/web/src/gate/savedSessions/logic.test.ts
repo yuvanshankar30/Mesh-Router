@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vite-plus/test";
+import { batchesOf, readSaved, writeSaved } from "./remote";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   computerFromUrl,
   DAILY_WRITE_CAP,
   deletedIds,
   documentId,
+  LISTED_MAX,
   looksSecret,
+  newestSessions,
   offlineSessions,
   rereadDelay,
   safeText,
@@ -86,6 +89,33 @@ describe("change detector and limits", () => {
     reloaded.upsert("x", session(), T + 10_000);
     expect(flush(reloaded, T + 60_000)).toEqual([]);
     expect(flush(reloaded, T + 24 * 3_600_000)).toHaveLength(1);
+  });
+
+  it("counts only writes that arrived against the daily cap", () => {
+    const scheduler = new WriteScheduler(new Map(), storage());
+    for (let i = 0; i < DAILY_WRITE_CAP; i++) scheduler.upsert(`${i}`, session(), T);
+    for (const op of scheduler.take(T + 5_000)) scheduler.settle(op, false, T + 5_000);
+    expect(flush(scheduler, T + 65_000)).toHaveLength(DAILY_WRITE_CAP);
+    scheduler.upsert("x", session(), T + 70_000);
+    expect(flush(scheduler, T + 80_000)).toEqual([]);
+  });
+
+  it("saves no more chats than the gate lists, so a reload writes nothing again", () => {
+    const row = (index: number, patch: Partial<SavedSession> = {}) => {
+      const updatedAt = new Date(T + index * 1_000).toISOString();
+      return [`pc_${index}`, session({ sessionId: String(index), updatedAt, ...patch })] as const;
+    };
+    const live = new Map(Array.from({ length: 5_000 }, (_, index) => row(index)));
+    const first = newestSessions(live, new Map());
+    expect(first.size).toBe(LISTED_MAX);
+    expect(first.has("pc_4000")).toBe(true);
+    expect(first.has("pc_3999")).toBe(false);
+
+    // What the gate gives back after a reload. A chat that is used again counts as new.
+    const listed = new Map(first);
+    live.set(...row(3, { updatedAt: new Date(T + 9_000_000).toISOString() }));
+    const next = newestSessions(live, listed);
+    expect([...next.keys()].filter((id) => !listed.has(id))).toEqual(["pc_3"]);
   });
 
   it("deletes only what was stored", () => {
@@ -180,5 +210,72 @@ describe("reread", () => {
     expect(rereadDelay(now, now, 0)).toBe(30_000);
     expect(rereadDelay(now, now - 30_000, 0)).toBe(0);
     expect(rereadDelay(now, now - 30_000, now - 60_000)).toBe(540_000);
+  });
+});
+
+describe("saved chats at the gate", () => {
+  const own = session({ computer: "lab-2", sessionId: "one_two" });
+  const known = new Set(["lab-2"]);
+  const op = { id: "lab-2_one_two", session: own };
+
+  it("ignores unknown computers on read and sends only listed computers", async () => {
+    const send = vi.fn(async () => Response.json({ rows: [own, session()] }));
+    expect(await readSaved(send, known)).toEqual({ kind: "rows", rows: [own] });
+    expect(batchesOf([op, { id: "pc_t1", session: session() }], known)).toEqual([[op]]);
+  });
+
+  it("keeps each computer separate when a 404 rejects the whole batch", async () => {
+    const other = { id: "pc_t1", session: session() };
+    const batches = batchesOf([op, other], new Set(["lab-2", "pc"]));
+    expect(batches).toEqual([[op], [other]]);
+    const refused = async () => Response.json({ error: "unknown_computer" }, { status: 404 });
+    expect(await writeSaved(refused, [op])).toBe("unknown-computer");
+  });
+
+  it("treats a full minute and a silent gate as a failure to try again", async () => {
+    const full = async () => Response.json({ error: "rate_limited" }, { status: 429 });
+    expect(await readSaved(full, known)).toEqual({ kind: "failed", code: "429" });
+    expect(await writeSaved(full, [op])).toBe("failed");
+
+    const giveUp = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(giveUp.signal);
+    try {
+      const silent: typeof fetch = (_url, init) =>
+        new Promise((_, reject) =>
+          init?.signal?.addEventListener("abort", () => reject(new Error("timeout"))),
+        );
+      const waiting = Promise.all([readSaved(silent, known), writeSaved(silent, [op])]);
+      expect(timeout).toHaveBeenCalledTimes(2);
+      giveUp.abort();
+      expect(await waiting).toEqual([{ kind: "failed", code: "offline" }, "failed"]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it("posts removals and upserts within both limits, including escaped characters", async () => {
+    const rows = Array.from({ length: 100 }, (_, index) => ({
+      id: "lab-2_" + index,
+      session: {
+        ...own,
+        sessionId: String(index),
+        title: "\u0001".repeat(200),
+        summary: "\u0001".repeat(280),
+      },
+    }));
+    const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
+    const batches = batchesOf([...rows, { ...op, session: null }], known);
+    for (const batch of batches) expect(await writeSaved(send, batch)).toBe("written");
+    expect(batches.flat()).toHaveLength(101);
+    for (const [url, init] of send.mock.calls) {
+      expect(url).toBe("/gate/saved");
+      expect(init?.method).toBe("POST");
+      expect(new TextEncoder().encode(String(init?.body)).length).toBeLessThanOrEqual(128 * 1024);
+      const body = JSON.parse(String(init?.body));
+      expect(body.upsert.length + body.remove.length).toBeLessThanOrEqual(50);
+    }
+    expect(JSON.parse(String(send.mock.calls.at(-1)?.[1]?.body)).remove).toEqual([
+      { computer: "lab-2", sessionId: "one_two" },
+    ]);
   });
 });

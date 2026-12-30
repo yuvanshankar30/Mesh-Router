@@ -6,7 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import { Linking, Platform, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -35,6 +35,8 @@ import {
   voiceGrantAtom,
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
+import { micWriterMessage } from "../voice-input/dictationMessages";
+import { dictationStateAtom } from "../voice-input/dictationState";
 import {
   EnvironmentVoiceStatus,
   LocalModelChoice,
@@ -248,6 +250,7 @@ export function SettingsVoiceRouteScreen() {
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
+  const dictation = useAtomValue(dictationStateAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const { grant, environments, isReady, grantEnvironment } = useGrantEnvironment();
@@ -289,11 +292,19 @@ export function SettingsVoiceRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection
-          footer={isGateApp ? gt`Voice typing uses ${{ provider: "Groq" }}.` : undefined}
+          footer={
+            !isGateApp
+              ? undefined
+              : !hasMeshRouterDictation
+                ? gt`Voice typing uses ${{ provider: "Groq" }}.`
+                : dictation
+                  ? m(micWriterMessage(dictation))
+                  : undefined
+          }
         >
           <SettingsSwitchRow
             label={gt`Enable dictation`}
@@ -474,7 +485,7 @@ export function SettingsVoiceAdvancedRouteScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-3 px-[16px] pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {isGateApp || !hasEnvironmentVoiceCapture ? null : grantEnvironment ? (
@@ -600,11 +611,11 @@ function MicrophoneRow(props: {
     <Reanimated.View
       style={style}
       onLayout={(event) => props.onHeight(event.nativeEvent.layout.height)}
-      className={cn(
-        props.position > 1 && !lifted && "border-t border-border-subtle",
-        lifted && "bg-grouped-card shadow-md",
-      )}
+      className={cn(lifted && "bg-grouped-card shadow-md")}
     >
+      {props.position > 1 && !lifted ? (
+        <View className="ml-[16px] bg-border-subtle" style={{ height: StyleSheet.hairlineWidth }} />
+      ) : null}
       {onForget ? (
         <ThreadSwipeable
           backgroundColor="transparent"

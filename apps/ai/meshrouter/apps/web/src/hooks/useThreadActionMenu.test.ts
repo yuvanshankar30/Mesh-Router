@@ -17,6 +17,7 @@ function deferred<T>() {
 const state = vi.hoisted(() => ({
   granted: new Set<string>(),
   effects: [] as string[],
+  running: false,
   latestRun: null as { readonly status: string; readonly completedAt: string | null } | null,
   completed: deferred<void>(),
   show: vi.fn<
@@ -69,7 +70,16 @@ vi.mock("../state/entities", () => ({
     branch: "main",
     worktreePath: null,
     lineage: { relationshipToParent: null },
-    runtime: null,
+    runtime: state.running
+      ? {
+          status: "running",
+          activeRunId: "run-1",
+          providerInstanceId: "codex",
+          providerName: null,
+          lastError: null,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        }
+      : null,
     latestRun: state.latestRun,
   }),
   readProjects: () => [{ id: "project", environmentId: "secondary" }],
@@ -84,10 +94,16 @@ vi.mock("../state/threadHandoff", () => ({
   readCanMoveThreads: () => false,
 }));
 vi.mock("../state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));
-vi.mock("../state/threads", () => ({ threadEnvironment: { updateMetadata: "metadata" } }));
+vi.mock("../state/threads", () => ({
+  threadEnvironment: {
+    updateMetadata: "metadata",
+    regenerateTitle: "regenerate-title",
+    interruptTurn: "interrupt-turn",
+  },
+}));
 vi.mock("../state/use-atom-command", () => ({
-  useAtomCommand: () => async () => {
-    recordEffect("metadata");
+  useAtomCommand: (command: unknown) => async () => {
+    recordEffect(typeof command === "string" ? command : "metadata");
     return AsyncResult.success(undefined);
   },
 }));
@@ -186,6 +202,7 @@ const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => v
 beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
+  state.running = false;
   state.latestRun = null;
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
@@ -257,5 +274,29 @@ describe("thread menu snooze", () => {
     createMenu().openMenu(position);
     await state.completed.promise;
     expect(state.effects).toEqual(["snoozeThread"]);
+  });
+});
+
+describe("thread menu stop", () => {
+  it("leads the menu and interrupts the run while the thread is running", async () => {
+    state.granted.add("secondary");
+    state.running = true;
+    state.show.mockResolvedValue("stop");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.show.mock.calls[0]?.[0][0]?.id).toBe("stop");
+    expect(state.effects).toEqual(["interrupt-turn"]);
+  });
+
+  it("rechecks the operate permission after the native menu closes", async () => {
+    state.granted.add("secondary");
+    state.running = true;
+    const choice = deferred<ThreadActionMenuId | null>();
+    state.show.mockReturnValue(choice.promise);
+    createMenu().openMenu(position);
+    state.granted.delete("secondary");
+    choice.resolve("stop");
+    await state.completed.promise;
+    expect(state.effects).toEqual([]);
   });
 });

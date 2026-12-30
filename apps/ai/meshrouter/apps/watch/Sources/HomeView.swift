@@ -96,7 +96,7 @@ struct StateMark: View {
 
     var body: some View {
         switch state {
-        case .working: Label("Working", systemImage: "circle.dotted").foregroundStyle(.blue)
+        case .working: Label("Working", systemImage: "circle.dotted").foregroundStyle(.secondary)
         case .waiting: Label("Needs you", systemImage: "hand.raised.fill").foregroundStyle(.orange)
         case .failed: Label("Failed", systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
         case .done: EmptyView()

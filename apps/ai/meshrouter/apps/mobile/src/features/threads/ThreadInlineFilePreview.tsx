@@ -71,8 +71,6 @@ function timestamp(seconds: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
-const VOICE_BLUE = "#087AFF";
-
 function VoiceMessage(props: {
   readonly duration: number;
   readonly currentTime?: number;
@@ -94,16 +92,13 @@ function VoiceMessage(props: {
       : gt`Play audio`;
   const wave = (
     <View className="flex-row" style={{ width: 66 }}>
-      <SymbolView name="waveform" size={22} tintColor="#ffffff" />
-      <SymbolView name="waveform" size={22} tintColor="#ffffff" />
-      <SymbolView name="waveform" size={22} tintColor="#ffffff" />
+      <SymbolView name="waveform" size={22} tintColorClassName="accent-foreground" />
+      <SymbolView name="waveform" size={22} tintColorClassName="accent-foreground" />
+      <SymbolView name="waveform" size={22} tintColorClassName="accent-foreground" />
     </View>
   );
   return (
-    <View
-      className="h-12 flex-row items-center self-start rounded-full"
-      style={{ backgroundColor: VOICE_BLUE }}
-    >
+    <View className="h-12 flex-row items-center self-start rounded-full bg-secondary">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={toggleLabel}
@@ -113,11 +108,11 @@ function VoiceMessage(props: {
         onLongPress={props.onLongPress}
         className="h-full flex-row items-center gap-2 pl-2 active:opacity-70"
       >
-        <View className="size-8 items-center justify-center rounded-full bg-white">
+        <View className="size-8 items-center justify-center rounded-full bg-primary">
           <SymbolView
             name={props.playing ? "pause.fill" : props.failed ? "arrow.clockwise" : "play.fill"}
             size={16}
-            tintColor={VOICE_BLUE}
+            tintColorClassName="accent-primary-foreground"
           />
         </View>
         <View>
@@ -140,7 +135,7 @@ function VoiceMessage(props: {
         onLongPress={props.onLongPress}
         className="h-full justify-center pl-2 pr-4 active:opacity-70"
       >
-        <Text className="font-t3-medium text-sm tabular-nums text-white" numberOfLines={1}>
+        <Text className="font-t3-medium text-sm tabular-nums text-foreground" numberOfLines={1}>
           {timestamp(progress > 0 && progress < 1 ? (props.currentTime ?? 0) : props.duration)}
         </Text>
       </Pressable>
@@ -420,7 +415,7 @@ export function ThreadInlineFilePreview(props: PreviewProps) {
   }
   return (
     <View
-      className="my-1 overflow-hidden rounded-xl border border-border bg-card"
+      className="my-1 overflow-hidden rounded-[12px] bg-grouped-card"
       style={{ width: 280, maxWidth: "100%" }}
     >
       {player ?? (

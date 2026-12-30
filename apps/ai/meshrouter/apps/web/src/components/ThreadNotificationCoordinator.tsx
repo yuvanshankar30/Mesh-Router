@@ -32,6 +32,7 @@ import { environmentThreadShells } from "../state/threads";
 import {
   hasDesktopNotifications,
   hasNotificationSound,
+  macDockBadge,
   playNotificationSound,
   setNotificationBadge,
   threadNotificationTag,
@@ -42,6 +43,7 @@ import {
   resolveThreadListStatus,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
@@ -81,6 +83,14 @@ const RESTING_STATUSES: ReadonlySet<OrchestrationV2ThreadShell["status"]> = new 
 const isAtRest = (thread: OrchestrationV2ThreadShell) =>
   RESTING_STATUSES.has(thread.status) && (thread.pendingBackgroundTasks ?? []).length === 0;
 
+/** Whether the chat waits on the person. A failed run counts until it has been opened. */
+const needsPerson = ({ attention, status, thread }: NotificationState) =>
+  attention !== null &&
+  thread.archivedAt === null &&
+  ((status !== "failed" && status !== "limited") ||
+    thread.latestRun?.status !== "failed" ||
+    hasUnseenRunFailure(thread));
+
 interface WatchedEnvironment {
   unsubscribe: () => void;
   previous: Map<ThreadId, NotificationState>;
@@ -90,7 +100,8 @@ interface WatchedEnvironment {
 
 /**
  * Turns thread status transitions in every connected environment into sounds, in-app toasts,
- * and desktop notifications, and keeps the dock badge in step with the unread ones.
+ * and desktop notifications, and keeps the dock badge in step with the unread ones. In the Mac
+ * app the Dock badge counts the chats that need the person, whatever the notification settings.
  */
 export function startThreadNotifications(
   registry: AtomRegistry.AtomRegistry,
@@ -136,6 +147,22 @@ export function startThreadNotifications(
   };
   const visitedAtMs = (thread: EnvironmentThreadShell) =>
     thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : Number.NEGATIVE_INFINITY;
+  const dockBadge = macDockBadge();
+  let dockCount: number | undefined;
+  const syncDockBadge = () => {
+    if (!dockBadge) return;
+    const hidden = registry.get(environmentThreadShells.hiddenThreadKeysAtom);
+    let count = 0;
+    for (const [environmentId, { previous }] of watched) {
+      for (const state of previous.values()) {
+        const key = threadKey({ environmentId, threadId: state.thread.id });
+        if (needsPerson(state) && inProjectScope(environmentId, state.thread) && !hidden.has(key)) {
+          count += 1;
+        }
+      }
+    }
+    if (count !== dockCount) dockBadge((dockCount = count));
+  };
   const forgetNotification = (tag: string, notification: Notification) => {
     if (pending.get(tag)?.notification !== notification) return;
     pending.delete(tag);
@@ -241,6 +268,8 @@ export function startThreadNotifications(
       );
     };
     closeMatchingNotifications(shouldClose);
+    // The same changes decide which chats the Dock counts.
+    syncDockBadge();
   };
   const clearBadge = () => {
     badged.clear();
@@ -251,7 +280,7 @@ export function startThreadNotifications(
     pending.clear();
     clearBadge();
   };
-  // macOS can focus T3 before Notification Center finishes delivery. Withdrawing then
+  // macOS can focus MeshRouter before Notification Center finishes delivery. Withdrawing then
   // leaves an empty banner with no click target. Let the user open or dismiss it.
   const clearOnFocus = macDesktop ? clearBadge : clearPending;
 
@@ -464,6 +493,7 @@ export function startThreadNotifications(
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
+    syncDockBadge();
   };
 
   const watchEnvironment = (environmentId: EnvironmentId): WatchedEnvironment => {
@@ -530,7 +560,8 @@ export function startThreadNotifications(
     const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
     const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
     if (!enabled) closeToasts(() => true);
-    const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];
+    const environmentIds =
+      enabled || dockBadge ? registry.get(environmentSummaries.environmentIdsAtom) : [];
     const activeIds = new Set(environmentIds);
     for (const [environmentId, entry] of watched) {
       if (activeIds.has(environmentId)) continue;
@@ -540,6 +571,8 @@ export function startThreadNotifications(
     for (const environmentId of environmentIds) {
       if (!watched.has(environmentId)) watched.set(environmentId, watchEnvironment(environmentId));
     }
+    // A new one is read before it is in the map.
+    syncDockBadge();
   };
 
   const pruneRemovedEnvironments = () => {
@@ -645,6 +678,7 @@ export function startThreadNotifications(
     unsubscribePanel();
     for (const entry of watched.values()) entry.unsubscribe();
     watched.clear();
+    syncDockBadge();
     stopModeListeners();
     closeToasts(() => true);
   };

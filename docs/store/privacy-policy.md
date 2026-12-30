@@ -20,7 +20,7 @@ The app on your iPhone, Apple Watch or Mac connects to a website with a sign-in 
 | The name of a connected device (the iPhone's model, or the Mac's own name) | To show it in **Devices**, where you can remove it | Until its session ends. After **Remove** or **Sign out everywhere**, 30 days more, so that the device learns it must delete its chats |
 | Your IP address, as a counter key | To limit repeated requests | About one minute, removed at the next clean-up |
 | Voice recordings, when you use voice typing | To turn speech into text | We do not store them. See Groq below |
-| Chat titles, status, computer, AI provider and account label, when you use the web or Mac app | To show your list when a computer is off | Until the chat is deleted or we remove it |
+| Chat IDs, titles, one-line summaries, status, computer, times, AI provider and account label when you use the web or Mac app | To show your list when a computer is off | Up to 5,000 entries per person. Older entries are removed first. |
 
 ## What passes through but we do not store
 
@@ -29,11 +29,12 @@ The gate does not save them. They are saved on your computer.
 
 ## Who else receives data
 
-- **Cloudflare** runs the gate and sees network data, including your IP address.
-- **Google** (Firebase) handles sign-in and, for the web and Mac apps, stores the chat list above.
+- **Cloudflare** runs the gate, stores the chat list above, and sees network data, including your IP address.
+- **Google** (Firebase) handles sign-in.
 - **Groq** turns voice recordings into text. Groq says it does not keep this data by default, but may log it
   for up to 30 days to fix errors or investigate abuse ([Groq: your data](https://console.groq.com/docs/your-data)).
-  Zero data retention for our account: `[BLANK: on or off]`.
+  Zero data retention for our account: `[BLANK: on or off]`. Groq gets no recording when the iPhone app uses
+  its speech model or Apple's built-in dictation, which run on the iPhone.
 - **Your AI providers** (for example Anthropic, OpenAI or Google) receive your messages, files and code when an
   agent runs, under the terms and privacy policy of your own account with them.
 - **Websites** see your IP address when the apps load something from them directly, not through our gate. This
@@ -65,7 +66,7 @@ and your last choices. **Sign out** ends the session and removes the computer li
 
 - Do not use voice typing, and no recording is sent. You can refuse microphone access in iOS Settings.
 - **Devices** on the website shows every signed-in browser and connected device, and **Remove** ends one.
-- **Sign out everywhere** ends all sessions.
+- **Sign out everywhere** ends all your sessions.
 - To get a copy of your data, or to delete your sign-in account and saved chat list, email the contact above.
   We answer within `[BLANK: number]` days.
 

@@ -26,7 +26,7 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { subscribeAppActive } from "../../lib/appState";
 import { cn } from "../../lib/cn";
 import { MOBILE_MOTION } from "../../lib/designTokens";
-import { LARGE_TEXT_SCALE } from "../../lib/typography";
+import { LARGE_TEXT_SCALE, MAX_TEXT_SCALE } from "../../lib/typography";
 import { meshrouterDictation } from "../../native/meshrouterDictation";
 import { GROQ_KEYS_URL } from "../../native/meshrouterDictationNames";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
@@ -49,7 +49,11 @@ import {
   ComposerDictationError,
   CompactVoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
-import { dictationProblemMessage, plainWordsMessage } from "../voice-input/dictationMessages";
+import {
+  dictationProblemMessage,
+  micWriterMessage,
+  plainWordsMessage,
+} from "../voice-input/dictationMessages";
 import { dictationStateAtom, lastDictationAtom } from "../voice-input/dictationState";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
@@ -104,6 +108,8 @@ function ChecklistStep(props: {
 }) {
   const m = useMessages();
   const details = props.done ? [] : props.details;
+  // The circle's box follows the title's line, so it stays level with it at large text.
+  const markHeight = Math.max(24, 22 * Math.min(useWindowDimensions().fontScale, MAX_TEXT_SCALE));
   return (
     <View
       accessible
@@ -119,25 +125,44 @@ function ChecklistStep(props: {
         details.length > 0 ? "min-h-18 items-start" : "items-center",
       )}
     >
-      <View className="size-6 items-center justify-center">
+      <View className="w-6 items-center justify-center" style={{ height: markHeight }}>
         <SymbolView
           name={props.done ? "checkmark.circle.fill" : "circle"}
           size={20}
-          tintColorClassName={props.done ? "accent-primary-text" : "accent-icon-muted"}
+          tintColorClassName={props.done ? "accent-status-online" : "accent-icon-muted"}
           type="monochrome"
         />
       </View>
-      <View className="min-w-0 flex-1 gap-2">
-        <Text textRole="body" className="text-foreground">
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text textRole="rowTitle" className="text-foreground">
           {props.title}
         </Text>
-        {details.map((paragraph) => (
-          <Text key={paragraph} textRole="footnote" className="text-foreground-muted">
+        {details.map((paragraph, index) => (
+          <Text
+            key={paragraph}
+            textRole="rowDetail"
+            className={cn("text-foreground-muted", index > 0 && "mt-1.5")}
+          >
             {paragraph}
           </Text>
         ))}
       </View>
     </View>
+  );
+}
+
+/** A row that opens a web page: the text's own colour, underlined. */
+function LinkRow(props: { readonly label: string; readonly url: string }) {
+  return (
+    <RowPressable
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(props.url)}
+      className="min-h-[48px] justify-center bg-grouped-card px-4 py-3 android:min-h-14"
+    >
+      <Text textRole="rowTitle" className="text-foreground underline">
+        {props.label}
+      </Text>
+    </RowPressable>
   );
 }
 
@@ -354,7 +379,9 @@ function SpeechSection(props: {
   const confirmDelete = () => {
     void Dialog.confirm({
       title: gt`Delete the model?`,
-      message: gt`Dictation goes back to ${{ provider: "Groq" }}. You can download it again.`,
+      message: hasKey
+        ? gt`Dictation goes back to ${{ provider: "Groq" }}. You can download it again.`
+        : gt`Dictate in the keyboard then needs a ${{ provider: "Groq" }} key. You can download the model again.`,
       confirmText: gt`Delete`,
       destructive: true,
       onConfirm: () => {
@@ -425,12 +452,19 @@ function SpeechSection(props: {
   );
 }
 
-export function DictationScreen(props: { readonly workspace?: boolean }) {
+export function DictationScreen(props: {
+  readonly workspace?: boolean;
+  readonly headerTrailing?: ReactNode;
+}) {
   const gt = useGT();
   // A tab not shown yet draws only its header, and reads nothing.
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
   return (
-    <SettingsScreen title={gt`Dictation`} workspaceRoot={props.workspace}>
+    <SettingsScreen
+      title={gt`Dictation`}
+      workspaceRoot={props.workspace}
+      trailing={props.headerTrailing}
+    >
       {headerOnly ? null : <DictationContent />}
     </SettingsScreen>
   );
@@ -486,6 +520,7 @@ function DictationPage({
   const [history, setHistory] = useState<readonly SavedDictation[]>([]);
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [checklistExpanded, setChecklistExpanded] = useState(false);
+  const [privacyExpanded, setPrivacyExpanded] = useState(false);
   const [replacingKey, setReplacingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState("");
   const [savingKey, setSavingKey] = useState(false);
@@ -523,7 +558,7 @@ function DictationPage({
   const wordsUnsaved =
     wordsDraft !== null &&
     formatWordsText(parseWordsText(wordsDraft)) !== formatWordsText(settings.words);
-  const privacy = gt`Your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
+  const privacy = gt`With your key, your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
   const keyProblem = keyFailed
     ? say(dictationProblemMessage("failed"))
     : keyResult && !keyResult.saved
@@ -547,7 +582,8 @@ function DictationPage({
         : onPhone
           ? gt`Only tones need a key.`
           : [
-              gt`Until there is a key, the app’s mic uses ${{ product: "MeshRouter" }}’s own voice typing, without tone. Dictate in the keyboard stays off.`,
+              m(micWriterMessage(state)),
+              gt`Until there is a key, tones and Dictate in the keyboard stay off.`,
               privacy,
             ].join("\n\n");
 
@@ -599,7 +635,7 @@ function DictationPage({
       title: gt`Remove ${{ provider: "Groq" }} key?`,
       message: onPhone
         ? gt`Tones stop, and any kept recording is deleted. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`
-        : gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ${{ product: "MeshRouter" }}’s own voice typing. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
+        : gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic then uses your website’s voice typing, or Apple’s built-in dictation if there is none. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {
@@ -723,17 +759,9 @@ function DictationPage({
         <ListActionRow label={gt`Keep the old key`} onPress={() => resetKeyCard(false)} />
       ) : null}
       {state.key === "none" ? (
-        <ListActionRow
-          icon="globe"
-          label={gt`Get a key at ${{ url: "console.groq.com" }}`}
-          onPress={() => void Linking.openURL(GROQ_KEYS_URL)}
-        />
+        <LinkRow label={gt`Get a key at ${{ url: "console.groq.com" }}`} url={GROQ_KEYS_URL} />
       ) : null}
-      <ListActionRow
-        icon="globe"
-        label={gt`${{ provider: "Groq" }}’s data controls`}
-        onPress={() => void Linking.openURL(GROQ_DATA_CONTROLS_URL)}
-      />
+      <LinkRow label={gt`${{ provider: "Groq" }}’s data controls`} url={GROQ_DATA_CONTROLS_URL} />
     </SettingsSection>
   );
 
@@ -743,7 +771,7 @@ function DictationPage({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       className="flex-1"
-      contentContainerClassName="gap-6 px-5 pt-4"
+      contentContainerClassName="gap-[24px] px-[16px] pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
     >
       <SettingsSection
@@ -751,7 +779,7 @@ function DictationPage({
         title={gt`Setup`}
         trailing={
           checklist.ready ? undefined : (
-            <Text textRole="footnote" className="px-2 text-foreground-muted">
+            <Text textRole="footnote" className="px-4 text-foreground-muted">
               {gt`${{ done: checklist.completedCount }} of ${{ total: checklist.totalCount }}`}
             </Text>
           )
@@ -771,14 +799,14 @@ function DictationPage({
                 <SymbolView
                   name="checkmark.circle.fill"
                   size={20}
-                  tintColorClassName="accent-primary-text"
+                  tintColorClassName="accent-status-online"
                   type="monochrome"
                 />
               }
               accessory={
                 <SymbolView
                   name={checklistExpanded ? "chevron.up" : "chevron.down"}
-                  size={14}
+                  size={12}
                   tintColorClassName="accent-chevron"
                   type="monochrome"
                 />
@@ -835,12 +863,47 @@ function DictationPage({
                   onPhone
                     ? gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the microphone, the model and your settings.`
                     : gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
-                  onPhone
-                    ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
-                    : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
-                  gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
+                  ...(privacyExpanded
+                    ? [
+                        onPhone
+                          ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
+                          : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
+                        gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
+                      ]
+                    : []),
                 ]}
               />,
+            )
+          : null}
+        {showSteps
+          ? setupRow(
+              "privacy",
+              <RowPressable
+                accessibilityLabel={gt`Details`}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: privacyExpanded }}
+                onPress={() => setPrivacyExpanded((open) => !open)}
+              >
+                <ListRowLayout
+                  label={gt`Details`}
+                  leading={
+                    <SymbolView
+                      name="info.circle"
+                      size={20}
+                      tintColorClassName="accent-icon"
+                      type="monochrome"
+                    />
+                  }
+                  accessory={
+                    <SymbolView
+                      name={privacyExpanded ? "chevron.up" : "chevron.down"}
+                      size={12}
+                      tintColorClassName="accent-chevron"
+                      type="monochrome"
+                    />
+                  }
+                />
+              </RowPressable>,
             )
           : null}
         {showSteps && !checklist.keyboardDone

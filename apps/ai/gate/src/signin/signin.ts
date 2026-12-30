@@ -31,7 +31,7 @@ const { emulatorUrl, ...options } = JSON.parse(meta?.content ?? "{}") as Firebas
 const button = document.querySelector<HTMLButtonElement>("#google");
 const failure = document.querySelector<HTMLElement>("#error");
 
-// IndexedDB under the default app name: the app picks up this same user for Firestore.
+// IndexedDB under the default app name: the app finds this same user to sign them out.
 const auth = initializeAuth(initializeApp(options), {
   persistence: plain ? indexedDBLocalPersistence : inMemoryPersistence,
   popupRedirectResolver: browserPopupRedirectResolver,
@@ -181,7 +181,7 @@ async function enterDevice(user: User) {
   drawCode(deviceCode);
   if (copy) copy.textContent = "Copy code";
   step(
-    "On your iPhone, open MeshRouter and tap Scan code. For a Mac, copy the code and paste it in the app.",
+    "On your iPhone, open MeshRouter and tap Scan website code. For a Mac, copy the code and paste it in the app.",
     "It works once, for 5 minutes. Don't share it.",
     "qr",
     "copy",

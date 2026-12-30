@@ -362,6 +362,38 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const withDelegatedContinuationMessage = Effect.fn(
+    "ProviderRuntimeRecoveryService.withDelegatedContinuationMessage",
+  )(function* (projection: ProjectionStore.ProjectionRuntimeRecoveryState) {
+    if (projection.thread.delegatedFrom == null) return projection;
+    const loadedIds = new Set(projection.messages.map((message) => message.id));
+    const messageIds = [
+      ...new Set(
+        projection.runs.flatMap((run) =>
+          run.status !== "queued" && run.startedAt !== null && !loadedIds.has(run.userMessageId)
+            ? [run.userMessageId]
+            : [],
+        ),
+      ),
+    ];
+    if (messageIds.length === 0) return projection;
+    const messages = yield* projections.getMessagesById(projection.thread.id, messageIds).pipe(
+      Effect.mapError(
+        (cause) =>
+          new ProviderRuntimeRecoveryError({
+            operation: "read-projections",
+            threadId: projection.thread.id,
+            cause,
+          }),
+      ),
+    );
+    if (messages.size === 0) return projection;
+    return {
+      ...projection,
+      messages: [...projection.messages, ...messages.values()],
+    };
+  });
+
   const reconcileProjection = Effect.fn("ProviderRuntimeRecoveryService.reconcileProjection")(
     function* (
       stored: ProjectionStore.ProjectionRuntimeRecoveryState,
@@ -617,7 +649,12 @@ export const make = Effect.gen(function* () {
       const resends: Array<EffectOutbox.PendingOrchestrationEffectV2> = [];
       for (const run of resendCandidates) {
         if (
-          restartContinuationBlocked(projection, run, now, false) ||
+          restartContinuationBlocked(
+            { ...projection, messages: queuedMessages },
+            run,
+            now,
+            false,
+          ) ||
           (yield* restartStopRequested(projections.getThreadRecords, projection.thread, run).pipe(
             Effect.mapError(
               (cause) =>
@@ -1362,7 +1399,9 @@ export const make = Effect.gen(function* () {
         continueAfterRestart && trigger === "startup"
           ? restartContinuationRun(
               {
-                ...withoutStoppedSubagents(projection, stoppedSubagents),
+                ...(yield* withDelegatedContinuationMessage(
+                  withoutStoppedSubagents(projection, stoppedSubagents),
+                )),
                 providerSessions: sessionsLiveAtStart(projection, stoppedThisPass),
               },
               now,
@@ -1630,9 +1669,11 @@ export const make = Effect.gen(function* () {
           )
             return;
           const run = restartContinuationRun(
-            withoutStoppedSubagents(
-              yield* rewindUnacceptedRuns(projection),
-              yield* loadStoppedSubagents(projection),
+            yield* withDelegatedContinuationMessage(
+              withoutStoppedSubagents(
+                yield* rewindUnacceptedRuns(projection),
+                yield* loadStoppedSubagents(projection),
+              ),
             ),
             yield* DateTime.now,
           );

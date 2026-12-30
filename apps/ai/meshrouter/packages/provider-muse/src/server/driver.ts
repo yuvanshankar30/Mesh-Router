@@ -1,3 +1,6 @@
+import { hasSignInTerminal, withSignInSetup } from "@t3tools/provider-core/server/terminalSignIn";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import { makeMuseSignIn, museSignsIn } from "./auth.ts";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { MuseSettings } from "../settings.ts";
@@ -53,6 +56,7 @@ const DRIVER_KIND = ProviderDriverKind.make("muse");
 const decodeMuseSettings = Schema.decodeSync(MuseSettings);
 
 export type MuseDriverEnv =
+  | SecureRandom.SecureRandom
   | IdAllocator.IdAllocatorV2
   | McpProviderSessions.McpProviderSessions
   | ProviderHost.ProviderHost
@@ -105,13 +109,16 @@ export const MuseDriver: ProviderDriver<
       driverKind: DRIVER_KIND,
       instanceId,
     });
-    const stampIdentity = withInstanceIdentity({
+    const stampInstance = withInstanceIdentity({
       instanceId,
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey: continuationIdentity.continuationKey,
     });
+    const canAuthenticate = museSignsIn(processEnvironment) && (yield* hasSignInTerminal);
+    const stampIdentity: typeof stampInstance = (draft) =>
+      withSignInSetup(stampInstance(draft), { canAuthenticate });
     // Only a running CLI reports usage; status probes cannot fetch it.
     const latestUsage = yield* Ref.make<ProviderUsageLimitsReport | undefined>(undefined);
     const usagePermit = yield* Semaphore.make(1);
@@ -246,7 +253,18 @@ export const MuseDriver: ProviderDriver<
         ),
       ),
     });
+    const auth = canAuthenticate
+      ? yield* makeMuseSignIn({
+          instanceId,
+          binaryPath: effectiveConfig.binaryPath,
+          environment: processEnvironment,
+          cwd: yield* HostProcess.HomeDirectory,
+          enabled,
+          onChanged: snapshot.refresh.pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
+        })
+      : undefined;
     return {
+      ...(auth === undefined ? {} : { auth }),
       instanceId,
       driverKind: DRIVER_KIND,
       continuationIdentity,

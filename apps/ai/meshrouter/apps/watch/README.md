@@ -17,17 +17,20 @@ dictation engine when it has the person's Groq key.
   The Watch keeps no history, whatever the iPhone's setting.
 - The Watch asks the iPhone for the key when the app becomes active, when the iPhone comes into reach,
   and before a dictation without a key (waiting 2 seconds at most).
+- A chat opened again, and a new chat on a computer asked before, show what it last answered (the
+  chat, its accounts) at once while the Watch asks again. That is kept in memory only.
 - A dictation that fails keeps its one sound for Try again. It is deleted when the text arrives, on
   Speak again, on leaving the screen, and at app start. With text already typed, Send stays first and
   Write down again adds to it.
 - A recording stops after 295 seconds, or when something cuts it off, and is written down. The audio
   background mode is there so a lowered wrist does not cut it; that still has to be proven on a Watch.
-- Signing out removes the key, settings, last text and sound. Nothing is asked of the iPhone until the
-  next sign-in. A session that ends while the prompt is open waits until the prompt is closed.
+- Signing out or losing the session clears chats, saved choices, the key, settings, last text
+  and sound. The watch checks the session before showing cached chats at launch.
 - The iPhone build includes this app (`apps/mobile/plugins/withWatchApp.cjs`), so installing the
   iPhone app installs it too. `MeshRouterWatch.xcodeproj` builds it alone, for the simulator.
 - The site address is set at build time: the iPhone build passes `MESHROUTER_GATE_URL` to the watch
-  app. Built alone, it uses the `MESHROUTER_GATE_URL` build setting of the Xcode project.
+  app. Built alone, it uses the `MESHROUTER_GATE_URL` build setting of the Xcode project. The Watch
+  app needs a website: with the example address it says so and sends nothing.
 - Debug builds only: `MESHROUTER_GATE_URL` points it at a test gate, `MR_TEST_CODE` with
   `MR_TEST_VERIFIER` signs in without an iPhone, `MR_TEST_RECORDING` replaces the microphone.
 - A question or approval from an agent has to be answered on the iPhone or a computer.

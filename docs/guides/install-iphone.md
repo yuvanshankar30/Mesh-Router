@@ -35,8 +35,10 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    **+** > **Pair Nearby Device**, choose Apple Watch and follow the steps. Tap **Trust** on the Watch
    if it asks. Then on the Watch: Settings > Privacy & Security > Developer Mode > on > Restart, and
    **Turn On** after the restart.
-7. **Have [your own website](web-app.md).** The iPhone and Watch reach your computers through it. The command
-   below checks that it is new enough. You don't sign in to Google on the iPhone.
+7. **A website is optional.** The iPhone app connects straight to your computers. With
+   [your own website](web-app.md) it also reaches them through it, and the command below checks that
+   it is new enough. You don't sign in to Google on the iPhone. The Watch app needs the website, so
+   without one it is left out.
 
 ## Install
 
@@ -46,6 +48,9 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    ```sh
    MESHROUTER_APP_ID=com.yourname.meshrouter MESHROUTER_GATE_URL=https://meshrouter.example.com apps/ai/ops/install-iphone.sh
    ```
+
+   No website? Leave `MESHROUTER_GATE_URL` out. The app then connects only to computers you add, and
+   the Watch app is not installed. If you had it installed before, expect iOS to remove it.
 
    If this copy has your website's `apps/ai/settings.json`, both values come from there: run only
    `apps/ai/ops/install-iphone.sh`.
@@ -63,12 +68,17 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
 
 ## Set it up
 
-1. **Sign in.** Open MeshRouter on the iPhone and tap **Scan code**. On your computer, open your site,
-   then the account menu > **Devices** > **Connect a device**. Scan the code you see there. Check that
-   both screens show the same 4-digit number, then click **Connect** on the website.
+1. **Connect.** Without a website: open MeshRouter on the iPhone, tap **Add a computer**, then on the
+   computer open MeshRouter, choose **Connect a phone** and scan the code. With a website: tap **Scan
+   website code**. On your computer, open your site, then the account menu > **Devices** > **Connect a
+   device**. Scan the code you see there. Check that both screens show the same 4-digit number, then
+   click **Connect** on the website. You can do both: a computer you added yourself stays yours, also
+   when the website lists it. Removing the phone on the website does not remove that direct
+   connection; remove it on the computer.
 2. **Groq key.** Groq is a service that turns your speech into text. Make a key at
    <https://console.groq.com/keys> (the free plan is fine). In MeshRouter open **Dictation**, paste it
-   and allow the microphone.
+   and allow the microphone. Without a key, the app's microphone still works, with your website's voice typing
+   or Apple's built-in dictation (iOS 26 or later); the keyboard needs the key or the speech model on the iPhone.
 3. **Keyboard.** Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, then **Allow Full
    Access**. iOS warns that such a keyboard can see what you type. It needs this for the internet and
    your key.

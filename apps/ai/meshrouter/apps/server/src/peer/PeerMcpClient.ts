@@ -22,7 +22,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 
-/** The only MCP protocol version a T3 Code `/mcp` registers. */
+/** The only MCP protocol version a MeshRouter `/mcp` registers. */
 const PROTOCOL_VERSION = "2025-06-18";
 
 /** A title can be any length; the header carrying it stays well under HTTP header limits. */
@@ -35,7 +35,7 @@ export interface PeerCallLimits {
 }
 
 /**
- * Calls a linked environment's T3 MCP tools as this environment's outside
+ * Calls a linked environment's MeshRouter MCP tools as this environment's outside
  * agent. Each call carries the calling agent's limits in `T3-Mode-Limit`, so
  * the peer enforces the narrower of those and the link's own access.
  */
@@ -111,6 +111,24 @@ export const transportFailure = {
       message: `The linked environment's address answered HTTP ${status} instead of MeshRouter. That is usually a tunnel or proxy in front of it reporting that MeshRouter there is down, restarting, or took too long. ${toolRequestSent ? OUTCOME_UNKNOWN : NOTHING_SENT}`,
     }),
 };
+
+/** The peer answered the tool request, but not in a way that says what it did. */
+const UNREADABLE_ANSWER: Readonly<Record<"shape" | "empty" | "mismatch", string>> = {
+  shape: "The linked environment answered in an unexpected shape.",
+  empty: "The linked environment returned no result.",
+  mismatch: "The linked environment's answer did not match this version. Update both environments.",
+};
+
+/** One of `transportFailure`: MeshRouter there never answered. */
+export const couldNotReach = (error: OrchestratorMcpFailure) =>
+  error.code === "orchestration_error" &&
+  (/the call did not run there/i.test(error.message) || error.message.includes(OUTCOME_UNKNOWN));
+
+/** The tool request left, and nothing says whether it ran there. */
+export const outcomeUnknown = (error: OrchestratorMcpFailure) =>
+  error.code === "orchestration_error" &&
+  (error.message.includes(OUTCOME_UNKNOWN) ||
+    Object.values(UNREADABLE_ANSWER).includes(error.message));
 
 /** The handshake's own transport failure, kept apart from one after the tool request left. */
 class PeerSessionNotStarted extends Schema.TaggedError<PeerSessionNotStarted>()(
@@ -348,7 +366,7 @@ const make = Effect.gen(function* () {
             // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
-              message: "The linked environment answered in an unexpected shape.",
+              message: UNREADABLE_ANSWER.shape,
             }),
         ),
       );
@@ -360,7 +378,7 @@ const make = Effect.gen(function* () {
       if (body.result === undefined) {
         return yield* new OrchestratorMcpFailure({
           code: "orchestration_error",
-          message: "The linked environment returned no result.",
+          message: UNREADABLE_ANSWER.empty,
         });
       }
       const text = body.result.content.map((part) => part.text ?? "").join("");
@@ -387,8 +405,7 @@ const make = Effect.gen(function* () {
             // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
-              message:
-                "The linked environment's answer did not match this version. Update both environments.",
+              message: UNREADABLE_ANSWER.mismatch,
             }),
         ),
       );

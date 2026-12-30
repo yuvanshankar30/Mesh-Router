@@ -37,7 +37,7 @@ export function McpServerIconsProvider({
 }
 
 /**
- * The icon T3 found for the MCP server a tool call came from, when T3 serves that server.
+ * The icon MeshRouter found for the MCP server a tool call came from, when MeshRouter serves that server.
  * `sourceKey` is the call's `toolSource.key`, such as `mcp:axiom`.
  */
 export function useMcpServerIcon(sourceKey: string | undefined): ToolActivityIcon | undefined {

@@ -23,11 +23,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Exit from "effect/Exit";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SchemaAST from "effect/SchemaAST";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
@@ -193,6 +195,107 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }),
     ).pipe(Effect.provide(layerServerSettings())),
   );
+  it.effect("gives an added Claude account its own folder and keeps it after removal", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const fs = yield* FileSystem.FileSystem;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-account-home-" });
+      const claude = ProviderDriverKind.make("claudeAgent");
+      const first = ProviderInstanceId.make("claudeAgent");
+      const second = ProviderInstanceId.make("claude_work");
+      const create = (instanceId: ProviderInstanceId) =>
+        service
+          .updateProviderInstance({
+            operation: "create",
+            instanceId,
+            instance: { driver: claude, enabled: true },
+          })
+          .pipe(
+            Effect.provideService(HostProcess.HomeDirectory, home),
+            Effect.provideService(HostProcess.Environment, {}),
+          );
+      const before = (yield* create(first)).providerInstances[first];
+      const added = yield* create(second);
+      const folder = (added.providerInstances[second]!.config as { homePath: string }).homePath;
+
+      assert.isTrue(folder.startsWith(stateDir));
+      assert.isTrue(yield* fs.exists(folder));
+      assert.deepEqual(added.providerInstances[first], before);
+
+      yield* service.updateProviderInstance({ operation: "remove", instanceId: second });
+      assert.isTrue(yield* fs.exists(folder));
+      const again = yield* create(second);
+      assert.notEqual(
+        (again.providerInstances[second]!.config as { homePath: string }).homePath,
+        folder,
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("leaves no folder behind when a new account is refused or can't be saved", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-account-home-" });
+      const skill = path.join(home, ".claude", "skills", "one.md");
+      yield* fs.makeDirectory(path.dirname(skill), { recursive: true });
+      yield* fs.writeFileString(skill, "mine");
+      const result = yield* service
+        .updateProviderInstance({
+          operation: "create",
+          instanceId: ProviderInstanceId.make("claude_work"),
+          instance: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+        })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.exit,
+        );
+      assert.isTrue(Exit.isFailure(result));
+      const made = path.join(stateDir, "provider-accounts", "claudeAgent");
+      assert.deepStrictEqual(yield* fs.readDirectory(made), []);
+      // Taking the folder away takes the links, never what they point at.
+      assert.strictEqual(yield* fs.readFileString(skill), "mine");
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        layerServerSettings({
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { providers: { allowedDrivers: [ProviderDriverKind.make("codex")] } },
+        }),
+      ),
+    ),
+  );
+
+  it.effect("still adds another account where a managed policy owns the account folders", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const instanceId = ProviderInstanceId.make("claude_work");
+      const added = yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId,
+        instance: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+      });
+      // It gets no folder: writing one would be refused, and the account with it.
+      assert.isUndefined(
+        (added.providerInstances[instanceId]!.config as { homePath?: string } | undefined)
+          ?.homePath,
+      );
+    }).pipe(
+      Effect.provide(
+        layerServerSettings({
+          schemaVersion: 1,
+          organization: "Example Corp",
+          limits: { maxRuntimeMode: "auto-accept-edits" },
+        }),
+      ),
+    ),
+  );
+
   it.effect("removing a custom provider instance drops the preferences that name it", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

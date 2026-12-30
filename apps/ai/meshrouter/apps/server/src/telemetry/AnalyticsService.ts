@@ -1,4 +1,4 @@
-// T3 ingest retains events and deduplicates retries by UUID.
+// MeshRouter ingest retains events and deduplicates retries by UUID.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveTelemetryStatus } from "@t3tools/shared/otelEnvironment";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";

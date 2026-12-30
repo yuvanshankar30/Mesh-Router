@@ -16,7 +16,7 @@ import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import { buildThreadListRowItems } from "@t3tools/client-runtime/state/thread-list";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
-import { threadListItemsAreEqual } from "./threadListNesting";
+import { nestThreadListRows, threadListItemsAreEqual } from "./threadListNesting";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
 vi.mock("../../state/threads", () => ({
@@ -252,6 +252,36 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   expect(loaded.layout.items).toHaveLength(160);
   expect(loaded.olderSettledShelf.isListed(threads[150]!)).toBe(true);
   expect(loaded.items).not.toBe(loading.items);
+
+  // A filtered list neither pages in older settled threads nor counts them in the header.
+  expect(loaded.olderSettledShelf.visibleCount).toBe(10);
+  await act(async () =>
+    root.render(<Probe input={{ ...input, hidesOlderSettled: true }} tab="chats" />),
+  );
+  expect(seen.at(-1)!.olderSettledShelf.visibleCount).toBe(0);
+  expect(seen.at(-1)!.layout.settledCount).toBe(1050);
+
+  // The phone's list heads its active rows and gives every row a time, by the minute.
+  const phoneInput = { ...input, phoneList: true };
+  await act(async () => root.render(<Probe input={phoneInput} tab="chats" />));
+  const phone = seen.at(-1)!;
+  expect(phone.items.map((item) => item.type).slice(0, 2)).toEqual([
+    "list-recent-header",
+    "list-thread",
+  ]);
+  expect(
+    phone.items.every((item) => item.type !== "list-thread" || Boolean(item.elapsedLabel)),
+  ).toBe(true);
+  await act(async () =>
+    root.render(<Probe input={{ ...phoneInput, now: "2026-01-02T00:00:10.000Z" }} tab="chats" />),
+  );
+  expect(
+    seen.at(-1)!.items.filter((item, index) => !threadListItemsAreEqual(phone.items[index]!, item)),
+  ).toEqual([]);
+  await act(async () =>
+    root.render(<Probe input={{ ...phoneInput, searchQuery: "Thread 7" }} tab="chats" />),
+  );
+  expect(new Set(seen.at(-1)!.items.map((item) => item.type))).toEqual(new Set(["list-thread"]));
 });
 
 it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts becoming ready while updating real changes", async () => {
@@ -734,4 +764,42 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
     isSimpleActiveInsertion(base, list([pinned, row("p2", "card", true), a1, a2, settled])),
   ).toBe(false);
   expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), a2, a1, settled]))).toBe(false);
+});
+
+it("anchors the phone's flat list under its Pinned and Recent headings", () => {
+  const env = EnvironmentId.make("environment-1");
+  const row = (id: string, pinned = false, variant: "card" | "slim" = "card") => ({
+    thread: presentThreadShell(env, makeRawThreadShell({ id: ThreadId.make(id), title: id })),
+    variant,
+    snoozed: false,
+    pinned,
+    wokeAt: null,
+    isLast: false,
+  });
+  const list = (rows: ReadonlyArray<ReturnType<typeof row>>) =>
+    nestThreadListRows({
+      mode: "recent",
+      pinnedEndIndex: rows.filter((entry) => entry.pinned).length,
+      items: buildThreadListRowItems({
+        items: rows,
+        pendingTasks: [],
+        settledCount: 1,
+        settledShelfExpanded: true,
+        settledShelfHeaderIndex: rows.length - 1,
+      }),
+      delegatedChildren: new Map(),
+      collapsedKeys: new Set(),
+      queuedThreadKeys: new Set(),
+      selectedThreadKey: null,
+    });
+  const [pinned, active, settled] = [row("p1", true), row("a1"), row("s1", false, "slim")];
+  for (const above of [[], [pinned]]) {
+    const before = list([...above, active, settled]);
+    expect(isSimpleActiveInsertion(before, list([...above, row("n1"), active, settled]))).toBe(
+      true,
+    );
+    expect(
+      isSimpleActiveInsertion(before, list([...above, active, row("s2", false, "slim"), settled])),
+    ).toBe(false);
+  }
 });

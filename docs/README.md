@@ -18,6 +18,7 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 | I want to | Read |
 |---|---|
 | Sign in to an agent | [Agents and accounts](../apps/ai/meshrouter/docs/user/install.md#providers) |
+| Open a dev server from a computer on my iPhone | [Localhost on iPhone](../apps/ai/meshrouter/docs/user/browser.md#localhost-on-iphone) |
 | Talk instead of type | [Voice input](../apps/ai/meshrouter/docs/user/voice-input.md) |
 | Choose what an agent may do without asking | [Permission modes](../apps/ai/meshrouter/docs/user/permission-modes.md) |
 | Let agents share a big job | [Subagents](../apps/ai/meshrouter/docs/user/subagents.md), then the [rules for agent teams](guides/orchestration.md) |
@@ -38,7 +39,8 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 - [What is in each folder](../apps/ai/README.md)
 - [How the sign-in gate works](../apps/ai/gate/README.md)
 - [Test the iPhone app](testing/iphone.md) and [test the Watch app](testing/watch.md) by hand
-- [Bring in T3 Code updates](guides/update-from-t3-code.md)
+- [Bring in updates from the original project](guides/update-from-upstream.md)
+- [Security review for 1.0](security-review.md)
 - [Release a version, or undo one](guides/production.md)
 - [Move a live site from an older private copy](guides/one-copy-plan.md)
 - [Apple builds](guides/apple-release.md)

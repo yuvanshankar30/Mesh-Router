@@ -151,7 +151,7 @@ export function ComposerDictationLevelPill(props: {
         animateLayout={false}
         style={{ borderRadius: 18, borderCurve: "circular", paddingHorizontal: 12 }}
       >
-        <View className="h-9 flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
+        <View className="h-[36px] flex-row items-center" style={{ width: LEVEL_PILL_WIDTH }}>
           <VoiceWaveform audioLevels={props.audioLevels} height={LEVEL_PILL_BAR_HEIGHT} />
         </View>
       </ComposerSurface>
@@ -172,7 +172,10 @@ function VoiceActionButton(props: {
   const gt = useGT();
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
-  const iconSize = Math.round((props.size === "large" ? 24 : 20) * scale);
+  const filled = Platform.OS !== "android" && props.size !== "large";
+  // The microphone fills less of its box than the other symbols.
+  const filledIconSize = props.icon === "mic" ? 23 : 17;
+  const iconSize = Math.round((props.size === "large" ? 24 : filled ? filledIconSize : 20) * scale);
 
   return (
     <Pressable
@@ -200,18 +203,23 @@ function VoiceActionButton(props: {
           return;
         if (!props.disabled) props.onPress();
       }}
-      style={{ opacity: props.disabled && !props.loading ? 0.4 : 1 }}
     >
-      {props.loading ? (
-        <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
-      ) : (
-        <SymbolView
-          name={props.icon}
-          size={iconSize}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-        />
-      )}
+      <View
+        className={
+          filled ? "size-[36px] items-center justify-center rounded-full bg-secondary" : undefined
+        }
+      >
+        {props.loading ? (
+          <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
+        ) : (
+          <SymbolView
+            name={props.icon}
+            size={iconSize}
+            tintColorClassName={props.disabled ? "accent-disabled" : "accent-icon"}
+            type="monochrome"
+          />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -222,7 +230,7 @@ function VoiceActionButton(props: {
  */
 export function PlainWordsNote(props: { readonly text: string; readonly floating?: boolean }) {
   return (
-    <View className={cn("px-4 py-3", props.floating && "rounded-3xl border border-border bg-card")}>
+    <View className={cn("px-[16px] py-[12px]", props.floating && "rounded-[24px] bg-grouped-card")}>
       <Text className="text-sm text-foreground-muted">{props.text}</Text>
     </View>
   );
@@ -240,6 +248,7 @@ export function ComposerDictationError(props: {
 }) {
   const gt = useGT();
   const heardNothing = props.error !== null && props.code === "no-speech";
+  const nothingToWrite = props.code === "nothing-to-write";
   const { session } = useAtomValue(voiceInputAtom);
   const note = heardNothing ? props.error : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- notify the session and VoiceOver when the note first becomes visible
@@ -252,25 +261,35 @@ export function ComposerDictationError(props: {
   return (
     <View
       className={cn(
-        "min-w-0 flex-row items-center gap-2 px-4 py-3",
-        props.floating && "rounded-3xl border border-border bg-card",
+        "min-w-0 flex-row items-center gap-2 px-[16px] py-[12px]",
+        props.floating && "rounded-[24px] bg-grouped-card",
       )}
     >
       <Text
         accessibilityLiveRegion="polite"
-        accessibilityRole={heardNothing ? undefined : "alert"}
+        accessibilityRole={heardNothing || nothingToWrite ? undefined : "alert"}
         className={cn(
           "min-w-0 flex-1 text-sm",
-          heardNothing ? "text-foreground-muted" : "text-danger-foreground",
+          heardNothing || nothingToWrite ? "text-foreground-muted" : "text-danger-foreground",
         )}
       >
         {props.error}
       </Text>
+      {nothingToWrite ? (
+        <Pressable
+          accessibilityRole="button"
+          className="min-h-[28px] justify-center active:opacity-70"
+          hitSlop={8}
+          onPress={() => void session.retry()}
+        >
+          <Text className="text-sm font-medium text-foreground">{gt`Use plain words`}</Text>
+        </Pressable>
+      ) : null}
       {heardNothing ? null : (
         <Pressable
           accessibilityLabel={gt`Dismiss voice input error`}
           accessibilityRole="button"
-          className="size-7 items-center justify-center active:opacity-70"
+          className="size-[28px] items-center justify-center active:opacity-70"
           hitSlop={8}
           onPress={props.onDismiss}
         >
