@@ -392,6 +392,7 @@ const make = Effect.gen(function* () {
     );
 
   const launchIntents = yield* makeLaunchIntents;
+  const launchLocks = yield* KeyedLock.make<CommandId>();
   const recovering = new Set<CommandId>();
 
   /** Asking again with the same request id returns the helper the first ask started. */
@@ -552,8 +553,13 @@ const make = Effect.gen(function* () {
     return { taskId };
   });
 
-  const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
-    function* (scope, input) {
+  const delegateOnce = Effect.fnUntraced(
+    function* (
+      scope: ThreadScope,
+      input: Parameters<RemoteDelegation["Service"]["delegate"]>[1],
+      key: string,
+      commandId: CommandId,
+    ) {
       const parent = yield* threads
         .getThreadRecords(scope.thread.threadId, ["runs"], {
           runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
@@ -583,13 +589,6 @@ const make = Effect.gen(function* () {
       }
       const askingRun = { id: parentRun.id, rootNodeId: parentRun.rootNodeId };
       const { target } = input;
-      // One key for the launch there and the record here, so a retry finds both.
-      // Both are scoped to the provider session, as every key a caller passes is:
-      // the forwarder scopes the launch's, and the record's names it.
-      const key = input.clientRequestId ?? (yield* random.uuidV4());
-      const commandId = CommandId.make(
-        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
-      );
       // A recorded request belongs to this parent even while the other computer is offline.
       // Looking it up must never send another launch through a replaced link.
       if (yield* threads.hasReceipt(commandId)) {
@@ -852,6 +851,19 @@ const make = Effect.gen(function* () {
       return yield* launchAndRecord(scope, askingRun, key, intent, false);
     },
     Effect.scoped,
+  );
+
+  const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
+    function* (scope, input) {
+      // One key for the launch there and the record here, so a retry finds both.
+      // Both are scoped to the provider session, as every key a caller passes is:
+      // the forwarder scopes the launch's, and the record's names it.
+      const key = input.clientRequestId ?? (yield* random.uuidV4());
+      const commandId = CommandId.make(
+        `command:mcp:${encodeURIComponent(scope.requestNamespace)}:remote-delegate:${encodeURIComponent(key)}`,
+      );
+      return yield* launchLocks.withLock(commandId, delegateOnce(scope, input, key, commandId));
+    },
   );
 
   const sending: RemoteDelegation["Service"]["sending"] = Effect.fn("RemoteDelegation.sending")(
@@ -1884,10 +1896,11 @@ const make = Effect.gen(function* () {
    * A crash can end a launch before its task was recorded. Ask that computer for the helper
    * again, under the same request id, and record and follow it.
    */
-  const recoverLaunch = Effect.fn("RemoteDelegation.recoverLaunch")(function* (
-    intent: LaunchIntent,
-  ) {
-    const { commandId } = intent;
+  const recoverOnce = Effect.fnUntraced(function* (commandId: CommandId) {
+    if (yield* threads.hasReceipt(commandId)) return yield* launchIntents.remove(commandId);
+    // A foreground retry may have settled or replaced this intent while recovery waited.
+    const intent = yield* launchIntents.get(commandId);
+    if (!intent) return;
     const parentThreadId = intent.scope.thread.threadId;
     const scope: ThreadScope = {
       ...intent.scope,
@@ -1899,8 +1912,7 @@ const make = Effect.gen(function* () {
       isOrchestratorMcpFailure(error)
         ? launchRefused(intent.environmentId, error)
         : Effect.succeed(false);
-    const recovery = Effect.gen(function* () {
-      if (yield* threads.hasReceipt(commandId)) return yield* launchIntents.remove(commandId);
+    yield* Effect.gen(function* () {
       // Places free up again, so a full job is asked again. A used-up token budget stays used up.
       const budgetSpent = yield* holdRawPlace(commandId, parentThreadId).pipe(
         Effect.as(false),
@@ -1942,15 +1954,20 @@ const make = Effect.gen(function* () {
       }
     }).pipe(
       Effect.scoped,
-      Effect.tapError((error) =>
+      Effect.catch((error) =>
         Effect.flatMap(refused(error), (gone) =>
-          gone ? launchIntents.remove(commandId) : Effect.void,
+          gone ? launchIntents.remove(commandId) : Effect.fail(error),
         ),
       ),
-      Effect.retry({
-        schedule: followRetry,
-        while: (error) => Effect.map(refused(error), (gone) => !gone),
-      }),
+    );
+  });
+
+  const recoverLaunch = Effect.fn("RemoteDelegation.recoverLaunch")(function* ({
+    commandId,
+  }: LaunchIntent) {
+    // Release the key between attempts so a caller can retry during backoff.
+    const recovery = launchLocks.withLock(commandId, recoverOnce(commandId)).pipe(
+      Effect.retry({ schedule: followRetry }),
       Effect.ignoreCause({ log: true }),
     );
     // Every ask that hears nothing starts this, and one loop is enough.
