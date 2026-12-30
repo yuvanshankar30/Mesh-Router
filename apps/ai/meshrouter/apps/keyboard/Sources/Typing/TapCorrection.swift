@@ -1,6 +1,6 @@
 import Foundation
 
-extension WordEngine {
+nonisolated extension WordEngine {
     func correct(_ keys: [TypedKey], typed: String, before: String) -> TapCorrection {
         let unchanged = TapCorrection(guesses: [], replacement: nil)
         guard (1...48).contains(typed.utf8.count) else { return unchanged }
