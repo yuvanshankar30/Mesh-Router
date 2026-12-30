@@ -780,6 +780,41 @@ describe("proxy", () => {
     expect([response.status, await response.text()]).toEqual([503, '{"error":"computer_offline"}']);
   });
 
+  it("takes a computer's answer packed and passes it on whole", async () => {
+    const cookie = await session();
+    const response = await get("/env/pc/packed", { headers: { cookie } });
+    expect(await response.json()).toEqual({ asked: "gzip" });
+  });
+
+  it("waits less for a computer that keeps not answering, and still sees it come back", async () => {
+    const cookie = await session();
+    const online = async () => {
+      const response = await get("/gate/computers", { headers: { cookie } });
+      const { computers } = (await response.json()) as { computers: { online: boolean }[] };
+      return computers[0]!.online;
+    };
+    const stall = async (ms: number) =>
+      (await post(`/env/pc/stall?${ms}`, cookie)).body?.cancel();
+    try {
+      await stall(10_000);
+      expect(await online()).toBe(false);
+      // One stall is not off: a slow answer still counts.
+      await stall(1500);
+      expect(await online()).toBe(true);
+
+      await stall(10_000);
+      for (let miss = 0; miss < 3; miss++) expect(await online()).toBe(false);
+      // Back, but slower than the short wait: a full wait would see it, this list does not.
+      // The asking goes on, so a later list does.
+      await stall(1500);
+      expect(await online()).toBe(false);
+      expect(await online()).toBe(false);
+      expect(await online()).toBe(true);
+    } finally {
+      await stall(0);
+    }
+  }, 30_000);
+
   it("routes a third computer with its own token and label", async () => {
     const settings = {
       ...SETTINGS,

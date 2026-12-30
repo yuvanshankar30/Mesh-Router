@@ -67,7 +67,10 @@ export function requestHeaders(incoming: Headers, token: string): Headers {
     if (!DROPPED_REQUEST.test(name)) headers.append(name, value);
   }
   headers.set("authorization", `Bearer ${token}`);
-  headers.set("accept-encoding", "identity");
+  // Big reads cross the computer's home upload line, so a browser or app that takes gzip gets it
+  // from the computer itself. The gate's own reads send no headers here and get plain text.
+  const gzip = /\bgzip\b/.test(incoming.get("accept-encoding") ?? "");
+  headers.set("accept-encoding", gzip ? "gzip" : "identity");
   return headers;
 }
 
@@ -142,11 +145,12 @@ export async function proxy<E extends Env>(
   } else {
     headers.set("content-security-policy", theirs ? `${theirs}, ${COMPUTER_CSP}` : COMPUTER_CSP);
   }
+  // No `encodeBody: "manual"`: the runtime would then unpack the computer's body and send it on
+  // still labelled gzip. Left alone, a packed body passes through as it is.
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
-    ...(headers.has("content-encoding") ? { encodeBody: "manual" as const } : {}),
   });
 }
 

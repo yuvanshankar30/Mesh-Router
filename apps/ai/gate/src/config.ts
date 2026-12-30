@@ -36,6 +36,12 @@ export const LIMITS = {
    * is given up on may still have worked.
    */
   statusMs: 3000,
+  /**
+   * The computer list's wait for a computer that did not answer the last `silentAfter` times. It is
+   * still asked for `statusMs`, so one that is back shows in a later list.
+   */
+  silentMs: 1000,
+  silentAfter: 3,
   watchListMs: 5000,
   connectMs: 10_000,
   /**

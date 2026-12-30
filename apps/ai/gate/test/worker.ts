@@ -46,9 +46,9 @@ export class Gate extends Production {
 }
 
 export default {
-  async fetch(request: Request, env: Env) {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/__test/")) return handler.fetch(request, env);
+    if (!url.pathname.startsWith("/__test/")) return handler.fetch(request, env, ctx);
     const stub = env.GATE.get(env.GATE.idFromName("gate")) as unknown as Gate;
     const value = url.searchParams.get("value") ?? "";
     if (url.pathname === "/__test/monitor") await stub.monitorComputers(Number(value));

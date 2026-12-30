@@ -110,6 +110,8 @@ const reply = (body, type, extra = {}) =>
   new Response(body, { headers: { "content-type": type, ...extra } });
 
 let monitorDown = false;
+/** How long its status takes. */
+let stall = 0;
 /** How many bytes of nothing come before its status and its chat list. */
 let pad = 0;
 const padded = (value) => reply(" ".repeat(pad) + JSON.stringify(value), "application/json");
@@ -133,7 +135,22 @@ export default {
       monitorDown = url.search === "?on";
       return new Response("");
     }
+    if (path === "/stall") {
+      stall = Number(url.search.slice(1));
+      return new Response("");
+    }
+    // Packed when asked for, as a T3 server packs a big answer.
+    if (path === "/packed") {
+      const body = new Blob([JSON.stringify({ asked: headers["accept-encoding"] })]).stream();
+      return headers["accept-encoding"] === "gzip"
+        ? new Response(body.pipeThrough(new CompressionStream("gzip")), {
+            headers: { "content-type": "application/json", "content-encoding": "gzip" },
+            encodeBody: "manual",
+          })
+        : new Response(body, { headers: { "content-type": "application/json" } });
+    }
     if (path === "/api/auth/session") {
+      if (stall) await new Promise((resolve) => setTimeout(resolve, stall));
       if (monitorDown) return new Response("private detail", { status: 503 });
       return padded({ authenticated: !expired });
     }

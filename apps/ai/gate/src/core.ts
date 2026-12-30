@@ -161,9 +161,39 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     );
   }
 
+  /**
+   * How many times in a row a computer did not answer when listed. One stall of a busy computer must
+   * not make it look off. Only in memory: a new Worker counts again.
+   */
+  const missed = new Map<string, number>();
+
+  async function listed(env: E, entry: Computer, later: (work: Promise<unknown>) => void) {
+    const { id, label } = entry;
+    const asked = computerStatus(config, env, entry).then((status) => {
+      if (status.online) missed.delete(id);
+      else missed.set(id, (missed.get(id) ?? 0) + 1);
+      return status;
+    });
+    if ((missed.get(id) ?? 0) < LIMITS.silentAfter) return asked;
+    later(asked);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = new Promise<{ id: string; label: string; online: boolean }>((resolve) => {
+      timer = setTimeout(() => resolve({ id, label, online: false }), LIMITS.silentMs);
+    });
+    try {
+      return await Promise.race([asked, off]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** `problem: "token"` means the computer answers but refuses the gate's own token. */
-  async function computers(env: E, own: readonly Computer[]): Promise<Response> {
-    const list = await Promise.all(own.map((entry) => computerStatus(config, env, entry)));
+  async function computers(
+    env: E,
+    own: readonly Computer[],
+    later: (work: Promise<unknown>) => void,
+  ): Promise<Response> {
+    const list = await Promise.all(own.map((entry) => listed(env, entry, later)));
     return json(200, { computers: list });
   }
 
@@ -226,7 +256,12 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     }
   }
 
-  async function route(request: Request, env: E, settings: Settings): Promise<Response> {
+  async function route(
+    request: Request,
+    env: E,
+    settings: Settings,
+    later: (work: Promise<unknown>) => void,
+  ): Promise<Response> {
     const url = new URL(request.url);
     const origin = config.origin(url, settings);
     if (!origin) return secureAddress(request, url, settings) ?? notFound();
@@ -338,7 +373,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       if (path === "/gate/voice" && method === "GET")
         return json(200, { available: Boolean(env[voiceName(settings)]) });
       if (active) return empty(204);
-      if (path === "/gate/computers" && method === "GET") return computers(env, own);
+      if (path === "/gate/computers" && method === "GET") return computers(env, own, later);
       if (path === "/gate/saved" && hash) return savedCall(stub, request, hash);
       if ((path === "/gate/devices" || path.startsWith("/gate/devices/")) && hash) {
         if (session.kind !== "website") return json(403, { error: "website_only" });
@@ -393,7 +428,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
   }
 
   const handler = {
-    async fetch(request: Request, env: E): Promise<Response> {
+    async fetch(request: Request, env: E, ctx: ExecutionContext): Promise<Response> {
       try {
         const settings = settingsOf(env);
         if (!settings) {
@@ -407,7 +442,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
             '<!doctype html><html lang="en"><meta charset="utf-8"><title>MeshRouter unavailable</title><h1>MeshRouter is not configured</h1><p>Ask the site owner to finish setting up the gate.</p></html>',
           { status: 503, headers });
         }
-        return await route(request, env, settings);
+        return await route(request, env, settings, (work) => ctx.waitUntil(work));
       } catch (error) {
         // Name only: a message can carry request details.
         console.error("gate_error", error instanceof Error ? error.name : "unknown");

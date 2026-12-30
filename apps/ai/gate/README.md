@@ -92,7 +92,11 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   computer cannot send `x-meshrouter-signin`, and the web app and the iPhone ask `/gate/session`
   before they believe a `signed_out` that came from a computer's address.
 - `GET /gate/computers` asks each computer whether it accepts the gate's token. If not, the computer
-  is `online` with `problem: "token"`, and the apps say to issue a new one (see Secrets).
+  is `online` with `problem: "token"`, and the apps say to issue a new one (see Secrets). A computer
+  has 3 s to answer. One that did not answer three times in a row holds the list for only 1 s; it is
+  still asked for the full 3 s, so a computer that is back shows in a later list.
+- The gate asks a computer for gzip and passes the packed answer on unopened, so a big chat crosses
+  the computer's upload line about 9 to 14 times smaller. The gate's own reads ask for plain text.
 - A computer that accepts a connection but never answers is given up on: 10 s to open a WebSocket
   (90 s for the preview browser's, which the computer may have to install first), 30 s for the first
   byte of a read. Writes have no limit.
