@@ -2,7 +2,7 @@
 
 Track token usage, cache hit rates, estimated API-equivalent costs, and pooled subscription quotas across all connected environments.
 
-- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile.
+- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile. On iPhone, the round button at the top left of **Chats** also opens it. The button gets an amber or red arc when little usage is left.
 - **Quick shortcuts** (web/desktop on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4/5` (24h / 7d / 30d / 90d / All time, use `mod+Alt` for 3–5 on macOS), `Esc` (back).
 
 ## Understand your usage
@@ -24,7 +24,7 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 **MeshRouter Wrapped 2026** is a short story about your year: your models, your hours, and what your agents did across all your computers. It ends with a card you can share.
 
-- **Open it**: Click the gift in the sidebar, run **Open Wrapped 2026** from the command palette, or type `/wrapped` in the composer. On mobile, it is at the top of **Usage**.
+- **Open it**: Click the gift in the sidebar, run **Open Wrapped 2026** from the command palette, or type `/wrapped` in the composer. On mobile, it is at the end of **Usage**.
 - **All your computers**: Every connected environment counts. One that is offline still counts if this device read it before. An environment on an older MeshRouter is read from its threads, so some numbers are missing.
 - **Other tools**: Wrapped can compare MeshRouter with what your agents cost everywhere. That uses the same permission as Usage, so it asks first. Changing it later in **Settings → Providers** changes both.
 - **Prices** are API-equivalent estimates, not what you paid, and start when MeshRouter began storing token counts.
@@ -62,8 +62,9 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
+- **On mobile**: Each provider has one card. A bar shows what is left in each limit, all accounts together, and turns amber at 30% left and red at 10%. Below it is when usage comes back. With two or more accounts, **Accounts** lists what each one has left. Tap an account for its details.
 - **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
-- **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
+- **Reset credits**: Click an account segment (web/desktop) or tap an account (mobile) to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
   - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
