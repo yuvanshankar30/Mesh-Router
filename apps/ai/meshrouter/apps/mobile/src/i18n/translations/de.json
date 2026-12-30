@@ -14,6 +14,31 @@
   "a959d634705a5dc5": "Neuer Chat",
   "744985ab3a0d1e4e": "Abbrechen",
   "e65bbe9fcd576a10": "OK",
+  "21bb8514e142e4be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " Zeile hinzugefügt"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " Zeilen hinzugefügt"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " entfernt"
+  ],
   "5c9546c1890c92e4": "Einstellungen",
   "1c044052eb832c83": [
     "Melde dich bei ",
@@ -79,9 +104,33 @@
   "3bb1fedda0fd40c2": "Labels",
   "6f697fefbc14c702": "Review anfordern",
   "e656320ba55dca04": "Terminal",
-  "714cc61bf53e7fc3": ["Verwende das Konto ", ["instanceId"], " für die Aufgabe „", ["task"], "“ (Anfrage ", ["requestId"], ")."],
-  "f43176bafb240524": [["name"], " ist voll"],
-  "8a1642d4321c4add": [["name"], " verwenden"],
+  "714cc61bf53e7fc3": [
+    "Verwende das Konto ",
+    [
+      "instanceId"
+    ],
+    " für die Aufgabe „",
+    [
+      "task"
+    ],
+    "“ (Anfrage ",
+    [
+      "requestId"
+    ],
+    ")."
+  ],
+  "f43176bafb240524": [
+    [
+      "name"
+    ],
+    " ist voll"
+  ],
+  "8a1642d4321c4add": [
+    [
+      "name"
+    ],
+    " verwenden"
+  ],
   "77a9c767346f7aa5": "Der Helfer wurde gestartet.",
   "acb6c06bbfdcc6a8": "Ein Helfer wurde nicht gestartet. Verwende ein anderes Konto oder warte.",
   "c65f0af16b71e8f6": "Deine Auswahl konnte nicht gesendet werden. Versuche es erneut.",
@@ -916,6 +965,25 @@
       }
     ]
   ],
+  "b41c331e472bbc3b": "Alle Computer",
+  "d7df2c5fb0e63543": "Aufheben",
+  "2a70a5683e886b83": "Chats",
+  "0b69d02b64880eaf": "Computer",
+  "26986284221fd69e": "Nur Chats, die dich brauchen",
+  "c4bca2be772c9982": "Zeigt alle Chats",
+  "edfe3ec9056c7250": [
+    "Projekt: ",
+    [
+      "name"
+    ]
+  ],
+  "3e145b090941fb73": "Zeigt Chats aus allen Projekten",
+  "f8040c6f1353c880": [
+    "Neuer Chat in ",
+    [
+      "name"
+    ]
+  ],
   "d39f4427827563b3": "Mehr laden",
   "e97a2d246812a23c": "Bild nicht verfügbar",
   "4349281c5fbbf97e": "Die Reaktion konnte nicht gespeichert werden",
@@ -960,9 +1028,17 @@
   ],
   "ec7b0cdfbad3781b": "Letzte Suchanfragen",
   "864ca44018ff0359": "Suchverlauf löschen",
+  "1ffc8e933813db71": "Sitzung starten",
+  "1aef12da26291488": "Öffnet einen neuen Chat",
+  "4e79cfa37e002042": "Per Sprache starten",
   "9b5fb6b0463a9e37": "Umgebung",
   "51bac5d7ec223674": "Alle Umgebungen",
   "e5680bbaf9f83c44": "Projekt",
+  "53ed728036a33183": "Computer verwalten",
+  "4182eab3e6a0c77d": "Chats auswählen",
+  "5c9e158fbe7587e6": "Projekte",
+  "ccbbc3e6068263d0": "Nach Projekt gruppieren",
+  "e0577e44ffa720d7": "Chats anordnen",
   "b80b9f86f2172c46": "Alle Projekte",
   "265b5694c307f960": "Thread-Nachrichten werden durchsucht…",
   "0a92a01bc45dbf9e": [
@@ -1111,7 +1187,13 @@
   "05c448e34ad034e3": "Ausstehende Aufgabe konnte nicht gelöscht werden",
   "70989c70aca57392": "Nicht gesendet",
   "52bae2226f9ab016": "Löschen",
-  "90473620c7581424": ["· ", ["tokens"], " Tokens im Kontext"],
+  "90473620c7581424": [
+    "· ",
+    [
+      "tokens"
+    ],
+    " Tokens im Kontext"
+  ],
   "f2c2d92538d121a6": "Fehlgeschlagen",
   "a71dbfe78544267d": [
     [
@@ -1196,6 +1278,12 @@
   "a64bf8a49e0b84ca": "Arbeitet",
   "9842880493c5d4b3": "Wartet",
   "9a8534c8e2ca9b28": "Limitiert",
+  "a329638c558555d0": "Genehmigung nötig",
+  "bdf47a948f1a5895": "Hat eine Frage",
+  "4b29bef9099dd670": "Gastanfrage",
+  "992a3bd026afa13d": "Limit erreicht",
+  "2b978ea9ab7cf2fb": "Wird bei Verbindung gesendet",
+  "44bb7656bc819d0e": "Entwurf",
   "ceaaa8a697aee9fd": "Ziel",
   "52faf41995975ee3": "Fertig",
   "b5c3f1ccd2e94ddb": "Du:",
@@ -1242,11 +1330,17 @@
       }
     ]
   ],
-  "eaa6ba65160459ac": [["count"], " gemeldete Tokens"],
+  "eaa6ba65160459ac": [
+    [
+      "count"
+    ],
+    " gemeldete Tokens"
+  ],
   "94b808c0b14848a8": "Ganzen Auftrag stoppen",
   "f1466ebe5b270983": "Der Computer der Leitung ist nicht verbunden.",
   "90a9287acbfc9f3c": "Alle stoppen",
   "7925d13dd1086b70": "Angepinnt",
+  "da5a6380b044b195": "Zuletzt",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "ac0e7f48d9a9bd7e": "Zurückstellen",
@@ -1509,6 +1603,7 @@
   "c1d65ff684515b18": "Geplante Aufgaben",
   "66029954dc3532cb": "MCP-Server",
   "6c6f3fe0e66aed59": "Nutzung",
+  "f114219cb0bb47a5": "Nicht mehr nach Projekt gruppieren",
   "3ef2f40a87c9dfca": "Archivierte Threads",
   "9a9813c9ac981d18": "Ein Issue einordnen",
   "6c4164f24180e0ec": [
@@ -1788,7 +1883,13 @@
     " klonen"
   ],
   "3cdc82d6554f7846": "Weiter",
-  "4a58d7235afb8f39": ["Laden (", ["size"], " MB)"],
+  "4a58d7235afb8f39": [
+    "Laden (",
+    [
+      "size"
+    ],
+    " MB)"
+  ],
   "fe7818940cbbbdd3": "Modell löschen",
   "6ed794c5b109c48f": "Repository suchen",
   "12d14d309624aefd": "Dieser Ordner existiert noch nicht. Beim Klonen wird er erstellt.",
@@ -1979,15 +2080,53 @@
   "06e55e9e27679d55": "Deine anderen Review-Kommentare bleiben erhalten.",
   "dda0b75fc5854fda": "Löschen",
   "086408ce282fd6e7": "Sprache zu Text",
-  "dd695e36373b918b": ["Schnell. Braucht Internet und deinen ", ["provider"], "-Schlüssel."],
+  "dd695e36373b918b": [
+    "Schnell. Braucht Internet und deinen ",
+    [
+      "provider"
+    ],
+    "-Schlüssel."
+  ],
   "81a2553bbd8bcf59": "Auf diesem iPhone",
-  "dfb1c7d5f43a3bd0": ["Dieses iPhone hat dafür nicht genug Arbeitsspeicher. ", ["provider"], " funktioniert."],
+  "dfb1c7d5f43a3bd0": [
+    "Dieses iPhone hat dafür nicht genug Arbeitsspeicher. ",
+    [
+      "provider"
+    ],
+    " funktioniert."
+  ],
   "1299458a2953903b": "Geht ohne Internet und ohne Schlüssel. Deine Aufnahme bleibt auf diesem iPhone.",
-  "aa34d49abf333555": ["Geht ohne Internet und ohne Schlüssel. Deine Aufnahme bleibt auf diesem iPhone. Dafür müssen ", ["size"], " MB geladen werden."],
+  "aa34d49abf333555": [
+    "Geht ohne Internet und ohne Schlüssel. Deine Aufnahme bleibt auf diesem iPhone. Dafür müssen ",
+    [
+      "size"
+    ],
+    " MB geladen werden."
+  ],
   "c988e503bd305685": "Wartet auf WLAN.",
-  "725a79333575ceea": ["Wird geladen … ", ["done"], " von ", ["total"], " MB"],
+  "725a79333575ceea": [
+    "Wird geladen … ",
+    [
+      "done"
+    ],
+    " von ",
+    [
+      "total"
+    ],
+    " MB"
+  ],
   "d7d74ac6a9f96f6a": "Stoppen",
-  "f2330c78b477a2ea": ["Download bei ", ["done"], " von ", ["total"], " MB angehalten."],
+  "f2330c78b477a2ea": [
+    "Download bei ",
+    [
+      "done"
+    ],
+    " von ",
+    [
+      "total"
+    ],
+    " MB angehalten."
+  ],
   "bac7725617e0f96f": "Review-Kommentar bearbeiten",
   "b0c86e4e8675d6f6": "Schreib Feedback zu dieser Zeile…",
   "cd67e5a8864abc63": "Entwurf speichern",
@@ -3263,7 +3402,13 @@
   "f1717c61ed32a017": "Die Seite konnte nicht geladen werden.",
   "0b069aa27d11360d": "Erneut versuchen",
   "ca49803f0ea85df9": "Verbindungsdiagnose",
-  "ddadb8f4b2d1544c": ["Wenn sich die App über ", ["product"], " mit einem Computer verbindet, sendet sie dem MeshRouter-Team, wie lange jeder Schritt gedauert hat, eine eventuelle Fehlerart, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."],
+  "ddadb8f4b2d1544c": [
+    "Wenn sich die App über ",
+    [
+      "product"
+    ],
+    " mit einem Computer verbindet, sendet sie dem MeshRouter-Team, wie lange jeder Schritt gedauert hat, eine eventuelle Fehlerart, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
+  ],
   "ae81653f020635c8": "Verbindungs-Traces senden",
   "16f7045d6e848fd9": "Abstürze beim Start",
   "02a6498aa557646c": "Keine Abstürze beim Start",
@@ -3290,7 +3435,16 @@
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Kopplungscode",
+  "352d1443791fddb4": [
+    "Unter dieser Adresse hat kein Computer geantwortet. Prüfe die Adresse, ob ",
+    [
+      "product"
+    ],
+    " auf dem Computer läuft und ob beide im selben Netzwerk oder Tailnet sind."
+  ],
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
+  "3837d6bb419c3031": "Technische Details anzeigen",
+  "cdc79f89cc7f2c36": "Technische Details",
   "09133bc7b1948c35": "Anbieter hinzufügen",
   "f26ff5861e819ae9": "Weitere Anbieter",
   "81c0015028c3f3ab": "Weitere Agenten",
@@ -5149,7 +5303,6 @@
   "931fd6b251190295": "Nicht senden",
   "acb2dde56f6e0bf1": "Ausblenden",
   "ed0e83be5c4c238b": "Anzeigen",
-  "335b054c9d4406dd": "Diesen Feedbackbericht senden?",
   "76039f6be23b0a56": "Zitat",
   "2b9c5e85ef930e1e": "Kommentar",
   "fc064ca26ee7531b": "Optionalen Kommentar hinzufügen…",
@@ -5200,9 +5353,6 @@
   "662e12cf92efe4c9": "Die Arbeitsweise dieses Threads konnte nicht geändert werden",
   "0da821c9ea7d44c7": "Keine passenden Pull Requests.",
   "134dda79db45a126": "ID kopieren",
-  "3511278d5dd9baa7": "über dem Tempo",
-  "0917c826a5fdee5a": "im Tempo",
-  "6cd96f5df77bdddd": "unter dem Tempo",
   "0d005f86cce397b6": "Dieser Anbieter meldet derzeit keine Limits.",
   "809a44f7d19a7a67": "Nutzung verwalten",
   "6742616f8bdf1698": [
@@ -5409,10 +5559,8 @@
       }
     ]
   ],
-  "47e42d183b693f86": "Einmal erlauben",
   "24f078c46b1fd531": "Für die Sitzung erlauben",
-  "92c2bd8b839ab9ac": "Ablehnen",
-  "641b628eee739c41": "Genehmigung erforderlich",
+  "1c8b58892a034d83": "Ablehnen",
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -6119,21 +6267,13 @@
       }
     ]
   ],
-  "95937b8d260b6a03": [
-    [
-      "timeLeft"
-    ],
-    " % des Zeitfensters übrig"
-  ],
   "5994784ab1680709": "Wird verwendet…",
   "490557ab1227b83b": "Ein Reset-Guthaben verwenden?",
   "29178d667d6088bb": "Guthaben verwenden",
   "fb2fe827fc0ce688": "Angemeldet",
   "689e6589f69aad05": "Quelle",
   "b00acc791a8e0a29": "Über dem Tempo",
-  "552e139c0166cffe": "Im Tempo",
   "e9a32d3bc6c4b17d": "Unter dem Tempo",
-  "b6ce3d3b43671157": "Konto",
   "748868c96e771b99": "Wähle eine Umgebung, um Limits zu sehen.",
   "51aa0219340d940c": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
   "b8e877bba55ea3a9": "Kosten",
@@ -6205,7 +6345,6 @@
   "7bb15878b4ca3ccb": "Ultraschnell",
   "6c9aa89730dc32f3": "Nach Modell",
   "2f3938b87c64406c": "Ohne Preis",
-  "960c41b8acd78b7a": "wird jetzt zurückgesetzt",
   "f7824e97228dad3e": "Wird gleich zurückgesetzt",
   "cae675e4fe1f0bae": [
     "wird in ",
@@ -6213,30 +6352,6 @@
       "duration"
     ],
     " zurückgesetzt"
-  ],
-  "7fc8f79fcdf6155a": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    " % jetzt"
-  ],
-  "1072a927e7f1d2be": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    " % Wird gleich zurückgesetzt"
-  ],
-  "1375fbce39327151": [
-    "↻ +",
-    [
-      "percent"
-    ],
-    " % in ",
-    [
-      "duration"
-    ]
   ],
   "acceb71163899fef": "Entwurf",
   "3c3a60f7ed588826": "Diese Aufnahme konnte nicht gelesen werden. Versuch erneut aufzunehmen.",
@@ -6662,6 +6777,7 @@
   "aca65c58e0097e90": "Konnektoren",
   "a6f46b3ff310dda8": "Ausgaben",
   "37266f9174b14d46": "Ansehen",
+  "2a81ada236077479": "Diesen Thread auf einen anderen Rechner verschieben?",
   "0fa16fcdb2476ac4": "Versionskontrollstatus wird aktualisiert",
   "86d82205f1fe5f7b": "Git-Status konnte nicht aktualisiert werden.",
   "7b8a4f8cd110064f": "Git-Aktion fehlgeschlagen.",
@@ -7626,7 +7742,12 @@
   "06320ee34aacdf95": "Bekommt eine eigene Anmeldung und einen eigenen Chatverlauf. Einstellungen werden geteilt.",
   "0b33780fb95282b0": "Bekommt eine eigene Anmeldung. Einstellungen, Skills, Prompts, Erweiterungen, Themes und installierte Pakete werden geteilt. Pakete aus einem lokalen Ordner nicht.",
   "c38c5e8dc68201c8": "Bekommt eine eigene Anmeldung.",
-  "f566d91daa23259b": [["provider"], " behält eine Anmeldung pro Computer. Ein zweites Konto braucht einen eigenen Schlüssel oder ein eigenes Token."],
+  "f566d91daa23259b": [
+    [
+      "provider"
+    ],
+    " behält eine Anmeldung pro Computer. Ein zweites Konto braucht einen eigenen Schlüssel oder ein eigenes Token."
+  ],
   "e1a96167e12d41f8": "Muse Code behält eine Anmeldung pro Computer.",
   "a92ff95704e03d6a": "Ein Konto pro Agent.",
   "7e8b2685127adcda": [
@@ -19608,7 +19729,13 @@
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
   "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
-  "2a141e783d91ca0a": ["Deine Website sollte ", ["number"], " anzeigen. Wähle dort „Verbinden“."],
+  "2a141e783d91ca0a": [
+    "Deine Website sollte ",
+    [
+      "number"
+    ],
+    " anzeigen. Wähle dort „Verbinden“."
+  ],
   "98ea6718b81be04d": [
     "Die Berechtigungen für ",
     [
@@ -19790,6 +19917,7 @@
   "52df2c66071357de": "Threads nach Projekt filtern",
   "e0b74d6b4e32d3af": "Thread-Filter zurücksetzen",
   "f046283284b14165": "Öffnet die Umgebungseinstellungen",
+  "8f761dd2e82d6d3d": "Wird synchronisiert…",
   "3018d45ab0ed387c": [
     "Nutzung von ",
     [
@@ -19804,6 +19932,9 @@
     ],
     " % verbraucht"
   ],
+  "0eb266975fce2afa": "Noch keine Computer",
+  "e2e94c7ac24d6da6": "Noch keine Chats",
+  "c5af2dd5e409ff67": "Starte unten eine Sitzung.",
   "c9490daa2b447b64": "Entwurf verwerfen?",
   "002002033d8524aa": [
     "„",
@@ -21722,12 +21853,12 @@
   "cd33167e7c49cac0": "Diese Aktion braucht einen gespeicherten Thread.",
   "bd011a70a5d3a000": "Pullen fehlgeschlagen",
   "9a2be6faf8cd85c9": "Feedbackbericht",
+  "71ee10a10e8106e6": "Diesen Feedbackbericht senden?",
   "bddfc683c21e1362": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
   "47d48991411b7be7": "Aktuelle Sitzung behalten",
   "c3b53d05717c10dd": "Versionskontrolle",
-  "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
   "8ecb601325fea12b": [
     [
@@ -22092,9 +22223,9 @@
   "37f13f7bf80e0cb6": "Die Reservierung der geteilten Inhalte konnte nicht aktualisiert werden.",
   "65981672e5826f72": "Gespeicherte Entwürfe konnten nicht geladen werden. Versuch es erneut.",
   "cf13d3cec58613fb": "Kein Projekt",
-  "f2114d3e53c54952": "Aufgabe ohne Projekt starten",
   "7299e21472c048ce": "Keine passenden Projekte",
   "d99c1065f27bc4be": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
+  "ae5d2a575e74b823": "Erlauben",
   "a5060e6a344b5097": "Der Anbieterprozess für diese Anfrage ist nicht mehr verfügbar. Unterbrich den Lauf oder starte ihn neu, um fortzufahren.",
   "72eea7fa7943b0d7": "Diese Verbindung kann nicht auf Genehmigungsanfragen antworten.",
   "87b0fa38f9b4a6f9": "Stoppen",
@@ -22734,6 +22865,47 @@
   "432b9348e3be0d06": "Der Server konnte die Triage nicht vorbereiten.",
   "d709f5b9ca38b7d9": "Wird gesendet…",
   "55122b5dbc32e6d1": "Anbietererkennung fehlgeschlagen.",
+  "b978bb896292ed02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          [
+            "added"
+          ],
+          " Zeile hinzugefügt"
+        ],
+        "other": [
+          [
+            "added"
+          ],
+          " Zeilen hinzugefügt"
+        ]
+      }
+    ],
+    ", ",
+    [
+      "removed"
+    ],
+    " entfernt ",
+    [
+      "source",
+      "select",
+      {
+        "cr": "in der Änderungsanfrage",
+        "mr": "im Merge Request",
+        "other": "durch diesen Chat",
+        "pr": "im Pull Request"
+      }
+    ]
+  ],
+  "0eda05686e43d3fc": [
+    "Wartet ",
+    [
+      "time"
+    ]
+  ],
   "346e42415ac6d374": "Frühere Ausgabe nicht angezeigt",
   "fcbb0fb807f28ffe": "Anbieterkonto anzeigen",
   "ee1504893044fff8": "Thread maximieren",
@@ -22959,6 +23131,7 @@
   ],
   "c28d4acb59f3bc45": "Nachrichten zum Senden eingereiht",
   "c222cb94d9e147e5": "Titel wird neu generiert",
+  "cd9598d4afde5835": "Ausblenden",
   "4b4347a583a51a97": "Braucht dich",
   "05ea8417f28c9689": "Ungelesen",
   "3c63a2b469ed60dc": [
@@ -23067,6 +23240,8 @@
   "d661ab2eb2787728": "Wähle die Agenten, deren Nutzung MeshRouter lesen darf.",
   "203a9c38bae061ea": "Du kannst das unter Einstellungen → Anbieter ändern.",
   "a4620bf76d66be52": "Erlauben",
+  "08e52c04aa0d7c2d": "Öffnet das Konto",
+  "e3a1e5cee9c008c0": "Konten",
   "25c7d7571a5d3ccf": "Nicht erlauben",
   "f1a98f131e72cfba": "offline",
   "52fdc5e02232a8d9": "MeshRouter dort aktualisieren",
@@ -23076,129 +23251,6 @@
   "847083a597d11acd": "Alle verbinden",
   "6e703a0be8c78dec": "Dein Jahr wird gelesen…",
   "b72e8f72cbb9e9b3": "Starten",
-  "ab1e5c251a7e98be": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % übrig"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % übrig, ",
-    [
-      "timeLeft"
-    ],
-    " % des Zeitfensters übrig"
-  ],
-  "94cdb67e3a37baf6": "Kontodetails anzeigen",
-  "4dc2eff55b627972": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % übrig, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % übrig, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "remaining"
-    ],
-    " % übrig, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ]
-      }
-    ]
-  ],
   "d0fa717d49d42313": "Konto-E-Mail ausblenden",
   "9028c87074e02483": "Konto-E-Mail anzeigen",
   "ef6f24ec951d5f6b": [
@@ -23209,13 +23261,6 @@
     " konnte die Limits nicht aktualisieren. Die zuletzt bekannten Werte werden angezeigt."
   ],
   "726ece0c7139ce8a": "Dieses Konto meldet in den ausgewählten Umgebungen keine Limits mehr.",
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % übrig"
-  ],
   "1d5449700a1a967e": [
     "Zurückgesetzt",
     " ",
@@ -23377,6 +23422,8 @@
       "title"
     ]
   ],
+  "f79bbfb974bdf1f3": "Mehr",
+  "5df9a093a88ded62": "Ein Chat braucht dich",
   "d818bb7d6e141dec": "Threads",
   "266afba0a5935799": "Pulls",
   "d25bb6870d32fe56": [
@@ -23728,9 +23775,6 @@
   "60886391b6fa0380": "Der Schlüssel dieser Anfrage passt nicht. Lehne sie ab.",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
-  "36cb362e5532a52c": "Schlichte Seitenleiste ausschalten",
-  "2538540e3b2f58ed": "Schlichte Seitenleiste einschalten",
-  "ccc1e5c173b087a2": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "016a8894ec3445da": "Gruppierung aufheben",
   "dabce79473702a2b": "Gruppe reaktivieren",
   "4c8a1ee83d5e3939": "Gruppe konnte nicht zurückgestellt werden",
@@ -23742,6 +23786,17 @@
   ],
   "f5deed8066f7edd5": "In Gruppe verschieben",
   "56b266bf0bdd0a1c": "Zu Gruppe hinzufügen",
+  "fb581dbaf544ca9c": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "Änderungsanfrage öffnen",
+        "mr": "Merge Request öffnen",
+        "other": "Pull Request öffnen"
+      }
+    ]
+  ],
   "f5abe37d221769d7": "Neue Gruppe…",
   "78b96e6088c4cb45": "Aus Gruppe entfernen",
   "e94e473de6830d10": "Gruppe",
@@ -23812,7 +23867,6 @@
   "1d712cbfb1c36bc6": "Gruppenname",
   "908656813038aaad": "Symbol entfernen",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
-  "d8869422c5aa73ba": "schlichte Seitenleiste",
   "389e6062b31e2e28": "nach Projekt gruppieren",
   "d9de4536f5f3e2f0": "Projektordner",
   "84efc629c189806a": [
@@ -24963,6 +25017,7 @@
   ],
   "aee6ee218f9a6d73": "Hebt die Auswahl dieses Threads auf.",
   "7e2ae05570ad9a39": "Wählt diesen Thread aus.",
+  "d60d765c10a63646": "Öffnet den Chat",
   "56ef974c72b05473": "Foto aufnehmen",
   "140118abcfb24271": "Videoaufnahme läuft",
   "551ac50634a4b00e": "Video aufnehmen",
@@ -25002,135 +25057,6 @@
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
   "c3a48b9bbe9004ae": "Verbrauchte Nutzung anzeigen",
   "9fb5b0ab2b41bf4d": "Nutzungsbalken von 0 % bis 100 % Verbrauch füllen, statt die verbleibende Menge zu leeren.",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% verbraucht"
-  ],
-  "38d68ba0b865e92e": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % verbraucht"
-  ],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % verbraucht, ",
-    [
-      "timeLeft"
-    ],
-    " % des Zeitfensters übrig"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % verbraucht, ",
-    [
-      "resetsIn"
-    ],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % verbraucht, ",
-    [
-      "resetsIn"
-    ]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    [
-      "index"
-    ],
-    ", ",
-    [
-      "account"
-    ],
-    ", ",
-    [
-      "used"
-    ],
-    " % verbraucht, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ],
-        "other": [
-          [
-            "credits"
-          ],
-          " Reset-Guthaben angespart"
-        ]
-      }
-    ]
-  ],
   "1eeeba74738311e6": "verbrauchte nutzung anzeigen",
   "772245fdd12318ab": "nutzungsbalken",
   "71c594e13438765f": "balkenrichtung",
@@ -25143,6 +25069,98 @@
       "used"
     ],
     " % verbraucht"
+  ],
+  "697d94cbf47768c3": [
+    [
+      "days",
+      "plural",
+      {
+        "one": [
+          [
+            "days"
+          ],
+          " Tag"
+        ],
+        "other": [
+          [
+            "days"
+          ],
+          " Tagen"
+        ]
+      }
+    ]
+  ],
+  "5442667f61778c70": [
+    [
+      "hours",
+      "plural",
+      {
+        "one": [
+          [
+            "hours"
+          ],
+          " Stunde"
+        ],
+        "other": [
+          [
+            "hours"
+          ],
+          " Stunden"
+        ]
+      }
+    ]
+  ],
+  "92c3df6cfcbd6ace": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": [
+          [
+            "minutes"
+          ],
+          " Minute"
+        ],
+        "other": [
+          [
+            "minutes"
+          ],
+          " Minuten"
+        ]
+      }
+    ]
+  ],
+  "10be04f0deb38648": "Wird jetzt zurückgesetzt",
+  "e5e8ba5c8b18773d": [
+    "Wird in ",
+    [
+      "duration"
+    ],
+    " zurückgesetzt"
+  ],
+  "61a9f136565a6f0a": [
+    [
+      "percent"
+    ],
+    " % zurück in unter einer Minute"
+  ],
+  "12e90fa770f18cc9": [
+    [
+      "percent"
+    ],
+    " % zurück in ",
+    [
+      "duration"
+    ]
+  ],
+  "5ecc2ff109859f2d": [
+    [
+      "percent"
+    ],
+    " % mehr in ",
+    [
+      "duration"
+    ]
   ],
   "e38451cf750023a4": [
     "Gleichmäßiges Tempo: ",
@@ -25182,7 +25200,12 @@
       }
     ]
   ],
-  "22bd58185b10a01c": ["Leitung · ", ["title"]],
+  "22bd58185b10a01c": [
+    "Leitung · ",
+    [
+      "title"
+    ]
+  ],
   "bbf04c5214fca9bb": "Zustellung",
   "cb6e80b32c4159b4": "Einreihen",
   "a49146194dd37d55": "Wartet, bis die aktuelle Runde endet, und startet dann eine neue Runde.",
@@ -25595,7 +25618,12 @@
   "bdd4f321d5e8a584": "Die Aktualisierung der Einstellungen ist fehlgeschlagen.",
   "d6cd96276e3373fc": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt.",
   "429e90816617ff74": "Die Anmeldung bleibt auf dem Computer. Um sie zu entfernen, melde dich ab, bevor du das Konto entfernst.",
-  "65b2bd09ed92bcab": [["provider"], " entfernen?"],
+  "65b2bd09ed92bcab": [
+    [
+      "provider"
+    ],
+    " entfernen?"
+  ],
   "047c13a2f1e27fd7": "Seine gespeicherten Einstellungen werden zurückgesetzt und er wird ausgeschaltet. Du kannst ihn in den Einstellungen wieder einschalten. Chats bleiben erhalten, brauchen aber ein anderes Konto, um fortzufahren.",
   "4f412d4561cea094": "Seine gespeicherten Einstellungen, einschließlich eines benutzerdefinierten Befehls, werden entfernt. Chats bleiben erhalten, brauchen aber ein anderes Konto, um fortzufahren.",
   "2d27e987622232bd": [
@@ -25767,7 +25795,13 @@
   "6103dce6a1fc3eff": "Diese Anmeldung erneuert sich selbst.",
   "5b125a5a9b590627": "Aktiviere den Nutzungszugriff, um zu prüfen, wann diese Anmeldung endet.",
   "5da4c15a69d19874": "Es lässt sich nicht feststellen, wann diese Anmeldung endet.",
-  "285de0a242e56390": ["Diese Anmeldung endet spätestens am ", ["date"], "."],
+  "285de0a242e56390": [
+    "Diese Anmeldung endet spätestens am ",
+    [
+      "date"
+    ],
+    "."
+  ],
   "67da4f96a0c07e87": [
     "Diese Anmeldung endet spätestens am ",
     [
@@ -25789,9 +25823,20 @@
     ],
     " abgelaufen. Melde dich auf jenem Computer erneut an."
   ],
-  "bdf484791af49fef": [["provider"], "-Schlüssel, Stil, Sprache, Wortliste und Verlauf"],
+  "bdf484791af49fef": [
+    [
+      "provider"
+    ],
+    "-Schlüssel, Stil, Sprache, Wortliste und Verlauf"
+  ],
   "5dd74b3d38c3a606": "Diktat",
-  "557302853a6fc25b": ["Alle ", ["count"], " anzeigen"],
+  "557302853a6fc25b": [
+    "Alle ",
+    [
+      "count"
+    ],
+    " anzeigen"
+  ],
   "d4f97032f1f664a0": "Förmlich",
   "dd94ffa51e55c696": "Ganze Sätze. Kein Slang, keine Kurzformen, nichts hinzugefügt.",
   "a812c1a438f3bb96": "Bereinigt",
@@ -25810,16 +25855,69 @@
   "a94f8f5e90997721": "Das ist ein Schlüssel für Grok von xAI. Diese App braucht einen Schlüssel von console.groq.com.",
   "dad5b41cb6d6982d": "Das ist kein Groq-Schlüssel. Diese App braucht einen Schlüssel von console.groq.com.",
   "001ae63b8ea9c0c4": "Groq ist nicht erreichbar. Der Schlüssel ist gespeichert, aber nicht geprüft.",
-  "db37fa7d6964f2e1": ["Braucht deinen ", ["provider"], "-Schlüssel."],
-  "c43547340ad1ea3c": ["Deine Aufnahme, ihre Wörter und deine Einstellungen für Stil, Sprache und Wörter gehen direkt an ", ["provider"], ". ", ["provider"], " kann einiges davon bis zu 30 Tage aufbewahren, um Fehler zu beheben oder Missbrauch zu prüfen."],
+  "db37fa7d6964f2e1": [
+    "Braucht deinen ",
+    [
+      "provider"
+    ],
+    "-Schlüssel."
+  ],
+  "c43547340ad1ea3c": [
+    "Deine Aufnahme, ihre Wörter und deine Einstellungen für Stil, Sprache und Wörter gehen direkt an ",
+    [
+      "provider"
+    ],
+    ". ",
+    [
+      "provider"
+    ],
+    " kann einiges davon bis zu 30 Tage aufbewahren, um Fehler zu beheben oder Missbrauch zu prüfen."
+  ],
   "6e6fc9fdabeb482b": "Nur für Stile und deine Watch. Deine Watch bekommt diesen Schlüssel von selbst.",
-  "6f5ed7d47ffcb18d": ["Der kostenlose Tarif von ", ["provider"], " erlaubt 10 Anfragen pro Minute und 100 pro Tag sowie 30 Minuten Ton pro Stunde und 2 Stunden pro Tag, für dein ganzes ", ["provider"], "-Konto."],
+  "6f5ed7d47ffcb18d": [
+    "Der kostenlose Tarif von ",
+    [
+      "provider"
+    ],
+    " erlaubt 10 Anfragen pro Minute und 100 pro Tag sowie 30 Minuten Ton pro Stunde und 2 Stunden pro Tag, für dein ganzes ",
+    [
+      "provider"
+    ],
+    "-Konto."
+  ],
   "30b540ae90d705c1": "Deine Watch erhält diesen Schlüssel von selbst.",
   "bf2f8bb38ed0b398": "Nur Stile brauchen einen Schlüssel.",
-  "7b5c13452fd14848": ["Solange es keinen Schlüssel gibt, nutzt das Mikrofon der App die eigene Spracheingabe von ", ["product"], ", ohne Stil. „Dictate“ in der Tastatur bleibt aus."],
-  "52ad2406c53b78e2": [["provider"], "-Schlüssel entfernen?"],
-  "feb58a77ab45442f": ["Stile stoppen, und eine aufbewahrte Aufnahme wird gelöscht. Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ", ["product"], " öffnest."],
-  "253f274cbe018ac7": ["Das Diktat in der Tastatur stoppt, und eine aufbewahrte Aufnahme wird gelöscht. Das Mikrofon der App nutzt wieder die eigene Spracheingabe von ", ["product"], ". Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ", ["product"], " öffnest."],
+  "7b5c13452fd14848": [
+    "Solange es keinen Schlüssel gibt, nutzt das Mikrofon der App die eigene Spracheingabe von ",
+    [
+      "product"
+    ],
+    ", ohne Stil. „Dictate“ in der Tastatur bleibt aus."
+  ],
+  "52ad2406c53b78e2": [
+    [
+      "provider"
+    ],
+    "-Schlüssel entfernen?"
+  ],
+  "feb58a77ab45442f": [
+    "Stile stoppen, und eine aufbewahrte Aufnahme wird gelöscht. Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ",
+    [
+      "product"
+    ],
+    " öffnest."
+  ],
+  "253f274cbe018ac7": [
+    "Das Diktat in der Tastatur stoppt, und eine aufbewahrte Aufnahme wird gelöscht. Das Mikrofon der App nutzt wieder die eigene Spracheingabe von ",
+    [
+      "product"
+    ],
+    ". Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ",
+    [
+      "product"
+    ],
+    " öffnest."
+  ],
   "a1fc60c42b7d9c5b": "Verlauf ausschalten?",
   "17d1a0a08938f90e": "Wenn du den Verlauf ausschaltest, werden auch gespeicherte Texte, die aufbewahrte Aufnahme und der letzte Text gelöscht.",
   "9bf264f6cf4cf6fa": "Gesamten Verlauf löschen?",
@@ -25828,10 +25926,23 @@
   "1b1670e1eecd75a9": "Deine Anweisungen ersetzen?",
   "60ea79416e5e026b": "Dein Text wird durch die Anweisungen des Stils „Bereinigt“ ersetzt.",
   "44b35526644a4fe0": "Ersetzen",
-  "dfae63cdbeb30420": ["Heute, ", ["time"]],
+  "dfae63cdbeb30420": [
+    "Heute, ",
+    [
+      "time"
+    ]
+  ],
   "737e62481be13763": "Diktat",
   "35ec87449559ba42": "Einrichtung",
-  "d2153eefca9f01ef": [["done"], " von ", ["total"]],
+  "d2153eefca9f01ef": [
+    [
+      "done"
+    ],
+    " von ",
+    [
+      "total"
+    ]
+  ],
   "deb576f27d6311c4": "Musik pausiert, während du diktierst. Manche Apps starten sie nicht von selbst wieder.",
   "bc0179e1efe87ba8": "Stil",
   "d4757aec2e341b86": "Wortliste",
@@ -25841,48 +25952,205 @@
   "9b71ef8d48c55e91": "Mikrofon",
   "fb1ff2b48b43f4c7": "Eine Tastatur kann nicht nach dem Mikrofon fragen, deshalb muss es die App tun.",
   "ad85fd60d423a590": "Mikrofon erlauben",
-  "c15e549be773e282": ["Öffne die Einstellungen, dann Tastaturen. Aktiviere ", ["product"], " und „Vollen Zugriff erlauben“. Komm dann zurück, halte im Feld unten die Globustaste gedrückt, wähle ", ["product"], " und tippe auf „Dictate“."],
-  "8f1109659e29bbe7": ["iOS warnt dich, dass eine Tastatur mit vollem Zugriff sehen kann, was du tippst. ", ["product"], " braucht ihn für das Mikrofon, das Modell und deine Einstellungen."],
-  "c57cfcb73c9ebdc3": ["iOS warnt dich, dass eine Tastatur mit vollem Zugriff sehen kann, was du tippst. ", ["product"], " braucht ihn für das Internet und deinen Schlüssel."],
-  "9d9773a357becfc5": ["Deine Aufnahme bleibt auf diesem iPhone. Mit ", ["provider"], "-Schlüssel und einem Stil gehen die Wörter und deine eigenen Einstellungen für Stil, Sprache und Wörter an ", ["provider"], ". Sonst wird nichts gesendet."],
-  "915eadba92880875": ["Sie sendet nur deine Aufnahme, ihre Wörter und deine eigenen Einstellungen für Stil, Sprache und Wörter. Nur an ", ["provider"], " und nur für ein Diktat, das du gestartet hast."],
+  "c15e549be773e282": [
+    "Öffne die Einstellungen, dann Tastaturen. Aktiviere ",
+    [
+      "product"
+    ],
+    " und „Vollen Zugriff erlauben“. Komm dann zurück, halte im Feld unten die Globustaste gedrückt, wähle ",
+    [
+      "product"
+    ],
+    " und tippe auf „Dictate“."
+  ],
+  "8f1109659e29bbe7": [
+    "iOS warnt dich, dass eine Tastatur mit vollem Zugriff sehen kann, was du tippst. ",
+    [
+      "product"
+    ],
+    " braucht ihn für das Mikrofon, das Modell und deine Einstellungen."
+  ],
+  "c57cfcb73c9ebdc3": [
+    "iOS warnt dich, dass eine Tastatur mit vollem Zugriff sehen kann, was du tippst. ",
+    [
+      "product"
+    ],
+    " braucht ihn für das Internet und deinen Schlüssel."
+  ],
+  "9d9773a357becfc5": [
+    "Deine Aufnahme bleibt auf diesem iPhone. Mit ",
+    [
+      "provider"
+    ],
+    "-Schlüssel und einem Stil gehen die Wörter und deine eigenen Einstellungen für Stil, Sprache und Wörter an ",
+    [
+      "provider"
+    ],
+    ". Sonst wird nichts gesendet."
+  ],
+  "915eadba92880875": [
+    "Sie sendet nur deine Aufnahme, ihre Wörter und deine eigenen Einstellungen für Stil, Sprache und Wörter. Nur an ",
+    [
+      "provider"
+    ],
+    " und nur für ein Diktat, das du gestartet hast."
+  ],
   "0bdf535fce7e1284": "Sie zeichnet deine Tastenanschläge nicht auf. Den Text neben dem Cursor liest sie nur, um Leerzeichen und Großschreibung richtig zu setzen. Dieser Text verlässt nie das Telefon.",
-  "a341320728bab827": ["Abgelaufen am ", ["date"]],
-  "877d5a3be517a5eb": ["Funktioniert bis ", ["date"]],
+  "a341320728bab827": [
+    "Abgelaufen am ",
+    [
+      "date"
+    ]
+  ],
+  "877d5a3be517a5eb": [
+    "Funktioniert bis ",
+    [
+      "date"
+    ]
+  ],
   "9efd81083bfd68cc": "Führe das Installationsskript erneut aus.",
   "ee8aa2a5f468089d": "Führe vorher das Installationsskript aus.",
   "54251d9e69ee9c62": "Tippe auf das Mikrofon und sprich, oder probiere hier die Tastatur aus.",
   "d6f3b36afdf41827": "In einem anderen Feld wartet eine Aufnahme. Sende oder verwirf sie zuerst.",
-  "456942f9a5d34171": ["Wird mit ", ["provider"], " geprüft…"],
+  "456942f9a5d34171": [
+    "Wird mit ",
+    [
+      "provider"
+    ],
+    " geprüft…"
+  ],
   "aeb26bf6fcbadb8b": "Schlüssel ersetzen",
   "ed78bc6ece987883": "Verstandener Text",
   "881c85754bf019d1": "Nicht genug Speicherplatz. Gib 2 GB frei und versuche es dann erneut.",
   "aab99588bb560311": "Der Download hat nicht geklappt. Versuche es erneut.",
   "380db6f580519119": "Das Modell ist bereit. Um es zu nutzen, wähle oben „Auf diesem iPhone“.",
-  "56de42693a9d2256": ["Deine Aufnahme bleibt auf diesem iPhone. Für einen Stil gehen die Wörter an ", ["provider"], ". Wähle „Wortgetreu“, und nichts verlässt das iPhone. Ohne Internet bekommst du die Wörter wie gesprochen."],
-  "2d21eaa7b005bf96": ["Nichts verlässt dieses iPhone. Du bekommst die Wörter wie gesprochen, mit Satzzeichen. Stile brauchen einen ", ["provider"], "-Schlüssel."],
-  "008bf886cab4e971": ["Nur über WLAN. Braucht 2 GB freien Speicher. Lass ", ["product"], " geöffnet, bis der Download fertig ist."],
+  "56de42693a9d2256": [
+    "Deine Aufnahme bleibt auf diesem iPhone. Für einen Stil gehen die Wörter an ",
+    [
+      "provider"
+    ],
+    ". Wähle „Wortgetreu“, und nichts verlässt das iPhone. Ohne Internet bekommst du die Wörter wie gesprochen."
+  ],
+  "2d21eaa7b005bf96": [
+    "Nichts verlässt dieses iPhone. Du bekommst die Wörter wie gesprochen, mit Satzzeichen. Stile brauchen einen ",
+    [
+      "provider"
+    ],
+    "-Schlüssel."
+  ],
+  "008bf886cab4e971": [
+    "Nur über WLAN. Braucht 2 GB freien Speicher. Lass ",
+    [
+      "product"
+    ],
+    " geöffnet, bis der Download fertig ist."
+  ],
   "3b4a0abc0d8d50d2": "Prüfe Zahlen und Namen: Das Modell schreibt sie manchmal falsch.",
-  "a755421c9592e8b9": ["Öffne die ", ["product"], "-Tastatur einmal, um zu sehen, ob sie genug Arbeitsspeicher hat."],
+  "a755421c9592e8b9": [
+    "Öffne die ",
+    [
+      "product"
+    ],
+    "-Tastatur einmal, um zu sehen, ob sie genug Arbeitsspeicher hat."
+  ],
   "c4aeebf41a916bc1": "Beim ersten Mal braucht die Tastatur bis zu einer Minute, um bereit zu sein. Das kann nach einem iOS-Update wieder vorkommen.",
-  "36e52d97f0f635b4": ["Dieses iPhone gibt Tastaturen zu wenig Arbeitsspeicher für das Modell. In der ", ["product"], "-App funktioniert es. Tippe in der Tastatur auf „Insert last“ oder wähle ", ["provider"], "."],
-  "76b7c10e88905165": ["Deine Watch nutzt immer ", ["provider"], "."],
-  "ef82cb7a2c97c995": ["Sprachmodell: ", ["model"], " von ", ["maker"], ", basiert auf ", ["base"], ". ", ["license"], "."],
+  "36e52d97f0f635b4": [
+    "Dieses iPhone gibt Tastaturen zu wenig Arbeitsspeicher für das Modell. In der ",
+    [
+      "product"
+    ],
+    "-App funktioniert es. Tippe in der Tastatur auf „Insert last“ oder wähle ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "76b7c10e88905165": [
+    "Deine Watch nutzt immer ",
+    [
+      "provider"
+    ],
+    "."
+  ],
+  "ef82cb7a2c97c995": [
+    "Sprachmodell: ",
+    [
+      "model"
+    ],
+    " von ",
+    [
+      "maker"
+    ],
+    ", basiert auf ",
+    [
+      "base"
+    ],
+    ". ",
+    [
+      "license"
+    ],
+    "."
+  ],
   "132bd65488feebf2": "Modell löschen?",
-  "522994fa53f1e1bc": ["Das Diktat nutzt wieder ", ["provider"], ". Du kannst das Modell erneut laden."],
+  "522994fa53f1e1bc": [
+    "Das Diktat nutzt wieder ",
+    [
+      "provider"
+    ],
+    ". Du kannst das Modell erneut laden."
+  ],
   "66fb539d81f4fa86": "Stil",
   "f59e0d9f6e3775ba": "Wird von der Tastatur, dieser App und der Watch verwendet.",
   "229e87c9e0c77e2d": "Eigene Anweisungen",
   "d47a880a8b17c847": "Zum Beispiel: freundlich, kurze Sätze, britische Schreibweise.",
-  "2eee5fc364cb367c": [["count"], " von ", ["max"]],
+  "2eee5fc364cb367c": [
+    [
+      "count"
+    ],
+    " von ",
+    [
+      "max"
+    ]
+  ],
   "8b77dbee329744d4": "Mit „Bereinigt“ beginnen",
-  "401bf7927ee56117": ["Kennt 25 europäische Sprachen. Für andere wähle ", ["provider"], "."],
+  "401bf7927ee56117": [
+    "Kennt 25 europäische Sprachen. Für andere wähle ",
+    [
+      "provider"
+    ],
+    "."
+  ],
   "aadfddda8c4c9c50": "Eine gewählte Sprache ist schneller und genauer.",
-  "fbf9f70a4b76849a": [["provider"], "-Schlüssel"],
-  "223a5f68bb1fd95b": ["Schlüssel holen unter ", ["url"]],
-  "e1daff1d69fdcc49": ["Datenkontrollen von ", ["provider"]],
+  "fbf9f70a4b76849a": [
+    [
+      "provider"
+    ],
+    "-Schlüssel"
+  ],
+  "223a5f68bb1fd95b": [
+    "Schlüssel holen unter ",
+    [
+      "url"
+    ]
+  ],
+  "e1daff1d69fdcc49": [
+    "Datenkontrollen von ",
+    [
+      "provider"
+    ]
+  ],
   "2949f9da9af3f590": "Wörter",
-  "a7f6a236c61da776": ["Eins pro Zeile. „gehört = richtig“ korrigiert ein Wort. Sagst du nur die linke Seite, wird die rechte genau so geschrieben. Mit ", ["provider"], "-Schlüssel und einem Stil bekommt ", ["provider"], " die Liste zum Bereinigen."],
+  "a7f6a236c61da776": [
+    "Eins pro Zeile. „gehört = richtig“ korrigiert ein Wort. Sagst du nur die linke Seite, wird die rechte genau so geschrieben. Mit ",
+    [
+      "provider"
+    ],
+    "-Schlüssel und einem Stil bekommt ",
+    [
+      "provider"
+    ],
+    " die Liste zum Bereinigen."
+  ],
   "88d38e1037dbf116": "Eins pro Zeile. Nutze „gehört = richtig“ für ein Wort, das immer falsch erkannt wird. Sagst du nur die linke Seite, wird die rechte genau so geschrieben.",
   "297f415036fbc412": "Verlauf",
   "5dc094d25bbe947f": "Ohne Verlauf wird nur der letzte Text behalten, bis zu einer Stunde lang, für „Insert last“.",
@@ -25904,9 +26172,27 @@
   "bf64946511652590": "Groq hat das blockiert. Schalte dein VPN aus oder prüfe die Berechtigungen deines Schlüssels.",
   "fed1c9bc27a9606d": "Groq hat zu lange gebraucht. Versuche es erneut.",
   "533fa3e6edba5f7f": "Das Limit von Groq ist erreicht. Versuche es später erneut.",
-  "30701ec5aed0b2c1": ["Das Limit von Groq ist erreicht. Versuche es in ", ["seconds"], " s erneut."],
-  "cc9e45ae61f783b7": ["Das Limit von Groq ist erreicht. Versuche es in ", ["minutes"], " Min. erneut."],
-  "226db01318e2fbb5": ["Das Limit von Groq ist erreicht. Versuche es in ", ["hours"], " Std. erneut."],
+  "30701ec5aed0b2c1": [
+    "Das Limit von Groq ist erreicht. Versuche es in ",
+    [
+      "seconds"
+    ],
+    " s erneut."
+  ],
+  "cc9e45ae61f783b7": [
+    "Das Limit von Groq ist erreicht. Versuche es in ",
+    [
+      "minutes"
+    ],
+    " Min. erneut."
+  ],
+  "226db01318e2fbb5": [
+    "Das Limit von Groq ist erreicht. Versuche es in ",
+    [
+      "hours"
+    ],
+    " Std. erneut."
+  ],
   "637e04fc422f1319": "Nichts gehört.",
   "ae59f3919f9aaaf6": "Diese Aufnahme ist zu lang. Das Limit sind 5 Minuten.",
   "c44b90b695ed5726": "Lade das Modell unter „Diktat“ oder wähle dort Groq.",
@@ -27265,12 +27551,35 @@
     ],
     ", das nicht installiert ist."
   ],
-  "87d2ccc19e37254a": [["program"], " kann diesen Anbieter nicht nutzen."],
-  "e96af48095f996ea": ["Aktualisiere MeshRouter auf ", ["computer"], ", um dieses Konto mit Pi auszuführen."],
+  "87d2ccc19e37254a": [
+    [
+      "program"
+    ],
+    " kann diesen Anbieter nicht nutzen."
+  ],
+  "e96af48095f996ea": [
+    "Aktualisiere MeshRouter auf ",
+    [
+      "computer"
+    ],
+    ", um dieses Konto mit Pi auszuführen."
+  ],
   "1e7407469e97fa46": "Pi hat keinen Planmodus und führt Befehle ohne Sandbox aus.",
   "e7c5095532619ab5": "Empfohlen",
-  "4763a5ccbc74e89d": ["Pi ist auf ", ["computer"], " nicht installiert. Führe dort in einem Terminal Folgendes aus:"],
-  "e73bc18388327c0e": ["Chats auf diesem Konto laufen in ", ["program"], " weiter. Jeder erhält eine Zusammenfassung des bisherigen Gesprächs. Eine gerade laufende Antwort kann abbrechen."],
+  "4763a5ccbc74e89d": [
+    "Pi ist auf ",
+    [
+      "computer"
+    ],
+    " nicht installiert. Führe dort in einem Terminal Folgendes aus:"
+  ],
+  "e73bc18388327c0e": [
+    "Chats auf diesem Konto laufen in ",
+    [
+      "program"
+    ],
+    " weiter. Jeder erhält eine Zusammenfassung des bisherigen Gesprächs. Eine gerade laufende Antwort kann abbrechen."
+  ],
   "b0a6c1486dce5ef7": "über Pi",
   "8ff5b4549434296e": "Um mehr als eines zu nutzen, füge diesen Anbieter erneut hinzu.",
   "c50f688d40703228": "HTTPS-Server werden noch nicht unterstützt",
