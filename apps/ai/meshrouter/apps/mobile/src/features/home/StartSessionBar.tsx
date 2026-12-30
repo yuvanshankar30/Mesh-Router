@@ -22,7 +22,7 @@ function Circle(props: {
   readonly tintColorClassName: string;
 }) {
   return (
-    <View className="size-9 items-center justify-center rounded-full bg-secondary">
+    <View className="size-[36px] items-center justify-center rounded-full bg-secondary">
       <SymbolView
         name={props.icon}
         size={props.size}
@@ -42,14 +42,21 @@ export function StartSessionBar(props: {
   const voiceAvailable = useAtomValue(voiceInputAvailableAtom);
   return (
     <View className="absolute inset-x-4 z-10" style={{ bottom: props.dock.startBottom }}>
-      <GlassSurface style={{ borderRadius: START_FIELD_HEIGHT / 2, height: START_FIELD_HEIGHT }}>
+      {/* Behind the content, as in the composer, so its rim does not move the buttons. */}
+      <GlassSurface
+        pointerEvents="none"
+        style={{ borderRadius: START_FIELD_HEIGHT / 2, position: "absolute", inset: 0 }}
+      >
+        {null}
+      </GlassSurface>
+      <View style={{ height: START_FIELD_HEIGHT }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Start a session`}
           accessibilityHint={gt`Opens a new chat`}
           testID="start-session"
           onPress={props.onStart}
-          className="flex-1 flex-row items-center px-2.5 active:opacity-70"
+          className="flex-1 flex-row items-center px-[10px] active:opacity-70"
         >
           <Circle icon="plus" size={17} tintColorClassName="accent-foreground" />
           <ControlText
@@ -60,7 +67,7 @@ export function StartSessionBar(props: {
             {gt`Start a session`}
           </ControlText>
           {/* The microphone's place; it lies on top, as a button in a button cannot be reached. */}
-          {voiceAvailable ? <View className="w-11" /> : null}
+          {voiceAvailable ? <View className="w-[44px]" /> : null}
           <Circle icon="arrow.up" size={17} tintColorClassName="accent-disabled" />
         </Pressable>
         {voiceAvailable ? (
@@ -72,12 +79,12 @@ export function StartSessionBar(props: {
               setNewChatIntent("dictation");
               props.onStart();
             }}
-            className="absolute right-[50px] top-1.5 size-11 items-center justify-center active:opacity-70"
+            className="absolute right-[50px] top-[6px] size-[44px] items-center justify-center active:opacity-70"
           >
             <Circle icon="mic" size={16} tintColorClassName="accent-foreground" />
           </Pressable>
         ) : null}
-      </GlassSurface>
+      </View>
     </View>
   );
 }

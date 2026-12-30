@@ -46,6 +46,7 @@ interface GlassSurfaceProps extends ViewProps {
   readonly chrome?: "default" | "none";
   /** Blurs what is behind a translucent colour; without it the fallback is a plain surface. */
   readonly fallbackColor?: ColorValue;
+  /** Classes for the fallback, and for glass on a light page. */
   readonly fallbackClassName?: string;
 }
 
@@ -75,13 +76,19 @@ export function GlassSurface({
     overflow: "hidden",
   };
 
+  const borderClassName = cn(
+    chrome === "none" ? "border-0 border-transparent" : "border border-input-border",
+    fallbackClassName,
+  );
+
   if (supportsGlass) {
     return (
       <ThemedGlassView
         {...props}
         ref={ref}
         className={cn(
-          "border-0 border-transparent",
+          // UIKit's own rim shows on a dark page; on a light one the glass melts into it.
+          isDarkMode ? "border-0 border-transparent" : borderClassName,
           chrome === "none" ? "bg-transparent" : "bg-glass-surface",
           className,
         )}
@@ -103,8 +110,7 @@ export function GlassSurface({
       {...props}
       ref={ref}
       className={cn(
-        chrome === "none" ? "border-0 border-transparent" : "border border-input-border",
-        fallbackClassName,
+        borderClassName,
         className,
         // Last, so a caller's transparent glass never leaves the fallback see-through.
         fallbackColor === undefined && "bg-card",
