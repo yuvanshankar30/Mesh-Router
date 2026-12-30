@@ -82,6 +82,7 @@ import {
   McpServerProjectOverrides,
   McpServers,
 } from "./agentTools.ts";
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "./legacyNames.ts";
 
 export const TimestampFormat = Schema.Literals(["locale", "12-hour", "24-hour"]);
 export type TimestampFormat = typeof TimestampFormat.Type;
