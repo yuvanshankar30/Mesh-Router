@@ -141,6 +141,11 @@ struct PromptView: View {
                     Text(notice).font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
                 }
+                if let plain = notices.plainWords {
+                    Button("Use plain words") {
+                        text = Dictation.adding(plain, to: text)
+                    }
+                }
                 if let problem = notices.problem {
                     Text(problem).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
@@ -218,6 +223,7 @@ struct PromptView: View {
     private func write(adding: Bool) {
         notices.showProblem(nil)
         notices.notice = nil
+        notices.plainWords = nil
         step = .hearing
         takingLong = false
         let slow = Task {
@@ -228,6 +234,11 @@ struct PromptView: View {
             defer { slow.cancel() }
             do {
                 let heard = try await dictation.transcribe(dictation.sound)
+                if let plain = heard.plainWords {
+                    notices.showNothingToWrite(plain)
+                    step = .checking
+                    return AccessibilityNotification.Announcement("Nothing to write.").post()
+                }
                 if heard.text.isEmpty { return show("Didn’t hear anything.") }
                 text = adding ? Dictation.adding(heard.text, to: text) : heard.text
                 id = UUID()

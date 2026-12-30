@@ -77,7 +77,8 @@ It takes about 15 minutes of your time and 10 to 20 minutes of waiting.
    connection; remove it on the computer.
 2. **Groq key.** Groq is a service that turns your speech into text. Make a key at
    <https://console.groq.com/keys> (the free plan is fine). In MeshRouter open **Dictation**, paste it
-   and allow the microphone.
+   and allow the microphone. Without a key, the app's microphone still works, with your website's voice typing
+   or Apple's built-in dictation (iOS 26 or later); the keyboard needs the key or the speech model on the iPhone.
 3. **Keyboard.** Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, then **Allow Full
    Access**. iOS warns that such a keyboard can see what you type. It needs this for the internet and
    your key.

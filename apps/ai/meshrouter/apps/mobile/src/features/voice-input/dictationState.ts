@@ -33,5 +33,11 @@ export const dictationStateAtom = Atom.make<DictationState | null>((get) => {
   return null;
 }).pipe(Atom.keepAlive);
 
+/** What writes down the app's mic: the engine (Groq or the iPhone's model), the website, or Apple. */
+export type MicWriter = "engine" | "website" | "apple";
+
+/** Who writes the recording being made or last made. Null while none was prepared. */
+export const micWriterAtom = Atom.make<MicWriter | null>(null).pipe(Atom.keepAlive);
+
 /** How the app's last own dictation went, for the try-it box. */
 export const lastDictationAtom = Atom.make<DictationOutcome | null>(null).pipe(Atom.keepAlive);

@@ -1,7 +1,9 @@
 import {
   throwIfVoiceTranscriptionAborted,
   VoiceTranscriptionError,
+  type PreparedVoiceTranscription,
   type VoiceTranscriber,
+  type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
 import { translatableMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react-native";
@@ -11,9 +13,9 @@ import type {
   DictationProblem,
   DictationState,
   MeshRouterDictation,
-  SpeechPlace,
 } from "../../native/meshrouterDictation.types";
 import { dictationProblemMessage } from "./dictationMessages";
+import type { MicWriter } from "./dictationState";
 import { forgetPlainWords, notePlainWords } from "./plainWords";
 
 function failure(problem: DictationProblem, waitSeconds?: number) {
@@ -28,56 +30,83 @@ function failure(problem: DictationProblem, waitSeconds?: number) {
 export function reachedDictationLimit(
   durationMillis: number,
   rawAudio: boolean,
-  key: DictationState["key"] | undefined,
-  speech?: SpeechPlace,
+  writer: MicWriter | null,
 ) {
-  return !rawAudio && (key === "saved" || speech === "phone") && durationMillis >= 299_000;
+  return !rawAudio && writer === "engine" && durationMillis >= 299_000;
 }
 
-/** With speech on the iPhone no recording may reach Groq or the gate, so this comes before any look at the key. */
+/** With speech on the iPhone no recording may reach another writer, so this comes before any look at the key. */
 function staysOnPhone({ settings, phone }: DictationState) {
   if (settings.speech !== "phone") return false;
   if (phone?.state !== "ready") throw failure("modelMissing");
   return true;
 }
 
-/** The app's mic with the owner's key or the iPhone's own model. Both are looked for at each recording. */
+/**
+ * The app's mic. Who writes is decided at each recording, before it starts: the iPhone's own model
+ * if chosen, else Groq with the owner's key, else the website if it can write, else Apple.
+ */
 export function createDictationTranscriber(input: {
   readonly dictation: Pick<MeshRouterDictation, "getState" | "warm" | "write" | "cancel">;
-  /** Used while there is no key. */
-  readonly withoutKey: VoiceTranscriber;
+  /** Used without a key, when the website says it can write. */
+  readonly website: VoiceTranscriber;
+  /** True when the website said yes, false when it did not answer. Throws when it can't write. */
+  readonly askWebsite: (options: VoiceTranscriptionOptions) => Promise<boolean>;
+  /** Apple's own dictation, or null where this iPhone has none. */
+  readonly getApple: () => Promise<VoiceTranscriber | null>;
+  readonly onWriter: (writer: MicWriter) => void;
   readonly onOutcome: (outcome: DictationOutcome) => void;
   readonly newJobId: () => string;
 }): VoiceTranscriber {
+  type WithoutKey = { readonly writer: MicWriter; readonly transcriber: VoiceTranscriber };
+  // From `check` to the `prepare` that follows it, so the website is asked once per recording.
+  let chosen: WithoutKey | null = null;
+
+  async function chooseWithoutKey(options: VoiceTranscriptionOptions): Promise<WithoutKey> {
+    const website: WithoutKey = { writer: "website", transcriber: input.website };
+    let refusal: unknown;
+    try {
+      if (await input.askWebsite(options)) return website;
+    } catch (error) {
+      refusal = error;
+    }
+    throwIfVoiceTranscriptionAborted(options.signal);
+    const apple = await input.getApple();
+    throwIfVoiceTranscriptionAborted(options.signal);
+    if (apple) return { writer: "apple", transcriber: apple };
+    if (refusal !== undefined) throw refusal;
+    // No answer and no Apple dictation here: the website is the only one left to try.
+    return website;
+  }
+
   return {
-    // The gate is asked whether it can write only when it is the one that will.
     async check(options) {
       throwIfVoiceTranscriptionAborted(options.signal);
+      chosen = null;
       const state = await input.dictation.getState();
       throwIfVoiceTranscriptionAborted(options.signal);
       if (staysOnPhone(state)) return input.dictation.warm();
       const { key } = state;
       if (key === "unreadable") throw failure("keyUnreadable");
-      if (key === "none") await input.withoutKey.check?.(options);
+      if (key === "none") chosen = await chooseWithoutKey(options);
       // As early as possible, so the connection is open by the time there is sound to send.
       if (key === "saved") input.dictation.warm();
     },
     async prepare(options) {
       throwIfVoiceTranscriptionAborted(options.signal);
-      // Also before the gate writes: its text never carries the last note.
+      // Whoever writes: only the engine's text carries a note.
       forgetPlainWords();
       const state = await input.dictation.getState();
       throwIfVoiceTranscriptionAborted(options.signal);
       const { key, settings } = state;
-      if (!staysOnPhone(state)) {
-        if (key === "none") return input.withoutKey.prepare(options);
-        if (key === "unreadable") throw failure("keyUnreadable");
-      }
       let heardNothing: string | null = null;
-      return {
+      let takenBack: { readonly uri: string; readonly heard: string } | null = null;
+      const engine: PreparedVoiceTranscription = {
         locale: "auto",
         async transcribe(uri, { signal }) {
           throwIfVoiceTranscriptionAborted(signal);
+          // "Use plain words" after "Nothing to write."
+          if (takenBack?.uri === uri) return takenBack.heard;
           const jobId = input.newJobId();
           const cancel = () => input.dictation.cancel(jobId);
           signal.addEventListener("abort", cancel, { once: true });
@@ -93,6 +122,13 @@ export function createDictationTranscriber(input: {
             }
             input.onOutcome(outcome);
             notePlainWords(outcome, settings.tone);
+            if (outcome.ok && !outcome.text && outcome.heard) {
+              takenBack = { uri, heard: outcome.heard };
+              throw new VoiceTranscriptionError({
+                code: "nothing-to-write",
+                ...translatableMessage(msg("Nothing to write.")),
+              });
+            }
             if (outcome.ok) return outcome.text;
             // A slip: no words gives only the short note that clears itself.
             if (outcome.problem === "tooShort") return "";
@@ -113,6 +149,26 @@ export function createDictationTranscriber(input: {
           }
         },
       };
+      if (!staysOnPhone(state)) {
+        if (key === "none") {
+          const { writer, transcriber } = chosen ?? (await chooseWithoutKey(options));
+          input.onWriter(writer);
+          const prepared = await transcriber.prepare(options);
+          if (writer === "apple") return prepared;
+          return {
+            ...prepared,
+            // Retry can come after the person chose speech on the iPhone: then nothing may leave it.
+            transcribe: async (uri, options) =>
+              (staysOnPhone(await input.dictation.getState()) ? engine : prepared).transcribe(
+                uri,
+                options,
+              ),
+          };
+        }
+        if (key === "unreadable") throw failure("keyUnreadable");
+      }
+      input.onWriter("engine");
+      return engine;
     },
   };
 }

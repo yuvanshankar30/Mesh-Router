@@ -23498,11 +23498,14 @@
   "49c4cd88ca4d260a": "No activity in this window.",
   "a3edb5a4f8bb2dce": "Dismiss voice input error",
   "e530f384a0d19632": "Cancel dictation",
+  "b123998c0a170063": "Use plain words",
   "27462e1470f4846e": "Preparing voice input",
   "af3f008d527296eb": "Stop voice input",
   "90a904efa41ed1d8": "Open microphone settings",
   "7b24d6356be51736": "Start dictation",
   "6cd19936ba9f9f89": "Retry dictation",
+  "3872e67f643e71fd": "The app’s mic uses the speech model on this iPhone.",
+  "3e415ea6900d1c55": "Without a key, the app’s mic uses your website’s voice typing. If the website has none or you’re not signed in, it uses Apple’s built-in dictation, which needs iOS 26 or later.",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
   "54ce583005f0645b": "Update MeshRouter to transcribe on an environment.",
   "60fbd9ca94b40a70": [
@@ -27359,8 +27362,8 @@
     ],
     " key."
   ],
-  "c43547340ad1ea3c": [
-    "Your recording, its words and your tone, language and word settings go straight to ",
+  "20de755a5cda7cb8": [
+    "With your key, your recording, its words and your tone, language and word settings go straight to ",
     [
       "provider"
     ],
@@ -27383,13 +27386,7 @@
   ],
   "30b540ae90d705c1": "Your Watch gets this key by itself.",
   "bf2f8bb38ed0b398": "Only tones need a key.",
-  "7b5c13452fd14848": [
-    "Until there is a key, the app’s mic uses ",
-    [
-      "product"
-    ],
-    "’s own voice typing, without tone. Dictate in the keyboard stays off."
-  ],
+  "4dca39237caa717f": "Until there is a key, tones and Dictate in the keyboard stay off.",
   "52ad2406c53b78e2": [
     "Remove ",
     [
@@ -27404,12 +27401,8 @@
     ],
     " there near your iPhone."
   ],
-  "253f274cbe018ac7": [
-    "Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ",
-    [
-      "product"
-    ],
-    "’s own voice typing. Your Watch removes its copy the next time you open ",
+  "92316136b9a1be17": [
+    "Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic then uses your website’s voice typing, or Apple’s built-in dictation if there is none. Your Watch removes its copy the next time you open ",
     [
       "product"
     ],
@@ -27596,6 +27589,13 @@
     ],
     ". You can download it again."
   ],
+  "cab109d535f035ae": [
+    "Dictate in the keyboard then needs a ",
+    [
+      "provider"
+    ],
+    " key. You can download the model again."
+  ],
   "66fb539d81f4fa86": "Tone",
   "f59e0d9f6e3775ba": "Used by the keyboard, this app and the Watch.",
   "229e87c9e0c77e2d": "My own instructions",
@@ -27699,6 +27699,7 @@
   "a4526c7abac112e2": "Plain words used: Groq’s limit is reached.",
   "a659f8dc734877da": "Plain words used: clean-up didn’t work.",
   "f4fb0684b0d7e8dd": "Plain words used: no internet.",
+  "75c68693756e0b7f": "Nothing to write.",
   "a497ed02864ad9d0": "Didn’t hear anything. Tap the mic again to send it anyway.",
   "f1ee4978b74c5e0a": "A recording is still waiting. Delete it and start a new one?",
   "87d2ccc19e37254a": [

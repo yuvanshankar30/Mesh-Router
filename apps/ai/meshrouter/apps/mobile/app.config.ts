@@ -289,6 +289,10 @@ const config: ExpoConfig = {
         "Allow MeshRouter to connect to MeshRouter servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
+      // Apple's dictation runs on the iPhone and asks for nothing. iOS closes an app without this
+      // text if it ever does ask.
+      NSSpeechRecognitionUsageDescription:
+        "Lets MeshRouter turn what you say into text on this iPhone.",
       NSPhotoLibraryAddUsageDescription:
         "Allow MeshRouter to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.

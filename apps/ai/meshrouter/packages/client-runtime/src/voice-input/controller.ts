@@ -59,6 +59,7 @@ export type VoiceInputErrorCode =
   | "transcription-failed"
   | "draft-changed"
   | "no-speech"
+  | "nothing-to-write"
   | "microphone-failed"
   | "microphone-disconnected";
 
@@ -378,7 +379,9 @@ function transcriptionFailure(error: unknown): VoiceInputFailure {
   }
   if (isVoiceTranscriptionError(error)) {
     const failure = messageFromError(error);
-    return error.code === "transcription-failed" || error.code === "not-set-up"
+    return error.code === "transcription-failed" ||
+      error.code === "nothing-to-write" ||
+      error.code === "not-set-up"
       ? { ...failure, code: error.code }
       : failure;
   }

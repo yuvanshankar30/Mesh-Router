@@ -23343,11 +23343,14 @@
   "49c4cd88ca4d260a": "Keine Aktivität in diesem Zeitraum.",
   "a3edb5a4f8bb2dce": "Fehler der Spracheingabe schließen",
   "e530f384a0d19632": "Diktieren abbrechen",
+  "b123998c0a170063": "Unbearbeiteten Text verwenden",
   "27462e1470f4846e": "Spracheingabe wird vorbereitet",
   "af3f008d527296eb": "Spracheingabe stoppen",
   "90a904efa41ed1d8": "Mikrofoneinstellungen öffnen",
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
+  "3872e67f643e71fd": "Das Mikrofon der App nutzt das Sprachmodell auf diesem iPhone.",
+  "3e415ea6900d1c55": "Ohne Schlüssel nutzt das Mikrofon der App die Spracheingabe deiner Website. Hat die Website keine oder bist du nicht angemeldet, nutzt es die integrierte Diktierfunktion von Apple, die iOS 26 oder neuer braucht.",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
   "54ce583005f0645b": "Aktualisiere MeshRouter, um in einer Umgebung zu transkribieren.",
   "60fbd9ca94b40a70": [
@@ -25861,8 +25864,8 @@
     ],
     "-Schlüssel."
   ],
-  "c43547340ad1ea3c": [
-    "Deine Aufnahme, ihre Wörter und deine Einstellungen für Stil, Sprache und Wörter gehen direkt an ",
+  "20de755a5cda7cb8": [
+    "Mit deinem Schlüssel gehen deine Aufnahme, ihre Wörter und deine Einstellungen für Stil, Sprache und Wörter direkt an ",
     [
       "provider"
     ],
@@ -25886,13 +25889,7 @@
   ],
   "30b540ae90d705c1": "Deine Watch erhält diesen Schlüssel von selbst.",
   "bf2f8bb38ed0b398": "Nur Stile brauchen einen Schlüssel.",
-  "7b5c13452fd14848": [
-    "Solange es keinen Schlüssel gibt, nutzt das Mikrofon der App die eigene Spracheingabe von ",
-    [
-      "product"
-    ],
-    ", ohne Stil. „Dictate“ in der Tastatur bleibt aus."
-  ],
+  "4dca39237caa717f": "Solange es keinen Schlüssel gibt, bleiben Stile und „Dictate“ in der Tastatur aus.",
   "52ad2406c53b78e2": [
     [
       "provider"
@@ -25906,12 +25903,8 @@
     ],
     " öffnest."
   ],
-  "253f274cbe018ac7": [
-    "Das Diktat in der Tastatur stoppt, und eine aufbewahrte Aufnahme wird gelöscht. Das Mikrofon der App nutzt wieder die eigene Spracheingabe von ",
-    [
-      "product"
-    ],
-    ". Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ",
+  "92316136b9a1be17": [
+    "Das Diktat in der Tastatur stoppt, und eine aufbewahrte Aufnahme wird gelöscht. Das Mikrofon der App nutzt dann die Spracheingabe deiner Website oder, wenn es keine gibt, die integrierte Diktierfunktion von Apple. Deine Watch löscht ihre Kopie, wenn du dort in der Nähe deines iPhones das nächste Mal ",
     [
       "product"
     ],
@@ -26098,6 +26091,13 @@
     ],
     ". Du kannst das Modell erneut laden."
   ],
+  "cab109d535f035ae": [
+    "„Dictate“ in der Tastatur braucht dann einen ",
+    [
+      "provider"
+    ],
+    "-Schlüssel. Du kannst das Modell erneut laden."
+  ],
   "66fb539d81f4fa86": "Stil",
   "f59e0d9f6e3775ba": "Wird von der Tastatur, dieser App und der Watch verwendet.",
   "229e87c9e0c77e2d": "Eigene Anweisungen",
@@ -26201,6 +26201,7 @@
   "a4526c7abac112e2": "Unbearbeiteter Text verwendet: Das Limit von Groq ist erreicht.",
   "a659f8dc734877da": "Unbearbeiteter Text verwendet: Die Bereinigung hat nicht geklappt.",
   "f4fb0684b0d7e8dd": "Unbearbeiteter Text verwendet: kein Internet.",
+  "75c68693756e0b7f": "Nichts zu schreiben.",
   "a497ed02864ad9d0": "Nichts gehört. Tippe erneut auf das Mikrofon, um trotzdem zu senden.",
   "f1ee4978b74c5e0a": "Eine Aufnahme wartet noch. Löschen und neu beginnen?",
   "d0e96f3fe761fab8": "Eigener API-Endpunkt",

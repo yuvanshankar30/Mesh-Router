@@ -49,7 +49,11 @@ import {
   ComposerDictationError,
   CompactVoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
-import { dictationProblemMessage, plainWordsMessage } from "../voice-input/dictationMessages";
+import {
+  dictationProblemMessage,
+  micWriterMessage,
+  plainWordsMessage,
+} from "../voice-input/dictationMessages";
 import { dictationStateAtom, lastDictationAtom } from "../voice-input/dictationState";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { voiceInputAtom } from "../voice-input/VoiceInputProvider";
@@ -375,7 +379,9 @@ function SpeechSection(props: {
   const confirmDelete = () => {
     void Dialog.confirm({
       title: gt`Delete the model?`,
-      message: gt`Dictation goes back to ${{ provider: "Groq" }}. You can download it again.`,
+      message: hasKey
+        ? gt`Dictation goes back to ${{ provider: "Groq" }}. You can download it again.`
+        : gt`Dictate in the keyboard then needs a ${{ provider: "Groq" }} key. You can download the model again.`,
       confirmText: gt`Delete`,
       destructive: true,
       onConfirm: () => {
@@ -552,7 +558,7 @@ function DictationPage({
   const wordsUnsaved =
     wordsDraft !== null &&
     formatWordsText(parseWordsText(wordsDraft)) !== formatWordsText(settings.words);
-  const privacy = gt`Your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
+  const privacy = gt`With your key, your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
   const keyProblem = keyFailed
     ? say(dictationProblemMessage("failed"))
     : keyResult && !keyResult.saved
@@ -576,7 +582,8 @@ function DictationPage({
         : onPhone
           ? gt`Only tones need a key.`
           : [
-              gt`Until there is a key, the app’s mic uses ${{ product: "MeshRouter" }}’s own voice typing, without tone. Dictate in the keyboard stays off.`,
+              m(micWriterMessage(state)),
+              gt`Until there is a key, tones and Dictate in the keyboard stay off.`,
               privacy,
             ].join("\n\n");
 
@@ -628,7 +635,7 @@ function DictationPage({
       title: gt`Remove ${{ provider: "Groq" }} key?`,
       message: onPhone
         ? gt`Tones stop, and any kept recording is deleted. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`
-        : gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic goes back to ${{ product: "MeshRouter" }}’s own voice typing. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
+        : gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic then uses your website’s voice typing, or Apple’s built-in dictation if there is none. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {

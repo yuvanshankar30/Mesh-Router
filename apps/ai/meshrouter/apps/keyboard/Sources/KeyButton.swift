@@ -11,13 +11,69 @@ enum Palette {
     static let onAccent = color(0xFFFFFF, 0x191919)
     /// A text button on a card.
     static let accentText = text
+    /// The voice buttons (Dictate, Done and the writing box): white in both looks.
+    static let hero = UIColor.white
+    static let heroDown = color(0xE4E4E7, 0xE4E4E7)
+    static let onHero = color(0x1C1C1C, 0x1C1C1C)
+    /// Cancel beside them, grey so it does not compete.
+    static let quiet = color(0x000000, 0xF5F5F5, lightAlpha: 0.08, darkAlpha: 0.18)
+    /// The hairline around the white buttons. Stronger with Increase Contrast.
+    static let edge = UIColor {
+        $0.accessibilityContrast == .high
+            ? UIColor(red: 107 / 255, green: 107 / 255, blue: 112 / 255, alpha: 1)
+            : UIColor(white: 0, alpha: 0.12)
+    }
 
-    private static func color(_ light: Int, _ dark: Int, darkAlpha: CGFloat = 1) -> UIColor {
+    private static func color(
+        _ light: Int, _ dark: Int, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1
+    ) -> UIColor {
         func plain(_ hex: Int, _ alpha: CGFloat) -> UIColor {
             let part = { (shift: Int) in CGFloat(hex >> shift & 255) / 255 }
             return UIColor(red: part(16), green: part(8), blue: part(0), alpha: alpha)
         }
-        return UIColor { $0.userInterfaceStyle == .dark ? plain(dark, darkAlpha) : plain(light, 1) }
+        return UIColor { $0.userInterfaceStyle == .dark ? plain(dark, darkAlpha) : plain(light, lightAlpha) }
+    }
+}
+
+/// What shows of a button.
+final class FaceView: UIView {
+    /// A white voice button: hairline edge and soft shadow, and under a finger it turns grey instead of fading.
+    var raised = false { didSet { setNeedsLayout() } }
+    /// An edge only with Increase Contrast.
+    var outlined = false { didSet { setNeedsLayout() } }
+    /// Only for a raised face. The colour changes at once, so Reduce Motion has nothing to turn off.
+    var isPressed = false { didSet { paint() } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.cornerCurve = .continuous
+        registerForTraitChanges([UITraitAccessibilityContrast.self, UITraitUserInterfaceStyle.self]) {
+            (face: Self, _) in face.setNeedsLayout()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        paint()
+    }
+
+    private func paint() {
+        let high = traitCollection.accessibilityContrast == .high
+        // These are capsules, and a continuous curve on a capsule's edge leaves a thin line at each end.
+        if raised || outlined { layer.cornerCurve = .circular }
+        layer.borderWidth = high && (raised || outlined) ? 1.5 : raised ? 0.5 : 0
+        layer.borderColor = Palette.edge.resolvedColor(with: traitCollection).cgColor
+        guard raised else { return }
+        backgroundColor = isPressed ? Palette.heroDown : Palette.hero
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+        layer.shadowRadius = 3
+        layer.shadowOpacity = isPressed ? 0.08 : 0.18
+        let round = min(layer.cornerRadius, bounds.width / 2, bounds.height / 2)
+        layer.shadowPath = CGPath(roundedRect: bounds, cornerWidth: round, cornerHeight: round, transform: nil)
     }
 }
 
@@ -33,8 +89,16 @@ final class KeyButton: UIControl {
     /// Between the face's edge and its words.
     var side: CGFloat = 12
     var traits = UIAccessibilityTraits.button
+    var raised: Bool {
+        get { face.raised }
+        set { face.raised = newValue }
+    }
+    var outlined: Bool {
+        get { face.outlined }
+        set { face.outlined = newValue }
+    }
 
-    private let face = UIView()
+    private let face = FaceView()
     private let label = UILabel()
     private let icon = UIImageView()
     private let place: SymbolPlace
@@ -53,7 +117,6 @@ final class KeyButton: UIControl {
         named = name != nil
         super.init(frame: .zero)
         face.backgroundColor = color
-        face.layer.cornerCurve = .continuous
         face.isUserInteractionEnabled = false
         label.textColor = words
         label.adjustsFontSizeToFitWidth = true
@@ -112,6 +175,7 @@ final class KeyButton: UIControl {
         face.frame = faceFrame
         let size = face.bounds.size
         face.layer.cornerRadius = corner ?? size.height / 2
+        face.setNeedsLayout()
         let sign = iconSize
         let taken = symbol == nil || title == nil ? 0 : sign.width + gap
         let room = max(0, size.width - 2 * side - taken)
@@ -133,6 +197,7 @@ final class KeyButton: UIControl {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
+            if face.raised { return face.isPressed = isHighlighted }
             if isHighlighted { return face.alpha = 0.7 }
             UIView.animate(withDuration: 0.1, delay: 0, options: .allowUserInteraction) { self.face.alpha = self.rest }
         }

@@ -36,6 +36,8 @@ enum KeyboardMessage: Equatable {
     case problem(DictationProblem)
     /// Try tone again.
     case plainWords(PlainReason)
+    /// All that was said was taken back, or was only filler: nothing went in. A note without a button.
+    case nothingToWrite
     /// Closed while listening: Write it and Discard.
     case cutOff(seconds: Double)
     /// Says why, and the way out: dictate in the MeshRouter app, come back, Insert last.
