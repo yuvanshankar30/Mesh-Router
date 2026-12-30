@@ -530,6 +530,31 @@ check(model.phase == .ready && model.home.computers.first?.threads.isEmpty == tr
 check(model.remembered("project.mac") == nil, "a new session cannot inherit a project")
 check(PhoneLink.shared.challenges.count == before + 1, "tries by itself again")
 
+// What a computer answered is shown at once the next time, from memory only, and goes on sign-out.
+check(model.knownAccounts(on: "mac") == nil && model.knownChat("t1", on: "mac") == nil, "nothing known before it is asked")
+expect(["watch/accounts": .answer(200, #"{"accounts":[{"id":"a1","kind":"codex","name":"Main","model":"m1","models":[]}]}"#)])
+let listed = try await model.accounts(on: "mac")
+expect(["watch/thread": .answer(200, chatJSON)])
+let seen = try await model.chat("t1", on: "mac")
+check(model.knownAccounts(on: "mac") == listed && model.knownChat("t1", on: "mac") == seen, "kept for the next look")
+check(model.knownAccounts(on: "pc") == nil && model.knownChat("t1", on: "pc") == nil, "each computer has its own")
+expect(["signout": .answer(200, "{}")])
+await model.signOut()
+check(model.knownAccounts(on: "mac") == nil && model.knownChat("t1", on: "mac") == nil, "gone on sign-out")
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+
+// One asked before signing out is not kept after it.
+expect(["watch/thread": .held(200, chatJSON), "signout": .answer(200, "{}")])
+let lateChat = Task { try await model.chat("t1", on: "mac") }
+try await reached("watch/thread")
+await model.signOut()
+FakeGate.release()
+_ = try await lateChat.value
+check(model.knownChat("t1", on: "mac") == nil, "a late chat is not kept")
+expect(["app/session": .answer(200, "{}"), "watch/home": .answer(200, homeJSON)])
+await model.signIn(asked: true)
+
 // What was asked before signing out never shows after it.
 expect(["watch/home": .held(200, homeJSON), "signout": .answer(200, "{}")])
 var late = Task { await model.refresh() }

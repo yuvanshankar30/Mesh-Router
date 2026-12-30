@@ -17,6 +17,8 @@ dictation engine when it has the person's Groq key.
   The Watch keeps no history, whatever the iPhone's setting.
 - The Watch asks the iPhone for the key when the app becomes active, when the iPhone comes into reach,
   and before a dictation without a key (waiting 2 seconds at most).
+- A chat opened again, and a new chat on a computer asked before, show what it last answered (the
+  chat, its accounts) at once while the Watch asks again. That is kept in memory only.
 - A dictation that fails keeps its one sound for Try again. It is deleted when the text arrives, on
   Speak again, on leaving the screen, and at app start. With text already typed, Send stays first and
   Write down again adds to it.
