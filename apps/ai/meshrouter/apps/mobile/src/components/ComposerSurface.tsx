@@ -26,6 +26,7 @@ import type { ScaledTextRole } from "../features/settings/appearance/useScaledTe
 import { MOBILE_TYPOGRAPHY } from "../lib/typography";
 import { useUniwindTheme } from "../lib/useUniwindTheme";
 import { GlassSurface } from "./ui/GlassSurface";
+import { useControlTheme } from "./ui/useControlTheme";
 
 const COLLAPSED_EDITOR_DEFAULT_INSET = 6;
 // iOS puts line-height slack above glyphs. DM Sans's lowercase midline is
@@ -195,7 +196,7 @@ export function ComposerSurface(props: {
   readonly animateLayout?: boolean;
   readonly tone?: "warning";
 }) {
-  const colors = useUniwindTheme();
+  const { colorScheme } = useControlTheme();
   const targetBorderRadius =
     typeof props.style.borderRadius === "number" ? props.style.borderRadius : 0;
   const shouldAnimate = props.animateLayout !== false && Platform.OS !== "android";
@@ -217,21 +218,21 @@ export function ComposerSurface(props: {
   // Animate every native frame or glass and content jump to final height inside the clip.
   return (
     <Animated.View
-      className={
-        Platform.OS === "android" ? undefined : "shadow-[0_6px_28px] shadow-adaptive-black-a15-a35"
-      }
       layout={layoutTransition}
       style={[
         animatedShapeStyle,
         {
           overflow: "hidden",
+          boxShadow:
+            Platform.OS === "android"
+              ? undefined
+              : `0 2px 12px rgba(0, 0, 0, ${colorScheme === "dark" ? 0.2 : 0.1})`,
         },
       ]}
     >
       <AnimatedGlassSurface
         chrome="none"
-        fallbackColor={colors["--color-composer-surface"]}
-        fallbackClassName="border border-composer-border"
+        fallbackClassName="border border-input-border"
         glassEffectStyle="regular"
         pointerEvents="none"
         tintColor="transparent"
@@ -255,6 +256,12 @@ export function ComposerSurface(props: {
 /** Space below the composer pill, inside the bottom inset it is given. */
 export const COMPOSER_BOTTOM_GUTTER = 6;
 
+/** Height of the resting pill: 56 on iPhone, larger beside a sidebar tab picker and on iPad. */
+export const COMPOSER_PILL_HEIGHT = {
+  regular: Platform.OS === "android" ? 48 : 56,
+  large: 62,
+} as const;
+
 /** Control size and pill shape: larger beside a sidebar tab picker and on iPad. */
 export function useComposerChrome() {
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -265,8 +272,14 @@ export function useComposerChrome() {
   return {
     usesLargeControls,
     controlSize: usesLargeControls ? ("large" as const) : ("regular" as const),
-    borderRadius: usesLargeControls ? 31 : 27,
-    paddingVertical: usesLargeControls ? 9 : floatingSidebarComposer ? 6 : 2,
+    borderRadius: usesLargeControls ? 31 : Platform.OS === "android" ? 27 : 28,
+    paddingVertical: usesLargeControls
+      ? 9
+      : floatingSidebarComposer || Platform.OS !== "android"
+        ? 6
+        : 2,
+    // Brings the round buttons as far from the pill's sides as from its top and bottom.
+    rowInset: usesLargeControls || Platform.OS === "android" ? 0 : 6,
   };
 }
 

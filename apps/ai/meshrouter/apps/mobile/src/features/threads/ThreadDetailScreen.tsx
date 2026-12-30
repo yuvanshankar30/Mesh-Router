@@ -1274,9 +1274,9 @@ function ThreadDetailBody(
       props.selectedThread.latestUserMessageAt !== null);
   const composerOverlapHeight =
     composerHeight ??
-    COMPOSER_COLLAPSED_CHROME +
-      (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar) ? 14 : 0) +
-      composerBottomInset;
+    (!isProviderSubagent && (deviceType === "pad" || hasSidebarTabBar)
+      ? COMPOSER_COLLAPSED_CHROME.large
+      : COMPOSER_COLLAPSED_CHROME.regular) + composerBottomInset;
   // The last collapse toggle; it only applies to the request it was made on.
   const [userInputToggle, setUserInputToggle] = useState<{
     readonly requestId: RuntimeRequestId;
@@ -1799,8 +1799,7 @@ function ThreadDetailBody(
   };
 
   const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
-  const { themeAppearance, themeVariables } = useAppearancePreferences();
-  const isDarkMode = themeAppearance === "dark";
+  const { themeVariables } = useAppearancePreferences();
 
   const clearFeedLongPress = () => {
     if (feedLongPressTimerRef.current !== null) clearTimeout(feedLongPressTimerRef.current);
@@ -2078,7 +2077,6 @@ function ThreadDetailBody(
               >
                 <View className="w-full self-center" style={{ maxWidth: contentMaxWidth }}>
                   <FloatingWorkingControl
-                    colorScheme={isDarkMode ? "dark" : "light"}
                     status={floatingStatus}
                     extensionStatus={
                       floatingStatus !== null && floatingStatus.kind === "goal"
