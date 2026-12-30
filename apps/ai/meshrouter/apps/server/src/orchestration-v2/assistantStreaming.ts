@@ -202,6 +202,7 @@ function openingOf(message: string, overdue: boolean): string | null {
   if (message.length > 2 * OPENING_MAX_LENGTH) return null;
   const text = message.slice(0, OPENING_MAX_LENGTH);
   const fits = (end: number) => {
+    if (end < 0) return null;
     const piece = text.slice(0, end);
     return piece.trim().length >= OPENING_MIN_LENGTH && !hasOpenMarkdown(piece) ? piece : null;
   };

@@ -264,6 +264,14 @@ const paragraphCases: ReadonlyArray<{
     ],
   },
   {
+    name: "a long unbroken word through its final emoji until idle",
+    steps: [
+      { at: 0, text: "abcdefghijklmnopqrst", shows: null },
+      { at: 400, text: "abcdefghijklmnopqrst🙂", shows: null },
+      { idle: 1200, shows: ["abcdefghijklmnopqrst🙂"] },
+    ],
+  },
+  {
     name: "no first words that cut Markdown or a number",
     steps: [
       { at: 0, text: "Run the `npm test. now", shows: null },
