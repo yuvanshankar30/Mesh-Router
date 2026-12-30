@@ -647,8 +647,8 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
   private var tokens: [ComposerTokenPayload] = []
   private var requestedSelection: ComposerSelectionPayload?
   private var theme = ComposerThemePayload(
-    text: "#262626",
-    placeholder: "#8e8e93"
+    text: UITraitCollection.current.userInterfaceStyle == .dark ? "#eeeeee" : "#1c1c1c",
+    placeholder: UITraitCollection.current.userInterfaceStyle == .dark ? "#9c9c9c" : "#666666"
   )
   private var fontFamily = "DMSans-Regular"
   private var fontSize: CGFloat = 14

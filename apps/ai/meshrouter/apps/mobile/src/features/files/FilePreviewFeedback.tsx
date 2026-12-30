@@ -2,6 +2,7 @@ import { View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Delayed } from "../../components/ui/Delayed";
 import { cn } from "../../lib/cn";
 
 export function FilePreviewLoading(props: {
@@ -11,12 +12,14 @@ export function FilePreviewLoading(props: {
   return (
     <View
       className={cn(
-        "flex-1 items-center justify-center gap-3 px-6",
+        "flex-1 items-center justify-center px-6",
         props.background === "card" ? "bg-card" : "bg-sheet",
       )}
     >
-      <AppActivityIndicator />
-      <Text className="text-center text-sm text-foreground-muted">{props.message}</Text>
+      <Delayed className="items-center gap-3">
+        <AppActivityIndicator />
+        <Text className="text-center text-sm text-foreground-muted">{props.message}</Text>
+      </Delayed>
     </View>
   );
 }

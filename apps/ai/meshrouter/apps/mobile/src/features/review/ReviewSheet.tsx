@@ -26,6 +26,7 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { Delayed } from "../../components/ui/Delayed";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
@@ -496,19 +497,13 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const topContentInset = useContentTopInset();
   const bottomContentInset = useSheetContentBottomInset();
 
-  const {
-    error,
-    reviewSections,
-    selectedSection,
-    refreshSelectedSection,
-    selectSection,
-    isSelectedSectionPending,
-  } = useReviewSections({
-    enabled: isEnvironmentReady,
-    environmentId,
-    threadId,
-    reviewCache,
-  });
+  const { error, reviewSections, selectedSection, refreshSelectedSection, selectSection } =
+    useReviewSections({
+      enabled: isEnvironmentReady,
+      environmentId,
+      threadId,
+      reviewCache,
+    });
   useReviewDiffPrewarming({
     threadKey: reviewCache.threadKey,
     sections: reviewSections,
@@ -539,7 +534,6 @@ export function ReviewSheet(props: ReviewSheetProps) {
     pendingReviewCommentCount,
     sectionFiles,
     loadVisibleFile,
-    isPending: areFilePatchesPending,
   } = useReviewDiffData({
     threadKey: reviewCache.threadKey,
     environmentId,
@@ -566,7 +560,6 @@ export function ReviewSheet(props: ReviewSheetProps) {
     await refreshSelectedSection();
     setIsPullRefreshing(false);
   };
-  const isRefreshing = isPullRefreshing || isSelectedSectionPending || areFilePatchesPending;
   const isFallbackLoadingStatus =
     selectedSection?.isLoading === true && selectedSection.diff === null && !error;
   // A refresh that starts programmatically adds its height to the native top inset and
@@ -576,7 +569,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const [fallbackScrollViewKey, setFallbackScrollViewKey] = useState(0);
   if (fallbackInset !== topContentInset) {
     setFallbackInset(topContentInset);
-    if (isRefreshing) setFallbackScrollViewKey((key) => key + 1);
+    if (isPullRefreshing) setFallbackScrollViewKey((key) => key + 1);
   }
   const reviewFileNavigatorRef = useRef<ReviewFileNavigatorHandle>(null);
   const initialFileId =
@@ -848,7 +841,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
               <EnvironmentConnectionNotice
                 environmentLabel={
                   environment.presentation?.entry.target.label ??
-                  gt({ context: "fallback name for a server" })`Environment`
+                  gt({ context: "fallback name for a server" })`Computer`
                 }
                 connection={
                   environment.presentation?.connection ?? {
@@ -882,13 +875,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
                     collapsable={false}
                     testID="review-native-diff-view"
                     loadingFallback={
-                      <View style={contentStatusContainerStyle}>
+                      <Delayed>
                         <ContentStatus loading detail={gt`Loading diff…`} />
-                      </View>
+                      </Delayed>
                     }
-                    refreshing={
-                      isPullRefreshing || isSelectedSectionPending || areFilePatchesPending
-                    }
+                    refreshing={isPullRefreshing}
                     onPullToRefresh={() => void handlePullToRefresh()}
                     style={StyleSheet.absoluteFill}
                     appearanceScheme={selectedTheme}
@@ -935,9 +926,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
               className="flex-1"
               refreshControl={
                 // Fallback and empty states need refresh controls; only Android has an explicit refresh menu.
-                // While "Loading diff…" shows, a second spinner above it would push it down.
                 <RefreshControl
-                  refreshing={isPullRefreshing || (isRefreshing && !isFallbackLoadingStatus)}
+                  refreshing={isPullRefreshing}
                   onRefresh={() => void handlePullToRefresh()}
                 />
               }
@@ -951,7 +941,9 @@ export function ReviewSheet(props: ReviewSheetProps) {
                   />
                 )
               ) : error && selectedSection.diff === null ? null : isFallbackLoadingStatus ? (
-                <ContentStatus loading detail={gt`Loading diff…`} />
+                <Delayed>
+                  <ContentStatus loading detail={gt`Loading diff…`} />
+                </Delayed>
               ) : parsedDiff.kind === "empty" ? (
                 <ContentStatus
                   title={gt`No changes`}

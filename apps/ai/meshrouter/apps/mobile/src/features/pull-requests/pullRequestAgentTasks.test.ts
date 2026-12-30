@@ -18,7 +18,7 @@ describe("PR agent tasks", () => {
     const settled = { ...thread, settled: true };
     const actions = pullRequestAgentThreadActions([settled, archived], "ask", true);
     expect(actions.map((action) => action.title)).toEqual([
-      "Start a new thread",
+      "Start a new chat",
       "Existing work",
       "Settled threads",
     ]);
@@ -26,7 +26,7 @@ describe("PR agent tasks", () => {
       { id: `ask:${settled.id}`, subtitle: "Settled thread" },
     ]);
     expect(pullRequestAgentThreadActions([thread], "ask", false)).toMatchObject([
-      { id: `ask:${thread.id}`, subtitle: "Continue thread" },
+      { id: `ask:${thread.id}`, subtitle: "Continue chat" },
     ]);
     expect(
       pullRequestAgentThreadActions([settled], "feedback", false)[0]?.subactions,
