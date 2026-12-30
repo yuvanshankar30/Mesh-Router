@@ -101,7 +101,8 @@ function AccountUsageButton(props: {
       accessibilityRole="button"
       testID="workspace-account"
       // UIKit's glass adds 4 points on each side, which makes it a 44-point circle.
-      className="h-11 w-9 items-center justify-center active:opacity-60"
+      className="h-[44px] w-[36px] items-center justify-center active:opacity-60"
+      hitSlop={4}
       onPress={() => selectTab("usage")}
     >
       {arc ? <UsageArc {...arc} /> : null}
