@@ -1,4 +1,5 @@
 import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
+import { otherToolName, OWN_MCP_SERVER_PATTERN } from "@t3tools/contracts/mcpNames";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -241,16 +242,28 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp[-_]{1,2})?t3[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
+const T3_PREFIX = new RegExp(
+  `^(?:mcp[-_]{1,2})?${OWN_MCP_SERVER_PATTERN}(?:[-_]direct)?(?:_{1,2}|[.:/])`,
+  "i",
+);
+const THREAD_SERVER = new RegExp(`^${OWN_MCP_SERVER_PATTERN}-`, "i");
 
 /** The bare name of a registered MeshRouter tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
-  const tool = resolveT3McpToolId(name) ?? name.replace(T3_PREFIX, "");
+  const bare = name.replace(T3_PREFIX, "");
+  const tool = resolveT3McpToolId(name) ?? bare;
   if (toolNames.includes(tool)) return tool;
+  const other = otherToolName(bare);
+  if (other !== undefined && toolNames.includes(other)) return other;
   // OpenCode 2 prefixes tools with `t3-code-<thread>_`, underscores and all: the longest name wins.
-  if (!/^t3-code-/iu.test(name)) return undefined;
+  if (!THREAD_SERVER.test(name)) return undefined;
   return toolNames
-    .filter((candidate) => name.endsWith(`_${candidate}`))
+    .filter((candidate) => {
+      const before = otherToolName(candidate);
+      return (
+        name.endsWith(`_${candidate}`) || (before !== undefined && name.endsWith(`_${before}`))
+      );
+    })
     .toSorted((a, b) => b.length - a.length)[0];
 };
 

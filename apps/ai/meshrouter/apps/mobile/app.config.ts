@@ -7,10 +7,12 @@ import {
   KEYBOARD_CLASS,
   KEYBOARD_TARGET,
 } from "./src/native/meshrouterDictationNames.ts";
+import { fillNewEnv } from "../../packages/contracts/src/envNames.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
 const repoEnv = loadRepoEnv();
+fillNewEnv(repoEnv);
 Object.assign(process.env, repoEnv);
 // Expo's TypeScript setup otherwise installs `typescript` on every start; we typecheck with tsrs.
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";

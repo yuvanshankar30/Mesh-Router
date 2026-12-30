@@ -18,6 +18,7 @@ import {
   type OrchestratorMcpImportedMessage,
   type OrchestratorMcpThreadImportInput,
 } from "@t3tools/contracts/orchestratorMcp";
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ThreadHandoffOption, ThreadHandoffProjectChoice } from "@t3tools/contracts/rpc";
@@ -156,7 +157,9 @@ const movedBranch = (handoffId: string, index: number, from: string | null) => {
 // An older peer can omit the group or pin, but must not silently lose the branches.
 const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
   failure.code === "invalid_request" &&
-  /^Invalid parameters for tool 't3_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
+  new RegExp(
+    String.raw`^Invalid parameters for tool '${OLD_TOOL}thread_import': Unknown arguments? (.+?)\. Accepted arguments: `,
+  )
     .exec(failure.message)?.[1]
     ?.split(", ")
     .includes(`"${name}"`) === true;

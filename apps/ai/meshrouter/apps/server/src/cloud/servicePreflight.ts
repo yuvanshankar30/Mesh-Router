@@ -1,3 +1,5 @@
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
+import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
 import { updatingTroubleshootingUrl } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
@@ -279,7 +281,10 @@ export const runningLauncherVersion = Effect.gen(function* () {
     .map((file) => ({ ino: /^i(\d+)$/m.exec(file)?.[1], name: /^n(.*)$/m.exec(file)?.[1] }))
     .find(({ name }) => name && /\/runtime\/(?:versions\/[^/]+|launcher)\/t3$/.test(name));
   const program = image?.name ?? launchedAs;
-  if (!program.endsWith("/runtime/launcher/t3")) return versionOf(program);
+  const isLauncherCopy = ["t3", OLD_COMMAND].some((name) =>
+    program.endsWith(`/runtime/launcher/${name}`),
+  );
+  if (!isLauncherCopy) return versionOf(program);
 
   const probe = yield* runner.run({
     command: program,
@@ -397,7 +402,7 @@ export const runStagedServicePreflight = Effect.fn("cloud.service_preflight.run_
         // A shell inside the service inherits its launcher's context, but a local install is no
         // trial under that launcher.
         ...(input.launcherProtocol === undefined
-          ? { env: { [SERVICE_LAUNCHER_CONTEXT_ENV]: "" } }
+          ? { env: withBothEnvNames({ [SERVICE_LAUNCHER_CONTEXT_ENV]: "" }) }
           : {}),
         args: [
           ...command.args,

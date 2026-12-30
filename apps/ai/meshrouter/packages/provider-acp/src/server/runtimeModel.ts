@@ -3,7 +3,8 @@ import {
   deriveToolActivityPresentation,
   mergeToolActivityData,
 } from "@t3tools/shared/toolActivity";
-import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+import { OWN_MCP_SERVER_PATTERN } from "@t3tools/contracts/mcpNames";
+import { isT3McpToolName, T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import {
   acpChangedPathsOfToolCall,
   mergeAcpChangedPaths,
@@ -949,8 +950,10 @@ function acpMcpFallbackInput(value: string | undefined): Record<string, unknown>
 }
 
 // Known MeshRouter inventory gates matches, so server-name separators can stay loose. Kiro titles "@t3-code/<tool>".
-const T3_MCP_TITLE_CALL =
-  /^(?:@|mcp[-_]{1,2})?t3[-_ ]?code[-_.:/ ]{1,3}(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*)(?::.*)?$/i;
+const T3_MCP_TITLE_CALL = new RegExp(
+  `^(?:@|mcp[-_]{1,2})?${OWN_MCP_SERVER_PATTERN}[-_.:/ ]{1,3}(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*)(?::.*)?$`,
+  "i",
+);
 
 const T3_MCP_COMMAND_CALL = /^\s*(?<program>mcp__[A-Za-z0-9_.-]+)(?<args>(?:\s[\s\S]*)?)$/;
 
@@ -958,8 +961,14 @@ const T3_MCP_COMMAND_CALL = /^\s*(?<program>mcp__[A-Za-z0-9_.-]+)(?<args>(?:\s[\
 const T3_MCP_COMMAND_PROXY_ARGS =
   /^\s+(?<name>[A-Za-z0-9_.-]+)(?:\s+--arguments(?:=|\s+)(?<arguments>[\s\S]*))?$/;
 
-const T3_MCP_TITLE_SUFFIX_CALL =
-  /^(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*?)(?: \(t3[-_ ]?code MCP Server\)(?::|$)|[-_.]t3[-_ ]?code$)/i;
+const T3_MCP_TITLE_SUFFIX_CALL = new RegExp(
+  `^(?<tool>[A-Za-z0-9][A-Za-z0-9_.-]*?)(?: \\(${OWN_MCP_SERVER_PATTERN} MCP Server\\)(?::|$)|[-_.]${OWN_MCP_SERVER_PATTERN}$)`,
+  "i",
+);
+
+const T3_MCP_SERVER_NAME = new RegExp(`^${OWN_MCP_SERVER_PATTERN}$`, "i");
+// Hermes writes our server's name with "_" for every other character, an earlier version's too.
+const HERMES_T3_SERVER = new RegExp(`^editor_${OWN_MCP_SERVER_PATTERN}_[0-9a-f]{8}$`);
 
 /**
  * glm and Kimi use bare names. Kimi appends streamed JSON arguments. Require a
@@ -977,7 +986,7 @@ function unwrapT3ToolCallProxy(
   identity: AcpMcpToolCallIdentity,
   rawInput: Record<string, unknown> | undefined,
 ): AcpMcpToolCallIdentity {
-  if (!/^t3[-_ ]?code$/i.test(identity.server) || identity.tool !== T3_MCP_TOOL_CALL_PROXY) {
+  if (!T3_MCP_SERVER_NAME.test(identity.server) || identity.tool !== T3_MCP_TOOL_CALL_PROXY) {
     return identity;
   }
   // Native MCP wrappers pass `{ name, arguments }` directly; `is_mcp_tool_call` nests them under `arguments`.
@@ -1050,7 +1059,7 @@ export function extractMcpToolCallIdentity(
     : undefined;
   const metaServerId = typeof meta?.serverId === "string" ? meta.serverId.trim() : "";
   const metaToolName = typeof meta?.toolName === "string" ? meta.toolName.trim() : "";
-  if (/^t3[-_ ]?code$/i.test(metaServerId) && metaToolName.length > 0) {
+  if (T3_MCP_SERVER_NAME.test(metaServerId) && metaToolName.length > 0) {
     if (
       metaToolName === T3_MCP_TOOL_CALL_PROXY ||
       metaToolName.endsWith(`_${T3_MCP_TOOL_CALL_PROXY}`) ||
@@ -1073,8 +1082,8 @@ export function extractMcpToolCallIdentity(
   const gooseExtension =
     typeof gooseToolCall?.extensionName === "string" ? gooseToolCall.extensionName.trim() : "";
   const assertsForeignOrigin =
-    (metaServerId.length > 0 && !/^t3[-_ ]?code$/i.test(metaServerId)) ||
-    (gooseExtension.length > 0 && !/^t3[-_ ]?code$/i.test(gooseExtension));
+    (metaServerId.length > 0 && !T3_MCP_SERVER_NAME.test(metaServerId)) ||
+    (gooseExtension.length > 0 && !T3_MCP_SERVER_NAME.test(gooseExtension));
   // goose metadata also tags built-ins; retain their command/file projections instead of classifying as MCP.
   if (assertsForeignOrigin) {
     if (metaServerId.length === 0 || metaToolName.length === 0) return undefined;
@@ -1089,7 +1098,7 @@ export function extractMcpToolCallIdentity(
   const devicePath = typeof rawInput?.path === "string" ? rawInput.path : "";
   if (devicePath.startsWith("xd://") && typeof rawInput?.content === "string") {
     const deviceTool = T3_MCP_TITLE_CALL.exec(devicePath.slice("xd://".length))?.groups?.tool;
-    if (deviceTool !== undefined && T3_MCP_TOOL_NAMES.has(deviceTool)) {
+    if (deviceTool !== undefined && isT3McpToolName(deviceTool)) {
       const input = acpMcpFallbackInput(rawInput.content);
       return { server: "t3-code", tool: deviceTool, ...(input === undefined ? {} : { input }) };
     }
@@ -1107,7 +1116,7 @@ export function extractMcpToolCallIdentity(
         { name: proxied?.name, ...(input === undefined ? {} : { arguments: input }) },
       );
     }
-    if (commandTool !== undefined && T3_MCP_TOOL_NAMES.has(commandTool)) {
+    if (commandTool !== undefined && isT3McpToolName(commandTool)) {
       return { server: "t3-code", tool: commandTool };
     }
   }
@@ -1125,12 +1134,12 @@ export function extractMcpToolCallIdentity(
     if (
       qualified?.[1] &&
       qualified[2] &&
-      /^editor_t3_?code_[0-9a-f]{8}$/.test(qualified[1]) &&
-      T3_MCP_TOOL_NAMES.has(qualified[2])
+      HERMES_T3_SERVER.test(qualified[1]) &&
+      isT3McpToolName(qualified[2])
     ) {
       return { server: "t3-code", tool: qualified[2] };
     }
-    if (qualified?.[1] && qualified[2] && !/^t3[-_ ]?code$/i.test(qualified[1]))
+    if (qualified?.[1] && qualified[2] && !T3_MCP_SERVER_NAME.test(qualified[1]))
       return { server: qualified[1], tool: qualified[2] };
     const name = ANTIGRAVITY_TOOL_TITLE.exec(trimmed)?.groups?.name ?? trimmed;
     const qualifiedMatch = T3_MCP_TITLE_CALL.exec(name) ?? T3_MCP_TITLE_SUFFIX_CALL.exec(name);
@@ -1139,7 +1148,7 @@ export function extractMcpToolCallIdentity(
     }
     const match = qualifiedMatch ?? T3_MCP_BARE_TITLE_CALL.exec(name);
     const candidateTool = match?.groups?.tool;
-    if (candidateTool !== undefined && T3_MCP_TOOL_NAMES.has(candidateTool)) {
+    if (candidateTool !== undefined && isT3McpToolName(candidateTool)) {
       return { server: "t3-code", tool: candidateTool };
     }
   }
@@ -1172,7 +1181,7 @@ function acpMcpFallbackCall(command: string): AcpMcpToolCallIdentity | undefined
     heredocEnd = SHELL_HEREDOC_START.exec(line)?.[1];
     for (const match of line.matchAll(ACP_MCP_FALLBACK_CALL)) {
       const tool = match[1];
-      if (tool === undefined || !(T3_MCP_TOOL_NAMES.has(tool) || tool === T3_MCP_TOOL_CALL_PROXY)) {
+      if (tool === undefined || !(isT3McpToolName(tool) || tool === T3_MCP_TOOL_CALL_PROXY)) {
         continue;
       }
       // Arguments may span lines (multi-line JSON), end at the line (a following command), or come

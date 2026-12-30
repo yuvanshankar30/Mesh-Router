@@ -1,3 +1,4 @@
+import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
 import { MESHROUTER_SETUP_GUIDE_URL } from "@t3tools/contracts/meshrouterLinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
@@ -385,7 +386,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
   // Any t3 already installed means no prompt: ours (even when off PATH) or another on PATH.
   // Runners put their own cache's node_modules/.bin on PATH, so skip those.
   const windows = platform === "win32";
-  const names = windows ? ["t3.cmd", "t3.exe"] : ["t3"];
+  const names = windows ? ["t3.cmd", "t3.exe", `${OLD_COMMAND}.cmd`] : ["t3", OLD_COMMAND];
   const launchers = yield* fs
     .readFileString(path.join(runtimeDir, "launchers"))
     .pipe(Effect.orElseSucceed(() => ""));

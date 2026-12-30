@@ -1,5 +1,6 @@
 import { MspError, type ProcessExit, type SendUserTurnOptions } from "@muse-code/sdk";
 import type { NodeId, PlanId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import { MUSE_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
@@ -1719,7 +1720,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             ...options.environment,
             ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
-            T3CODE_THREAD_ID: input.threadId,
+            ...withBothEnvNames({ T3CODE_THREAD_ID: input.threadId }),
           },
           mcpSession,
         );

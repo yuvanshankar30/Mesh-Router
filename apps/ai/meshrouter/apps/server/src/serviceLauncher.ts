@@ -10,6 +10,9 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
+import { envNamesOf, fillNewEnv, withBothEnvNames } from "@t3tools/contracts/envNames";
+import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
+import { COMMAND } from "@t3tools/contracts/names";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 import { isNoCopyOnWrite, markNoCopyOnWrite, onBtrfs, setNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
@@ -18,6 +21,7 @@ import type {
   ServiceLauncherChildMessage,
   ServiceLauncherContext,
   ServiceLauncherParentMessage,
+  ServiceNames,
   ServiceState,
   ServiceUpdateRecord,
 } from "./cloud/serviceProtocol.ts";
@@ -42,6 +46,7 @@ import {
   SERVICE_RESTART_PENDING_FILE,
   SERVICE_STOP_MARKER_FILE,
   SERVICE_UNIT_ENV,
+  serviceNamesOfUnit,
   systemdUnitDirectoryOf,
 } from "./cloud/serviceProtocol.ts";
 import {
@@ -83,10 +88,16 @@ interface ManagedChild {
 const runtimePaths = (baseDir: string, version: string) => {
   const versionDir = NodePath.join(baseDir, "runtime", "versions", version);
   // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
-  const executableName = process.platform === "win32" ? "t3.exe" : "t3";
+  const extension = process.platform === "win32" ? ".exe" : "";
+  const [entryPath, oldEntryPath] = [
+    NodePath.join(versionDir, `t3${extension}`),
+    NodePath.join(versionDir, `${OLD_COMMAND}${extension}`),
+  ];
   return {
     versionDir,
-    entryPath: NodePath.join(versionDir, executableName),
+    // A version from before the program was renamed, to go back to.
+    entryPath:
+      !NodeFS.existsSync(entryPath) && NodeFS.existsSync(oldEntryPath) ? oldEntryPath : entryPath,
     sentinelPath: NodePath.join(versionDir, ".install-complete"),
   };
 };
@@ -210,8 +221,9 @@ async function serviceUnitFromEnvironment(
   if (unitName.endsWith(".xml")) {
     const localAppData = env.LOCALAPPDATA?.trim();
     if (!localAppData) return undefined;
-    const path = NodePath.win32.join(localAppData, "t3code", unitName);
-    const taskName = serviceTaskName(env.USERDOMAIN ?? "", env.USERNAME ?? "");
+    const names = serviceNamesOfUnit(unitName);
+    const path = NodePath.win32.join(localAppData, names.service, unitName);
+    const taskName = serviceTaskName(names, env.USERDOMAIN ?? "", env.USERNAME ?? "");
     return { path, reload: () => registerServiceTask(path, taskName) };
   }
   const home = env.HOME?.trim();
@@ -262,20 +274,32 @@ async function serviceUnitFromEnvironment(
 // systemd's ExecStart value, or the plist string or task argument before __service-launcher.
 // Only the version segment changes, so quoted or escaped paths stay as rendered.
 // The launch agent's PATH names a versions directory without the executable; leave it.
+const PROGRAM = `(?:${COMMAND}|${OLD_COMMAND})`;
 const SERVICE_UNIT_PROGRAMS = [
-  /^(ExecStart=.*?[\\/]runtime[\\/]versions[\\/])([^\\/\s"]+)([\\/]t3)(?=["\s])/m,
-  /(<string>[^<]*?[\\/]runtime[\\/]versions[\\/])([^\\/<]+)([\\/]t3<\/string>\s*<string>__service-launcher<\/string>)/,
-  /(<Arguments>--headless "[^"<]*?[\\/]runtime[\\/]versions[\\/])([^\\/"<]+)([\\/]t3\.exe" "__service-launcher")/,
+  new RegExp(
+    `^(ExecStart=.*?[\\\\/]runtime[\\\\/]versions[\\\\/])([^\\\\/\\s"]+)([\\\\/]${PROGRAM})(?=["\\s])`,
+    "m",
+  ),
+  new RegExp(
+    `(<string>[^<]*?[\\\\/]runtime[\\\\/]versions[\\\\/])([^\\\\/<]+)([\\\\/]${PROGRAM}</string>\\s*<string>__service-launcher</string>)`,
+  ),
+  new RegExp(
+    `(<Arguments>--headless "[^"<]*?[\\\\/]runtime[\\\\/]versions[\\\\/])([^\\\\/"<]+)([\\\\/]${PROGRAM}\\.exe" "__service-launcher")`,
+  ),
 ] as const;
-const SERVICE_UNIT_LAUNCHER_COPY =
-  /[\\/]runtime[\\/]launcher[\\/]t3<\/string>\s*<string>__service-launcher<\/string>/;
+const SERVICE_UNIT_LAUNCHER_COPY = new RegExp(
+  `([\\\\/]runtime[\\\\/]launcher)([\\\\/]${PROGRAM}</string>\\s*<string>__service-launcher</string>)`,
+);
+/** The end of a program's path with the name the program has in the version it now points at. */
+const withProgram = (suffix: string, program: string): string =>
+  suffix.replace(new RegExp(`^([\\\\/])${PROGRAM}`), (_, slash: string) => `${slash}${program}`);
 
 /**
  * The unit contents with their program pointed at `version`'s runtime. A unit
  * already at that version or a newer one is returned unchanged: `t3 update`
  * may have repointed it to a later version while this commit was in flight.
  */
-function repointServiceUnit(contents: string, version: string): string {
+function repointServiceUnit(contents: string, version: string, name: string): string {
   for (const program of SERVICE_UNIT_PROGRAMS) {
     const match = program.exec(contents);
     if (match === null) continue;
@@ -283,7 +307,7 @@ function repointServiceUnit(contents: string, version: string): string {
     if (isExactServiceVersion(current) && compareExactServiceVersions(current, version) >= 0) {
       return contents;
     }
-    return contents.replace(program, () => `${prefix}${version}${suffix}`);
+    return contents.replace(program, () => `${prefix}${version}${withProgram(suffix, name)}`);
   }
   return contents;
 }
@@ -293,17 +317,28 @@ function repointServiceUnit(contents: string, version: string): string {
  * any other unit. TCC keys the agent's privacy grants to that path, so a versioned program
  * moves there once instead of changing with every update.
  */
-function launcherCopyServiceUnit(contents: string, version: string): string | undefined {
+function launcherCopyServiceUnit(
+  contents: string,
+  version: string,
+  name: string,
+): string | undefined {
   const program = SERVICE_UNIT_PROGRAMS[1];
   const match = program.exec(contents);
-  if (match === null) return SERVICE_UNIT_LAUNCHER_COPY.test(contents) ? contents : undefined;
+  if (match === null) {
+    return SERVICE_UNIT_LAUNCHER_COPY.test(contents)
+      ? contents.replace(
+          SERVICE_UNIT_LAUNCHER_COPY,
+          (_, prefix: string, suffix: string) => `${prefix}${withProgram(suffix, name)}`,
+        )
+      : undefined;
+  }
   const [, prefix = "", current = "", suffix = ""] = match;
   if (isExactServiceVersion(current) && compareExactServiceVersions(current, version) > 0) {
     return undefined;
   }
   return contents.replace(
     program,
-    () => `${prefix.replace(/versions[\\/]$/, "launcher")}${suffix}`,
+    () => `${prefix.replace(/versions[\\/]$/, "launcher")}${withProgram(suffix, name)}`,
   );
 }
 
@@ -359,18 +394,16 @@ async function pathExists(target: string): Promise<boolean> {
   }
 }
 
-const MANAGED_SERVICE_ENV_NAMES = new Set([
-  "PATH",
-  "T3CODE_HOME",
-  "T3_BOOT_SERVICE_UNIT",
-  SERVICE_LAUNCHER_CONTEXT_ENV,
-]);
+const MANAGED_SERVICE_ENV_NAMES = new Set(
+  ["PATH", "T3CODE_HOME", SERVICE_UNIT_ENV, SERVICE_LAUNCHER_CONTEXT_ENV].flatMap(envNamesOf),
+);
 
 export async function readServiceEnvironment(
   baseDir: string,
   inherited: NodeJS.ProcessEnv = process.env,
 ): Promise<NodeJS.ProcessEnv> {
-  const environment = { ...inherited };
+  // Under both names, for a server of an earlier version that this launcher goes back to.
+  const environment = withBothEnvNames(inherited);
   let contents: string;
   try {
     contents = await NodeFSP.readFile(NodePath.join(baseDir, SERVICE_ENV_FILE), "utf8");
@@ -380,7 +413,7 @@ export async function readServiceEnvironment(
   }
   // Windows PowerShell 5.1 saves UTF-8 with a byte order mark; the CLI's TextDecoder drops it too.
   if (contents.startsWith("\uFEFF")) contents = contents.slice(1);
-  for (const [name, value] of Object.entries(NodeUtil.parseEnv(contents))) {
+  for (const [name, value] of Object.entries(withBothEnvNames(NodeUtil.parseEnv(contents)))) {
     if (
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) &&
       !MANAGED_SERVICE_ENV_NAMES.has(name.toUpperCase())
@@ -1390,7 +1423,8 @@ async function terminateChild(
 }
 
 /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */
-export const serviceTaskName = (domain: string, userName: string) => `t3code-${domain}-${userName}`;
+export const serviceTaskName = (names: ServiceNames, domain: string, userName: string) =>
+  `${names.service}-${domain}-${userName}`;
 
 export const serviceLauncherLockPath = (baseDir: string) =>
   NodePath.join(baseDir, "runtime", SERVICE_LAUNCHER_LOCK_FILE);
@@ -1896,7 +1930,7 @@ export class Launcher {
     )
       return;
     if (!(await runtimeExists(this.#baseDir, version))) {
-      throw new Error(`Selected t3@${version} runtime is missing or incomplete.`);
+      throw new Error(`Selected version ${version} runtime is missing or incomplete.`);
     }
     if (this.#stopping) return;
     const paths = runtimePaths(this.#baseDir, version);
@@ -1910,7 +1944,10 @@ export class Launcher {
     const appendStdout = this.#output === undefined && isRegularFile(1);
     const appendStderr = this.#output === undefined && isRegularFile(2);
     const child = NodeChildProcess.spawn(spawnArguments.command, spawnArguments.args, {
-      env: { ...this.#environment, [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify(context) },
+      env: {
+        ...this.#environment,
+        ...withBothEnvNames({ [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify(context) }),
+      },
       stdio:
         this.#output === undefined
           ? ["inherit", appendStdout ? "pipe" : "inherit", appendStderr ? "pipe" : "inherit", "ipc"]
@@ -2141,9 +2178,10 @@ export class Launcher {
         ) {
           return;
         }
-        const launchAgent = launcherCopyServiceUnit(contents, version);
+        const name = NodePath.basename(runtimePaths(this.#baseDir, version).entryPath, ".exe");
+        const launchAgent = launcherCopyServiceUnit(contents, version, name);
         if (launchAgent !== undefined) await refreshServiceLauncher(this.#baseDir, version);
-        const repointed = launchAgent ?? repointServiceUnit(contents, version);
+        const repointed = launchAgent ?? repointServiceUnit(contents, version, name);
         if (repointed !== contents) {
           await replaceFileDurably(
             unit.path,
@@ -2331,6 +2369,7 @@ export interface LauncherOptions {
 }
 
 export async function main(options: LauncherOptions = {}): Promise<void> {
+  fillNewEnv(process.env);
   const baseDir = options.baseDir ?? process.env.T3CODE_HOME;
   if (baseDir === undefined || baseDir.trim() === "") {
     throw new Error("T3CODE_HOME is required by the MeshRouter service launcher.");
@@ -2361,7 +2400,7 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
       state = adoptLegacyServiceState(contents);
       if (state === undefined) throw new Error("Service state is invalid or unsupported.");
       if (!(await runtimeExists(baseDir, state.activeVersion))) {
-        throw new Error(`Selected t3@${state.activeVersion} runtime is missing or incomplete.`);
+        throw new Error(`Selected version ${state.activeVersion} runtime is missing or incomplete.`);
       }
     }
     const logPath = await serviceLogPath(options, serviceUnit);
@@ -2404,7 +2443,11 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // Agents the server left behind keep the console host, and so the task, running; ending it
     // lets the next repeating trigger start the service again.
     if (windows && options.serviceUnit !== undefined) {
-      const taskName = serviceTaskName(process.env.USERDOMAIN ?? "", process.env.USERNAME ?? "");
+      const taskName = serviceTaskName(
+        serviceNamesOfUnit(options.serviceUnit),
+        process.env.USERDOMAIN ?? "",
+        process.env.USERNAME ?? "",
+      );
       NodeChildProcess.spawnSync(SCHTASKS(), ["/End", "/TN", taskName], {
         stdio: "ignore",
         windowsHide: true,

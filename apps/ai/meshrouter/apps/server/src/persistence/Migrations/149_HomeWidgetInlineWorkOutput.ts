@@ -1,3 +1,4 @@
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -14,6 +15,6 @@ export default Effect.gen(function* () {
         SELECT thread_id FROM orchestration_v2_projection_threads WHERE updated_at >= '2026-12-15'
       )
       AND updated_at >= '2026-12-15' AND type = 'dynamic_tool' AND inline_work_output = 0
-      AND payload_json LIKE '%"toolName":"%t3_widget_set"%'
+      AND payload_json LIKE ${`%"toolName":"%${OLD_TOOL}widget_set"%`}
   `;
 });

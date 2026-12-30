@@ -1,3 +1,4 @@
+import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
 import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -48,6 +49,8 @@ import {
   writePosixLauncher,
 } from "../cloud/pinnedRuntime.ts";
 import {
+  OLD_SERVICE_NAMES,
+  SERVICE_NAMES,
   compareExactServiceVersions,
   decodeServiceUnit,
   isExactServiceVersion,
@@ -308,21 +311,24 @@ const findWindowsShims = Effect.fn("cli.update.find_windows_shims")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const environment = yield* HostProcess.Environment;
+  const shimNames = ["t3.cmd", `${OLD_COMMAND}.cmd`];
   const candidates = [
     ...(environment["T3CODE_INSTALL_BIN_DIR"] ? [environment["T3CODE_INSTALL_BIN_DIR"]] : []),
     ...(environment["PATH"] ?? environment["Path"] ?? "").split(";"),
   ]
     .filter((entry) => entry.trim().length > 0)
-    .map((directory) => ({
-      shimPath: path.join(directory, "t3.cmd"),
-      parseTarget: windowsShimTarget,
-    }));
+    .flatMap((directory) =>
+      shimNames.map((name) => ({
+        shimPath: path.join(directory, name),
+        parseTarget: windowsShimTarget,
+      })),
+    );
   if (versionsDir !== undefined) {
     const recorded = yield* fs
       .readFileString(path.join(path.dirname(versionsDir), "launchers"))
       .pipe(Effect.orElseSucceed(() => ""));
     for (const shimPath of recorded.split(/\r?\n/)) {
-      if (path.isAbsolute(shimPath) && path.basename(shimPath).toLowerCase() === "t3.cmd") {
+      if (path.isAbsolute(shimPath) && shimNames.includes(path.basename(shimPath).toLowerCase())) {
         candidates.push({ shimPath, parseTarget: generatedWindowsShimTarget });
       }
     }
@@ -435,7 +441,7 @@ const belongsToBootService = Effect.fn("cli.update.belongs_to_boot_service")(fun
   const runner = yield* ProcessRunner.ProcessRunner;
   if (platform === "linux") {
     const cgroup = yield* fs.readFileString(`/proc/${pid}/cgroup`).pipe(Effect.option);
-    return Option.isSome(cgroup) && cgroup.value.includes("/t3code.service");
+    return Option.isSome(cgroup) && [SERVICE_NAMES, OLD_SERVICE_NAMES].some((names) => cgroup.value.includes(`/${names.unitFile}`));
   }
   if (platform === "darwin") {
     const parent = yield* runner

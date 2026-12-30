@@ -30,6 +30,7 @@ import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type ChatAttachment,
 } from "@t3tools/contracts/chatAttachment";
+import { OLD_MCP_SERVER, OLD_THREAD_SERVER } from "@t3tools/contracts/legacyNames";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
@@ -467,14 +468,15 @@ const mcpRules = (
   ...(mcpServerName === null
     ? []
     : [
-        { action: "t3-code-*", resource: "*", effect: "deny" as const },
-        { action: `${mcpServerName}_*`, resource: "*", effect: "allow" as const },
+        // A thread started by an earlier version may still have its server in this folder.
+        ...[...new Set(["t3-code-*", `${OLD_MCP_SERVER}-*`])].map((action) => rule(action, "deny")),
+        rule(`${mcpServerName}_*`, "allow"),
       ]),
   // Registrations are shared per directory, so another thread's user servers
   // are denied even when this thread has none of its own.
   ...(mcpServerName === null && userMcpServers.length === 0 && staleUserMcpServers.length === 0
     ? []
-    : [rule("t3u-*", "deny")]),
+    : [...new Set(["t3u-*", `${OLD_THREAD_SERVER}*`])].map((action) => rule(action, "deny"))),
   // Only the servers settings give the thread, so one MeshRouter failed to remove stays denied. Names may
   // hold "_", so `docs_*` also matches `docs_wiki`'s tools: the longer pattern goes last and wins.
   ...[

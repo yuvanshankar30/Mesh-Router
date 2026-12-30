@@ -7,7 +7,7 @@ import {
 export {
   bindingName,
   type Monitoring,
-  tokenName,
+  tokenNames,
 } from "./hosting-settings-schema.ts";
 
 export interface Person {

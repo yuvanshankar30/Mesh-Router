@@ -6,6 +6,7 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { OLD_OWN_COST_KEY } from "./legacyNames.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /** Bump for incompatible UsageSummary changes; skipped unknown array variants need no bump. */
@@ -82,7 +83,7 @@ export const UsageBucket = Schema.Struct({
   sessions: NonNegativeInt,
   /** Worked out from a provider's own totals, not counted from records. */
   estimated: Schema.optional(Schema.Boolean),
-});
+}).pipe(Schema.encodeKeys({ t3CostUsd: OLD_OWN_COST_KEY }));
 export type UsageBucket = typeof UsageBucket.Type;
 
 export const UsageSourceFingerprint = Schema.Struct({

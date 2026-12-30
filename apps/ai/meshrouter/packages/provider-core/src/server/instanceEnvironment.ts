@@ -2,6 +2,7 @@ import {
   API_ACCOUNT_KEY_VARIABLE,
   API_ACCOUNT_MARKER_VARIABLE,
 } from "@t3tools/contracts/apiProvider";
+import { deleteEnv, envNamesOf } from "@t3tools/contracts/envNames";
 import type { ProviderInstanceEnvironment } from "@t3tools/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -86,8 +87,12 @@ export const mergeProviderInstanceEnvironment = Effect.fn(function* (
     }
     // An unresolved secret reference carries no value (the registry resolves it for the
     // provider), and an inherited value of the same name must not stand in for it.
-    if (typeof variable.value !== "string") delete next[name];
-    else next[name] = expandHomeVariable(name, variable.value, home);
+    if (typeof variable.value !== "string") deleteEnv(next, name);
+    else {
+      // One of MeshRouter's own settings may be saved under its old name.
+      const value = expandHomeVariable(name, variable.value, home);
+      for (const spelling of envNamesOf(name)) next[spelling] = value;
+    }
   }
   return withoutVariables(next, API_ACCOUNT_KEY_VARIABLE);
 });

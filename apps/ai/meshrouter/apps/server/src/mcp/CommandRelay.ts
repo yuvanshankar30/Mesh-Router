@@ -5,6 +5,7 @@ import type {
   McpCommandHost,
   McpProviderSessionConfig,
 } from "@t3tools/provider-core/server/mcpSession";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -99,8 +100,10 @@ const make = Effect.gen(function* () {
           const env = {
             ...host.environment,
             ...mcpServerVariableRecord(transport.env),
-            [PortScanner.AGENT_THREAD_ENV]: session.threadId,
-            [PortScanner.AGENT_MCP_SERVER_ENV]: "1",
+            ...withBothEnvNames({
+              [PortScanner.AGENT_THREAD_ENV]: session.threadId,
+              [PortScanner.AGENT_MCP_SERVER_ENV]: "1",
+            }),
           };
           const key = [session.providerInstanceId, session.mcpProject?.id];
           // The same for equal settings: agents take a new address for a new server, and some are

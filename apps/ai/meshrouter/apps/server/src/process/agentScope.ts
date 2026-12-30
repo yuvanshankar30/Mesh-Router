@@ -9,6 +9,7 @@ import {
   type AgentScopeShape,
   type AgentSystemdScope,
 } from "@t3tools/shared/AgentScope";
+import { OLD_AGENT_SCOPE } from "@t3tools/contracts/legacyNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";
@@ -119,6 +120,9 @@ const CLEAR_FAILED_INTERVAL = "1 second";
 const CLEAR_FAILED_ATTEMPTS = 120;
 const MAX_TRACKED_THREADS = 500;
 
+// What agents of an earlier version can still run under.
+const SCOPE_PREFIXES = ["t3code-", OLD_AGENT_SCOPE];
+const AGENT_SCOPE_UNIT = new RegExp(`^(?:${SCOPE_PREFIXES.join("|")})(.+)-[0-9a-f]{8}\\.scope$`);
 const unitName = (name: string, suffix: string) =>
   `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
 
@@ -579,7 +583,7 @@ export const make = Effect.gen(function* () {
   });
 
   const stop: AgentScopeShape["stop"] = Effect.fn("AgentScope.stop")(function* (unit, options) {
-    if (!unit.startsWith("t3code-") || !unit.endsWith(".scope")) return;
+    if (!SCOPE_PREFIXES.some((prefix) => unit.startsWith(prefix)) || !unit.endsWith(".scope")) return;
     const scope = yield* systemd;
     if (scope === undefined) return;
     if (yield* stopExited(scope, unit, options)) return;
@@ -658,7 +662,7 @@ export const make = Effect.gen(function* () {
     return {
       slice: sliceControlGroup,
       scopes: entries.flatMap((unit) => {
-        const agent = /^t3code-(.+)-[0-9a-f]{8}\.scope$/.exec(unit)?.[1];
+        const agent = AGENT_SCOPE_UNIT.exec(unit)?.[1];
         return agent === undefined
           ? []
           : [{ path: path.join(ownedControlGroup, unit), threadId: threadByUnit.get(unit), agent }];

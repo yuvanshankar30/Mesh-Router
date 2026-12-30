@@ -25,6 +25,7 @@ import {
   type OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts/orchestratorMcp";
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -122,7 +123,7 @@ const lacksProjectCheck = (error: OrchestratorMcpFailure) =>
 /** A peer whose project check is from before it took the account. */
 const refusesCheckedAccount = (error: OrchestratorMcpFailure) =>
   error.code === "invalid_request" &&
-  error.message.startsWith("Invalid parameters for tool 't3_delegated_project_check':") &&
+  error.message.startsWith(`Invalid parameters for tool '${OLD_TOOL}delegated_project_check':`) &&
   error.message.includes('"providerInstanceId"');
 
 const recordedTaskUnavailable = new OrchestratorMcpFailure({

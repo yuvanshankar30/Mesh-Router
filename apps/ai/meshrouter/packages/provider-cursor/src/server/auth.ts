@@ -1,4 +1,5 @@
 import type { SdkCredentialStore, SdkLoginOptions, SdkLoginResult } from "@cursor/sdk";
+import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError, type ProviderAuthState } from "@t3tools/contracts/providerSetup";
 import * as Cause from "effect/Cause";
@@ -321,7 +322,7 @@ export const makeCursorAuth = Effect.fn("makeCursorAuth")(function* (options: Cu
 
   const controller: ProviderAuthController = {
     credentialBinding: options.credentialBinding ?? {
-      owner: "t3",
+      owner: OLD_OWNER,
       key: `cursor:${options.instanceId}`,
     },
     isChangingCredentials: Effect.sync(() => operation !== "idle"),
@@ -469,7 +470,7 @@ export const makeCursorAuth = Effect.fn("makeCursorAuth")(function* (options: Cu
         Stream.map((current) => {
           const state = {
             ...current.state,
-            credentialOwner: "t3" as const,
+            credentialOwner: OLD_OWNER,
             methods: [
               {
                 id: "browser",

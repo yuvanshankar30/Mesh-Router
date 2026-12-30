@@ -12,6 +12,9 @@ import {
   revertCodexThreadAfterTurn,
   revertCodexThreadFromKnownTurns,
 } from "../../provider/CodexThreadRevert.ts";
+import { envNamesOf, withBothEnvNames } from "@t3tools/contracts/envNames";
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "@t3tools/contracts/legacyNames";
+import { oldToolName } from "@t3tools/contracts/mcpNames";
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import {
@@ -2041,7 +2044,12 @@ function codexThreadRuntimeParams(input: {
       ...(threadId === null
         ? {}
         : {
-            [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: threadId,
+            ...Object.fromEntries(
+              envNamesOf(PortScanner.AGENT_THREAD_ENV).map((name) => [
+                `shell_environment_policy.set.${name}`,
+                threadId,
+              ]),
+            ),
             // The workspace's own variables, such as the GitHub login for its repository. Protocol
             // logging redacts keys that end in a secret's name, as `GH_TOKEN` does.
             ...Object.fromEntries(
@@ -2055,14 +2063,22 @@ function codexThreadRuntimeParams(input: {
                 // Codex can apply overlapping parent and child overrides in either order.
                 .filter((name) => !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`))
                 .flatMap((name) => [
-                  input.mcpServerNames?.browsers?.has(name)
+                  ...(input.mcpServerNames?.browsers?.has(name)
                     ? [
-                        `mcp_servers.${name}.startup_timeout_sec`,
-                        ownStartLimit(threadId, input.mcpServerNames.browsers.get(name)),
+                        [
+                          `mcp_servers.${name}.startup_timeout_sec`,
+                          ownStartLimit(threadId, input.mcpServerNames.browsers.get(name)),
+                        ],
                       ]
-                    : [`mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`, threadId],
+                    : envNamesOf(PortScanner.AGENT_THREAD_ENV).map((variable) => [
+                        `mcp_servers.${name}.env.${variable}`,
+                        threadId,
+                      ])),
                   // Codex gives each one a process group of its own; this tells its ports apart.
-                  [`mcp_servers.${name}.env.${PortScanner.AGENT_MCP_SERVER_ENV}`, "1"],
+                  ...envNamesOf(PortScanner.AGENT_MCP_SERVER_ENV).map((variable) => [
+                    `mcp_servers.${name}.env.${variable}`,
+                    "1",
+                  ]),
                 ]),
             ),
           }),
@@ -2123,12 +2139,12 @@ function codexUserMcpServers(
               ...mcpServerVariableRecord(server.transport.env),
               ...(threadId === null
                 ? {}
-                : {
+                : withBothEnvNames({
                     ...(isBrowserMcpServer(server.transport) && !server.eager
                       ? {}
                       : { [PortScanner.AGENT_THREAD_ENV]: threadId }),
                     [PortScanner.AGENT_MCP_SERVER_ENV]: "1",
-                  }),
+                  })),
             },
             ...(threadId !== null && isBrowserMcpServer(server.transport) && !server.eager
               ? { startup_timeout_sec: ownStartLimit(threadId) }
@@ -7777,8 +7793,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 ? {
                     projectId: context.input.appThread.projectId,
                     instanceId: adapterOptions.instanceId,
-                    server,
-                    tool,
+                    // Saved approvals keep the names from before.
+                    server:
+                      server === CODEX_T3_MCP_SERVER ? OLD_MCP_SERVER : OLD_MCP_SERVER_DIRECT,
+                    tool: oldToolName(tool),
                   }
                 : undefined;
             if (projectApproval !== undefined) {

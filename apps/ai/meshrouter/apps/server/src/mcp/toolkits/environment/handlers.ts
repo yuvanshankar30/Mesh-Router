@@ -1,9 +1,10 @@
 import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
 
-import type {
-  McpServerConfig,
-  McpServerProjectOverride,
-  McpServerVariable,
+import {
+  isReservedMcpServerName,
+  type McpServerConfig,
+  type McpServerProjectOverride,
+  type McpServerVariable,
 } from "@t3tools/contracts/agentTools";
 import type { ProjectId, SecretRef } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
@@ -354,6 +355,8 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         const { caller } = yield* check;
         const { settings } = yield* access;
         const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
+        if (server !== null && isReservedMcpServerName(name))
+          return yield* invalid(`"${name}" is reserved for MeshRouter.`);
         if (
           server?.eager !== undefined &&
           isManagedSettingPath(settings.managedPolicy, "eagerMcpServers")

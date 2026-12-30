@@ -1,3 +1,6 @@
+import { envNamesOf } from "@t3tools/contracts/envNames";
+import { OLD_LOG_FOLDER, OLD_SERVICE, OLD_SERVICE_LABEL } from "@t3tools/contracts/legacyNames";
+import { LOG_FOLDER, SERVICE, SERVICE_LABEL } from "@t3tools/contracts/names";
 import type { ServerSelfUpdateOutcome } from "@t3tools/contracts/server";
 
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
@@ -17,6 +20,42 @@ export const SERVICE_STATE_FILE = "service-state.json";
 /** Set by the unit or launch agent to its own file name, so the launcher can
     find the definition that started it. */
 export const SERVICE_UNIT_ENV = "T3_BOOT_SERVICE_UNIT";
+/**
+ * What the service and its files are called on this computer. A service that an earlier version installed keeps its
+ * names, so there are never two of them on one data folder.
+ */
+export interface ServiceNames {
+  readonly service: string;
+  readonly launchdLabel: string;
+  readonly unitFile: string;
+  readonly plistFile: string;
+  /** Task Scheduler keeps its own copy; this one lets status and repair read the task back. */
+  readonly taskFile: string;
+  readonly logFolder: string;
+}
+const serviceNames = (service: string, launchdLabel: string, logFolder: string): ServiceNames => ({
+  service,
+  launchdLabel,
+  unitFile: `${service}.service`,
+  plistFile: `${launchdLabel}.plist`,
+  taskFile: `${service}-task.xml`,
+  logFolder,
+});
+export const SERVICE_NAMES = serviceNames(SERVICE, SERVICE_LABEL, LOG_FOLDER);
+export const OLD_SERVICE_NAMES = serviceNames(
+  OLD_SERVICE,
+  `${OLD_SERVICE_LABEL}.service`,
+  OLD_LOG_FOLDER,
+);
+/** The names that go with a definition's file name, as `SERVICE_UNIT_ENV` holds it. */
+export const serviceNamesOfUnit = (unitName: string): ServiceNames =>
+  [
+    OLD_SERVICE_NAMES.unitFile,
+    OLD_SERVICE_NAMES.plistFile,
+    OLD_SERVICE_NAMES.taskFile,
+  ].includes(unitName)
+    ? OLD_SERVICE_NAMES
+    : SERVICE_NAMES;
 /** Written before explicit stop to distinguish shutdown from update handoff. */
 export const SERVICE_STOP_MARKER_FILE = ".service-stopping";
 /** Marks a repointed unit whose service still runs the old version; launcher startup clears it. */
@@ -63,10 +102,15 @@ export function serviceUnitEnvironmentValueOf(
   contents: string,
   name: "T3CODE_HOME" | "T3CODE_INSTALL_BIN_DIR",
 ): string | undefined {
-  const systemd = new RegExp(`^Environment=${name}=(.*)$`, "m").exec(contents)?.[1];
-  if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
-  const plist = new RegExp(`<key>${name}</key>\\s*<string>([^<]*)</string>`).exec(contents)?.[1];
-  return plist === undefined ? undefined : unescapeXmlText(plist);
+  for (const spelling of envNamesOf(name)) {
+    const systemd = new RegExp(`^Environment=${spelling}=(.*)$`, "m").exec(contents)?.[1];
+    if (systemd !== undefined) return unquoteSystemdValue(systemd.trim());
+    const plist = new RegExp(`<key>${spelling}</key>\\s*<string>([^<]*)</string>`).exec(
+      contents,
+    )?.[1];
+    if (plist !== undefined) return unescapeXmlText(plist);
+  }
+  return undefined;
 }
 
 export function serviceUnitBaseDirOf(contents: string): string | undefined {

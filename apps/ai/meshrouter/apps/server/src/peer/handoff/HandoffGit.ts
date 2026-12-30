@@ -1,6 +1,6 @@
 import type { WorktreeSubmodules } from "@t3tools/contracts/environment";
 import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@t3tools/contracts/orchestratorMcp";
-import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
+import { T3_PROJECT_FILE_NAMES } from "@t3tools/contracts/t3ProjectFile";
 import { VcsProcessTimeoutError } from "@t3tools/contracts/vcs";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -1637,15 +1637,21 @@ const make = Effect.gen(function* () {
     return remote?.url ?? null;
   });
 
+  const showProjectFile = Effect.fn("HandoffGit.showProjectFile")(function* (repoRoot: string) {
+    const [fileName, oldFileName] = T3_PROJECT_FILE_NAMES;
+    const show = (name: string) =>
+      git(repoRoot, ["show", `HEAD:${name}`], { allowNonZeroExit: true });
+    const result = yield* show(fileName);
+    return result.exitCode === 0 ? result : yield* show(oldFileName);
+  });
+
   const resolveDestinationSubmoduleMode = Effect.fn("HandoffGit.resolveDestinationSubmoduleMode")(
     function* (repoRoot: string, savedSetting: WorktreeSubmodules | null | undefined) {
       const projectFile =
         savedSetting != null
           ? null
           : // Read repoRoot's own HEAD so incoming bundle content cannot override destination policy.
-            yield* git(repoRoot, ["show", `HEAD:${T3_PROJECT_FILE_NAME}`], {
-              allowNonZeroExit: true,
-            }).pipe(
+            yield* showProjectFile(repoRoot).pipe(
               Effect.map((result) =>
                 result.exitCode === 0 && !result.stdoutTruncated
                   ? parseT3ProjectFile(result.stdout)

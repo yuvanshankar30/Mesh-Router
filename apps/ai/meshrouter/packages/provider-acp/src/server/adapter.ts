@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps delivery records small without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import { makeVoiceDecoder, hasM4aHeader } from "@t3tools/shared/m4a";
 import { encodeSpeechWav } from "@t3tools/shared/speech";
 import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
@@ -1229,7 +1230,7 @@ function acpMcpProcessEnvironment(
     // from its shell can find its MeshRouter thread. Claude and Codex sessions set
     // the same variable (PortScanner.AGENT_THREAD_ENV; a string literal here
     // because this package cannot reach apps/server).
-    T3CODE_THREAD_ID: session.threadId,
+    ...withBothEnvNames({ T3CODE_THREAD_ID: session.threadId }),
     T3_ACP_MCP_ENDPOINT: session.endpoint,
     T3_ACP_MCP_AUTHORIZATION: session.authorizationHeader,
     T3_ACP_MCP_NODE: self.command,

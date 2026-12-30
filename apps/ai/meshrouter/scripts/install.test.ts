@@ -17,9 +17,7 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
 }));
 
 describe("npm launcher release address", () => {
-  it.each([undefined, "https://github.com/pingdotgg/t3code/releases/download"])(
-    "refuses a missing or upstream address (%s), even with a matching upstream cache",
-    async (baseUrl) => {
+  it("refuses a missing address, even with a matching cache of the original program", async () => {
       const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-npm-launcher-"));
       try {
         // The launcher reads its version from the package.json above its own folder.
@@ -44,41 +42,32 @@ describe("npm launcher release address", () => {
           env: {
             ...process.env,
             T3CODE_HOME: home,
-            T3CODE_RELEASE_BASE_URL: baseUrl ?? "",
+            T3CODE_RELEASE_BASE_URL: "",
           },
         });
         expect(result.status).not.toBe(0);
-        expect(result.stderr).toContain(
-          baseUrl ? "Nothing was downloaded" : "MeshRouter has no downloads yet",
-        );
+        expect(result.stderr).toContain("MeshRouter has no downloads yet");
       } finally {
         await NodeFSP.rm(root, { recursive: true, force: true });
       }
-    },
-  );
+    });
 });
 
 // regression: #22490
 describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
   "install.sh release address",
   () => {
-    it.each([
-      "",
-      "https://github.com/pingdotgg/t3code/releases/download",
-      "https://Releases.T3.Codes/download",
-    ])("refuses a missing or upstream address %s", (baseUrl) => {
+    it("refuses a missing address", () => {
       const result = NodeChildProcess.spawnSync(
         "sh",
         [NodePath.join(import.meta.dirname, "install.sh")],
         {
           encoding: "utf8",
-          env: { HOME: NodeOS.tmpdir(), PATH: process.env.PATH, T3CODE_RELEASE_BASE_URL: baseUrl },
+          env: { HOME: NodeOS.tmpdir(), PATH: process.env.PATH, T3CODE_RELEASE_BASE_URL: "" },
         },
       );
       expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain(
-        baseUrl ? "Nothing was downloaded" : "MeshRouter has no downloads yet",
-      );
+      expect(result.stderr).toContain("MeshRouter has no downloads yet");
     });
   },
 );

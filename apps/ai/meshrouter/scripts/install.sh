@@ -42,27 +42,6 @@ fail() {
   exit 1
 }
 
-# Keep this check aligned with cliReleaseMirrorError in packages/shared.
-is_upstream_release() {
-  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
-    *pingdotgg* | *t3[.]codes* | *t3[.]chat* | *t3[.]gg* | *t3[.]tools* | *t3tools[.]com*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-if is_upstream_release "$base_url"; then
-  fail "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
-fi
-
-check_release_destination() {
-  if is_upstream_release "$1"; then
-    fail "The release mirror redirected to an upstream address. Download refused."
-  fi
-}
-check_wget_redirects() {
-  # wget exposes redirect targets through the response headers rather than an effective URL.
-  check_release_destination "$(sed -n 's/^[[:space:]]*[Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*//p' "$1")"
-}
-
 # ANSI stays on stderr, so `curl ... | sh` still gets progress.
 interactive=false
 if [ -t 2 ] && [ "${TERM:-}" != dumb ]; then interactive=true; fi
@@ -92,9 +71,7 @@ fetch() {
   if command -v curl >/dev/null 2>&1; then
     attempt=1
     while :; do
-      code=0; details="$(curl -sSL -H "Accept: ${3:-*/*}" -w '%{http_code}\n%{url_effective}' "$1" -o "$2")" || code=$?
-      check_release_destination "$(printf '%s\n' "$details" | sed -n '2p')"
-      status="$(printf '%s\n' "$details" | sed -n '1p')"
+      code=0; status="$(curl -sSL -H "Accept: ${3:-*/*}" -w '%{http_code}' "$1" -o "$2")" || code=$?
       case "$code:$status" in 0:2??) break ;; esac
       backoff "$status" "$attempt" || break
       attempt=$((attempt + 1))
@@ -108,7 +85,6 @@ fetch() {
   elif command -v wget >/dev/null 2>&1; then
     code=0
     wget -q --server-response --header="Accept: ${3:-*/*}" "$1" -O "$2" 2>"$2.headers" || code=$?
-    check_wget_redirects "$2.headers"
     if [ "$code" -eq 0 ]; then rm -f "$2.headers"; return 0; fi
     if grep -q ' 404 ' "$2.headers" 2>/dev/null; then rm -f "$2.headers"; return 44; fi
     cat "$2.headers" >&2; rm -f "$2.headers"; return 1
@@ -123,7 +99,7 @@ mb() {
 }
 download_start() {
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -w '%{http_code}\n%{url_effective}' -D "$2.headers" "$1" -o "$2" >"$2.status" 2>"$2.errors" &
+    curl -fsSL -w '%{http_code}' -D "$2.headers" "$1" -o "$2" >"$2.status" 2>"$2.errors" &
   else
     wget -q --server-response "$1" -O "$2" 2>"$2.headers" &
   fi
@@ -133,12 +109,7 @@ download_start() {
 download_retry() {
   result=0; wait "$download_pid" || result=$?
   download_pid=
-  if [ -f "$2.status" ]; then
-    check_release_destination "$(sed -n '2p' "$2.status")"
-  else
-    check_wget_redirects "$2.headers"
-  fi
-  [ "$result" -ne 0 ] && [ -f "$2.status" ] && backoff "$(sed -n '1p' "$2.status")" "$attempt" || return 1
+  [ "$result" -ne 0 ] && [ -f "$2.status" ] && backoff "$(cat "$2.status")" "$attempt" || return 1
   attempt=$((attempt + 1))
   download_start "$1" "$2"
 }

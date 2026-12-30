@@ -1,3 +1,4 @@
+import { OLD_APP_NAME, OLD_FEEDBACK_LINES, OLD_INSTRUCTIONS_TAGS } from "@t3tools/contracts/legacyNames";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
@@ -152,18 +153,24 @@ export function t3AcpPromptWithInstructions(input: {
   return `<t3_code_instructions>\n${t3AcpInstructions(input.state)}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
-const T3_PROMPT_START = /^<t3_code(?:_orchestration)?_instructions>/;
-const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
-  /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
+// Saved prompts and what a provider replays can hold the tags from before.
+const INSTRUCTIONS_TAG = `(?:${[
+  "t3_code_instructions",
+  "t3_code_orchestration_instructions",
+  ...OLD_INSTRUCTIONS_TAGS,
+].join("|")})`;
+const T3_PROMPT_START = new RegExp(`^<${INSTRUCTIONS_TAG}>`);
+const T3_PROMPT_INSTRUCTIONS_ENVELOPE = new RegExp(
+  String.raw`^<${INSTRUCTIONS_TAG}>[\s\S]*?</${INSTRUCTIONS_TAG}>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))</user_request>(?=\s*$|\s*<runtime_info>)`,
+);
 // Prompts sent before the rename, which a provider can still replay, say T3 Code.
-const T3_RUNTIME_STARTS = ["MeshRouter", "T3 Code"].map(
+const T3_RUNTIME_STARTS = ["MeshRouter", OLD_APP_NAME].map(
   (name) => `<runtime_info>In case you're asked: you are running in ${name}`,
 );
 const FEEDBACK_LINES = [
   AGENT_FEEDBACK_INSTRUCTIONS["on-request"],
   AGENT_FEEDBACK_INSTRUCTIONS.auto,
-  "Use `t3_feedback` only when the user asks you to send T3 feedback.",
-  "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a T3 tool or `t3` command fails or gives a wrong result, the user corrects how you use T3 Code, or a T3 capability you looked for is missing. Once per problem; also when the user asks. Only about T3 Code, never the user's code or other tools.",
+  ...OLD_FEEDBACK_LINES,
 ];
 
 /** Skips an optional `open...close` section; indexOf keeps the scan linear. */

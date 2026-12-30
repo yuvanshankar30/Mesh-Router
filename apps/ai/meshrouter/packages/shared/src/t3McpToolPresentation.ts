@@ -1,3 +1,10 @@
+import {
+  isOwnMcpServer,
+  oldQualifiedToolName,
+  otherToolName,
+  OWN_MCP_SERVER_PATTERN,
+} from "@t3tools/contracts/mcpNames";
+
 export type T3McpToolLogo = "t3-code";
 
 export interface T3McpToolPresentation {
@@ -114,15 +121,6 @@ function tool(
 ): T3McpToolDefinition {
   return { displayName, labels, icon, summaryAction };
 }
-
-// Codex registers "t3-code-direct" for MeshRouter tools kept out of Code Mode.
-const T3_MCP_SERVER_ALIASES = new Set([
-  "t3-code",
-  "t3_code",
-  "t3code",
-  "t3-code-direct",
-  "t3_code_direct",
-]);
 
 // `server: null` removes the server, so that call reads as a removal.
 const MCP_SERVER_REMOVE = tool(
@@ -512,6 +510,18 @@ function normalizeT3McpToolLabel(value: string): string {
   return value.replace(/\s+(?:complete|completed)\s*$/i, "").trim();
 }
 
+/** The tool under the name this version gives it. Saved chats have the names from before. */
+function ownToolName(name: string): string | null {
+  if (Object.hasOwn(T3_MCP_TOOLS, name)) return name;
+  const other = otherToolName(name);
+  return other !== undefined && Object.hasOwn(T3_MCP_TOOLS, other) ? other : null;
+}
+
+/** Whether MeshRouter has a tool with exactly this name, in either spelling. */
+export function isT3McpToolName(name: string): boolean {
+  return ownToolName(name) !== null;
+}
+
 // Timelines resolve every work row's tool name on each update; names repeat across updates.
 // ACP titles can carry whole commands, so long labels are parsed but not kept.
 const toolNameCache = new Map<string, string | null>();
@@ -528,6 +538,16 @@ function resolveT3McpToolName(value: string): string | null {
   return name;
 }
 
+const NAMESPACED_TOOL = new RegExp(
+  `^${OWN_MCP_SERVER_PATTERN}(?:[-_]direct)?(?:[.:/]|\\s*·\\s*)(?<tool>.+)$`,
+  "i",
+);
+const PREFIXED_TOOL = new RegExp(
+  `^(?:mcp[-_]{1,2})?${OWN_MCP_SERVER_PATTERN}(?:__|[-_.:/ ])(?<tool>.+)$`,
+  "i",
+);
+const THREAD_SERVER_TOOL = new RegExp(`^${OWN_MCP_SERVER_PATTERN}-`, "i");
+
 // ACP tool prefixes vary; match loosely but require a known display-name entry.
 function parseT3McpToolName(value: string): string | null {
   const label = normalizeT3McpToolLabel(value);
@@ -536,33 +556,43 @@ function parseT3McpToolName(value: string): string | null {
     const { server, tool } = mcpMatch.groups;
     return server !== undefined &&
       tool !== undefined &&
-      T3_MCP_SERVER_ALIASES.has(server.toLowerCase())
-      ? tool
+      isOwnMcpServer(server)
+      ? (ownToolName(tool) ?? tool)
       : null;
   }
 
-  const namespaceMatch =
-    /^(?<server>t3[-_]code[-_]direct|t3-code|t3_code|t3code)(?:[.:/]|\s*·\s*)(?<tool>.+)$/i.exec(
-      label,
-    );
-  if (namespaceMatch?.groups) {
-    return namespaceMatch.groups.tool ?? null;
+  const namespaced = NAMESPACED_TOOL.exec(label)?.groups;
+  if (namespaced !== undefined) {
+    const tool = namespaced.tool ?? null;
+    return tool === null ? null : (ownToolName(tool) ?? tool);
   }
 
-  const prefixed = /^(?:mcp[-_]{1,2})?t3[-_ ]?code(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(label);
-  const candidate = prefixed?.groups?.tool ?? label;
-  if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
+  const candidate = ownToolName(PREFIXED_TOOL.exec(label)?.groups?.tool ?? label);
+  if (candidate !== null) return candidate;
   // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
-  if (!/^t3-code-/i.test(label)) return null;
+  if (!THREAD_SERVER_TOOL.test(label)) return null;
   let longest: string | null = null;
   for (const tool of Object.keys(T3_MCP_TOOLS)) {
-    if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
+    const other = otherToolName(tool);
+    if (
+      (label.endsWith(`_${tool}`) || (other !== undefined && label.endsWith(`_${other}`))) &&
+      tool.length > (longest?.length ?? 0)
+    )
+      longest = tool;
   }
   return longest;
 }
 
 export function isT3McpServerName(server: string): boolean {
-  return T3_MCP_SERVER_ALIASES.has(server.toLowerCase());
+  return isOwnMcpServer(server);
+}
+
+/**
+ * The name a tool call is saved and sent with. Our own tools keep the one from before: older phones pick a tool's card by
+ * it. Every other tool keeps the name its server gave it.
+ */
+export function storedToolName(toolName: string): string {
+  return resolveT3McpToolId(toolName) === null ? toolName : oldQualifiedToolName(toolName);
 }
 
 export function resolveT3McpToolId(toolName: string | null | undefined): string | null {

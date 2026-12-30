@@ -5,10 +5,12 @@ import { ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
 import { MESHROUTER_USER_DOCS_URL } from "./meshrouterLinks.ts";
 import { ProjectScriptIcon } from "./project.ts";
 import type { ProjectScopedServerSettingKey, ServerSettings } from "./settings.ts";
+import { OLD_PROJECT_FILE } from "./legacyNames.ts";
+import { PROJECT_FILE } from "./names.ts";
 
-export const T3_PROJECT_FILE_NAME = "t3.json";
-
-export const T3_PROJECT_FILE_SCHEMA_URL = "https://t3.codes/schema/t3.json";
+export const T3_PROJECT_FILE_NAME = PROJECT_FILE;
+/** Where a project's file is looked for: only the first one that is there counts. */
+export const T3_PROJECT_FILE_NAMES = [T3_PROJECT_FILE_NAME, OLD_PROJECT_FILE] as const;
 
 const T3_PROJECT_FILE_PATH_MAX_LENGTH = 512;
 const T3_PROJECT_FILE_COMMAND_MAX_LENGTH = 4096;
@@ -80,7 +82,7 @@ export type T3ProjectFileScript = typeof T3ProjectFileScript.Type;
 export const T3ProjectFile = Schema.Struct({
   $schema: Schema.optionalKey(
     Schema.String.annotate({
-      description: `URL of the JSON Schema for this file, typically "${T3_PROJECT_FILE_SCHEMA_URL}".`,
+      description: `URL of the JSON Schema for this file, for editors that check it. MeshRouter does not read it.`,
     }),
   ),
   iconPath: Schema.optionalKey(
@@ -152,7 +154,7 @@ export const T3ProjectFile = Schema.Struct({
   ),
 }).annotate({
   title: "MeshRouter project file",
-  description: `Checked-in project configuration for MeshRouter (t3.json at the repository root). See ${MESHROUTER_USER_DOCS_URL}/t3-json.md for documentation.`,
+  description: `Checked-in project configuration for MeshRouter (${T3_PROJECT_FILE_NAME} at the repository root). See ${MESHROUTER_USER_DOCS_URL}/t3-json.md for documentation.`,
 });
 export type T3ProjectFile = typeof T3ProjectFile.Type;
 

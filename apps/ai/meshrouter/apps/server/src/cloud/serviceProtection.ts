@@ -1,3 +1,5 @@
+import { OLD_PROTECT_FILE } from "@t3tools/contracts/legacyNames";
+import { PROTECT_FILE } from "@t3tools/contracts/names";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -7,10 +9,11 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { BOOT_SERVICE_UNIT_FILE } from "./bootService.ts";
+import { SERVICE_NAMES } from "./serviceProtocol.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 
-const PROTECT_DROP_IN = "90-t3code-protect.conf";
+/** What the drop-ins are called: now, and by an earlier version. Undo looks for both. */
+export const PROTECT_DROP_INS = [PROTECT_FILE, OLD_PROTECT_FILE] as const;
 const SYSTEM_UNIT_DIR = "/etc/systemd/system";
 export const REMOTE_ACCESS_UNITS = ["tailscaled.service", "ssh.service", "sshd.service"];
 
@@ -28,6 +31,8 @@ export interface DropIn {
 }
 
 export interface ProtectionPlan {
+  /** What every drop-in of this plan is called. */
+  readonly file: string;
   readonly systemUnitDir: string;
   /** Written through sudo. */
   readonly system: ReadonlyArray<DropIn>;
@@ -42,6 +47,7 @@ export interface ProtectionPlan {
 }
 
 const dropIn = (
+  file: string,
   directory: string,
   unit: string,
   section: string,
@@ -49,7 +55,7 @@ const dropIn = (
   shared = false,
 ): DropIn => ({
   unit,
-  path: `${directory}/${unit}.d/${PROTECT_DROP_IN}`,
+  path: `${directory}/${unit}.d/${file}`,
   contents: [`[${section}]`, ...properties, ""].join("\n"),
   ...(shared ? { shared } : {}),
 });
@@ -63,17 +69,22 @@ export function protectionPlan(input: {
   readonly userUnitDir: string;
   readonly remoteAccessUnits: ReadonlyArray<string>;
   readonly systemUnitDir?: string;
+  /** The service's unit, which an earlier version may have named. */
+  readonly serviceUnit?: string;
+  readonly file?: string;
 }): ProtectionPlan {
+  const file = input.file ?? PROTECT_FILE;
   const manager = `user@${input.uid}.service`;
   const remote = input.remoteAccessUnits;
   const systemUnitDir = input.systemUnitDir ?? SYSTEM_UNIT_DIR;
   const system = (unit: string, section: string, properties: ReadonlyArray<string>) =>
-    dropIn(systemUnitDir, unit, section, properties);
+    dropIn(file, systemUnitDir, unit, section, properties);
   const shared = (unit: string, section: string, properties: ReadonlyArray<string>) =>
-    dropIn(systemUnitDir, unit, section, properties, true);
+    dropIn(file, systemUnitDir, unit, section, properties, true);
   const user = (unit: string, section: string, properties: ReadonlyArray<string>) =>
-    dropIn(input.userUnitDir, unit, section, properties);
+    dropIn(file, input.userUnitDir, unit, section, properties);
   return {
+    file,
     systemUnitDir,
     system: [
       shared("user.slice", "Slice", [USER_CHAIN_LOW]),
@@ -84,13 +95,13 @@ export function protectionPlan(input: {
     ],
     managerDefaults: {
       unit: "user.conf",
-      path: `${input.userUnitDir.replace(/\/user$/, "")}/user.conf.d/${PROTECT_DROP_IN}`,
+      path: `${input.userUnitDir.replace(/\/user$/, "")}/user.conf.d/${file}`,
       contents: "[Manager]\nDefaultOOMScoreAdjust=200\n",
     },
     user: [
       user("app.slice", "Slice", ["MemoryLow=1536M"]),
       user("init.scope", "Scope", ["MemoryLow=256M"]),
-      user(BOOT_SERVICE_UNIT_FILE, "Service", [PROTECTED_OOM_SCORE]),
+      user(input.serviceUnit ?? SERVICE_NAMES.unitFile, "Service", [PROTECTED_OOM_SCORE]),
     ],
     oomUnits: [manager, ...remote],
   };
@@ -122,7 +133,7 @@ export function renderPrivilegedScript(plan: ProtectionPlan, mode: "apply" | "un
     remove(plan.system.filter((dropIn) => dropIn.shared !== true));
     const shared = plan.system.filter((dropIn) => dropIn.shared === true);
     if (shared.length > 0) {
-      const otherUsers = `${quoteShell(plan.systemUnitDir)}/user@*.service.d/${PROTECT_DROP_IN}`;
+      const otherUsers = `${quoteShell(plan.systemUnitDir)}/user@*.service.d/${plan.file}`;
       lines.push(`set -- ${otherUsers}`, 'if [ ! -e "$1" ]; then');
       remove(shared, "  ");
       lines.push("fi");
@@ -305,7 +316,7 @@ export const installedProtection = Effect.fn("ServiceProtection.installed")(func
       .pipe(Effect.orElseSucceed(() => []));
     for (const entry of entries) {
       if (!entry.startsWith("user@") || !entry.endsWith(".service.d")) continue;
-      if (yield* pathExists(`${plan.systemUnitDir}/${entry}/${PROTECT_DROP_IN}`)) return undefined;
+      if (yield* pathExists(`${plan.systemUnitDir}/${entry}/${plan.file}`)) return undefined;
     }
   }
   return { ...plan, system, user };
@@ -335,13 +346,13 @@ export interface ServiceProtectionState {
 }
 
 /** Reads what the kernel applies to the running service, whoever configured it. */
-export const readProtection = Effect.fn("ServiceProtection.read")(function* (userUnitDir: string) {
+export const readProtection = Effect.fn("ServiceProtection.read")(function* (unitPath: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const shown = yield* run("read the service's cgroup", "systemctl", [
     "--user",
     "show",
-    BOOT_SERVICE_UNIT_FILE,
+    path.basename(unitPath),
     "--property=ControlGroup,MainPID",
   ]).pipe(Effect.option);
   if (Option.isNone(shown)) return undefined;
@@ -369,8 +380,9 @@ export const readProtection = Effect.fn("ServiceProtection.read")(function* (use
     memoryControllerAvailable: memoryController,
     unprotected,
     oomScoreAdj: score === "" ? undefined : Number(score),
-    setByProtect: yield* fs
-      .exists(path.join(userUnitDir, `${BOOT_SERVICE_UNIT_FILE}.d`, PROTECT_DROP_IN))
-      .pipe(Effect.orElseSucceed(() => false)),
+    setByProtect:
+      (yield* Effect.filter(PROTECT_DROP_INS, (file) =>
+        fs.exists(path.join(`${unitPath}.d`, file)).pipe(Effect.orElseSucceed(() => false)),
+      )).length > 0,
   } satisfies ServiceProtectionState;
 });

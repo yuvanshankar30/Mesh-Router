@@ -4,6 +4,8 @@ import {
   ManagedPolicyDocument,
   type ManagedPolicyRemote,
 } from "@t3tools/contracts/managedPolicy";
+import { OLD_FOLDER, OLD_POLICY_FOLDER, OLD_POLICY_FOLDER_UNIX, OLD_POLICY_PLIST, OLD_POLICY_REGISTRY } from "@t3tools/contracts/legacyNames";
+import { FOLDER, POLICY_FOLDER, POLICY_FOLDER_UNIX, POLICY_PLIST, POLICY_REGISTRY } from "@t3tools/contracts/names";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -42,19 +44,45 @@ export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFile
   }
 }
 
+const policyPlaces = (names: {
+  readonly folder: string;
+  readonly unixFolder: string;
+  readonly plist: string;
+  readonly registryKey: string;
+}) => ({
+  file: (platform: NodeJS.Platform): string => {
+    switch (platform) {
+      case "darwin":
+        return `/Library/Application Support/${names.folder}/policy.json`;
+      case "win32":
+        // Not ProgramData, where a user can create the folder first and own it; and not
+        // %ProgramFiles%, which a user can point somewhere they write.
+        return `C:\\Program Files\\${names.folder}\\policy.json`;
+      default:
+        return `${names.unixFolder}policy.json`;
+    }
+  },
+  /** Where a configuration profile's managed preferences land on macOS. */
+  preferences: `/Library/Managed Preferences/${names.plist}.plist`,
+  registryKey: names.registryKey,
+});
+type PolicyPlaces = ReturnType<typeof policyPlaces>;
+const POLICY_PLACES = policyPlaces({
+  folder: POLICY_FOLDER,
+  unixFolder: POLICY_FOLDER_UNIX,
+  plist: POLICY_PLIST,
+  registryKey: POLICY_REGISTRY,
+});
+/** Where an administrator put it for an earlier version. Not reading it would lift the limits. */
+const OLD_POLICY_PLACES = policyPlaces({
+  folder: OLD_POLICY_FOLDER,
+  unixFolder: OLD_POLICY_FOLDER_UNIX,
+  plist: OLD_POLICY_PLIST,
+  registryKey: OLD_POLICY_REGISTRY,
+});
+
 /** The system path an administrator deploys the policy to on `platform`. */
-export function managedPolicyPath(platform: NodeJS.Platform): string {
-  switch (platform) {
-    case "darwin":
-      return "/Library/Application Support/T3Code/policy.json";
-    case "win32":
-      // Not ProgramData, where a user can create the folder first and own it; and not
-      // %ProgramFiles%, which a user can point somewhere they write.
-      return "C:\\Program Files\\T3Code\\policy.json";
-    default:
-      return "/etc/t3code/policy.json";
-  }
-}
+export const managedPolicyPath = POLICY_PLACES.file;
 
 // Unknown keys may be restrictions from a newer release; refusing them keeps a file this
 // build cannot fully enforce from looking enforced.
@@ -144,11 +172,10 @@ const readRemotePolicy = Effect.fn("readRemotePolicy")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   // The desktop app keeps its own: it cannot run the server's `check`, and may run without a server.
-  const savedPath = path.join(
-    yield* HostProcess.HomeDirectory,
-    ".t3",
-    `${check === undefined ? "desktop-" : ""}managed-policy.jwt`,
-  );
+  const home = yield* HostProcess.HomeDirectory;
+  const savedName = `${check === undefined ? "desktop-" : ""}managed-policy.jwt`;
+  const savedPath = path.join(home, FOLDER, savedName);
+  const oldSavedPath = path.join(home, OLD_FOLDER, savedName);
   const verify = Effect.fnUntraced(function* (token: string) {
     const { claims } = yield* Effect.firstSuccessOf(
       keys.map((key) =>
@@ -203,6 +230,9 @@ const readRemotePolicy = Effect.fn("readRemotePolicy")(function* (
         installed
           ? fs.readFileString(savedPath).pipe(
               Effect.flatMap(verify),
+              Effect.catch(() =>
+                fs.readFileString(oldSavedPath).pipe(Effect.flatMap(verify)),
+              ),
               Effect.tap(() =>
                 Effect.logWarning("Using the saved managed policy; the current one is unusable.", {
                   url: redactConfiguredUrl(url),
@@ -266,15 +296,12 @@ export const resolveRemotePolicy = Effect.fn("resolveRemotePolicy")(function* (
   );
 });
 
-/** Where a configuration profile's managed preferences land on macOS. */
-export const MACOS_MANAGED_PREFERENCES_PATH =
-  "/Library/Managed Preferences/com.t3tools.t3code.plist";
-const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
+export const MACOS_MANAGED_PREFERENCES_PATH = POLICY_PLACES.preferences;
 /**
  * The registry key Group Policy and Intune write to on Windows. It holds either the Group Policy
  * template's values, one per control, or a `Policy` string with the whole policy as JSON.
  */
-export const WINDOWS_POLICY_KEY = `HKLM\\${WINDOWS_POLICY_SUBKEY}`;
+export const WINDOWS_POLICY_KEY = `HKLM\\${POLICY_REGISTRY}`;
 
 /** Each value a Group Policy control writes, and where it lands in the document. */
 export const WINDOWS_POLICY_VALUES = {
@@ -668,11 +695,12 @@ function unwrapForced(json: string): unknown {
 
 /** Read the policy a configuration profile or Group Policy set; absent means no such policy. */
 const readPlatformPolicy = Effect.fnUntraced(function* (
+  places: PolicyPlaces,
   platform: NodeJS.Platform,
   knownDrivers: ReadonlyArray<string>,
 ) {
   if (platform === "darwin") {
-    const path = MACOS_MANAGED_PREFERENCES_PATH;
+    const path = places.preferences;
     const exists = yield* (yield* FileSystem.FileSystem)
       .exists(path)
       .pipe(
@@ -694,7 +722,7 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
     return { source: path, document: yield* decodeDocument(path, unwrapForced(converted.stdout)) };
   }
   if (platform === "win32") {
-    const path = WINDOWS_POLICY_KEY;
+    const path = `HKLM\\${places.registryKey}`;
     const registry = yield* WindowsRegistry;
     const readKey = (subkey: string) =>
       registry.readMachineKey(subkey).pipe(
@@ -711,7 +739,7 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
         ),
       );
     const refuse = (reason: string) => new ManagedPolicyFileError({ path, reason });
-    const root = yield* readKey(WINDOWS_POLICY_SUBKEY);
+    const root = yield* readKey(places.registryKey);
     if (root === undefined) return undefined;
     const json = root.values.find((value) => value.name.toLowerCase() === "policy");
     if (json !== undefined) {
@@ -719,7 +747,7 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
       let templateSettings = root.values.length > 1;
       for (const subkey of root.subkeys) {
         if (templateSettings) break;
-        const child = yield* readKey(`${WINDOWS_POLICY_SUBKEY}\\${subkey}`);
+        const child = yield* readKey(`${places.registryKey}\\${subkey}`);
         templateSettings =
           child !== undefined && (child.values.length > 0 || child.subkeys.length > 0);
       }
@@ -738,7 +766,7 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
         (name) => name.toLowerCase() === subkey.toLowerCase(),
       );
       if (list === undefined) return yield* refuse(`${subkey} is not a MeshRouter policy key`);
-      const checkboxes = yield* readKey(`${WINDOWS_POLICY_SUBKEY}\\${subkey}`);
+      const checkboxes = yield* readKey(`${places.registryKey}\\${subkey}`);
       if (checkboxes === undefined) continue;
       if (checkboxes.subkeys.length > 0) {
         return yield* refuse(`${subkey}\\${checkboxes.subkeys[0]} is not a MeshRouter policy key`);
@@ -754,20 +782,14 @@ const readPlatformPolicy = Effect.fnUntraced(function* (
   return undefined;
 });
 
-/**
- * Read the machine's policy from wherever an administrator put it: a configuration profile on
- * macOS, the Policies registry key on Windows, or the policy file. Two sources are refused rather
- * than merged, so what applies is never a mix nobody wrote. A policy that only points at a remote
- * one is replaced by it.
- */
-export const readManagedPolicy = Effect.fn("readManagedPolicy")(function* (
+const readInstalledPolicy = Effect.fnUntraced(function* (
+  places: PolicyPlaces,
   platform: NodeJS.Platform,
-  knownDrivers: ReadonlyArray<string> = [],
-  checkRemote?: RemotePolicyCheck,
+  knownDrivers: ReadonlyArray<string>,
 ) {
-  const filePath = managedPolicyPath(platform);
+  const filePath = places.file(platform);
   const [platformPolicy, file] = yield* Effect.all([
-    readPlatformPolicy(platform, knownDrivers),
+    readPlatformPolicy(places, platform, knownDrivers),
     readManagedPolicyFile(filePath),
   ]);
   if (platformPolicy !== undefined && file !== undefined) {
@@ -776,7 +798,22 @@ export const readManagedPolicy = Effect.fn("readManagedPolicy")(function* (
       reason: `a policy file at ${filePath} also exists; deploy the policy one way`,
     });
   }
+  return platformPolicy ?? (file === undefined ? undefined : { source: filePath, document: file });
+});
+
+/**
+ * Read the machine's policy from wherever an administrator put it: a configuration profile on
+ * macOS, the Policies registry key on Windows, or the policy file. Two sources are refused rather
+ * than merged, so what applies is never a mix nobody wrote. A policy that only points at a remote
+ * one is replaced by it. The places of an earlier version count only when the new ones hold nothing.
+ */
+export const readManagedPolicy = Effect.fn("readManagedPolicy")(function* (
+  platform: NodeJS.Platform,
+  knownDrivers: ReadonlyArray<string> = [],
+  checkRemote?: RemotePolicyCheck,
+) {
   const found =
-    platformPolicy ?? (file === undefined ? undefined : { source: filePath, document: file });
+    (yield* readInstalledPolicy(POLICY_PLACES, platform, knownDrivers)) ??
+    (yield* readInstalledPolicy(OLD_POLICY_PLACES, platform, knownDrivers));
   return found === undefined ? undefined : yield* resolveRemotePolicy(found, checkRemote, true);
 });

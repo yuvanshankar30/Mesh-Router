@@ -2,6 +2,7 @@ import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
 import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { OLD_PROJECT_FILE } from "@t3tools/contracts/legacyNames";
 import type { ProjectReadFileResult } from "@t3tools/contracts/project";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -29,6 +30,7 @@ import {
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
+import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
 import { normalizeProjectPathForComparison, resolveWorkspaceFilePath } from "@t3tools/shared/path";
 
 export type {
@@ -101,6 +103,16 @@ const fileWriteRevisions = Atom.family((_key: string) => Atom.make(0).pipe(Atom.
 export const projectFileWriteRevision = (environmentId: EnvironmentId, cwd: string) =>
   fileWriteRevisions(JSON.stringify([environmentId, normalizeProjectPathForComparison(cwd)]));
 
+/** Reads a file. A project without the settings file can have it under its old name. */
+const readFileOrOlder = (input: EnvironmentRpcInput<typeof WS_METHODS.projectsReadFile>) =>
+  request(WS_METHODS.projectsReadFile, input).pipe(
+    Effect.flatMap((result) =>
+      result.exists === false && input.relativePath === T3_PROJECT_FILE_NAME
+        ? request(WS_METHODS.projectsReadFile, { ...input, relativePath: OLD_PROJECT_FILE })
+        : Effect.succeed(result),
+    ),
+  );
+
 export function createProjectEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | SecureRandom.SecureRandom | R, E>,
   options: {
@@ -134,7 +146,7 @@ export function createProjectEnvironmentAtoms<R, E>(
           registry.set(atom, null);
       }),
     execute: (input) =>
-      fileMetadata.seedAfterRead(request(WS_METHODS.projectsReadFile, input), (result, isCurrent) =>
+      fileMetadata.seedAfterRead(readFileOrOlder(input), (result, isCurrent) =>
         result.exists === false
           ? Effect.void
           : fileMetadata.rememberFile(input.cwd, result, isCurrent),

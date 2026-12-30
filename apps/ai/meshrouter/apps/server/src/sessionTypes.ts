@@ -4,6 +4,8 @@ import {
   type CustomSessionType,
   type SessionTypesListResult,
 } from "@t3tools/contracts/sessionType";
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS } from "@t3tools/provider-core/server/sessionTypes";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -56,11 +58,16 @@ const readFolder = Effect.fn("SessionTypes.readFolder")(function* (
   folder: string,
   /** A repository's link to a file elsewhere on the computer is not followed. */
   within: string | null,
+  /** Files that this folder has too, and that count instead. */
+  newerFolder?: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const names = (yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => [])))
-    .filter((name) => name.toLowerCase().endsWith(".md") && !name.startsWith("."))
+  const list = (directory: string) =>
+    fs.readDirectory(directory).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+  const newer = new Set(newerFolder === undefined ? [] : yield* list(newerFolder));
+  const names = (yield* list(folder))
+    .filter((name) => name.toLowerCase().endsWith(".md") && !name.startsWith(".") && !newer.has(name))
     .toSorted((left, right) => left.localeCompare(right))
     .slice(0, MAX_FILES);
   if (names.length === 0) return [];
@@ -117,15 +124,12 @@ const loadCustom = Effect.fn("SessionTypes.loadCustom")(function* (projectRoot: 
   const path = yield* Path.Path;
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const computer = yield* readFolder("computer", path.join(baseDir, SESSION_TYPES_FOLDER), null);
-  const project =
-    projectRoot === null
-      ? []
-      : yield* readFolder(
-          "project",
-          path.join(projectRoot, ".t3", SESSION_TYPES_FOLDER),
-          projectRoot,
-        );
-  return [...computer, ...project];
+  if (projectRoot === null) return computer;
+  const folder = path.join(projectRoot, FOLDER, SESSION_TYPES_FOLDER);
+  const olderFolder = path.join(projectRoot, OLD_FOLDER, SESSION_TYPES_FOLDER);
+  const project = yield* readFolder("project", folder, projectRoot);
+  const older = yield* readFolder("project", olderFolder, projectRoot, folder);
+  return [...computer, ...project, ...older];
 });
 
 /** The session types people wrote on this computer and in a project. Read again on every call. */

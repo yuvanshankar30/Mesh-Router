@@ -1,5 +1,6 @@
 import * as NodeUtil from "node:util";
 
+import { newEnvName, withBothEnvNames } from "@t3tools/contracts/envNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -56,12 +57,16 @@ const SERVICE_ENV_KEY = /^\s*(?:export\s+)?([^\s#=][^=]*)=/u;
 
 /**
  * Sets or removes (`undefined`) entries in `service.env` text and keeps every
- * other line, including comments, as the user wrote it.
+ * other line, including comments, as the user wrote it. A line can hold a setting's old name: it is
+ * the same setting, and keeps that name. New lines get the new one.
  */
 export const upsertServiceEnv = (
   contents: string,
   entries: Readonly<Record<string, string | undefined>>,
 ): string => {
+  const changes = new Map(
+    Object.entries(entries).map(([name, value]) => [newEnvName(name), value] as const),
+  );
   const written = new Set<string>();
   const source = contents.split("\n");
   const lines: string[] = [];
@@ -84,24 +89,25 @@ export const upsertServiceEnv = (
     const span = source.slice(index, end);
     offset += span.reduce((length, part) => length + part.length + 1, 0);
     index = end;
-    const key = match?.[1]?.trimEnd();
-    if (key === undefined || !Object.hasOwn(entries, key)) {
+    const name = match?.[1]?.trimEnd();
+    const key = name === undefined ? undefined : newEnvName(name);
+    if (key === undefined || !changes.has(key)) {
       lines.push(span.join("\n"));
       continue;
     }
-    const value = entries[key];
+    const value = changes.get(key);
     if (value === undefined || written.has(key)) continue;
     written.add(key);
-    lines.push(`${key}=${value}`);
+    lines.push(`${name}=${value}`);
   }
   while (lines.at(-1) === "") lines.pop();
-  for (const [key, value] of Object.entries(entries)) {
+  for (const [key, value] of changes) {
     if (value !== undefined && !written.has(key)) lines.push(`${key}=${value}`);
   }
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 };
 
-/** `service.env` under `baseDir`, parsed as the service launcher parses it. */
+/** `service.env` under `baseDir`, parsed as the service launcher parses it: each setting under both its names. */
 export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseDir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = (yield* Path.Path).join(baseDir, SERVICE_ENV_FILE);
@@ -109,7 +115,7 @@ export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseD
   const entries = Object.entries(NodeUtil.parseEnv(contents)).flatMap(([key, value]) =>
     value === undefined ? [] : [[key, value] as const],
   );
-  return { path, contents, entries: Object.fromEntries(entries) };
+  return { path, contents, entries: withBothEnvNames(Object.fromEntries(entries)) };
 });
 
 export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
@@ -377,11 +383,10 @@ const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
       flags,
       Effect.gen(function* () {
         const service = yield* BootService.BootService;
-        const path = yield* Path.Path;
         const status = yield* service.status;
         const protection =
           status.installed && (yield* HostProcess.Platform) === "linux"
-            ? yield* ServiceProtection.readProtection(path.dirname(status.unitPath)).pipe(
+            ? yield* ServiceProtection.readProtection(status.unitPath).pipe(
                 Effect.provide(ProcessRunner.layer),
               )
             : undefined;
@@ -439,31 +444,38 @@ const serviceProtectCommand = Command.make("protect", {
           if (uid === undefined || remote === undefined || unitPath === "") {
             return yield* Console.log(unsupported);
           }
-          const userUnitDir = (yield* Path.Path).dirname(unitPath);
+          const { basename, dirname } = yield* Path.Path;
+          const [userUnitDir, serviceUnit] = [dirname(unitPath), basename(unitPath)];
           const restart = yield* resolveHostCliHint("service restart", flags.baseDir);
 
           if (flags.undo) {
-            const installed = yield* ServiceProtection.installedProtection(
-              ServiceProtection.protectionPlan({
-                uid,
-                userUnitDir,
-                remoteAccessUnits: ServiceProtection.REMOTE_ACCESS_UNITS,
-              }),
-            );
-            if (installed === undefined) {
+            const installed = (yield* Effect.forEach(ServiceProtection.PROTECT_DROP_INS, (file) =>
+              ServiceProtection.installedProtection(
+                ServiceProtection.protectionPlan({
+                  uid,
+                  userUnitDir,
+                  remoteAccessUnits: ServiceProtection.REMOTE_ACCESS_UNITS,
+                  serviceUnit,
+                  file,
+                }),
+              ),
+            )).filter((plan) => plan !== undefined);
+            if (installed.length === 0) {
               return yield* Console.log("MeshRouter service protection is not set up.");
             }
             yield* Console.log(
               [
                 "Removes:",
-                ...[...installed.system, ...installed.user, installed.managerDefaults].map(
-                  ({ path, shared }) =>
-                    `  ${path}${shared === true ? " (kept while another user is protected)" : ""}`,
-                ),
+                ...installed
+                  .flatMap((plan) => [...plan.system, ...plan.user, plan.managerDefaults])
+                  .map(
+                    ({ path, shared }) =>
+                      `  ${path}${shared === true ? " (kept while another user is protected)" : ""}`,
+                  ),
               ].join("\n"),
             );
             if (!(yield* confirm(flags.yes, "Remove MeshRouter service protection?"))) return;
-            yield* ServiceProtection.removeProtection(installed);
+            yield* Effect.forEach(installed, ServiceProtection.removeProtection);
             return yield* Console.log(
               `Removed MeshRouter service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
@@ -488,6 +500,7 @@ const serviceProtectCommand = Command.make("protect", {
             uid,
             userUnitDir,
             remoteAccessUnits: protectRemote ? remote : [],
+            serviceUnit,
           });
           yield* Console.log(
             [
