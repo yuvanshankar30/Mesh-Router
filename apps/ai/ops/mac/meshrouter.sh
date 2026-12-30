@@ -168,7 +168,6 @@ install() {
   offer_code
 }
 
-
 status() {
   [ -d "$runner/app" ] || stop "MeshRouter is not installed."
   echo "version:    $(version "$runner/app")"
