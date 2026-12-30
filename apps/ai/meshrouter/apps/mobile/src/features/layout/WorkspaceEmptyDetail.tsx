@@ -37,7 +37,7 @@ export function WorkspaceEmptyDetail(props: {
               variant="plain"
               action={
                 <FloatingActionButton
-                  label={gt`Add environment`}
+                  label={gt`Add computer`}
                   icon="plus"
                   variant="extended"
                   tone="primary"
@@ -84,7 +84,7 @@ export function WorkspaceEmptyDetail(props: {
                   onPress={props.onStartNewTask}
                 >
                   <Text className="text-base font-t3-medium text-primary-foreground">
-                    <T>New thread</T>
+                    <T>New chat</T>
                   </Text>
                 </Pressable>
               )

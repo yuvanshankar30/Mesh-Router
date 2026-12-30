@@ -89,6 +89,7 @@ import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { hasMeshRouterDictation } from "../../native/meshrouterDictation";
 import { openSettings } from "../settings/settings-navigation";
 import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 import { resolveGroupByProject } from "../threads/use-thread-list-shelf-preferences";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -345,7 +346,7 @@ export function CommandPalette(props: {
       {
         key: "newTask",
         kind: "action",
-        title: gt`New thread in…`,
+        title: gt`New chat in…`,
         searchTerms: ["new task", "chat", "create", "project"],
         run: () => runCommand("newTask"),
       },
@@ -373,7 +374,7 @@ export function CommandPalette(props: {
       {
         key: "threadRows",
         kind: "action",
-        title: gt`Thread rows`,
+        title: gt`Chat rows`,
         searchTerms: [
           "customize",
           "layout",
@@ -435,7 +436,7 @@ export function CommandPalette(props: {
       {
         key: "archive",
         kind: "action",
-        title: gt`Archived threads`,
+        title: gt`Archived chats`,
         searchTerms: ["restore", "history"],
         run: () => openSettings(navigation, "SettingsArchive"),
       },
@@ -459,7 +460,7 @@ export function CommandPalette(props: {
         detail:
           triageEnvironmentLabel !== undefined
             ? gt`On ${{ environment: triageEnvironmentLabel }}`
-            : gt`On this machine`,
+            : gt`On this computer`,
         searchTerms: ["triage", "bug", "issue", "report", "broken", "debug", "help", "support"],
         run: () => void startTriage(triageEnvironmentId),
       });
@@ -474,7 +475,7 @@ export function CommandPalette(props: {
       actions.unshift({
         key: "newThread",
         kind: "action",
-        title: gt`New thread in ${{ project: activeProject.title }}`,
+        title: gt`New chat in ${{ project: activeProject.title }}`,
         searchTerms: ["new task", "chat", "create"],
         run: () => {
           const project = readNewThreadProject(activeProject);
@@ -557,7 +558,7 @@ export function CommandPalette(props: {
           kind: "project",
           project,
           title: project.title,
-          detail: gt`New thread · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
+          detail: gt`New chat · ${{ environment: savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId }}`,
           searchTerms: [...(pathTerm ? [pathTerm] : []), "new thread", "project"],
           run: () =>
             selectDetail({
@@ -580,7 +581,7 @@ export function CommandPalette(props: {
       return {
         key: scopedThreadKey(thread.environmentId, thread.id),
         kind: "thread",
-        title: thread.title || gt`Untitled thread`,
+        title: shownThreadTitle(thread.title, m) || gt`Untitled thread`,
         // First-strong isolates keep right-to-left names from reordering across the dot.
         detail: [project?.title, environment]
           .filter(Boolean)

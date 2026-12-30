@@ -21,7 +21,7 @@ final class PhoneTests: XCTestCase {
     type(environment["ADDRESS"]!, into: address)
     try picture("add-computer")
     type(environment["CODE"]!, into: app.textFields["Code"])
-    tap(app.navigationBars["Add environment"].buttons["Add environment"])
+    tap(app.navigationBars["Add computer"].buttons["Add computer"])
     see(chat)
   }
 
@@ -85,7 +85,7 @@ final class PhoneTests: XCTestCase {
     // Not app.buttons: iOS files whatever opens a menu under "other".
     tap(app.descendants(matching: .any)[environment["COMPUTER"]!].firstMatch)
     tap(app.buttons["Manage computers"])
-    see(app.navigationBars["Environments"])
+    see(app.navigationBars["Computers"])
     tap(back)
 
     tap(tab("threads"))
@@ -93,17 +93,24 @@ final class PhoneTests: XCTestCase {
     type(changed, into: app.searchFields.firstMatch)
     see(row(changed))
     XCTAssert(chat.waitForNonExistence(timeout: 120), "The search still shows another chat")
+    // The button that opened the search closes it. The start field and the tabs come back with it.
+    tap(app.buttons["workspace-search"])
+    see(app.buttons["start-session"])
+    see(tab("threads"))
+    see(chat)
   }
 
   func testEveryTab() throws {
     see(chat)
-    for (id, title) in [
-      ("pullRequests", "PRs"), ("dictation", "Dictation"), ("usage", "Usage"), ("settings", "Settings"),
-      ("threads", "Chats"),
+    for (id, title, large) in [
+      ("pullRequests", "PRs", "Pull requests"), ("dictation", "Dictation", "Dictation"),
+      ("usage", "Usage", "Usage"), ("settings", "Settings", "Settings"), ("threads", "Chats", "Chats"),
     ] {
       tap(tab(id))
       wait(for: tab(id), until: "selected == true")
       see(app.navigationBars[title])
+      // The large title at the top of the page, not the small one in the bar.
+      see(app.scrollViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", large)).firstMatch)
       see(id == "threads" ? app.buttons["start-session"] : app.navigationBars[title].buttons["New chat"])
     }
   }
@@ -138,7 +145,7 @@ final class PhoneTests: XCTestCase {
       see(text(containing: words))
       try look(name)
     }
-    for row in ["Environments", "Appearance"] {
+    for row in ["Computers", "Appearance"] {
       tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch)
       see(app.navigationBars[row])
       try look(row.lowercased())

@@ -102,7 +102,7 @@ export function AndroidHomeFabLayout(props: ComponentProps<typeof SharedAndroidH
       : insets;
 
   // Remount only the FAB when its font or pane changes to clear the cached expanded width.
-  // Floating navigation shares this row; Material split views put New thread in the rail.
+  // Floating navigation shares this row; Material split views put New chat in the rail.
   return (
     <View className="flex-1" onLayout={(event) => setLayoutWidth(event.nativeEvent.layout.width)}>
       <WorkspaceTabsContext value={context}>

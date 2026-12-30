@@ -1252,7 +1252,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   <EmptyState
                     title={emptyState.title}
                     detail={emptyDetail}
-                    actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
+                    actionLabel={emptyState.showsAddEnvironment ? gt`Add computer` : undefined}
                     onAction={props.onAddConnection}
                     variant="plain"
                   />
@@ -1296,12 +1296,12 @@ export function HomeScreen(props: HomeScreenProps) {
                 <EmptyState
                   title={emptyState.title}
                   detail={emptyDetail}
-                  actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
+                  actionLabel={emptyState.showsAddEnvironment ? gt`Add computer` : undefined}
                   onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
                   action={
                     Platform.OS === "android" && emptyState.showsAddEnvironment ? (
                       <FloatingActionButton
-                        label={gt`Add environment`}
+                        label={gt`Add computer`}
                         icon="plus"
                         variant="extended"
                         tone="primary"
@@ -1401,7 +1401,7 @@ export function HomeScreen(props: HomeScreenProps) {
     <EmptyState title={emptyState.title} detail={emptyState.detail} variant={emptyVariant} />
   ) : (
     <EmptyState
-      title={gt`No threads yet`}
+      title={gt`No chats yet`}
       detail={gt`Create a task to start a new coding session.`}
       variant={emptyVariant}
     />

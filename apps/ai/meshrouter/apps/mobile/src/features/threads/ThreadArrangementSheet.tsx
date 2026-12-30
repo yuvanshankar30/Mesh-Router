@@ -479,9 +479,9 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
             <SafeAreaView style={{ flex: 1 }}>
               <SheetHeader
                 presentation="inline"
-                title={gt`Arrange threads`}
+                title={gt`Arrange chats`}
                 onClose={props.onClose}
-                accessibilityLabel={gt`Close arrange threads`}
+                accessibilityLabel={gt`Close arrange chats`}
               />
               <Text className="px-6 pb-3 text-sm text-foreground-muted">
                 <T>Drag to reorder, pin, or settle. Changes save when you drop.</T>
