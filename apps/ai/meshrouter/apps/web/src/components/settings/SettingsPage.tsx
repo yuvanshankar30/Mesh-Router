@@ -21,6 +21,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { PluginsSettingsRow } from "../plugins/PluginRow";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -91,6 +92,7 @@ export function SettingsPage() {
                 {gt`Connect a computer to see its providers.`}
               </p>
             ) : null}
+            {environment ? <PluginsSettingsRow environmentId={environment.environmentId} /> : null}
             {offline.map((computer) => (
               <div key={computer.environmentId} className="flex items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
