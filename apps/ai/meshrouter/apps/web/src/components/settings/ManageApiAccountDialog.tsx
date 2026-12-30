@@ -70,7 +70,9 @@ export interface ManageProps {
 export function ManageApiAccountDialog(props: ManageProps) {
   const gt = useGT();
   const settings = useEnvironmentSettings(props.environmentId);
-  const instance = settings.providerInstances[props.instanceId];
+  // The server drops a removed account before it answers, so the form keeps what it last showed.
+  const [removing, setRemoving] = useState<ProviderInstanceConfig | null>(null);
+  const instance = removing ?? settings.providerInstances[props.instanceId];
   return (
     <Dialog
       open
@@ -80,7 +82,7 @@ export function ManageApiAccountDialog(props: ManageProps) {
     >
       <WizardPopup>
         {instance?.apiProvider ? (
-          <ManageForm {...props} instance={instance} />
+          <ManageForm {...props} instance={instance} onRemoving={setRemoving} />
         ) : (
           <>
             <WizardHeader title={gt`Manage account`} />
@@ -106,7 +108,12 @@ function ManageForm({
   instance,
   onClose,
   onKeySaved,
-}: ManageProps & { readonly instance: ProviderInstanceConfig }) {
+  onRemoving,
+}: ManageProps & {
+  readonly instance: ProviderInstanceConfig;
+  /** What to keep showing while the account is removed; null once that failed. */
+  readonly onRemoving: (instance: ProviderInstanceConfig | null) => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const id = useId();
@@ -119,7 +126,9 @@ function ManageForm({
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const savedHarness = apiHarnessOfAccount(instance.driver);
-  const [harness, setHarness] = useState(savedHarness);
+  // Only what the person changed here, so a change made on another device meanwhile stays.
+  const [harnessDraft, setHarness] = useState<typeof savedHarness>();
+  const harness = harnessDraft ?? savedHarness;
   const onPi = apiAccountsRunOnPi(config);
   const harnesses = apiAccountHarnesses(providerId, onPi);
   const savedProvider = providers?.find((entry) => entry.instanceId === instanceId);
@@ -141,12 +150,17 @@ function ManageForm({
   );
   const savedModels = apiAccountModelsOf(instance);
 
-  const [name, setName] = useState(savedName);
-  const [accentColor, setAccentColor] = useState(instance.accentColor ?? "");
-  const [enabled, setEnabled] = useState(instance.enabled !== false);
-  const [choice, setChoice] = useState(() => savedApiModelChoice(instance));
+  const [nameDraft, setName] = useState<string>();
+  const name = nameDraft ?? savedName;
+  const [colorDraft, setAccentColor] = useState<string>();
+  const accentColor = colorDraft ?? instance.accentColor ?? "";
+  const [enabledDraft, setEnabled] = useState<boolean>();
+  const enabled = enabledDraft ?? instance.enabled !== false;
+  const [choiceDraft, setChoice] = useState<ReturnType<typeof savedApiModelChoice>>();
+  const choice = choiceDraft ?? savedApiModelChoice(instance);
   const { models } = choice;
-  const [address, setAddress] = useState(savedAddress);
+  const [addressDraft, setAddress] = useState<string>();
+  const address = addressDraft ?? savedAddress;
   const [changingKey, setChangingKey] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -199,7 +213,7 @@ function ManageForm({
       {
         // At the saved address every saved model stays, whether or not the list has it.
         found: (found) =>
-          setChoice((current) =>
+          setChoice((current = choice) =>
             withFoundModels(addressChanged ? current : { ...current, listed: [] }, found),
           ),
         badKey: () => keyRef.current?.focus(),
@@ -218,7 +232,7 @@ function ManageForm({
     if (busy || !readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
     let next: ProviderInstanceConfig = {
       ...instance,
-      enabled,
+      ...(enabledChanged ? { enabled } : {}),
       ...(nameChanged ? { displayName: nextName } : {}),
     };
     if (colorChanged) next = withProviderAccentColor(next, accentColor);
@@ -248,9 +262,13 @@ function ManageForm({
     if (!confirmed) return;
     setBusy(true);
     setSaveError(null);
+    onRemoving(instance);
     const result = await persist({ operation: "remove", instanceId });
     setBusy(false);
-    if (result._tag === "Failure") return fail(squashAtomCommandFailure(result));
+    if (result._tag === "Failure") {
+      onRemoving(null);
+      return fail(squashAtomCommandFailure(result));
+    }
     toastManager.add({ type: "success", title: gt`${{ provider: savedName }} removed` });
     onClose();
   };
@@ -438,7 +456,7 @@ function ManageForm({
           <ApiModelPicker
             found={check.state === "ok" ? check.models : []}
             chosen={models}
-            onChange={(next) => setChoice((current) => ({ ...current, models: next }))}
+            onChange={(next) => setChoice((current = choice) => ({ ...current, models: next }))}
             problem={models.length === 0 ? gt`Choose at least one model.` : null}
             usesSmallestContext={
               provider !== undefined && accountUsesSmallestContextWindow(provider, harness)

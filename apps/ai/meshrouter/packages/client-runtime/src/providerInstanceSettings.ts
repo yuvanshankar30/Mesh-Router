@@ -572,9 +572,16 @@ function withSignInStaysNote(instance: ProviderInstanceConfig, text: string, res
     openCodeAccountFolder(instance.environment),
     instance.environment?.find((variable) => variable.name === "PI_CODING_AGENT_DIR")?.value,
   ].some((folder) => typeof folder === "string" && isProviderAccountFolder(folder));
-  return signInStays
-    ? `${text}\n\n${resolve(msg("Its sign-in stays on the computer. To remove it, sign out before you remove the account."))}`
-    : text;
+  if (!signInStays) return text;
+  // An account that is off offers no sign-out.
+  const note = resolveProviderInstanceEnabled(instance)
+    ? msg(
+        "Its sign-in stays on the computer. To remove it, sign out before you remove the account.",
+      )
+    : msg(
+        "Its sign-in stays on the computer. To remove it, turn the account on and sign out before you remove the account.",
+      );
+  return `${text}\n\n${resolve(note)}`;
 }
 
 /**
