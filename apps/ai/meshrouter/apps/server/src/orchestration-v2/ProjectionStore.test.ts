@@ -2264,6 +2264,179 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
+/** The three ways a shell row is built must agree on what the row says about the work. */
+const rowSummaries = Effect.fn("rowSummaries")(function* (threadId: ThreadId) {
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const summary = (shell: ReturnType<typeof ProjectionStore.threadShellFromProjection>) => ({
+    changes: shell.changes,
+    activityLine: shell.activityLine,
+  });
+  const fromGet = summary((yield* store.getThreadShell(threadId))!);
+  assert.deepEqual(
+    summary((yield* store.getShellSnapshot()).threads.find((row) => row.id === threadId)!),
+    fromGet,
+  );
+  assert.deepEqual(
+    summary(ProjectionStore.threadShellFromProjection(yield* store.getThreadProjection(threadId))),
+    fromGet,
+  );
+  return fromGet;
+});
+
+it.effect("shells sum the lines of the turns a chat still has", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = yield* addRolledBackRecoveryCandidate("line-changes");
+    const at = yield* DateTime.now;
+    let events = 0;
+    const capture = (
+      turn: number,
+      status: "ready" | "stale",
+      lines: ReadonlyArray<readonly [additions: number, deletions: number]>,
+      repository = "root",
+    ) =>
+      store.apply({
+        id: EventId.make(`event:line-changes:${++events}`),
+        type: "checkpoint.captured",
+        threadId,
+        occurredAt: at,
+        payload: {
+          id: CheckpointId.make(`checkpoint:line-changes:${repository}:${turn}`),
+          threadId,
+          scopeId: CheckpointScopeId.make(`scope:line-changes:${repository}`),
+          runId: turn === 0 ? null : RunId.make(`run:line-changes:turn:${turn}`),
+          nodeId: NodeId.make(`node:line-changes:${turn}`),
+          parentCheckpointId: null,
+          ordinalWithinScope: turn,
+          appRunOrdinal: turn === 0 ? null : turn,
+          ref: CheckpointRef.make(`refs/t3/line-changes/${turn}`),
+          status,
+          files: lines.map(([additions, deletions], index) => ({
+            path: `src/${index}.ts`,
+            kind: "modified",
+            additions,
+            deletions,
+          })),
+          capturedAt: at,
+        },
+      });
+    const changes = rowSummaries(threadId).pipe(Effect.map((summary) => summary.changes));
+
+    assert.isNull(yield* changes);
+    yield* capture(0, "ready", [[500, 500]]);
+    yield* capture(1, "ready", []);
+    assert.isNull(yield* changes, "a baseline and a turn without changes say nothing");
+    yield* capture(1, "ready", [
+      [20, 3],
+      [4, 0],
+    ]);
+    yield* capture(2, "ready", [[7, 1]]);
+    yield* capture(2, "ready", [[100, 0]], "nested");
+    assert.deepEqual(yield* changes, { additions: 131, deletions: 4 });
+    yield* capture(2, "stale", [[100, 0]], "nested");
+    yield* capture(2, "stale", [[7, 1]]);
+    assert.deepEqual(yield* changes, { additions: 24, deletions: 3 });
+    yield* capture(1, "stale", [[24, 3]]);
+    assert.isNull(yield* changes, "null, not a missing key, so a patch can clear the row");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("shells carry the agent's last finished words only while its turn runs", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const at = yield* DateTime.now;
+    const chat = Effect.fnUntraced(function* (name: string, parent?: ThreadId) {
+      const threadId = ThreadId.make(`thread:activity-line:${name}`);
+      const run = makeRun(threadId, RunId.make(`run:activity-line:${name}`), at, {
+        status: "running",
+      });
+      yield* store.apply(
+        threadCreatedEvent(
+          `event:activity-line:${name}`,
+          makeThread(threadId, at, {
+            lineage: {
+              parentThreadId: parent ?? null,
+              relationshipToParent: parent === undefined ? null : "subagent",
+              rootThreadId: parent ?? threadId,
+            },
+          }),
+        ),
+      );
+      yield* store.apply(runEvent(`event:activity-line:${name}:run`, "run.created", run));
+      let seconds = 0;
+      const say = (
+        text: string,
+        overrides: Partial<ReturnType<typeof makeMessage>> = {},
+        id = String(++seconds),
+      ) =>
+        store.apply(
+          messageUpdatedEvent(
+            `event:activity-line:${name}:${id}:${overrides.streaming === true}`,
+            makeMessage(threadId, MessageId.make(`message:${name}:${id}`), at, {
+              runId: run.id,
+              createdAt: DateTime.add(at, { seconds }),
+              text,
+              ...overrides,
+            }),
+          ),
+        );
+      return {
+        run,
+        say,
+        line: rowSummaries(threadId).pipe(Effect.map((summary) => summary.activityLine)),
+      };
+    });
+
+    const { run, say, line } = yield* chat("main");
+    yield* say("Fix the export button", { role: "user" });
+    yield* say("Words of an earlier turn", { runId: RunId.make("run:activity-line:earlier") });
+    assert.isNull(yield* line);
+    yield* say("First look");
+    yield* say("\n \n  I read\tthe  [store](src/store.ts)\\_and\\_tests.  \nThen more.");
+    assert.equal(yield* line, "I read the store_and_tests.");
+    yield* say("Not finished", { streaming: true }, "late");
+    assert.equal(yield* line, "I read the store_and_tests.");
+    yield* say(`${"\u{1f600}".repeat(79)}a${"b".repeat(5_000)}`, {}, "late");
+    assert.equal(yield* line, `${"\u{1f600}".repeat(79)}a`);
+
+    const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+    yield* store.getThreadShell(run.threadId).pipe(
+      Effect.provideService(Statement.CurrentTransformer, (statement) => {
+        statements.push(statement.compile());
+        return Effect.succeed(statement);
+      }),
+    );
+    for (const [table, seek] of [
+      ["projection_messages_latest_reply_idx", /USING INDEX \S+latest_reply_idx \(run_id=\?\)/],
+      ["projection_checkpoints_changes_idx", /COVERING INDEX \S+changes_idx \(thread_id=\?\)/],
+    ] as const) {
+      const [query, params] = statements.find(([statement]) => statement.includes(table))!;
+      const plan = (yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${query}`,
+        params,
+      )).map((row) => row.detail);
+      assert.isTrue(
+        plan.some((detail) => seek.test(detail)),
+        plan.join("\n"),
+      );
+    }
+
+    yield* store.apply(
+      runEvent("event:activity-line:main:done", "run.updated", {
+        ...run,
+        status: "completed",
+        completedAt: at,
+      }),
+    );
+    assert.isNull(yield* line);
+
+    const child = yield* chat("child", run.threadId);
+    yield* child.say("Subagent words");
+    assert.isNull(yield* child.line);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 const addOrphanedRecoveryCandidate = Effect.fn("addOrphanedRecoveryCandidate")(function* (
   suffix: string,
 ) {

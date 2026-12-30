@@ -1,5 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { knownLineChanges } from "@t3tools/client-runtime/state/thread-line-changes";
 import type { VcsStatusResult } from "@t3tools/contracts/git";
+import type { OrchestrationV2ThreadChanges } from "@t3tools/contracts/orchestrationV2";
 import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
 import type {
   ThreadPullRequestKey,
@@ -31,6 +33,8 @@ export interface ThreadPrPresentation {
   readonly isDraft: boolean;
   readonly updatedAt: string | null;
   readonly url: string;
+  /** Lines against its base. Null for a stack, several links, or a host that gave no numbers. */
+  readonly changes: OrchestrationV2ThreadChanges | null;
   readonly changeRequest: ChangeRequestTerminology;
   readonly label: string;
   readonly accessibilityLabel: string;
@@ -47,7 +51,10 @@ function prStateKey(state: ThreadPr["state"] | "draft" | null) {
   return state ?? "pending";
 }
 
-/** Render callers pass `useMessages()` so the label follows a language switch. */
+/**
+ * Render callers pass `useMessages()` so the label follows a language switch. A Git status has no
+ * line counts, so `changes` is null here.
+ */
 export function presentThreadPr(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
@@ -63,6 +70,7 @@ export function presentThreadPr(
     isDraft,
     updatedAt: pr.updatedAt ?? null,
     url: pr.url,
+    changes: null,
     changeRequest,
     label: String(pr.number),
     accessibilityLabel: resolve(
@@ -140,6 +148,7 @@ export function presentThreadLinkedPullRequests(
     isDraft,
     updatedAt: snapshot?.updatedAt ?? null,
     url: link.url,
+    changes: isMultiple ? null : knownLineChanges(snapshot),
     changeRequest,
     label,
     accessibilityLabel:

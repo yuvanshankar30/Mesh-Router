@@ -2925,6 +2925,13 @@ export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
 export type OrchestrationV2LatestVisibleMessageSummary =
   typeof OrchestrationV2LatestVisibleMessageSummary.Type;
 
+/** Lines this thread's turns changed, summed over turns: not a diff against a base branch. */
+export const OrchestrationV2ThreadChanges = Schema.Struct({
+  additions: NonNegativeInt,
+  deletions: NonNegativeInt,
+});
+export type OrchestrationV2ThreadChanges = typeof OrchestrationV2ThreadChanges.Type;
+
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
   id: ThreadId,
@@ -2967,6 +2974,10 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   ),
   /** Tokens in the running chat's context, as its latest turn reported. Null when nothing runs; absent from older servers. */
   activityTokensUsed: Schema.optional(Schema.NullOr(NonNegativeInt)),
+  /** Start of the last thing the agent said in the running turn, on one line. Null when nothing runs; absent from older servers. */
+  activityLine: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Null when no turn changed a line or the numbers are unknown; absent from older servers. */
+  changes: Schema.optional(Schema.NullOr(OrchestrationV2ThreadChanges)),
   blockedOnThreadWait: Schema.optional(Schema.Boolean),
   /** Set only while some run blocks a user-started move, a queued one held after Stop included. */
   handoffBlocked: Schema.optional(Schema.Literal(true)),
@@ -3079,6 +3090,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   activityRunStartedAt: OrchestrationV2ThreadShell.fields.activityRunStartedAt,
   activityRunStatus: OrchestrationV2ThreadShell.fields.activityRunStatus,
   activityTokensUsed: OrchestrationV2ThreadShell.fields.activityTokensUsed,
+  activityLine: OrchestrationV2ThreadShell.fields.activityLine,
+  changes: OrchestrationV2ThreadShell.fields.changes,
   blockedOnThreadWait: OrchestrationV2ThreadShell.fields.blockedOnThreadWait,
   handoffBlocked: OrchestrationV2ThreadShell.fields.handoffBlocked,
   status: Schema.optionalKey(OrchestrationV2ThreadShell.fields.status),
