@@ -43,9 +43,11 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpServer from "effect/http/HttpServer";
 import * as SqlClient from "effect/sql/SqlClient";
+import { CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
 
 import { applyOrchestrationV2ProjectionEvent } from "../../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
@@ -695,6 +697,21 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
   });
 });
 
+const layerHostMemory = (availableShare: Ref.Ref<number>) =>
+  Layer.succeed(HostResources.HostResources, {
+    read: Effect.map(Ref.get(availableShare), (share) => ({
+      sampledAt: 0,
+      cpuUtilization: null,
+      cpuCount: 8,
+      availableMemoryBytes: share * 16 * 1024 ** 3,
+      totalMemoryBytes: 16 * 1024 ** 3,
+      diskFreeBytes: null,
+      diskTotalBytes: null,
+    })),
+    pressure: Stream.empty,
+    readPressure: Effect.succeed(CALM_HOST_PRESSURE),
+  });
+
 function layerTest(input: {
   readonly state: Ref.Ref<TestProviderRuntimeState>;
   readonly idleTimeoutMs?: number;
@@ -750,6 +767,8 @@ function layerTest(input: {
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
   readonly commandOutputLayer?: Layer.Layer<CommandOutputHub.CommandOutputHub>;
   readonly toolCallSweepGate?: ToolCallSweepGate;
+  /** A host memory reading, as the share of memory still available. */
+  readonly availableMemory?: Ref.Ref<number>;
 }) {
   const layerConfiguredEventSink =
     input.flakyReleaseWrites !== undefined
@@ -888,6 +907,7 @@ function layerTest(input: {
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
           layerTestProjectService,
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
+          ...(input.availableMemory === undefined ? [] : [layerHostMemory(input.availableMemory)]),
           ...(input.toolCallSweepGate === undefined
             ? []
             : [layerGatedToolCallSweepProjectionStore(input.toolCallSweepGate)]),
@@ -2065,6 +2085,59 @@ it.effect.each([
         ),
       );
     }),
+);
+
+it.effect("ProviderSessionManagerV2 keeps the newest three idle sessions warm", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const availableMemory = yield* Ref.make(0.5);
+    const capabilities = {
+      ...CodexCapabilities,
+      sessions: {
+        ...CodexCapabilities.sessions,
+        supportsMultipleProviderThreadsPerSession: false,
+      },
+      turns: { ...CodexCapabilities.turns, supportsNativeResume: true },
+    };
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const open = Effect.fnUntraced(function* (name: string) {
+        const threadId = ThreadId.make(`thread-warm-${name}`);
+        const providerSessionId = yield* idAllocator.allocate.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+          threadId,
+        });
+        yield* eventSink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+          ],
+        });
+        yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+        yield* TestClock.adjust("1 second");
+        return providerSessionId;
+      });
+      const oldest = yield* open("a");
+      const newer = [yield* open("b"), yield* open("c"), yield* open("d")];
+      const live = Effect.forEach([oldest, ...newer], (id) => manager.isLive(id));
+
+      yield* TestClock.adjust("3 minutes");
+      assert.deepEqual(yield* live, [false, true, true, true]);
+      yield* TestClock.adjust("8 minutes");
+      assert.deepEqual(yield* live, [false, true, true, true]);
+      yield* TestClock.adjust("1 minute");
+      assert.deepEqual(yield* live, [false, false, false, false]);
+
+      // Short memory closes a warm session before its twelve minutes end.
+      const last = yield* open("e");
+      yield* TestClock.adjust("3 minutes");
+      assert.isTrue(yield* manager.isLive(last));
+      yield* Ref.set(availableMemory, 0.05);
+      yield* TestClock.adjust("30 seconds");
+      assert.isFalse(yield* manager.isLive(last));
+    }).pipe(Effect.provide(layerTest({ state, capabilities, availableMemory })));
+  }),
 );
 
 it.effect.each(["completed", "stalled"] as const)(
