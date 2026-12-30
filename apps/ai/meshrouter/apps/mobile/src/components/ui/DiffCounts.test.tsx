@@ -3,9 +3,13 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 
+const screen = vi.hoisted(() => ({ fontScale: 1 }));
 vi.mock("react-native", () => ({
-  View: (props: { accessibilityLabel: string; children: ReactNode }) => (
-    <div aria-label={props.accessibilityLabel}>{props.children}</div>
+  useWindowDimensions: () => screen,
+  View: (props: { accessibilityLabel: string; className: string; children: ReactNode }) => (
+    <div aria-label={props.accessibilityLabel} className={props.className}>
+      {props.children}
+    </div>
   ),
 }));
 vi.mock("./AppText", () => ({
@@ -35,4 +39,12 @@ it("takes a label that says whose lines they are, and a small size", () => {
 
 it("draws nothing when nothing changed", () => {
   expect(renderToStaticMarkup(<DiffCounts additions={0} deletions={0} />)).toBe("");
+});
+
+it("puts the counts on two lines only when the text is large", () => {
+  const draw = () => renderToStaticMarkup(<DiffCounts additions={31} deletions={4} />);
+  expect(draw()).not.toContain("flex-wrap");
+  screen.fontScale = 3;
+  expect(draw()).toContain("flex-wrap");
+  screen.fontScale = 1;
 });

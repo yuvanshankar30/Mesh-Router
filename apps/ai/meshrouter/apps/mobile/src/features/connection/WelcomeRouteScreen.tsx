@@ -21,6 +21,8 @@ import * as Dialog from "../../components/ui/Dialog";
 import { environmentCatalog } from "../../connection/catalog";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
+import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
+import { PAGE_HEADER_SCROLL_EDGE_EFFECTS } from "../../native/scrollEdgeEffects";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { CONNECT_PROBLEMS, type ConnectProblem, leaveConnecting } from "../../gate/connectCode";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -181,96 +183,99 @@ export function WelcomeRouteScreen() {
       {focused ? (
         <StatusBar barStyle={colorScheme === "dark" ? "light-content" : "dark-content"} />
       ) : null}
-      <ScreenScrollView
-        contentInsetAdjustmentBehavior="never"
-        showsVerticalScrollIndicator={false}
-        alwaysBounceVertical={false}
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          paddingTop: insets.top,
-          paddingBottom: Math.max(insets.bottom, 20) + 24,
-        }}
-      >
-        <WelcomeIntro>
-          <Text
-            accessibilityRole="header"
-            className="text-center text-[32px] font-t3-semibold leading-[39px] text-foreground"
-          >
-            {gt`Welcome to ${{ product: "MeshRouter" }}`}
-          </Text>
-          <Text className="mt-3 max-w-[246px] text-center text-row-title text-foreground-muted">
-            {gt`Connect to your own computer, or to your website.`}
-          </Text>
-          <View className="mt-6 w-full items-center gap-3">
-            {progress.step === "start" || progress.step === "scanning" ? (
-              <>
-                <Button
-                  fullWidth
-                  tone="primary"
-                  label={gt`Add a computer`}
-                  icon="desktopcomputer"
-                  onPress={() => navigation.navigate("ConnectionsNew")}
-                />
-                <Text className="px-3 text-center text-row-detail text-foreground-muted">
-                  {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
-                </Text>
-                {HAS_GATE_ADDRESS ? (
-                  <View className="mt-3 w-full items-center gap-3">
-                    <Button
-                      fullWidth
-                      label={gt`Scan website code`}
-                      icon="qrcode.viewfinder"
-                      onPress={scanCode}
-                    />
-                    <Text className="px-3 text-center text-row-detail text-foreground-muted">
-                      {gt`On your website, open Devices and choose Connect a device.`}
-                    </Text>
-                    {progress.step === "start" && progress.problem ? (
-                      <Text className="text-center text-row-detail font-t3-medium text-foreground">
-                        {m(CONNECT_PROBLEMS[progress.problem])}
+      {/* No bar here, so no line under one. */}
+      <NativeScrollEdgeEffectsContext value={PAGE_HEADER_SCROLL_EDGE_EFFECTS}>
+        <ScreenScrollView
+          contentInsetAdjustmentBehavior="never"
+          showsVerticalScrollIndicator={false}
+          alwaysBounceVertical={false}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            paddingTop: insets.top,
+            paddingBottom: Math.max(insets.bottom, 20) + 24,
+          }}
+        >
+          <WelcomeIntro>
+            <Text
+              accessibilityRole="header"
+              className="text-center text-[32px] font-t3-semibold leading-[39px] text-foreground"
+            >
+              {gt`Welcome to ${{ product: "MeshRouter" }}`}
+            </Text>
+            <Text className="mt-3 max-w-[246px] text-center text-row-title text-foreground-muted">
+              {gt`Connect to your own computer, or to your website.`}
+            </Text>
+            <View className="mt-6 w-full items-center gap-3">
+              {progress.step === "start" || progress.step === "scanning" ? (
+                <>
+                  <Button
+                    fullWidth
+                    tone="primary"
+                    label={gt`Add a computer`}
+                    icon="desktopcomputer"
+                    onPress={() => navigation.navigate("ConnectionsNew")}
+                  />
+                  <Text className="px-3 text-center text-row-detail text-foreground-muted">
+                    {gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}
+                  </Text>
+                  {HAS_GATE_ADDRESS ? (
+                    <View className="mt-3 w-full items-center gap-3">
+                      <Button
+                        fullWidth
+                        label={gt`Scan website code`}
+                        icon="qrcode.viewfinder"
+                        onPress={scanCode}
+                      />
+                      <Text className="px-3 text-center text-row-detail text-foreground-muted">
+                        {gt`On your website, open Devices and choose Connect a device.`}
                       </Text>
-                    ) : null}
+                      {progress.step === "start" && progress.problem ? (
+                        <Text className="text-center text-row-detail font-t3-medium text-foreground">
+                          {m(CONNECT_PROBLEMS[progress.problem])}
+                        </Text>
+                      ) : null}
+                      <Button
+                        fullWidth
+                        tone="text"
+                        label={gt`Paste website code`}
+                        onPress={pasteCode}
+                      />
+                    </View>
+                  ) : null}
+                  {isSignedOut && hasWebsiteComputers() ? (
                     <Button
                       fullWidth
                       tone="text"
-                      label={gt`Paste website code`}
-                      onPress={pasteCode}
+                      label={gt`Use only my own computers`}
+                      onPress={confirmOwnComputersOnly}
                     />
-                  </View>
-                ) : null}
-                {isSignedOut && hasWebsiteComputers() ? (
-                  <Button
-                    fullWidth
-                    tone="text"
-                    label={gt`Use only my own computers`}
-                    onPress={confirmOwnComputersOnly}
-                  />
-                ) : null}
-                {openedWithDirect && !hasWebsiteComputers() ? (
-                  <Button
-                    fullWidth
-                    tone="text"
-                    label={gt`Close`}
-                    onPress={() => navigation.goBack()}
-                  />
-                ) : null}
-              </>
-            ) : (
-              <>
-                {progress.step === "waiting" ? (
-                  <Text className="mb-1 text-center text-row-title text-foreground">
-                    {waitingText(progress.number)}
-                  </Text>
-                ) : null}
-                <AppActivityIndicator />
-                <Button fullWidth label={gt`Cancel`} onPress={cancel} />
-              </>
-            )}
-          </View>
-        </WelcomeIntro>
-      </ScreenScrollView>
+                  ) : null}
+                  {openedWithDirect && !hasWebsiteComputers() ? (
+                    <Button
+                      fullWidth
+                      tone="text"
+                      label={gt`Close`}
+                      onPress={() => navigation.goBack()}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {progress.step === "waiting" ? (
+                    <Text className="mb-1 text-center text-row-title text-foreground">
+                      {waitingText(progress.number)}
+                    </Text>
+                  ) : null}
+                  <AppActivityIndicator />
+                  <Button fullWidth label={gt`Cancel`} onPress={cancel} />
+                </>
+              )}
+            </View>
+          </WelcomeIntro>
+        </ScreenScrollView>
+      </NativeScrollEdgeEffectsContext>
       {/* Over the page, so the welcome animation does not play again on the way back. */}
       {progress.step === "scanning" && focused ? (
         <View
