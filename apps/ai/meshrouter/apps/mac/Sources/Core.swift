@@ -77,6 +77,10 @@ func launch(site: SessionState?, local: LocalState, usedThisMac: Bool = false) -
     }
 }
 
+/// Whether the site's answer can change what `launch` opens. With this Mac chosen last and its
+/// server running it cannot, so the app does not wait for the network first.
+func asksSite(local: LocalState, usedThisMac: Bool) -> Bool { !(usedThisMac && local == .running) }
+
 /// The code of a copied `MR-<code>`, or nil for any other text.
 func connectCode(_ text: String) -> String? {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
