@@ -910,6 +910,55 @@ it.live("a chosen thread or task title names the branch without asking a model",
   ),
 );
 
+it.each([
+  { mode: "static", title: "Fix the login redirect", expected: "t3/fix-the-login-redirect" },
+  { mode: "static", title: "ログインを直す", expected: null },
+  { mode: "semantic", title: "Fix the login redirect", expected: null },
+  { mode: "custom", title: "Fix the login redirect", expected: null },
+])(
+  "a slow model leaves a $mode branch named from $title as $expected",
+  ({ mode, title, expected }) => {
+    assert.equal(
+      ThreadLaunch.slowModelBranchName({ branchNamingMode: mode, branchNamePrefix: "t3" }, title),
+      expected,
+    );
+  },
+);
+
+it.live("a branch name the model is slow with comes from the title", () =>
+  withGitRepo("launch-slow-name-", ({ repo }) =>
+    Effect.gen(function* () {
+      let stopped = false;
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        generateBranchName: () =>
+          Effect.never.pipe(
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                stopped = true;
+              }),
+            ),
+          ),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const launched = yield* launches.launch({
+          ...launchInput({
+            command: "command:launch:slow-name",
+            message: "Fix the login redirect",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+          title: "Fix the login redirect",
+        });
+        const settled = yield* preparationSettled(launched.threadId);
+        assert.equal(settled.runs[0]?.status, "starting");
+        assert.equal(settled.thread.branch, "t3/fix-the-login-redirect");
+        assert.isTrue(stopped);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
+);
+
 it.live("a custom generated branch name that is taken gets a free suffix", () =>
   withGitRepo("launch-custom-taken-", ({ repo, git }) =>
     Effect.gen(function* () {

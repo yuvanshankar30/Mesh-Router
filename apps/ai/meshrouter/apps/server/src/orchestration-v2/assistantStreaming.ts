@@ -171,6 +171,40 @@ function readyBoundary(scan: AssistantTextScan): number {
   return scan.boundary;
 }
 
+// A turn's first words go out before the first paragraph ends: at a sentence end, or after this
+// long at a word end. Shorter than the minimum, they would sit alone until the paragraph ends.
+const OPENING_WAIT_MS = 400;
+const OPENING_MIN_LENGTH = 20;
+// The mark must follow a word, so "1." and "2.5" do not end a sentence.
+const SENTENCE_END_PATTERN = /[\p{L}\p{Pe}\p{Pf}"'`*_][.!?](?=\s)|[。！？]/gu;
+
+// Cut here, the text would show Markdown that is still unfinished as plain characters.
+function hasOpenMarkdown(text: string): boolean {
+  const count = (pattern: RegExp, source = text) => source.match(pattern)?.length ?? 0;
+  return (
+    /```|~~~|^[ \t]*\||<[^>\n]*$|\]\([^)\n]*$/m.test(text) ||
+    count(/`/g) % 2 === 1 ||
+    count(/\*\*/g) % 2 === 1 ||
+    count(/\*/g, text.replaceAll("**", "")) % 2 === 1 ||
+    count(/__|~~/g) % 2 === 1 ||
+    count(/\[/g) !== count(/\]/g)
+  );
+}
+
+/** The start of `text` to show before its first paragraph ends, or null to keep waiting. */
+function openingOf(text: string, overdue: boolean): string | null {
+  const fits = (end: number) => {
+    const piece = text.slice(0, end);
+    return piece.trim().length >= OPENING_MIN_LENGTH && !hasOpenMarkdown(piece) ? piece : null;
+  };
+  for (const match of text.matchAll(SENTENCE_END_PATTERN)) {
+    const piece = fits(match.index + match[0].length);
+    if (piece !== null) return piece;
+  }
+  if (!overdue) return null;
+  return fits(Math.max(text.lastIndexOf(" "), text.lastIndexOf("\n")));
+}
+
 // Long enough to ride out normal gaps between chunks; short enough that text written before a
 // long tool call or background wait does not look lost.
 const ASSISTANT_IDLE_FLUSH_MS = 800;
@@ -188,6 +222,8 @@ interface StreamTrack {
   readonly held: ProviderAdapter.ProviderAdapterEvent | null;
   readonly dueAt: number;
   readonly scan: AssistantTextScan;
+  /** When the message's first snapshot arrived. */
+  readonly since: number;
 }
 
 function streamedMessage(event: ProviderAdapter.ProviderAdapterEvent): StreamedMessage | null {
@@ -230,8 +266,17 @@ function isBrowserComplete({ text, streaming }: StreamedMessage): boolean {
   return BROWSER_COMPLETE_START.startsWith(line) || PARTIAL_BROWSER_COMPLETE_PATTERN.test(line);
 }
 
+// The thread whose reply a snapshot belongs to, kept per kind of snapshot; null for reasoning.
+function replyKey(event: ProviderAdapter.ProviderAdapterEvent): string | null {
+  if (event.type === "message.updated") return `${event.type}:${event.message.threadId}`;
+  return event.type === "turn_item.updated" && event.turnItem.type === "assistant_message"
+    ? `${event.type}:${event.turnItem.threadId}`
+    : null;
+}
+
 /**
- * Paragraph mode delivers streamed text at Markdown boundaries, at most every 400ms. A snapshot
+ * Paragraph mode delivers streamed text at Markdown boundaries, at most every 400ms, except a
+ * turn's first words, which go out at a sentence end or after 400ms. A snapshot
  * held back that way is delivered whole once its message has been idle for `idleFlushMs`, so a
  * provider that pauses mid-turn still shows everything it wrote.
  */
@@ -240,6 +285,8 @@ export function makeAssistantStreamingFilter(
   idleFlushMs = ASSISTANT_IDLE_FLUSH_MS,
 ) {
   const tracks = new Map<string, StreamTrack>();
+  // Replies that have shown their first words; from then on they wait for paragraphs.
+  const opened = new Set<string>();
   // Earliest deadline of any held snapshot, or earlier: a newer snapshot only pushes its own
   // deadline later, so the cache stays O(1) per event and is recomputed when it comes due.
   let nextDueAt: number | null = null;
@@ -272,6 +319,7 @@ export function makeAssistantStreamingFilter(
     if (mode === "turn") return { delivered: null };
     const previous = tracks.get(key);
     const delivered = previous?.text ?? "";
+    const since = previous?.since ?? now;
     const hold = (scan = previous?.scan ?? EMPTY_SCAN) => ({
       delivered: null,
       key,
@@ -288,12 +336,16 @@ export function makeAssistantStreamingFilter(
             ? previous.dueAt
             : now + idleFlushMs,
         scan,
+        since,
       },
     });
     if (previous && now - previous.at < 400) return hold();
     const scan = advanceScan(previous?.scan ?? EMPTY_SCAN, message.text);
     const boundary = readyBoundary(scan);
-    const ready = boundary === -1 ? "" : message.text.slice(0, boundary);
+    let ready = boundary === -1 ? "" : message.text.slice(0, boundary);
+    const reply = replyKey(event);
+    if (ready === "" && delivered === "" && reply !== null && !opened.has(reply))
+      ready = openingOf(message.text, now - since >= OPENING_WAIT_MS) ?? "";
     // An idle delivery may already show more than the next boundary; never shrink it. A
     // provider rewrite or truncation is not a prefix and replaces it.
     if (extendsPrefix(delivered, ready)) return hold(scan);
@@ -306,8 +358,13 @@ export function makeAssistantStreamingFilter(
         held: ready !== message.text ? event : null,
         dueAt: now + idleFlushMs,
         scan,
+        since,
       },
     };
+  };
+  const show = (event: ProviderAdapter.ProviderAdapterEvent) => {
+    const reply = replyKey(event);
+    if (reply !== null && streamedMessage(event)?.text) opened.add(reply);
   };
   return {
     filter(
@@ -319,6 +376,7 @@ export function makeAssistantStreamingFilter(
         if (next === null) tracks.delete(key);
         else track(key, next);
       }
+      if (delivered !== null) show(delivered);
       return delivered;
     },
     /** Whether `filter` would deliver nothing for `event` at `now`. Records nothing. */
@@ -337,12 +395,14 @@ export function makeAssistantStreamingFilter(
           continue;
         }
         due.push(event);
+        show(event);
         tracks.set(key, {
           text: streamedMessage(event)?.text ?? current.text,
           at: now,
           held: null,
           dueAt: now,
           scan: current.scan,
+          since: current.since,
         });
       }
       return due;
