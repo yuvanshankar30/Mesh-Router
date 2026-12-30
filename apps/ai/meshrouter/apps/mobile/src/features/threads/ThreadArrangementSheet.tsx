@@ -109,7 +109,7 @@ function ArrangementRow(props: {
   return (
     <Reanimated.View
       style={[{ height: props.height }, style]}
-      className="flex-row items-center border-b border-border-subtle px-5"
+      className="flex-row items-center px-6"
     >
       {props.children}
     </Reanimated.View>
@@ -207,7 +207,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   useLiveThreadRows();
   const holdingRows = useAtomValue(steadyShellsHoldingAtom);
   const { moveThread } = useThreadListActions();
-  const { workingShelfEnabled, boringSidebarEnabled } = useThreadListShelfPreferences();
+  const { workingShelfEnabled, groupByProject } = useThreadListShelfPreferences();
   const now = useThreadListNow(threads);
   const [expanded, setExpanded] = useState({ snoozed: false, settled: false });
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
@@ -238,7 +238,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       pinned: adjacentGroupMembers([...pinned, ...followers]),
       arrangeablePinned: pinned,
       followers,
-      active: boringSidebarEnabled
+      active: groupByProject
         ? sortWorkingThreadsBySend(active)
         : workingShelfEnabled
           ? sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads)
@@ -246,12 +246,12 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
       settled: sortSettledThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
-  }, [threads, now, queuedThreadKeys, pendingOrder, workingShelfEnabled, boringSidebarEnabled]);
+  }, [threads, now, queuedThreadKeys, pendingOrder, workingShelfEnabled, groupByProject]);
   const listedSettled = sections.settled.filter(olderSettledShelf.isListed);
   const olderSettledFailed = useOlderSettledShelfGrowth(olderSettledShelf, listedSettled);
   const visibleSettled = listedSettled.slice(0, settledVisibleCount);
   const settledCount = sections.settled.length + olderSettledShelf.unloadedCount(threads);
-  const activeAutoSorted = workingShelfEnabled || boringSidebarEnabled;
+  const activeAutoSorted = workingShelfEnabled || groupByProject;
   const planners = useMemo(() => {
     const planner = (section: "pinned" | "active") =>
       createThreadMovePlanner({
@@ -453,7 +453,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
           section: destination.section,
           keys: visiblePreview?.orderKeys ?? new Map(),
           now,
-          boringSidebarEnabled,
+          boringSidebarEnabled: groupByProject,
           workingShelfEnabled,
           returnedAt: threadListInboxReturns.returnedAt,
           headerHeight,
@@ -483,7 +483,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                 onClose={props.onClose}
                 accessibilityLabel={gt`Close arrange threads`}
               />
-              <Text className="px-5 pb-3 text-sm text-foreground-muted">
+              <Text className="px-6 pb-3 text-sm text-foreground-muted">
                 <T>Drag to reorder, pin, or settle. Changes save when you drop.</T>
               </Text>
               <View
@@ -669,7 +669,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                                 setExpanded((value) => ({ ...value, [section]: !value[section] }));
                             }}
                           >
-                            <Text className="text-sm font-t3-semibold text-foreground-muted">
+                            <Text textRole="rowDetail" className="text-foreground-muted">
                               {gt`${{ section: m(SECTION_LABELS[item.section]) }} (${{
                                 count:
                                   item.section === "settled"
@@ -686,7 +686,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                 {visiblePreview ? (
                   <Animated.View
                     pointerEvents="none"
-                    className="absolute left-5 right-5 justify-center rounded-xl border border-border bg-screen px-4"
+                    className="absolute left-2 right-2 justify-center rounded-xl bg-secondary px-4"
                     style={{ top: 0, height: rowHeight, transform: [{ translateY }] }}
                   >
                     <Text

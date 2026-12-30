@@ -6,6 +6,8 @@ import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
+import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
+import { resolveGroupByProject } from "../threads/use-thread-list-shelf-preferences";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
@@ -37,8 +39,7 @@ export function SettingsLabsRouteScreen() {
   const insets = useSafeAreaInsets();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const boringSidebarEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled !== false;
+  const isPhoneList = usePhoneChatList();
 
   // Preference load errors resolve to empty preferences, so this only waits out the first read.
   if (!AsyncResult.isSuccess(preferences))
@@ -50,7 +51,7 @@ export function SettingsLabsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-6 px-4 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {preferences.value.labsWarningAccepted ? null : (
@@ -67,8 +68,8 @@ export function SettingsLabsRouteScreen() {
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow
               icon="folder"
-              label={gt`Boring sidebar (group by project)`}
-              value={boringSidebarEnabled}
+              label={gt`Group by project`}
+              value={resolveGroupByProject(preferences.value.boringSidebarEnabled, isPhoneList)}
               onValueChange={(value) => {
                 void savePreferences({ boringSidebarEnabled: value });
               }}

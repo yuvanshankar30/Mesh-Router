@@ -260,6 +260,28 @@ it("reuses a large thread list across tab renders and updates when its inputs ch
   );
   expect(seen.at(-1)!.olderSettledShelf.visibleCount).toBe(0);
   expect(seen.at(-1)!.layout.settledCount).toBe(1050);
+
+  // The phone's list heads its active rows and gives every row a time, by the minute.
+  const phoneInput = { ...input, phoneList: true };
+  await act(async () => root.render(<Probe input={phoneInput} tab="chats" />));
+  const phone = seen.at(-1)!;
+  expect(phone.items.map((item) => item.type).slice(0, 2)).toEqual([
+    "list-recent-header",
+    "list-thread",
+  ]);
+  expect(
+    phone.items.every((item) => item.type !== "list-thread" || Boolean(item.elapsedLabel)),
+  ).toBe(true);
+  await act(async () =>
+    root.render(<Probe input={{ ...phoneInput, now: "2026-01-02T00:00:10.000Z" }} tab="chats" />),
+  );
+  expect(
+    seen.at(-1)!.items.filter((item, index) => !threadListItemsAreEqual(phone.items[index]!, item)),
+  ).toEqual([]);
+  await act(async () =>
+    root.render(<Probe input={{ ...phoneInput, searchQuery: "Thread 7" }} tab="chats" />),
+  );
+  expect(new Set(seen.at(-1)!.items.map((item) => item.type))).toEqual(new Set(["list-thread"]));
 });
 
 it("keeps list layout, resolvers, and unaffected rows stable across 12 hosts becoming ready while updating real changes", async () => {
