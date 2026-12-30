@@ -864,7 +864,7 @@ export function NewTaskDraftScreen(props: {
   );
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
-      <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+      <Text className="text-center text-2xl font-t3-medium text-foreground">
         <T>What should we work on?</T>
       </Text>
       <View className="flex-row flex-wrap items-center justify-center gap-x-1">
@@ -885,7 +885,7 @@ export function NewTaskDraftScreen(props: {
   ) : (
     <View className="items-center gap-6 px-6" testID="new-task-hero">
       <View className="w-full items-center gap-1.5">
-        <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+        <Text className="text-center text-2xl font-t3-medium text-foreground">
           {headingFirstLine}
         </Text>
         <View
@@ -895,9 +895,7 @@ export function NewTaskDraftScreen(props: {
               : "max-w-full flex-row items-center justify-center"
           }
         >
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingLead}
-          </Text>
+          <Text className="text-2xl font-t3-medium text-foreground">{headingLead}</Text>
           <Pressable
             accessibilityHint={gt`Opens the project picker`}
             accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
@@ -907,20 +905,18 @@ export function NewTaskDraftScreen(props: {
             onPress={chooseProject}
             className={
               largeText
-                ? "min-w-0 shrink border-b border-foreground-muted active:opacity-65"
-                : "min-w-0 max-w-[250px] border-b border-foreground-muted active:opacity-65"
+                ? "min-w-0 shrink active:opacity-65"
+                : "min-w-0 max-w-[250px] active:opacity-65"
             }
           >
             <Text
-              className="text-2xl font-t3-medium tracking-tight text-foreground"
+              className="text-2xl font-t3-medium text-foreground"
               numberOfLines={largeText ? undefined : 1}
             >
               {selectedProjectLabel ?? selectedProject.title}
             </Text>
           </Pressable>
-          <Text className="text-2xl font-t3-medium tracking-tight text-foreground">
-            {headingAfter}
-          </Text>
+          <Text className="text-2xl font-t3-medium text-foreground">{headingAfter}</Text>
         </View>
       </View>
 
@@ -970,7 +966,13 @@ export function NewTaskDraftScreen(props: {
     ? gt`No project`
     : (selectedProjectLabel ?? selectedProject.title);
   const contextControls = (
-    <View className={largeText ? "flex-row flex-wrap items-center gap-1 px-2" : "flex-row items-center gap-1 px-2"}>
+    <View
+      className={
+        largeText
+          ? "flex-row flex-wrap items-center gap-1 px-2"
+          : "flex-row items-center gap-1 px-2"
+      }
+    >
       <View className="min-w-0 shrink">
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}

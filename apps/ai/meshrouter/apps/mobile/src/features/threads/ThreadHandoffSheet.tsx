@@ -119,15 +119,15 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
                 if (option.projectSelectionRequired) setPicked(option.environmentId);
                 else void choose(option.environmentId);
               }}
-              className="border-b border-border py-3.5 active:opacity-70 disabled:opacity-50"
+              className="py-3.5 active:opacity-70 disabled:opacity-50"
             >
-              <Text className="text-base font-t3-bold text-foreground">
+              <Text className="text-row-title text-foreground">
                 {starting === option.environmentId
                   ? gt`Moving to ${{ machine: option.label }}…`
                   : option.label}
               </Text>
               {option.reason === null ? null : (
-                <Text className="text-xs text-foreground-muted">{option.reason}</Text>
+                <Text className="text-row-detail text-foreground-muted">{option.reason}</Text>
               )}
             </Pressable>
           );
