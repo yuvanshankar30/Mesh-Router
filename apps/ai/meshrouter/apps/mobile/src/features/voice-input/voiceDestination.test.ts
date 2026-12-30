@@ -12,6 +12,7 @@ import {
   gateFetchWith,
   gateSessionAtom,
   gateSignOutsAtom,
+  setOwnerChangedHook,
   signOutOfGate,
   writeKnownComputers,
 } from "../../gate/session";
@@ -196,6 +197,8 @@ it.effect.each([
       let email = "a@example.com";
       let createdAt = "first";
       let expired = false;
+      // Always set in the app. Without it another person is kept out.
+      setOwnerChangedHook(async () => {});
       vi.stubGlobal("fetch", async () =>
         expired
           ? Response.json({ error: "signed_out" }, { status: 401 })
