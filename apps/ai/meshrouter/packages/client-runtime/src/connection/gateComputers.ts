@@ -135,7 +135,10 @@ export interface GateComputersInput {
   readonly onCameOnline: () => void;
 }
 
-/** Each emission is the full set of computers the connection registry should hold. */
+/**
+ * Each emission is the full set of computers the connection registry should hold. A poll that
+ * finds new computers may emit more than once, as each one answers.
+ */
 export const makeGateRegistrations = (input: GateComputersInput) =>
   Stream.suspend(() => {
     const { origin } = input;
@@ -175,50 +178,69 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
     const poll = Effect.gen(function* () {
       const list = yield* listComputers;
       // A list that could not be read changes nothing.
-      if (Option.isNone(list)) return registrations();
+      if (Option.isNone(list)) return Stream.succeed(registrations());
       const { computers } = list.value;
       const off = computers.flatMap(({ id, online }) => (online ? [] : [id]));
       for (const id of off) {
         offline.add(id);
         described.delete(id);
       }
-      const answers = yield* Effect.forEach(
-        computers.filter((computer) => computer.online && !described.has(computer.id)),
-        describe,
-        { concurrency: "unbounded" },
-      );
-      for (const answer of answers) {
-        if (Option.isNone(answer)) continue;
+
+      // Each answer counts as it arrives, so a slow computer holds up no other.
+      const unread = computers.filter((computer) => computer.online && !described.has(computer.id));
+      let waiting = unread.length;
+      const take = (answer: Option.Option<KnownComputer>) => {
+        waiting -= 1;
+        if (Option.isNone(answer)) return [];
         const { id } = answer.value;
         described.set(id, answer.value);
         if (offline.delete(id)) input.onCameOnline();
-      }
-      for (const { id, online, problem } of computers) {
-        if (!online) continue;
-        if (problem === "token") refusing.add(id);
-        else if (refusing.delete(id)) input.onCameOnline();
-      }
-      known = nextKnownComputers(known, computers, described);
-      input.write(encodeKnown(known));
-      const unseen = computers.flatMap(({ id, label, online }) =>
-        online || known.some((computer) => computer.id === id) ? [] : [label],
+        const next = nextKnownComputers(known, computers, described);
+        // Early only to add: dropping a computer deletes its threads, and one still being
+        // read may turn out to be the same environment under a new id.
+        const onlyAdds =
+          next.length > known.length &&
+          known.every((was) => next.some((is) => is.environmentId === was.environmentId));
+        // The last answer's list is the one `finish` emits.
+        if (!onlyAdds || waiting === 0) return [];
+        known = next;
+        return [registrations()];
+      };
+
+      const finish = Effect.sync(() => {
+        for (const { id, online, problem } of computers) {
+          if (!online) continue;
+          if (problem === "token") refusing.add(id);
+          else if (refusing.delete(id)) input.onCameOnline();
+        }
+        known = nextKnownComputers(known, computers, described);
+        input.write(encodeKnown(known));
+        const unseen = computers.flatMap(({ id, label, online }) =>
+          online || known.some((computer) => computer.id === id) ? [] : [label],
+        );
+        // A computer's own name, as the app shows it while it is on, over the gate's short one.
+        const offlineNames = computers.flatMap(({ id, label, online }) =>
+          online ? [] : [known.find((computer) => computer.id === id)?.label ?? label],
+        );
+        input.onPolled(
+          off,
+          known.length,
+          unseen,
+          offlineNames,
+          computers.map(({ id }) => id),
+        );
+        return registrations();
+      });
+
+      return Stream.fromIterable(unread).pipe(
+        Stream.mapEffect(describe, { concurrency: "unbounded", unordered: true }),
+        Stream.flatMap((answer) => Stream.fromIterable(take(answer))),
+        Stream.concat(Stream.fromEffect(finish)),
       );
-      // A computer's own name, as the app shows it while it is on, over the gate's short one.
-      const offlineNames = computers.flatMap(({ id, label, online }) =>
-        online ? [] : [known.find((computer) => computer.id === id)?.label ?? label],
-      );
-      input.onPolled(
-        off,
-        known.length,
-        unseen,
-        offlineNames,
-        computers.map(({ id }) => id),
-      );
-      return registrations();
     });
 
     return Stream.concat(
       Stream.succeed(registrations()),
-      input.ticks.pipe(Stream.mapEffect(() => poll)),
+      input.ticks.pipe(Stream.flatMap(() => Stream.unwrap(poll))),
     );
   });

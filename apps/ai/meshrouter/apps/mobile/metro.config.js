@@ -38,6 +38,18 @@ config.resolver = {
   },
 };
 
+// Run a module when something first uses it, not when the app starts: the first screen needs a
+// fraction of what every screen imports. React Native turns this on by default and Expo turns it
+// off. A module that must run at startup needs a bare `import "./it"` or a call at load.
+const getTransformOptions = config.transformer.getTransformOptions;
+config.transformer = {
+  ...config.transformer,
+  getTransformOptions: async (...args) => {
+    const options = await getTransformOptions(...args);
+    return { ...options, transform: { ...options.transform, inlineRequires: true } };
+  },
+};
+
 async function writeFileIfChanged(filePath, contents) {
   try {
     if ((await fs.promises.readFile(filePath, "utf8")) === contents) return;

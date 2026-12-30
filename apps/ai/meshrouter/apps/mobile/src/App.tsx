@@ -1,6 +1,10 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+// These two register something the whole app relies on, so they run at launch and not when first
+// used (`inlineRequires` in metro.config.js).
+import "./state/use-selected-thread-requests";
+import "@t3tools/client-runtime/highlighting-extensions";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
