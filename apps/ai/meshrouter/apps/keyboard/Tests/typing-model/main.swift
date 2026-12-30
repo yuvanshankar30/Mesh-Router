@@ -501,10 +501,13 @@ do {
     let late = rig.model.work
     rig.type("e")
     same(rig.words, old, "still")
+    var shown: [String] = []
+    rig.model.onChange = { shown += rig.words }
     rig.brain.hold = false
-    await late?.value
-    check(!rig.words.contains("hi"), "the old answer is dropped")
     await rig.settle()
+    await late?.value
+    rig.model.onChange = nil
+    check(!shown.contains("hi"), "the old answer is dropped, whichever comes first")
     same(rig.words, ["he", "hello", ""], "then the new ones")
     // The answer is there, so space does not ask again. Without one it asks at once.
     rig.brain.askedOnMain = 0
