@@ -805,6 +805,12 @@ const openCode1Provider = (id: string, models: ReadonlyArray<string>) => ({
 });
 const openCode1Project = "/work/project-with-config";
 const openCode1UnreadableProject = "/work/unreadable-project";
+const openCode1SlowProject = "/work/slow-tool-server";
+const slowCommands = {
+  reads: 0,
+  refused: false,
+  answer: Promise.withResolvers<{ data: ReadonlyArray<object> }>(),
+};
 const openCode1Providers = (directory: string) => {
   const all = [
     openCode1Provider("opencode", ["big-pickle"]),
@@ -823,14 +829,24 @@ const openCode1Runtime = {
     }),
   createOpenCodeSdkClient: ({ directory }: { readonly directory: string }) =>
     Effect.succeed({
-      provider: {
-        list: () =>
+      config: {
+        providers: () =>
           directory === openCode1UnreadableProject
             ? Promise.reject(new Error("provider list failed"))
-            : Promise.resolve({ data: openCode1Providers(directory) }),
+            : Promise.resolve({ data: { providers: openCode1Providers(directory).all } }),
       },
       app: { agents: () => Promise.resolve({ data: [] }) },
-      command: { list: () => Promise.resolve({ data: [] }) },
+      command: {
+        list: (_input: undefined, { signal }: { readonly signal: AbortSignal }) => {
+          if (directory !== openCode1SlowProject) return Promise.resolve({ data: [] });
+          slowCommands.reads += 1;
+          // As OpenCode 1 does: a read given up on spoils every later one on that server.
+          signal.addEventListener("abort", () => (slowCommands.refused = true));
+          return slowCommands.refused
+            ? Promise.reject(new Error("499"))
+            : slowCommands.answer.promise;
+        },
+      },
     }),
   loadOpenCodeInventory: () =>
     Effect.succeed({ providerList: openCode1Providers("/machine"), agents: [], skills: [] }),
@@ -865,6 +881,38 @@ it.layer(Layer.mergeAll(layer, Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, op
         assert.deepStrictEqual(slugsOf(unreadable), ["opencode/big-pickle"]);
         assert.strictEqual(unreadable.workspaceModels, undefined);
         assert.strictEqual(unreadable.workspaceModelsPending, true);
+      }),
+    );
+
+    it.effect("answers without the commands a slow MCP server holds up, then asks to rescan", () =>
+      Effect.gen(function* () {
+        const instance = yield* create({}, noHttp);
+        const rescan = yield* instance.workspaceRescans!.pipe(Stream.runHead, Effect.forkChild);
+        const scan = Effect.gen(function* () {
+          const fiber = yield* Effect.forkChild(instance.snapshotForCwd!(openCode1SlowProject));
+          // Real requests settle between steps of the test clock.
+          while (fiber.pollUnsafe() === undefined) {
+            yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
+            yield* TestClock.adjust("500 millis");
+          }
+          return yield* Fiber.join(fiber);
+        });
+
+        const first = yield* scan;
+        assert.strictEqual(first.slashCommandsPending, true);
+        const second = yield* scan;
+        assert.strictEqual(second.slashCommandsPending, true);
+        assert.strictEqual(slowCommands.reads, 1, "a second scan joins the running read");
+        assert.isFalse(slowCommands.refused);
+
+        slowCommands.answer.resolve({ data: [{ name: "review", hints: [] }] });
+        assert.deepStrictEqual(yield* Fiber.join(rescan), Option.some(openCode1SlowProject));
+        const last = yield* scan;
+        assert.strictEqual(last.slashCommandsPending, false);
+        assert.deepStrictEqual(
+          last.slashCommands.map((command) => command.name),
+          ["compact", "review"],
+        );
       }),
     );
   },

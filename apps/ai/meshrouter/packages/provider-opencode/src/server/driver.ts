@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -103,6 +104,8 @@ import {
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("opencode");
+// Commands arrive with the skills unless an MCP server is slow, so a scan hardly waits for them.
+const LATE_COMMANDS_WAIT_MS = 1_000;
 
 // A loopback server runs on this environment, but can outlive its CLI installation.
 // Its reported version may therefore differ from the installed executable after an update.
@@ -710,44 +713,12 @@ export const OpenCodeDriver: ProviderDriver<
     // flush more than one 64KB pipe buffer to a non-TTY stdout, so the piped output arrives
     // truncated and unparseable — which degrades to an empty skill list and poisons the workspace
     // snapshot the `$` picker reads.
-    const loadWorkspaceInventory = (
-      client: Parameters<typeof OpenCodeRuntime.loadOpenCodeCommands>[0],
+    const withWorkspaceClient = <A, E>(
+      cwd: string,
+      use: (
+        client: Parameters<typeof OpenCodeRuntime.loadOpenCodeCommands>[0],
+      ) => Effect.Effect<A, E>,
     ) =>
-      Effect.all(
-        {
-          skills: openCodeRuntime.loadOpenCodeSkills(client),
-          commandInventory: OpenCodeRuntime.loadOpenCodeCommands(client).pipe(
-            Effect.timeoutOption(resolveProviderProbeTimeoutMs("opencode", 10_000, processEnv)),
-            Effect.map((commands) => ({
-              commands: Option.getOrElse(commands, () => []),
-              slashCommandsPending: Option.isNone(commands),
-            })),
-            // SDK errors leave command discovery to the provider's health.
-            Effect.orElseSucceed(() => ({
-              commands: [],
-              slashCommandsPending: undefined,
-            })),
-          ),
-          // A project's opencode.jsonc can define its own providers.
-          models: OpenCodeRuntime.loadOpenCodeProviderCatalog(client).pipe(
-            Effect.timeoutOption("10 seconds"),
-            Effect.map(
-              Option.flatMapNullishOr((catalog) =>
-                openCodeProviderModels(effectiveConfig, catalog),
-              ),
-            ),
-            Effect.orElseSucceed(() => Option.none<ReadonlyArray<ServerProviderModel>>()),
-          ),
-        },
-        { concurrency: "unbounded" },
-      ).pipe(
-        Effect.map(({ skills, commandInventory, models }) => ({
-          skills,
-          models,
-          ...commandInventory,
-        })),
-      );
-    const loadWorkspaceForCwd = (cwd: string) =>
       effectiveConfig.serverUrl.trim().length > 0
         ? Effect.scoped(
             Effect.gen(function* () {
@@ -767,7 +738,7 @@ export const OpenCodeDriver: ProviderDriver<
                   ? { serverPassword: effectiveConfig.serverPassword }
                   : {}),
               });
-              return yield* loadWorkspaceInventory(client);
+              return yield* use(client);
             }),
           )
         : serverOwner.withServer((server) =>
@@ -779,8 +750,78 @@ export const OpenCodeDriver: ProviderDriver<
                   ? { serverPassword: server.serverPassword }
                   : {}),
               })
-              .pipe(Effect.flatMap(loadWorkspaceInventory)),
+              .pipe(Effect.flatMap(use)),
           );
+    // OpenCode 1 lists a folder's commands only once every MCP server there has answered or given
+    // up, 30 seconds for one that hangs. Hanging up on that read makes the server refuse the list
+    // for that folder from then on. So the read runs on behind the scan, and one that ends after
+    // its scan asks for another, which the warm server answers at once.
+    const commandReads = new Map<
+      string,
+      {
+        readonly fiber: Fiber.Fiber<
+          Effect.Success<ReturnType<typeof OpenCodeRuntime.loadOpenCodeCommands>>,
+          unknown
+        >;
+        missed: boolean;
+      }
+    >();
+    const readCommands = (cwd: string) =>
+      Effect.uninterruptible(
+        Effect.gen(function* () {
+          const running = commandReads.get(cwd);
+          if (running) return running;
+          const fiber = yield* withWorkspaceClient(cwd, OpenCodeRuntime.loadOpenCodeCommands).pipe(
+            Effect.interruptible,
+            Effect.onExit((exit) => {
+              const missed = commandReads.get(cwd)?.missed === true;
+              commandReads.delete(cwd);
+              return missed && Exit.isSuccess(exit) ? Queue.offer(skillRescans, cwd) : Effect.void;
+            }),
+            Effect.forkIn(driverScope),
+          );
+          const read = { fiber, missed: false };
+          commandReads.set(cwd, read);
+          return read;
+        }),
+      );
+    const loadWorkspaceForCwd = (cwd: string) =>
+      withWorkspaceClient(cwd, (client) =>
+        Effect.gen(function* () {
+          const read = yield* readCommands(cwd);
+          const { skills, models } = yield* Effect.all(
+            {
+              skills: openCodeRuntime.loadOpenCodeSkills(client),
+              // A project's opencode.jsonc can define its own providers.
+              models: OpenCodeRuntime.loadOpenCodeProviderCatalog(client).pipe(
+                Effect.timeoutOption("10 seconds"),
+                Effect.map(
+                  Option.flatMapNullishOr((catalog) =>
+                    openCodeProviderModels(effectiveConfig, catalog),
+                  ),
+                ),
+                Effect.orElseSucceed(() => Option.none<ReadonlyArray<ServerProviderModel>>()),
+              ),
+            },
+            { concurrency: "unbounded" },
+          );
+          const commandInventory = yield* Fiber.join(read.fiber).pipe(
+            Effect.timeoutOption(
+              resolveProviderProbeTimeoutMs("opencode", LATE_COMMANDS_WAIT_MS, processEnv),
+            ),
+            Effect.map((commands) => {
+              if (Option.isNone(commands)) read.missed = true;
+              return {
+                commands: Option.getOrElse(commands, () => []),
+                slashCommandsPending: Option.isNone(commands),
+              };
+            }),
+            // SDK errors leave command discovery to the provider's health.
+            Effect.orElseSucceed(() => ({ commands: [], slashCommandsPending: undefined })),
+          );
+          return { skills, models, ...commandInventory };
+        }),
+      );
 
     const serverUrl = effectiveConfig.serverUrl.trim();
     const afterUpdate =
