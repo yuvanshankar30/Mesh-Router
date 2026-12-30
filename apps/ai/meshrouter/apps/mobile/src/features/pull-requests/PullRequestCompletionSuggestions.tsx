@@ -1,5 +1,5 @@
 import { msg, useGT, useMessages } from "gt-react-native";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { GlassSurface } from "../../components/ui/GlassSurface";
@@ -85,17 +85,13 @@ export function PullRequestCompletionSuggestions({
           showsVerticalScrollIndicator={false}
           accessibilityLabel={m(copy.label)}
         >
-          {completions.candidates.map((completion, index) => (
+          {completions.candidates.map((completion) => (
             <Pressable
               key={completion.token}
               accessibilityRole="button"
               accessibilityLabel={gt`Insert ${{ token: completion.token }}`}
               onPress={() => completions.select(completion)}
-              className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-              style={{
-                borderBottomWidth:
-                  index === completions.candidates.length - 1 ? 0 : StyleSheet.hairlineWidth,
-              }}
+              className="flex-row items-center gap-2.5 px-3.5 py-2.5 active:opacity-60"
             >
               <CompletionRow completion={completion} />
             </Pressable>

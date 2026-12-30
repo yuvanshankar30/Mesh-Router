@@ -185,7 +185,7 @@ const FileRow = memo(function FileRow(props: {
             )}`
       }
       onPress={() => props.onPress(file.path)}
-      className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3 active:opacity-70"
+      className="min-h-14 flex-row items-center gap-3 py-3 active:opacity-70"
     >
       <PierreEntryIcon kind="file" path={file.path} size={20} />
       <View className="min-w-0 flex-1 gap-0.5">
@@ -223,7 +223,7 @@ function FileRowSkeleton(props: { readonly index: number }) {
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      className="min-h-14 flex-row items-center gap-3 border-b border-border-subtle py-3"
+      className="min-h-14 flex-row items-center gap-3 py-3"
     >
       <View className="size-5 rounded-md bg-subtle-strong" />
       <View className="flex-1 gap-2">

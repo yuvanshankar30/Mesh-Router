@@ -26,7 +26,7 @@ export function GuideOutline({
     <View>
       <View className="mb-5 flex-row items-center justify-between">
         <View className="flex-row items-baseline gap-2">
-          <Text className="text-base font-t3-semibold">
+          <Text className="text-base font-t3-medium">
             {gt`${plural(
               { count: guide.stops.length },
               {
@@ -91,7 +91,7 @@ export function GuideOutline({
             className="flex-row gap-4 active:opacity-60"
           >
             <View className="w-8 items-center">
-              <View className="h-8 w-8 items-center justify-center rounded-full border border-border bg-grouped-card">
+              <View className="h-8 w-8 items-center justify-center rounded-full bg-grouped-card">
                 <Text className="text-sm font-t3-medium tabular-nums">{position + 1}</Text>
               </View>
               {position < guide.stops.length - 1 ? (

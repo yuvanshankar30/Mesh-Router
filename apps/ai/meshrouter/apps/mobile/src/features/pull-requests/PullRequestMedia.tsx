@@ -180,10 +180,10 @@ export function PullRequestImageAttachment(props: {
         className="gap-2 active:opacity-70"
         style={{ width: 176 }}
       >
-        <View className="overflow-hidden rounded-2xl border border-border-subtle bg-grouped-card">
+        <View className="overflow-hidden rounded-2xl bg-grouped-card">
           <Image
             source={media.uri ? { uri: media.uri, cacheKey: media.cacheKey } : null}
-            style={{ width: 174, height: 112 }}
+            style={{ width: 176, height: 112 }}
             contentFit="contain"
             cachePolicy="memory-disk"
           />

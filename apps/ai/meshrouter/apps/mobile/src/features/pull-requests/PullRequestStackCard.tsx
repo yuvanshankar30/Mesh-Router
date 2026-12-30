@@ -32,7 +32,6 @@ export function PullRequestStackCard(props: {
           title={gt({ context: "stacked pull requests" })`Stack`}
           icon={PullRequestGlyph.stack}
           value={gt`${{ position: summary.position }} of ${{ total: summary.size }}`}
-          last
         />
       </PullRequestCardGroup>
     );
@@ -51,7 +50,6 @@ export function PullRequestStackCard(props: {
         }
         expanded={expanded}
         onPress={() => setExpanded(!expanded)}
-        last={!expanded}
       />
       {expanded ? (
         <View>
@@ -82,7 +80,6 @@ export function PullRequestStackCard(props: {
                             ),
                           )
                   }
-                  last={index === stack.layers.length - 1}
                 />
               </View>
             );
