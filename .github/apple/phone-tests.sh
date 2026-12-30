@@ -55,6 +55,8 @@ run_tests() {
   shift
   for name; do only+=("-only-testing:PhoneTests/PhoneTests/$name"); done
   echo "::group::$look: $*"
+  # A test starts the app again, which can fail on a busy Mac while the last one still runs.
+  xcrun simctl terminate "$created" "$bundle" 2>/dev/null || true
   TEST_RUNNER_LOOK=$look xcodebuild test-without-building -project "$here/ui-tests/PhoneTests.xcodeproj" \
     -scheme PhoneTests -destination "id=$created" -derivedDataPath "$work/tests" \
     -resultBundlePath "$SHOTS/$look.xcresult" "${only[@]}" || true
