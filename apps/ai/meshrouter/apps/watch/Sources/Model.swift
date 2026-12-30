@@ -58,6 +58,7 @@ final class Model {
     /// only, and gone on sign-out.
     @ObservationIgnored private var accountLists: [String: [Account]] = [:]
     @ObservationIgnored private var chats: [String: Chat] = [:]
+    @ObservationIgnored private var chatOrder: [String] = []
 
     init(gate: Gate = .shared, store: UserDefaults = .standard, dictation: Dictation? = nil) {
         self.gate = gate
@@ -200,6 +201,7 @@ final class Model {
         cached = nil
         accountLists = [:]
         chats = [:]
+        chatOrder = []
         problem = nil
         store.removeObject(forKey: "home")
         for key in store.dictionaryRepresentation().keys where key.hasPrefix("last.") || key.hasPrefix("picks.") {
@@ -231,9 +233,12 @@ final class Model {
         let visit = visit
         let found = try await gate.chat(id, on: computer)
         if visit == self.visit {
-            // A few chats are plenty on a Watch, which has little memory.
-            if chats.count >= 8 { chats = [:] }
-            chats["\(computer) \(id)"] = found
+            // A few chats are plenty on a Watch, which has little memory. The one asked longest ago goes.
+            let key = "\(computer) \(id)"
+            chatOrder.removeAll { $0 == key }
+            if chatOrder.count >= 8 { chats[chatOrder.removeFirst()] = nil }
+            chatOrder.append(key)
+            chats[key] = found
         }
         return found
     }
