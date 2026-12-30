@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-list";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
@@ -187,6 +188,21 @@ describe("presentSessionRow", () => {
     expect(row({ status: "failed" }).leadTone).toBe("failed");
     expect(row({ status: "preparing" }).leadTone).toBe("muted");
     expect(row({ unread: true }).leadTone).toBe("muted");
+  });
+
+  it("says Offline only for a chat that was at work, whatever else its computer lists", () => {
+    const offline = (overrides: Parameters<typeof makeThreadShellFixture>[0]) => {
+      const thread = makeThreadShellFixture({ connectionPhase: "offline", ...overrides });
+      return line(row({ status: resolveThreadListRowStatus(thread), pr: pr(null) }, thread));
+    };
+    const running = { status: "running" } as unknown as ReturnType<
+      typeof makeThreadShellFixture
+    >["runtime"];
+    expect(offline({ runtime: running })).toBe("Offline · app [offline]");
+    expect(offline({ runtime: running, hasPendingApprovals: true })).toBe(
+      "Needs approval · app [attention]",
+    );
+    expect(offline({ runtime: null })).toBe("app · PR #12 · 2h [pull-request]");
   });
 
   it("reads the row in one sentence, saying whose lines they are", () => {
