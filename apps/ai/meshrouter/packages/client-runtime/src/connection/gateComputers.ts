@@ -186,6 +186,12 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
         described.delete(id);
       }
 
+      for (const { id, online, problem } of computers) {
+        if (!online) continue;
+        if (problem === "token") refusing.add(id);
+        else if (refusing.delete(id)) input.onCameOnline();
+      }
+
       // Each answer counts as it arrives, so a slow computer holds up no other.
       const unread = computers.filter((computer) => computer.online && !described.has(computer.id));
       let waiting = unread.length;
@@ -208,11 +214,6 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
       };
 
       const finish = Effect.sync(() => {
-        for (const { id, online, problem } of computers) {
-          if (!online) continue;
-          if (problem === "token") refusing.add(id);
-          else if (refusing.delete(id)) input.onCameOnline();
-        }
         known = nextKnownComputers(known, computers, described);
         input.write(encodeKnown(known));
         const unseen = computers.flatMap(({ id, label, online }) =>

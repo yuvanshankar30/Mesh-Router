@@ -250,7 +250,12 @@ function useHasDefaultRowLayout(): boolean {
   );
 }
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem;
+type HomeListItem =
+  | (ThreadListRowItem & {
+      /** On a group heading: the minute its snooze times hold for. */
+      readonly snoozeMinute?: string;
+    })
+  | ThreadListShelfSpacerItem;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -720,8 +725,12 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const homeListItems = insertThreadListShelfSpacer(threadListItems);
-  const hasGroupHeadings = threadListItems.some((item) => item.type === "list-group");
+  // In the item and not in extraData, so a new minute draws the headings and no other row.
+  const homeListItems: ReadonlyArray<HomeListItem> = insertThreadListShelfSpacer(
+    threadListItems.map((item) =>
+      item.type === "list-group" ? { ...item, snoozeMinute: snoozePresetMinute } : item,
+    ),
+  );
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
@@ -808,7 +817,7 @@ export function HomeScreen(props: HomeScreenProps) {
     estimatedItemSize: ESTIMATED_THREAD_LIST_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== threadListItems,
+    hasShelves: homeListItems.length !== threadListItems.length,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
@@ -838,7 +847,7 @@ export function HomeScreen(props: HomeScreenProps) {
       return true;
     }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
-      return threadListItemsAreEqual(previous, item);
+      return previous.snoozeMinute === item.snoozeMinute && threadListItemsAreEqual(previous, item);
     }
     return false;
   };
@@ -1123,9 +1132,7 @@ export function HomeScreen(props: HomeScreenProps) {
     selectThread,
     onNewThreadOnBranch: props.onNewThreadOnBranch,
     onNewThreadInProject,
-    // Group headings have menus of their own, with places for a new chat and snooze times.
-    groupDestinationsOf: hasGroupHeadings ? groupDestinationsOf : null,
-    groupSnoozeMinute: hasGroupHeadings ? snoozePresetMinute : null,
+    groupDestinationsOf,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
