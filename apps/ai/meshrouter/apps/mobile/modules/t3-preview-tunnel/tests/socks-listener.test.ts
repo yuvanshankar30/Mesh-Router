@@ -211,8 +211,8 @@ async function startTunnelServer(onMessage: (url: string, payload: Buffer) => Bu
         if (opcode === 0x9) {
           socket.write(encodeWsFrame(0xa, payload));
         } else if (opcode === 0x8) {
-          socket.write(encodeWsFrame(0x8, Buffer.alloc(0)));
-          socket.end();
+          // The client also answers a close this server sent first.
+          if (!socket.writableEnded) socket.end(encodeWsFrame(0x8, Buffer.alloc(0)));
         } else if (opcode === 0x1 || opcode === 0x2) {
           const url = req.url ?? "";
           seen.push({ url, payload });
