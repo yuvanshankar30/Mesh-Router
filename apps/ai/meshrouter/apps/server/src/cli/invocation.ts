@@ -14,6 +14,7 @@ import {
   readPosixLauncherTarget,
   resolveLauncherPath,
 } from "../cloud/pinnedRuntime.ts";
+import { ReleasesPublished } from "../cloud/releaseSource.ts";
 
 const PINNED_RUNTIME_ENTRY = /^(.*)\/runtime\/versions\/[^/]+\/t3$/;
 const MAX_SYMLINK_HOPS = 40;
@@ -203,9 +204,38 @@ const resolveInstallLauncher = Effect.gen(function* () {
     : Option.none<string>();
 });
 
+/** PowerShell runs a quoted path only through the call operator. */
+const programWord = (platform: NodeJS.Platform, path: string) => {
+  const quoted = hostShellWord(platform, path);
+  return platform === "win32" ? `& ${quoted}` : quoted;
+};
+
 /**
- * Uses this install's `t3` on PATH, the originating runner, or its absolute launcher path.
- * Arguments are quoted for POSIX shells or PowerShell on Windows.
+ * A MeshRouter built from source has no command of its own, and a `t3` on PATH would be some other
+ * install. It is named by the program that runs it and the file it runs.
+ */
+const resolveSourceCommand = Effect.gen(function* () {
+  if ((yield* ReleasesPublished) || Option.isSome(yield* resolveInstallLauncher)) {
+    return Option.none<{ readonly command: string; readonly launcher: boolean }>();
+  }
+  const entry = yield* resolveEntryPath;
+  if (entry === "") return Option.none();
+  const platform = yield* HostProcess.Platform;
+  const path = yield* Path.Path;
+  const program = yield* HostProcess.ExecutablePath;
+  const isNode = /(^|[\\/])node(\.exe)?$/i.test(program);
+  const file = hostShellWord(platform, path.resolve(entry));
+  // Plain `node` still needs PATH under sudo; a full program path does not.
+  return Option.some({
+    command: `${isNode ? "node" : programWord(platform, program)} ${file}`,
+    launcher: !isNode,
+  });
+});
+
+/**
+ * Uses this install's `t3` on PATH, the originating runner, or its absolute launcher path; a
+ * source build is named by the file it runs. Arguments are quoted for POSIX shells or PowerShell
+ * on Windows.
  */
 export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand")(function* (
   subcommand: string,
@@ -218,6 +248,13 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
     [prefix.trimEnd(), ...args.map((arg) => hostShellWord(platform, arg))].join(" ");
   const command = yield* resolveCliCommand(subcommand);
   if (command !== `t3 ${subcommand}`) return { command: withArgs(command), launcher: false };
+  const source = yield* resolveSourceCommand;
+  if (Option.isSome(source)) {
+    return {
+      command: withArgs(`${source.value.command} ${subcommand}`),
+      launcher: source.value.launcher,
+    };
+  }
   const onPath = yield* resolveCommandPath("t3");
   if (onPath !== null) {
     const path = yield* Path.Path;
@@ -260,10 +297,10 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
   }
   const launcher = yield* resolveInstallLauncher;
   if (Option.isNone(launcher)) return { command: withArgs(command), launcher: false };
-  // PowerShell runs a quoted path only through the call operator.
-  const quoted = hostShellWord(platform, launcher.value);
-  const call = platform === "win32" ? `& ${quoted}` : quoted;
-  return { command: withArgs(`${call} ${subcommand}`), launcher: true };
+  return {
+    command: withArgs(`${programWord(platform, launcher.value)} ${subcommand}`),
+    launcher: true,
+  };
 });
 
 /** A hint's command, run against the caller's `--base-dir` when one was given. */

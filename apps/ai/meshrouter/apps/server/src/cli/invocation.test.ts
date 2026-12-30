@@ -7,7 +7,12 @@ import * as Path from "effect/Path";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import { resolveRootCliCommand, resolveServerInstallation } from "./invocation.ts";
+import { ReleasesPublished } from "../cloud/releaseSource.ts";
+import {
+  resolveHostCliCommand,
+  resolveRootCliCommand,
+  resolveServerInstallation,
+} from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const rootCommand = (input: {
@@ -17,6 +22,8 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     readonly env?: Record<string, string>;
     readonly executable?: boolean;
     readonly args?: ReadonlyArray<string>;
+    /** False for a build with no downloads, which is one built from source. */
+    readonly published?: boolean;
   }) =>
     resolveRootCliCommand("browser setup", input.args).pipe(
       Effect.provideService(HostProcess.ExecutablePath, input.node),
@@ -24,6 +31,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       Effect.provideService(HostProcess.IsExecutable, input.executable ?? false),
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, { PATH: input.path ?? "", ...input.env }),
+      Effect.provideService(ReleasesPublished, input.published ?? true),
     );
 
   const pathWithT3 = Effect.gen(function* () {
@@ -50,6 +58,37 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
           path: yield* pathWithT3,
         }),
       ).toBe('sudo env "PATH=$PATH" t3 browser setup');
+    }),
+  );
+
+  it.effect("names a source build by the program and file that run it, never a `t3` on PATH", () =>
+    Effect.gen(function* () {
+      const searchPath = yield* pathWithT3;
+      const entry = "/src/Mesh Router/server/dist/bin.mjs";
+      const hint = (program: string, platform: NodeJS.Platform = "linux") =>
+        resolveHostCliCommand("pair", ["--base-dir", "/tmp/data"]).pipe(
+          Effect.provideService(HostProcess.ExecutablePath, program),
+          Effect.provideService(HostProcess.Arguments, [program, entry]),
+          Effect.provideService(HostProcess.IsExecutable, false),
+          Effect.provideService(HostProcess.Platform, platform),
+          Effect.provideService(HostProcess.Environment, { PATH: searchPath }),
+          Effect.map(({ command }) => command),
+        );
+
+      expect(yield* hint("/home/someone/.nvm/bin/node")).toBe(
+        `node '${entry}' pair --base-dir /tmp/data`,
+      );
+      expect(yield* hint("/opt/Mesh Router/MeshRouter")).toBe(
+        `'/opt/Mesh Router/MeshRouter' '${entry}' pair --base-dir /tmp/data`,
+      );
+      expect(yield* hint("/opt/MeshRouter/MeshRouter", "win32")).toBe(
+        `& "/opt/MeshRouter/MeshRouter" "${entry}" pair "--base-dir" "/tmp/data"`,
+      );
+      // `sudo` keeps PATH for a plain `node`, which it may not otherwise find.
+      const node = "/home/someone/.nvm/bin/node";
+      expect(yield* rootCommand({ node, entry, path: searchPath, published: false })).toBe(
+        `sudo env "PATH=$PATH" node '${entry}' browser setup`,
+      );
     }),
   );
 
