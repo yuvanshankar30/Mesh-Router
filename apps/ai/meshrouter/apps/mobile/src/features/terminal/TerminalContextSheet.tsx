@@ -105,10 +105,7 @@ export function TerminalContextSheet(props: {
           )}
         </View>
       </ScrollView>
-      <View
-        className="gap-3 border-t border-border px-5 pt-4"
-        style={{ paddingBottom: Math.max(16, insets.bottom) }}
-      >
+      <View className="gap-3 px-5 pt-4" style={{ paddingBottom: Math.max(16, insets.bottom) }}>
         {tooLarge ? (
           <Text className="text-sm text-foreground-muted">
             <T>Select fewer lines to fit the context limit.</T>

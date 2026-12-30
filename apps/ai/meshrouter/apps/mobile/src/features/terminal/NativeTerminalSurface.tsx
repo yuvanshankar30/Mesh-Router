@@ -186,18 +186,13 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
         />
         <Pressable
           disabled={!props.isRunning || props.readOnly}
+          className="rounded-lg bg-secondary px-2.5 py-1.5"
           style={({ pressed }) => ({
             opacity: !props.isRunning || props.readOnly ? 0.35 : pressed ? 0.65 : 1,
-            paddingHorizontal: 10,
-            paddingVertical: 6,
-            borderRadius: 8,
-            backgroundColor: theme.border,
           })}
           onPress={() => props.onInput("\u0003")}
         >
-          <Text className="text-2xs font-t3-bold" style={{ color: theme.foreground }}>
-            Ctrl-C
-          </Text>
+          <Text className="text-2xs font-t3-medium text-secondary-foreground">Ctrl-C</Text>
         </Pressable>
       </View>
     </View>
