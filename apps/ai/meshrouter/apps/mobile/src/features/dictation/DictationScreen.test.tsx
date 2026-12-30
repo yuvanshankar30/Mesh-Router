@@ -433,6 +433,7 @@ describe("Dictation tab", () => {
     expect(footer).toContain("your website’s voice typing");
     expect(footer).toContain("Apple’s built-in dictation");
     expect(footer).toContain("tones and Dictate in the keyboard stay off");
+    expect(footer).toContain("With your key, your recording");
   });
 
   it("says what Remove key does to the Watch's copy before it asks", async () => {

@@ -1,6 +1,7 @@
 import {
   throwIfVoiceTranscriptionAborted,
   VoiceTranscriptionError,
+  type PreparedVoiceTranscription,
   type VoiceTranscriber,
   type VoiceTranscriptionOptions,
 } from "@t3tools/client-runtime/voice-input";
@@ -92,17 +93,8 @@ export function createDictationTranscriber(input: {
       const state = await input.dictation.getState();
       throwIfVoiceTranscriptionAborted(options.signal);
       const { key, settings } = state;
-      if (!staysOnPhone(state)) {
-        if (key === "none") {
-          const { writer, transcriber } = chosen ?? (await chooseWithoutKey(options));
-          input.onWriter(writer);
-          return transcriber.prepare(options);
-        }
-        if (key === "unreadable") throw failure("keyUnreadable");
-      }
-      input.onWriter("engine");
       let heardNothing: string | null = null;
-      return {
+      const engine: PreparedVoiceTranscription = {
         locale: "auto",
         async transcribe(uri, { signal }) {
           throwIfVoiceTranscriptionAborted(signal);
@@ -141,6 +133,26 @@ export function createDictationTranscriber(input: {
           }
         },
       };
+      if (!staysOnPhone(state)) {
+        if (key === "none") {
+          const { writer, transcriber } = chosen ?? (await chooseWithoutKey(options));
+          input.onWriter(writer);
+          const prepared = await transcriber.prepare(options);
+          if (writer === "apple") return prepared;
+          return {
+            ...prepared,
+            // Retry can come after the person chose speech on the iPhone: then nothing may leave it.
+            transcribe: async (uri, options) =>
+              (staysOnPhone(await input.dictation.getState()) ? engine : prepared).transcribe(
+                uri,
+                options,
+              ),
+          };
+        }
+        if (key === "unreadable") throw failure("keyUnreadable");
+      }
+      input.onWriter("engine");
+      return engine;
     },
   };
 }

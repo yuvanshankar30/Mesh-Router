@@ -151,15 +151,16 @@ function mic(input: {
     totalMs: 1,
   }));
   const writers: MicWriter[] = [];
+  const dictation = createFakeMeshRouterDictation(
+    { warm, write },
+    {
+      key: input.key,
+      settings: { ...DEFAULT_DICTATION_SETTINGS, speech: input.speech ?? "groq" },
+      phone: { ...phoneModel, state: input.model ?? "ready" },
+    },
+  );
   const transcriber = createDictationTranscriber({
-    dictation: createFakeMeshRouterDictation(
-      { warm, write },
-      {
-        key: input.key,
-        settings: { ...DEFAULT_DICTATION_SETTINGS, speech: input.speech ?? "groq" },
-        phone: { ...phoneModel, state: input.model ?? "ready" },
-      },
-    ),
+    dictation,
     website,
     getApple,
     onWriter: (writer) => writers.push(writer),
@@ -171,7 +172,7 @@ function mic(input: {
     const prepared = await transcriber.prepare({ signal });
     return prepared.transcribe(uri, { signal });
   };
-  return { record, website, apple, getApple, warm, write, writers };
+  return { transcriber, dictation, record, website, apple, getApple, warm, write, writers };
 }
 
 it.each([
@@ -223,6 +224,29 @@ it("doesn't turn to Apple when the website fails after recording", async () => {
   await expect(run.record()).rejects.toBe(refused);
   expect(run.getApple).not.toHaveBeenCalled();
 });
+
+it.each([
+  { model: "ready", retried: { text: "engine" } },
+  { model: "missing", retried: { code: "transcription-failed" } },
+] as const)(
+  "keeps a retried recording from the website once speech on the iPhone is chosen: model $model",
+  async ({ model, retried }) => {
+    const run = mic({ key: "none", model });
+    const send = vi.fn(() => Promise.reject(refused));
+    run.website.prepare.mockResolvedValue({ locale: "auto", transcribe: send });
+    const options = { signal: new AbortController().signal };
+    await run.transcriber.check!(options);
+    const prepared = await run.transcriber.prepare(options);
+    await expect(prepared.transcribe(uri, options)).rejects.toBe(refused);
+    await run.dictation.saveSettings({ ...DEFAULT_DICTATION_SETTINGS, speech: "phone" });
+    const retry = prepared.transcribe(uri, options).then(
+      (text) => ({ text }),
+      (error: unknown) => error,
+    );
+    await expect(retry).resolves.toMatchObject(retried);
+    expect(send).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("asks anew at each recording, and a cancelled one chooses nobody", async () => {
   const run = mic({ key: "none", website: refused });

@@ -558,7 +558,7 @@ function DictationPage({
   const wordsUnsaved =
     wordsDraft !== null &&
     formatWordsText(parseWordsText(wordsDraft)) !== formatWordsText(settings.words);
-  const privacy = gt`Your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
+  const privacy = gt`With your key, your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
   const keyProblem = keyFailed
     ? say(dictationProblemMessage("failed"))
     : keyResult && !keyResult.saved
