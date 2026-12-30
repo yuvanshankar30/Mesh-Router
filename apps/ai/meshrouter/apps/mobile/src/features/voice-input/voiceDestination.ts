@@ -45,7 +45,7 @@ import { getLocalVoiceTranscriber } from "../../native/voiceTranscription";
 import { lastDictationAtom, micWriterAtom } from "./dictationState";
 import { createDictationTranscriber } from "./dictationTranscriber";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
-import { gateTranscriber } from "./gateTranscriber";
+import { askGateVoice, gateTranscriber } from "./gateTranscriber";
 import { readVoiceGrant, writeVoiceGrant, type VoiceGrant } from "./voiceGrantStorage";
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(Atom.keepAlive);
@@ -288,6 +288,7 @@ const GATE_ROUTE = {
     ? createDictationTranscriber({
         dictation: meshrouterDictation,
         website: gateTranscriber,
+        askWebsite: askGateVoice,
         getApple: () => getLocalVoiceTranscriber().catch(() => null),
         onWriter: (writer) => appAtomRegistry.set(micWriterAtom, writer),
         onOutcome: (outcome) => appAtomRegistry.set(lastDictationAtom, outcome),

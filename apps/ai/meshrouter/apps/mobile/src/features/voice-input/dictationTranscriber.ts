@@ -48,8 +48,10 @@ function staysOnPhone({ settings, phone }: DictationState) {
  */
 export function createDictationTranscriber(input: {
   readonly dictation: Pick<MeshRouterDictation, "getState" | "warm" | "write" | "cancel">;
-  /** Used without a key, when its check finds no reason against it. */
+  /** Used without a key, when the website says it can write. */
   readonly website: VoiceTranscriber;
+  /** True when the website said yes, false when it did not answer. Throws when it can't write. */
+  readonly askWebsite: (options: VoiceTranscriptionOptions) => Promise<boolean>;
   /** Apple's own dictation, or null where this iPhone has none. */
   readonly getApple: () => Promise<VoiceTranscriber | null>;
   readonly onWriter: (writer: MicWriter) => void;
@@ -61,16 +63,20 @@ export function createDictationTranscriber(input: {
   let chosen: WithoutKey | null = null;
 
   async function chooseWithoutKey(options: VoiceTranscriptionOptions): Promise<WithoutKey> {
+    const website: WithoutKey = { writer: "website", transcriber: input.website };
+    let refusal: unknown;
     try {
-      await input.website.check?.(options);
-      return { writer: "website", transcriber: input.website };
+      if (await input.askWebsite(options)) return website;
     } catch (error) {
-      throwIfVoiceTranscriptionAborted(options.signal);
-      const apple = await input.getApple();
-      throwIfVoiceTranscriptionAborted(options.signal);
-      if (!apple) throw error;
-      return { writer: "apple", transcriber: apple };
+      refusal = error;
     }
+    throwIfVoiceTranscriptionAborted(options.signal);
+    const apple = await input.getApple();
+    throwIfVoiceTranscriptionAborted(options.signal);
+    if (apple) return { writer: "apple", transcriber: apple };
+    if (refusal !== undefined) throw refusal;
+    // No answer and no Apple dictation here: the website is the only one left to try.
+    return website;
   }
 
   return {

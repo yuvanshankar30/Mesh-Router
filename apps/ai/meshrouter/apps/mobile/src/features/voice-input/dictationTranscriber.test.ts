@@ -28,6 +28,7 @@ async function start(write: (quiet: boolean) => Promise<DictationOutcome>) {
   const prepared = await createDictationTranscriber({
     dictation,
     website: { prepare: vi.fn() },
+    askWebsite: async () => true,
     getApple: async () => null,
     onWriter: () => {},
     onOutcome,
@@ -128,19 +129,18 @@ function mic(input: {
   readonly key: DictationState["key"];
   readonly speech?: "phone";
   readonly model?: PhoneModel["state"];
-  /** Why the website can't write: signed out, or no key there. */
-  readonly website?: Error;
+  /** Why the website can't write: signed out, or no key there. "silent" when it doesn't answer. */
+  readonly website?: Error | "silent";
   readonly apple?: "missing";
 }) {
   const writes = (text: string) => ({
     prepare: vi.fn(async () => ({ locale: "auto", transcribe: async () => text })),
   });
-  const website = {
-    ...writes("website"),
-    check: vi.fn(async () => {
-      if (input.website) throw input.website;
-    }),
-  };
+  const website = writes("website");
+  const askWebsite = vi.fn(async () => {
+    if (input.website instanceof Error) throw input.website;
+    return input.website !== "silent";
+  });
   const apple = writes("apple");
   const getApple = vi.fn(async () => (input.apple === "missing" ? null : apple));
   const warm = vi.fn();
@@ -162,6 +162,7 @@ function mic(input: {
   const transcriber = createDictationTranscriber({
     dictation,
     website,
+    askWebsite,
     getApple,
     onWriter: (writer) => writers.push(writer),
     onOutcome: () => {},
@@ -172,7 +173,17 @@ function mic(input: {
     const prepared = await transcriber.prepare({ signal });
     return prepared.transcribe(uri, { signal });
   };
-  return { transcriber, dictation, record, website, apple, getApple, warm, write, writers };
+  return {
+    transcriber,
+    dictation,
+    record,
+    website,
+    askWebsite,
+    getApple,
+    warm,
+    write,
+    writers,
+  };
 }
 
 it.each([
@@ -187,13 +198,14 @@ it.each([
   { chosen: "a Groq key", key: "saved", writer: "engine" },
   { chosen: "nothing, the website can write", key: "none", writer: "website" },
   { chosen: "nothing, the website can't write", key: "none", website: refused, writer: "apple" },
+  { chosen: "nothing, no answer", key: "none", website: "silent", writer: "apple" },
 ] as const)("with $chosen, only the $writer writes", async ({ writer, ...given }) => {
   const run = mic(given);
   await expect(run.record()).resolves.toBe(writer);
   expect(run.writers).toEqual([writer]);
   expect(run.warm).toHaveBeenCalledTimes(writer === "engine" ? 1 : 0);
   expect(run.write).toHaveBeenCalledTimes(writer === "engine" ? 1 : 0);
-  expect(run.website.check).toHaveBeenCalledTimes(writer === "engine" ? 0 : 1);
+  expect(run.askWebsite).toHaveBeenCalledTimes(writer === "engine" ? 0 : 1);
   expect(run.website.prepare).toHaveBeenCalledTimes(writer === "website" ? 1 : 0);
   expect(run.getApple).toHaveBeenCalledTimes(writer === "apple" ? 1 : 0);
 });
@@ -205,7 +217,7 @@ it.each([
   const run = mic(given);
   await expect(run.record()).rejects.toMatchObject({ code: "transcription-failed" });
   expect(run.writers).toEqual([]);
-  expect(run.website.check).not.toHaveBeenCalled();
+  expect(run.askWebsite).not.toHaveBeenCalled();
   expect(run.getApple).not.toHaveBeenCalled();
 });
 
@@ -213,6 +225,11 @@ it("says why the website can't write where Apple's dictation is missing", async 
   const run = mic({ key: "none", website: refused, apple: "missing" });
   await expect(run.record()).rejects.toBe(refused);
   expect(run.writers).toEqual([]);
+});
+
+it("still tries a website that doesn't answer where Apple's dictation is missing", async () => {
+  const run = mic({ key: "none", website: "silent", apple: "missing" });
+  await expect(run.record()).resolves.toBe("website");
 });
 
 it("doesn't turn to Apple when the website fails after recording", async () => {
@@ -251,14 +268,14 @@ it.each([
 it("asks anew at each recording, and a cancelled one chooses nobody", async () => {
   const run = mic({ key: "none", website: refused });
   const cancelled = new AbortController();
-  run.website.check.mockImplementationOnce(async () => {
+  run.askWebsite.mockImplementationOnce(async () => {
     cancelled.abort();
     throw refused;
   });
   await expect(run.record(cancelled.signal)).rejects.toMatchObject({ code: "cancelled" });
   expect(run.getApple).not.toHaveBeenCalled();
   await expect(run.record()).resolves.toBe("apple");
-  run.website.check.mockResolvedValueOnce(undefined);
+  run.askWebsite.mockResolvedValueOnce(true);
   await expect(run.record()).resolves.toBe("website");
   expect(run.writers).toEqual(["apple", "website"]);
 });
