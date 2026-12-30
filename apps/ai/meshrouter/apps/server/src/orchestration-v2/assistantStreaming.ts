@@ -194,6 +194,7 @@ function hasOpenMarkdown(text: string): boolean {
 /** The start of `text` to show before its first paragraph ends, or null to keep waiting. */
 function openingOf(text: string, overdue: boolean): string | null {
   const fits = (end: number) => {
+    if (end < 0) return null;
     const piece = text.slice(0, end);
     return piece.trim().length >= OPENING_MIN_LENGTH && !hasOpenMarkdown(piece) ? piece : null;
   };
