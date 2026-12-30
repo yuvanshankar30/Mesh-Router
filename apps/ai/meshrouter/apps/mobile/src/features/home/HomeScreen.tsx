@@ -283,6 +283,16 @@ function createListScrollAnchor() {
   };
 }
 
+// The map is in the list's extraData, so a new one draws every row again. The compiler does not
+// cache it without `useMemo`; see src/reactCompilerCoverage.test.ts.
+function projectsByScopedKey(projects: ReadonlyArray<EnvironmentProject>) {
+  const map = new Map<string, EnvironmentProject>();
+  for (const project of projects) {
+    map.set(scopedProjectKey(project.environmentId, project.id), project);
+  }
+  return map;
+}
+
 function HomeTopContentSpacer() {
   return <View style={{ height: ANDROID_LIST_TOP_SPACER_HEIGHT }} />;
 }
@@ -471,13 +481,7 @@ export function HomeScreen(props: HomeScreenProps) {
     () => homeProjectIconFallbacksByKey(projectScopes),
     [projectScopes],
   );
-  const projectByKey = (() => {
-    const map = new Map<string, EnvironmentProject>();
-    for (const project of props.projects) {
-      map.set(scopedProjectKey(project.environmentId, project.id), project);
-    }
-    return map;
-  })();
+  const projectByKey = useMemo(() => projectsByScopedKey(projects), [projects]);
 
   const projectScopeKey = props.selectedProjectKey;
   // An archived project's filter reads as all projects, matching the filter menu.
@@ -717,6 +721,7 @@ export function HomeScreen(props: HomeScreenProps) {
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
   const homeListItems = insertThreadListShelfSpacer(threadListItems);
+  const hasGroupHeadings = threadListItems.some((item) => item.type === "list-group");
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
@@ -1114,6 +1119,13 @@ export function HomeScreen(props: HomeScreenProps) {
     pane,
     rowPane,
     namesEnvironments,
+    fullSwipeWidth,
+    selectThread,
+    onNewThreadOnBranch: props.onNewThreadOnBranch,
+    onNewThreadInProject,
+    // Group headings have menus of their own, with places for a new chat and snooze times.
+    groupDestinationsOf: hasGroupHeadings ? groupDestinationsOf : null,
+    groupSnoozeMinute: hasGroupHeadings ? snoozePresetMinute : null,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
