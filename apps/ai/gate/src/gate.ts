@@ -572,7 +572,9 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       storage.transactionSync(() => {
         for (const row of upsert)
           sql.exec(
-            "INSERT OR REPLACE INTO saved (person, computer, session, updated, row) VALUES (?, ?, ?, ?, ?)",
+            `INSERT INTO saved (person, computer, session, updated, row) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(person, computer, session) DO UPDATE SET updated = excluded.updated, row = excluded.row
+             WHERE excluded.updated >= saved.updated`,
             person,
             row.computer,
             row.sessionId,
