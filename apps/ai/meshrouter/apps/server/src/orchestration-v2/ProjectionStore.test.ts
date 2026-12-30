@@ -2399,6 +2399,18 @@ it.effect("shells carry the agent's last finished words only while its turn runs
     assert.equal(yield* line, "I read the store_and_tests.");
     yield* say(`${"\u{1f600}".repeat(79)}a${"b".repeat(5_000)}`, {}, "late");
     assert.equal(yield* line, `${"\u{1f600}".repeat(79)}a`);
+    // `line` also checks that both ways to build a shell row agree.
+    for (const [text, shown] of [
+      ["**Done.** I ran `vp test` now", "Done. I ran vp test now"],
+      ["## Plan\n\nRead the _store_ first.", "Read the store first."],
+      ["```bash\nvp test\n```\nThe tests pass.", "The tests pass."],
+      ["| a | b |\n| - | - |\n| 1 | 2 |\n\nTwo columns.", "Two columns."],
+      ["```bash\nvp test\n```", null],
+      [`## ${"b".repeat(1_000)}\n\nToo far down.`, null],
+    ] as const) {
+      yield* say(text, {}, "late");
+      assert.equal(yield* line, shown);
+    }
 
     const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
     yield* store.getThreadShell(run.threadId).pipe(

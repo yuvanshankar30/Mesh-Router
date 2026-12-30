@@ -26,11 +26,11 @@ function Glyph(props: {
   const { glyph, pr } = props;
   switch (glyph) {
     case "idle":
-      return <View className="size-2.5 rounded-full border-[1.5px] border-status-idle" />;
+      return <View className="size-[10px] rounded-full border-[1.5px] border-status-idle" />;
     case "done":
       return <View className="size-[9px] rounded-full bg-status-done" />;
     case "attention":
-      return <View className="size-2.5 rounded-full bg-status-waiting-dot" />;
+      return <View className="size-[10px] rounded-full bg-status-waiting-dot" />;
     case "working":
       return <WorkingRing size={16} />;
     case "pull-request": {
@@ -78,7 +78,7 @@ export function SessionStatusGlyph(props: {
   return (
     <Pressable
       // 44pt of touch in the slot's 24pt of layout.
-      className="-m-2.5 size-[44px] items-center justify-center active:opacity-60"
+      className="-m-[10px] size-[44px] items-center justify-center active:opacity-60"
       accessibilityRole="button"
       accessibilityLabel={props.action.label}
       onPress={props.action.onPress}

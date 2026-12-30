@@ -16,7 +16,7 @@ import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import { buildThreadListRowItems } from "@t3tools/client-runtime/state/thread-list";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
-import { threadListItemsAreEqual } from "./threadListNesting";
+import { nestThreadListRows, threadListItemsAreEqual } from "./threadListNesting";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 
 vi.mock("../../state/threads", () => ({
@@ -764,4 +764,42 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
     isSimpleActiveInsertion(base, list([pinned, row("p2", "card", true), a1, a2, settled])),
   ).toBe(false);
   expect(isSimpleActiveInsertion(base, list([pinned, row("n1"), a2, a1, settled]))).toBe(false);
+});
+
+it("anchors the phone's flat list under its Pinned and Recent headings", () => {
+  const env = EnvironmentId.make("environment-1");
+  const row = (id: string, pinned = false, variant: "card" | "slim" = "card") => ({
+    thread: presentThreadShell(env, makeRawThreadShell({ id: ThreadId.make(id), title: id })),
+    variant,
+    snoozed: false,
+    pinned,
+    wokeAt: null,
+    isLast: false,
+  });
+  const list = (rows: ReadonlyArray<ReturnType<typeof row>>) =>
+    nestThreadListRows({
+      mode: "recent",
+      pinnedEndIndex: rows.filter((entry) => entry.pinned).length,
+      items: buildThreadListRowItems({
+        items: rows,
+        pendingTasks: [],
+        settledCount: 1,
+        settledShelfExpanded: true,
+        settledShelfHeaderIndex: rows.length - 1,
+      }),
+      delegatedChildren: new Map(),
+      collapsedKeys: new Set(),
+      queuedThreadKeys: new Set(),
+      selectedThreadKey: null,
+    });
+  const [pinned, active, settled] = [row("p1", true), row("a1"), row("s1", false, "slim")];
+  for (const above of [[], [pinned]]) {
+    const before = list([...above, active, settled]);
+    expect(isSimpleActiveInsertion(before, list([...above, row("n1"), active, settled]))).toBe(
+      true,
+    );
+    expect(
+      isSimpleActiveInsertion(before, list([...above, active, row("s2", false, "slim"), settled])),
+    ).toBe(false);
+  }
 });

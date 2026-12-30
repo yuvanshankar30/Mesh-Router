@@ -10,7 +10,7 @@ const SPACE_ABOVE = {
   /** Under the screen's title. */
   none: "",
   /** Inside a section, right under its label. */
-  group: "pt-3.5",
+  group: "pt-[14px]",
   section: "pt-[34px]",
 } as const;
 
@@ -35,7 +35,7 @@ export function SessionSectionHeading(props: {
   const label = {
     accessibilityLabel: props.accessibilityLabel ?? props.title,
     accessibilityRole: "header",
-    className: "min-w-0 flex-1 flex-row items-center gap-1.5 pb-2.5",
+    className: "min-w-0 flex-1 flex-row items-center gap-[6px] pb-[10px]",
   } as const;
   const content = (
     <>
@@ -50,7 +50,7 @@ export function SessionSectionHeading(props: {
     </>
   );
   return (
-    <View className={cn("flex-row items-center px-6", SPACE_ABOVE[props.space ?? "section"])}>
+    <View className={cn("flex-row items-center px-[24px]", SPACE_ABOVE[props.space ?? "section"])}>
       {fold ? (
         <Pressable
           {...label}

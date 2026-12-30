@@ -6,9 +6,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { MOBILE_TYPOGRAPHY } from "../../lib/typography";
 import { presentSessionRow } from "./sessionRowPresentation";
-import { SessionRow } from "./SessionRow";
+import { fitSessionRowPlace, SessionRow } from "./SessionRow";
 
 const text = vi.hoisted(() => ({ scale: 1 }));
+const screen = vi.hoisted(() => ({ width: 402 }));
 
 vi.mock("react-native", () => {
   const Box = (props: {
@@ -27,7 +28,12 @@ vi.mock("react-native", () => {
       {props.children}
     </div>
   );
-  return { I18nManager: { isRTL: false }, Pressable: Box, View: Box };
+  return {
+    I18nManager: { isRTL: false },
+    Pressable: Box,
+    View: Box,
+    useWindowDimensions: () => ({ width: screen.width }),
+  };
 });
 vi.mock("react-native-reanimated", () => ({
   default: {
@@ -152,6 +158,50 @@ describe("the phone's chat row", () => {
     expect(markup).toContain("shrink-0 flex-row items-center gap-1.5");
     expect(markup).toMatch(/\+(<!-- -->)?462,060/);
     expect(markup).toMatch(/−(<!-- -->)?94,840/);
+  });
+
+  describe("on a 375 pt phone", () => {
+    /** What the names, the lead and the tail share: the screen without margins, gap and slot. */
+    const WIDTH = 375 - 48 - 16 - 24;
+    const working = (additions: number, deletions: number) =>
+      present({
+        status: "working",
+        project: LONG_PROJECT,
+        computer: "workstation",
+        elapsedLabel: "1h 25m",
+        thread: { activityLine: null, changes: { additions, deletions }, runtime: null },
+      });
+    const fitLine = (presentation: ReturnType<typeof present>, width = WIDTH, textScale = 1) =>
+      fitSessionRowPlace(presentation, { width, textScale, locale: "en-US" });
+
+    it("leaves the computer out only when the numbers need its room", () => {
+      expect(fitLine(working(31, 4)).place).toEqual([LONG_PROJECT, "workstation"]);
+      const full = working(462060, 194840);
+      expect(fitLine(full)).toMatchObject({ place: [LONG_PROJECT], wraps: false });
+      expect(full.accessibilityLabel).toContain("workstation");
+
+      screen.width = 375;
+      const markup = render({ presentation: full });
+      screen.width = 402;
+      expect(markup).not.toContain("workstation");
+      expect(markup).toMatch(/−(<!-- -->)?194,840/);
+    });
+
+    it("then narrows the names, and wraps when no name has room", () => {
+      const full = working(462060, 194840);
+      const nested = fitLine(full, WIDTH - 20);
+      expect(nested.minWidth).toBeLessThan(56);
+      expect(nested.wraps).toBe(false);
+      expect(fitLine(full, WIDTH, 1.4).wraps).toBe(true);
+    });
+
+    it("keeps a line without numbers or time as it is", () => {
+      expect(fitLine(present({ status: "approval", computer: "workstation" }), 10)).toMatchObject({
+        place: ["app", "workstation"],
+        minWidth: 56,
+        wraps: false,
+      });
+    });
   });
 
   it("keeps a short name whole while the long one beside it shrinks", () => {

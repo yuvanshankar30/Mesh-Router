@@ -46,6 +46,8 @@ export interface SessionRowPresentation {
   readonly leadTone: "muted" | "waiting" | "failed";
   /** The parts that are cut when the line is full, each by itself. */
   readonly place: ReadonlyArray<string>;
+  /** The last of several parts is the computer, the first thing to leave out of a full line. */
+  readonly computerLast: boolean;
   readonly tail: SessionRowTail | null;
   readonly glyph: SessionRowGlyph | null;
   readonly accessibilityLabel: string;
@@ -185,6 +187,7 @@ export function presentSessionRow(
       lead: line.lead,
       leadTone: line.leadTone ?? "muted",
       place: line.place,
+      computerLast: computer !== null && line.place.length > 1 && line.place.at(-1) === computer,
       tail: line.tail,
       glyph: line.glyph,
       accessibilityLabel: [
@@ -320,6 +323,7 @@ export function presentPendingSessionRow(
     lead,
     leadTone: "muted",
     place: [project, draft ? input.branch : null, input.computer].filter(present),
+    computerLast: false,
     tail: null,
     glyph: draft ? "draft" : "unsent",
     accessibilityLabel: [input.title, lead, input.project, input.branch, input.computer]

@@ -199,7 +199,7 @@ export function WorkspaceConnectionLine(props: {
         disabled={syncing}
         hitSlop={12}
         onPress={props.onPress}
-        className="min-w-0 shrink flex-row items-center gap-2 active:opacity-70"
+        className="min-w-0 shrink flex-row items-center gap-[8px] active:opacity-70"
         style={{ height }}
       >
         <SymbolView

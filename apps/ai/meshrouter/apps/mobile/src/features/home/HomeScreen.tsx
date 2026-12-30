@@ -1022,7 +1022,12 @@ export function HomeScreen(props: HomeScreenProps) {
         timeLabel={item.timeLabel}
         elapsedLabel={item.elapsedLabel}
         // A row inside its project's folder, or under its parent chat, need not name the project.
-        projectShown={item.subchat !== true && (item.item.variant !== "folder" || item.item.pinned)}
+        // Under Pinned no heading says it, and there a group's unpinned member is a folder row
+        // one level in.
+        projectShown={
+          item.subchat !== true &&
+          (item.item.variant !== "folder" || item.item.pinned || item.depth === 1)
+        }
         searchResult={hasSearchQuery}
         project={projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? null}
         projectDisplayName={
@@ -1243,7 +1248,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   />
                   {/* With no computer connected, the text above already says why. */}
                   {isGateApp && props.catalogState.hasReadyEnvironment ? (
-                    <View className="px-2">
+                    <View className="px-[10px]">
                       <MissingComputers />
                     </View>
                   ) : null}
@@ -1475,7 +1480,7 @@ export function HomeScreen(props: HomeScreenProps) {
                       />
                     ) : null}
                     {isGateApp ? (
-                      <View className={phoneList ? "px-2" : undefined}>
+                      <View className={phoneList ? "px-[10px]" : undefined}>
                         <MissingComputers />
                       </View>
                     ) : null}

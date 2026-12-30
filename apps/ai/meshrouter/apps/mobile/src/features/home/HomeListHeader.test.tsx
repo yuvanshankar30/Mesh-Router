@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { HomeListComputer } from "./home-list-filter-menu";
 import { HomeListHeader } from "./HomeListHeader";
 
+const text = vi.hoisted(() => ({ scale: 1 }));
+
 vi.mock("react-native", () => {
   const Box = (props: {
     accessibilityLabel?: string;
@@ -24,7 +26,7 @@ vi.mock("react-native", () => {
       {props.children}
     </div>
   );
-  return { Pressable: Box, View: Box, useWindowDimensions: () => ({ fontScale: 1 }) };
+  return { Pressable: Box, View: Box, useWindowDimensions: () => ({ fontScale: text.scale }) };
 });
 vi.mock("../../components/ui/AppText", () => {
   const Text = (props: { accessibilityRole?: string; children: ReactNode }) => (
@@ -91,6 +93,17 @@ describe("the head of the phone's chat list", () => {
     const only = render({ computers: [computer("studio", true)] });
     expect(only).toContain(">Offline<");
     expect(only).toContain('data-menu="Manage computers"');
+  });
+
+  it("puts the word Offline under the computer's name at the largest text", () => {
+    const computers = [computer("studio", true)];
+    const beside = /flex-1 flex-row items-center"><span>studio</;
+    expect(render({ computers })).toMatch(beside);
+    text.scale = 2;
+    const large = render({ computers });
+    text.scale = 1;
+    expect(large).not.toMatch(beside);
+    expect(large).toContain("<span>studio</span><span>Offline</span>");
   });
 
   it("names no computers before one is known", () => {
