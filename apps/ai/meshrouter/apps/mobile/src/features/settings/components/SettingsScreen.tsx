@@ -5,16 +5,23 @@ import { View } from "react-native";
 import type { AppBarProps } from "../../../components/ui/AppBar.types";
 import { AppBar } from "../../../components/ui/AppBar";
 import { ScreenContent as SettingsScreenContent } from "../../../components/ui/ScreenContent";
-import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../../layout/workspace/WorkspaceTabsContext";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useCompactWorkspaceTabs } from "../../layout/workspace/useSystemWorkspaceTabBar";
 import { useSettingsPageBack } from "../useSettingsPageBack";
 import {
   ScreenScrollViewBottomInset,
+  ScreenScrollViewPageTitle,
   ScreenScrollViewSurface,
 } from "../../../components/ui/ScreenScrollView";
 
 export { SettingsScreenContent };
+
+/** The space between the sections of a settings page. */
+export const SECTION_GAP = 24;
 
 export function SettingsScreen(
   props: Pick<
@@ -42,6 +49,13 @@ export function SettingsScreen(
   // Opened as a workspace tab, the Settings list has nothing to go back to.
   const workspaceRoot = props.workspaceRoot || (workspace !== null && route.name === "Settings");
 
+  const tab = useWorkspaceTabsSelector((state) => state.selectedTab);
+  const page =
+    props.workspaceRoot && workspace?.phoneDock && (tab === "usage" || tab === "dictation")
+      ? // Usage puts its parts in one box of its own.
+        { tab, title: props.title, gap: tab === "usage" ? 0 : SECTION_GAP }
+      : null;
+
   const surfaceClassName = workspaceRoot || cover ? "bg-screen" : "bg-sheet";
 
   return (
@@ -61,9 +75,11 @@ export function SettingsScreen(
       />
       <ScreenScrollViewBottomInset value={deviceType === "pad" || compactTabs ? 80 : 0}>
         <ScreenScrollViewSurface value={surfaceClassName}>
-          <SettingsScreenContent avoidsKeyboard={Boolean(props.search)}>
-            {props.children}
-          </SettingsScreenContent>
+          <ScreenScrollViewPageTitle value={page}>
+            <SettingsScreenContent avoidsKeyboard={Boolean(props.search)}>
+              {props.children}
+            </SettingsScreenContent>
+          </ScreenScrollViewPageTitle>
         </ScreenScrollViewSurface>
       </ScreenScrollViewBottomInset>
     </View>

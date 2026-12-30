@@ -22,3 +22,25 @@ export function threadDragAction(
 ) {
   return ThreadOrder.threadDragAction(source, destination, resolve);
 }
+
+/** An empty group has nothing to arrange, so the sheet leaves its heading out. */
+export function showsArrangementSection(
+  section: "pinned" | "active" | "snoozed" | "settled",
+  count: number,
+): boolean {
+  return count > 0 || section === "active" || section === "settled";
+}
+
+/**
+ * Where a chat dropped on a row goes. With nothing pinned the list starts with the Active heading,
+ * so a drop on that heading pins.
+ */
+export function arrangementDropSection<Section extends string>(row: {
+  readonly section: Section;
+  readonly thread?: unknown;
+  readonly offset: number;
+}): Section | "pinned" {
+  return row.section === "active" && row.thread === undefined && row.offset === 0
+    ? "pinned"
+    : row.section;
+}

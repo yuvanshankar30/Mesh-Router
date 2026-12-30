@@ -56,6 +56,8 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { SharedSlotPageTitle } from "../layout/workspace/SharedSlotTitle";
+import { useWorkspaceTitleScroll } from "../layout/workspace/WorkspacePageTitle";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
@@ -128,6 +130,10 @@ export function PullRequestsScreen(
       animated: false,
     });
   });
+  const titled = workspace.phoneDock !== undefined && tab.searchMode === "resting";
+  const reportTitleScroll = useWorkspaceTitleScroll("pullRequests", titled, () =>
+    workspace.getScrollOffset("pullRequests"),
+  );
   const maintainVisiblePosition = {
     data: tab.searchMode === "resting",
     shouldRestorePosition: () => workspace.getScrollOffset("pullRequests") > 0,
@@ -341,10 +347,9 @@ export function PullRequestsScreen(
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
-          workspace.recordScrollOffset(
-            "pullRequests",
-            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
-          );
+          const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
+          workspace.recordScrollOffset("pullRequests", offset);
+          reportTitleScroll(offset);
         }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -353,6 +358,7 @@ export function PullRequestsScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            {titled ? <SharedSlotPageTitle tab="pullRequests" /> : null}
             <PullRequestListFilters
               sidebar={sidebar}
               savedViewsMenu={

@@ -214,8 +214,6 @@ export function SessionRow(props: {
     readonly onPress: () => void;
   } | null;
   readonly depth?: number | undefined;
-  /** Its computer is still checking in, so what it says can be old. */
-  readonly dimmed?: boolean;
   /** Shown in place of the grey line, such as the message a search found. */
   readonly detail?: ReactNode;
   /** Set while chats are being selected. */
@@ -307,7 +305,7 @@ export function SessionRow(props: {
     </>
   );
   const className = "flex-row items-start py-[13px]";
-  const style = { gap: CHECKBOX.gap, paddingHorizontal: MARGIN, opacity: props.dimmed ? 0.76 : 1 };
+  const style = { gap: CHECKBOX.gap, paddingHorizontal: MARGIN };
   return selecting ? (
     <Animated.View entering={slideIn} className={className} style={style}>
       {content}

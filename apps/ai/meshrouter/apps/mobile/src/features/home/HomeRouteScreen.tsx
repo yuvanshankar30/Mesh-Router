@@ -219,7 +219,7 @@ export function HomeRouteScreen() {
           onChangeText: setSearchQuery,
           onActiveChange: setAndroidSearchActive,
           placeholder: gt({ context: "search field placeholder" })`Search`,
-          accessibilityLabel: gt`Search threads`,
+          accessibilityLabel: gt`Search chats`,
         }}
         filter={{
           customized: selectedEnvironmentId !== null || selectedProjectKey !== null,

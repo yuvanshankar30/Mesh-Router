@@ -38,7 +38,10 @@ export function segmentedControlColors(
   const card = variant === "card";
   if (!card && platform === "ios") {
     const trackColor = flattenThemeColor(colors["--color-secondary"], colors["--color-screen"]);
-    const selectedColor = colors["--color-screen"];
+    // The chosen part is the lighter one in both appearances, as on Apple's own control.
+    const selectedColor = dark
+      ? flattenThemeColor(themeColorWithAlpha(colors["--color-foreground"], 0.18), trackColor)
+      : colors["--color-screen"];
     return {
       trackColor,
       selectedColor,

@@ -8,6 +8,7 @@ import { AppText, ControlText } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { lineLimit } from "../../lib/lineLimit";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
+import { WORKSPACE_PAGE_TITLES, WorkspacePageTitle } from "../layout/workspace/WorkspacePageTitle";
 import { SessionSectionHeading } from "../threads/SessionSectionHeading";
 import { buildHomeComputerMenu, type HomeListComputer } from "./home-list-filter-menu";
 import { WorkspaceConnectionLine } from "./WorkspaceConnectionTitle";
@@ -155,21 +156,15 @@ export function HomeListHeader(
   },
 ) {
   const gt = useGT();
+  const m = useMessages();
   const { project } = props;
   return (
-    <View className={props.searching ? "pt-[8px]" : "pt-[14px]"}>
+    <View className={props.searching ? "pt-[8px]" : undefined}>
       {props.searching ? null : (
         <>
-          <View className="gap-[4px] px-[24px] pb-[12px]">
-            <AppText
-              accessibilityRole="header"
-              textRole="pageTitle"
-              className="font-t3-semibold text-foreground"
-            >
-              {gt({ context: "screen title, the list of chats" })`Chats`}
-            </AppText>
+          <WorkspacePageTitle title={m(WORKSPACE_PAGE_TITLES.threads)}>
             <WorkspaceConnectionLine loading={props.loading} onPress={props.onManageEnvironments} />
-          </View>
+          </WorkspacePageTitle>
           {props.computers.length > 0 ? (
             <>
               <SessionSectionHeading

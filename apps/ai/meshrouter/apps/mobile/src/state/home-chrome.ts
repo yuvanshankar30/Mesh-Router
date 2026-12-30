@@ -1,6 +1,8 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import * as Atom from "effect/reactivity/Atom";
 
+import type { WorkspaceSearchTab } from "../features/layout/workspace/workspace-tabs-state";
+
 /** What the chat list hands to the More button in the header above it. */
 export interface HomeMenu {
   readonly actions: MenuAction[];
@@ -18,8 +20,7 @@ export const homeMenuAtom = Atom.make<HomeMenu | null>(null).pipe(
   Atom.withLabel("mobile:home-menu"),
 );
 
-/** The large title has scrolled away, so the header shows it. */
-export const homeTitleShownAtom = Atom.make(false).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("mobile:home-title-shown"),
+/** The tab's large title has scrolled away, so the header shows it. */
+export const workspaceTitleShownAtom = Atom.family((tab: WorkspaceSearchTab) =>
+  Atom.make(false).pipe(Atom.keepAlive, Atom.withLabel(`mobile:title-shown:${tab}`)),
 );

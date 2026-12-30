@@ -257,7 +257,7 @@ function confirmThreadDeletion(
   thread: EnvironmentThreadShell,
 ) {
   if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, "delete"))) return;
-  const title = m(msg("Delete thread?"));
+  const title = m(msg("Delete chat?"));
   const message = m(
     msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
   );
@@ -810,7 +810,7 @@ export function useThreadListActions(): {
     };
 
     Dialog.prompt({
-      title: m(msg("Rename thread")),
+      title: m(msg("Rename chat")),
       initialValue: thread.title,
       confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
       onConfirm: commit,
@@ -1644,7 +1644,7 @@ export function useThreadListActions(): {
     Dialog.confirm({
       title:
         only !== null
-          ? m(msg("Delete thread?"))
+          ? m(msg("Delete chat?"))
           : m(
               msg`${plural(
                 { count },
