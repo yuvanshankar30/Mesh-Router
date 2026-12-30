@@ -3,7 +3,7 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { normalizePreviewUrl } from "@t3tools/shared/preview";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, Share, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../../components/ui/AppText";
@@ -16,6 +16,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { BrowserChrome } from "./BrowserBar";
 import { localPreviewUrlForDevice, loopbackUrlForDevice } from "./browserTabs";
 import { allowLocalPort } from "./localServerAccess";
+import { typedAddress } from "./localServers";
 import { TunnelWebView, type TunnelNavigation, type TunnelWebViewRef } from "./TunnelWebView";
 
 type LocalPreviewRouteScreenProps = StaticScreenProps<{
@@ -56,15 +57,21 @@ export function LocalPreviewScreen(props: {
   const webView = useRef<TunnelWebViewRef>(null);
   const [requested, setRequested] = useState(initialUrl);
   const [page, setPage] = useState<TunnelNavigation | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [disconnected, setDisconnected] = useState(false);
-  const [outdated, setOutdated] = useState(false);
-  const [debug, setDebug] = useState<string | undefined>(undefined);
+  // What the error cover says, taken when the load failed so a retry does not change it early.
+  const [failure, setFailure] = useState<{
+    readonly disconnected: boolean;
+    readonly outdated: boolean;
+    /** The tunnel worked, but what answered did not load as a page. */
+    readonly answered: boolean;
+    readonly crashed: boolean;
+    readonly debug: string | undefined;
+  } | null>(null);
+  const failed = failure !== null;
+  // Whether the last tunnel request got into the environment at all.
+  const reached = useRef(true);
   const [unsupported, setUnsupported] = useState<string | null>(null);
   // Ports this device refused the page, until they are allowed.
   const [blocked, setBlocked] = useState<ReadonlyArray<number>>([]);
-  // The tunnel worked, but what answered did not load as a page.
-  const [answered, setAnswered] = useState(false);
   // After a failed load the webview reports no URL, so the address stays on the one asked for.
   const current = (!failed && page?.url) || requested;
   const local = loopbackUrlForDevice(current) !== null;
@@ -75,29 +82,39 @@ export function LocalPreviewScreen(props: {
   const askedPort = blocked.find((port) => !(failed && port === currentPort));
 
   const open = (value: string) => {
-    const normalized = normalizedOrNull(value);
+    const typed = typedAddress(value);
+    const normalized = typed === null ? null : normalizedOrNull(typed);
     const next = normalized === null ? null : forDevice(normalized);
-    if (next === null) {
+    const port = next !== null && loopbackUrlForDevice(next) !== null ? Number(portOf(next)) : null;
+    if (next === null || port === 0) {
       Dialog.alert(m(msg("Could not open this address")), m(msg("Enter an http or https URL.")));
       return;
     }
-    setFailed(false);
+    // A port the person typed is their choice. An address sent as it already stood is not: a
+    // page may have put it there, and the cover asks about that one.
+    if (port !== null && value !== current) allowLocalPort(environmentId, port);
+    setFailure(null);
     setBlocked([]);
     setRequested(next);
     void webView.current?.loadUrl(next);
   };
-  const retry = () => {
-    setFailed(false);
-    setBlocked([]);
-    void webView.current?.reload();
-  };
+  // The cover stays until the page has loaded well, so a retry that fails again never blinks.
+  const retry = () => void webView.current?.reload();
   const allow = (port: number) => {
     allowLocalPort(environmentId, port);
-    setFailed(false);
+    setFailure(null);
     setBlocked((ports) => ports.filter((candidate) => candidate !== port));
     void webView.current?.reload();
   };
-  const back = () => void webView.current?.goBack();
+  // A step through history can stay within one page, which never reports a finished load.
+  const back = () => {
+    setFailure(null);
+    void webView.current?.goBack();
+  };
+  const forward = () => {
+    setFailure(null);
+    void webView.current?.goForward();
+  };
   const canGoBack = page?.canGoBack ?? false;
   const pageColor =
     failed || https || tunnelOff || unsupported !== null ? null : page?.pageColor || null;
@@ -118,6 +135,12 @@ export function LocalPreviewScreen(props: {
           canGoBack,
           onClose: props.onClose,
           onBack: back,
+          canGoForward: page?.canGoForward ?? false,
+          onForward: forward,
+          loading: page?.loading ?? false,
+          progress: page?.progress,
+          onStop: Platform.OS === "ios" ? () => void webView.current?.stopLoading() : undefined,
+          onShare: current ? () => share(current) : undefined,
           onReload: retry,
           onSubmit: open,
           onMaximize: onMaximize ? () => onMaximize(current) : undefined,
@@ -134,26 +157,44 @@ export function LocalPreviewScreen(props: {
               url={initialUrl}
               topInset={topInset}
               onNavigationChange={(next) => {
-                if (next.loading) setFailed(false);
-                // Refusals belong to the page that asked, so a new load starts with none.
-                if (next.loading && !page?.loading) setBlocked([]);
+                // Android does not report a finished load, so a new one takes the cover there.
+                if (Platform.OS === "ios" ? next.finished : next.loading) setFailure(null);
+                // Refusals belong to the page that asked, so a new load starts with none. A
+                // retry under the cover keeps them, or the cover would change its words.
+                if (next.loading && !page?.loading && !failed) setBlocked([]);
+                if (next.finished) {
+                  const loaded = Number(portOf(next.url));
+                  setBlocked((ports) => ports.filter((port) => port !== loaded));
+                }
                 setPage(next);
               }}
               onScrollDirection={onScrollDirection}
-              onAccess={(available) => setDisconnected(!available)}
+              onAccess={(available) => {
+                reached.current = available;
+              }}
               onBlocked={(port) =>
                 setBlocked((ports) => (ports.includes(port) ? ports : [...ports, port]))
               }
-              onLoadError={(failure) => {
-                if (failure.unsupported) return setUnsupported(failure.description);
+              onLoadError={(error) => {
+                if (error.unsupported) return setUnsupported(error.description);
+                if (error.cause === "download") {
+                  return Dialog.alert(gt`This file can't be opened here.`);
+                }
                 // A link to another port fails with that port's address, not the one typed earlier.
-                if (failure.url) setRequested(failure.url);
-                setDebug(failure.debug);
-                // Without a cause, a refused tunnel request reported through onAccess stands in.
-                if (failure.cause) setDisconnected(failure.cause === "environment");
-                setOutdated(failure.cause === "outdated");
-                setAnswered(!failure.cause && Boolean(failure.debug));
-                setFailed(true);
+                if (error.url) setRequested(error.url);
+                // A retry that got as far as another failure is no longer refused.
+                if (error.cause && error.cause !== "blocked") {
+                  const port = Number(portOf(error.url));
+                  setBlocked((ports) => ports.filter((candidate) => candidate !== port));
+                }
+                setFailure({
+                  // Without a cause, a refused tunnel request reported through onAccess stands in.
+                  disconnected: error.cause ? error.cause === "environment" : !reached.current,
+                  outdated: error.cause === "outdated",
+                  answered: !error.cause && Boolean(error.debug),
+                  crashed: error.cause === "crashed",
+                  debug: error.debug,
+                });
               }}
             />
             {tunnelOff ? (
@@ -210,7 +251,7 @@ export function LocalPreviewScreen(props: {
                   />
                 </View>
               </View>
-            ) : failed ? (
+            ) : failure ? (
               // Opaque, so the webview's own error page never shows through the sheet color.
               <View
                 className="absolute inset-0 items-center justify-center"
@@ -220,32 +261,34 @@ export function LocalPreviewScreen(props: {
                   <EmptyState
                     variant="plain"
                     title={
-                      outdated
+                      failure.outdated
                         ? gt`Update MeshRouter on ${{ environment: environmentLabel }}`
-                        : disconnected
+                        : failure.disconnected
                           ? gt`Not connected to ${{ environment: environmentLabel }}`
-                          : local && answered
+                          : failure.crashed || (local && failure.answered)
                             ? gt`Couldn't load this page`
                             : gt`Can't reach ${{ host: hostOf(current) }}`
                     }
                     detail={
-                      outdated
+                      failure.outdated
                         ? gt`${{ environment: environmentLabel }} runs a version of MeshRouter that can't open its localhost pages on this device. Update it there, then try again.`
-                        : disconnected
+                        : failure.disconnected
                           ? gt`Pages on ${{ environment: environmentLabel }}’s localhost load through its connection. Try again once it reconnects.`
-                          : local && answered
-                            ? gt`Something answered on port ${{ port: portOf(current) }}, but not with a page iPhone can show. HTTPS servers aren't supported yet.`
-                            : gt`Nothing is listening on port ${{ port: portOf(current) }} on ${{ environment: environmentLabel }}. Start the server there, then try again.`
+                          : failure.crashed
+                            ? gt`The page stopped working.`
+                            : local && failure.answered
+                              ? gt`Something answered on port ${{ port: portOf(current) }}, but not with a page iPhone can show. HTTPS servers aren't supported yet.`
+                              : gt`Nothing is listening on port ${{ port: portOf(current) }} on ${{ environment: environmentLabel }}. Start the server there, then try again.`
                     }
                     actionLabel={gt`Try again`}
                     onAction={retry}
                   />
-                  {debug ? (
+                  {failure.debug ? (
                     <AppText
                       selectable
                       className="px-6 text-center font-mono text-xs text-foreground-muted"
                     >
-                      {debug}
+                      {failure.debug}
                     </AppText>
                   ) : null}
                 </View>
@@ -289,6 +332,11 @@ function hostOf(value: string): string {
   } catch {
     return value;
   }
+}
+
+// iOS shares the address as a link, with Copy among the choices; Android only takes text.
+function share(url: string): void {
+  void Share.share(Platform.OS === "ios" ? { url } : { message: url });
 }
 
 // A route URL that is not a web address opens the preview empty, ready for one to be typed.

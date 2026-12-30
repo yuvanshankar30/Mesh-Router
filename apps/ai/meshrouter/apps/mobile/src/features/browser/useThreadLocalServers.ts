@@ -12,11 +12,16 @@ import { threadLocalServers } from "./localServers";
 /**
  * The chat's local servers this device can open. Only iOS carries localhost to the computer, and
  * only for a session that may use its terminals; `tunnelOff` says the computer turned that off.
+ * `canOpenPort` is whether any port there can be opened by number.
  */
 export function useThreadLocalServers(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-): { readonly servers: ReadonlyArray<DiscoveredLocalServer>; readonly tunnelOff: boolean } {
+): {
+  readonly servers: ReadonlyArray<DiscoveredLocalServer>;
+  readonly tunnelOff: boolean;
+  readonly canOpenPort: boolean;
+} {
   const canOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const off = useEnvironmentPreviewTunnelOff(environmentId);
   const available = Platform.OS === "ios" && canOperate;
@@ -26,5 +31,6 @@ export function useThreadLocalServers(
   return {
     servers: threadLocalServers(query.data?.servers ?? [], threadId),
     tunnelOff: available && off,
+    canOpenPort: available && !off,
   };
 }

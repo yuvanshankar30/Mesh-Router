@@ -8,6 +8,8 @@ import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.t
 const reactTests = [
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/browser/browser-preview-button.test.tsx",
+  "src/features/browser/BrowserBar.test.tsx",
+  "src/features/threads/ThreadLocalServers.test.tsx",
   "src/features/dictation/DictationScreen.test.tsx",
   "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
