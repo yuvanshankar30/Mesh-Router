@@ -53,8 +53,8 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
-import Sidebar from "./Sidebar";
-import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
+import Sidebar, { sameSidebarProviderEntries } from "./Sidebar";
+import { resolveSidebarFolderDot, THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
@@ -71,6 +71,7 @@ vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
+vi.mock("./Sidebar.logic", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
@@ -387,6 +388,55 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
+  it("does not redraw a project folder for a new list of the same threads", async () => {
+    using stack = new DisposableStack();
+    const folder = project("folder");
+    const threads = Array.from({ length: 12 }, (_, index) => threadShell(folder.id, index));
+    vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
+    vi.mocked(useProjects).mockReturnValue([folder]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+    stack.defer(() => vi.mocked(useNowMinute).mockRestore());
+    stack.defer(() => vi.mocked(useProjects).mockRestore());
+    stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+    const routeReveal = { observedKey: null, pendingKey: null };
+    const sidebar = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={routeReveal} />
+      </SidebarProvider>
+    );
+    await using screen = await render(sidebar());
+    await expect.element(screen.getByTestId("sidebar-project-folder")).toBeInTheDocument();
+    expect(resolveSidebarFolderDot).toHaveBeenCalled();
+    vi.mocked(resolveSidebarFolderDot).mockClear();
+
+    vi.mocked(useQuietThreadShells).mockReturnValue([...threads]);
+    await screen.rerender(sidebar());
+    expect(resolveSidebarFolderDot).not.toHaveBeenCalled();
+
+    // A thread that did change reaches the folder.
+    vi.mocked(useQuietThreadShells).mockReturnValue(
+      threads.map((thread) => ({ ...thread, title: `${thread.title} renamed` })),
+    );
+    await screen.rerender(sidebar());
+    expect(resolveSidebarFolderDot).toHaveBeenCalled();
+  });
+
+  it("keeps a computer's providers when a refresh sends the same models again", () => {
+    const entry = (names: string[]) =>
+      ({
+        instanceId: ProviderInstanceId.make("codex"),
+        enabled: true,
+        displayName: "ChatGPT",
+        models: names.map((name) => ({ slug: name.toLowerCase(), name })),
+      }) as never;
+    const entries = (names: string[]) => new Map([["codex", entry(names)]]);
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One", "Two"]))).toBe(true);
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One", "New"]))).toBe(
+      false,
+    );
+    expect(sameSidebarProviderEntries(entries(["One", "Two"]), entries(["One"]))).toBe(false);
+  });
+
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
     using stack = new DisposableStack();

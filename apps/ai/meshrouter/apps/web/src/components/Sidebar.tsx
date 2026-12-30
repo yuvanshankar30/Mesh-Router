@@ -329,7 +329,27 @@ declare module "@tanstack/react-router" {
 
 let nextFileDropNavigationId = 0;
 
-function sameSidebarProviderEntries(
+/** The parts of a model a row draws; a status refresh sends the whole catalog as new objects. */
+function sameSidebarModels(
+  left: SidebarProviderEntry["models"],
+  right: SidebarProviderEntry["models"],
+): boolean {
+  return (
+    left === right ||
+    (left.length === right.length &&
+      left.every((model, index) => {
+        const other = right[index]!;
+        return (
+          model.slug === other.slug &&
+          model.name === other.name &&
+          model.shortName === other.shortName &&
+          model.subProvider === other.subProvider
+        );
+      }))
+  );
+}
+
+export function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
   right: ReadonlyMap<string, SidebarProviderEntry>,
 ): boolean {
@@ -345,7 +365,7 @@ function sameSidebarProviderEntries(
       other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
       other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
       other.apiProviderId !== entry.apiProviderId ||
-      other.models !== entry.models
+      !sameSidebarModels(other.models, entry.models)
     ) {
       return false;
     }
