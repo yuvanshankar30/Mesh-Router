@@ -2,8 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   BUILT_IN_THEMES,
   T3_CHAT_THEME,
-  T3_CODE_LIGHT_THEME_COLORS,
-  T3_CODE_DARK_THEME_COLORS,
   MOBILE_THEME_IDS,
   getThemeColorsForAppearance,
 } from "@t3tools/shared/themePalettes";
@@ -17,6 +15,8 @@ import {
   createMobileThemeVariables,
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
+  getMobileThemeColors,
+  getMobileThemePreviewColors,
   getMobileThemeVariables,
   resolveMobileThemeIds,
   themeColorWithAlpha,
@@ -41,6 +41,22 @@ function contrastRatio(first: string, second: string): number {
   );
 }
 
+function hueAndSaturation(hex: string): readonly [hue: number, saturation: number] {
+  const [red, green, blue] = [1, 3, 5].map(
+    (offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255,
+  ) as [number, number, number];
+  const max = Math.max(red, green, blue);
+  const range = max - Math.min(red, green, blue);
+  if (range === 0) return [0, 0];
+  const sextant =
+    max === red
+      ? (green - blue) / range
+      : max === green
+        ? 2 + (blue - red) / range
+        : 4 + (red - green) / range;
+  return [(sextant * 60 + 360) % 360, range / max];
+}
+
 describe("mobile themes", () => {
   it("declares every runtime theme variable in the static stylesheet", () => {
     const generatedVariables = createMobileThemeVariables(T3_CHAT_THEME.colors, "light");
@@ -52,14 +68,12 @@ describe("mobile themes", () => {
     );
   });
 
-  it.each(MOBILE_THEME_IDS)("uses the web color roles for %s in both appearances", (themeId) => {
+  it.each(MOBILE_THEME_IDS)("uses the palette roles for %s in both appearances", (themeId) => {
     for (const appearance of ["light", "dark"] as const) {
       const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId);
       const colors = theme
         ? getThemeColorsForAppearance(theme, appearance)!
-        : appearance === "dark"
-          ? T3_CODE_DARK_THEME_COLORS
-          : T3_CODE_LIGHT_THEME_COLORS;
+        : getMobileThemeColors(themeId, appearance);
       const variables =
         themeId === DEFAULT_MOBILE_THEME_ID
           ? readDefaultMobileThemeVariables(appearance)
@@ -75,7 +89,7 @@ describe("mobile themes", () => {
         themeColorWithAlpha(variables["--color-grouped-card"], appearance === "dark" ? 0.9 : 0.94),
       );
       expect(variables["--color-thread-selected"]).toBe(
-        themeColorToNativeColor(colors.sidebarRowActive),
+        themeColorToNativeColor(theme ? colors.sidebarRowActive : colors.sidebarRowSelected),
       );
       expect(variables["--color-thread-selected-foreground"]).toBe(
         themeColorToNativeColor(colors.sidebarForeground),
@@ -173,10 +187,13 @@ describe("mobile themes", () => {
           }
         }
         const selected = variables["--color-thread-selected"];
+        // The default light row stays pale, so changed-line and status colours are readable on it.
         expect(
           contrastRatio(selected, flattenThemeColor(variables["--color-drawer"], sheet)),
           `${platform} ${appearance}: selected row on drawer`,
-        ).toBeGreaterThanOrEqual(1.2);
+        ).toBeGreaterThanOrEqual(
+          themeId === DEFAULT_MOBILE_THEME_ID && appearance === "light" ? 1.09 : 1.2,
+        );
         for (const role of [
           "--color-thread-selected-foreground",
           "--color-thread-selected-foreground-muted",
@@ -191,6 +208,116 @@ describe("mobile themes", () => {
           `${platform} ${appearance}: muted label on secondary surface`,
         ).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+
+  it.each(["light", "dark"] as const)("keeps blue out of the default %s palette", (appearance) => {
+    const colors = {
+      ...getMobileThemeColors(DEFAULT_MOBILE_THEME_ID, appearance),
+      ...getMobileThemePreviewColors(DEFAULT_MOBILE_THEME_ID, appearance),
+      ...getMobileThemeRuntimeVariables(DEFAULT_MOBILE_THEME_ID, appearance, "ios"),
+    };
+    for (const [name, color] of Object.entries(colors)) {
+      const [hue, saturation] = hueAndSaturation(flattenThemeColor(color, "#808080"));
+      expect(saturation > 0.15 && hue >= 180 && hue <= 280, `${name}: ${color}`).toBe(false);
+    }
+  });
+
+  it.each(["light", "dark"] as const)(
+    "keeps text, status and changed-line colors readable in the default %s theme",
+    (appearance) => {
+      const variables = getMobileThemeRuntimeVariables(DEFAULT_MOBILE_THEME_ID, appearance, "ios");
+      const surfaces = [
+        "--color-screen",
+        "--color-row-hover",
+        "--color-grouped-card",
+        "--color-thread-selected",
+        "--color-secondary",
+      ] as const;
+      for (const [minimum, roles] of [
+        [
+          4.5,
+          [
+            "--color-foreground",
+            "--color-foreground-muted",
+            "--color-diff-added",
+            "--color-diff-removed",
+            "--color-status-running",
+            "--color-status-waiting",
+            "--color-status-failed",
+            "--color-status-done",
+          ],
+        ],
+        [
+          3,
+          [
+            "--color-icon-muted",
+            "--color-tab-idle",
+            "--color-status-waiting-dot",
+            "--color-status-idle",
+            "--color-status-online",
+          ],
+        ],
+      ] as const) {
+        for (const role of roles) {
+          for (const surface of surfaces) {
+            // Changed lines never sit on a filled control in the dark theme.
+            if (
+              appearance === "dark" &&
+              role === "--color-diff-removed" &&
+              surface === "--color-secondary"
+            )
+              continue;
+            expect(
+              contrastRatio(variables[role], variables[surface]),
+              `${role} on ${surface}`,
+            ).toBeGreaterThanOrEqual(minimum);
+          }
+        }
+      }
+      for (const [glyph, surface] of [
+        ["--color-tab-selected", "--color-tab-pill"],
+        ["--color-bar-fill", "--color-bar-track"],
+        ["--color-status-waiting", "--color-bar-track"],
+        ["--color-status-failed", "--color-bar-track"],
+      ] as const) {
+        expect(
+          contrastRatio(variables[glyph], variables[surface]),
+          `${glyph} on ${surface}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
+      // The iOS switch thumb is always white.
+      expect(
+        contrastRatio("#ffffff", variables["--color-switch-active-track"]),
+      ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(MOBILE_THEME_IDS)("keeps %s changed-line and status colors readable", (themeId) => {
+    for (const appearance of ["light", "dark"] as const) {
+      const variables = getMobileThemeRuntimeVariables(themeId, appearance, "ios");
+      for (const role of [
+        "--color-status-running",
+        "--color-status-waiting",
+        "--color-status-failed",
+        "--color-diff-added",
+        "--color-diff-removed",
+      ] as const) {
+        for (const surface of ["--color-screen", "--color-card", "--color-row-hover"] as const) {
+          expect(
+            contrastRatio(variables[role], variables[surface]),
+            `${appearance}: ${role} on ${surface}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("tells round buttons apart from a glass surface drawn without glass", () => {
+    for (const appearance of ["light", "dark"] as const) {
+      const variables = getMobileThemeRuntimeVariables(DEFAULT_MOBILE_THEME_ID, appearance, "ios");
+      expect(variables["--color-glass-fallback"]).toBe(variables["--color-card"]);
+      expect(variables["--color-secondary"]).not.toBe(variables["--color-card"]);
     }
   });
 
