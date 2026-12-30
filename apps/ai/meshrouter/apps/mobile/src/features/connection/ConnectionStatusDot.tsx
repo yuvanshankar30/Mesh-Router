@@ -103,11 +103,11 @@ export function EnvironmentConnectionIcon(props: {
     <View className="size-[24px] items-center justify-center">
       <EnvironmentMachineSymbol
         kind={props.kind}
-        size={20}
+        size={24}
         tintColorClassName={state === "connected" ? "accent-foreground" : "accent-icon-muted"}
       />
       {away ? null : (
-        <View className="absolute -top-1.5 -right-1.5">
+        <View className="absolute top-[-0.5px] right-[-2.5px]">
           <ConnectionStatusDot
             state={state}
             pulse={state === "connecting" || state === "reconnecting"}

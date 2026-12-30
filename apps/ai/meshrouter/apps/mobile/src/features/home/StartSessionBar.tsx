@@ -49,7 +49,7 @@ export function StartSessionBar(props: {
         // Untinted, dark glass is lighter than the circles, which then look like holes.
         chrome={dark ? "none" : "default"}
         fallbackClassName="border border-input-border"
-        tintColorClassName={dark ? "accent-screen/85" : undefined}
+        tintColorClassName={dark ? "accent-screen/50" : undefined}
         pointerEvents="none"
         style={{ borderRadius: START_FIELD_HEIGHT / 2, position: "absolute", inset: 0 }}
       >

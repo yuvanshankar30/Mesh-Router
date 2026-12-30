@@ -237,7 +237,7 @@ export function ComposerSurface(props: {
         pointerEvents="none"
         // Untinted, dark glass is lighter than the round buttons, which then look like holes.
         tintColor={colorScheme === "dark" ? undefined : "transparent"}
-        tintColorClassName={colorScheme === "dark" ? "accent-screen/85" : undefined}
+        tintColorClassName={colorScheme === "dark" ? "accent-screen/50" : undefined}
         layout={layoutTransition}
         style={[{ position: "absolute", inset: 0 }, animatedShapeStyle]}
       >
