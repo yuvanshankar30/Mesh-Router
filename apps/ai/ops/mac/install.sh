@@ -40,7 +40,7 @@ done
 
 mkdir -p "$app" "$HOME/Library/LaunchAgents"
 chmod 700 "$app"
-cp "$here/meshrouter-tunnel.mjs" "$app/meshrouter-tunnel.mjs"
+cp "$here/meshrouter-tunnel.mjs" "$here/../old-names.env" "$app/"
 "$node" -e '
   const [file, port, tokenFile, cloudflared, logFile] = process.argv.slice(1);
   const config = { port: Number(port), tokenFile, cloudflared, logFile };

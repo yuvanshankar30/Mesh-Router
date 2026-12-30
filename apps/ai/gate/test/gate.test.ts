@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
 import type { Miniflare, RequestInit } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { OLD_TOKEN_SECRET } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { buildAssets, inlineScriptHashes } from "../scripts/build-assets.mjs";
 import {
   claims,
@@ -831,7 +832,13 @@ describe("proxy", () => {
     };
     const other = await startGate({
       assetsDir: assets.out,
-      bindings: { GATE_SETTINGS: settings, T3_TOKEN_PC: "token-pc", T3_TOKEN_LAB_2: "token-lab" },
+      // A gate from before MeshRouter had its own names has the old one. The new one wins.
+      bindings: {
+        GATE_SETTINGS: settings,
+        [`${OLD_TOKEN_SECRET}PC`]: "token-pc",
+        [`${OLD_TOKEN_SECRET}LAB_2`]: "expired",
+        MESH_TOKEN_LAB_2: "token-lab",
+      },
     });
     try {
       const signedIn = await other.dispatchFetch(ORIGIN + "/gate/signin", {
@@ -850,7 +857,7 @@ describe("proxy", () => {
         headers: { cookie },
       });
       expect(await computers.json()).toMatchObject({
-        computers: [{ id: "pc" }, { id: "mac" }, { id: "lab-2", label: "Lab", online: true }],
+        computers: [{ id: "pc", online: true }, { id: "mac" }, { id: "lab-2", label: "Lab", online: true }],
       });
     } finally {
       await other.dispose();

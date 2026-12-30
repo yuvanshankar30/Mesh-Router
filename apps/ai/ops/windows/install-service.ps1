@@ -2,6 +2,11 @@
 # meshrouter.ps1 runs this after it builds the server.
 param([string]$Root = 'C:\meshrouter')
 $ErrorActionPreference = 'Stop'
+$oldNames = "$PSScriptRoot\..\old-names.env"
+if (-not (Test-Path $oldNames)) { throw "$oldNames is missing. Get this copy again." }
+# Where the chats are: an older install keeps its own folder.
+$data = "$Root\$((ConvertFrom-StringData (Get-Content $oldNames -Raw)).OLD_DATA_FOLDER)"
+if (-not (Test-Path $data)) { $data = "$Root\data" }
 # Over SSH, USERDOMAIN is not the computer name, so ask Windows who this is.
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 # SYSTEM and Administrators by number, because Windows translates their names.
@@ -18,6 +23,7 @@ foreach ($tool in 'npm', 'npx') {
   Set-Content "$root\node\$tool.cmd" "@`"%~dp0node.exe`" `"%~dp0node_modules\npm\bin\$tool-cli.js`" %*"
 }
 New-Item -ItemType Directory -Force "$root\secrets", "$root\logs", "$root\projects" | Out-Null
+Copy-Item $oldNames "$root\bin\old-names.env" -Force
 Copy-Item "$PSScriptRoot\supervise.ps1" "$root\bin\supervise.ps1" -Force
 $tools = foreach ($tool in 'claude', 'git', 'gh') {
   $found = Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -49,7 +55,7 @@ else { 'No tunnel token yet: the tunnel task was not registered' }
 # screen, so unlike the other two it only runs while that user is signed in.
 Copy-Item "$PSScriptRoot\..\gate-token.mjs" "$root\bin\gate-token.mjs" -Force
 $remind = New-ScheduledTaskAction -Execute 'powershell.exe' `
-  -Argument "-NoProfile -WindowStyle Hidden -Command `"& '$root\node\node.exe' '$root\bin\gate-token.mjs' remind '$server' '$root\t3'`""
+  -Argument "-NoProfile -WindowStyle Hidden -Command `"& '$root\node\node.exe' '$root\bin\gate-token.mjs' remind '$server' '$data'`""
 Register-ScheduledTask 'MeshRouter Token' -Action $remind -Trigger (New-ScheduledTaskTrigger -Daily -At '10:00') `
   -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable) `
   -Principal (New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited) -Force | Out-Null

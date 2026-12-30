@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { OLD_TOKEN_SECRET } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { checkIsolation, wranglerConfig } from "../scripts/settings.mjs";
 import { checkSettings, computersOf, type Settings } from "../src/settings.ts";
 import { SETTINGS } from "./harness.ts";
@@ -236,6 +237,16 @@ describe("test copy isolation", () => {
   ])("rejects a shared resource", (settings, problem) => {
     expect(() => checkIsolation(SETTINGS, settings)).toThrow(problem);
   });
+});
+
+it("finds a computer's secret taken by another one's, under both its names", () => {
+  const [first] = SETTINGS.computers;
+  const other = { ...first!, id: "other", vpcServiceId: "service-other" };
+  for (const tokenSecret of ["MESH_TOKEN_PC", `${OLD_TOKEN_SECRET}PC`] as const) {
+    expect(problems({ ...SETTINGS, computers: [first, { ...other, tokenSecret }] })).toContain(
+      "computers[1].tokenSecret is used twice",
+    );
+  }
 });
 
 describe("monitoring settings", () => {

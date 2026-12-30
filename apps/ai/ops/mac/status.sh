@@ -4,6 +4,8 @@ set -u
 
 label=com.example.meshrouter.tunnel
 app="$HOME/Library/Application Support/MeshRouter"
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/names.sh"
 config="$app/config.json"
 
 if [ ! -f "$config" ]; then
@@ -25,7 +27,7 @@ if [ -n "$pid" ]; then
 else
   echo "watcher:  not running"
 fi
-if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; then
+if curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port${OLD_WELL_KNOWN}environment" 2>/dev/null; then
   echo "MeshRouter:  answers on port $port"
 else
   echo "MeshRouter:  no answer on port $port"

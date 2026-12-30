@@ -1,3 +1,4 @@
+import type { OLD_TOKEN_SECRET } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { type Checked, checkSettings, type Settings } from "./settings.ts";
 
 export const LIMITS = {
@@ -72,7 +73,8 @@ export interface Env {
   [webhook: `MONITOR_WEBHOOK${string}`]: string | undefined;
   /** One pair per computer, named by `bindingName`. Without either the computer is offline. */
   [service: `COMPUTER_${string}`]: Fetcher | undefined;
-  [token: `T3_TOKEN_${string}`]: string | undefined;
+  [token: `MESH_TOKEN_${string}`]: string | undefined;
+  [token: `${typeof OLD_TOKEN_SECRET}${string}`]: string | undefined;
 }
 
 let last: { raw: unknown; checked: Checked } | undefined;

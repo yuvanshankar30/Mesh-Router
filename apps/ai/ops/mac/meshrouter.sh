@@ -18,6 +18,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 source=$(cd "$here/../../meshrouter" && pwd)
 app="$HOME/Library/Application Support/MeshRouter"
 runner="$app/runner"
+. "$here/names.sh"
+data=$(data_folder "$runner")
 # What install-runner.sh notes while the version changes: before, after, and the backup.
 note="$runner/switch.note"
 agents="$HOME/Library/LaunchAgents"
@@ -27,9 +29,9 @@ replace=
 website=
 
 stop() { echo "$1" >&2; exit 1; }
-answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; }
+answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port${OLD_WELL_KNOWN}environment" 2>/dev/null; }
 version() { cat "$1/meshrouter-version" 2>/dev/null || echo "unknown version"; }
-gate_token() { "$runner/MeshRouter" "$here/../gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$runner/t3" "${@:2}"; }
+gate_token() { "$runner/MeshRouter" "$here/../gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$data" "${@:2}"; }
 
 check_needs() {
   local missing=() found copy free
@@ -89,13 +91,13 @@ ask_tunnel_token() {
 install_reminder() {
   local label=com.example.meshrouter.token plist value
   plist="$agents/$label.plist"
-  cp "$here/../gate-token.mjs" "$app/gate-token.mjs"
+  cp "$here/../gate-token.mjs" "$here/../old-names.env" "$app/"
   plutil -create xml1 "$plist"
   plutil -insert Label -string "$label" "$plist"
   plutil -insert MeshRouterInstall -bool true "$plist"
   plutil -insert StartCalendarInterval -json '{"Hour": 10, "Minute": 0}' "$plist"
   plutil -insert ProgramArguments -array "$plist"
-  for value in "$runner/MeshRouter" "$app/gate-token.mjs" remind "$runner/app/dist/bin.mjs" "$runner/t3"; do
+  for value in "$runner/MeshRouter" "$app/gate-token.mjs" remind "$runner/app/dist/bin.mjs" "$data"; do
     plutil -insert ProgramArguments -string "$value" -append "$plist"
   done
   launchctl bootout "$domain/$label" 2>/dev/null || true
@@ -165,7 +167,7 @@ backup_chats() {
   local node="$runner/MeshRouter" server help
   # install-runner.sh does the same when run by hand. This also covers putting a version back.
   export MESHROUTER_BACKED_UP=1
-  [ -d "$runner/t3" ] || return 0
+  [ -d "$data" ] || return 0
   [ -x "$node" ] || node=node
   for server in "$@"; do
     [ -f "$server" ] || continue
@@ -174,7 +176,7 @@ backup_chats() {
     [[ $help == *--keep* ]] || continue
     echo "Backing up the chats first."
     # The same accounts the service sees, whatever this Terminal has set.
-    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$runner/t3" </dev/null ||
+    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$data" </dev/null ||
       stop "The backup failed, so the installed version was not changed."
     return 0
   done
@@ -210,12 +212,12 @@ explain_restore() {
   echo "Version $old did not start. Your chats are safe. See $runner/server.log" >&2
   [ -n "$backup" ] && [ -n "$newer" ] || stop "No backup from before the change was noted."
   echo "If it can't open chats that $new upgraded, go back to the backup from before the change." >&2
-  echo "What was written since stays in t3.upgraded. Run:" >&2
-  # Stopped first, or the service would make a new t3 folder while it is being restored.
+  echo "What was written since stays in ${data##*/}.upgraded. Run:" >&2
+  # Stopped first, or the service would make a new folder while it is being restored.
   printf '  launchctl bootout %q\n' "$domain/com.example.meshrouter.server" >&2
-  printf '  mv %q %q\n' "$runner/t3" "$runner/t3.upgraded" >&2
+  printf '  mv %q %q\n' "$data" "$data.upgraded" >&2
   printf '  %q %q restore %q --into %q\n' "$runner/MeshRouter" "$newer/dist/bin.mjs" \
-    "$runner/t3.upgraded/${backup#"$runner/t3/"}" "$runner/t3" >&2
+    "$data.upgraded/${backup#"$data/"}" "$data" >&2
   stop "Then run meshrouter.sh install, and sign in to your accounts again."
 }
 
@@ -331,6 +333,7 @@ undo() {
 status() {
   [ -d "$runner/app" ] || stop "MeshRouter is not installed."
   echo "version:    $(version "$runner/app")"
+  echo "folder:     $data"
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi

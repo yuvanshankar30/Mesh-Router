@@ -37,7 +37,13 @@ $Root = $Root.TrimEnd('\')
 # Other characters could change the meaning of the commands that the scheduled tasks run.
 if ($Root -notmatch '^[A-Za-z]:\\[\w .\\-]+$') { Stop-Here "Not a folder this can use: $Root. Example: D:\MeshRouter" }
 $source = (Resolve-Path "$PSScriptRoot\..\..\meshrouter").Path
-$address = 'http://127.0.0.1:47820/.well-known/t3/environment'
+$oldNames = "$PSScriptRoot\..\old-names.env"
+if (-not (Test-Path $oldNames)) { Stop-Here "$oldNames is missing. Get this copy again." }
+$old = ConvertFrom-StringData (Get-Content $oldNames -Raw)
+$address = "http://127.0.0.1:47820$($old.OLD_WELL_KNOWN)environment"
+# Where the chats are: an older install keeps its own folder.
+$data = "$Root\$($old.OLD_DATA_FOLDER)"
+if (-not (Test-Path $data)) { $data = "$Root\data" }
 # Each version has its own folder in app, because pnpm's links on Windows break when a folder moves.
 # These two files say which one runs and which one undo returns to.
 $currentFile = "$Root\bin\server-path.txt"
@@ -82,7 +88,7 @@ function Find-Program([string]$Name) {
 }
 
 # uninstall deletes folders such as bin and app, so never use a folder that holds something else.
-function Test-Ours { (Test-Path "$Root\t3") -or (Test-Path "$Root\secrets") }
+function Test-Ours { (Test-Path $data) -or (Test-Path "$Root\secrets") }
 
 function Test-Server {
   try { (Invoke-WebRequest $address -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false }
@@ -141,7 +147,7 @@ function Disable-OtherTasks {
 # Backs up the chats before the version changes, with the first of the given servers that has the
 # command: the newer one first, which has the newer backup and can read an older database.
 function Backup-Chats([string[]]$Servers, [string]$NodeFolder) {
-  if (-not (Test-Path "$Root\t3")) { return }
+  if (-not (Test-Path $data)) { return }
   $node = "$Root\node\node.exe"
   if (-not (Test-Path $node)) { $node = "$NodeFolder\node.exe" }
   foreach ($server in $Servers) {
@@ -153,7 +159,7 @@ function Backup-Chats([string[]]$Servers, [string]$NodeFolder) {
     # The same accounts the server sees: see supervise.ps1.
     $env:CLAUDE_CONFIG_DIR = "$Root\accounts\claude\default"
     $env:CODEX_HOME = "$Root\accounts\codex\default"
-    try { & $node $server backup --base-dir "$Root\t3" | Out-Host }
+    try { & $node $server backup --base-dir $data | Out-Host }
     finally { $env:CLAUDE_CONFIG_DIR, $env:CODEX_HOME = $before }
     if ($LASTEXITCODE) { Stop-Here 'The backup failed, so the installed version was not changed.' }
     return
@@ -269,7 +275,7 @@ function Set-Server([string]$Server) {
 # Noted before the switch. An earlier note stays: it names the last program seen to work.
 function Start-Switch([string]$New) {
   if (-not $installed -or (Test-Path $switchFile) -or (Get-ServerVersion $installed) -eq (Get-ServerVersion $New)) { return }
-  $backup = Get-ChildItem "$Root\t3\backups" -Directory -Filter 'meshrouter-backup-*' -ErrorAction SilentlyContinue |
+  $backup = Get-ChildItem "$data\backups" -Directory -Filter 'meshrouter-backup-*' -ErrorAction SilentlyContinue |
     Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
   Write-Whole $switchFile $installed, $New, "$backup"
 }
@@ -286,13 +292,14 @@ function Exit-WithRestoreSteps {
   $old, $new, $backup = @(Get-Content $switchFile)
   Write-Host "Version $(Get-ServerVersion $old) did not start. Your chats are safe. See $Root\logs" -ForegroundColor Red
   if (-not $backup) { Stop-Here 'No backup from before the change was noted.' }
-  $kept = "$Root\t3.upgraded\backups\$(Split-Path $backup -Leaf)"
+  $leaf = Split-Path $data -Leaf
+  $kept = "$data.upgraded\backups\$(Split-Path $backup -Leaf)"
   Write-Host "If it can't open chats that the newer version upgraded, go back to the backup from before the change."
-  Write-Host 'What was written since stays in t3.upgraded. Run:'
+  Write-Host "What was written since stays in $leaf.upgraded. Run:"
   Write-Host "  Disable-ScheduledTask 'MeshRouter Server'; Stop-ScheduledTask 'MeshRouter Server'"
   Write-Host "  Get-Process node | Where-Object Path -eq '$Root\node\node.exe' | Stop-Process -Force"
-  Write-Host "  Rename-Item '$Root\t3' 't3.upgraded'"
-  Write-Host "  & '$Root\node\node.exe' '$new' restore '$kept' --into '$Root\t3'"
+  Write-Host "  Rename-Item '$data' '$leaf.upgraded'"
+  Write-Host "  & '$Root\node\node.exe' '$new' restore '$kept' --into '$data'"
   Stop-Here 'Then run meshrouter.ps1 install, and sign in to your accounts again.'
 }
 
@@ -346,7 +353,7 @@ function Remove-OldVersions {
 }
 
 function Invoke-GateToken([string]$What) {
-  & "$Root\node\node.exe" "$PSScriptRoot\..\gate-token.mjs" $What (Read-Server $currentFile) "$Root\t3" $Computer
+  & "$Root\node\node.exe" "$PSScriptRoot\..\gate-token.mjs" $What (Read-Server $currentFile) $data $Computer
 }
 
 $installed = Read-Server $currentFile
@@ -425,6 +432,7 @@ switch ($Action) {
   }
   'status' {
     "folder:     $Root"
+    "chats:      $data"
     "version:    $(Get-ServerVersion $installed)"
     $earlier = Read-Server $earlierFile
     if ($earlier) { "undo gives: $(Get-ServerVersion $earlier)" }

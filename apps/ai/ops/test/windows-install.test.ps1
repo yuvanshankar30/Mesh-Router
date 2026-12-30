@@ -46,15 +46,30 @@ $start = $source.IndexOf("if (`$Name -eq 'server') {")
 $end = $source.IndexOf('# A supervisor')
 if ($start -lt 0 -or $end -le $start) { throw 'Could not find the server settings' }
 $settings = [scriptblock]::Create($source.Substring($start, $end - $start))
-function Test-Path($Path) { $lan -and $Path -eq "$root\lan" }
+function Test-Path($Path) { ($lan -and $Path -eq "$root\lan") -or ($older -and $Path -eq "$root\$($old.OLD_DATA_FOLDER)") }
+$old = ConvertFrom-StringData (& (Get-Command Get-Content -CommandType Cmdlet) "$windows/../old-names.env" -Raw)
 $Name = 'server'
 $root = 'C:\example'
+$older = $false
 foreach ($lan in $false, $true) {
-  $env:T3CODE_HOST = $env:T3CODE_LAN = $null
-  & $settings
-  $expected = if ($lan) { '/true' } else { '127.0.0.1/' }
-  if ("$env:T3CODE_HOST/$env:T3CODE_LAN" -ne $expected) {
-    throw "lan $lan gave host '$env:T3CODE_HOST', lan '$env:T3CODE_LAN'"
+  # Under the old names too, for the version that undo goes back to.
+  foreach ($start in 'MESHROUTER_', $old.OLD_ENV) {
+    Remove-Item "env:${start}HOST", "env:${start}LAN" -ErrorAction SilentlyContinue
+    & $settings
+    $expected = if ($lan) { '/true' } else { '127.0.0.1/' }
+    $given = "$([Environment]::GetEnvironmentVariable("${start}HOST"))/$([Environment]::GetEnvironmentVariable("${start}LAN"))"
+    if ($given -ne $expected) { throw "lan $lan gave $start host/lan $given" }
   }
 }
 'Windows server address passed.'
+
+# The chats: an older install keeps its own folder, and both names of the setting point there.
+foreach ($older in $false, $true) {
+  & $settings
+  $expected = "C:\example\$(if ($older) { $old.OLD_DATA_FOLDER } else { 'data' })"
+  foreach ($start in 'MESHROUTER_', $old.OLD_ENV) {
+    $given = [Environment]::GetEnvironmentVariable("${start}HOME")
+    if ($given -ne $expected) { throw "older $older gave ${start}HOME $given" }
+  }
+}
+'Windows data folder passed.'
