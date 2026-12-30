@@ -1,5 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { describe, expect, it, vi } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -114,21 +114,13 @@ describe("gate computers", () => {
   );
 
   it("lets the timer rest for a minute only after an answer with everything on", () => {
-    vi.useFakeTimers({ now: 0 });
-    try {
-      const pace = gatePollPace();
-      expect(pace.due()).toBe(true);
-      pace.answered(true);
-      const due = [1, 2, 3, 4].map(() => {
-        vi.advanceTimersByTime(GATE_POLL_MS);
-        return pace.due();
-      });
-      expect(due).toEqual([false, false, false, true]);
-      pace.answered(false);
-      expect(pace.due()).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
+    const pace = gatePollPace();
+    expect(pace.due(0)).toBe(true);
+    pace.answered(true, 0);
+    const due = [1, 2, 3, 4].map((step) => pace.due(step * GATE_POLL_MS));
+    expect(due).toEqual([false, false, false, true]);
+    pace.answered(false, GATE_POLL_MS);
+    expect(pace.due(GATE_POLL_MS)).toBe(true);
   });
 
   it.effect("names a computer that is off and was never seen", () =>

@@ -50,9 +50,9 @@ const SETTLED_MS = 55_000;
 export function gatePollPace() {
   let restUntil = 0;
   return {
-    due: () => Date.now() >= restUntil,
-    answered: (settled: boolean) => {
-      restUntil = settled ? Date.now() + SETTLED_MS : 0;
+    due: (now: number) => now >= restUntil,
+    answered: (settled: boolean, now: number) => {
+      restUntil = settled ? now + SETTLED_MS : 0;
     },
   };
 }

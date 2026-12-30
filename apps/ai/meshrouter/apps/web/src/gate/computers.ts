@@ -52,7 +52,7 @@ const pollTicks = Stream.callback<void>(
         };
         tick();
         const timer = window.setInterval(() => {
-          if (pace.due()) tickIfVisible();
+          if (pace.due(Date.now())) tickIfVisible();
         }, GATE_POLL_MS);
         window.addEventListener("focus", tick);
         window.addEventListener("online", tick);
@@ -85,7 +85,7 @@ export const gateRegistrations = Stream.suspend(() =>
       }
     },
     onPolled: (offline, known, unseen, offlineNames, listed, settled) => {
-      pace.answered(settled);
+      pace.answered(settled, Date.now());
       appAtomRegistry.set(listedComputersAtom, listed.join());
       appAtomRegistry.set(offlineComputerNamesAtom, offlineNames.join("\n"));
       appAtomRegistry.set(unseenComputersAtom, unseen.join("\n"));

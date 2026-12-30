@@ -49,7 +49,7 @@ export function installGatePolling(tick: () => void): () => void {
   const timer = setInterval(() => {
     // The first check can fail, and nothing else repeats it while the app stays open.
     if (appAtomRegistry.get(gateSessionAtom).state === "unknown") void checkGateSession();
-    if (pace.due()) poll();
+    if (pace.due(Date.now())) poll();
   }, GATE_POLL_MS);
   const appState = AppState.addEventListener("change", poll);
   const session = appAtomRegistry.subscribe(gateSessionAtom, ({ state }) => {
@@ -95,7 +95,7 @@ export const gateRegistrations = signOuts.pipe(
       read: readKnownComputers,
       write: writeKnownComputers,
       onPolled: (_offline, _known, unseen, _names, _listed, settled) => {
-        pace.answered(settled);
+        pace.answered(settled, Date.now());
         appAtomRegistry.set(unseenComputersAtom, unseen.join("\n"));
       },
       onCameOnline: () => {
