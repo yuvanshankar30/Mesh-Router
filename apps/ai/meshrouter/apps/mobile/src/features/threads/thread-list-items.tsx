@@ -520,6 +520,7 @@ const TRIAGE_MENU_ACTION_IDS = new Set([
   "unsnooze",
   "open-pull-request",
 ]);
+const PULL_REQUEST_MENU_ACTION_IDS = new Set(["open-pull-request"]);
 
 const SHELF_COPY = {
   working: {
@@ -765,7 +766,10 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
       <Pressable
         accessibilityLabel={gt`New thread in ${{ project: scope.title }}`}
         accessibilityRole="button"
-        className="h-10 w-10 items-center justify-center"
+        className={cn(
+          "items-center justify-center",
+          props.pane === "phone" ? "size-[44px]" : "h-10 w-10",
+        )}
         hitSlop={2}
         onPress={() => onNewThreadInProject(targetProject)}
         style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
@@ -789,7 +793,9 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
         fold={{ collapsed: props.collapsed, disabled: props.disabled, onPress }}
         detail={dot}
         // Centres the plus on the label's line, over the marks at the end of the rows.
-        trailing={<View className="-mr-2 h-[30px] justify-center pb-2.5">{newThreadButton}</View>}
+        trailing={
+          <View className="-mr-[10px] h-[30px] justify-center pb-[10px]">{newThreadButton}</View>
+        }
       />
     );
   }
@@ -1085,7 +1091,7 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
       className={cn(
         "flex-row items-center",
         // Centres the actions button over the marks at the end of the rows.
-        phonePane ? "pl-6 pr-3.5" : "mt-1 pr-1",
+        phonePane ? "pl-[24px] pr-[14px]" : "mt-1 pr-1",
         !sidebarPane && !phonePane && THREAD_LIST_GROUP_INSETS.headingClassName,
       )}
       style={{
@@ -1114,7 +1120,10 @@ export const ThreadListGroupHeader = memo(function ThreadListGroupHeader(props: 
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="button"
           accessibilityState={{ expanded: !heading.collapsed }}
-          className="min-h-[44px] flex-row items-center gap-2 pr-1 android:min-h-[48px]"
+          className={cn(
+            "min-h-[44px] flex-row items-center android:min-h-[48px]",
+            phonePane ? "gap-[8px] pr-[4px]" : "gap-2 pr-1",
+          )}
           onPress={() => props.onToggle(heading)}
           style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
         >
@@ -1219,7 +1228,11 @@ const ThreadListProjectFolderMoreRow = memo(function ThreadListProjectFolderMore
       onPress={() => props.onPress(props.folderKey)}
       className={cn(
         "min-h-[44px] flex-row items-center gap-2 py-2",
-        sidebarPane ? "px-3" : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
+        sidebarPane
+          ? "px-3"
+          : props.pane === "phone"
+            ? "px-[24px]"
+            : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
       )}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -1314,8 +1327,10 @@ export const ThreadListShowMoreRow = memo(function ThreadListShowMoreRow(props: 
       disabled={props.state === "loading"}
       onPress={props.onPress}
       className={cn(
-        "min-h-9 flex-row items-center gap-2.5",
-        sidebarPane ? "px-3" : THREAD_LIST_SCREEN_INSET_CLASS_NAME,
+        "flex-row items-center gap-2.5",
+        props.pane === "phone"
+          ? "min-h-[44px] px-[24px]"
+          : cn("min-h-9", sidebarPane ? "px-3" : THREAD_LIST_SCREEN_INSET_CLASS_NAME),
       )}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >
@@ -2830,6 +2845,31 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </View>
   ) : null;
 
+  const nestedToggle = hasNested ? (
+    <Pressable
+      // A 44pt box that takes the arrow's 11pt of layout.
+      className="-m-[16.5px] size-[44px] items-center justify-center"
+      accessibilityRole="button"
+      accessibilityLabel={nestedLabel}
+      accessibilityState={{ expanded: !nestedCollapsed }}
+      onPress={toggleNested}
+      onLongPress={() => undefined}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <SymbolView
+        name="chevron.down"
+        size={11}
+        tintColorClassName={
+          selected
+            ? selectedThreadRowColors.mutedIconTintClassName
+            : rowAppearance.mutedIconTintClassName
+        }
+        type="monochrome"
+        style={{ transform: [{ rotate: nestedCollapsed ? "-90deg" : "0deg" }] }}
+      />
+    </Pressable>
+  ) : null;
+
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
@@ -2850,7 +2890,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           : null
       }
       topTrailing={
-        hasTopTrailing ? (
+        hasTopTrailing || nestedToggle ? (
           <>
             {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
             {pinnedRow ? (
@@ -2873,6 +2913,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 }
               />
             ) : null}
+            {nestedToggle}
           </>
         ) : undefined
       }
@@ -2981,7 +3022,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       ...(fullRow && rowItemContent.subagentAction
         ? [{ name: "openSubagents", label: rowItemContent.subagentAction.label }]
         : []),
-      ...(phoneRow && hasNested ? [{ name: "toggleNested", label: nestedLabel }] : []),
+      ...(fullRow && hasNested ? [{ name: "toggleNested", label: nestedLabel }] : []),
       ...(swipe?.accessibilityActions ?? []),
     ],
     accessibilityState: rowState,
@@ -3181,30 +3222,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               >
                 {thread.title}
               </Text>
-              {hasNested ? (
-                <Pressable
-                  // A 44pt box that takes the arrow's 11pt of layout.
-                  className="-m-[16.5px] size-[44px] items-center justify-center"
-                  accessibilityRole="button"
-                  accessibilityLabel={nestedLabel}
-                  accessibilityState={{ expanded: !nestedCollapsed }}
-                  onPress={toggleNested}
-                  onLongPress={() => undefined}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-                >
-                  <SymbolView
-                    name="chevron.down"
-                    size={11}
-                    tintColorClassName={
-                      selected
-                        ? selectedThreadRowColors.mutedIconTintClassName
-                        : rowAppearance.mutedIconTintClassName
-                    }
-                    type="monochrome"
-                    style={{ transform: [{ rotate: nestedCollapsed ? "-90deg" : "0deg" }] }}
-                  />
-                </Pressable>
-              ) : null}
+              {nestedToggle}
             </View>
             {!inFolder && providerNameLabel ? (
               <Text
@@ -3338,7 +3356,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       </RowPressable>
     );
 
-  if (props.preview || selectionMode || !canUseMenu)
+  // Reading a chat is enough to open its pull request, and the mark at the end may not lead there.
+  const menuIds = !canUseMenu
+    ? PULL_REQUEST_MENU_ACTION_IDS
+    : triageOnly
+      ? TRIAGE_MENU_ACTION_IDS
+      : null;
+  if (props.preview || selectionMode || (!canUseMenu && pullRequestMenuLabel === null))
     return (
       <View style={swipeContainerStyle}>
         {rowContent(() => {}, selectionMode ? undefined : rowAccessibility())}
@@ -3350,11 +3374,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     return (
       <Menu
         {...accessibility}
+        // The phone's row does not say who answers.
+        title={phoneRow ? (providerNameLabel ?? undefined) : undefined}
         accessibilityLabel={rowAccessibilityLabel}
         actions={
-          triageOnly
-            ? menuActions.filter((action) => TRIAGE_MENU_ACTION_IDS.has(action.id ?? ""))
-            : menuActions
+          menuIds === null
+            ? menuActions
+            : menuActions.filter((action) => menuIds.has(action.id ?? ""))
         }
         onPressAction={handleMenuAction}
         shouldOpenOnLongPress
@@ -3363,6 +3389,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       </Menu>
     );
   };
+  // No swipe either: its actions are not this person's to use.
+  if (!canUseMenu) return <View style={swipeContainerStyle}>{withMenu(() => {})}</View>;
   return (
     <View collapsable={false} onTouchStart={refreshSnoozeMinute}>
       {customSnoozeOpen && (
@@ -3406,7 +3434,7 @@ function SessionRowMark(props: {
 }) {
   return props.action ? (
     <Pressable
-      className="-mx-2.5 -my-3.5 flex-row items-center gap-1 px-2.5 py-3.5 active:opacity-60"
+      className="-mx-[10px] -my-[14px] flex-row items-center gap-[4px] px-[10px] py-[14px] active:opacity-60"
       accessibilityRole="button"
       accessibilityLabel={props.action.label}
       onPress={props.action.onPress}
@@ -3415,7 +3443,7 @@ function SessionRowMark(props: {
       {props.children}
     </Pressable>
   ) : (
-    <View className="flex-row items-center gap-1">{props.children}</View>
+    <View className="flex-row items-center gap-[4px]">{props.children}</View>
   );
 }
 

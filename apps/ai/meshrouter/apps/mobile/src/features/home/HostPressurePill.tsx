@@ -148,9 +148,9 @@ export function HostPressurePill(props: {
           accessibilityLabel={title}
           accessibilityState={{ expanded }}
           onPress={() => setExpanded((current) => !current)}
-          className="min-h-[44px] flex-row items-center gap-4 px-6 active:bg-row-hover"
+          className="min-h-[44px] flex-row items-center gap-[16px] px-[24px] active:bg-row-hover"
         >
-          <View className="w-6 items-center">
+          <View className="w-[24px] items-center">
             <SymbolView
               name="exclamationmark.triangle"
               size={16}
@@ -166,7 +166,7 @@ export function HostPressurePill(props: {
             {title}
           </AppText>
         </Pressable>
-        {expanded ? <View className="px-6 pt-1 pb-2">{details}</View> : null}
+        {expanded ? <View className="px-[24px] pt-[4px] pb-[8px]">{details}</View> : null}
       </View>
     );
   }

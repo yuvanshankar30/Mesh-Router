@@ -7,6 +7,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText, ControlText } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { SessionSectionHeading } from "../threads/SessionSectionHeading";
 import { buildHomeComputerMenu, type HomeListComputer } from "./home-list-filter-menu";
 import { WorkspaceConnectionLine } from "./WorkspaceConnectionTitle";
@@ -22,6 +23,8 @@ function ComputerRow(props: ComputerProps) {
   const gt = useGT();
   const m = useMessages();
   const { fontScale } = useWindowDimensions();
+  // Beside the word, a long name would break inside itself at the largest text.
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const { computers } = props;
   const shown =
     computers.length === 1
@@ -50,9 +53,9 @@ function ComputerRow(props: ComputerProps) {
         accessibilityRole="button"
         accessibilityLabel={name}
         accessibilityValue={offline ? { text: offlineWord } : undefined}
-        className="min-h-12 flex-row items-center px-6 active:bg-row-hover"
+        className="min-h-[48px] flex-row items-center px-[24px] active:bg-row-hover"
       >
-        <View className="size-6 items-center justify-center">
+        <View className="size-[24px] items-center justify-center">
           <SymbolView
             name={shown?.icon ?? "laptopcomputer"}
             size={18}
@@ -60,25 +63,38 @@ function ComputerRow(props: ComputerProps) {
             type="monochrome"
           />
           {online ? (
-            <View className="absolute right-0 top-0 size-1.5 rounded-full bg-status-online" />
+            <View className="absolute right-0 top-0 size-[6px] rounded-full bg-status-online" />
           ) : null}
         </View>
-        <AppText
-          textRole="rowTitle"
-          numberOfLines={lineLimit(1, fontScale)}
-          className="ml-4 min-w-0 flex-1 text-foreground"
+        <View
+          className={
+            stacked
+              ? "ml-[16px] min-w-0 flex-1 py-[8px]"
+              : "ml-[16px] min-w-0 flex-1 flex-row items-center"
+          }
         >
-          {name}
-        </AppText>
-        {offline ? (
-          <AppText textRole="rowDetail" className="ml-2 shrink-0 text-foreground-muted">
-            {offlineWord}
+          <AppText
+            textRole="rowTitle"
+            numberOfLines={lineLimit(1, fontScale)}
+            className={stacked ? "text-foreground" : "min-w-0 flex-1 text-foreground"}
+          >
+            {name}
           </AppText>
-        ) : null}
-        <View className="ml-4 w-6 items-center">
+          {offline ? (
+            <AppText
+              textRole="rowDetail"
+              className={
+                stacked ? "text-foreground-muted" : "ml-[8px] shrink-0 text-foreground-muted"
+              }
+            >
+              {offlineWord}
+            </AppText>
+          ) : null}
+        </View>
+        <View className="ml-[16px] w-[24px] items-center">
           <SymbolView
             name="chevron.up.chevron.down"
-            size={12}
+            size={16}
             tintColorClassName="accent-foreground-muted"
             type="monochrome"
           />
@@ -98,7 +114,7 @@ function FilterLine(props: {
   const gt = useGT();
   const { fontScale } = useWindowDimensions();
   return (
-    <View className="min-h-[44px] flex-row items-center gap-2 pl-6 pr-3">
+    <View className="min-h-[44px] flex-row items-center gap-[8px] pl-[24px] pr-[12px]">
       <AppText
         textRole="rowDetail"
         numberOfLines={lineLimit(1, fontScale)}
@@ -111,7 +127,7 @@ function FilterLine(props: {
         accessibilityRole="button"
         accessibilityHint={props.clearHint}
         onPress={props.onClear}
-        className="h-[44px] min-w-[44px] items-center justify-center px-3 active:opacity-60"
+        className="h-[44px] min-w-[44px] items-center justify-center px-[12px] active:opacity-60"
       >
         <ControlText textRole="rowDetail" className="font-t3-medium text-foreground">
           {gt({ context: "verb, turns a list filter off" })`Clear`}
@@ -141,10 +157,10 @@ export function HomeListHeader(
   const gt = useGT();
   const { project } = props;
   return (
-    <View className={props.searching ? "pt-2" : "pt-[25px]"}>
+    <View className={props.searching ? "pt-[8px]" : "pt-[25px]"}>
       {props.searching ? null : (
         <>
-          <View className="gap-1 px-6 pb-3">
+          <View className="gap-[4px] px-[24px] pb-[12px]">
             <AppText
               accessibilityRole="header"
               textRole="pageTitle"
@@ -214,12 +230,12 @@ export function HomeListPlaceholder() {
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className="pt-6"
+      className="pt-[24px]"
     >
       {PLACEHOLDER_ROWS.map((width) => (
-        <View key={width} className="h-[71px] justify-center gap-2.5 px-6">
-          <View className={`h-3.5 rounded-full bg-subtle ${width}`} />
-          <View className="h-3 w-1/3 rounded-full bg-subtle" />
+        <View key={width} className="h-[71px] justify-center gap-[10px] px-[24px]">
+          <View className={`h-[14px] rounded-full bg-subtle ${width}`} />
+          <View className="h-[12px] w-1/3 rounded-full bg-subtle" />
         </View>
       ))}
     </View>
