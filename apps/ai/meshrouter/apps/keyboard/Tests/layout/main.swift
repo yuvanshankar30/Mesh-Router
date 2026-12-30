@@ -569,14 +569,16 @@ do {
     check(screen.keyboard.panel == nil && screen.keys.alpha == 1, "back to the keys at each opening")
 }
 
-// The key area is told only what changed.
+// The key area is told its first look, then only what changed.
 do {
     let screen = Screen(402)
+    screen.type(TypingState())
+    check(screen.keys.looks == [KeyLook()], "told at the start")
     var numbers = typing()
     numbers.look.page = .numbers
     screen.type(numbers)
     screen.type(numbers)
-    check(screen.keys.looks.last?.page == .numbers && screen.keys.looks.count == 1, "look \(screen.keys.looks.count)")
+    check(screen.keys.looks == [KeyLook(), numbers.look], "look \(screen.keys.looks.count)")
 }
 
 // The mic is white in both looks with a dark sign. Nothing is the system's blue or green.

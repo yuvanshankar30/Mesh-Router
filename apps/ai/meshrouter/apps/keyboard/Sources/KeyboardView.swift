@@ -52,6 +52,8 @@ final class KeyboardView: UIView {
             view.isUserInteractionEnabled = false
         }
         addInteraction(UILargeContentViewerInteraction())
+        // Or keys that are never told of a change would not be told at all.
+        keys.show(typing.look)
         connect()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.scaleFonts() }
         scaleFonts()
