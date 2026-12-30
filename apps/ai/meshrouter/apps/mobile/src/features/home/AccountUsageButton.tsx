@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   collectLimitAccounts,
   collectLimitPools,
-  usageRing,
   withReadableLimits,
 } from "@t3tools/shared/usageLimits";
 import { useMessages } from "gt-react-native";
@@ -17,6 +16,7 @@ import { Toolbar } from "../../components/ui/Toolbar";
 import { gateSessionAtom } from "../../gate/session";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { environmentPresentations } from "../../state/presentation";
+import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { WORKSPACE_TAB_LABELS } from "../layout/workspace/navigation-tabs";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useRefreshLimits } from "../usage/UsageLimitsSection";
@@ -24,6 +24,8 @@ import {
   accountDisplayName,
   accountUsageAccessibility,
   accountUsageArc,
+  type LowestAccountLimit,
+  lowestAccountLimit,
 } from "./accountUsagePresentation";
 import { useAtomValueWhileVisible } from "./home-route-visibility";
 
@@ -39,8 +41,8 @@ function useAccountEmail(): string | null {
   );
 }
 
-/** The account's used percent, or null when there is no data to show. */
-function useAccountUsage(): number | null {
+/** The tightest limit of any one account, or null when there is no data to show. */
+function useAccountUsage(): LowestAccountLimit | null {
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   // Reads limits, and refreshes them, as the Usage tab does.
   const { now } = useRefreshLimits(null, true);
@@ -48,10 +50,9 @@ function useAccountUsage(): number | null {
     environmentPresentations.presentationsWithProvidersAtom,
     tabActive,
   );
-  const ring = usageRing(
+  return lowestAccountLimit(
     collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
   );
-  return ring === null ? null : Math.round(ring.usedPercent);
 }
 
 function UsageArc(props: { readonly tone: "low" | "critical"; readonly percent: number }) {
@@ -84,17 +85,19 @@ function UsageArc(props: { readonly tone: "low" | "critical"; readonly percent: 
 
 function AccountUsageButton(props: {
   readonly email: string | null;
-  readonly usedPercent: number | null;
+  readonly limit: LowestAccountLimit | null;
 }) {
   const m = useMessages();
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const selectTab = useSelectWorkspaceTab();
-  const arc = accountUsageArc(props.usedPercent);
+  const arc = accountUsageArc(props.limit?.remaining ?? null);
   const label = m(WORKSPACE_TAB_LABELS.usage);
   return (
     <Pressable
       {...accountUsageAccessibility(
         props.email === null ? label : accountDisplayName(props.email),
-        props.usedPercent,
+        props.limit,
+        showUsed,
         m,
       )}
       {...(props.email === null ? { accessibilityLabel: label } : {})}
@@ -124,16 +127,17 @@ function AccountUsageButton(props: {
   );
 }
 
-/** The chat list's header button for the account and its usage; opens the Usage tab. */
+/**
+ * The chat list's header button for the account and its usage; opens the Usage tab. It is there
+ * from the first frame, so nothing in the header moves when the limits arrive.
+ */
 export function AccountUsageToolbar() {
   const email = useAccountEmail();
-  const usedPercent = useAccountUsage();
-  // Without the item, UIKit draws no empty circle.
-  if (email === null && usedPercent === null) return null;
+  const limit = useAccountUsage();
   return (
     <Toolbar placement="left">
       <Toolbar.Custom>
-        <AccountUsageButton email={email} usedPercent={usedPercent} />
+        <AccountUsageButton email={email} limit={limit} />
       </Toolbar.Custom>
     </Toolbar>
   );
