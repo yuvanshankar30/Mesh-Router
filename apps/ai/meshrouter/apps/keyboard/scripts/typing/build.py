@@ -1,4 +1,5 @@
 """Build English.bin with Python 3. No network calls."""
+import json
 import math
 from pathlib import Path
 import re
@@ -25,59 +26,65 @@ def add(word, weight):
         words[key] = (word, weight)
 
 
-common = list(dict.fromkeys((here / "common.txt").read_text().split()))
+if len(sys.argv) != 2:
+    sys.exit("usage: build.py /path/to/extracted/wordlist-english/package")
+source = Path(sys.argv[1])
+package = json.loads((source / "package.json").read_text())
+if (package["name"], package["version"]) != ("wordlist-english", "1.2.1"):
+    sys.exit("Expected wordlist-english 1.2.1")
+
+tiers = {10: 150, 20: 137, 35: 115, 40: 98, 50: 82, 55: 66, 60: 51, 70: 37}
+base = {}
+for tier, weight in tiers.items():
+    for dialect in ("english", "american"):
+        for word in json.loads((source / f"{dialect}-words-{tier}.json").read_text()):
+            base.setdefault(word.lower(), (word, weight))
+
+common = (here / "common.txt").read_text().split()
+modern = (here / "modern.txt").read_text().split()
 for rank, word in enumerate(common):
-    add(word, round(250 - 11 * math.log2(1 + rank / 15)))
+    add(word, round(252 - 10 * math.log2(1 + rank / 17)))
+if len(words) != 5000:
+    sys.exit(f"Expected 5000 distinct ranked spellings, found {len(words)}")
+for rank, word in enumerate(modern):
+    add(word, max(154, 184 - rank // 18))
+novel = len((words.keys() & {w.lower() for w in modern}) - base.keys() - {w.lower() for w in common})
+if novel < 1500:
+    sys.exit(f"Only {novel} modern entries outside SCOWL")
 
 contexts = {}
 for line in (here / "next.txt").read_text().splitlines():
     key, *choices = line.split()
-    contexts[key.lower()] = choices
-    for word in [key, *choices]:
-        add(word, 155)
+    key = key.lower()
+    if key in contexts or not 3 <= len(choices) <= 5 or len(set(choices)) != len(choices):
+        sys.exit(f"Check context {key}")
+    for word in [*key.split("_"), *choices]:
+        if excluded.search(word.lower()):
+            sys.exit(f"Filtered word in context {key}")
+        add(word, 153)
+    contexts[key] = choices
+if len(contexts) < 1501 or "*" not in contexts:
+    sys.exit("Incomplete context table")
 
+# Preserve real ambiguities such as well/we'll. Omitted apostrophes should
+# match the contraction when its plain spelling isn't in the phone ranking.
 aliases = {key.replace("'", "") for key in words if "'" in key} - words.keys()
-if len(sys.argv) == 2:
-    # gwordlist: rank, most common spelling, count, percentage, cumulative.
-    with open(sys.argv[1]) as source:
-        for row in source:
-            fields = row.split()
-            if len(fields) < 3 or not fields[0].replace(",", "").isdigit():
-                continue
-            word = fields[1]
-            if len(word) < 3 or word.isupper() or word.lower() in aliases:
-                continue
-            count = int(fields[2].replace(",", ""))
-            add(word, min(215, max(36, round(9 * math.log2(count + 1) - 63))))
-            if len(words) >= 110000:
-                break
-elif len(sys.argv) == 1:
-    # Low confidence tail. Estimate spelling likelihood with letter triples
-    # from the hand-ranked vocabulary. Prefer common stems and affixes.
-    from collections import Counter
-    triples = Counter()
-    for word in words:
-        padded = "^" + word + "$"
-        triples.update(padded[i:i+3] for i in range(len(word)))
+for key, (word, weight) in base.items():
+    if len(key) >= 2 and key not in aliases and key not in {"teh", "adn", "alot", "thankyou"}:
+        add(word, weight)
 
-    def likelihood(word):
-        padded = "^" + word + "$"
-        scores = [triples[padded[i:i+3]] for i in range(len(word))]
-        return sum(math.log2(1 + s) for s in scores) / len(word) - len(word) * .07
-
-    with open("/usr/share/dict/words") as source:
-        candidates = [w.strip() for w in source if re.fullmatch("[a-z]{3,18}\n", w)]
-    for word in sorted(candidates, key=likelihood, reverse=True):
-        if word not in aliases and word not in {"teh", "adn", "alot", "thankyou", "wont"}:
-            add(word, 70 - len(words) // 1800)
-        if len(words) >= 90000:
-            break
-else:
-    sys.exit("usage: build.py [frequency-alpha-alldicts.txt]")
-
-if len(words) < 80000:
-    sys.exit("Too few words. Check the source format.")
-choices = "".join(k + " " + " ".join(v) + "\n" for k, v in contexts.items()) + exclusions
+# A sorted table of byte offsets keeps follower strings out of the Swift heap.
+rows = bytearray()
+positions = [0]
+for key, choices in sorted(contexts.items()):
+    rows += (key + " " + " ".join(choices)).encode("ascii")
+    positions.append(len(rows))
+index = struct.pack(f"<{len(positions) + 1}I", len(contexts), *positions)
+readme = (here.parents[1] / "Sources/Typing/README.md").read_text()
+notices = readme.split("## Notices from Copyright")[1].split("```text")[1].split("```")[0]
+credit = "MeshRouter modified SCOWL, wordlist-english 1.2.1" + notices
+tail = index + rows + exclusions.encode() + b"\0" + credit.encode()
+print(len(base), "source spellings,", novel, "modern spellings absent from SCOWL")
 records, letters, groups = bytearray(), bytearray(), [[] for _ in range(26 * 26)]
 for index, (_, (word, weight)) in enumerate(sorted(words.items(), key=lambda p: p[0].replace("'", ""))):
     spelling = word.replace("'", "").encode("ascii")
@@ -89,8 +96,8 @@ offsets, ids = [0], []
 for group in groups:
     ids.extend(group)
     offsets.append(len(ids))
-header = struct.pack("<4sII", b"MRE1", len(words), len(letters))
-data = header + records + struct.pack(f"<{len(offsets)+len(ids)}I", *offsets, *ids) + letters + choices.encode()
+header = struct.pack("<4sII", b"MRE2", len(words), len(letters))
+data = header + records + struct.pack(f"<{len(offsets)+len(ids)}I", *offsets, *ids) + letters + tail
 if len(data) >= 4000000:
     sys.exit("Data exceeds keyboard budget.")
 output.write_bytes(data)

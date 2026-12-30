@@ -6,7 +6,7 @@ nonisolated struct Lexicon: Sendable {
 
     let data: Data
     let count: Int
-    let contexts: [String: [String]]
+    private let table: Int
     private let excludedParts: [String]
     private let excludedWords: Set<String>
 
@@ -15,8 +15,8 @@ nonisolated struct Lexicon: Sendable {
     }
 
     init(data: Data) throws {
-        let (count, context) = try data.withUnsafeBytes { raw -> (Int, String) in
-            guard (12..<4_000_000).contains(raw.count), raw.prefix(4).elementsEqual("MRE1".utf8) else {
+        let (count, table, filters) = try data.withUnsafeBytes { raw -> (Int, Int, String) in
+            guard (12..<4_000_000).contains(raw.count), raw.prefix(4).elementsEqual("MRE2".utf8) else {
                 throw Failure.invalidData
             }
             let count = Int(raw.loadUnaligned(fromByteOffset: 4, as: UInt32.self))
@@ -39,19 +39,50 @@ nonisolated struct Lexicon: Sendable {
             for i in view.letters..<end where !(97...122).contains(raw[i] | 32) {
                 throw Failure.invalidData
             }
-            guard raw.count - end < 65_536 else { throw Failure.invalidData }
-            return (count, String(decoding: raw[end...], as: UTF8.self))
+            guard end + 8 <= raw.count else { throw Failure.invalidData }
+            let rows = view.number(end)
+            let base = end + 8 + 4 * rows
+            guard base <= raw.count else { throw Failure.invalidData }
+            var offset = 0
+            for i in 0...rows {
+                let next = view.number(end + 4 + i * 4)
+                guard next >= offset, base + next <= raw.count else { throw Failure.invalidData }
+                offset = next
+            }
+            let filters = raw[(base + offset)...].prefix(while: { $0 != 0 })
+            guard filters.count < 8192 else { throw Failure.invalidData }
+            return (count, end, String(decoding: filters, as: UTF8.self))
         }
         self.data = data
         self.count = count
-        var table = [String: [String]]()
-        for line in context.split(separator: "\n") {
+        self.table = table
+        var lists = [String: [String]]()
+        for line in filters.split(separator: "\n") {
             let words = line.split(separator: " ").map(String.init)
-            if let first = words.first { table[first] = Array(words.dropFirst()) }
+            if let first = words.first { lists[first] = Array(words.dropFirst()) }
         }
-        excludedParts = table.removeValue(forKey: "contains") ?? []
-        excludedWords = Set(table.removeValue(forKey: "exact") ?? [])
-        contexts = table
+        guard let parts = lists["contains"], let exact = lists["exact"] else { throw Failure.invalidData }
+        excludedParts = parts
+        excludedWords = Set(exact)
+    }
+
+    func followers(_ key: String) -> [String] {
+        read { view in
+            var low = 0, high = view.number(table)
+            let base = table + 8 + 4 * high
+            while low < high {
+                let i = (low + high) / 2
+                let start = base + view.number(table + 4 + i * 4)
+                let end = base + view.number(table + 8 + i * 4)
+                let row = view.raw[start..<end]
+                let label = row.prefix(while: { $0 != 32 })
+                if label.elementsEqual(key.utf8) {
+                    return row.dropFirst(label.count).split(separator: 32).map { String(decoding: $0, as: UTF8.self) }
+                }
+                if label.lexicographicallyPrecedes(key.utf8) { low = i + 1 } else { high = i }
+            }
+            return []
+        }
     }
 
     func read<T>(_ body: (View) -> T) -> T {
