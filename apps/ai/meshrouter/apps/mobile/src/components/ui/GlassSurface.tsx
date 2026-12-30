@@ -1,6 +1,7 @@
 import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
-import type { ReactNode, Ref } from "react";
+import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import {
+  AccessibilityInfo,
   Platform,
   View,
   type ColorValue,
@@ -21,6 +22,20 @@ const ThemedGlassView = withUniwind(GlassView, {
   tintColor: { fromClassName: "tintColorClassName", styleProperty: "accentColor" },
 });
 
+let reduceTransparency = false;
+
+function subscribeReduceTransparency(onChange: () => void) {
+  const update = (enabled: boolean) => {
+    reduceTransparency = enabled;
+    onChange();
+  };
+  const subscription = AccessibilityInfo.addEventListener("reduceTransparencyChanged", update);
+  void AccessibilityInfo.isReduceTransparencyEnabled().then(update);
+  return () => subscription.remove();
+}
+
+const readReduceTransparency = () => reduceTransparency;
+
 interface GlassSurfaceProps extends ViewProps {
   readonly ref?: Ref<ViewInstance>;
   readonly children: ReactNode;
@@ -29,6 +44,7 @@ interface GlassSurfaceProps extends ViewProps {
   readonly tintColor?: ColorValue | null;
   readonly tintColorClassName?: string;
   readonly chrome?: "default" | "none";
+  /** Blurs what is behind a translucent colour; without it the fallback is a plain surface. */
   readonly fallbackColor?: ColorValue;
   readonly fallbackClassName?: string;
 }
@@ -48,16 +64,15 @@ export function GlassSurface({
 }: GlassSurfaceProps) {
   const { themeAppearance } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
-  const supportsGlass = Platform.OS === "ios" && isGlassEffectAPIAvailable();
-  const hasShadow = chrome !== "none" && Platform.OS !== "android";
+  const opaque = useSyncExternalStore(
+    subscribeReduceTransparency,
+    readReduceTransparency,
+    readReduceTransparency,
+  );
+  const supportsGlass = Platform.OS === "ios" && !opaque && isGlassEffectAPIAvailable();
   const surfaceStyle: ViewStyle = {
     borderRadius: MOBILE_SHAPE.glass,
     overflow: "hidden",
-    shadowColor: hasShadow ? "#000000" : "transparent",
-    shadowOpacity: hasShadow ? (isDarkMode ? 0.22 : 0.08) : 0,
-    shadowRadius: hasShadow ? 28 : 0,
-    shadowOffset: { width: 0, height: hasShadow ? 14 : 0 },
-    elevation: hasShadow ? 12 : 0,
   };
 
   if (supportsGlass) {
@@ -66,9 +81,8 @@ export function GlassSurface({
         {...props}
         ref={ref}
         className={cn(
-          chrome === "none"
-            ? "border-0 border-transparent bg-transparent"
-            : "border border-border bg-glass-surface",
+          "border-0 border-transparent",
+          chrome === "none" ? "bg-transparent" : "bg-glass-surface",
           className,
         )}
         glassEffectStyle={glassEffectStyle}
@@ -89,13 +103,15 @@ export function GlassSurface({
       {...props}
       ref={ref}
       className={cn(
-        chrome === "none" ? "border-0 border-transparent" : "border border-border",
+        chrome === "none" ? "border-0 border-transparent" : "border border-input-border",
         fallbackClassName,
         className,
+        // Last, so a caller's transparent glass never leaves the fallback see-through.
+        fallbackColor === undefined && "bg-card",
       )}
       style={[surfaceStyle, style]}
     >
-      <GlassBackdrop fallbackColor={fallbackColor} />
+      {fallbackColor === undefined ? null : <GlassBackdrop fallbackColor={fallbackColor} />}
       {children}
     </View>
   );

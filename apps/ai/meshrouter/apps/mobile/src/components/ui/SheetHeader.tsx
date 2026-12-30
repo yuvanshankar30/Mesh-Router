@@ -176,20 +176,28 @@ function InlineSheetHeader(props: SheetHeaderProps) {
         {props.trailing}
         {confirm}
       </View>
-    ) : undefined;
+    ) : (
+      // Mirrors the close button, so the title stays centred.
+      <View className="size-12" />
+    );
 
   return (
     <View className="flex-row items-center gap-3 px-4 pt-3 pb-3">
       {close}
-      <View className="min-w-0 flex-1 gap-1">
-        <AppText numberOfLines={1} className="text-base font-t3-bold text-foreground">
+      <View className="min-w-0 flex-1 gap-0.5">
+        <AppText
+          textRole="rowTitle"
+          accessibilityRole="header"
+          numberOfLines={1}
+          className="text-center font-t3-semibold text-foreground"
+        >
           {props.title}
         </AppText>
         {props.subtitle ? (
           <AppText
             numberOfLines={1}
             ellipsizeMode="middle"
-            className="text-xs text-foreground-muted"
+            className="text-center text-xs text-foreground-muted"
           >
             {props.subtitle}
           </AppText>
