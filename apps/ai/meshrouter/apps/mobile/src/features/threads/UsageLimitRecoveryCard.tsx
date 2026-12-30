@@ -162,7 +162,7 @@ export function UsageLimitRecoveryCard({
   return (
     <View
       accessibilityRole={chatGptLimit ? "alert" : undefined}
-      className="mx-3 mb-2 flex-row gap-2 rounded-xl border border-warning-foreground/25 bg-screen p-3"
+      className="mx-4 mb-2 flex-row gap-2 rounded-[20px] border-continuous bg-grouped-card p-4"
     >
       {chatGptLimit ? (
         <View className="pt-0.5">

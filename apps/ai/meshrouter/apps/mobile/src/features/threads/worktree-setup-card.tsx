@@ -111,8 +111,8 @@ function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupDetailsCon
           : gt`Worktree ready`;
 
   return (
-    <View accessibilityLabel={gt`Worktree setup`} className="py-1">
-      <View className="min-h-11 flex-row items-center gap-2 border-b border-border px-1">
+    <View accessibilityLabel={gt`Worktree setup`} className="my-1 rounded-xl bg-grouped-card px-3">
+      <View className="min-h-11 flex-row items-center gap-2">
         <HeaderLabel label={label} active={running && !detailsOpen} failed={failed} />
         <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={running} />
         <Pressable
@@ -127,7 +127,7 @@ function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupDetailsCon
               <SymbolView
                 name="exclamationmark.circle"
                 size={12}
-                tintColorClassName="accent-danger-foreground"
+                tintColorClassName="accent-status-failed"
               />
             ) : null}
             <Text numberOfLines={1} className="shrink text-2xs text-foreground-secondary">
@@ -137,7 +137,7 @@ function WorktreeSetupHeaderCard(props: WorktreeSetupCardProps & SetupDetailsCon
           </View>
         </Pressable>
       </View>
-      <View className="pt-1 pb-2">
+      <View className="pb-2">
         {snapshot.stages
           .filter((stage) => stage.id !== "agent")
           .map((stage) => (
@@ -170,7 +170,7 @@ export function WorktreeSetupFoldChip(props: WorktreeSetupCardProps & SetupDetai
       accessibilityLabel={gt`Background setup is still running: ${{ scriptName }}. Show setup progress.`}
       onPress={props.onOpenDetails}
       hitSlop={8}
-      className="ml-2 min-w-0 max-w-[55%] flex-row items-center gap-1 rounded-full border border-border px-2 py-1 active:opacity-70"
+      className="ml-2 min-w-0 max-w-[55%] flex-row items-center gap-1 rounded-full bg-secondary px-2 py-1 active:opacity-70"
     >
       <AppActivityIndicator
         size={Platform.OS === "android" ? 12 : "small"}
@@ -206,11 +206,11 @@ function WorktreeSetupSummaryRow(props: WorktreeSetupCardProps & SetupDetailsCon
       accessibilityRole="button"
       accessibilityLabel={gt`${{ label }}. Show setup details.`}
       onPress={props.onOpenDetails}
-      className="mb-1 min-h-8 flex-row items-center px-1 active:opacity-70"
+      className="mb-1 min-h-8 flex-row items-center active:opacity-70"
       style={{ columnGap: 8 }}
     >
       <View className="w-6 items-center">
-        <SymbolView name="xmark" size={14} tintColorClassName="accent-danger-foreground" />
+        <SymbolView name="xmark" size={14} tintColorClassName="accent-status-failed" />
       </View>
       <Text numberOfLines={1} className="flex-1 text-sm text-danger-foreground">
         {label}
@@ -238,11 +238,11 @@ const PREPARING_STAGES: ReadonlyArray<WorktreeSetupStage> = WORKTREE_SETUP_STAGE
 export function WorktreePreparingHeader() {
   const gt = useGT();
   return (
-    <View className="py-1">
-      <View className="min-h-11 flex-row items-center border-b border-border px-1">
+    <View className="my-1 rounded-xl bg-grouped-card px-3">
+      <View className="min-h-11 flex-row items-center">
         <HeaderLabel label={gt`Setting up worktree…`} active />
       </View>
-      <View className="pt-1 pb-2">
+      <View className="pb-2">
         {PREPARING_STAGES.map((stage) => (
           <StageRow key={stage.id} stage={stage} scriptName={null} setupEndedAt={null} compact />
         ))}
@@ -324,7 +324,7 @@ export function WorktreeSetupDetails({
           </Text>
         ) : null}
         {canCancel ? (
-          <View className="mt-3 flex-row items-center justify-end gap-4 border-t border-border pt-1">
+          <View className="mt-3 flex-row items-center justify-end gap-4">
             <Button
               label={gt`Cancel setup`}
               tone="danger"
@@ -397,9 +397,9 @@ function StageRow({
             size={14}
             tintColorClassName={
               stage.status === "failed"
-                ? "accent-danger-foreground"
+                ? "accent-status-failed"
                 : stage.status === "warning"
-                  ? "accent-warning-foreground"
+                  ? "accent-status-waiting"
                   : "accent-icon-muted"
             }
           />
@@ -449,8 +449,8 @@ function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: b
       accessibilityLabel={gt`Setup script output`}
       className={
         failed
-          ? "mb-2 ml-8 rounded-md border border-danger-border bg-danger px-3 py-2"
-          : "mb-2 ml-8 rounded-md border border-border bg-card-alt px-3 py-2"
+          ? "mb-2 ml-8 rounded-xl bg-danger px-3 py-2"
+          : "mb-2 ml-8 rounded-xl bg-md-code-bg px-3 py-2"
       }
     >
       {OUTPUT_TAIL_SLOTS.map((slot) => (
