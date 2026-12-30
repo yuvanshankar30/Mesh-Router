@@ -48,6 +48,14 @@ public final class T3NativeControlsModule: Module {
       Prop("showsCompose") { (view: T3SidebarTabBarView, value: Bool) in view.showsCompose = value }
       Prop("composeLabel") { (view: T3SidebarTabBarView, value: String) in view.composeLabel = value }
       Prop("compact") { (view: T3SidebarTabBarView, value: Bool) in view.compact = value }
+      Prop("floating") { (view: T3SidebarTabBarView, value: Bool) in view.floating = value }
+      Prop("idleColor") { (view: T3SidebarTabBarView, value: UIColor) in view.idleColor = value }
+      Prop("pillColor") { (view: T3SidebarTabBarView, value: UIColor) in view.pillColor = value }
+      Prop("fadeColor") { (view: T3SidebarTabBarView, value: UIColor) in view.fadeColor = value }
+      Prop("fades") { (view: T3SidebarTabBarView, value: Bool) in view.fades = value }
+      Prop("tabPitch") { (view: T3SidebarTabBarView, value: Double) in view.tabPitch = CGFloat(value) }
+      Prop("pillWidth") { (view: T3SidebarTabBarView, value: Double) in view.pillWidth = CGFloat(value) }
+      Prop("tabBottom") { (view: T3SidebarTabBarView, value: Double) in view.tabBottom = CGFloat(value) }
       Prop("appearance") { (view: T3SidebarTabBarView, value: String) in view.appearance = value }
     }
 

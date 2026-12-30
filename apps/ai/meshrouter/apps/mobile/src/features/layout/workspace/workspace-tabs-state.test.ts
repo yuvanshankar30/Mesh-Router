@@ -1,3 +1,4 @@
+import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,6 +15,7 @@ import {
   floatingTabsComposePosition,
   floatingTabsMetrics,
 } from "./floating-workspace-tabs";
+import { navigationTabOrder } from "./navigation-tab-order";
 import {
   initialWorkspaceTabsState,
   workspaceTabsReducer,
@@ -23,6 +25,17 @@ import {
 } from "./workspace-tabs-state";
 
 describe("workspace root navigation", () => {
+  it("has an icon in the native tab bar for every tab", () => {
+    const swift = NodeFS.readFileSync(
+      NodeModule.createRequire(import.meta.url).resolve(
+        "../../../../modules/t3-native-controls/ios/T3SidebarTabBarView.swift",
+      ),
+      "utf8",
+    );
+    const icons = [...swift.matchAll(/"(\w+)": "[\w.-]+"/g)].map(([, tab]) => tab);
+    expect(icons).toEqual(expect.arrayContaining([...navigationTabOrder(true), "settings"]));
+  });
+
   it("treats dictation as a single-page tab with no search state changes", () => {
     const initial = initialWorkspaceTabsState();
     expect(initial.tabs.dictation).toEqual({

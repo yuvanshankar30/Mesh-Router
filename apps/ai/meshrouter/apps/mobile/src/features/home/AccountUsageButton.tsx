@@ -1,0 +1,139 @@
+import { useAtomValue } from "@effect/atom-react";
+import {
+  collectLimitAccounts,
+  collectLimitPools,
+  usageRing,
+  withReadableLimits,
+} from "@t3tools/shared/usageLimits";
+import { useMessages } from "gt-react-native";
+import { use } from "react";
+import { Pressable } from "react-native";
+import Svg, { Circle } from "react-native-svg";
+import { useResolveClassNames } from "uniwind";
+
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { AppText as Text } from "../../components/ui/AppText";
+import { Toolbar } from "../../components/ui/Toolbar";
+import { gateSessionAtom } from "../../gate/session";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { environmentPresentations } from "../../state/presentation";
+import { WORKSPACE_TAB_LABELS } from "../layout/workspace/navigation-tabs";
+import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
+import { useRefreshLimits } from "../usage/UsageLimitsSection";
+import {
+  accountDisplayName,
+  accountUsageAccessibility,
+  accountUsageArc,
+} from "./accountUsageBarPresentation";
+import { useAtomValueWhileVisible } from "./home-route-visibility";
+
+const ARC_SIZE = 34;
+const ARC_STROKE = 2;
+const ARC_RADIUS = (ARC_SIZE - ARC_STROKE) / 2;
+const ARC_LENGTH = 2 * Math.PI * ARC_RADIUS;
+
+/** The signed-in account's email, or null when there is none to show. */
+function useAccountEmail(): string | null {
+  return useAtomValue(gateSessionAtom, (session) =>
+    session.state === "signed-in" ? session.email : null,
+  );
+}
+
+/** The account's used percent, or null when there is no data to show. */
+function useAccountUsage(): number | null {
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  // Reads limits, and refreshes them, as the Usage tab does.
+  const { now } = useRefreshLimits(null, true);
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsWithProvidersAtom,
+    tabActive,
+  );
+  const ring = usageRing(
+    collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
+  );
+  return ring === null ? null : Math.round(ring.usedPercent);
+}
+
+function UsageArc(props: { readonly tone: "low" | "critical"; readonly percent: number }) {
+  const color = useResolveClassNames(
+    props.tone === "critical" ? "text-status-failed" : "text-status-waiting-dot",
+  ).color;
+  return (
+    <Svg
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      width={ARC_SIZE}
+      height={ARC_SIZE}
+      style={{ position: "absolute" }}
+    >
+      <Circle
+        cx={ARC_SIZE / 2}
+        cy={ARC_SIZE / 2}
+        r={ARC_RADIUS}
+        fill="none"
+        stroke={color}
+        strokeWidth={ARC_STROKE}
+        strokeLinecap="round"
+        strokeDasharray={`${(ARC_LENGTH * props.percent) / 100} ${ARC_LENGTH}`}
+        // Starts at the top rather than at three o'clock.
+        transform={`rotate(-90 ${ARC_SIZE / 2} ${ARC_SIZE / 2})`}
+      />
+    </Svg>
+  );
+}
+
+function AccountUsageButton(props: {
+  readonly email: string | null;
+  readonly usedPercent: number | null;
+}) {
+  const m = useMessages();
+  const selectTab = useSelectWorkspaceTab();
+  const arc = accountUsageArc(props.usedPercent);
+  const label = m(WORKSPACE_TAB_LABELS.usage);
+  return (
+    <Pressable
+      {...accountUsageAccessibility(
+        props.email === null ? label : accountDisplayName(props.email),
+        props.usedPercent,
+        m,
+      )}
+      {...(props.email === null ? { accessibilityLabel: label } : {})}
+      accessibilityRole="button"
+      testID="workspace-account"
+      // UIKit's glass adds 4 points on each side, which makes it a 44-point circle.
+      className="h-11 w-9 items-center justify-center active:opacity-60"
+      onPress={() => selectTab("usage")}
+    >
+      {arc ? <UsageArc {...arc} /> : null}
+      {props.email === null ? (
+        <SymbolView
+          name="person.fill"
+          size={18}
+          tintColorClassName="accent-header-foreground"
+          type="monochrome"
+          weight="regular"
+        />
+      ) : (
+        // One letter in a fixed circle; VoiceOver reads the whole name.
+        <Text className="text-row-title text-header-foreground" maxFontSizeMultiplier={1.4}>
+          {props.email.charAt(0).toUpperCase()}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** The chat list's header button for the account and its usage; opens the Usage tab. */
+export function AccountUsageToolbar() {
+  const email = useAccountEmail();
+  const usedPercent = useAccountUsage();
+  // Without the item, UIKit draws no empty circle.
+  if (email === null && usedPercent === null) return null;
+  return (
+    <Toolbar placement="left">
+      <Toolbar.Custom>
+        <AccountUsageButton email={email} usedPercent={usedPercent} />
+      </Toolbar.Custom>
+    </Toolbar>
+  );
+}

@@ -28,6 +28,7 @@ import {
   useNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
+import { HomeHeaderTitle } from "../../home/HomeHeaderTitle";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
@@ -46,16 +47,21 @@ import {
 } from "./workspace-tabs-state";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
 import {
-  useCompactWorkspaceTabs,
+  usePhoneDockMetrics,
   useSidebarWorkspaceTabs,
   useSystemWorkspaceTabBar,
 } from "./useSystemWorkspaceTabBar";
+import { usePhoneChatList } from "./usePhoneChatList";
 import { openSettings } from "../../settings/settings-navigation";
 import { holdLaunchSplashForHomeRows } from "../../home/home-launch-splash";
 
 const TAB_TITLES = WORKSPACE_TAB_LABELS;
 // The iOS splash shows art and fades out, so it waits until Home has drawn something to fade into.
 const releaseLaunchSplash = holdLaunchSplashForHomeRows();
+
+function renderHomeHeaderTitle() {
+  return <HomeHeaderTitle />;
+}
 
 function WorkspaceRootTitle(props: {
   readonly columnWidth: number;
@@ -102,7 +108,8 @@ function WorkspaceRootContent() {
   const nativeMetrics = useNativeLayoutMetrics();
   const deviceType = useDeviceType();
   const systemTabBar = useSystemWorkspaceTabBar();
-  const compactTabs = useCompactWorkspaceTabs();
+  const phoneDock = usePhoneDockMetrics();
+  const phoneChatList = usePhoneChatList() && !layout.usesSplitView;
   const enabled = useEnabledNavigationTabs();
   const sidebarTabs = useSidebarWorkspaceTabs();
   const sidebarPicker = sidebarTabs === "picker" || (deviceType === "pad" && layout.usesSplitView);
@@ -133,7 +140,7 @@ function WorkspaceRootContent() {
       : isDuoDevice(deviceType)
         ? // The column's safe area holds the Duo's search toolbar, but not the sidebar's own tab bar.
           Math.max(insets.bottom + (sidebarPicker ? 64 : 0), keyboardHeight) + 16
-        : compactTabs || deviceType === "pad"
+        : phoneDock || deviceType === "pad"
           ? workspaceDockBottomClearance({ bottomInset: insets.bottom, keyboardHeight })
           : Math.max(insets.bottom, keyboardHeight) +
             (systemTabBar || sidebarTabs || tab.searchMode !== "resting"
@@ -142,7 +149,7 @@ function WorkspaceRootContent() {
                 : 16
               : WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap + 16);
   const sectionCompose = useSectionHeaderCompose();
-  const usageComposeButton =
+  const pageComposeButton =
     sectionCompose !== null ? (
       <Toolbar.Button
         identifier="workspace-compose"
@@ -152,7 +159,10 @@ function WorkspaceRootContent() {
         separateBackground
       />
     ) : undefined;
-  const context = { ...controls, bottomClearance };
+  const context = { ...controls, bottomClearance, ...(phoneDock ? { phoneDock } : {}) };
+  // The phone's chat list writes its own buttons on both sides.
+  const phoneChats =
+    phoneChatList && enabled.length > 0 && !settingsOpen && state.selectedTab === "threads";
 
   return (
     <WorkspaceTabsContext value={context}>
@@ -167,6 +177,7 @@ function WorkspaceRootContent() {
             width,
             sidebarNavigation,
             enabled.length,
+            phoneChats,
           ]}
           options={{
             title: settingsOpen
@@ -183,16 +194,17 @@ function WorkspaceRootContent() {
             ...(enabled.length === 0
               ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
               : {}),
-            unstable_headerLeftItems: () => [],
+            ...(phoneChats ? {} : { unstable_headerLeftItems: () => [] }),
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
-            headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+            headerTitle: phoneChats
+              ? renderHomeHeaderTitle
+              : sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
                 ? renderHeaderTitle
                 : undefined,
           }}
         />
-        <SafeAreaInsetsContext value={compactTabs ? { ...insets, bottom: 0 } : insets}>
+        <SafeAreaInsetsContext value={phoneDock ? { ...insets, bottom: 0 } : insets}>
           {/* Usage and Dictation draw their own header. */}
           {headerOnly &&
           (settingsOpen ||
@@ -208,10 +220,7 @@ function WorkspaceRootContent() {
           ) : state.selectedTab === "issues" ? (
             <IssuesScreen />
           ) : (
-            <WorkspaceExtraTab
-              tab={state.selectedTab}
-              headerTrailing={state.selectedTab === "usage" ? usageComposeButton : undefined}
-            />
+            <WorkspaceExtraTab tab={state.selectedTab} headerTrailing={pageComposeButton} />
           )}
         </SafeAreaInsetsContext>
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
