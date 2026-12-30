@@ -865,7 +865,17 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
    * Sent by a linked environment's "Stop whole job": stop every thread here that
    * works for that job. `threadId` is then the job's lead, which runs there.
    */
-  job: Schema.optional(Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId })),
+  job: Schema.optional(
+    Schema.Struct({
+      environmentId: EnvironmentId,
+      threadId: ThreadId,
+      /**
+       * The environments that already passed this stop on, so it never goes back to one. Sent by
+       * an environment that is not the job's own, and then only what its link started is stopped.
+       */
+      via: Schema.optional(Schema.Array(EnvironmentId).check(Schema.isMaxLength(8))),
+    }),
+  ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;
@@ -878,6 +888,8 @@ export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
     Schema.Literal("no_active_run"),
     Schema.Literals(["completed", "failed", "cancelled", "interrupted", "rolled_back"]),
   ]),
+  /** For a job's stop: the computers it was passed on to that could not be told. */
+  unreached: Schema.optional(Schema.Array(Schema.String)),
 });
 export type OrchestratorMcpThreadInterruptResult = typeof OrchestratorMcpThreadInterruptResult.Type;
 

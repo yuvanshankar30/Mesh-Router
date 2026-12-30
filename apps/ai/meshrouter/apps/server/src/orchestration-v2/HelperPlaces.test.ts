@@ -1520,6 +1520,56 @@ describe("helper limits", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("a computer passing a job's stop on stops only what its own link started", () =>
+    Effect.gen(function* () {
+      const server = yield* makeServer({ maxRunningHelpers: 8 });
+      const job = { environmentId: farEnvironmentId, threadId: ThreadId.make("far-lead") };
+      /** A full-access link from `environment`, whose thread works for the far lead's job. */
+      const linkFrom = (sessionId: string, environment: EnvironmentId) => {
+        const scope = overFencedLink(sessionId, job);
+        return {
+          ...scope,
+          client: {
+            ...scope.client,
+            access: "full-access",
+            senderThread: { ...scope.client.senderThread, environmentId: environment },
+          },
+        } satisfies McpInvocationContext.McpInvocationScope;
+      };
+      const passer = linkFrom("passer", EnvironmentId.make("environment:passer"));
+      const launch = Effect.fnUntraced(function* (key: string, scope: typeof passer) {
+        const launched = yield* server.ok(
+          "t3_thread_launch",
+          { projectId, title: key, message: `Do ${key}`, clientRequestId: key },
+          scope,
+        );
+        const threadId = ThreadId.make(launched.threadId);
+        yield* server.prepared(threadId);
+        yield* server.started(threadId);
+        return threadId;
+      });
+      const direct = yield* launch("direct", linkFrom("lead-link", farEnvironmentId));
+      const passed = yield* launch("passed", passer);
+      const stop = { threadId: job.threadId, job, clientRequestId: "stop-far-job" };
+
+      // A link with nothing of the job here changes nothing.
+      const nothing = yield* server.ok(
+        "t3_thread_interrupt",
+        stop,
+        linkFrom("stranger", EnvironmentId.make("environment:stranger")),
+      );
+      yield* server.worker.drain();
+      assert.propertyVal(nothing, "status", "no_active_run");
+      assert.strictEqual(server.interrupted.size, 0);
+
+      const answer = yield* server.ok("t3_thread_interrupt", stop, passer);
+      yield* server.worker.drain();
+      assert.propertyVal(answer, "status", "interrupt_requested");
+      assert.isTrue(server.interrupted.has(passed));
+      assert.isFalse(server.interrupted.has(direct));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("a fenced link joins a job here only once that job started work elsewhere", () =>
     Effect.gen(function* () {
       const server = yield* makeServer({ maxRunningHelpers: 2 });

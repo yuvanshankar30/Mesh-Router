@@ -176,6 +176,8 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly prefix?: string;
   readonly name?: string;
   readonly baseDir?: string;
+  /** Its data folder, such as one a restart keeps. By default a temporary one. */
+  readonly home?: string;
   readonly environmentDescriptor?: ExecutionEnvironmentDescriptor;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   /** Used instead of `settings`, for a test that changes settings while the server runs. */
@@ -190,9 +192,10 @@ export const makeMcpTestBaseLayer = (options?: {
   readonly continuationRequests?: Layer.Layer<never>;
 }) => {
   const descriptor = options?.environmentDescriptor ?? defaultEnvironmentDescriptor;
-  const layerConfig = ServerConfig.layerTest(options?.baseDir ?? process.cwd(), {
-    prefix: options?.prefix ?? "t3-mcp-test-",
-  }).pipe(Layer.provide(NodeServices.layer));
+  const layerConfig = ServerConfig.layerTest(
+    options?.baseDir ?? process.cwd(),
+    options?.home ?? { prefix: options?.prefix ?? "t3-mcp-test-" },
+  ).pipe(Layer.provide(NodeServices.layer));
   const layerDatabase =
     options?.databaseLayer ?? SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerAdapters = options?.adapterRegistry ?? ProviderAdapterRegistry.layerFromAdapters([]);
@@ -211,6 +214,7 @@ export const makeMcpTestBaseLayer = (options?: {
       ...(options?.managedPolicy !== undefined ? { managedPolicy: options.managedPolicy } : {}),
       ...(options?.settings !== undefined ? { settings: options.settings } : {}),
       ...(options?.settingsLayer !== undefined ? { settingsLayer: options.settingsLayer } : {}),
+      ...(options?.home !== undefined ? { home: options.home } : {}),
       continuationRequests:
         options?.continuationRequests ??
         Layer.succeed(ProviderContinuationRequests.ProviderContinuationRequests, {
