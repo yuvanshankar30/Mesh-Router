@@ -20,8 +20,8 @@ with your own, and keep your real values out of public commits.
 - A Cloudflare account with your own domain (for example `example.com`). You should see the domain in
   the Cloudflare dashboard.
 - A Firebase project for Google sign-in. Step 2 makes it. Firebase is Google's service for app sign-in.
-- One or more computers to run your agents, Mac or Windows. This guide calls them `mac` and `pc`; you
-  choose the names.
+- One or more computers to run your agents: Mac, Linux or Windows. This guide calls them `mac`, `linux` and
+  `pc`; you choose the names. The Linux scripts have not been run on a real computer yet.
 - On the computer you set this up from: this repo, Node 26.15.1 and pnpm 12.26.0
   ([how to get them](meshrouter-setup.md#run-it)).
 
@@ -71,7 +71,11 @@ Do this once for each computer. The names and ports are:
 | Computer | Tunnel name in this guide | Port | Name in `settings.json` |
 |---|---|---|---|
 | Mac | `meshrouter-mac` | `47821` | `mac` |
+| Linux | `meshrouter-linux` | `47821` | `linux` |
 | Windows PC | `meshrouter-pc` | `47820` | `pc` |
+
+A Linux computer also needs `cloudflared` 2025.7.0 or newer
+([downloads](https://developers.cloudflare.com/tunnel/downloads/)).
 
 Cloudflare calls the private link from a Worker to a computer a
 [Workers VPC service](https://developers.cloudflare.com/workers-vpc/get-started/). It is in beta, so its
@@ -92,7 +96,8 @@ pages and commands can change.
 3. **Copy the tunnel token.** Open the tunnel and find **Tunnel token** on its **Overview** tab. This token
    is a password for the tunnel. The next step asks for it.
 4. **Set up the server and the tunnel on that computer.** For a Mac, run
-   `apps/ai/ops/mac/meshrouter.sh install --website` from the root of the repo. For Windows, run the
+   `apps/ai/ops/mac/meshrouter.sh install --website` from the root of the repo. For Linux, run
+   `apps/ai/ops/linux/meshrouter.sh install --website`. For Windows, run the
    [install command](../../apps/ai/ops/README.md#install-and-update). Paste the token when it asks.
    Both are safe to run again if MeshRouter is already installed.
    You should then see the tunnel as **Healthy** in the dashboard. If it doesn't, check that your
@@ -108,6 +113,8 @@ pages and commands can change.
    ```bash
    pnpm exec wrangler vpc service create meshrouter-mac --type http --tunnel-id TUNNEL_ID --ipv4 127.0.0.1 --http-port 47821
    ```
+
+   For Linux, the same line with `meshrouter-linux` in place of `meshrouter-mac`.
 
    For the Windows PC:
 
@@ -153,6 +160,12 @@ Each block starts from the root of the repo.
 
    ```bash
    apps/ai/ops/mac/meshrouter.sh renew
+   ```
+
+   On Linux:
+
+   ```bash
+   apps/ai/ops/linux/meshrouter.sh renew
    ```
 
    On the Windows PC, in an administrator PowerShell:
@@ -245,7 +258,8 @@ A connected device stays signed in for up to 30 days, or 14 days without use. A 
 in for up to 24 hours, or 8 hours without use. The Apple Watch follows its iPhone.
 
 To see or end sessions on a computer's own server, see [the Mac steps](../../apps/ai/ops/README.md#mac-mac) or
-[the setup guide](meshrouter-setup.md#run-it).
+[the setup guide](meshrouter-setup.md#run-it). On Linux, use the Mac steps with the program and data in
+`~/.local/share/meshrouter/runner`.
 
 ## 8. Lost or stolen device
 
@@ -275,7 +289,7 @@ Removing the device is not enough: a connected device can use a terminal on your
    <https://console.groq.com/keys>. Then type a new one in the **Dictation** tab on your own iPhone.
    Step 2 changes only the website's key. Nothing here can delete the dictations saved on the stolen
    iPhone.
-4. Replace both computer tokens (`pc` and `mac`):
+4. Replace every computer's token (such as `pc`, `mac` and `linux`):
    - On each computer, run `renew` as in [step 5](#5-build-deploy-and-sign-in), part 3. Open that computer on
      your site while `renew` waits: the old token ends once the site uses the new one.
    - Run `status` in place of `renew` to see that the old one is gone.
@@ -283,6 +297,6 @@ Removing the device is not enough: a connected device can use a terminal on your
 6. If a **browser** was stolen and you still have the old saved chat list in Firestore, also revoke that Google
    account's refresh tokens in Firebase Authentication, so it cannot keep reading that list.
 
-If you cannot sign in to the website at all, remove both tokens from Cloudflare first:
-`pnpm exec wrangler secret delete T3_TOKEN_PC` and `pnpm exec wrangler secret delete T3_TOKEN_MAC`,
-then revoke those sessions on both computers.
+If you cannot sign in to the website at all, remove the tokens from Cloudflare first: run
+`pnpm exec wrangler secret delete NAME` for each of `T3_TOKEN_PC`, `T3_TOKEN_MAC` and `T3_TOKEN_LINUX` that
+you have, then revoke those sessions on the computers.

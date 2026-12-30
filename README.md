@@ -26,6 +26,7 @@ Then open the `pairingUrl:` link that appears in the terminal. Set up your agent
 a message ([full steps](docs/guides/meshrouter-setup.md#run-it)).
 
 To use your phone, [connect it straight to your computer](docs/guides/meshrouter-setup.md#connect-a-phone). No website is needed.
+To run the agents on a machine with no screen, see [a server or virtual machine](docs/guides/meshrouter-setup.md#a-server-or-virtual-machine).
 
 ## Guides
 
