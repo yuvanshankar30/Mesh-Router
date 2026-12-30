@@ -58,12 +58,12 @@ function ComputerRow(props: ComputerProps) {
         <View className="size-[24px] items-center justify-center">
           <SymbolView
             name={shown?.icon ?? "laptopcomputer"}
-            size={18}
+            size={24}
             tintColorClassName={offline ? "accent-foreground-muted" : "accent-foreground"}
             type="monochrome"
           />
           {online ? (
-            <View className="absolute right-0 top-0 size-[6px] rounded-full bg-status-online" />
+            <View className="absolute right-0 top-[2px] size-[9px] rounded-full border-[1.5px] border-screen bg-status-online" />
           ) : null}
         </View>
         <View
@@ -157,7 +157,7 @@ export function HomeListHeader(
   const gt = useGT();
   const { project } = props;
   return (
-    <View className={props.searching ? "pt-[8px]" : "pt-[25px]"}>
+    <View className={props.searching ? "pt-[8px]" : "pt-[14px]"}>
       {props.searching ? null : (
         <>
           <View className="gap-[4px] px-[24px] pb-[12px]">

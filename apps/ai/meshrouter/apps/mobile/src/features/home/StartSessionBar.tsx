@@ -6,6 +6,7 @@ import { withUniwind } from "uniwind";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { ControlText } from "../../components/ui/AppText";
 import { GlassSurface } from "../../components/ui/GlassSurface";
+import { useControlTheme } from "../../components/ui/useControlTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { setNewChatIntent } from "../../state/new-chat-intent";
 import {
@@ -40,10 +41,15 @@ export function StartSessionBar(props: {
 }) {
   const gt = useGT();
   const voiceAvailable = useAtomValue(voiceInputAvailableAtom);
+  const dark = useControlTheme().colorScheme === "dark";
   return (
     <View className="absolute inset-x-[16px] z-10" style={{ bottom: props.dock.startBottom }}>
       {/* Behind the content, as in the composer, so its rim does not move the buttons. */}
       <GlassSurface
+        // Untinted, dark glass is lighter than the circles, which then look like holes.
+        chrome={dark ? "none" : "default"}
+        fallbackClassName="border border-input-border"
+        tintColorClassName={dark ? "accent-screen/85" : undefined}
         pointerEvents="none"
         style={{ borderRadius: START_FIELD_HEIGHT / 2, position: "absolute", inset: 0 }}
       >
@@ -58,7 +64,7 @@ export function StartSessionBar(props: {
           onPress={props.onStart}
           className="flex-1 flex-row items-center px-[10px] active:opacity-70"
         >
-          <Circle icon="plus" size={17} tintColorClassName="accent-foreground" />
+          <Circle icon="plus" size={22} tintColorClassName="accent-foreground" />
           <ControlText
             textRole="rowTitle"
             numberOfLines={1}
@@ -68,7 +74,7 @@ export function StartSessionBar(props: {
           </ControlText>
           {/* The microphone's place; it lies on top, as a button in a button cannot be reached. */}
           {voiceAvailable ? <View className="w-[44px]" /> : null}
-          <Circle icon="arrow.up" size={17} tintColorClassName="accent-disabled" />
+          <Circle icon="arrow.up" size={21} tintColorClassName="accent-disabled" />
         </Pressable>
         {voiceAvailable ? (
           <Pressable
@@ -81,7 +87,7 @@ export function StartSessionBar(props: {
             }}
             className="absolute right-[50px] top-[6px] size-[44px] items-center justify-center active:opacity-70"
           >
-            <Circle icon="mic" size={16} tintColorClassName="accent-foreground" />
+            <Circle icon="mic" size={23} tintColorClassName="accent-foreground" />
           </Pressable>
         ) : null}
       </View>

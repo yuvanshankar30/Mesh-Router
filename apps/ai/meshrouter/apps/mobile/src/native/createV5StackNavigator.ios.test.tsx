@@ -26,7 +26,7 @@ vi.mock("@react-navigation/native", () => ({
   usePreventRemoveContext: () => ({ preventedRoutes: {} }),
 }));
 vi.mock("@react-navigation/native-stack", () => ({ NativeStackView: () => null }));
-vi.mock("./V5StackHeader.ios", () => ({ V5StackHeader: () => null }));
+vi.mock("./V5StackHeader.ios", () => ({ PageHeaderFade: () => null, V5StackHeader: () => null }));
 vi.mock("./NativeColumnContent.ios", () => ({ NativeColumnContent: () => null }));
 vi.mock("./native-layout-metrics", () => ({ useDeviceType: () => "phone" }));
 vi.mock("./NativeScrollViewMarker", () => ({

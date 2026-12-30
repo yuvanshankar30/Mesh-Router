@@ -322,7 +322,13 @@ export function ComposerActionButton(props: {
       >
         <SymbolView
           name={props.icon}
-          size={props.size === "large" ? Math.round(20 * scale) : smallIconSize}
+          size={
+            props.size === "large"
+              ? Math.round(20 * scale)
+              : Platform.OS === "ios" && props.icon === "arrow.up"
+                ? 21
+                : smallIconSize
+          }
           weight="regular"
           tintColorClassName={
             props.disabled

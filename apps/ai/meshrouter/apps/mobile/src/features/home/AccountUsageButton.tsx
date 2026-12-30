@@ -109,7 +109,7 @@ function AccountUsageButton(props: {
       {props.email === null ? (
         <SymbolView
           name="person"
-          size={18}
+          size={22}
           tintColorClassName="accent-header-foreground"
           type="monochrome"
           weight="regular"

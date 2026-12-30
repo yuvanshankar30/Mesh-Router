@@ -47,7 +47,7 @@ export function ComposerAttachmentButton(props: {
       >
         <SymbolView
           name="plus"
-          size={Math.round((props.size === "large" ? 26 : filled ? 17 : 20) * scale)}
+          size={Math.round((props.size === "large" ? 26 : filled ? 22 : 20) * scale)}
           weight="regular"
           tintColorClassName={props.disabled ? "accent-disabled" : "accent-icon"}
           type="monochrome"

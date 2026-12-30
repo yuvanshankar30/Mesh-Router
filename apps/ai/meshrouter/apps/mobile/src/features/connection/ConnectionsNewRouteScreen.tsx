@@ -22,7 +22,12 @@ import { cn } from "../../lib/cn";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
-import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
+import {
+  AppText as Text,
+  AppTextInput,
+  PLAIN_INPUT_LINE_STYLE,
+  type AppTextInputProps,
+} from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -485,7 +490,8 @@ function PairingInputRow({
         autoCorrect={false}
         lineBreakModeIOS="middle"
         textAlignVertical="center"
-        className="min-h-[48px] flex-1 self-stretch rounded-none border-0 bg-transparent p-0 text-base leading-[23px]"
+        className="min-h-[48px] flex-1 self-stretch rounded-none border-0 bg-transparent p-0 text-base"
+        style={PLAIN_INPUT_LINE_STYLE}
       />
     </View>
   );

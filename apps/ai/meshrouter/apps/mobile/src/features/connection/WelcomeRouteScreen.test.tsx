@@ -44,6 +44,9 @@ vi.mock("../../components/ui/useControlTheme", () => ({
   useControlTheme: () => ({ colorScheme: "light" }),
 }));
 vi.mock("../../components/ui/Dialog", () => ({}));
+vi.mock("../../native/NativeScrollViewMarker", () => ({
+  NativeScrollEdgeEffectsContext: Children,
+}));
 vi.mock("../../connection/catalog", () => ({
   environmentCatalog: { catalogValueAtom: atoms.catalog },
 }));

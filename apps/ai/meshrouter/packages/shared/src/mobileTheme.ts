@@ -863,7 +863,7 @@ export function createMobileThemeVariables(
     "--color-drawer-shadow": withAlpha("#000000", appearance === "dark" ? 0.32 : 0.12),
     "--color-dot-separator": withAlpha(c.textMuted, 0.35),
     "--color-wordmark": c.text,
-    "--color-chevron": withAlpha(c.textMuted, 0.42),
+    "--color-chevron": c.iconMuted,
   };
 }
 

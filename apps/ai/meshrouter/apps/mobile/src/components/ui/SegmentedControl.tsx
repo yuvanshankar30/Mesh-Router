@@ -1,6 +1,7 @@
 import { requireNativeView } from "expo";
-import { View, type NativeSyntheticEvent, type ViewProps } from "react-native";
+import { useWindowDimensions, View, type NativeSyntheticEvent, type ViewProps } from "react-native";
 
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { SegmentedControl as FlatSegmentedControl } from "./SegmentedControl.shared";
 import { nativeSegmentedTrackColor, segmentedControlColors } from "./segmentedControlColors";
 import { useControlTheme } from "./useControlTheme";
@@ -25,8 +26,10 @@ export function SegmentedControl<Value extends string | number>(
   props: SegmentedControlProps<Value>,
 ) {
   const { colors, colorScheme, themeId } = useControlTheme();
-  // UIKit adds a gray fill over the sunken card track.
-  if (props.variant === "card") return <FlatSegmentedControl {...props} />;
+  const { fontScale } = useWindowDimensions();
+  // UIKit adds a gray fill over the sunken card track, and its labels never grow with the text.
+  if (props.variant === "card" || fontScale >= LARGE_TEXT_SCALE)
+    return <FlatSegmentedControl {...props} />;
   const { trackColor, selectedColor, selectedTextColor, mutedColor } = segmentedControlColors(
     colors,
     colorScheme,

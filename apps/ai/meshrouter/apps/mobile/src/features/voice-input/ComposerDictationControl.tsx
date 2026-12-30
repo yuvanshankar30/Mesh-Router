@@ -173,7 +173,9 @@ function VoiceActionButton(props: {
   const loading = props.loading === true;
   const touchIcon = useRef<AppSymbolName | null>(null);
   const filled = Platform.OS !== "android" && props.size !== "large";
-  const iconSize = Math.round((props.size === "large" ? 24 : filled ? 17 : 20) * scale);
+  // The microphone fills less of its box than the other symbols.
+  const filledIconSize = props.icon === "mic" ? 23 : 17;
+  const iconSize = Math.round((props.size === "large" ? 24 : filled ? filledIconSize : 20) * scale);
 
   return (
     <Pressable

@@ -40,6 +40,9 @@ vi.mock("../../components/ui/AppSymbol", () => ({
 vi.mock("../../components/ui/GlassSurface", () => ({
   GlassSurface: (props: { children: ReactNode }) => props.children,
 }));
+vi.mock("../../components/ui/useControlTheme", () => ({
+  useControlTheme: () => ({ colorScheme: "light" }),
+}));
 vi.mock("../voice-input/VoiceInputProvider", () => ({
   voiceInputAvailableAtom: Atom.make(true),
 }));

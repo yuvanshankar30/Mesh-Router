@@ -238,7 +238,7 @@ import {
 } from "../../lib/clipboardWriteObserver";
 import { useDeadlinePassed } from "../../lib/clock";
 import { lineLimit } from "../../lib/lineLimit";
-import { LARGE_TEXT_SCALE } from "../../lib/typography";
+import { LARGE_TEXT_SCALE, MAX_CONTROL_TEXT_SCALE } from "../../lib/typography";
 import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -2038,7 +2038,7 @@ function ThreadAutomationMessageRow(props: {
               </Text>
             </Pressable>
           ) : null}
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          <Text className="text-xs tabular-nums text-foreground-secondary">
             {props.timestampLabel}
           </Text>
           <UserMessageCopyButton
@@ -2285,7 +2285,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
         onPlaybackStart={props.onPlaybackStart}
       />
       {showAssistantMeta ? (
-        <View className="mt-1 flex-row items-center gap-1">
+        <View className="mt-1 flex-row items-center gap-1 ios:-ml-[8px]">
           <CopyTextButton
             accessibilityLabel={m(msg("Copy message"))}
             text={renderedText}
@@ -2317,7 +2317,7 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             iconSize={props.replyActionSize.icon}
             windowsDrivePaths={props.markdownLinkHandlers.windowsDrivePaths}
           />
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+          <Text className="text-xs tabular-nums text-foreground-secondary">
             {props.formatMessageTime(message.updatedAt)}
           </Text>
         </View>
@@ -3151,7 +3151,7 @@ function renderFeedEntry(
                   ·
                 </Text>
               ) : null}
-              <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+              <Text className="text-xs tabular-nums text-foreground-secondary">
                 {entry.pendingMessage &&
                 !entry.acknowledged &&
                 entry.id !== props.pendingFoldMessageId
@@ -3907,13 +3907,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const iconSubtleColor = theme["--color-icon-subtle"];
   const { buttonSize: androidButtonSize, smallIconSize: androidIconSize } =
     useAndroidControlSizing();
-  const replyActionSize = useMemo(
-    () =>
-      Platform.OS === "android"
-        ? { button: androidButtonSize, icon: androidIconSize }
-        : { button: 28, icon: 13 },
-    [androidButtonSize, androidIconSize],
-  );
+  const replyActionSize = useMemo(() => {
+    if (Platform.OS === "android") return { button: androidButtonSize, icon: androidIconSize };
+    const scale = Math.min(fontScale, MAX_CONTROL_TEXT_SCALE);
+    return { button: Math.round(28 * scale), icon: Math.round(16 * scale) };
+  }, [androidButtonSize, androidIconSize, fontScale]);
   const screenColor = theme["--color-screen"];
   const userBubbleColor = theme["--color-user-bubble"];
   const openSkillInstructions = (path: string) => {

@@ -31,7 +31,7 @@ import { Stack } from "react-native-screens";
 import { NativeScrollEdgeEffectsContext } from "./NativeScrollViewMarker";
 import { useDeviceType } from "./native-layout-metrics";
 import { PAGE_HEADER_SCROLL_EDGE_EFFECTS } from "./scrollEdgeEffects";
-import { V5StackHeader } from "./V5StackHeader.ios";
+import { PageHeaderFade, V5StackHeader } from "./V5StackHeader.ios";
 import type { AppScreenOptions } from "./glass-header-options";
 import type { AppNativeStackNavigationOptions } from "./StackHeader";
 import { NativeColumnContent } from "./NativeColumnContent.ios";
@@ -290,6 +290,7 @@ export function V5CardStackView(
                     >
                       {descriptor.render()}
                     </NativeScrollEdgeEffectsContext>
+                    <PageHeaderFade options={options} />
                   </NativeColumnContent>
                 </NavigationRouteContext>
               </NavigationContext>

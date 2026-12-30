@@ -78,6 +78,7 @@ vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppText", () => ({
+  PLAIN_INPUT_LINE_STYLE: undefined,
   AppText: (props: { children?: ReactNode; numberOfLines?: number }) => (
     <span data-lines={props.numberOfLines}>{props.children}</span>
   ),

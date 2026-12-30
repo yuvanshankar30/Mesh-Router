@@ -91,12 +91,12 @@ function PhoneChatsActions() {
         accessibilityRole="button"
         accessibilityLabel={m(SEARCH_LABELS.threads)}
         testID="workspace-search"
-        className="h-[44px] w-[44px] justify-center ps-[10px] active:opacity-60"
+        className="h-[44px] w-[44px] justify-center ps-[8px] active:opacity-60"
         onPress={openSearch}
       >
         <SymbolView
           name="magnifyingglass"
-          size={18}
+          size={22}
           tintColorClassName="accent-header-foreground"
           type="monochrome"
           weight="regular"
