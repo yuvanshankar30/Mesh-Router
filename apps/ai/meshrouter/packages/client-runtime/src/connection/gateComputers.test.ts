@@ -1,5 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -9,6 +9,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import {
   describeGateComputer,
   gateBaseUrls,
+  GATE_POLL_MS,
+  gatePollPace,
   gateRegistration,
   makeGateRegistrations,
   nextKnownComputers,
@@ -111,6 +113,24 @@ describe("gate computers", () => {
     }),
   );
 
+  it("lets the timer rest for a minute only after an answer with everything on", () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const pace = gatePollPace();
+      expect(pace.due()).toBe(true);
+      pace.answered(true);
+      const due = [1, 2, 3, 4].map(() => {
+        vi.advanceTimersByTime(GATE_POLL_MS);
+        return pace.due();
+      });
+      expect(due).toEqual([false, false, false, true]);
+      pace.answered(false);
+      expect(pace.due()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.effect("names a computer that is off and was never seen", () =>
     Effect.gen(function* () {
       const unseen: Array<ReadonlyArray<string>> = [];
@@ -149,6 +169,7 @@ describe("gate computers", () => {
       const state = { tokenWorks: false };
       const written: string[] = [];
       const online: number[] = [];
+      const settled: boolean[] = [];
       let polls = 0;
       yield* makeGateRegistrations({
         origin: ORIGIN,
@@ -157,11 +178,16 @@ describe("gate computers", () => {
         ),
         read: () => null,
         write: (known) => written.push(known),
-        onPolled: () => void (polls += 1),
+        onPolled: (_offline, _known, _unseen, _names, _listed, all) => {
+          polls += 1;
+          settled.push(all);
+        },
         onCameOnline: () => online.push(polls),
       }).pipe(Stream.runDrain, Effect.provideService(HttpClient.HttpClient, gate(state)));
       expect(polls).toBe(3);
       expect(online).toEqual([1]);
+      // The refused key keeps the timer at its short step until it works.
+      expect(settled).toEqual([false, true, true]);
       expect(written.at(-1)).toBe('[{"id":"pc","label":"Workshop","environmentId":"env-pc"}]');
     }),
   );
