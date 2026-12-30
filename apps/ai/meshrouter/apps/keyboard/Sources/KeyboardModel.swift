@@ -75,6 +75,8 @@ final class KeyboardModel {
     private var typedAt = Date.distantPast
     /// What Undo would remove, where it went, and the words as heard.
     private var inserted: (text: String, heard: String, spot: Spot)?
+    /// With an empty `inserted`: the text deleted right before it, which a late field may still show.
+    private var justRemoved = ""
     /// What Cancel, or a failed Try tone again, brings back.
     private var before: (message: KeyboardMessage?, canUsePlainWords: Bool) = (nil, false)
 
@@ -414,7 +416,10 @@ final class KeyboardModel {
             state.message = nil
             if target != nil, isStillAtInsertion {
                 remove(old.text)
+                if result.text.isEmpty { return wroteNothing(heard: old.heard, at: spot(), removed: old.text) }
                 insert(result.text, heard: old.heard)
+            } else if result.text.isEmpty {
+                forgetUndo()
             } else {
                 // The person moved on: offer it, don't paste it.
                 let waiting = store.last
@@ -582,6 +587,8 @@ final class KeyboardModel {
         state = next
         switch outcome {
         case .success(let result):
+            // Nothing was saved for it, so a text that waited still does.
+            if result.text.isEmpty { return wroteNothing(heard: result.heard, at: target) }
             guard let target, target == spot() else {
                 keepWaiting(waiting, with: result.text)
                 state.message = standing
@@ -634,6 +641,20 @@ final class KeyboardModel {
         state = next
     }
 
+    /// Clean-up left nothing to write. Where the text would have gone, "Use plain words" still puts in what was said.
+    /// `removed` is what was just deleted there, which iOS may still show.
+    private func wroteNothing(heard: String, at target: Spot?, removed: String = "") {
+        var next = state
+        next.message = standing ?? .nothingToWrite
+        next.canUndo = false
+        if let target, target == spot(), !heard.isEmpty {
+            inserted = ("", heard, target)
+            justRemoved = removed
+            next.canUsePlainWords = true
+        }
+        state = next
+    }
+
     private func remove(_ text: String) {
         for _ in text { field?.deleteBackward() }
     }
@@ -642,6 +663,10 @@ final class KeyboardModel {
     private var isStillAtInsertion: Bool {
         guard let inserted, let here = spot(), here.id == inserted.spot.id, here.after == inserted.spot.after else {
             return false
+        }
+        // Nothing went in: every text ends with nothing, so only the very same place counts.
+        if inserted.text.isEmpty {
+            return here.before == inserted.spot.before || here.before + justRemoved == inserted.spot.before
         }
         return here.before == inserted.spot.before || here.before.hasSuffix(inserted.text)
             || (!here.before.isEmpty && inserted.text.hasSuffix(here.before))
@@ -652,7 +677,10 @@ final class KeyboardModel {
         var next = state
         next.canUndo = false
         next.canUsePlainWords = false
-        if case .plainWords = next.message { next.message = nil }
+        switch next.message {
+        case .plainWords, .nothingToWrite: next.message = nil
+        default: break
+        }
         state = next
     }
 
