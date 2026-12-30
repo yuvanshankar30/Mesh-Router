@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -13,7 +14,7 @@ import {
   BearerConnectionRegistration,
 } from "./catalog.ts";
 import { gateTokenRefusedError, mapRemoteEnvironmentError } from "./errors.ts";
-import { BearerConnectionTarget, GATE_CONNECTION_ID_PREFIX } from "./model.ts";
+import { BearerConnectionTarget, GATE_CONNECTION_ID_PREFIX, type SessionRead } from "./model.ts";
 
 const GateComputer = Schema.Struct({
   id: Schema.String,
@@ -57,23 +58,35 @@ export function gateRegistration(computer: KnownComputer, origin: string) {
   });
 }
 
+/** What the computer says about the gate's session with it; null without an answer. */
+export const readGateSession = Effect.fn("clientRuntime.connection.readGateSession")(
+  function* (input: { readonly httpBaseUrl: string }) {
+    const state = yield* Effect.option(fetchRemoteSessionState(input));
+    if (Option.isNone(state)) return null;
+    return { state: state.value, at: yield* Clock.currentTimeMillis } satisfies SessionRead;
+  },
+);
+
 /**
- * Reads a computer's descriptor. That is public, so it also asks whether the computer accepts the
+ * Reads a computer's descriptor. That is public, so it also takes the computer's answer about the
  * gate's credential: a refused WebSocket tells a browser nothing.
  */
 export const describeGateComputer = Effect.fn("clientRuntime.connection.describeGateComputer")(
-  function* (input: { readonly label: string; readonly httpBaseUrl: string }) {
-    const { httpBaseUrl } = input;
+  function* (input: {
+    readonly label: string;
+    readonly httpBaseUrl: string;
+    readonly session: Effect.Effect<SessionRead | null>;
+  }) {
     const [descriptor, session] = yield* Effect.all(
       [
-        fetchRemoteEnvironmentDescriptor({ httpBaseUrl }).pipe(
+        fetchRemoteEnvironmentDescriptor({ httpBaseUrl: input.httpBaseUrl }).pipe(
           Effect.mapError((error) => mapRemoteEnvironmentError(error)),
         ),
-        Effect.option(fetchRemoteSessionState({ httpBaseUrl })),
+        input.session,
       ],
       { concurrency: "unbounded" },
     );
-    if (Option.isSome(session) && !session.value.authenticated) {
+    if (session?.state.authenticated === false) {
       return yield* gateTokenRefusedError(input.label);
     }
     return descriptor;

@@ -1264,6 +1264,7 @@ export function createThreadOutboxDelivery(): {
       };
     }
     launchedCreations.set(persistedMessage.messageId, { revision: deliveryRevision, workspace });
+    threadOutboxManager.noteSent(persistedMessage.messageId);
     const deliveryResult = yield* deliveryCommand(threadEnvironment.startTurn, {
       environmentId: queuedMessage.environmentId,
       input: buildProjectThreadStartTurnInput(
@@ -1433,8 +1434,11 @@ export function createThreadOutboxDelivery(): {
     const resendLaunch =
       creation !== undefined &&
       launchedCreations.get(messageId)?.revision === threadOutboxRevision(messageId);
+    // Only the live list says which group a new task's group has become.
+    const neverSent = threadOutboxManager.isNeverSent(messageId) && creation?.group === undefined;
     const deliveryAction = resolveThreadOutboxDeliveryAction({
       isCreation: creation !== undefined,
+      neverSent,
       // A resend goes through the same gates as the first launch.
       threadExists: thread !== undefined && !resendLaunch,
       shellStatus,
@@ -1526,6 +1530,7 @@ export function createThreadOutboxDelivery(): {
         );
         const liveDeliveryAction = resolveThreadOutboxDeliveryAction({
           isCreation: creation !== undefined,
+          neverSent,
           threadExists: liveThread !== undefined && !resendLaunch,
           shellStatus,
           environmentConnected: environment?.connectionState === "connected",

@@ -109,7 +109,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { vcsEnvironment } from "../../state/vcs";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
-import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import { readEnvironmentScopeDenied, useEnvironmentScope } from "../../state/session";
 
 // Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
 // so the project and environment pickers move into the composer controls instead.
@@ -683,7 +683,7 @@ export function NewTaskDraftScreen(props: {
     }
     if (
       environmentConnected &&
-      !readEnvironmentScope(selectedProject.environmentId, AuthOrchestrationOperateScope)
+      readEnvironmentScopeDenied(selectedProject.environmentId, AuthOrchestrationOperateScope)
     ) {
       return null;
     }

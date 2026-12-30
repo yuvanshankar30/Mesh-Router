@@ -165,11 +165,12 @@ function makeEnvironmentSessionAtoms<R, E>(
         if (prepared === null || Option.isNone(connection)) {
           return Effect.never;
         }
-        if (connection.value !== backoffConnection) {
+        const isFirstRead = connection.value !== backoffConnection;
+        if (isFirstRead) {
           backoffConnection = connection.value;
           consecutiveFailures = 0;
         }
-        return loadEnvironmentSessionState(prepared).pipe(
+        return loadEnvironmentSessionState(prepared, isFirstRead).pipe(
           Effect.tap(() =>
             Effect.sync(() => {
               consecutiveFailures = 0;

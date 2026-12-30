@@ -1,6 +1,8 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AuthSessionState } from "@t3tools/contracts/auth";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import { RelayEnvironmentEndpointFailure } from "@t3tools/contracts/relay";
+import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { MarkedText } from "../errors/translatable.ts";
@@ -189,8 +191,18 @@ export interface PreparedConnection {
   readonly socketHeaders?: Readonly<Record<string, string>>;
   readonly httpAuthorization: PreparedHttpAuthorization | null;
   readonly target: ConnectionTarget;
-  /** What the server said about itself while this connection was prepared. */
+  /** What the server last said about itself: while this connection was prepared, or before that. */
   readonly descriptor?: ExecutionEnvironmentDescriptor;
+  /**
+   * The session state read while connecting, so nobody asks again at once. Waits for a read still
+   * on its way; null when it got no answer.
+   */
+  readonly sessionRead?: Effect.Effect<SessionRead | null>;
+}
+
+export interface SessionRead {
+  readonly state: AuthSessionState;
+  readonly at: number;
 }
 
 export type SupervisorConnectionPhase =

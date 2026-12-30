@@ -754,7 +754,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     attachmentBlockReason;
   // Dictation adds the content and lifts its own lock before the queued send runs.
   const canSendAfterDictation =
-    (props.canOperateThread || props.connectionState !== "connected") &&
+    // A message sent before the computer has said what this phone may do waits in the outbox.
+    (!operateDenied || props.connectionState !== "connected") &&
     !contextImports[composerDraftKey] &&
     props.interactionLocked !== true &&
     queuedEdit?.saving !== true &&

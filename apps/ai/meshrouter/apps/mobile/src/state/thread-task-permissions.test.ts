@@ -30,6 +30,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
   grantedEnvironments: new Set<string>(),
+  unansweredEnvironments: new Set<string>(),
   connectionState: "connected",
   draft: {
     text: "Keep my draft",
@@ -162,6 +163,9 @@ vi.mock("./query", () => ({ useEnvironmentQuery: () => ({ data: undefined }) }))
 vi.mock("./session", () => ({
   readEnvironmentScope: (environmentId: string, scope: string) =>
     scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId),
+  readEnvironmentScopeDenied: (environmentId: string, scope: string) =>
+    !state.unansweredEnvironments.has(environmentId) &&
+    !(scope === AuthOrchestrationOperateScope && state.grantedEnvironments.has(environmentId)),
 }));
 vi.mock("./use-thread-selection", () => ({
   useThreadSelection: () => ({
@@ -279,6 +283,7 @@ const NO_SIDE_CHATS = { startSideChat: async () => false };
 beforeEach(() => {
   state.queuedEdit = null;
   state.grantedEnvironments = new Set(["primary"]);
+  state.unansweredEnvironments = new Set();
   state.connectionState = "connected";
   state.draft = {
     text: "Keep my draft",
@@ -347,6 +352,31 @@ describe("mobile task permissions", () => {
     expect(state.clearDraft).not.toHaveBeenCalled();
     composer.onChangeDraftMessage("Edited locally");
     expect(state.draft.text).toBe("Edited locally");
+  });
+
+  it("queues a message sent before the computer has said what this phone may do", async () => {
+    state.unansweredEnvironments.add("secondary");
+    expect(await useThreadComposerState(NO_SIDE_CHATS).onSendMessage()).toBe("message");
+    expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ environmentId: "secondary", text: "Keep my draft" }),
+    );
+    expect(state.clearDraft).toHaveBeenCalledOnce();
+  });
+
+  it("answers an approval by message before the computer has said what this phone may do", async () => {
+    state.unansweredEnvironments.add("secondary");
+    const requests = useSelectedThreadRequests();
+    await useThreadComposerState(NO_SIDE_CHATS).onSendMessage(undefined, async (text) =>
+      (await sendApprovalFeedback(
+        { ...state.pendingRequests.approvals[0]!, supportsFeedback: true },
+        text,
+        requests.onRespondToApproval,
+      ))
+        ? "responded"
+        : false,
+    );
+    expect(state.approve).toHaveBeenCalledOnce();
+    expect(state.clearDraft).toHaveBeenCalledOnce();
   });
 
   it("compacts a stale thread before sending unless kept or a fresh session is armed", async () => {

@@ -1605,7 +1605,7 @@ export async function restoreCloudComposerDrafts(accountId: string): Promise<voi
       )
         .flat()
         .some((current) => current.messageId === message.messageId);
-      if (!alreadyQueued) await threadOutboxManager.enqueue(message);
+      if (!alreadyQueued) await threadOutboxManager.enqueue(message, { restored: true });
     }
     updateComposerDrafts((current) => {
       const restored = { ...current };

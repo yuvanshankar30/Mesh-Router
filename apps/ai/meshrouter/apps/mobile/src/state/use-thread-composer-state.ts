@@ -16,7 +16,7 @@ import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   type RuntimeMode,
 } from "@t3tools/contracts/providerPolicy";
-import { readEnvironmentScope } from "./session";
+import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@t3tools/client-runtime/state/context-window";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
@@ -707,7 +707,8 @@ export function useThreadComposerState(input: {
     if (
       selectedThreadShell &&
       selectedEnvironmentRuntime?.connectionState === "connected" &&
-      !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
+      // Until the computer has said what this phone may do, the outbox holds the message.
+      readEnvironmentScopeDenied(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
     )
       return null;
     if (!selectedThreadShell) {
@@ -892,7 +893,9 @@ export function useThreadComposerState(input: {
         ? parseCodexFeedbackCommand(text)
         : null;
     if (feedbackCommand) {
-      if (!readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope))
+      if (
+        readEnvironmentScopeDenied(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
+      )
         return null;
       if (thread.activeProviderThreadId === null) {
         Dialog.alert(

@@ -1275,7 +1275,7 @@ describe("mobile composer drafts", () => {
           ? "Edited queued task"
           : "Edited queued task [notes.pdf](t3-context://v1/file/local-notes) ",
       );
-      expect(enqueue).toHaveBeenCalledExactlyOnceWith(queued);
+      expect(enqueue).toHaveBeenCalledExactlyOnceWith(queued, { restored: true });
       expect(appAtomRegistry.get(composerCloudDraftsAtom).signedOut).toEqual({});
       const persisted = decodePersistedComposerState(
         JSON.parse(composerDraftFileMocks.getDocument()),

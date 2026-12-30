@@ -57,7 +57,7 @@ import { appAtomRegistry } from "./atom-registry";
 import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
 import { useAtomCommand } from "./use-atom-command";
-import { readEnvironmentScope } from "./session";
+import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
 
@@ -380,7 +380,8 @@ export function useSelectedThreadRequests() {
   ) => {
     if (
       !selectedThreadShell ||
-      !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
+      // The command itself waits for the computer's answer.
+      readEnvironmentScopeDenied(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
     ) {
       return;
     }

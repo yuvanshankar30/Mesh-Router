@@ -11,6 +11,7 @@ import {
   gateRegistration,
   makeGateRegistrations,
   nextKnownComputers,
+  readGateSession,
 } from "./gateComputers.ts";
 
 const ORIGIN = "https://ai.example.com";
@@ -91,9 +92,13 @@ describe("gate computers", () => {
   it.effect("says when the computer refuses the gate's token", () =>
     Effect.gen(function* () {
       const state = { tokenWorks: false };
+      const { httpBaseUrl } = gateBaseUrls(ORIGIN, "pc");
       const describeIt = describeGateComputer({
         label: "Workshop",
-        httpBaseUrl: gateBaseUrls(ORIGIN, "pc").httpBaseUrl,
+        httpBaseUrl,
+        session: readGateSession({ httpBaseUrl }).pipe(
+          Effect.provideService(HttpClient.HttpClient, gate(state)),
+        ),
       }).pipe(Effect.provideService(HttpClient.HttpClient, gate(state)));
       expect(yield* Effect.flip(describeIt)).toMatchObject({
         _tag: "ConnectionBlockedError",
