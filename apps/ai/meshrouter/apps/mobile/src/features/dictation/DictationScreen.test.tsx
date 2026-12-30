@@ -177,7 +177,19 @@ vi.mock("../../components/ui/Menu", () => ({
     </div>
   ),
 }));
-vi.mock("../../components/ui/RowPressable", () => ({ RowPressable: Children }));
+vi.mock("../../components/ui/RowPressable", () => ({
+  // Only the Details row is pressed here.
+  RowPressable: (props: {
+    accessibilityLabel?: string;
+    onPress?: () => void;
+    children?: ReactNode;
+  }) =>
+    props.accessibilityLabel === "Details" ? (
+      <button onClick={props.onPress}>{props.children}</button>
+    ) : (
+      props.children
+    ),
+}));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: Children }));
 vi.mock("../settings/components/SettingsSection", () => ({
@@ -434,6 +446,17 @@ describe("Dictation tab", () => {
     expect(footer).toContain("Apple’s built-in dictation");
     expect(footer).toContain("tones and Dictate in the keyboard stay off");
     expect(footer).toContain("With your key, your recording");
+  });
+
+  it("says where the keyboard's mic is and what the keyboard keeps of what you type", async () => {
+    await draw();
+    const text = () => element.textContent ?? "";
+    expect(text()).toContain("pick MeshRouter and tap the microphone.");
+    await press("Details");
+    expect(text()).toContain(
+      "What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them. You can clear them in its settings.",
+    );
+    expect(text()).not.toContain("It does not record your keys.");
   });
 
   it("says what Remove key does to the Watch's copy before it asks", async () => {
