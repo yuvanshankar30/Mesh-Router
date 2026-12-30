@@ -54,6 +54,8 @@ private final class PhoneTabButton: UIButton {
     pill.actions = [
       "backgroundColor": NSNull(), "bounds": NSNull(), "cornerRadius": NSNull(), "position": NSNull(),
     ]
+    // UIButton adds its image view later, at the very back, which would put it under the pill.
+    pill.zPosition = -1
     layer.insertSublayer(pill, at: 0)
   }
 
