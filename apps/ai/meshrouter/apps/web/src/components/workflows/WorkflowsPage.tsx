@@ -141,9 +141,9 @@ export function WorkflowsPage() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
   useEffect(() => {
     const wasOpen = sidebar.open && !sidebar.isMobile;
-    if (wasOpen) sidebar.setOpen(false);
+    if (wasOpen) sidebar.setOpen(false, { save: false });
     return () => {
-      if (wasOpen) sidebar.setOpen(true);
+      if (wasOpen) sidebar.setOpen(true, { save: false });
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per visit to Workflows
   }, []);
