@@ -119,21 +119,6 @@ export function DetailText(props: { readonly children: ReactNode; readonly dange
   );
 }
 
-/** Added and removed line counts. */
-export function DetailDiffStat(props: { readonly additions: string; readonly deletions: string }) {
-  return (
-    <Text textRole="footnote" className="shrink-0 tabular-nums">
-      <Text textRole="footnote" className="text-diff-added">
-        +{props.additions}
-      </Text>
-      <Text textRole="footnote" className="text-diff-removed">
-        {" "}
-        −{props.deletions}
-      </Text>
-    </Text>
-  );
-}
-
 export function DetailIconButton(props: {
   readonly icon: AppSymbolName;
   readonly accessibilityLabel: string;

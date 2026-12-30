@@ -99,7 +99,6 @@ export function ThreadDetailsChanges(props: {
             <View className="min-w-0 flex-1">
               <LinkedPullRequestRow
                 line={line}
-                separator={false}
                 surfaceClassName="text-sheet-solid"
                 openPullRequest={openPullRequest}
                 actions={actions}

@@ -195,7 +195,7 @@ export function SettingsNotificationsRouteScreen() {
       <SettingsScreen title={gt`Notifications`}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-5 pt-4"
+          contentContainerClassName="px-4 pt-4"
         >
           <Text className="text-base text-foreground-muted">
             {isGateApp
@@ -573,7 +573,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-6 px-4 pt-4"
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}

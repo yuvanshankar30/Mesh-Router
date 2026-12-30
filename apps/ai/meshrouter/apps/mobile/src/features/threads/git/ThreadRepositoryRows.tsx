@@ -24,6 +24,7 @@ import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import { memo, useState, type ComponentProps } from "react";
 
 import { AppText as Text } from "../../../components/ui/AppText";
+import { DiffCounts } from "../../../components/ui/DiffCounts";
 import * as Dialog from "../../../components/ui/Dialog";
 import { ListRow } from "../../../components/ui/ListRow";
 import { ListSection } from "../../../components/ui/ListSection";
@@ -38,7 +39,7 @@ import {
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../state/use-thread-detail";
 import { vcsEnvironment } from "../../../state/vcs";
-import { DetailDiffStat, DetailRow } from "../ThreadDetailsRow";
+import { DetailRow } from "../ThreadDetailsRow";
 
 function repositoryRowDescription(
   summary: RepositorySectionSummary | null,
@@ -99,10 +100,7 @@ const RepositoryRow = memo(function RepositoryRow(props: {
         ellipsize="middle"
         detail={
           summary?.isRepository && summary.changedFiles > 0 ? (
-            <DetailDiffStat
-              additions={formatDiffCount(summary.insertions)}
-              deletions={formatDiffCount(summary.deletions)}
-            />
+            <DiffCounts size="small" additions={summary.insertions} deletions={summary.deletions} />
           ) : (
             (summary?.branch ?? description)
           )
