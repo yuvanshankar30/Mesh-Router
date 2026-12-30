@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useEffectEvent } from "react";
+import { useCallback } from "react";
 
 import { startNewChatDictation, type NewChatDictationInput } from "./newChatDictation";
 
@@ -7,15 +7,11 @@ import { startNewChatDictation, type NewChatDictationInput } from "./newChatDict
  * Starts dictation when a new chat was opened with the mic. Call it after the voice controller,
  * which only records for a composer it already knows is focused.
  */
-export function useNewChatDictation(input: NewChatDictationInput) {
-  const { draftKey } = input;
-  const onShown = useEffectEvent((shownKey: string | null) =>
-    startNewChatDictation({ ...input, draftKey: shownKey }),
-  );
+export function useNewChatDictation({ draftKey, isAvailable, start }: NewChatDictationInput) {
   useFocusEffect(
-    useCallback(() => {
-      // Runs again when the draft arrives.
-      onShown(draftKey);
-    }, [draftKey]),
+    useCallback(
+      () => startNewChatDictation({ draftKey, isAvailable, start }),
+      [draftKey, isAvailable, start],
+    ),
   );
 }

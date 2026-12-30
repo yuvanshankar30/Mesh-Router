@@ -69,17 +69,22 @@ export function ReadAloudMarkdownText(
       ranges.word.start < block.end &&
       ranges.word.end > block.start,
   );
-  const textColor = themeVariables["--color-foreground"];
   const highlights = ranges
     ? [
         ...(ranges.block
-          ? [{ ...ranges.block, color: themeColorWithAlpha(textColor, 0.08), borderRadius: 4 }]
+          ? [
+              {
+                ...ranges.block,
+                color: themeColorWithAlpha(themeVariables["--color-foreground"], 0.08),
+                borderRadius: 4,
+              },
+            ]
           : []),
         ...(ranges.word && !opaque
           ? [
               {
                 ...ranges.word,
-                color: themeColorWithAlpha(textColor, 0.2),
+                color: themeColorWithAlpha(themeVariables["--color-foreground"], 0.2),
                 borderRadius: 4,
                 padding: 1,
               },
