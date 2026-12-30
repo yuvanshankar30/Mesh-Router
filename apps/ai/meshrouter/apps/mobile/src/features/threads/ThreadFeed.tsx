@@ -223,6 +223,8 @@ import {
 } from "../../lib/sentImageHandoff";
 import { messageImageGallery } from "./messageImageGallery";
 import { MARKDOWN_IMAGE_MAX_WIDTH, resolveMarkdownImageDisplaySize } from "./markdownImageSize";
+import { readImageSize, rememberImageSize } from "./imageSizeCache";
+import { failedFoldRunIds } from "./failedRun";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { inlineFilePreviewKind, isPdfFile } from "../../lib/filePreview";
 import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
@@ -509,8 +511,6 @@ export interface ThreadFeedHistoryControls {
 export interface ThreadFeedProps {
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
   readonly onOpenAgents?: (() => void) | undefined;
-  /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
-  readonly syncing?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   readonly windowsHost?: boolean;
   readonly cutOffRun?: ThreadFeedDisplay["cutOffRun"];
@@ -702,6 +702,8 @@ function AssistantShareButton(props: {
 }
 
 function MessageImage(props: {
+  /** Names the picture in the size cache. Remount with a `key` when it changes. */
+  readonly sizeKey: string;
   readonly source: ComponentPropsWithRef<typeof ExpoImage>["source"];
   readonly className: string;
   readonly maxWidth?: number;
@@ -713,7 +715,7 @@ function MessageImage(props: {
   readonly onError?: () => void;
 }) {
   const imageStyle = useResolveClassNames(props.className);
-  const [loadedSize, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [loadedSize, setSize] = useState(() => readImageSize(props.sizeKey));
   // Until it loads, assume a handed-off image is a photo larger than the bubble's caps.
   const size =
     loadedSize ??
@@ -753,7 +755,8 @@ function MessageImage(props: {
         placeholder={props.handoff ? { uri: props.handoff.uri } : undefined}
         placeholderContentFit={contentFit}
         onLoad={(event) => {
-          if (props.maxWidth !== undefined) setSize(event.source);
+          const kept = rememberImageSize(props.sizeKey, event.source);
+          if (props.maxWidth !== undefined) setSize(kept);
           props.onLoad?.(event.source);
         }}
         onError={props.onError}
@@ -790,13 +793,23 @@ function MessageAttachmentImage(props: {
         ? { uri: handoff.uri }
         : null;
 
+  const sizeKey = `attachment:${props.attachmentId}`;
   if (source === null) {
+    const known = readImageSize(sizeKey);
     return (
       <View
         className={`${props.className} items-center justify-center`}
         style={
           props.maxWidth !== undefined
-            ? { width: Math.min(props.maxWidth, MARKDOWN_IMAGE_MAX_WIDTH), aspectRatio: 1.3 }
+            ? ((known &&
+                resolveMarkdownImageDisplaySize({
+                  sourceWidth: known.width,
+                  sourceHeight: known.height,
+                  availableWidth: props.maxWidth,
+                })) ?? {
+                width: Math.min(props.maxWidth, MARKDOWN_IMAGE_MAX_WIDTH),
+                aspectRatio: 1.3,
+              })
             : props.height !== undefined
               ? { height: props.height }
               : undefined
@@ -811,6 +824,7 @@ function MessageAttachmentImage(props: {
     <PresentationSource identifier={sourceIdentifier}>
       <MessageImage
         key={props.attachmentId}
+        sizeKey={sizeKey}
         source={source}
         className={props.className}
         maxWidth={props.maxWidth}
@@ -1028,8 +1042,13 @@ function MessageAttachmentFile(props: {
               <PierreEntryIcon path={attachment.name} kind="file" size={26} />
             )}
           </View>
-          <View className="min-w-0 flex-1 gap-1">
-            <Text className="font-t3-medium text-sm text-foreground" numberOfLines={2}>
+          {/* No flex-1, so the chevron follows the words. */}
+          <View className="min-w-0 shrink gap-1">
+            <Text
+              className="font-t3-medium text-sm text-foreground"
+              numberOfLines={1}
+              ellipsizeMode="middle"
+            >
               {attachment.name}
             </Text>
             <Text className="text-xs text-foreground-muted" numberOfLines={1}>
@@ -1218,6 +1237,7 @@ function PendingMessageImage(props: {
   return (
     <MessageImage
       key={attachment.id}
+      sizeKey={`attachment:${attachment.id}`}
       source={uri == null ? undefined : { uri }}
       className={props.className}
       maxWidth={props.maxWidth}
@@ -1336,7 +1356,11 @@ function MessageAttachmentUnknown(props: { readonly name: string }) {
   return (
     <View className="flex-row items-center gap-2 py-1">
       <PierreEntryIcon path={props.name} kind="file" size={16} />
-      <Text className="min-w-0 flex-1 text-sm text-foreground" numberOfLines={1}>
+      <Text
+        className="min-w-0 flex-1 text-sm text-foreground"
+        numberOfLines={1}
+        ellipsizeMode="middle"
+      >
         {props.name}
       </Text>
     </View>
@@ -1912,7 +1936,7 @@ function OpenSenderThreadButton(props: {
       }
     >
       <Text className="font-t3-medium text-xs text-foreground-secondary">
-        <T>Open thread</T>
+        <T>Open chat</T>
       </Text>
     </Pressable>
   );
@@ -2100,6 +2124,7 @@ function RunFoldWorking(props: {
 }
 
 function RunFoldButton({
+  failed: runFailed,
   entry,
   environmentId,
   threadId,
@@ -2107,6 +2132,8 @@ function RunFoldButton({
   rowSizing,
   iconColor,
 }: {
+  /** The turn ended in an error, so the row says that instead of how long it worked. */
+  failed?: boolean;
   entry: Extract<ThreadFeedEntry, { type: "run-fold" }>;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -2170,9 +2197,12 @@ function RunFoldButton({
           <Text
             key={rowSizing.textSizeKey}
             numberOfLines={lineLimit(1, fontScale)}
-            className="shrink text-row-detail tabular-nums text-foreground-muted"
+            className={cn(
+              "shrink text-row-detail tabular-nums",
+              runFailed ? "text-status-failed" : "text-foreground-muted",
+            )}
           >
-            {entry.label}
+            {runFailed ? gt`Failed` : entry.label}
             {error ? ` · ${error}` : ""}
           </Text>
         )}
@@ -2359,6 +2389,7 @@ function renderFeedEntry(
   > & {
     /** The fold row of the turn the worktree setup handed off to. */
     readonly setupFoldRowId: string | null;
+    readonly failedRunIds: ReadonlySet<RunId>;
     readonly setupDetailsOpen: boolean;
     readonly onOpenSetupDetails: () => void;
     readonly pendingFoldMessageId: string | null;
@@ -2474,6 +2505,7 @@ function renderFeedEntry(
           <RunFoldButton
             key={entry.id}
             entry={entry}
+            failed={props.failedRunIds.has(entry.runId)}
             environmentId={props.environmentId}
             threadId={props.threadId}
             onToggle={props.onToggleTurnFold}
@@ -3636,13 +3668,10 @@ function feedContentEnd(state: ReturnType<LegendListRef["getState"]>): number | 
   return position === undefined ? undefined : position + state.sizeAtIndex(last);
 }
 
-const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
-
 function DisclosureRow(props: {
   itemKey: string;
   index: number;
   layout: DisclosureLayout | null;
-  dimmed: boolean;
   children: ReactNode;
 }) {
   const { itemKey, layout } = props;
@@ -3687,7 +3716,7 @@ function DisclosureRow(props: {
       style={
         layout
           ? {
-              opacity: entering && !layout.playing ? 0 : props.dimmed ? 0.76 : 1,
+              opacity: entering && !layout.playing ? 0 : 1,
               transform: [{ translateY: offset }],
               transitionProperty: layout?.playing ? (entering ? "opacity" : "transform") : "none",
               transitionDuration: entering
@@ -3696,9 +3725,7 @@ function DisclosureRow(props: {
               transitionDelay: entering ? DISCLOSURE_DETAIL_DELAY_MS : 0,
               transitionTimingFunction: "ease-out",
             }
-          : props.dimmed
-            ? SYNC_DIMMED_STYLE
-            : undefined
+          : undefined
       }
     >
       {props.children}
@@ -4298,7 +4325,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread))?.title ??
             gt`Thread`,
           actions: [
-            { id: "open-thread", title: gt`Open thread` },
+            { id: "open-thread", title: gt`Open chat` },
             // The link opens on the website, so a build without one has none to copy.
             ...(HAS_GATE_ADDRESS ? [{ id: "copy-thread-link", title: gt`Copy link` }] : []),
           ],
@@ -4587,7 +4614,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listAppearanceData = {
     // Rows hold translated text, so a language switch has to invalidate them.
     locale,
-    syncing: props.syncing,
     setupDetailsOpen,
     disclosureLayout,
     canCiteInThread: props.canCiteInThread,
@@ -4783,8 +4809,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
+  const foldFailures = useMemo(
+    () => failedFoldRunIds(props.feed, failedRunIds),
+    [props.feed, failedRunIds],
+  );
   const listExtraData = {
     appearance: listAppearanceData,
+    // A string, so a new set with the same turns does not recheck every row.
+    failedRuns: [...foldFailures].join(),
     pendingFoldMessageId,
     setupAnchorId: presentedFeed[setupAnchorIndex]?.id,
     setupFoldRowId,
@@ -5447,13 +5479,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       itemKey={info.item.id}
       index={info.index}
       layout={disclosureLayout}
-      // Messages waiting to send are this device's own, so they stay clear.
-      dimmed={
-        props.syncing === true &&
-        info.item.type !== "guest-pending" &&
-        info.item.type !== "pending-fold" &&
-        info.item.pendingMessage === undefined
-      }
     >
       <MessageImageGalleryScope
         entry={info.item}
@@ -5484,6 +5509,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             dispatchingMessageId: props.dispatchingMessageId,
             pendingFoldMessageId,
             setupFoldRowId,
+            failedRunIds: foldFailures,
             worktreeSetup: props.worktreeSetup,
             setupDetailsOpen,
             onOpenSetupDetails: openSetupDetails,

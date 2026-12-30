@@ -230,7 +230,7 @@ function OpeningThreadLoadingScreen() {
   const gt = useGT();
   return (
     <ThreadRouteFallbackLayout>
-      <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" embedded />
+      <LoadingScreen message={gt`Opening chat…`} messagePlacement="above-spinner" embedded />
     </ThreadRouteFallbackLayout>
   );
 }
@@ -348,7 +348,7 @@ function ThreadUnavailableScreen(props: {
       >
         <ThreadRouteButton
           tone="primary"
-          label={gt`Add environment`}
+          label={gt`Add computer`}
           onPress={props.onAddEnvironment}
         />
       </ThreadRouteMessage>
@@ -1623,7 +1623,13 @@ function ThreadRouteContent(
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
-              title={selectedThread.title}
+              title={
+                // The stored placeholder title stays as the server knows it.
+                selectedThread.title === "New thread" ||
+                selectedThread.title === m(msg("New thread"))
+                  ? gt`New chat`
+                  : selectedThread.title
+              }
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}
@@ -1653,7 +1659,6 @@ function ThreadRouteContent(
         onCloseBackground={activity?.kind === "background" ? hideActivity : undefined}
         onOpenAgentsInspector={props.inspectorPresentation ? undefined : handleOpenAgentsInspector}
         contentPresentation={contentPresentation}
-        syncing={syncingMessages}
         screenTone={connectionTone(
           routeConnectionState,
           routeEnvironmentRuntime?.connectionAwaitingApproval === true,

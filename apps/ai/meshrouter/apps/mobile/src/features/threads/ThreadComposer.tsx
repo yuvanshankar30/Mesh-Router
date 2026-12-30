@@ -38,6 +38,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -112,6 +113,9 @@ import {
 } from "../../components/ComposerSurface";
 import { fileRoutePathSegments } from "../files/filePath";
 import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
+import { COMPOSER_FADE_ABOVE, ComposerFade } from "./ComposerFade";
+import { type ComposerOverlay, composerOverlayKind } from "./composerLayering";
+import { FLOATING_WORKING_CONTROL_COVERAGE } from "./floating-working-control";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
@@ -189,6 +193,10 @@ export interface ThreadComposerProps {
   readonly contentMaxWidth?: number;
   readonly draftControls?: ReactNode;
   readonly commandMenuStyle?: ComponentProps<typeof Animated.View>["style"];
+  /** The status pill floats over this composer, so the fade starts above it. */
+  readonly floatingStatusShown?: boolean;
+  /** What the composer now draws above itself, over its neighbors. */
+  readonly onOverlayChange?: (overlay: ComposerOverlay) => void;
   readonly bottomInset?: number;
   /** The editor row, and its height on the UI thread, which leads the row's layout while it animates. */
   readonly rowRef?: AnimatedRef<Animated.View>;
@@ -700,6 +708,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ) : voiceInput.plainWordsNotice && !showsCommandMenu ? (
       <PlainWordsNote floating text={voiceInput.plainWordsNotice} />
     ) : null;
+  const overlay = composerOverlayKind(
+    showsCommandMenu,
+    showDictationLevel || dictationError !== null,
+  );
+  const { onOverlayChange } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the screen to move its pill and cards out of the way of what the composer floats
+  useLayoutEffect(() => {
+    onOverlayChange?.(overlay);
+    return () => onOverlayChange?.(null);
+  }, [onOverlayChange, overlay]);
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
   // Animate only while typing; a thread switch or restored draft lands in place.
@@ -1039,14 +1057,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           Platform.OS === "android" ? themeColorWithAlpha(composerPanel, 1) : undefined,
       }}
     >
-      {/* Use a plain View: Reanimated Animated.View drops experimental_backgroundImage on Android. */}
-      <View
-        className={
-          Platform.OS === "android"
-            ? "hidden"
-            : "absolute inset-0 bg-linear-to-b from-screen/0 via-screen/60 to-screen/90"
+      <ComposerFade
+        above={
+          COMPOSER_FADE_ABOVE + (props.floatingStatusShown ? FLOATING_WORKING_CONTROL_COVERAGE : 0)
         }
-        pointerEvents="none"
+        bottomInset={(props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER}
       />
       <Animated.View
         className="relative w-full self-center"
@@ -1418,7 +1433,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     size={usesLargeControls ? "large" : "regular"}
                     accessibilityLabel={gt`Stop agent`}
                     icon="stop.fill"
-                    variant="danger"
+                    variant="secondary"
                     disabled={!props.canOperateThread}
                     onPress={props.onStopThread}
                   />
