@@ -22,55 +22,148 @@ func loadWords() throws -> WordEngine {
 - Keep `learned` private on device and call `restore(learned:)` after loading. It contains readable words and counts. Do not learn from secure fields, log text or send history to a server. History holds up to 4,096 spellings. If all are protected and another is kept, automatic replacement stops to avoid forgetting a choice.
 - Engine calls are nonisolated and thread safe. Use a background queue for decoding, especially swipes. Discard stale results after edits or layout changes.
 
-## Data and credit
+## Rebuild and credit
 
-The included file uses macOS `/usr/share/dict/words` (Web2, Webster's Second International, American English).
-The [FreeBSD dictionary notice](https://cgit.freebsd.org/src/tree/share/dict/README) and local
-`/usr/share/dict/README` report that the 1934 copyright lapsed according to the supplier.
-This is the public-domain fallback. The notice supplies no separate modern license grant.
-The original common-word rankings, contextual choices and exclusion list are part of this MIT project.
-There are 90,000 entries and 92 contexts including the default. Frequency weights are estimates.
-The longer tail uses letter-triple likelihood from the common list and includes uncommon and dated words.
-The swipe and edit indexes use English letters and omit apostrophes. Display spelling retains case and apostrophes.
+The included file is a **modified version of SCOWL**, from the English and American word tiers 10, 20,
+35, 40, 50, 55, 60 and 70 of [wordlist-english 1.2.1](https://www.npmjs.com/package/wordlist-english/v/1.2.1).
+Credit to Kevin Atkinson and the SCOWL contributors, including Alan Beale for 12Dicts and the Supplement.
+The original distribution's `Copyright` file documents public-domain contributions including MWords and the
+UK English Wordlist With Frequency Classification. This build uses unaccented ASCII spellings, without
+the level 80 or 95 lists. The applicable SCOWL, WordNet, VarCon and Ispell notices below travel inside
+the binary. Preserve these notices in distributed copies and supporting documentation.
 
-To rebuild the included file on macOS, run from `apps/ai/meshrouter/apps/keyboard`.
+From the keyboard folder, point the builder at the extracted npm package folder containing `Copyright`,
+`package.json` and the JSON lists. No npm installation is required.
 
 ```sh
-python3 scripts/typing/build.py
+python3 scripts/typing/build.py /path/to/package
 Tests/typing/typing-test.sh
 ```
 
-For an optional corpus-weighted build, run the commands below from the same folder. This replaces the binary.
-Check the download, run the benchmark again and ship the following credit with that build.
-The checked-in binary contains no gwordlist data.
+The builder combines the tiers with hand-ranked phone English, a modern supplement, and one- and
+two-word contexts. Weights estimate usefulness in messages. They are not measured corpus counts.
+Filtering removes unsupported spellings and excludes offensive terms from suggestions unless learned.
+The file stores letter sequences without apostrophes, original case, apostrophe positions, lookup indexes
+and a sorted context table. Longer contexts take priority. A sentence boundary uses the start row.
 
-> English frequency data adapted from [gwordlist](https://github.com/hackerb9/gwordlist)
-> by hackerb9, derived from [Google Books Ngram](https://books.google.com/ngrams/).
-> [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/).
-> MeshRouter filtered spellings, rescaled counts, combined them with original rankings and added lookup indexes.
+## Tests
 
-The [source notice](https://github.com/hackerb9/gwordlist#what-can-this-be-used-for)
-distinguishes the data license from the source programs. Only the table is used.
-See the [license terms](https://creativecommons.org/licenses/by/3.0/legalcode.en).
+The first 500 words were sampled from separately written phone scenarios. Another 100 longer words,
+150 inflected forms, 100 modern terms and 200 less frequent spellings complete the fixed set.
+Commit b5cfe116 freezes the examples before the new ranking. The builder never reads the tests.
+Two seeds produce target jitter of 7 points per axis, a shared 3-point bias and 1.2-point sample noise
+on a 390-point layout. A stress run uses 11-point target jitter. Mistakes rotate between neighboring
+hits, omissions, extra taps and swaps. Only an actual space replacement counts as fixed. Rare words
+are tested for unwanted changes only. Use `--debug` for misses.
 
-```sh
-freq=$(mktemp)
-curl -fL https://github.com/hackerb9/gwordlist/raw/refs/heads/master/frequency-alpha-alldicts.txt -o "$freq" &&
-  python3 scripts/typing/build.py "$freq" &&
-  Tests/typing/typing-test.sh
-rm -f "$freq"
+The test emits Swift 6 SIL for iOS 18 and runs optimized Mac checks. Timings are elapsed milliseconds.
+The ten-letter test averages 100 calls on a 60-point stroke. Mac physical footprint deltas include the
+test process and allocator overhead. Verify peak dirty memory separately on an iPhone with rapid edits,
+rotation, undo, relaunch and a full history.
+
+## Notices from Copyright
+
+```text
+Copyright 2000-2016 by Kevin Atkinson
+
+  Permission to use, copy, modify, distribute and sell these word
+  lists, the associated scripts, the output created from the scripts,
+  and its documentation for any purpose is hereby granted without fee,
+  provided that the above copyright notice appears in all copies and
+  that both that copyright notice and this permission notice appear in
+  supporting documentation. Kevin Atkinson makes no representations
+  about the suitability of this array for any purpose. It is provided
+  "as is" without express or implied warranty.
+
+The WordNet database, which was used in the creation of the
+Inflections database, is under the following copyright:
+
+  This software and database is being provided to you, the LICENSEE,
+  by Princeton University under the following license.  By obtaining,
+  using and/or copying this software and database, you agree that you
+  have read, understood, and will comply with these terms and
+  conditions.:
+
+  Permission to use, copy, modify and distribute this software and
+  database and its documentation for any purpose and without fee or
+  royalty is hereby granted, provided that you agree to comply with
+  the following copyright notice and statements, including the
+  disclaimer, and that the same appear on ALL copies of the software,
+  database and documentation, including modifications that you make
+  for internal use or for distribution.
+
+  WordNet 1.6 Copyright 1997 by Princeton University.  All rights
+  reserved.
+
+  THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+  UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+  IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+  UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+  ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE
+  LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE ANY
+  THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+  The name of Princeton University or Princeton may not be used in
+  advertising or publicity pertaining to distribution of the software
+  and/or database.  Title to copyright in this software, database and
+  any associated documentation shall at all times remain with
+  Princeton University and LICENSEE agrees to preserve same.
+
+The VarCon package was used to create the American, British, Canadian,
+and Australian word list.  It is under the following copyright:
+
+  Copyright 2000-2016 by Kevin Atkinson
+
+  Permission to use, copy, modify, distribute and sell this array, the
+  associated software, and its documentation for any purpose is hereby
+  granted without fee, provided that the above copyright notice appears
+  in all copies and that both that copyright notice and this permission
+  notice appear in supporting documentation. Kevin Atkinson makes no
+  representations about the suitability of this array for any
+  purpose. It is provided "as is" without express or implied warranty.
+
+  Copyright 2016 by Benjamin Titze
+
+  Permission to use, copy, modify, distribute and sell this array, the
+  associated software, and its documentation for any purpose is hereby
+  granted without fee, provided that the above copyright notice appears
+  in all copies and that both that copyright notice and this permission
+  notice appear in supporting documentation. Benjamin Titze makes no
+  representations about the suitability of this array for any
+  purpose. It is provided "as is" without express or implied warranty.
+
+  Since the original words lists come from the Ispell distribution:
+
+  Copyright 1993, Geoff Kuenning, Granada Hills, CA
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions
+  are met:
+
+  1. Redistributions of source code must retain the above copyright
+     notice, this list of conditions and the following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright
+     notice, this list of conditions and the following disclaimer in the
+     documentation and/or other materials provided with the distribution.
+  3. All modifications to the source code must be clearly marked as
+     such.  Binary redistributions based on modified source code
+     must be clearly marked as modified versions in the documentation
+     and/or other materials provided with the distribution.
+  (clause 4 removed with permission from Geoff Kuenning)
+  5. The name of Geoff Kuenning may not be used to endorse or promote
+     products derived from this software without specific prior
+     written permission.
+
+  THIS SOFTWARE IS PROVIDED BY GEOFF KUENNING AND CONTRIBUTORS ``AS IS'' AND
+  ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ARE DISCLAIMED.  IN NO EVENT SHALL GEOFF KUENNING OR CONTRIBUTORS BE LIABLE
+  FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+  OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+  HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+  LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+  OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+  SUCH DAMAGE.
 ```
-
-## Checks and limits
-
-`Tests/typing/typing-test.sh` emits Swift 6 SIL for iOS 18 and runs optimized Mac tests with the same actor isolation.
-The fixed vocabulary has 500 common words and 100 longer words. It overlaps the common rankings.
-Two seeds test jittered, rounded paths on a 390-point layout. Normal target noise is 7 points per axis with a
-3-point shared offset and 1.2-point sample noise. A separate run uses 11-point target noise.
-Each normal run includes 150 neighbor hits, 150 omissions, 150 extra taps and 150 adjacent swaps.
-Tap accuracy counts the actual replacement on space. Pass `--debug` to see individual misses.
-
-Timing is elapsed time in milliseconds. The ten-letter case averages 100 calls on a 60-sample path.
-Memory is the change in the Mac process's Mach physical footprint, including tests and allocator overhead.
-It does not measure peak dirty pages on an iPhone. Check that separately in the extension with real touches,
-rotation, rapid edits, a full vocabulary, undo and relaunch. Synthetic accuracy does not predict accuracy on personal text.

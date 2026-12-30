@@ -24,6 +24,7 @@ nonisolated extension WordEngine {
             // Frequency breaks ties. A clear touch or transposition should
             // still beat a much more frequent but less plausible edit.
             var value = (weight >= 100 ? 160 + 0.36 * Double(weight - 160) : Double(weight)) - cost
+            if cost > 0 && weight < 135 { value -= 22 }
             if cost > 0 && normalized.contains("'") { value -= 12 }
             if cost == 0 {
                 if normalized == lower {
@@ -61,7 +62,13 @@ nonisolated extension WordEngine {
                 let byte = original[i]
                 edit.remove(at: i)
                 let repeated = i > 0 && original[i - 1] == byte
-                let extraCost = original.count <= 3 ? 68.0 : 46.0
+                var extraCost = original.count <= 3 ? 68.0 : 46.0
+                // A brush against an adjacent key often precedes the intended tap.
+                if aligned && i + 1 < original.count {
+                    let gap = hypot(touches[i].point.x - touches[i + 1].point.x,
+                                    touches[i].point.y - touches[i + 1].point.y)
+                    if gap < 1.48 * layout.pitch { extraCost -= 18 }
+                }
                 lookup(edit, repeated ? 9 : extraCost)
                 edit.insert(byte, at: i)
 
@@ -81,7 +88,9 @@ nonisolated extension WordEngine {
                         let hit = layout.centers[Int(byte) - 97]
                         let gap = hypot(target.x - hit.x, target.y - hit.y) / layout.pitch
                         let drift = hypot(point.x - hit.x, point.y - hit.y) / layout.pitch
-                        cost = max(1, 9 + 75 * ((distance - drift) / max(0.1, gap) - 0.25))
+                        // Require stronger language evidence for centered hits.
+                        let offset = (distance - drift) / max(0.1, gap)
+                        cost = max(1, 9 + 75 * (offset - 0.25)) + (drift < 0.2 ? 30 : 0)
                     }
                     edit[i] = c
                     lookup(edit, cost)
@@ -94,7 +103,7 @@ nonisolated extension WordEngine {
                 for c in UInt8(97)...122 {
                     edit[i] = c
                     let repeated = i < original.count && original[i] == c
-                    lookup(edit, repeated ? 13 : 24)
+                    lookup(edit, repeated ? 12 : 21)
                 }
                 edit.remove(at: i)
             }
@@ -105,7 +114,7 @@ nonisolated extension WordEngine {
                     let x = view.boundary(a), y = view.boundary(b)
                     if view.matches(x, a), view.matches(y, b), min(view.weight(x), view.weight(y)) >= 100 {
                         let first = view.word(x), second = view.word(y)
-                        let pair = lexicon.contexts[first.lowercased()]?.contains(second) == true
+                        let pair = lexicon.followers(first.lowercased()).contains(second)
                         let value = Double(view.weight(x) + view.weight(y)) / 2 - (pair ? 15 : 105)
                         best.add(first + " " + second, value)
                     }

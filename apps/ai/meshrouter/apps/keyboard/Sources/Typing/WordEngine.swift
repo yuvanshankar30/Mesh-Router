@@ -194,12 +194,21 @@ nonisolated final class WordEngine: @unchecked Sendable {
     func context(_ text: String) -> [String] {
         let end = text.suffix(80).reversed().drop(while: { $0 == " " || $0 == "\t" })
         let word = String(end.prefix(while: { $0.isLetter || $0 == "'" || $0 == "’" }).reversed())
-        return lexicon.contexts[Self.normalized(word)] ?? []
+        guard !word.isEmpty else { return [] }
+        let last = Self.normalized(word)
+        let previous = end.dropFirst(word.count).drop(while: { $0 == " " || $0 == "\t" })
+        let first = previous.prefix(while: { $0.isLetter || $0 == "'" || $0 == "’" })
+        if !first.isEmpty {
+            let pair = Self.normalized(String(first.reversed())) + "_" + last
+            let guesses = lexicon.followers(pair)
+            if !guesses.isEmpty { return guesses }
+        }
+        return lexicon.followers(last)
     }
 
     func next(after before: String) -> [WordGuess] {
         let choices = context(before)
-        let result = choices.isEmpty ? lexicon.contexts["*"] ?? [] : choices
+        let result = choices.isEmpty ? lexicon.followers("*") : choices
         return result.prefix(5).enumerated().map { WordGuess(word: $0.element, score: Double(5 - $0.offset)) }
     }
 
