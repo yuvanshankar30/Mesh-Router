@@ -147,6 +147,40 @@ it("keeps the frame size when the same image reports a different decoded width",
   }
 });
 
+it("draws an image that was loaded before at its final size from the first frame", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const frameSize = () =>
+    [...container.querySelectorAll<HTMLElement>("div[data-style]")]
+      .map((element) => JSON.parse(element.dataset.style ?? "null") as Record<string, unknown>)
+      .find((style) => typeof style?.width === "number");
+  const view = (
+    <MarkdownImageAvailableWidthContext value={345}>
+      <ThreadMarkdownImageView
+        uri="https://example.test/again.png"
+        sourceKey="workspace:again.png"
+        unavailable={false}
+        alt={null}
+        onPressPreview={() => {}}
+      />
+    </MarkdownImageAvailableWidthContext>
+  );
+  const first = createRoot(container);
+  await act(async () => first.render(view));
+  await act(async () => harness.loadImage({ source: { width: 1000, height: 250 } }));
+  const loaded = frameSize();
+  await act(async () => first.unmount());
+
+  const second = createRoot(container);
+  try {
+    await act(async () => second.render(view));
+    expect(loaded).toBeDefined();
+    expect(frameSize()).toEqual(loaded);
+  } finally {
+    await act(async () => second.unmount());
+  }
+});
+
 it("retries a failed image once its URI comes back through null", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement("div");
