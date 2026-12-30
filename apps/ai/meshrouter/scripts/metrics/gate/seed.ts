@@ -6,6 +6,9 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  CheckpointId,
+  CheckpointRef,
+  CheckpointScopeId,
   EventId,
   MessageId,
   NodeId,
@@ -79,6 +82,7 @@ const threadCreated = (
   projectId: ProjectId,
   title: string,
   at: DateTime.Utc,
+  branch: string | null = null,
 ): OrchestrationV2DomainEvent => ({
   id: EventId.make(`created:${threadId}`),
   type: "thread.created",
@@ -92,7 +96,7 @@ const threadCreated = (
     modelSelection: MODEL_SELECTION,
     runtimeMode: "full-access",
     interactionMode: "default",
-    branch: null,
+    branch,
     worktreePath: null,
     activeProviderThreadId: null,
     lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
@@ -109,6 +113,12 @@ const threadCreated = (
   },
 });
 
+interface TurnOutcome {
+  readonly status?: "completed" | "failed";
+  /** Lines the turn changed, saved as its checkpoint. */
+  readonly lines?: readonly [additions: number, deletions: number];
+}
+
 /** One finished turn: a prompt, `tools` tool rows and an answer. */
 const turnEvents = (
   threadId: ThreadId,
@@ -116,6 +126,7 @@ const turnEvents = (
   tools: number,
   answerWords: number,
   at: DateTime.Utc,
+  { status = "completed", lines }: TurnOutcome = {},
 ): ReadonlyArray<OrchestrationV2DomainEvent> => {
   const key = `${threadId}:${turn}`;
   const seed = [...key].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
@@ -235,13 +246,75 @@ const turnEvents = (
     });
   }
   message("assistant", prose(seed + 99, answerWords));
+  const checkpointId = lines === undefined ? null : CheckpointId.make(`checkpoint:${key}`);
+  if (lines !== undefined && checkpointId !== null) {
+    const scopeId = CheckpointScopeId.make(`scope:${threadId}:root`);
+    if (turn === 0) {
+      events.push({
+        ...common,
+        id: EventId.make(`scope:${key}`),
+        type: "checkpoint-scope.created",
+        payload: {
+          id: scopeId,
+          threadId,
+          runId,
+          nodeId,
+          parentScopeId: null,
+          providerThreadId: null,
+          kind: "root_run",
+          ordinalWithinParent: 0,
+          advancesAppRunCount: true,
+          cwd: "/bench",
+          createdAt: at,
+        },
+      });
+    }
+    events.push({
+      ...common,
+      id: EventId.make(`checkpoint:${key}`),
+      type: "checkpoint.captured",
+      payload: {
+        id: checkpointId,
+        threadId,
+        scopeId,
+        runId,
+        nodeId,
+        parentCheckpointId: null,
+        ordinalWithinScope: turn + 1,
+        appRunOrdinal: turn + 1,
+        ref: CheckpointRef.make(`refs/t3/bench/${threadId}/${turn + 1}`),
+        status: "ready",
+        files: [
+          {
+            path: `src/module-${turn}.ts`,
+            kind: "modified",
+            additions: lines[0],
+            deletions: lines[1],
+          },
+        ],
+        capturedAt: at,
+      },
+    });
+  }
   events.push({
     ...common,
     id: EventId.make(`done:${key}`),
     type: "run.updated",
-    payload: { ...run, status: "completed", completedAt: at },
+    payload: { ...run, status, completedAt: at, checkpointId },
   });
   return events;
+};
+
+/** Chats whose rows say more than a title and a time: two with changed lines, one that failed. */
+const SPECIAL_CHATS: Readonly<
+  Record<
+    number,
+    { readonly branch: string | null; readonly turns: readonly [TurnOutcome, TurnOutcome] }
+  >
+> = {
+  2: { branch: "retry-lost-connection", turns: [{ lines: [24, 3] }, { lines: [7, 1] }] },
+  3: { branch: "export-button", turns: [{ lines: [1_200, 0] }, { lines: [4, 0] }] },
+  4: { branch: null, turns: [{}, { status: "failed" }] },
 };
 
 const seed = Effect.fn("gateSeed.run")(function* (input: {
@@ -305,10 +378,12 @@ const seed = Effect.fn("gateSeed.run")(function* (input: {
       const threadId = ThreadId.make(`bench-chat-${index + 1}`);
       const at = DateTime.subtract(now, { milliseconds: Math.round(spreadMs * (index + 1)) });
       const title = `${VERBS[index % VERBS.length]} ${THINGS[index % THINGS.length]} ${index + 1}`;
+      const special = SPECIAL_CHATS[index + 1];
+      const projectId = ProjectId.make(projectIdOf(index % input.projects));
       const events = [
-        threadCreated(threadId, ProjectId.make(projectIdOf(index % input.projects)), title, at),
-        ...turnEvents(threadId, 0, 2, 120, at),
-        ...turnEvents(threadId, 1, 2, 120, at),
+        threadCreated(threadId, projectId, title, at, special?.branch),
+        ...turnEvents(threadId, 0, 2, 120, at, special?.turns[0]),
+        ...turnEvents(threadId, 1, 2, 120, at, special?.turns[1]),
       ];
       yield* sink.write({ events });
     }
