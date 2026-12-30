@@ -135,3 +135,36 @@ that computer has not answered three times in a row.
 **Not measured:** a real Cloudflare tunnel, a real iPhone, and how the real tunnel behaves for a
 computer that is off (it may fail at once, and then there was no 3 s wait). After the first deploy
 with this gate, open a long chat on the site and on the phone: it must load, not only load faster.
+
+## Everywhere else
+
+December 30, 2026, the same Mac, which also did other work, so compare a row only with itself. Each
+row was measured old and new in turns, on made-up homes with stand-in agents. "Round one" is the
+connection work above. A dash means it was not measured on its own.
+
+| What                                                            | Before round one | After round one |        Now |
+| :-------------------------------------------------------------- | ---------------: | --------------: | ---------: |
+| Start on the phone: new chat accepted (ms)                      |              938 |             664 |        600 |
+| Back, socket silently dead: accepted (ms)                       |             1736 |            1120 |       1046 |
+| Busy computer: start: accepted (ms)                             |             6114 |            4144 |       4176 |
+| New chat: agent has the prompt until its first words show (ms)  |                - |            3112 |        461 |
+| Next message: the same (ms)                                     |                - |            3109 |        479 |
+| New chat: Send until first words show (ms)                      |                - |            3535 |        915 |
+| Phone JavaScript until Home, processor time in Node (ms)        |                - |             488 |        355 |
+| Phone: rows redrawn when one chat of 300 changes                |                - |              14 |          1 |
+| Web: typing in the very long chat, key to screen, median (ms)   |                - |              24 |         16 |
+| Web: first load                                                 |                - |         3657 KB |    3524 KB |
+| Dictation: size of 2 s, 5 s and 15 s of speech sent (KB)        |                - |      35, 48, 89 | 11, 24, 66 |
+| Idle server, 10 accounts: programs started in 9 check intervals |                - |              67 |         32 |
+| The same, window in front, 6 intervals                          |                - |             128 |         65 |
+
+- **Connecting did not change after round one**, and the last two columns of those rows differ only
+  by chance. They are medians of 10 readings at load 15 to 36, so they are higher than in the table
+  above, which was taken on a quieter Mac.
+- **First words** come sooner because the first sentence no longer waits for a whole paragraph. The
+  stand-in agent writes at a steady pace, so a real one gains more or less.
+- **Phone** rows are Node, not an iPhone. They rank changes and say nothing about seconds on a phone.
+- **The web app's first load** makes one round trip fewer. The time gained is within the noise.
+
+**Not measured:** a real iPhone or Watch, real agents and accounts, a real speech service, and the
+real tunnel.
