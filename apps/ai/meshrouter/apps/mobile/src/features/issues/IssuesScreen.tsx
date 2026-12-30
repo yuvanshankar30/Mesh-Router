@@ -64,7 +64,6 @@ import type { PullRequestFilterMenu } from "../pull-requests/PullRequestListFilt
 import { issueListFiltersAtom, issueProjectFilterAtom, issueSearchQuery } from "./issueListFilters";
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
 const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
@@ -86,7 +85,7 @@ const SORTS = {
 const FILTER_ROW_STYLE =
   Platform.OS === "android"
     ? { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, gap: 8 }
-    : { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, gap: 8 };
+    : { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10, gap: 8 };
 
 function choices<Value extends string>(
   options: Readonly<Record<Value, string | Msg>>,
@@ -150,7 +149,6 @@ export function IssuesScreen(
   const [project, setProject] = useAtom(issueProjectFilterAtom);
   const navigation = useNavigation();
   const [{ labels, assignee }, setFilters] = useAtom(issueListFiltersAtom);
-  const { themeAppearance } = useAppearancePreferences();
   const [sort, setSort] = useState<IssueListSort>("updated");
   const listInput: IssueListInput = {
     ...DEFAULT_ISSUE_LIST_INPUT,
@@ -454,8 +452,8 @@ export function IssuesScreen(
               showsHorizontalScrollIndicator={false}
               style={{ overflow: "visible" }}
               contentContainerStyle={
-                sidebar && Platform.OS === "android"
-                  ? { ...FILTER_ROW_STYLE, paddingHorizontal: 20 }
+                sidebar
+                  ? { ...FILTER_ROW_STYLE, paddingHorizontal: Platform.OS === "android" ? 20 : 16 }
                   : FILTER_ROW_STYLE
               }
             >
@@ -535,8 +533,6 @@ export function IssuesScreen(
                 }
                 selected={labels.length > 0}
                 trailingIcon="chevron.down"
-                glass
-                colorScheme={themeAppearance}
                 accessibilityLabel={gt`Filter by label`}
                 onPress={() =>
                   navigation.navigate("IssueFilterSearch", { kind: "labels", scopes: filterScopes })
@@ -546,8 +542,6 @@ export function IssuesScreen(
                 label={assignee === null ? gt`Assignee` : (assignee.name ?? assignee.login)}
                 selected={assignee !== null}
                 trailingIcon="chevron.down"
-                glass
-                colorScheme={themeAppearance}
                 accessibilityLabel={gt`Filter by assignee`}
                 onPress={() =>
                   navigation.navigate("IssueFilterSearch", {
@@ -568,7 +562,7 @@ export function IssuesScreen(
               />
             </ScrollView>
             {notices.map((notice) => (
-              <Text key={notice} selectable className="px-4 py-1.5 text-sm text-foreground-muted">
+              <Text key={notice} selectable className="px-6 py-1.5 text-sm text-foreground-muted">
                 {notice}
               </Text>
             ))}
