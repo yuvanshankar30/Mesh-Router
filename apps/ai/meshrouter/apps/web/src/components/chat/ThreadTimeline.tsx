@@ -12,6 +12,7 @@ import {
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { TimelineHoldover } from "./TimelineHoldover";
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet
@@ -66,7 +67,18 @@ export function ThreadTimeline({
   }, [activeThreadKey, detailLoading, entries]);
   return (
     <FileLinkOpenerContext value={openFileLinkFromChat}>
-      <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+      <TimelineHoldover
+        threadKey={activeThreadKey}
+        rows={
+          displayedEntries.length > 0
+            ? "ready"
+            : draftEntries === null && (syncing || detailLoading)
+              ? "waiting"
+              : "none"
+        }
+      >
+        <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+      </TimelineHoldover>
     </FileLinkOpenerContext>
   );
 }

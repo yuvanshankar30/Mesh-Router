@@ -2688,3 +2688,32 @@ it("the new chat's composer lands on the outline home drew for it", async () => 
     }
   });
 });
+
+it("a switch to a chat still loading keeps the old rows drawn, and never in its list", async () => {
+  await page.viewport(1440, 900);
+  const [from, to] = [threadWithHistory("switch-from", 2), threadWithHistory("switch-to", 2)];
+  using _environment = installFakeEnvironment([from, to]);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${from.id}`);
+  await expect.element(page.getByText(`Answer 1 for ${from.id}.`)).toBeVisible();
+
+  using _silent = answerRpc(ORCHESTRATION_V2_WS_METHODS.subscribeThread, () => Stream.never);
+  const seen: Array<{ picture: string; list: string }> = [];
+  const observer = new MutationObserver(() => {
+    const picture = document.querySelector("[data-timeline-holdover] > *");
+    if (!picture) return;
+    const list = document.querySelector("[data-assistant-citation-viewport]");
+    seen.push({ picture: picture.textContent ?? "", list: list?.textContent ?? "" });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  await act(() =>
+    app.router.navigate({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: ENVIRONMENT_ID, threadId: to.id },
+    }),
+  );
+  await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(document.querySelector("[data-timeline-holdover] > *")).toBeNull());
+  observer.disconnect();
+  expect(seen[0]!.picture).toContain(`Answer 1 for ${from.id}.`);
+  for (const { list } of seen) expect(list).not.toContain(from.id);
+});
