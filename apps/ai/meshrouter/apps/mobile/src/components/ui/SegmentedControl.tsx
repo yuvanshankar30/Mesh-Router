@@ -2,7 +2,7 @@ import { requireNativeView } from "expo";
 import { View, type NativeSyntheticEvent, type ViewProps } from "react-native";
 
 import { SegmentedControl as FlatSegmentedControl } from "./SegmentedControl.shared";
-import { segmentedControlColors } from "./segmentedControlColors";
+import { nativeSegmentedTrackColor, segmentedControlColors } from "./segmentedControlColors";
 import { useControlTheme } from "./useControlTheme";
 import type { SegmentedControlProps } from "./SegmentedControl.types";
 
@@ -39,7 +39,7 @@ export function SegmentedControl<Value extends string | number>(
       <NativeSegmentedControl
         labels={props.options.map((option) => option.label)}
         selectedIndex={props.options.findIndex((option) => option.value === props.selected)}
-        trackColor={trackColor}
+        trackColor={nativeSegmentedTrackColor(trackColor, colorScheme)}
         selectedColor={selectedColor}
         textColor={selectedTextColor}
         mutedColor={mutedColor}
