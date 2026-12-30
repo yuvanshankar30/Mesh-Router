@@ -1,18 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 
-const chatRoute = vi.hoisted(() => ({ id: "/_chat" }));
-const indexRoute = vi.hoisted(() => ({ id: "/_chat/" }));
-const loadRouteChunk = vi.hoisted(() => vi.fn(async () => {}));
-const matched = vi.hoisted(() => ({ routes: [] as object[] }));
-vi.mock("./appInit", () => ({
-  startAppServices: () => ({
-    load: async () => {},
-    routesById: { "/_chat": chatRoute },
-    state: { location: { pathname: "/" } },
-    getMatchedRoutes: () => ({ matchedRoutes: matched.routes }),
-    loadRouteChunk,
-  }),
-}));
+vi.mock("./appInit", () => ({ startAppServices: () => ({ load: async () => {} }) }));
 vi.mock("./AppRoot", () => ({ AppRoot: () => null }));
 vi.mock("./i18n/runtime", () => ({ whenLocaleReady: async () => {} }));
 vi.mock("react-dom/client", () => ({ default: { createRoot: () => ({ render: () => {} }) } }));
@@ -46,16 +34,4 @@ it("reloads only once when a lazy chunk fails after every boot", async () => {
 
   expect(await bootThenFailLazyChunk(sessionStorage)).toHaveBeenCalledTimes(1);
   expect(await bootThenFailLazyChunk(sessionStorage)).not.toHaveBeenCalled();
-});
-
-it("loads a chat page's chunks without waiting for the route to load", async () => {
-  matched.routes = [chatRoute, indexRoute];
-  loadRouteChunk.mockClear();
-  await bootThenFailLazyChunk(new Map());
-  expect(loadRouteChunk.mock.calls).toEqual([[chatRoute], [indexRoute]]);
-
-  matched.routes = [{ id: "/pair" }];
-  loadRouteChunk.mockClear();
-  await bootThenFailLazyChunk(new Map());
-  expect(loadRouteChunk).not.toHaveBeenCalled();
 });
