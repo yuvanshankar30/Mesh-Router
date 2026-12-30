@@ -190,6 +190,8 @@ import { isPresentedRoute } from "./native/workspace-stack-projection";
 import { workspaceDetailRouter } from "./features/layout/workspace/workspace-detail-selection";
 
 const settingsPage = () => pageRoute({ itemStyle: "standard" });
+/** A pushed page with its title in the middle. Pages for a chat keep it beside Back. */
+const centredPage = settingsPage;
 
 const { title: _compactBrandTitle, ...compactBrandHeaderOptions } = getCompactBrandHeaderOptions();
 
@@ -923,28 +925,28 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return NewTaskRouteScreen;
       },
       linking: { path: "new", alias: ["new/project"] },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",
       get screen() {
         return NewTaskEnvironmentPickerRouteScreen;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskBranch: createNativeStackScreen({
       linking: "new/draft/branch",
       get screen() {
         return NewTaskBranchPickerRouteScreen;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskRepositories: createNativeStackScreen({
       linking: "new/draft/repositories",
       get screen() {
         return NewTaskRepositoriesPickerRouteScreen;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProject: createNativeStackScreen({
       linking: "new/add-project",
@@ -952,56 +954,56 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return AddProjectSourceRoute;
       },
 
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectRepository: createNativeStackScreen({
       linking: "new/add-project/repository",
       get screen() {
         return AddProjectRepositoryRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectDestination: createNativeStackScreen({
       linking: "new/add-project/destination",
       get screen() {
         return AddProjectDestinationRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectLocal: createNativeStackScreen({
       linking: "new/add-project/local",
       get screen() {
         return AddProjectLocalRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     AddProjectNew: createNativeStackScreen({
       linking: "new/add-project/new",
       get screen() {
         return AddProjectNewRoute;
       },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     NewTaskFiles: createNativeStackScreen({
       linking: "new/draft/files",
       get screen() {
         return ThreadFilesTreeScreen;
       },
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     NewTaskFile: createNativeStackScreen({
       linking: `new/draft/files/${FILE_PATH_LINK_PARAM}`,
       get screen() {
         return ThreadFileScreen;
       },
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     NewTaskAttachment: createNativeStackScreen({
       get screen() {
         return AttachmentFileScreen;
       },
       linking: "new/draft/attachments/:attachmentId",
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     NewTaskThreadSettings: createNativeStackScreen({
       get screen() {
@@ -1049,7 +1051,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return ReviewSheet;
       },
       linking: `${THREAD_LINKING_PREFIX}/review`,
-      options: pageRoute(),
+      options: centredPage(),
     }),
     ThreadReviewComment: createNativeStackScreen({
       get screen() {
@@ -1063,14 +1065,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return ThreadFilesTreeScreen;
       },
       linking: `${THREAD_LINKING_PREFIX}/files`,
-      options: pageRoute(),
+      options: centredPage(),
     }),
     ThreadFile: createNativeStackScreen({
       get screen() {
         return ThreadFileScreen;
       },
       linking: `${THREAD_LINKING_PREFIX}/files/${FILE_PATH_LINK_PARAM}`,
-      options: pageRoute(),
+      options: centredPage(),
     }),
     ThreadMcpApp: createNativeStackScreen({
       get screen() {
@@ -1084,7 +1086,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return AttachmentFileScreen;
       },
       linking: `${THREAD_LINKING_PREFIX}/attachments/:attachmentId`,
-      options: pageRoute({ header: "solid" }),
+      options: pageRoute({ header: "solid", itemStyle: "standard" }),
     }),
     ThreadSettingsSheet: createNativeStackScreen({
       get screen() {
@@ -1103,7 +1105,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         return WorkflowRunRouteScreen;
       },
       linking: { path: "workflows/:environmentId/:runId" },
-      options: pageRoute(),
+      options: centredPage(),
     }),
     WorkflowStep: createNativeStackScreen({
       get screen() {

@@ -52,6 +52,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
+import { SharedSlotPageTitle } from "../layout/workspace/SharedSlotTitle";
+import { useWorkspaceTitleScroll } from "../layout/workspace/WorkspacePageTitle";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
@@ -142,6 +144,10 @@ export function IssuesScreen(
       animated: false,
     });
   });
+  const titled = workspace.phoneDock !== undefined && tab.searchMode === "resting";
+  const reportTitleScroll = useWorkspaceTitleScroll("issues", titled, () =>
+    workspace.getScrollOffset("issues"),
+  );
   const debouncedQuery = useDebouncedValue(issueSearchQuery(tab.query), 300);
   const query = tab.searchMode === "resting" ? "" : debouncedQuery;
   const [state, setState] = useState<IssueListState>("open");
@@ -428,10 +434,9 @@ export function IssuesScreen(
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
-          workspace.recordScrollOffset(
-            "issues",
-            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
-          );
+          const offset = Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset);
+          workspace.recordScrollOffset("issues", offset);
+          reportTitleScroll(offset);
         }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -447,6 +452,7 @@ export function IssuesScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
+            {titled ? <SharedSlotPageTitle tab="issues" /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}

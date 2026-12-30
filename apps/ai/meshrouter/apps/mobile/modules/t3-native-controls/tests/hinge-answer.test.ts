@@ -20,7 +20,12 @@ it.runIf(HostProcess.Platform.defaultValue() === "darwin")(
       { stdio: "pipe" },
     );
     const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
-      NodeChildProcess.execFileSync(program, args, { encoding: "utf8", env }).trim().split("\n");
+      NodeChildProcess.execFileSync(program, args, {
+        encoding: "utf8",
+        env: { NODE_ENV: "test", ...env },
+      })
+        .trim()
+        .split("\n");
 
     // known : reported : folding model
     const answers = {
