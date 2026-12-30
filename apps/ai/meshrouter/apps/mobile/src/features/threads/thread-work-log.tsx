@@ -1465,7 +1465,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const displayText =
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(workEntry, expanded, messages);
   const expandedRetry = expanded && notice.type === "error" && notice.retry !== undefined;
-  const lineCounts = knownLineChanges(notice.type === "file_change" ? notice : null);
+  const lineCounts = knownLineChanges(
+    // A proposed or declined edit can carry counts too, but its lines never changed.
+    notice.type === "file_change" && notice.status === "completed" ? notice : null,
+  );
   const accessiblePreview =
     [previewText, expandedRetry ? displayText : answerPreview].filter(Boolean).join(": ") +
     spokenLineCounts(lineCounts);
@@ -1745,7 +1748,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
             ))}
           </FilePreviewGallery>
           {hasOutput ? (
-            <View className={reasoning ? undefined : "rounded-xl bg-md-code-bg px-3 py-2"}>
+            <View
+              className={reasoning ? undefined : "rounded-[12px] bg-md-code-bg px-[12px] py-[8px]"}
+            >
               <ScrollView
                 nestedScrollEnabled
                 directionalLockEnabled
