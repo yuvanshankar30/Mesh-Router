@@ -137,6 +137,27 @@ describe("ServerLoggerLive", () => {
     }),
   );
 
+  it.effect(
+    "writes problems to stderr, which a background server keeps, and the rest to stdout",
+    () =>
+      Effect.gen(function* () {
+        yield* logInSpanThrough(
+          {},
+          Effect.logInfo("all is well").pipe(
+            Effect.andThen(Effect.logWarning("settings are broken", { file: "settings.json" })),
+            Effect.andThen(Effect.logError("cannot go on")),
+          ),
+        );
+        const out = (yield* TestConsole.logLines).join("\n");
+        const problems = (yield* TestConsole.errorLines).join("\n");
+        assert.include(out, "all is well");
+        assert.notInclude(out, "settings are broken");
+        assert.include(problems, "settings are broken");
+        assert.include(problems, "cannot go on");
+        assert.notInclude(problems, "all is well");
+      }).pipe(Effect.provide(TestConsole.layer)),
+  );
+
   describe("startup pairing URL", () => {
     const pairingToken = "PAIRTOKEN7Q4K9";
     const pairingUrl = `http://localhost:3773/pair#token=${pairingToken}`;

@@ -37,7 +37,7 @@
   <true/>
   <key>ThrottleInterval</key>
   <integer>30</integer>
-  <!-- The server prints its one-time pairing link on stdout. Keep only errors. -->
+  <!-- The server prints its one-time pairing link on stdout. Keep stderr: its warnings and errors. -->
   <key>StandardOutPath</key>
   <string>/dev/null</string>
   <key>StandardErrorPath</key>
