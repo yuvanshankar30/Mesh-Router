@@ -456,7 +456,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   <View>
                     <Button
                       label={
-                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add environment`
+                        catalogState.hasReadyEnvironment ? gt`Add new project` : gt`Add computer`
                       }
                       tone="primary"
                       onPress={() =>
@@ -479,7 +479,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               ) : !catalogState.hasReadyEnvironment ? (
                 <View className="mt-1">
                   <Button
-                    label={gt`Add environment`}
+                    label={gt`Add computer`}
                     tone="primary"
                     onPress={() => navigation.navigate("ConnectionsNew")}
                   />
@@ -582,6 +582,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                         : selectionTarget.workspaceRoot
                     }
                     oneLine
+                    descriptionEllipsizeMode="middle"
                     disabled={reservedDestinationProject !== null}
                     onPress={() => chooseProject(selectionTarget)}
                     leading={

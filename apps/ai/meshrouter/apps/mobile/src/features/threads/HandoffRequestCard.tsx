@@ -260,7 +260,7 @@ function PendingHandoffRequest(props: {
             : targets.data === null
               ? (targets.error ?? gt`Asking linked machines…`)
               : options.length === 0 && linkable.length === 0
-                ? gt`This machine has no linked machines.`
+                ? gt`This computer has no linked machines.`
                 : gt`It moves with its conversation and its code, uncommitted changes included. This copy becomes read-only.`}
         </Text>
         {error !== null ? (
@@ -269,7 +269,7 @@ function PendingHandoffRequest(props: {
           </Text>
         ) : !canMove ? (
           <Text className="font-sans text-xs text-foreground-muted">
-            <T>Only someone who can run agents on this machine can move it or decline.</T>
+            <T>Only someone who can run agents on this computer can move it or decline.</T>
           </Text>
         ) : null}
         {options.length > 0 || linkable.length > 0 ? (
@@ -312,7 +312,7 @@ function PendingHandoffRequest(props: {
         {toLink !== undefined ? (
           <>
             <Text className="font-sans text-xs text-foreground-muted">
-              {gt`This machine is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
+              {gt`This computer is not linked to ${{ machine: toLink.label }} yet. Moving the thread links them first, with a code this device creates there. Choose what agents here may do there.`}
             </Text>
             <View className="-mx-2">
               <SettingsSection title={gt`What agents here may do there`}>
@@ -337,7 +337,7 @@ function PendingHandoffRequest(props: {
         {project.picker}
         {needsProject && project.picker === null && project.clone === undefined ? (
           <Text className="font-sans text-xs text-foreground-muted">
-            {chosen?.reason ?? gt`No project is available on this machine.`}
+            {chosen?.reason ?? gt`No project is available on this computer.`}
           </Text>
         ) : null}
       </RequestCard>

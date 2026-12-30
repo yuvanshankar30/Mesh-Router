@@ -1583,6 +1583,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       >
         {row.live && !expanded ? (
           <ShimmeringWorkContent
+            className="flex-initial"
             environmentId={props.environmentId}
             icon={icon}
             iconSubtleColor={props.iconSubtleColor}
@@ -1617,7 +1618,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               )}
             </WorkLogIconSlot>
             {commandNotice ? (
-              <View className="min-w-0 flex-1 flex-row items-baseline">
+              <View className="min-w-0 shrink flex-row items-baseline">
                 <Text numberOfLines={1} className="shrink text-row-detail text-foreground-muted">
                   {commandNotice.label}
                 </Text>
@@ -1626,7 +1627,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
                 </Text>
               </View>
             ) : answerPreview ? (
-              <View className="min-w-0 flex-1 flex-row items-baseline gap-1.5">
+              <View className="min-w-0 shrink flex-row items-baseline gap-1.5">
                 <Text numberOfLines={1} className="shrink text-row-detail text-foreground-muted">
                   {displayText}
                 </Text>
@@ -1644,6 +1645,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
               <WorkLogLabel
                 tone={isUsageLimit ? "warning" : iconIsDestructive ? "danger" : "default"}
                 wrap={expandedRetry}
+                ellipsize={isRead || notice.type === "file_change" ? "middle" : "tail"}
               >
                 {displayText}
               </WorkLogLabel>
@@ -1996,6 +1998,7 @@ export function ThreadWorkGroupToggle(props: {
           >
             {props.shimmer ? (
               <ShimmeringWorkContent
+                className="flex-initial"
                 environmentId={props.environmentId}
                 icon={icon}
                 iconSubtleColor={props.iconSubtleColor}
