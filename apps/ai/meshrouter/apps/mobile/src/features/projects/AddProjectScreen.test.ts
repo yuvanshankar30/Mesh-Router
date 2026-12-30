@@ -289,6 +289,7 @@ function mountProjectFlow(
   withChooser = true,
   withPullRequest = false,
   screenName = "AddProjectLocal",
+  chooserParams?: object,
 ) {
   const { StackRouter, StackActions, CommonActions } = loadRouters();
   const base = StackRouter({});
@@ -327,7 +328,7 @@ function mountProjectFlow(
   }
   const draftKey = withDraft ? current.routes[current.index]!.key : null;
   for (const name of [...(withChooser ? ["NewTaskProject"] : []), "AddProject", screenName]) {
-    apply(StackActions.push(name));
+    apply(StackActions.push(name, name === "NewTaskProject" ? chooserParams : undefined));
   }
   state.navigationState = current;
   state.dispatch.mockImplementation((action) =>
@@ -490,4 +491,23 @@ describe("local project navigation", () => {
       expect(navigation.getState().routes).toEqual([navigation.home]);
     },
   );
+
+  it("keeps the id of the new chat that asked for a project, so that chat still listens", async () => {
+    const { created, projected, submit } = setup();
+    const navigation = mountProjectFlow(false, true, false, "AddProjectLocal", {
+      requestId: "new-chat-1",
+    });
+    const submission = submit();
+    created.resolve(AsyncResult.success(undefined));
+    projected.resolve({ environmentId: "environment", id: "project" });
+    await submission;
+    expect(navigation.getState().routes.at(-1)?.params).toEqual({
+      draft: {
+        environmentId: "environment",
+        projectId: "project",
+        title: "t3-mobile-audit-fixture",
+        requestId: "new-chat-1",
+      },
+    });
+  });
 });

@@ -91,27 +91,26 @@ export function homeNeedsYouProjectScopes<
 }
 
 const NOTHING_COLLAPSED: ReadonlySet<string> = new Set();
-const ignoreToggle = () => {};
 
 /**
- * The filter opens every folder and Pinned, so no chat it counts hides behind a heading. A tap on
- * a heading then does nothing: it would change the saved folds without showing it.
+ * The filter opens every folder and Pinned, so no chat it counts hides behind a heading. Headings
+ * then fold nothing: a tap would change the saved folds without showing it.
  */
 export function homeNeedsYouFolds<Heading>(
   filtering: boolean,
   folds: {
     readonly collapsedKeys: ReadonlySet<string>;
     readonly toggledGroupKeys: ReadonlySet<string> | undefined;
-    readonly toggleFolder: (foldKey: string) => void;
-    readonly toggleGroup: (heading: Heading) => void;
+    readonly toggleFolder: ((foldKey: string) => void) | undefined;
+    readonly toggleGroup: ((heading: Heading) => void) | undefined;
   },
 ): typeof folds {
   return filtering
     ? {
         collapsedKeys: NOTHING_COLLAPSED,
         toggledGroupKeys: undefined,
-        toggleFolder: ignoreToggle,
-        toggleGroup: ignoreToggle,
+        toggleFolder: undefined,
+        toggleGroup: undefined,
       }
     : folds;
 }
