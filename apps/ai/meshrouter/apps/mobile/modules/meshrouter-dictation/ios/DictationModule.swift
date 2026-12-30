@@ -38,10 +38,12 @@ public final class DictationModule: Module, @unchecked Sendable {
       }
       state["keyboardSeenAt"] = store.keyboardSeenAt.map(Self.milliseconds)
       state["worksUntil"] = SigningExpiry.earliest.map(Self.milliseconds)
+      state["tones"] = DictationEngine.shared.tones.map(\.rawValue)
       if let model = PhoneModelStore.shared {
         var phone = model.state
         phone["totalBytes"] = model.totalBytes
         phone["supported"] = model.isSupported
+        phone["usedBytes"] = model.usedBytes
         phone["keyboardFits"] = store.keyboardRoom.map { $0 >= PhoneSpeech.neededRoom }
         state["phone"] = phone
       }
