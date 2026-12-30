@@ -10,6 +10,7 @@ import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
+  takePairingTokenFromUrl,
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
@@ -88,6 +89,18 @@ export function PairingRouteSurface({
     stripPairingTokenFromUrl();
     autoSubmit(autoPairToken);
   }, [autoPairToken]);
+
+  // A pairing link pasted over this page changes only the part after "#", so nothing reloads.
+  useEffect(() => {
+    const onHashChange = () => {
+      const token = takePairingTokenFromUrl();
+      if (!token) return;
+      setCredential(token);
+      autoSubmit(token);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   return (
     <StandalonePage>
