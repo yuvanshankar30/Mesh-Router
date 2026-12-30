@@ -1,7 +1,8 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- the real button and empty state; the computers, their rights and saving are stood in */
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page as browserPage, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -63,15 +64,17 @@ const show = (...ids: ReadonlyArray<string>) =>
   );
 const button = () => browserPage.getByRole("button", { name: "Turn on" });
 
-beforeEach(() => {
+/** Both computers writable and unmanaged, and saving works. */
+function fresh() {
   state.writable = new Set(["desk", "studio"]);
   state.managedBy = null;
   state.update.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.toast.mockReset();
-});
+}
 
 describe("workflows that are off", () => {
   it("turns them on for that computer, once", async () => {
+    fresh();
     await using screen = await show("desk");
     await expect.element(screen.getByText("Desk")).not.toBeInTheDocument();
     await userEvent.click(button());
@@ -83,6 +86,7 @@ describe("workflows that are off", () => {
   });
 
   it("says so and stays off when saving fails", async () => {
+    fresh();
     state.update.mockResolvedValue(AsyncResult.failure(Cause.fail(new Error("Disk is full."))));
     await using _screen = await show("desk");
     await userEvent.click(button());
@@ -96,6 +100,7 @@ describe("workflows that are off", () => {
   });
 
   it("names each computer when there is more than one", async () => {
+    fresh();
     await using screen = await show("desk", "studio");
     await expect.element(screen.getByText("Desk")).toBeVisible();
     await expect.element(screen.getByText(computers[1]!.label)).toBeVisible();
@@ -103,6 +108,7 @@ describe("workflows that are off", () => {
   });
 
   it("offers no button without the right to change settings", async () => {
+    fresh();
     state.writable = new Set();
     await using screen = await show("desk");
     await expect
@@ -112,6 +118,7 @@ describe("workflows that are off", () => {
   });
 
   it("names who manages the setting", async () => {
+    fresh();
     state.managedBy = "Example Org";
     await using screen = await show("desk");
     await expect.element(screen.getByText("Managed by Example Org.")).toBeVisible();

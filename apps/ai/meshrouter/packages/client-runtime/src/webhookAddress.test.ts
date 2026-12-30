@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { gateBaseUrls } from "./connection/gateComputers.ts";
 import { webhookAddress } from "./webhookAddress.ts";
 
-const endpoint = { path: "/api/hooks/task/key", url: null };
+const endpoint = { path: "/api/hooks/task/key", url: null, hasSecret: false };
 
 describe("webhookAddress", () => {
   it("copies a public address as it is", () => {
