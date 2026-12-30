@@ -1,6 +1,7 @@
 #!/bin/bash
 # Uses the iPhone app in a simulator: `phone-tests.sh use|looks|small path/to/the.app`.
-#   use     adds a computer, opens a chat, sends a message, uses the terminal and a localhost page
+#   use     adds a computer, uses the chat list and every tab, sends a message, uses the terminal and a
+#           localhost page
 #   looks   takes pictures of the main screens in light, dark and the largest text
 #   small   the same pictures on the smallest iPhone, in light and the largest text
 # The computer is a real MeshRouter server on this Mac with made-up chats and a made-up agent, so
@@ -45,6 +46,9 @@ give ADDRESS address
 give CODE code
 give PAGE_PORT pagePort
 give CHAT longChat
+give CHANGED_CHAT changedChat
+give FAILED_CHAT failedChat
+give COMPUTER computer
 bundle=$(bundle_of "$app")
 export TEST_RUNNER_APP=$bundle TEST_RUNNER_SHOTS=$SHOTS
 
@@ -74,7 +78,7 @@ run_tests start testAddComputer
 [[ $failed = 0 ]] || exit 1
 case $part in
   use)
-    run_tests use testChat testSendMessage testTerminal testLocalhostPage
+    run_tests use testChat testChatRows testListControls testEveryTab testSendMessage testTerminal testLocalhostPage
     ;;
   looks | small)
     run_tests light testLooks
