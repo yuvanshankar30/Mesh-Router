@@ -1,5 +1,7 @@
 import { writeFile } from "node:fs/promises";
+import { get as httpGet, type IncomingHttpHeaders } from "node:http";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
 import type { Miniflare, RequestInit } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -993,6 +995,35 @@ describe("signed-in files", () => {
     const epub = await get("/epub-preview.html", { headers: { cookie } });
     expect(epub.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     await epub.body?.cancel();
+  });
+
+  it("packs the app's page for a browser that takes gzip, and only then", async () => {
+    const cookie = await session();
+    // Over the wire: `dispatchFetch` unpacks an answer and hides how it came.
+    const listening = await mf.ready;
+    const page = (acceptEncoding: string) =>
+      new Promise<{ headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+        const headers = {
+          cookie,
+          accept: "text/html",
+          "accept-encoding": acceptEncoding,
+          "mf-original-url": `${ORIGIN}/`,
+        };
+        httpGet(listening, { headers }, (response) => {
+          const parts: Buffer[] = [];
+          response.on("data", (part: Buffer) => parts.push(part));
+          response.on("end", () =>
+            resolve({ headers: response.headers, body: Buffer.concat(parts) }),
+          );
+        }).on("error", reject);
+      });
+    const packed = await page("gzip, deflate, br");
+    expect(packed.headers["content-encoding"]).toBe("gzip");
+    expect(packed.headers["cache-control"]).toBe("no-store, no-transform");
+    expect(gunzipSync(packed.body).toString()).toContain('crossorigin="use-credentials"');
+    const plain = await page("identity");
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(plain.body.toString()).toContain('crossorigin="use-credentials"');
   });
 
   it("refuses an app build that would take the gate's paths", async () => {

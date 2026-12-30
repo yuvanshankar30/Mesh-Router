@@ -128,6 +128,26 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
     }
   }
 
+  /**
+   * Cloudflare packs nothing marked no-transform, and the app's page is read again on every load.
+   * The Worker's runtime packs a body whose headers say gzip.
+   */
+  function packPage(request: Request, response: Response): Response {
+    const page = response.headers.get("content-type")?.toLowerCase().startsWith("text/html");
+    if (!page || response.status !== 200 || request.method !== "GET") return response;
+    // The edge rewrites the header; what the browser really sent is beside it.
+    const accepts =
+      (request.cf?.clientAcceptEncoding as string | undefined) ??
+      request.headers.get("accept-encoding") ??
+      "";
+    if (!/\bgzip\b/.test(accepts)) return response;
+    const headers = new Headers(response.headers);
+    headers.set("content-encoding", "gzip");
+    headers.set("vary", "accept-encoding");
+    headers.delete("content-length");
+    return new Response(response.body, { status: 200, headers });
+  }
+
   function withHeaders(response: Response, csp: string, path: string): Response {
     const headers = new Headers(response.headers);
     // The one document the app itself frames.
@@ -151,7 +171,7 @@ export function createGate<E extends Env>(config: GateConfig<E>) {
       response = await asset(env, request, file);
     }
     if (response.status === 404) return notFound();
-    return withHeaders(response, csp, file);
+    return packPage(request, withHeaders(response, csp, file));
   }
 
   function isPage(request: Request): boolean {
