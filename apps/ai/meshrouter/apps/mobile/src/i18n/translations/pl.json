@@ -28714,6 +28714,8 @@
   "90a904efa41ed1d8": "Otwórz ustawienia mikrofonu",
   "7b24d6356be51736": "Rozpocznij dyktowanie",
   "6cd19936ba9f9f89": "Ponów dyktowanie",
+  "3872e67f643e71fd": "Mikrofon aplikacji korzysta z modelu mowy na tym iPhonie.",
+  "3e415ea6900d1c55": "Bez klucza mikrofon aplikacji korzysta z pisania głosowego Twojej witryny. Jeśli witryna go nie ma lub nie jesteś zalogowany, korzysta z wbudowanego dyktowania Apple, które wymaga iOS 26 lub nowszego.",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
   "54ce583005f0645b": "Zaktualizuj MeshRouter, aby transkrybować w środowisku.",
   "60fbd9ca94b40a70": [
@@ -31695,13 +31697,7 @@
   ],
   "30b540ae90d705c1": "Twój Watch sam otrzymuje ten klucz.",
   "bf2f8bb38ed0b398": "Tylko style wymagają klucza.",
-  "7b5c13452fd14848": [
-    "Dopóki nie ma klucza, mikrofon aplikacji korzysta z własnego pisania głosowego ",
-    [
-      "product"
-    ],
-    ", bez stylu. Dictate w klawiaturze pozostaje wyłączone."
-  ],
+  "4dca39237caa717f": "Dopóki nie ma klucza, style i Dictate w klawiaturze pozostają wyłączone.",
   "52ad2406c53b78e2": [
     "Usunąć klucz ",
     [
@@ -31716,12 +31712,8 @@
     ],
     " w pobliżu iPhone’a."
   ],
-  "253f274cbe018ac7": [
-    "Dyktowanie w klawiaturze przestanie działać, a zachowane nagranie zostanie usunięte. Mikrofon aplikacji wróci do własnego pisania głosowego ",
-    [
-      "product"
-    ],
-    ". Twój Watch usunie swoją kopię, gdy następnym razem otworzysz na nim ",
+  "92316136b9a1be17": [
+    "Dyktowanie w klawiaturze przestanie działać, a zachowane nagranie zostanie usunięte. Mikrofon aplikacji będzie wtedy korzystać z pisania głosowego Twojej witryny, a jeśli go nie ma, z wbudowanego dyktowania Apple. Twój Watch usunie swoją kopię, gdy następnym razem otworzysz na nim ",
     [
       "product"
     ],
@@ -31903,6 +31895,13 @@
   "132bd65488feebf2": "Usunąć model?",
   "522994fa53f1e1bc": [
     "Dyktowanie wróci do ",
+    [
+      "provider"
+    ],
+    ". Model możesz pobrać ponownie."
+  ],
+  "cab109d535f035ae": [
+    "Dictate w klawiaturze będzie wtedy wymagać klucza ",
     [
       "provider"
     ],

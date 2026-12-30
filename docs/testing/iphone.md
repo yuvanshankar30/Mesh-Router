@@ -54,7 +54,8 @@ asked for the camera (delete the app first, or reset it in Settings > General > 
 
 Do the voice checks above first: they are for voice typing through your gate, without your own key.
 
-- [ ] Open **Dictation**. **Expect:** **Setup** lists **Groq key**, **Microphone** and **Keyboard**, and says that until there is a key **Dictate** in the keyboard stays off.
+- [ ] Without a key and signed out of the website (iOS 26 or later), dictate one sentence in **Dictation > Try it**. **Expect:** iOS asks for nothing but the microphone, and your words appear, written by Apple's built-in dictation. Sign in again.
+- [ ] Open **Dictation**. **Expect:** **Setup** lists **Groq key**, **Microphone** and **Keyboard**, and the key card says that until there is a key tones and **Dictate** in the keyboard stay off.
 - [ ] Type a wrong key and tap **Save key**. **Expect:** it is refused.
 - [ ] Paste your key and tap **Save key**. **Expect:** **Groq key** is ticked.
 - [ ] Settings > Apps > MeshRouter > Keyboards. Turn on **MeshRouter**, but leave **Allow Full Access** off. In Notes, hold the globe key and pick **MeshRouter**.

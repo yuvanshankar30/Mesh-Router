@@ -23388,6 +23388,8 @@
   "90a904efa41ed1d8": "Öppna mikrofoninställningar",
   "7b24d6356be51736": "Starta diktering",
   "6cd19936ba9f9f89": "Försök diktera igen",
+  "3872e67f643e71fd": "Appens mikrofon använder talmodellen på den här iPhonen.",
+  "3e415ea6900d1c55": "Utan nyckel använder appens mikrofon röstinmatningen på din webbplats. Om webbplatsen inte har någon eller du inte är inloggad används Apples inbyggda diktering, som kräver iOS 26 eller senare.",
   "136e886dfbe5951a": "Röstinspelaren är inte redo. Försök igen.",
   "54ce583005f0645b": "Uppdatera MeshRouter för att transkribera i en miljö.",
   "60fbd9ca94b40a70": [
@@ -25952,13 +25954,7 @@
   ],
   "30b540ae90d705c1": "Din Watch får den här nyckeln av sig själv.",
   "bf2f8bb38ed0b398": "Bara toner kräver en nyckel.",
-  "7b5c13452fd14848": [
-    "Tills det finns en nyckel använder appens mikrofon ",
-    [
-      "product"
-    ],
-    "s egen röstinmatning, utan ton. Dictate i tangentbordet förblir av."
-  ],
+  "4dca39237caa717f": "Tills det finns en nyckel förblir toner och Dictate i tangentbordet av.",
   "52ad2406c53b78e2": [
     "Ta bort ",
     [
@@ -25973,12 +25969,8 @@
     ],
     " där nära din iPhone."
   ],
-  "253f274cbe018ac7": [
-    "Diktering i tangentbordet slutar fungera och en sparad inspelning raderas. Appens mikrofon går tillbaka till ",
-    [
-      "product"
-    ],
-    "s egen röstinmatning. Din Watch tar bort sin kopia nästa gång du öppnar ",
+  "92316136b9a1be17": [
+    "Diktering i tangentbordet slutar fungera och en sparad inspelning raderas. Appens mikrofon använder sedan röstinmatningen på din webbplats, eller Apples inbyggda diktering om det inte finns någon. Din Watch tar bort sin kopia nästa gång du öppnar ",
     [
       "product"
     ],
@@ -26164,6 +26156,13 @@
       "provider"
     ],
     ". Du kan ladda ner modellen igen."
+  ],
+  "cab109d535f035ae": [
+    "Dictate i tangentbordet behöver då en ",
+    [
+      "provider"
+    ],
+    "-nyckel. Du kan ladda ner modellen igen."
   ],
   "66fb539d81f4fa86": "Ton",
   "f59e0d9f6e3775ba": "Används av tangentbordet, den här appen och Watch.",

@@ -23442,6 +23442,8 @@
   "90a904efa41ed1d8": "Abrir configurações do microfone",
   "7b24d6356be51736": "Iniciar ditado",
   "6cd19936ba9f9f89": "Tentar o ditado novamente",
+  "3872e67f643e71fd": "O microfone do app usa o modelo de fala deste iPhone.",
+  "3e415ea6900d1c55": "Sem uma chave, o microfone do app usa a digitação por voz do seu site. Se o site não tiver ou você não estiver conectado, ele usa o ditado integrado da Apple, que precisa do iOS 26 ou posterior.",
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
   "54ce583005f0645b": "Atualize o MeshRouter para transcrever em um ambiente.",
   "60fbd9ca94b40a70": [
@@ -25997,13 +25999,7 @@
   ],
   "30b540ae90d705c1": "Seu Watch recebe esta chave automaticamente.",
   "bf2f8bb38ed0b398": "Só os tons precisam de uma chave.",
-  "7b5c13452fd14848": [
-    "Enquanto não houver chave, o microfone do app usa a digitação por voz do próprio ",
-    [
-      "product"
-    ],
-    ", sem tom. Dictate no teclado continua desativado."
-  ],
+  "4dca39237caa717f": "Enquanto não houver chave, os tons e o Dictate no teclado continuam desativados.",
   "52ad2406c53b78e2": [
     "Remover a chave da ",
     [
@@ -26018,12 +26014,8 @@
     ],
     " nele perto do iPhone."
   ],
-  "253f274cbe018ac7": [
-    "O ditado no teclado para, e qualquer gravação guardada é excluída. O microfone do app volta à digitação por voz do próprio ",
-    [
-      "product"
-    ],
-    ". Seu Watch remove a cópia dele na próxima vez que você abrir o ",
+  "92316136b9a1be17": [
+    "O ditado no teclado para, e qualquer gravação guardada é excluída. O microfone do app passa a usar a digitação por voz do seu site ou, se não houver, o ditado integrado da Apple. Seu Watch remove a cópia dele na próxima vez que você abrir o ",
     [
       "product"
     ],
@@ -26205,6 +26197,13 @@
   "132bd65488feebf2": "Excluir o modelo?",
   "522994fa53f1e1bc": [
     "O ditado volta para a ",
+    [
+      "provider"
+    ],
+    ". Você pode baixar o modelo de novo."
+  ],
+  "cab109d535f035ae": [
+    "O Dictate no teclado vai precisar de uma chave da ",
     [
       "provider"
     ],

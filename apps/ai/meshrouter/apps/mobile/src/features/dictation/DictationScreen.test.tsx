@@ -426,6 +426,15 @@ describe("Dictation tab", () => {
     expect(mocks.copy.mock.calls).toEqual([["send it"], ["Send it."]]);
   });
 
+  it("says who writes the app's mic down while nothing is chosen", async () => {
+    mocks.dictation = createFakeMeshRouterDictation({}, { key: "none" });
+    await draw();
+    const footer = element.querySelector('section[aria-label="Key"] footer')!.textContent;
+    expect(footer).toContain("your website’s voice typing");
+    expect(footer).toContain("Apple’s built-in dictation");
+    expect(footer).toContain("tones and Dictate in the keyboard stay off");
+  });
+
   it("says what Remove key does to the Watch's copy before it asks", async () => {
     await draw();
     await press("Remove key");

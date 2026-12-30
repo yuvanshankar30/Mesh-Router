@@ -87,7 +87,7 @@ Fix or answer these before you submit. Source: [App Review Guidelines](https://d
    ([legal-document-url.ts](../../apps/ai/meshrouter/apps/mobile/src/features/settings/lib/legal-document-url.ts)).
    The row opens `/legal` there, so publish that page with a link to `/privacy-policy`.
 4. **No clear permission before data goes to an AI service (5.1.2(i)).** Voice settings only say
-   "Voice typing uses Groq". Add a screen that names Groq and the AI providers and asks first.
+   which speech-to-text the microphone uses. Add a screen that names Groq and the AI providers and asks first.
 5. **The address is fixed at build time.** A public store app can reach only one gate, so a stranger who
    downloads it cannot use their own. Consider TestFlight or your own builds
    ([who can use it](../decisions/who-can-use-it.md)).

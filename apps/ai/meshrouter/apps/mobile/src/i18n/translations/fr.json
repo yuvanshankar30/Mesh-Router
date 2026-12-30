@@ -23323,6 +23323,8 @@
   "90a904efa41ed1d8": "Ouvrir les paramètres du microphone",
   "7b24d6356be51736": "Démarrer la dictée",
   "6cd19936ba9f9f89": "Relancer la dictée",
+  "3872e67f643e71fd": "Le micro de l’app utilise le modèle vocal de cet iPhone.",
+  "3e415ea6900d1c55": "Sans clé, le micro de l’app utilise la saisie vocale de votre site web. Si le site n’en a pas ou si vous n’êtes pas connecté, il utilise la dictée intégrée d’Apple, qui nécessite iOS 26 ou version ultérieure.",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
   "54ce583005f0645b": "Mettez à jour MeshRouter pour transcrire dans un environnement.",
   "60fbd9ca94b40a70": [
@@ -25880,13 +25882,7 @@
   ],
   "30b540ae90d705c1": "Votre Watch reçoit cette clé toute seule.",
   "bf2f8bb38ed0b398": "Seuls les tons nécessitent une clé.",
-  "7b5c13452fd14848": [
-    "Tant qu’il n’y a pas de clé, le micro de l’app utilise la saisie vocale propre à ",
-    [
-      "product"
-    ],
-    ", sans ton. Dictate reste désactivé dans le clavier."
-  ],
+  "4dca39237caa717f": "Tant qu’il n’y a pas de clé, les tons et Dictate dans le clavier restent désactivés.",
   "52ad2406c53b78e2": [
     "Supprimer la clé ",
     [
@@ -25901,12 +25897,8 @@
     ],
     " à proximité de votre iPhone."
   ],
-  "253f274cbe018ac7": [
-    "La dictée dans le clavier s’arrête et tout enregistrement conservé est supprimé. Le micro de l’app revient à la saisie vocale propre à ",
-    [
-      "product"
-    ],
-    ". Votre Watch supprime sa copie la prochaine fois que vous y ouvrez ",
+  "92316136b9a1be17": [
+    "La dictée dans le clavier s’arrête et tout enregistrement conservé est supprimé. Le micro de l’app utilise alors la saisie vocale de votre site web ou, s’il n’y en a pas, la dictée intégrée d’Apple. Votre Watch supprime sa copie la prochaine fois que vous y ouvrez ",
     [
       "product"
     ],
@@ -26092,6 +26084,13 @@
       "provider"
     ],
     ". Vous pourrez le télécharger à nouveau."
+  ],
+  "cab109d535f035ae": [
+    "Dictate dans le clavier aura alors besoin d’une clé ",
+    [
+      "provider"
+    ],
+    ". Vous pourrez télécharger le modèle à nouveau."
   ],
   "66fb539d81f4fa86": "Ton",
   "f59e0d9f6e3775ba": "Utilisé par le clavier, cette app et la Watch.",

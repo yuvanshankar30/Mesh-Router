@@ -35,6 +35,8 @@ import {
   voiceGrantAtom,
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
+import { micWriterMessage } from "../voice-input/dictationMessages";
+import { dictationStateAtom } from "../voice-input/dictationState";
 import {
   EnvironmentVoiceStatus,
   LocalModelChoice,
@@ -248,6 +250,7 @@ export function SettingsVoiceRouteScreen() {
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const transcriber = useAtomValue(localVoiceTranscriberAtom);
+  const dictation = useAtomValue(dictationStateAtom);
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const { grant, environments, isReady, grantEnvironment } = useGrantEnvironment();
@@ -293,7 +296,15 @@ export function SettingsVoiceRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <SettingsSection
-          footer={isGateApp ? gt`Voice typing uses ${{ provider: "Groq" }}.` : undefined}
+          footer={
+            !isGateApp
+              ? undefined
+              : !hasMeshRouterDictation
+                ? gt`Voice typing uses ${{ provider: "Groq" }}.`
+                : dictation
+                  ? m(micWriterMessage(dictation))
+                  : undefined
+          }
         >
           <SettingsSwitchRow
             label={gt`Enable dictation`}

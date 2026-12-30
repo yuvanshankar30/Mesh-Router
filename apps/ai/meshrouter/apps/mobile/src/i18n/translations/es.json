@@ -23458,6 +23458,8 @@
   "90a904efa41ed1d8": "Abrir ajustes del micrófono",
   "7b24d6356be51736": "Iniciar dictado",
   "6cd19936ba9f9f89": "Reintentar dictado",
+  "3872e67f643e71fd": "El micrófono de la app usa el modelo de voz de este iPhone.",
+  "3e415ea6900d1c55": "Sin una clave, el micrófono de la app usa la escritura por voz de tu sitio web. Si el sitio no la tiene o no has iniciado sesión, usa el dictado integrado de Apple, que necesita iOS 26 o posterior.",
   "136e886dfbe5951a": "La grabadora de voz no está lista. Inténtalo de nuevo.",
   "54ce583005f0645b": "Actualiza MeshRouter para transcribir en un entorno.",
   "60fbd9ca94b40a70": [
@@ -26020,13 +26022,7 @@
   ],
   "30b540ae90d705c1": "Tu Watch recibe esta clave automáticamente.",
   "bf2f8bb38ed0b398": "Solo los tonos necesitan una clave.",
-  "7b5c13452fd14848": [
-    "Mientras no haya una clave, el micrófono de la app usa la escritura por voz de ",
-    [
-      "product"
-    ],
-    ", sin tono. Dictate en el teclado sigue desactivado."
-  ],
+  "4dca39237caa717f": "Mientras no haya una clave, los tonos y Dictate en el teclado siguen desactivados.",
   "52ad2406c53b78e2": [
     "¿Quitar la clave de ",
     [
@@ -26041,12 +26037,8 @@
     ],
     " en él cerca de tu iPhone."
   ],
-  "253f274cbe018ac7": [
-    "El dictado en el teclado se detiene y se elimina cualquier grabación guardada. El micrófono de la app vuelve a usar la escritura por voz de ",
-    [
-      "product"
-    ],
-    ". Tu Watch elimina su copia la próxima vez que abras ",
+  "92316136b9a1be17": [
+    "El dictado en el teclado se detiene y se elimina cualquier grabación guardada. El micrófono de la app usará la escritura por voz de tu sitio web o, si no la hay, el dictado integrado de Apple. Tu Watch elimina su copia la próxima vez que abras ",
     [
       "product"
     ],
@@ -26232,6 +26224,13 @@
       "provider"
     ],
     ". Puedes descargarlo de nuevo."
+  ],
+  "cab109d535f035ae": [
+    "Dictate en el teclado necesitará entonces una clave de ",
+    [
+      "provider"
+    ],
+    ". Puedes descargar el modelo de nuevo."
   ],
   "66fb539d81f4fa86": "Tono",
   "f59e0d9f6e3775ba": "Lo usan el teclado, esta app y el Watch.",
