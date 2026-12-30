@@ -307,11 +307,7 @@ export function ThreadMcpApp(props: {
               height: current.props.height ?? MCP_APP_INLINE_MAX_HEIGHT,
             }
           : {
-              // A framed row's border sits inside its width.
-              width: Math.max(
-                0,
-                current.props.width - (current.props.app.prefersBorder === true ? 2 : 0),
-              ),
+              width: current.props.width,
               maxHeight: MCP_APP_INLINE_MAX_HEIGHT,
             },
         platform: "mobile",
@@ -565,14 +561,11 @@ export function ThreadMcpApp(props: {
           baseUrl: relayBaseUrl,
         };
 
-  // React Native draws the border inside the height, so a framed row adds it back.
-  const framedHeight = app.prefersBorder === true ? height + 2 : height;
-
   if (presentedFullscreen) {
     return (
       <View
-        style={{ height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center rounded-lg border border-border"
+        style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
+        className="items-center justify-center rounded-xl bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -586,8 +579,8 @@ export function ThreadMcpApp(props: {
   if (closed) {
     return (
       <View
-        style={{ height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-        className="items-center justify-center gap-2 rounded-lg border border-border"
+        style={{ height, marginBottom: ROW_BOTTOM_MARGIN }}
+        className="items-center justify-center gap-2 rounded-xl bg-grouped-card"
       >
         <Text className="text-sm text-foreground-muted">
           <T>
@@ -611,12 +604,12 @@ export function ThreadMcpApp(props: {
   const framed = app.prefersBorder === true && !fullscreen && !unsupported;
   return (
     <View
-      style={fullscreen ? { flex: 1 } : { height: framedHeight, marginBottom: ROW_BOTTOM_MARGIN }}
-      className={framed ? "overflow-hidden rounded-lg border border-border" : undefined}
+      style={fullscreen ? { flex: 1 } : { height, marginBottom: ROW_BOTTOM_MARGIN }}
+      className={framed ? "overflow-hidden rounded-xl bg-grouped-card" : undefined}
     >
       {unsupported ? (
         // Only a server that binds the app to its document gets a bridge; without one the app cannot run.
-        <View className="flex-1 items-center justify-center rounded-lg border border-border px-4">
+        <View className="flex-1 items-center justify-center rounded-xl bg-grouped-card px-4">
           <Text className="text-center text-sm text-foreground-muted">
             <T>
               The <Var>{app.server}</Var> app needs a newer <Var>{PRODUCT_NAME}</Var> server on this

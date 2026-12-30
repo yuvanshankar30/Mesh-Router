@@ -10,17 +10,13 @@ import type {
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import type { SelectableMarkdownTextProps } from "../../native/SelectableMarkdownText.types";
+import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { alertReadAloudError, useReadAloudHighlight } from "./ReadAloudButton";
 import { useReadAloudSettings } from "./useReadAloudSettings";
 import { followReadAloud } from "./readAloudFollow";
 import { readAloudSelectionSource, readAloudTapSource } from "./readAloudTap";
 import { readAloudController } from "./playback";
 
-/** The web's `--read-aloud-block` and `--read-aloud-word`: its info blue at these strengths. */
-const READ_ALOUD_TINT = {
-  light: { block: "rgba(59, 130, 246, 0.09)", word: "rgba(59, 130, 246, 0.32)" },
-  dark: { block: "rgba(59, 130, 246, 0.22)", word: "rgba(59, 130, 246, 0.55)" },
-};
 const NO_HIGHLIGHTS: ReadonlyArray<TextHighlight> = [];
 
 // Built on the first word read in a view, not for every reply on screen, and kept per render.
@@ -61,7 +57,7 @@ export function ReadAloudMarkdownText(
     readAloudController.isReading(readAloud.id),
   );
   const gt = useGT();
-  const { themeAppearance, mathRenderingEnabled: math } = useAppearancePreferences();
+  const { themeVariables, mathRenderingEnabled: math } = useAppearancePreferences();
   const [shown, setShown] = useState<RenderedTextChangeEvent | null>(null);
   const container = useRef<ViewInstance>(null);
   const ranges = highlight && shown ? locator(readAloud.markdown, shown, math)(highlight) : null;
@@ -73,12 +69,21 @@ export function ReadAloudMarkdownText(
       ranges.word.start < block.end &&
       ranges.word.end > block.start,
   );
-  const tint = READ_ALOUD_TINT[themeAppearance === "dark" ? "dark" : "light"];
+  const textColor = themeVariables["--color-foreground"];
   const highlights = ranges
     ? [
-        ...(ranges.block ? [{ ...ranges.block, color: tint.block, borderRadius: 4 }] : []),
+        ...(ranges.block
+          ? [{ ...ranges.block, color: themeColorWithAlpha(textColor, 0.08), borderRadius: 4 }]
+          : []),
         ...(ranges.word && !opaque
-          ? [{ ...ranges.word, color: tint.word, borderRadius: 4, padding: 1 }]
+          ? [
+              {
+                ...ranges.word,
+                color: themeColorWithAlpha(textColor, 0.2),
+                borderRadius: 4,
+                padding: 1,
+              },
+            ]
           : []),
       ]
     : NO_HIGHLIGHTS;

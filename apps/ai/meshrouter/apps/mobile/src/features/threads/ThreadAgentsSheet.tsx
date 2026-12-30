@@ -45,7 +45,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use, useMemo, useState } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -113,7 +113,6 @@ type AgentsListItem =
       readonly trunkLines: ReadonlyArray<TrunkLine>;
       readonly firstInCard: boolean;
       readonly lastInCard: boolean;
-      readonly topDivider: boolean;
       readonly gapBefore: boolean;
     }
   | {
@@ -140,7 +139,7 @@ function nestAgentRows(rows: ReadonlyArray<ThreadSubagentOverviewRow>): AgentNod
 
 /**
  * Flattens agent trees and workflow cards into virtualizable rows while preserving grouped card
- * corners, hairline dividers, and ancestor vertical trunk rails.
+ * corners and ancestor vertical trunk rails.
  */
 function flattenOverviewToListItems(
   rows: ReadonlyArray<ThreadSubagentOverviewRow>,
@@ -153,7 +152,6 @@ function flattenOverviewToListItems(
     readonly branch: TreeRowProps["branch"];
     readonly stem: TreeRowProps["stem"];
     readonly trunkLines: ReadonlyArray<TrunkLine>;
-    readonly topDivider: boolean;
   }> = [];
 
   const flushCard = () => {
@@ -172,7 +170,6 @@ function flattenOverviewToListItems(
         trunkLines: entry.trunkLines,
         firstInCard: i === 0,
         lastInCard: i === lastIndex,
-        topDivider: entry.topDivider,
         gapBefore: i === 0 && gapBefore,
       });
     }
@@ -184,7 +181,6 @@ function flattenOverviewToListItems(
     level: number,
     branch: TreeRowProps["branch"],
     trunkLines: ReadonlyArray<TrunkLine>,
-    isRootSiblingAfterFirst: boolean,
   ) => {
     const stem =
       node.children.length === 0
@@ -196,7 +192,6 @@ function flattenOverviewToListItems(
       branch,
       stem,
       trunkLines,
-      topDivider: isRootSiblingAfterFirst,
     });
     for (let i = 0; i < node.children.length; i += 1) {
       const child = node.children[i]!;
@@ -211,7 +206,6 @@ function flattenOverviewToListItems(
         childLevel,
         { last: next === undefined, active: child.row.subtreeActive },
         childTrunks,
-        false,
       );
     }
   };
@@ -220,7 +214,7 @@ function flattenOverviewToListItems(
   for (const node of roots) {
     const { workflowGroup, subagent, rawSubagent } = node.row;
     if (workflowGroup === null || subagent === null) {
-      pushSubtree(node, 0, null, [], pendingCardRows.length > 0);
+      pushSubtree(node, 0, null, []);
       continue;
     }
     flushCard();
@@ -233,7 +227,7 @@ function flattenOverviewToListItems(
       gapBefore: items.length > 0 || startWithGap,
     });
     for (const child of node.children) {
-      pushSubtree(child, 0, null, [], pendingCardRows.length > 0);
+      pushSubtree(child, 0, null, []);
     }
   }
   flushCard();
@@ -685,14 +679,13 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
         }
         return (
           <View
-            className="overflow-hidden border-continuous border-border bg-grouped-card"
+            className="overflow-hidden border-continuous bg-grouped-card"
             style={{
               marginTop: item.gapBefore ? 16 : 0,
               borderTopLeftRadius: item.firstInCard ? CARD_RADIUS : 0,
               borderTopRightRadius: item.firstInCard ? CARD_RADIUS : 0,
               borderBottomLeftRadius: item.lastInCard ? CARD_RADIUS : 0,
               borderBottomRightRadius: item.lastInCard ? CARD_RADIUS : 0,
-              borderTopWidth: item.topDivider ? StyleSheet.hairlineWidth : 0,
             }}
           >
             <AgentRow
@@ -888,13 +881,13 @@ function AgentRowBody(props: {
       stem={props.stem}
       trunkLines={props.trunkLines}
       wrapMeta
-      leading={<SubagentStatusDot tone={presentation.tone} placement="sheet" halo />}
+      leading={<SubagentStatusDot tone={presentation.tone} />}
       title={lead ? gt`Lead · ${{ title: presentation.title }}` : presentation.title}
       meta={
         <>
           <Text
             textRole="label"
-            className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
             {presentation.statusLabel}
           </Text>
