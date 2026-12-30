@@ -668,15 +668,21 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <SharedTooltipTrigger
-                        render={
-                          <Badge variant="warning">
-                            <T>Setup Required</T>
-                          </Badge>
-                        }
-                        label={readiness.hint ?? gt`This provider is not set up on this computer.`}
-                        align="end"
-                      />
+                      {sourceControlDiscovery.isPending && sourceControlDiscovery.data === null ? (
+                        <Spinner size="sm" />
+                      ) : (
+                        <SharedTooltipTrigger
+                          render={
+                            <Badge variant="warning">
+                              <T>Setup Required</T>
+                            </Badge>
+                          }
+                          label={
+                            readiness.hint ?? gt`This provider is not set up on this computer.`
+                          }
+                          align="end"
+                        />
+                      )}
                     </div>
                   );
                 }
