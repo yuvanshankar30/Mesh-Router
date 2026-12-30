@@ -1,12 +1,14 @@
 import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { DiscoveredLocalServer } from "@t3tools/contracts/preview";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
+import { allowLocalPort } from "./localServerAccess";
 import { threadLocalServers } from "./localServers";
 
 /**
@@ -23,8 +25,14 @@ export function useThreadLocalServers(
   const query = useEnvironmentQuery(
     available && !off ? previewEnvironment.discoveredServers({ environmentId, input: {} }) : null,
   );
+  const servers = threadLocalServers(query.data?.servers ?? [], threadId);
+  // A port that was listed for the person opens without asking the computer for the list again,
+  // which a busy one answers too late.
+  useEffect(() => {
+    for (const { port } of servers) allowLocalPort(environmentId, port);
+  }, [environmentId, servers]);
   return {
-    servers: threadLocalServers(query.data?.servers ?? [], threadId),
+    servers,
     tunnelOff: available && off,
   };
 }
