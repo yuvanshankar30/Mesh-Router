@@ -778,7 +778,8 @@ export function HomeScreen(props: HomeScreenProps) {
   const listPaddingBottom = Math.max(
     noticeClearance,
     Platform.OS === "ios"
-      ? (phoneDock?.listPadding ?? iosBottomClearance)
+      ? // While searching the keyboard is taller than the dock.
+        Math.max(phoneDock?.listPadding ?? 0, iosBottomClearance)
       : floatingTabsEnabled && workspace
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),

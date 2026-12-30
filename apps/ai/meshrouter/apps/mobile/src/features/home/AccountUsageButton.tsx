@@ -24,7 +24,7 @@ import {
   accountDisplayName,
   accountUsageAccessibility,
   accountUsageArc,
-} from "./accountUsageBarPresentation";
+} from "./accountUsagePresentation";
 import { useAtomValueWhileVisible } from "./home-route-visibility";
 
 const ARC_SIZE = 34;
@@ -107,7 +107,7 @@ function AccountUsageButton(props: {
       {arc ? <UsageArc {...arc} /> : null}
       {props.email === null ? (
         <SymbolView
-          name="person.fill"
+          name="person"
           size={18}
           tintColorClassName="accent-header-foreground"
           type="monochrome"

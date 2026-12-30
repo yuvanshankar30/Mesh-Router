@@ -1,5 +1,7 @@
-const TAB_ROW_HEIGHT = 44;
-const START_FIELD_HEIGHT = 56;
+export const TAB_ROW_HEIGHT = 44;
+/** How far above the tabs a page without the start field fades into its own colour. */
+export const TAB_FADE_HEIGHT = 56;
+export const START_FIELD_HEIGHT = 56;
 const START_FIELD_GAP = 11;
 const FADE_ABOVE_FIELD = 33;
 const LIST_GAP = 24;

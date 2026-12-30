@@ -10,6 +10,7 @@ import {
   useNavigationTabOrder,
   useHiddenNavigationTabs,
 } from "./navigation-tabs";
+import { TAB_FADE_HEIGHT, TAB_ROW_HEIGHT } from "./phone-dock-metrics";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import {
@@ -44,9 +45,6 @@ const NativeSidebarTabBar = requireNativeView<
 >("T3NativeControls", "SidebarTabBar");
 
 const TAB_BAR_HEIGHT = 128;
-const PHONE_TAB_ROW_HEIGHT = 44;
-/** How far above the phone's tabs a page starts to fade into its own colour. */
-const PHONE_TAB_FADE = 56;
 
 /**
  * The workspace tab bar wherever it's drawn: a row of icons on a phone, UITabBar elsewhere. A
@@ -83,7 +81,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         ? nativeSidebarColumnWidth(layout)
         : windowWidth;
   const height = phoneDock
-    ? phoneDock.tabBottom + PHONE_TAB_ROW_HEIGHT + PHONE_TAB_FADE
+    ? phoneDock.tabBottom + TAB_ROW_HEIGHT + TAB_FADE_HEIGHT
     : TAB_BAR_HEIGHT;
   const selectedTab = selectedNavigationTab(
     order,

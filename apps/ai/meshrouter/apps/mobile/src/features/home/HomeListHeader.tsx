@@ -77,7 +77,7 @@ function ComputerRow(props: ComputerProps) {
         ) : null}
         <View className="ml-4 w-6 items-center">
           <SymbolView
-            name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
+            name="chevron.up.chevron.down"
             size={12}
             tintColorClassName="accent-foreground-muted"
             type="monochrome"

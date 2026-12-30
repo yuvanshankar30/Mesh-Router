@@ -9,7 +9,7 @@ import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import type { SessionRowGlyph } from "./sessionRowPresentation";
 
 const SYMBOLS = {
-  waiting: { ios: "hourglass", android: "more_vert" },
+  waiting: "hourglass",
   failed: "exclamationmark.circle",
   woke: "alarm",
   snoozed: "alarm",

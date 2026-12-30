@@ -8,13 +8,13 @@ import { ControlText } from "../../components/ui/AppText";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { setNewChatIntent } from "../../state/new-chat-intent";
-import type { PhoneDockMetrics } from "../layout/workspace/phone-dock-metrics";
+import {
+  START_FIELD_HEIGHT,
+  TAB_FADE_HEIGHT,
+  TAB_ROW_HEIGHT,
+  type PhoneDockMetrics,
+} from "../layout/workspace/phone-dock-metrics";
 import { voiceInputAvailableAtom } from "../voice-input/VoiceInputProvider";
-
-const FIELD_HEIGHT = 56;
-/** The dock's row of tabs, and the fade above it while the field is away. */
-const TAB_ROW_HEIGHT = 44;
-const TAB_FADE_HEIGHT = 56;
 
 function Circle(props: {
   readonly icon: AppSymbolName;
@@ -42,7 +42,7 @@ export function StartSessionBar(props: {
   const voiceAvailable = useAtomValue(voiceInputAvailableAtom);
   return (
     <View className="absolute inset-x-4 z-10" style={{ bottom: props.dock.startBottom }}>
-      <GlassSurface style={{ borderRadius: FIELD_HEIGHT / 2, height: FIELD_HEIGHT }}>
+      <GlassSurface style={{ borderRadius: START_FIELD_HEIGHT / 2, height: START_FIELD_HEIGHT }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Start a session`}

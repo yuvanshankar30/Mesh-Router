@@ -262,7 +262,7 @@ function OptionMenu(props: {
         {props.value}
       </Text>
       <SymbolView
-        name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
+        name="chevron.up.chevron.down"
         size={12}
         tintColorClassName="accent-icon-subtle"
         type="monochrome"
