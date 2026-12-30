@@ -75,10 +75,10 @@ export function SettingsClientStorageRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-6 px-5 pt-4"
+        contentContainerClassName="gap-6 px-4 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt`Environment caches`}>
+        <SettingsSection title={gt`Environment caches`} separated>
           {AsyncResult.isFailure(summaryResult) ? (
             <View className="items-center gap-2 px-6 py-8">
               <SymbolView
@@ -103,7 +103,7 @@ export function SettingsClientStorageRouteScreen() {
               </Text>
             </View>
           ) : environmentSummaries.length > 0 ? (
-            environmentSummaries.map((environment, index) => (
+            environmentSummaries.map((environment) => (
               <CacheEnvironmentRow
                 key={environment.environmentId}
                 environment={environment}
@@ -115,7 +115,6 @@ export function SettingsClientStorageRouteScreen() {
                   serverConfigs.get(environment.environmentId) ?? null,
                 )}
                 disabled={isClearing}
-                first={index === 0}
                 onClear={() => confirmClearEnvironment(environment)}
               />
             ))
@@ -175,12 +174,11 @@ function CacheEnvironmentRow(props: {
   readonly environmentLabel: string;
   readonly machine: EnvironmentMachineKind;
   readonly disabled: boolean;
-  readonly first: boolean;
   readonly onClear: () => void;
 }) {
   const gt = useGT();
   return (
-    <View className={props.first ? undefined : "border-t border-border"}>
+    <View>
       <SettingsActionRow
         icon={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
         label={props.environmentLabel}
