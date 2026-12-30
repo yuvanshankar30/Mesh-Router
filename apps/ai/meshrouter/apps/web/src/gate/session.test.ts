@@ -322,8 +322,27 @@ describe("gate session", () => {
   });
 
   it("does not open cached chats without an answer from the gate", async () => {
-    vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
-    await expect(session.clearEarlierSession()).rejects.toThrow();
+    vi.useFakeTimers();
+    const ask = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", ask);
+    const checked = expect(session.clearEarlierSession()).rejects.toMatchObject({
+      name: "GateUnreachable",
+    });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await checked;
+    expect(ask).toHaveBeenCalledTimes(3);
+  });
+
+  it("opens after the gate missed one question", async () => {
+    vi.useFakeTimers();
+    const ask = vi
+      .fn(async () => Response.json({ email: "a@example.com", createdAt: "first" }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", ask);
+    const checked = session.clearEarlierSession();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await checked).toBe(true);
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it("clears data left by an earlier sign-in, once", async () => {

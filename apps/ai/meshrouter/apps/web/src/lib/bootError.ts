@@ -270,6 +270,8 @@ export function showBootError(error: unknown) {
   const bridge = window.desktopBridge;
   const environment = readEnvironment(bridge);
   const offline = !bridge && navigator.onLine === false;
+  // From gate/session.ts: only the website's own check failed, so there is nothing to investigate.
+  const unreachable = error instanceof Error && error.name === "GateUnreachable";
 
   const status = element("span", { className: "boot-error-sr" });
   status.setAttribute("aria-live", "polite");
@@ -282,11 +284,15 @@ export function showBootError(error: unknown) {
   };
 
   const message = element("div", {}, [
-    element("h1", { textContent: "MeshRouter failed to start" }),
+    element("h1", {
+      textContent: unreachable ? "Can't reach MeshRouter" : "MeshRouter failed to start",
+    }),
     element("p", {
       textContent: offline
         ? "This browser appears to be offline. Check the connection, then reload."
-        : "We are not sure why. Try a reload first.",
+        : unreachable
+          ? "Check your internet connection, then try again."
+          : "We are not sure why. Try a reload first.",
     }),
   ]);
   message.setAttribute("role", "alert");
@@ -294,7 +300,7 @@ export function showBootError(error: unknown) {
   const reload = element("button", {
     id: "boot-error-reload",
     type: "button",
-    textContent: "Reload",
+    textContent: unreachable ? "Try again" : "Reload",
   });
   reload.addEventListener("click", () => window.location.reload());
   const update = element("button", { id: "boot-error-update", type: "button", hidden: true });
@@ -390,7 +396,7 @@ export function showBootError(error: unknown) {
       message,
       element("div", { id: "boot-error-actions" }, [reload, update]),
       updateNote,
-      more,
+      ...(unreachable ? [] : [more]),
       status,
     ]),
   );

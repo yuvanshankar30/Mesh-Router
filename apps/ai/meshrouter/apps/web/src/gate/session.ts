@@ -12,6 +12,7 @@ const LEGACY_SESSION_KEY = "meshrouter:gate-session";
 const REQUEST_TIMEOUT_MS = 1_500;
 const FIREBASE_TIMEOUT_MS = 300;
 const ASK_TIMEOUT_MS = 10_000;
+const ASK_AGAIN_AFTER_MS = [500, 2_000];
 // Well inside the gate's 8 idle hours.
 const ACTIVE_REPORT_MS = 5 * 60_000;
 const WARN_BEFORE_MS = 10 * 60_000;
@@ -74,16 +75,36 @@ export async function reloadSignedOut(): Promise<void> {
   window.location.reload();
 }
 
+/** Asks a few times. Without an answer nothing stored here may show: it can be someone else's. */
+async function askSession(): Promise<Response> {
+  for (let tries = 0; ; tries++) {
+    try {
+      const response = await globalThis.fetch("/gate/session", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+      });
+      if (response.status < 500) return response;
+      throw new Error(`The gate answered ${response.status}.`);
+    } catch (cause) {
+      const wait = ASK_AGAIN_AFTER_MS[tries];
+      if (wait === undefined) {
+        // The start screen knows it by this name.
+        throw Object.assign(new Error("The gate did not answer.", { cause }), {
+          name: "GateUnreachable",
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+}
+
 /**
  * A session can end with no tab open, and then nothing above runs. The next load sees that the
  * data belongs to an earlier sign-in and clears it. A refused request takes the guard's path.
  */
 export async function clearEarlierSession(): Promise<boolean> {
   if (ending) return false;
-  const response = await globalThis.fetch("/gate/session", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
-  });
+  const response = await askSession();
   if (response.status === 401) {
     await reloadSignedOut();
     return false;
