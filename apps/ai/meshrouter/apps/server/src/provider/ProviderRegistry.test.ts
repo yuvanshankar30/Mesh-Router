@@ -2734,6 +2734,26 @@ it.layer(
         }),
     );
 
+    it.effect("announces changed skills when a stale answer joins an ordinary scan", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness;
+        yield* h.seed("/workspace");
+        yield* TestClock.adjust("6 minutes");
+        const refresh = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        const complete = yield* h.nextScan("/workspace");
+        const stale = yield* h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        assert.equal(stale[0]?.workspaceSnapshots?.[0]?.skills[0]?.name, "initial");
+        yield* complete("changed");
+        yield* Fiber.join(refresh);
+        assert.deepEqual(yield* h.skillsOf("/workspace"), ["changed"]);
+        assert.isString(yield* h.rescannedAtOf);
+      }),
+    );
+
     it.effect("scans scanCwd for a missing cwd, then the cwd once its folder is back", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("codex");

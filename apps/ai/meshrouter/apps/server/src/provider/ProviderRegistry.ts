@@ -1464,9 +1464,10 @@ export const layer = Layer.effect(
       // Set by an instance's own report that its workspace skills changed.
       readonly rescan?: ProviderInstance;
       readonly allowStale?: boolean;
-      // Set on the rescan behind a stale answer, whose client must hear of a change.
-      readonly notify?: boolean;
     }
+    // Whichever scan replaces a snapshot returned stale must notify its readers,
+    // even if that scan started before the stale request.
+    const servedStale = new WeakSet<NonNullable<ServerProvider["workspaceSnapshots"]>[number]>();
     const scanWorkspaceSnapshot = (
       input: WorkspaceSnapshotRefresh,
     ): Effect.Effect<ReadonlyArray<ServerProvider>, ProviderDriverError> =>
@@ -1526,7 +1527,8 @@ export const layer = Layer.effect(
         !isProviderWorkspaceSnapshotPending(scannedFrom) &&
         (scannedFrom.fallbackCwd === undefined || scannedFrom.fallbackCwd === fallbackCwd)
       ) {
-        const rescan = scanWorkspaceSnapshot({ ...input, allowStale: false, notify: true });
+        servedStale.add(scannedFrom);
+        const rescan = scanWorkspaceSnapshot({ ...input, allowStale: false });
         yield* (Option.isSome(upkeep) ? upkeep.value.turn(rescan) : rescan).pipe(
           Effect.ignoreCause({ log: true }),
           Effect.forkIn(serviceScope),
@@ -1592,8 +1594,11 @@ export const layer = Layer.effect(
                   );
                   // Clients keep fetched snapshots, so a changed rescan must tell them to fetch again.
                   const rescanned = workspaceSnapshotOf(scanned);
-                  const held = heldBeforeWait ?? scanBase;
-                  return (input.rescan || input.notify) &&
+                  const stale = [scannedFrom, scanBase].find(
+                    (snapshot) => snapshot && servedStale.has(snapshot),
+                  );
+                  const held = heldBeforeWait ?? stale ?? scanBase;
+                  return (input.rescan || stale) &&
                     !(
                       Equal.equals(rescanned?.skills, held?.skills) &&
                       Equal.equals(rescanned?.models, held?.models) &&
