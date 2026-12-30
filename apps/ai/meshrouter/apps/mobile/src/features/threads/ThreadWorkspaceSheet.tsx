@@ -56,7 +56,7 @@ export function MissingWorkspaceCard({
     });
 
   return (
-    <View className="mb-2 gap-2 rounded-2xl border border-warning-border bg-warning p-3">
+    <View className="mb-2 gap-2 rounded-[20px] border-continuous bg-warning p-4">
       <Text accessibilityRole="alert" className="font-t3-medium text-warning-foreground">
         <T>Workspace folder missing</T>
       </Text>
