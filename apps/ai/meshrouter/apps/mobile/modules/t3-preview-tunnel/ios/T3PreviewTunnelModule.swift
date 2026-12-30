@@ -39,6 +39,10 @@ public final class T3PreviewTunnelModule: Module {
       AsyncFunction("reload") { (view: T3TunnelWebView) in
         view.reload()
       }.runOnQueue(.main)
+
+      AsyncFunction("stopLoading") { (view: T3TunnelWebView) in
+        view.stopLoading()
+      }.runOnQueue(.main)
     }
   }
 }
