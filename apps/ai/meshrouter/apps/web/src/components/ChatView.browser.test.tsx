@@ -2662,3 +2662,29 @@ it("keeps a draft's type with the draft and launches the thread with it", async 
   await vi.waitFor(() => expect(launches).toHaveLength(1));
   expect(launches[0]).toMatchObject({ sessionType: "research" });
 });
+
+it("the new chat's composer lands on the outline home drew for it", async () => {
+  await page.viewport(1440, 900);
+  using _styles = await appStyles();
+  const composerBox = (root: ParentNode) =>
+    root.querySelector('[data-slot="composer-host"]')!.getBoundingClientRect();
+  let outline: DOMRect | null = null;
+  const observer = new MutationObserver(() => {
+    const frame = document.querySelector("[data-home-frame]");
+    if (frame) outline = composerBox(frame);
+  });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+
+  using _environment = installFakeEnvironment([]);
+  await using _app = await openApp("/");
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  observer.disconnect();
+  expect(document.querySelector("[data-home-frame]")).toBeNull();
+  expect(outline).not.toBeNull();
+  await vi.waitFor(() => {
+    const real = composerBox(document);
+    for (const side of ["left", "top", "width", "height"] as const) {
+      expect(Math.abs(real[side] - outline![side]), side).toBeLessThanOrEqual(2);
+    }
+  });
+});
