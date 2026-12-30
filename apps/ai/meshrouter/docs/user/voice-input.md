@@ -2,9 +2,9 @@
 
 MeshRouter can type what you say on iPhone and Apple Watch. On iPhone the **MeshRouter** keyboard lets you dictate in any app that allows other keyboards. The **Dictation** tab in the app holds setup, your Groq key, tone, words and history. The Watch can dictate into MeshRouter chats.
 
-The iPhone app, its keyboard and the Watch send speech straight to Groq with your own Groq key. They keep the key in the Keychain. Without a key, the Watch uses MeshRouter's voice typing through the gate, with no tone. The app's own microphone button uses [what you chose](#which-speech-to-text-the-apps-microphone-uses), and Apple's built-in dictation if you chose nothing.
+The app's own microphone button uses [what you chose](#which-speech-to-text-the-apps-microphone-uses): the speech model on the iPhone or your Groq key. With neither, it uses a signed-in website that has a Groq key, and otherwise Apple's built-in dictation. The keyboard needs your Groq key or the speech model. With Groq, the app, keyboard and Watch send speech straight to Groq with your own key, kept in the Keychain. Without a key, the Watch uses MeshRouter's voice typing through the gate, with no tone.
 
-On newer iPhones there is a second choice: a speech model [on the iPhone itself](#speech-to-text-on-this-iphone), without internet or a key. Groq stays the default.
+On newer iPhones there is a second choice: a speech model [on the iPhone itself](#speech-to-text-on-this-iphone), without internet or a key. **Speech to text** shows **Groq** until you choose it.
 
 This page covers the iPhone app (iOS 26 or later for dictation in the keyboard) and the Watch. For the Mac app and the website, see [Mac app and website](#mac-app-and-website).
 
@@ -30,7 +30,7 @@ The step says: "Paste it below."
    - "That is not a Groq key. This app needs a key from console.groq.com." Use a key from Groq.
    - "Couldn’t reach Groq. The key is saved, but not checked." The key is kept, but Groq could not be asked. Use it when you have internet, or replace it later.
 
-The key is stored in this iPhone's Keychain and is never shown again. After saving, the key card shows **Groq key** with **Saved**, then **Replace key** and **Remove key**. Tap **Replace key** to enter a new key; **Save key** appears when you type, and **Keep the old key** cancels. **Remove key** stops dictation in the keyboard and deletes any kept recording. The app's microphone then uses your website's voice typing, or Apple's built-in dictation if there is none. Your Watch removes its copy the next time you open MeshRouter there near your iPhone.
+The key is stored in this iPhone's Keychain and is never shown again. After saving, the key card shows **Groq key** with **Saved**, then **Replace key** and **Remove key**. Tap **Replace key** to enter a new key; **Save key** appears when you type, and **Keep the old key** cancels. **Remove key** stops dictation in the keyboard and deletes any kept recording. The app's microphone then uses your website's voice typing, or Apple's built-in dictation if there is none. With **On this iPhone** chosen, the keyboard and the app keep using the speech model. Your Watch removes its copy the next time you open MeshRouter there near your iPhone.
 
 If the key can’t be read, the key card shows **Locked** and says: "Your Groq key can’t be read right now. Unlock your iPhone and try again."
 
@@ -188,7 +188,7 @@ The **kept recording** is a recording whose text has not been saved yet. It is d
 
 ## The Watch
 
-On Apple Watch, open a MeshRouter chat and use its voice prompt. It uses the same key, tone and engine as the iPhone.
+On Apple Watch, open a MeshRouter chat and use its voice prompt. It uses the same key and tone as the iPhone, but never the speech model on the iPhone.
 
 - While listening, the line says **Listening · Formal**, with the current tone in place of **Formal**; **My own instructions** appears as **My own**. Without a key it says **Listening**.
 - After you tap the stop button, it shows **Writing it down…**; after 3 seconds it shows **Taking longer than usual**. Then check and edit the text. If plain words were used, a note below the text says "Plain words used: clean-up was slow."
@@ -220,7 +220,7 @@ The last text, kept recording and history are files on this iPhone. MeshRouter m
 
 With speech [on this iPhone](#speech-to-text-on-this-iphone), the recording stays on the iPhone. Only the words and your tone, language and word settings go to Groq, and only with a key and a tone other than **Exact words**. The model comes once from huggingface.co, which sees your internet address, but nothing you say.
 
-Without a key:
+Without a key, and without **On this iPhone**:
 
 - The app's own microphone button uses your website's voice typing through the gate, without tone. If the website has none or you are not signed in, it uses Apple's built-in dictation, and the recording stays on the iPhone.
 - Dictation in the keyboard stays off.
@@ -263,7 +263,7 @@ This version has no background recording session, and the keyboard cannot open M
 
 | What happened                                                                           | What MeshRouter does                                                                                                                                                                                                                                                        | What to do                                                                            |
 | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| No Groq key saved                                                                       | The app's mic uses your website's voice typing, or Apple's built-in dictation, without tone. Dictate in the keyboard stays off. The keyboard card says "Add your Groq key in MeshRouter > Dictation."                                                                       | Save your key in **Dictation**.                                                       |
+| No Groq key saved                                                                       | The app's mic uses the speech model if chosen, else your website's voice typing, or Apple's built-in dictation. Dictate in the keyboard stays off without the model. The keyboard card then says "Add your Groq key in MeshRouter > Dictation."                             | Save your key or choose the model in **Dictation**.                                   |
 | Groq refuses the key                                                                    | The key card says "Groq refused this key. It was not saved." The keyboard says "Groq refused your key. Replace it in MeshRouter > Dictation." A refused key never switches quietly to the gate.                                                                             | Replace the key in **Dictation**.                                                     |
 | The key cannot be read                                                                  | In the app, the key card shows **Locked** and says "Your Groq key can’t be read right now. Unlock your iPhone and try again." The keyboard says "Your Groq key can’t be read yet. Unlock your iPhone, then try again." with **Try again**. This can happen after a restart. | Unlock the iPhone and try again.                                                      |
 | No internet                                                                             | The keyboard says "No internet. Your recording is kept." with **Retry** and **Discard**. In the app: **No internet. Try again.**                                                                                                                                            | Check the connection and tap **Retry**, or **Discard**.                               |
@@ -307,7 +307,7 @@ This feature was built and checked with tests and a fake network. At the time of
 
 - No letter keys in the keyboard. Use Apple's keyboard to type.
 - No background recording, and the keyboard cannot open the MeshRouter app.
-- No Apple on-phone speech. If Groq's limits run out, wait.
+- No Apple on-phone speech in the keyboard or on the Watch. With a Groq key, the app's microphone does not switch to it either. If Groq's limits run out, wait.
 - No dictation in password, PIN and phone-number fields.
 - No custom keyboard on the Watch. Watch dictation works only in MeshRouter chats.
 - No live words while you talk. The text goes in after **Done**.

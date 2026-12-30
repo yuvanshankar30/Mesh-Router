@@ -30,7 +30,7 @@ added by the last one are removed.
 
 ## Dictation (iPhone and Watch)
 
-The iPhone app, its keyboard and the Watch app can dictate with the owner's own Groq key. They keep that key in the Keychain and send it only to Groq. Without a key, the app's microphone button and the Watch use the gate's voice typing when signed in to a website; otherwise the app asks for a key. The keyboard's Dictate stays off.
+The app's microphone button uses what the person chose: the speech model on the iPhone, or their own Groq key. With neither, it uses a signed-in website that has a Groq key, and otherwise Apple's built-in dictation (iOS 26 or later). The keyboard needs the Groq key or the speech model. The Watch uses the key, or the gate's voice typing without one. The key stays in the Keychain and is sent only to Groq.
 
 See [Voice input](../../docs/user/voice-input.md) for setup and use.
 

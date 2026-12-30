@@ -72,8 +72,9 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
   then leaves it out for a minute. Real watches allow no WebSocket, so the gate opens a short one to
   the computer itself.
 - `POST /gate/transcribe` (`src/voice.ts`) is the gate's voice typing for the browser and the Mac app,
-  and for the iPhone app and Watch when no owner Groq key is saved. The iPhone app, its keyboard and
-  the Watch use the owner's own key straight to Groq when they have one, and do not call this route.
+  and for the iPhone app and Watch when no owner Groq key is saved (the app not when speech on the
+  iPhone is chosen). The iPhone app, its keyboard and the Watch use the owner's own key straight to
+  Groq when they have one, and do not call this route.
   It takes one recording (at most 16 MB, 30 a minute for each person) and sends it to Groq
   (`whisper-large-v3-turbo`) with the voice secret (`GROQ_API_KEY` by default). The gate keeps neither the recording nor the text.
   `GET /gate/voice` says `{ available }`; the browser, Mac and phone apps ask it before the microphone

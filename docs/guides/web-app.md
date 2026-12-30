@@ -194,7 +194,9 @@ older than that file, read [Upgrade an existing Worker](../../apps/ai/gate/READM
 The script needs a Mac. On Windows, run `pnpm exec wrangler secret put GROQ_API_KEY` in `apps/ai/gate`
 and paste the key when asked.
 
-Without `GROQ_API_KEY`, voice typing shows as unavailable.
+Without `GROQ_API_KEY`, voice typing shows as unavailable. The iPhone app's microphone comes here only when
+neither [the speech model nor your own Groq key](../../apps/ai/meshrouter/docs/user/voice-input.md#which-speech-to-text-the-apps-microphone-uses) is chosen on the phone. If this site has no key, or you are signed out, the phone
+uses Apple's built-in dictation (iOS 26 or later).
 
 ### Saved chat list
 
