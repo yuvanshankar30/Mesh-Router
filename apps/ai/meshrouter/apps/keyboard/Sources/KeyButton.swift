@@ -7,10 +7,10 @@ enum Palette {
     static let card = color(0xFFFFFF, 0x1A1B1B)
     /// A grey button on a card.
     static let inner = color(0xF4F4F5, 0xF5F5F5, darkAlpha: 0.18)
-    static let accent = color(0x1B4ED8, 0x346BF1)
-    static let onAccent = UIColor.white
+    static let accent = color(0x1C1C1C, 0xEEEEEE)
+    static let onAccent = color(0xFFFFFF, 0x191919)
     /// A text button on a card.
-    static let accentText = color(0x1B4ED8, 0x4B7CF3)
+    static let accentText = text
 
     private static func color(_ light: Int, _ dark: Int, darkAlpha: CGFloat = 1) -> UIColor {
         func plain(_ hex: Int, _ alpha: CGFloat) -> UIColor {
