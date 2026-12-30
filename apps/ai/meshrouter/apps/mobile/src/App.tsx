@@ -1,10 +1,11 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
-// These two register something the whole app relies on, so they run at launch and not when first
+// These register something the whole app relies on, so they run at launch and not when first
 // used (`inlineRequires` in metro.config.js).
 import "./state/use-selected-thread-requests";
 import "@t3tools/client-runtime/highlighting-extensions";
+import "./gate/directComputers";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -93,7 +94,7 @@ import {
   reportGateActivity,
 } from "./gate/session";
 import { hasDirectComputerAtom } from "./gate/directComputers";
-import { WelcomeAfterSignOut } from "./features/connection/WelcomeRouteScreen";
+import { SignOutCover } from "./features/connection/SignOutCover";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
   pairingFormLinkAction,
@@ -439,18 +440,22 @@ function GateContent() {
     const timer = setTimeout(() => setWaited(true), LAUNCH_WAIT_MS + 500);
     return () => clearTimeout(timer);
   }, []);
-  if (removal || (session.state === "unknown" && !waited)) return null;
-  // Unmount the old navigation stack, sheets and composer state at a session boundary.
   return (
-    <AppContent
-      key={session.state === "signed-in" ? session.email : "signed-out"}
-      // A website's chats show only to its person; your own computers need no sign-in.
-      hidePrevious={
-        hasWebsiteComputers()
-          ? session.state !== "signed-in"
-          : session.state === "unknown" && !hasDirectComputer
-      }
-    />
+    <>
+      {removal || (session.state === "unknown" && !waited) ? null : (
+        // Unmount the old navigation stack, sheets and composer state at a session boundary.
+        <AppContent
+          key={session.state === "signed-in" ? session.email : "signed-out"}
+          // A website's chats show only to its person; your own computers need no sign-in.
+          hidePrevious={
+            hasWebsiteComputers()
+              ? session.state !== "signed-in"
+              : session.state === "unknown" && !hasDirectComputer
+          }
+        />
+      )}
+      <SignOutCover />
+    </>
   );
 }
 
@@ -502,7 +507,6 @@ function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>
             <OverlayPortalHost />
-            {hidePrevious ? null : <WelcomeAfterSignOut />}
           </SafeAreaProvider>
         </KeyboardProvider>
       </GestureHandlerRootView>

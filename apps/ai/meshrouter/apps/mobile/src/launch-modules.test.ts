@@ -18,9 +18,17 @@ describe("modules run at launch", () => {
     expect(eager.toSorted()).toEqual(["NotFoundScreen", "WorkspaceRootScreen"]);
   });
 
+  it("covers a sign-out from outside the tree that it closes", () => {
+    const [, gate = ""] = source("./App.tsx").split("function GateContent()");
+    const [content, tree] = gate.split("function AppContent(");
+    expect(content).toContain("<SignOutCover />");
+    expect(tree).not.toContain("SignOutCover");
+  });
+
   it("still runs the modules that register at load", () => {
     const app = source("./App.tsx");
     expect(app).toContain('import "./state/use-selected-thread-requests";');
     expect(app).toContain('import "@t3tools/client-runtime/highlighting-extensions";');
+    expect(app).toContain('import "./gate/directComputers";');
   });
 });
