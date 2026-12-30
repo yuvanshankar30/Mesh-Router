@@ -446,8 +446,8 @@ export function useThreadList(input: {
     messages,
   ]);
   const delegatedChildren = input.delegatedChildren ?? EMPTY_DELEGATED_CHILDREN;
-  const { phoneList = false, collapsedKeys = projectFolders?.collapsedKeys ?? EMPTY_FOLD_KEYS } =
-    input;
+  const phoneList = input.phoneList === true;
+  const collapsedKeys = input.collapsedKeys ?? projectFolders?.collapsedKeys ?? EMPTY_FOLD_KEYS;
   // Search lays out no folders, so its results stay a flat list.
   const mode =
     layout.projectFolders != null

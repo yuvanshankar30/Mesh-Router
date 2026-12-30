@@ -1,0 +1,130 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react-native";
+import { Pressable, View } from "react-native";
+import { withUniwind } from "uniwind";
+
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { ControlText } from "../../components/ui/AppText";
+import { GlassSurface } from "../../components/ui/GlassSurface";
+import { themeColorWithAlpha } from "../../lib/mobileTheme";
+import { setNewChatIntent } from "../../state/new-chat-intent";
+import type { PhoneDockMetrics } from "../layout/workspace/phone-dock-metrics";
+import { voiceInputAvailableAtom } from "../voice-input/VoiceInputProvider";
+
+const FIELD_HEIGHT = 56;
+/** The dock's row of tabs, and the fade above it while the field is away. */
+const TAB_ROW_HEIGHT = 44;
+const TAB_FADE_HEIGHT = 56;
+
+function Circle(props: {
+  readonly icon: AppSymbolName;
+  readonly size: number;
+  readonly tintColorClassName: string;
+}) {
+  return (
+    <View className="size-9 items-center justify-center rounded-full bg-secondary">
+      <SymbolView
+        name={props.icon}
+        size={props.size}
+        tintColorClassName={props.tintColorClassName}
+        type="monochrome"
+      />
+    </View>
+  );
+}
+
+/** Looks like the resting composer and opens a new chat, where the typing happens. */
+export function StartSessionBar(props: {
+  readonly dock: PhoneDockMetrics;
+  readonly onStart: () => void;
+}) {
+  const gt = useGT();
+  const voiceAvailable = useAtomValue(voiceInputAvailableAtom);
+  return (
+    <View className="absolute inset-x-4 z-10" style={{ bottom: props.dock.startBottom }}>
+      <GlassSurface style={{ borderRadius: FIELD_HEIGHT / 2, height: FIELD_HEIGHT }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={gt`Start a session`}
+          accessibilityHint={gt`Opens a new chat`}
+          testID="start-session"
+          onPress={props.onStart}
+          className="flex-1 flex-row items-center px-2.5 active:opacity-70"
+        >
+          <Circle icon="plus" size={17} tintColorClassName="accent-foreground" />
+          <ControlText
+            textRole="rowTitle"
+            numberOfLines={1}
+            className="ml-[13px] min-w-0 flex-1 text-foreground-muted"
+          >
+            {gt`Start a session`}
+          </ControlText>
+          {/* The microphone's place; it lies on top, as a button in a button cannot be reached. */}
+          {voiceAvailable ? <View className="w-11" /> : null}
+          <Circle icon="arrow.up" size={17} tintColorClassName="accent-disabled" />
+        </Pressable>
+        {voiceAvailable ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Start by voice`}
+            testID="start-by-voice"
+            onPress={() => {
+              setNewChatIntent("dictation");
+              props.onStart();
+            }}
+            className="absolute right-[50px] top-1.5 size-11 items-center justify-center active:opacity-70"
+          >
+            <Circle icon="mic" size={16} tintColorClassName="accent-foreground" />
+          </Pressable>
+        ) : null}
+      </GlassSurface>
+    </View>
+  );
+}
+
+const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(2)}%`;
+
+/** The page's colour rising behind the start field, or behind the tabs alone without it. */
+export function phoneDockFade(dock: PhoneDockMetrics, hasStartField: boolean) {
+  if (!hasStartField) {
+    const solid = dock.tabBottom + TAB_ROW_HEIGHT;
+    const height = solid + TAB_FADE_HEIGHT;
+    return { height, stops: [{ alpha: 1, at: percent(TAB_FADE_HEIGHT, height) }] };
+  }
+  const height = dock.fadeTop;
+  return {
+    height,
+    stops: [
+      { alpha: 0.55, at: percent(height - dock.startTop, height) },
+      { alpha: 1, at: percent(height - dock.fadeSolid, height) },
+    ],
+  };
+}
+
+/** A plain View on purpose: Reanimated's drops the gradient. */
+export const PhoneDockFade = withUniwind(
+  function PhoneDockFadeView(props: {
+    readonly dock: PhoneDockMetrics;
+    readonly hasStartField: boolean;
+    readonly color?: string;
+  }) {
+    const { color } = props;
+    if (!color) return null;
+    const { height, stops } = phoneDockFade(props.dock, props.hasStartField);
+    const colors = [
+      `${themeColorWithAlpha(color, 0)} 0%`,
+      ...stops.map(({ alpha, at }) => `${themeColorWithAlpha(color, alpha)} ${at}`),
+    ];
+    return (
+      <View
+        pointerEvents="none"
+        className="absolute inset-x-0 bottom-0 z-10"
+        style={{
+          height,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${colors.join(", ")})`,
+        }}
+      />
+    );
+  },
+  { color: { fromClassName: "colorClassName", styleProperty: "accentColor" } },
+);

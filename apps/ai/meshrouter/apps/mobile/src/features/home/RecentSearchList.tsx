@@ -30,7 +30,7 @@ export function RecentSearchList(props: {
   const { queries, clear } = useThreadSearchHistory();
   if (!props.active || queries.length === 0) return null;
 
-  const horizontalPadding = Platform.OS === "ios" && props.surface !== "drawer" ? 30 : 20;
+  const horizontalPadding = Platform.OS === "ios" && props.surface !== "drawer" ? 24 : 20;
   // Android paints the drawer with the screen color, so only other drawers need thread-hover.
   const pressedClassName =
     props.surface === "drawer" && Platform.OS !== "android"
