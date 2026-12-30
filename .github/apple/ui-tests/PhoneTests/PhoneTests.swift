@@ -81,7 +81,8 @@ final class PhoneTests: XCTestCase {
     tap(app.buttons["Done"])
     see(app.buttons["start-session"])
 
-    tap(app.buttons[environment["COMPUTER"]!])
+    // Not app.buttons: iOS files whatever opens a menu under "other".
+    tap(app.descendants(matching: .any)[environment["COMPUTER"]!].firstMatch)
     tap(app.buttons["Manage computers"])
     see(app.navigationBars["Environments"])
     tap(back)
