@@ -16,13 +16,18 @@ import {
 } from "@t3tools/client-runtime/state/thread-requests";
 import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, Fragment, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { RequestCard } from "../../components/ui/RequestCard";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
+import {
+  APPROVAL_ANSWER_GAP,
+  APPROVAL_DENY_GAP,
+  stacksApprovalAnswers,
+} from "./pendingApprovalLayout";
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
@@ -56,14 +61,24 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
   const warning = options.find((option) => option.warning)?.warning;
   const canRespond = props.approval.responseCapability === "live";
   const disabled = !canRespond || props.respondingApprovalId === props.approval.requestId;
+  const { fontScale } = useWindowDimensions();
+  const [rowWidth, setRowWidth] = useState(0);
+  const [labelWidths, setLabelWidths] = useState<Readonly<Record<string, number>>>({});
+  const stacked = stacksApprovalAnswers({
+    fontScale,
+    rowWidth,
+    labelWidths: answers.map((option) => labelWidths[option.decision] ?? 0),
+  });
   const [explanationOpen, setExplanationOpen] = useState(false);
   // MeshRouter's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = props.approval;
   const detail =
     !pushHooks && props.approval.detail ? approvalTextParts(props.approval.detail) : null;
+  const labelOf = (option: ProviderApprovalOption) =>
+    option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : option.label;
   const answer = (option: ProviderApprovalOption) => (
     <Button
-      label={option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : option.label}
+      label={labelOf(option)}
       tone={option === allow ? "primary" : "secondary"}
       disabled={disabled || !props.canOperateThread}
       onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
@@ -76,11 +91,39 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
       tone="warning"
       title={gt`Needs approval`}
       actions={
-        <View className="gap-3">
+        <View style={{ gap: APPROVAL_ANSWER_GAP }}>
           {answers.length > 0 ? (
-            <View className="flex-row gap-3">
+            <View
+              style={
+                stacked
+                  ? { gap: APPROVAL_DENY_GAP }
+                  : { flexDirection: "row", gap: APPROVAL_ANSWER_GAP }
+              }
+              onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+            >
+              {/* Each label on one line, out of sight, to learn whether it fits half the row. */}
+              <View
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                className="absolute inset-x-0 items-start opacity-0"
+              >
+                {answers.map((option) => (
+                  <Text
+                    key={option.decision}
+                    numberOfLines={1}
+                    className="font-t3-medium"
+                    onLayout={(event) => {
+                      const { width } = event.nativeEvent.layout;
+                      setLabelWidths((widths) => ({ ...widths, [option.decision]: width }));
+                    }}
+                  >
+                    {labelOf(option)}
+                  </Text>
+                ))}
+              </View>
               {answers.map((option) => (
-                <View key={option.decision} className="min-w-0 flex-1">
+                <View key={option.decision} className={stacked ? undefined : "min-w-0 flex-1"}>
                   {answer(option)}
                 </View>
               ))}
