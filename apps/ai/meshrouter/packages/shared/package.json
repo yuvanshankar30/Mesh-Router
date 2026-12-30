@@ -93,6 +93,8 @@
     "./oauthScope": "./src/oauthScope.ts",
     "./searchRanking": "./src/searchRanking.ts",
     "./qrCode": "./src/qrCode.ts",
+    "./watchAnswers": "./src/watchAnswers.ts",
+    "./jobAgents": "./src/jobAgents.ts",
     "./cliArgs": "./src/cliArgs.ts",
     "./connectAuth": "./src/connectAuth.ts",
     "./symlink": "./src/symlink.ts",
