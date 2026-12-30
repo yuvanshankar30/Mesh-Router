@@ -2,7 +2,6 @@ import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { environmentIdsKey, resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
@@ -15,22 +14,21 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   type ResetCreditChoice,
   paceOf,
-  paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
-  resetCountdown,
 } from "@t3tools/shared/usageLimits";
-import { formatDuration, limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, Var } from "gt-react-native";
+import { limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import * as Atom from "effect/reactivity/Atom";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { lineLimit } from "../../lib/lineLimit";
+import { usageTone } from "../../lib/usageTone";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { type MessageResolver } from "../../i18n/messages";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -43,119 +41,54 @@ import {
   limitsRefreshFailuresAtom,
   refreshEnvironmentLimits,
 } from "./usageLimitsRefresh";
-import { usageProviderKind, useProviderColors } from "./usageProviders";
-
-const PACE_LABEL = {
-  ahead: msg("ahead of pace"),
-  on: msg("on pace"),
-  under: msg("under pace"),
-} as const;
+import { UsageBar } from "./UsageBar";
+import { PACE_LABEL, quotaLabel, resetLabel } from "./usageLimitCards";
 
 type Driver = ServerProvider["driver"];
 
-function useBarColor(driver: Driver): string | null {
-  const colors = useProviderColors();
-  const kind = usageProviderKind(driver);
-  return kind ? colors[kind] : null;
-}
-
-function WindowRow(props: {
-  readonly window: ServerProviderUsageWindow;
-  readonly color: string | null;
-  readonly now: number;
-}) {
+function WindowRow(props: { readonly window: ServerProviderUsageWindow; readonly now: number }) {
   const { window, now } = props;
   const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
-  const remaining = remainingPercent(window);
-  const displayed = usageLimitDisplayPercent(remaining, showUsed);
-  const timeLeft = paceRemainingPercent(window, now);
-  const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
-  const pace = paceOf(window, now);
   const m = useMessages();
-  const resetsIn = resetLabels(window, now, m)?.full;
-  const [barWidth, setBarWidth] = useState(0);
-  const tickX =
-    tick === null || barWidth < 6
-      ? null
-      : Math.min(Math.max((barWidth * tick) / 100, 3), barWidth - 3);
-  const bar = (
-    <View
-      className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle"
-      style={barWidth > 0 ? { width: barWidth } : undefined}
-    >
-      <View
-        className={
-          remaining <= 10
-            ? "h-full rounded-full bg-red-500"
-            : remaining <= 30
-              ? "h-full rounded-full bg-amber-500"
-              : "h-full rounded-full bg-foreground"
-        }
-        style={[
-          { flex: displayed },
-          remaining > 30 && props.color ? { backgroundColor: props.color } : null,
-        ]}
-      />
-      <View style={{ flex: 100 - displayed }} />
-    </View>
-  );
+  const remaining = remainingPercent(window);
+  const pace = paceOf(window, now);
+  const paceLabel = pace && PACE_LABEL[pace];
+  const reset = remaining === 100 ? null : resetLabel(window, now, m);
   return (
-    <View className="gap-1">
-      <View className="flex-row items-baseline justify-between gap-3">
+    <View className="gap-1.5">
+      <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
         <Text className="text-sm text-foreground">{window.label}</Text>
-        <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-          {showUsed ? (
-            <T>
-              <Var>{displayed}</Var>% used
-            </T>
-          ) : (
-            <T>
-              <Var>{remaining}</Var>% left
-            </T>
-          )}
+        <Text className="text-sm tabular-nums text-foreground">
+          {quotaLabel(remaining, showUsed, m)}
         </Text>
       </View>
-      <View
-        className="h-3 justify-center"
-        onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
-      >
-        {tickX === null ? (
-          bar
-        ) : (
-          <View className="h-1.5">
-            {/* Clip the same full-width bar so neither fill proportions nor corner radii change. */}
-            {(
-              [
-                [0, tickX - 3],
-                [tickX + 3, barWidth],
-              ] as const
-            ).map(([start, end]) => (
-              <View
-                key={start}
-                className="absolute top-0 bottom-0 overflow-hidden"
-                style={{ left: start, width: end - start }}
-              >
-                <View style={{ marginLeft: -start }}>{bar}</View>
-              </View>
-            ))}
-          </View>
-        )}
-        {tickX !== null ? (
-          <View
-            className="absolute top-px bottom-px w-0.5 rounded-full bg-foreground"
-            style={{ left: tickX - 1 }}
-          />
-        ) : null}
-      </View>
-      {pace || resetsIn ? (
-        <View className="flex-row justify-between gap-3">
-          <Text className="text-xs text-foreground-tertiary">
-            {pace ? m(PACE_LABEL[pace]) : ""}
-          </Text>
-          <Text className="text-xs tabular-nums text-foreground-tertiary">{resetsIn ?? ""}</Text>
+      <UsageBar
+        percent={usageLimitDisplayPercent(remaining, showUsed)}
+        tone={usageTone(remaining)}
+      />
+      {reset || paceLabel ? (
+        <View className="flex-row flex-wrap justify-between gap-x-3">
+          <Text className="shrink text-xs tabular-nums text-foreground-muted">{reset}</Text>
+          {paceLabel ? <Text className="text-xs text-foreground-muted">{m(paceLabel)}</Text> : null}
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Opens a provider's own usage page. */
+export function ManageUsageLink({ url }: { readonly url: string }) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      className="min-h-11 flex-row items-center gap-1.5 self-start active:opacity-60"
+      onPress={() => void tryOpenExternalUrl(url)}
+    >
+      <Text className="text-sm font-t3-medium text-foreground">
+        <T>Manage usage</T>
+      </Text>
+      <SymbolView name="arrow.up.right" size={12} tintColorClassName="accent-icon-muted" />
+    </Pressable>
   );
 }
 
@@ -181,10 +114,7 @@ function AccountInstanceLabel({ value }: { readonly value: string }) {
       hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
       onPress={() => setRevealed((current) => !current)}
     >
-      <Text
-        className="text-xs text-foreground-tertiary"
-        numberOfLines={lineLimit(1, fontScale)}
-      >
+      <Text className="text-xs text-foreground-tertiary" numberOfLines={lineLimit(1, fontScale)}>
         · {revealed ? value : "••••••@••••••"}
       </Text>
     </Pressable>
@@ -193,31 +123,21 @@ function AccountInstanceLabel({ value }: { readonly value: string }) {
 
 export function AccountLimits(props: {
   readonly driver: Driver;
-  readonly accentColor?: string | undefined;
   readonly label: string;
   readonly instanceLabel: string;
   readonly detail: string | undefined;
   readonly limits: ServerProvider["usageLimits"];
   readonly now: number;
-  readonly first: boolean;
-  readonly dense?: boolean;
   readonly trailing?: ReactNode;
   readonly footer?: ReactNode;
 }) {
-  const { limits, now, dense = false } = props;
-  const providerColor = useBarColor(props.driver);
-  const color = normalizeProviderAccentColor(props.accentColor) ?? providerColor;
+  const { limits, now } = props;
   const m = useMessages();
   if (!limits) return null;
   const notice = limitsNotice(limits, m);
   const externalUsage = limits.externalUsage;
-  const padding = dense ? "px-4 py-3" : "p-4";
   return (
-    <View
-      className={
-        props.first ? `gap-3 ${padding}` : `gap-3 border-t border-border-subtle ${padding}`
-      }
-    >
+    <View className="gap-3 px-4 py-3">
       <View className="flex-row items-center gap-2">
         <ProviderIcon provider={props.driver} size={16} />
         <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
@@ -238,21 +158,11 @@ export function AccountLimits(props: {
       ) : (
         <View className="gap-3">
           {limits.windows.map((window) => (
-            <WindowRow key={window.id} window={window} color={color} now={now} />
+            <WindowRow key={window.id} window={window} now={now} />
           ))}
         </View>
       )}
-      {externalUsage ? (
-        <Pressable
-          accessibilityRole="link"
-          className="min-h-11 justify-center"
-          onPress={() => void tryOpenExternalUrl(externalUsage.url)}
-        >
-          <Text className="text-sm font-t3-medium text-primary">
-            <T>Manage usage</T>
-          </Text>
-        </Pressable>
-      ) : null}
+      {externalUsage ? <ManageUsageLink url={externalUsage.url} /> : null}
       {props.footer}
     </View>
   );
@@ -401,44 +311,4 @@ export function useRefreshLimits(
     failedLabels,
     refresh: refreshManually,
   };
-}
-
-export function resetLabels(
-  window: ServerProviderUsageWindow,
-  now: number,
-  resolve: MessageResolver,
-): { readonly full: string; readonly compact: string } | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    const full = resolve(msg({ context: "usage limit" })`resets now`);
-    return { full, compact: full };
-  }
-  if (countdown.kind === "momentarily") {
-    const momentarily = resolve(msg("Resets momentarily"));
-    return { full: momentarily, compact: momentarily };
-  }
-  const duration = formatDuration(countdown.ms, resolve);
-  return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
-}
-
-export function refillLabel(
-  window: ServerProviderUsageWindow,
-  now: number,
-  percent: number,
-  resolve: MessageResolver,
-): string | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    return resolve(msg({ context: "usage limit refill" })`↻ +${{ percent }}% now`);
-  }
-  if (countdown.kind === "momentarily") {
-    return resolve(msg`↻ +${{ percent }}% Resets momentarily`);
-  }
-  return resolve(
-    msg({
-      context: "usage limit refill",
-    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
-  );
 }
