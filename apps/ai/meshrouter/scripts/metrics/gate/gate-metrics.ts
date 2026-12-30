@@ -14,6 +14,7 @@ import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 
+import { app, cleanups, createComputer, freePort, say, stop, until } from "./computer.ts";
 import { LONG_THREAD_ID, PROVIDER_INSTANCE } from "./fixture.ts";
 import { LIMITS, median, overLimit, table, type Result } from "./report.ts";
 
@@ -44,66 +45,10 @@ const size = {
 const rounds = whole("rounds");
 const windowSeconds = whole("window");
 
-const app = NodePath.resolve(import.meta.dirname, "../../..");
 const gate = NodePath.resolve(app, "../gate");
-const serverDir = NodePath.join(app, "apps/server");
-const say = (text: string) => process.stderr.write(`${text}\n`);
 
-// Undone in reverse order, on success, failure and Ctrl-C.
-const cleanups: Array<() => unknown> = [];
-
-const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-speed-"));
-cleanups.push(() => {
-  if (flags.keep) say(`kept ${home}`);
-  else NodeFS.rmSync(home, { recursive: true, force: true, maxRetries: 3 });
-});
-const data = NodePath.join(home, "data");
-const base = NodePath.join(data, "base");
-
-/** Only node and git: the server must not find this computer's real agents or their sign-ins. */
-const bin = NodePath.join(home, "bin");
-NodeFS.mkdirSync(bin);
-NodeFS.symlinkSync(process.execPath, NodePath.join(bin, "node"));
-const env: Record<string, string> = {
-  PATH: `${bin}:/usr/bin:/bin`,
-  HOME: NodePath.join(home, "home"),
-  TMPDIR: NodePath.join(home, "tmp"),
-  T3CODE_TELEMETRY_ENABLED: "false",
-  T3CODE_NO_BROWSER: "1",
-  T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
-  OTEL_SDK_DISABLED: "true",
-  // Nothing here needs the internet, so requests to it fail at once instead of adding noise.
-  NODE_USE_ENV_PROXY: "1",
-  HTTP_PROXY: "http://127.0.0.1:9",
-  HTTPS_PROXY: "http://127.0.0.1:9",
-  NO_PROXY: "127.0.0.1,localhost",
-};
-NodeFS.mkdirSync(env.HOME!);
-NodeFS.mkdirSync(env.TMPDIR!);
-
-const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
-const node = (args: ReadonlyArray<string>, cwd = serverDir) =>
-  execFile(process.execPath, [...args], { cwd, env, maxBuffer: 64 * 1024 * 1024 });
-const t3 = (...args: string[]) => node(["src/bin.ts", ...args, "--base-dir", base]);
-
-async function until<A>(what: string, seconds: number, read: () => Promise<A | undefined>) {
-  const deadline = Date.now() + seconds * 1_000;
-  for (;;) {
-    const value = await read().catch(() => undefined);
-    if (value !== undefined) return value;
-    if (Date.now() > deadline) throw new Error(`Gave up after ${seconds} s: ${what}`);
-    await NodeTimersPromises.setTimeout(200);
-  }
-}
-
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const server = NodeNet.createServer().once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as NodeNet.AddressInfo;
-      server.close(() => resolve(port));
-    });
-  });
+const computer = createComputer("meshrouter-speed-", flags.keep);
+const { home, data, t3 } = computer;
 
 interface Traffic {
   /** Bytes toward the browser, and away from it, over plain requests. */
@@ -152,69 +97,6 @@ const since = (before: Traffic, after: Traffic): Traffic => ({
   socketUp: after.socketUp - before.socketUp,
 });
 
-function writeSettings() {
-  NodeFS.writeFileSync(
-    NodePath.join(base, "userdata/settings.json"),
-    JSON.stringify({
-      providerInstances: {
-        [PROVIDER_INSTANCE]: {
-          displayName: "Replay (made up)",
-          driver: "acpRegistry",
-          config: {
-            source: "local",
-            commandPath: process.execPath,
-            commandArgs: [NodePath.join(serverDir, "scripts/dev-replay-agent.ts")],
-          },
-        },
-      },
-    }),
-  );
-}
-
-async function startServer() {
-  const port = await freePort();
-  const log = NodeFS.openSync(NodePath.join(home, "server.log"), "w");
-  const child = NodeChildProcess.spawn(
-    process.execPath,
-    ["src/bin.ts", "serve", "--base-dir", base, "--port", `${port}`, "--host", "127.0.0.1"],
-    { cwd: serverDir, env, stdio: ["ignore", log, log] },
-  );
-  cleanups.push(async () => {
-    const agents = descendants(child.pid!);
-    if (child.exitCode === null) {
-      child.kill("SIGTERM");
-      const gone = new Promise((resolve) => child.once("exit", resolve));
-      await Promise.race([gone, NodeTimersPromises.setTimeout(15_000)]);
-      child.kill("SIGKILL");
-    }
-    for (const pid of agents) {
-      try {
-        process.kill(pid, "SIGKILL");
-      } catch {
-        // It ended with the server.
-      }
-    }
-  });
-  await until("the server to answer", 240, async () => {
-    if (child.exitCode !== null) throw new Error("the server stopped");
-    const response = await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`);
-    return response.ok ? true : undefined;
-  });
-  return { port, pid: child.pid! };
-}
-
-/** Every process below `pid`. */
-function descendants(pid: number): number[] {
-  const rows = NodeChildProcess.execFileSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" })
-    .trim()
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/).map(Number));
-  const found = [pid];
-  for (const parent of found)
-    for (const [child, of] of rows) if (of === parent && child) found.push(child);
-  return found.slice(1);
-}
-
 const residentMB = (pid: number) =>
   Math.round(
     Number(
@@ -245,7 +127,10 @@ async function startGate(computerPort: number, token: string) {
   });
   // The made-up settings of the dev gate. Only whole-line comments in that file.
   const dev = JSON.parse(
-    NodeFS.readFileSync(NodePath.join(gate, "wrangler.dev.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""),
+    NodeFS.readFileSync(NodePath.join(gate, "wrangler.dev.jsonc"), "utf8").replace(
+      /^\s*\/\/.*$/gm,
+      "",
+    ),
   ) as { vars: { GATE_SETTINGS: unknown } };
   const port = await freePort();
   const mf = new Miniflare(
@@ -455,7 +340,7 @@ async function measure(browser: Browser, origin: string, cookie: string, working
 
 let shots: string | undefined;
 let meters!: Record<"browser" | "computer", Awaited<ReturnType<typeof meter>>>;
-let server!: Awaited<ReturnType<typeof startServer>>;
+let server!: Awaited<ReturnType<typeof computer.startServer>>;
 
 async function main() {
   if (process.platform === "win32")
@@ -465,21 +350,12 @@ async function main() {
   say("writing made-up chats...");
   const quiet = size.chats - size.agents;
   if (quiet < 1) throw new Error("--chats must be more than --agents");
-  const seeded = await node(
-    [
-      NodePath.join(import.meta.dirname, "seed.ts"),
-      data,
-      `${quiet}`,
-      `${size.projects}`,
-      `${size.longTurns}`,
-    ],
-    app,
-  );
+  const seeded = await computer.seed(quiet, size.projects, size.longTurns);
   say(seeded.stdout.trim());
-  writeSettings();
+  computer.writeSettings();
 
   say("starting the server and the gate...");
-  server = await startServer();
+  server = await computer.startServer();
   const issued = await t3(
     "auth",
     "session",
@@ -490,9 +366,9 @@ async function main() {
     "2h",
     "--token-only",
   );
-  const computer = await meter(server.port);
-  const gatePort = await startGate(computer.port, issued.stdout.trim());
-  meters = { computer, browser: await meter(gatePort) };
+  const front = await meter(server.port);
+  const gatePort = await startGate(front.port, issued.stdout.trim());
+  meters = { computer: front, browser: await meter(gatePort) };
   const origin = `http://127.0.0.1:${meters.browser.port}`;
   const cookie = await signIn(origin);
 
@@ -532,24 +408,13 @@ async function main() {
   if (over.length > 0) process.exitCode = 1;
 }
 
-let stopping: Promise<void> | undefined;
-const stop = () =>
-  (stopping ??= (async () => {
-    for (const cleanup of cleanups.reverse()) {
-      try {
-        await cleanup();
-      } catch (error) {
-        say(`cleanup: ${String(error)}`);
-      }
-    }
-  })());
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, () => void stop().then(() => process.exit(130)));
 
 try {
   await main();
 } catch (error) {
-  const log = NodePath.join(home, "server.log");
+  const log = computer.serverLog;
   if (NodeFS.existsSync(log)) say(NodeFS.readFileSync(log, "utf8").slice(-2_000));
   say(error instanceof Error ? (error.stack ?? error.message) : String(error));
   process.exitCode = 1;

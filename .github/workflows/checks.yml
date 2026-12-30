@@ -146,6 +146,10 @@ jobs:
       - uses: ./.github/actions/setup-app
       - run: pnpm exec vp test run --project unit --project react
         working-directory: apps/ai/meshrouter/apps/mobile
+      # Plain Node: these stand in for Expo, so vitest leaves them alone.
+      - run: node --test plugins/*.test.cjs
+        if: ${{ !cancelled() }}
+        working-directory: apps/ai/meshrouter/apps/mobile
 
   # The gate is its own package with its own lockfile. It uses the app's Node and pnpm versions.
   gate:

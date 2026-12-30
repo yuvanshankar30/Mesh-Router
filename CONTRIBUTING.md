@@ -44,6 +44,18 @@ change touches them (`.github/workflows/apple.yml`). A red check is a real failu
 - It prints one PASS or FAIL line per part. A part that could not run counts as FAIL.
 - `iphone` also needs CocoaPods. It creates or updates `apps/ai/meshrouter/apps/mobile/ios`, which Git ignores.
 
+GitHub also uses the iPhone app in a simulator: it adds a computer with made-up chats, sends a
+message, types in the terminal and opens a localhost page. Then it takes pictures in light, dark, the
+largest text and on a small iPhone. The pictures, videos and results are at the bottom of the run's
+page for 14 days. To run the same on a Mac (it makes its own simulator and deletes it):
+
+```sh
+.github/apple/build.sh                                    # the app, into built/
+.github/apple/phone-tests.sh use built/MeshRouter.app     # or: looks, small
+```
+
+A new screen or flow goes in `.github/apple/ui-tests/PhoneTests/PhoneTests.swift`.
+
 5. Open a pull request and fill in the template. Say what you did not test.
 
 ## Pull requests

@@ -21,6 +21,7 @@ while IFS= read -r file; do
     # The Watch app is built as part of the iPhone app.
     apps/ai/meshrouter/apps/watch/*) iphone=true ;;
     apps/ai/gate/*) gate=true ;;
+    .github/apple/*) iphone=true ;;
     '') ;;
     docs/* | apps/ai/meshrouter/docs/* | skills/* | README.md | apps/ai/README.md | apps/ai/meshrouter/*.md) ;;
     *) everything ;;
