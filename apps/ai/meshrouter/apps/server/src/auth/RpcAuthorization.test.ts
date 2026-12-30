@@ -119,6 +119,65 @@ describe("RPC authorization scopes", () => {
   });
 });
 
+it.effect("shows a reader the plugin library, but not what this computer has", () =>
+  Effect.gen(function* () {
+    for (const method of [
+      WS_METHODS.pluginsOverview,
+      WS_METHODS.pluginsSearch,
+      WS_METHODS.pluginsRegistrySearch,
+      WS_METHODS.pluginsDetail,
+      WS_METHODS.pluginsIcons,
+      WS_METHODS.pluginsRefresh,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+    }
+    for (const method of [
+      WS_METHODS.pluginsInstalled,
+      WS_METHODS.pluginsInspect,
+      WS_METHODS.pluginsOptions,
+      WS_METHODS.pluginsSkillCheck,
+      WS_METHODS.pluginsChange,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthProvidersManageScope);
+    }
+
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof WS_METHODS.pluginsInstalled> =>
+          tag !== WS_METHODS.pluginsInstalled,
+      ),
+    );
+    let asked = 0;
+    const reader = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.merge(
+          group.toLayerHandler(WS_METHODS.pluginsInstalled, () =>
+            Effect.sync(() => {
+              asked++;
+              return {
+                targets: [],
+                plugins: [],
+                marketplaces: [],
+                skillPlaces: [],
+                skills: [],
+                running: [],
+              };
+            }),
+          ),
+          RpcAuthorization.layer([AuthOrchestrationReadScope]),
+        ),
+      ),
+    );
+    expect(yield* reader[WS_METHODS.pluginsInstalled]({}).pipe(Effect.flip)).toMatchObject({
+      _tag: "EnvironmentAuthorizationError",
+      requiredPermission: AuthProvidersManageScope,
+    });
+    expect(asked).toBe(0);
+  }).pipe(Effect.scoped),
+);
+
 it("requires operate permission for host retry while preserving read-only listing", () => {
   expect(requiredScopeForDeviceList({})).toBe(AuthOrchestrationReadScope);
   expect(requiredScopeForDeviceList({ retryHostId: "remote-host" })).toBe(
