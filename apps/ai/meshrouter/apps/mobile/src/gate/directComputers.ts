@@ -7,7 +7,12 @@ import { getMessages, msg } from "gt-react-native";
 import * as Dialog from "../components/ui/Dialog";
 import { environmentCatalog } from "../connection/catalog";
 import { appAtomRegistry } from "../state/atom-registry";
-import { setOwnComputersList, setOwnerChangedHook, signOutOfGate } from "./session";
+import {
+  keepOwnComputers,
+  setOwnComputersList,
+  setOwnerChangedHook,
+  signOutOfGate,
+} from "./session";
 
 /** The computers the person added themselves, by address: everything the website did not list. */
 const directIds = (): ReadonlyArray<EnvironmentId> =>
@@ -79,6 +84,14 @@ setOwnComputersList(async () => {
   await catalogReady();
   return directIds();
 });
+
+appAtomRegistry.subscribe(
+  environmentCatalog.catalogValueAtom,
+  ({ isReady }) => {
+    if (isReady) keepOwnComputers(directIds());
+  },
+  { immediate: true },
+);
 
 // One person's chats never show for the next one.
 setOwnerChangedHook(async (only) => {
