@@ -126,14 +126,24 @@ final class PhoneTests: XCTestCase {
   }
 
   private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true AND enabled == true"), evaluatedWith: element)
-    XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed, "\(element) can't be tapped", file: file, line: line)
+    see(element, file: file, line: line)
+    // Until it has stopped moving. One that is further down is never hittable: tap() scrolls to it.
+    let ready = expectation(for: NSPredicate(format: "hittable == true AND enabled == true"), evaluatedWith: element)
+    _ = XCTWaiter.wait(for: [ready], timeout: 5)
     element.tap()
   }
 
-  private func type(_ words: String, into field: XCUIElement) {
-    tap(field)
-    field.typeText(words)
+  /// On a busy Mac the first letters can get lost while the keyboard comes up, so look and type again.
+  private func type(_ words: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    tap(field, file: file, line: line)
+    see(app.keyboards.firstMatch, file: file, line: line)
+    for _ in 1...3 {
+      field.typeText(words)
+      let typed = field.value as? String ?? ""
+      if typed == words { return }
+      field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count))
+    }
+    XCTFail("\(field) does not take \"\(words)\"", file: file, line: line)
   }
 
   /// Reads the screen as a person does. For the terminal, which draws its own letters, and to know

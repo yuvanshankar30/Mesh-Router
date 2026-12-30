@@ -23,7 +23,7 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
     for device in devices:
         if device["name"].startswith(family):
             number = max([int(n) for n in re.findall(r"\d+", device["name"])] or [0])
-            found.append(([int(n) for n in version[1].split("-")], number, "Pro" in device["name"], device["name"]))
+            found.append(([int(n) for n in version[1].split("-")], number, device["name"].endswith("Pro"), device["name"]))
 if not found:
     sys.exit("No %s simulator on this Mac." % family)
 print(max(found)[3])
