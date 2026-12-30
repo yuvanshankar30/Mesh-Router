@@ -78,7 +78,9 @@ vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppText", () => ({
-  AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  AppText: (props: { children?: ReactNode; numberOfLines?: number }) => (
+    <span data-lines={props.numberOfLines}>{props.children}</span>
+  ),
   AppTextInput: ({
     accessibilityLabel,
     value,
@@ -252,6 +254,11 @@ it("says which computers are off, and offers no way to remove one or change its 
     expect(container.textContent).toContain("Your computers are off: Workshop, Studio.");
 
     show([workshop]);
+    // The port at an address's end is never cut.
+    const address = [...container.querySelectorAll("span")].find(
+      (one) => one.textContent === workshop.displayUrl,
+    );
+    expect(address?.hasAttribute("data-lines")).toBe(false);
     const labels = [...container.querySelectorAll("button")].map((one) =>
       one.getAttribute("aria-label"),
     );
@@ -279,7 +286,7 @@ it("says which computers are off, and offers no way to remove one or change its 
   }
 });
 
-it("says plainly that nothing answered and keeps the technical text one tap away", async () => {
+it("says plainly that MeshRouter did not answer and keeps the technical text one tap away", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("__DEV__", false);
   const technical =
@@ -305,7 +312,7 @@ it("says plainly that nothing answered and keeps the technical text one tap away
     });
 
     await submit(technical);
-    expect(container.textContent).toContain("No computer answered at that address.");
+    expect(container.textContent).toContain("MeshRouter did not answer at that address.");
     expect(container.textContent).not.toContain("HttpClientError");
     act(() => {
       container
@@ -313,6 +320,13 @@ it("says plainly that nothing answered and keeps the technical text one tap away
         .click();
     });
     expect(Dialog.alert).toHaveBeenLastCalledWith("Technical details", technical);
+
+    // Another web server at that address did answer.
+    await submit(
+      "Remote environment endpoint http://192.168.1.100:3773/.well-known/t3/environment returned undeclared status 404.",
+    );
+    expect(container.textContent).toContain("MeshRouter did not answer at that address.");
+    expect(container.textContent).not.toContain("404");
 
     // Every other failure already says what happened.
     await submit("Invalid pairing credential.");

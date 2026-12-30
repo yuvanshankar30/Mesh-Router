@@ -16,12 +16,14 @@ import type {
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
-import { Pressable, type TextLayoutEvent, View } from "react-native";
+import { Pressable, type TextLayoutEvent, useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { lineLimit } from "../../lib/lineLimit";
+import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { MarkedText } from "@t3tools/client-runtime/errors";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
@@ -100,7 +102,7 @@ function CloudEnvironmentRowsContent(
   return (
     <View collapsable={false} className={cn("gap-3", showHeader && "mt-5")}>
       {showHeader ? (
-        <View className="px-2">
+        <View className="px-[8px]">
           <Text textRole="rowDetail" className="text-foreground-muted">
             MeshRouter Connect
           </Text>
@@ -305,6 +307,9 @@ function CloudEnvironmentRowShell(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const { fontScale } = useWindowDimensions();
+  // Beside large text, the controls leave a name too little room for one word.
+  const stacked = fontScale >= LARGE_TEXT_SCALE;
   const statusText =
     props.statusText ??
     environmentStatusText(
@@ -355,9 +360,18 @@ function CloudEnvironmentRowShell(props: {
       ? gt`Remove ${{ environment: props.label }} from this device`
       : undefined;
   return (
-    <View collapsable={false} className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5">
+    <View
+      collapsable={false}
+      className={cn(
+        "gap-3 bg-grouped-card px-4 py-3.5",
+        stacked ? "items-stretch" : "flex-row items-center",
+      )}
+    >
       <ContentContainer
-        className="min-w-0 flex-1 flex-row items-center gap-4 active:opacity-70"
+        className={cn(
+          "flex-row items-center gap-[16px] active:opacity-70",
+          !stacked && "min-w-0 flex-1",
+        )}
         accessibilityHint={props.onRemove ? gt`Long press to remove from this device` : undefined}
         accessibilityRole={props.onOpen ? "button" : undefined}
         accessibilityLabel={rowActionLabel}
@@ -366,7 +380,11 @@ function CloudEnvironmentRowShell(props: {
       >
         <EnvironmentConnectionIcon kind={props.machine} state={props.connectionState} />
         <View className="min-w-0 flex-1 gap-0.5">
-          <Text textRole="rowTitle" className="text-foreground" numberOfLines={1}>
+          <Text
+            textRole="rowTitle"
+            className="text-foreground"
+            numberOfLines={lineLimit(1, fontScale)}
+          >
             {props.label}
           </Text>
           {props.connectionError ? (
@@ -419,34 +437,37 @@ function CloudEnvironmentRowShell(props: {
           </StatusContainer>
         </View>
       </ContentContainer>
-      {props.onTogglePinned ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            props.pinned
-              ? gt`Unpin ${{ environment: props.label }}`
-              : gt`Pin ${{ environment: props.label }}`
-          }
-          accessibilityState={{ selected: props.pinned === true }}
-          onPress={props.onTogglePinned}
-          className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
-        >
-          <SymbolView
-            name="pin"
-            size={15}
-            tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-muted"}
-            type="monochrome"
-          />
-        </Pressable>
-      ) : null}
-      {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
-      <ThemedSwitch
-        accessibilityLabel={gt`Enable ${{ environment: props.label }}`}
-        style={{ alignSelf: "center" }}
-        disabled={props.disabled}
-        onValueChange={props.onValueChange}
-        value={props.value}
-      />
+      <View className="flex-row items-center justify-end gap-3">
+        {props.onTogglePinned ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              props.pinned
+                ? gt`Unpin ${{ environment: props.label }}`
+                : gt`Pin ${{ environment: props.label }}`
+            }
+            accessibilityState={{ selected: props.pinned === true }}
+            onPress={props.onTogglePinned}
+            hitSlop={5}
+            className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+          >
+            <SymbolView
+              name="pin"
+              size={15}
+              tintColorClassName={props.pinned ? "accent-foreground" : "accent-icon-muted"}
+              type="monochrome"
+            />
+          </Pressable>
+        ) : null}
+        {props.opensDetails ? <View className="h-6 w-px bg-icon-muted opacity-60" /> : null}
+        <ThemedSwitch
+          accessibilityLabel={gt`Enable ${{ environment: props.label }}`}
+          style={{ alignSelf: "center" }}
+          disabled={props.disabled}
+          onValueChange={props.onValueChange}
+          value={props.value}
+        />
+      </View>
     </View>
   );
 }
