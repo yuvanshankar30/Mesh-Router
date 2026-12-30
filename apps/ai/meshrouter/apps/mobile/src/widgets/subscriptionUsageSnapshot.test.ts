@@ -83,6 +83,63 @@ describe("subscription widget snapshots", () => {
     expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
     expect(snapshot.providers[0]?.windows[0]?.remaining).toBe(20);
   });
+  it("tells two accounts apart by short names, with the same order for every window", () => {
+    const weekly = { id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 10 } as const;
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations(
+        ["work", "home"].map((name) =>
+          provider({
+            instanceId: ProviderInstanceId.make(name),
+            displayName: "alex",
+            auth: { status: "authenticated", email: `alex@${name}.example` },
+            usageLimits: { checkedAt, windows: [window, weekly] },
+          }),
+        ),
+      ),
+      deepLink,
+    );
+    const names = snapshot.providers[0]?.windows.map((row) =>
+      row.accounts?.map((account) => account.name),
+    );
+    expect(names?.[0]).toHaveLength(2);
+    expect(new Set(names?.[0]).size).toBe(2);
+    expect(names?.[1]).toEqual(names?.[0]);
+    expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
+    expect(snapshot.text?.nextReset).toBe("Next reset {time}");
+    expect(snapshot.text?.moreInApp["2"]).toBeDefined();
+    expect(JSON.stringify(snapshot)).not.toContain("@");
+  });
+  it("keeps the account's own limits ahead of a single model's, and marks that one", () => {
+    const main = { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 10 } as const;
+    const model = { id: "seven_day_opus", kind: "weekly", label: "Weekly · Opus", usedPercent: 99 };
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({
+          driver: ProviderDriverKind.make("claudeAgent"),
+          usageLimits: { checkedAt, windows: [{ ...model, kind: "weekly" }, main] },
+        }),
+      ]),
+      deepLink,
+      1,
+    );
+    const claude = snapshot.providers.find((entry) => entry.name === "Claude");
+    expect(claude?.windows.map((row) => [row.label, row.scoped])).toEqual([["Weekly", undefined]]);
+    expect(claude?.totalWindows).toBe(2);
+  });
+  it("counts more accounts than windows for the rows a widget hides", () => {
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations(
+        Array.from({ length: 8 }, (_, index) =>
+          provider({
+            instanceId: ProviderInstanceId.make(`codex${index}`),
+            auth: { status: "authenticated", email: `user${index}@example.com` },
+          }),
+        ),
+      ),
+      deepLink,
+    );
+    expect(snapshot.text?.moreInApp["6"]).toMatch(/^6 more in /);
+  });
   it("extends widget expiry after unchanged polls via check-stamp deltas without resending catalogs", () => {
     const farReset = "2026-09-05T18:00:00.000Z";
     const models = Array.from({ length: 20 }, (_, index) => ({
