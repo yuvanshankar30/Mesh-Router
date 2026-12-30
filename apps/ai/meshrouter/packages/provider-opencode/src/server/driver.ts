@@ -761,7 +761,7 @@ export const OpenCodeDriver: ProviderDriver<
       {
         readonly fiber: Fiber.Fiber<
           Effect.Success<ReturnType<typeof OpenCodeRuntime.loadOpenCodeCommands>>,
-          unknown
+          OpenCodeRuntime.OpenCodeRuntimeError
         >;
         missed: boolean;
       }

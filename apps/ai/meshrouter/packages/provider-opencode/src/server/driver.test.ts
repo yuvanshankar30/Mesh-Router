@@ -890,11 +890,8 @@ it.layer(Layer.mergeAll(layer, Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, op
         const rescan = yield* instance.workspaceRescans!.pipe(Stream.runHead, Effect.forkChild);
         const scan = Effect.gen(function* () {
           const fiber = yield* Effect.forkChild(instance.snapshotForCwd!(openCode1SlowProject));
-          // Real requests settle between steps of the test clock.
-          while (fiber.pollUnsafe() === undefined) {
-            yield* Effect.promise(() => new Promise((resolve) => setImmediate(resolve)));
-            yield* TestClock.adjust("500 millis");
-          }
+          yield* TestClock.adjust("5 seconds");
+          yield* TestClock.adjust("15 seconds");
           return yield* Fiber.join(fiber);
         });
 
