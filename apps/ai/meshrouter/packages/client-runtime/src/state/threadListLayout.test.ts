@@ -251,6 +251,32 @@ describe("buildThreadListItems", () => {
     ]);
   });
 
+  it("counts the rows under Pinned, with the unpinned members a pinned group brings along", () => {
+    const group = { id: "group-a", name: "Alpha" };
+    const layoutOf = (searchQuery: string, pinnedAt: string | null) =>
+      buildThreadListItems({
+        threads: [
+          { ...active!, title: "Alpha", group: null },
+          { ...working!, title: "Alpha", group },
+          { ...pinned!, title: "Alpha", group, pinnedAt },
+        ],
+        environmentId: null,
+        searchQuery,
+        now: NOW,
+      });
+    const layout = layoutOf("", NOW);
+    expect(layout.pinnedEndIndex).toBe(2);
+    expect(
+      layout.items
+        .map((item) => item.thread.id)
+        .slice(0, 2)
+        .toSorted(),
+    ).toEqual([working!.id, pinned!.id].toSorted());
+    expect(layout.items[2]!.thread.id).toBe(active!.id);
+    expect(layoutOf("", null).pinnedEndIndex).toBe(0);
+    expect(layoutOf("alpha", NOW)).toMatchObject({ pinnedEndIndex: 0, items: { length: 3 } });
+  });
+
   it("sorts pinned and active threads once per shell update for move order and layout", () => {
     const at = (minute: number) => `2026-06-01T${String(minute).padStart(2, "0")}:00:00.000Z`;
     // Only the section sorts read order keys here, so key reads count sort passes.
