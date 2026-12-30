@@ -370,7 +370,7 @@ export function SettingsThreadRowsRouteScreen() {
               style={{ maxHeight: 320 }}
               showsVerticalScrollIndicator
             >
-              {samples.map((sample, index) => (
+              {samples.map((sample) => (
                 <ThreadListRow
                   key={sample.thread.id}
                   preview
@@ -396,7 +396,6 @@ export function SettingsThreadRowsRouteScreen() {
                   environmentMachine={showsEnvironments && sample.remote ? "laptop" : localMachine}
                   rowLayout={rowLayout}
                   selected={sample.thread.id === selectedId}
-                  showTrailingDivider={index < samples.length - 1}
                   onSelectThread={(selectedThread) =>
                     setSelectedId((current) =>
                       current === selectedThread.id ? null : selectedThread.id,

@@ -239,15 +239,15 @@ describe("buildThreadListItems", () => {
         row.type === "list-group"
           ? `group:${row.heading.section}:${row.heading.group.id}:${row.heading.collapsed}:${row.sharedWakeLabelText !== undefined}`
           : row.type === "list-thread"
-            ? `${row.item.thread.id}:end=${row.item.groupEnd === true}:active=${row.item.groupActive === true}:wake=${row.snoozeWakeLabelText !== undefined}:div=${row.showTrailingDivider}`
+            ? `${row.item.thread.id}:end=${row.item.groupEnd === true}:active=${row.item.groupActive === true}:wake=${row.snoozeWakeLabelText !== undefined}`
             : row.type,
       ),
     ).toEqual([
       "group:active:group-a:true:false",
-      `${pinned!.id}:end=false:active=false:wake=false:div=false`,
+      `${pinned!.id}:end=false:active=false:wake=false`,
       "list-snoozed-shelf",
       "group:snoozed:group-b:true:true",
-      `${settledOpen!.id}:end=true:active=true:wake=false:div=false`,
+      `${settledOpen!.id}:end=true:active=true:wake=false`,
     ]);
   });
 

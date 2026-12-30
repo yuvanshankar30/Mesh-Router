@@ -11,7 +11,6 @@ import {
   THREAD_LIST_GROUP_INSETS,
   THREAD_LIST_GROUP_RAIL_LIGHT_OPACITY,
   THREAD_LIST_ROW_CONTENT_CLASS_NAME,
-  THREAD_LIST_ROW_DIVIDERS,
   THREAD_LIST_SCREEN_INSET_CLASS_NAME,
   THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME,
   THREAD_LIST_SIDEBAR_ROW_STYLE,
@@ -1665,7 +1664,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly projectShown?: boolean;
   /** On a phone, no heading says that a found chat is pinned, so its row does. */
   readonly searchResult?: boolean;
-  readonly showTrailingDivider?: boolean;
   readonly selected?: boolean;
   readonly selectionMode?: boolean;
   readonly multiSelected?: boolean;
@@ -3097,12 +3095,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {sidebarPane ? (
           selectableCardContent
         ) : (
-          <View>
-            <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{selectableCardContent}</View>
-            {THREAD_LIST_ROW_DIVIDERS && props.showTrailingDivider ? (
-              <View className="ml-6 h-px bg-border-subtle" />
-            ) : null}
-          </View>
+          <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{selectableCardContent}</View>
         )}
       </RowPressable>
     ) : (

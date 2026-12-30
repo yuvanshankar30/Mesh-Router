@@ -148,7 +148,6 @@ export function nestThreadListRows(input: {
           },
           snoozeWakeLabelText: undefined,
           timeLabel: "",
-          showTrailingDivider: false,
           hasQueuedMessages: input.queuedThreadKeys.has(childKey),
           reorderSupported: false,
           canMoveUp: false,

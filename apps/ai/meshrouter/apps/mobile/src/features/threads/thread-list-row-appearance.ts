@@ -9,7 +9,6 @@ export const THREAD_LIST_SCREEN_INSET_CLASS_NAME = "px-6";
 export const THREAD_LIST_ROW_CONTENT_CLASS_NAME = "px-6 py-2.5";
 export const THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME = "px-6";
 export const THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME = "px-3";
-export const THREAD_LIST_ROW_DIVIDERS = true;
 export const THREAD_LIST_SIDEBAR_ROW_STYLE = {
   borderRadius: 12,
   paddingHorizontal: 12,

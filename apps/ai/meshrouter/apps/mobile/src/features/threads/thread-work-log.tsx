@@ -60,7 +60,10 @@ import {
   MessageId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@t3tools/contracts/orchestrationV2";
+import {
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  type OrchestrationV2ThreadChanges,
+} from "@t3tools/contracts/orchestrationV2";
 import type { ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
@@ -1463,10 +1466,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     readTitle ?? row.groupStandIn?.label ?? workEntryRowLabel(workEntry, expanded, messages);
   const expandedRetry = expanded && notice.type === "error" && notice.retry !== undefined;
   const lineCounts = knownLineChanges(notice.type === "file_change" ? notice : null);
-  const spokenCounts = lineCounts ? `, +${lineCounts.additions} −${lineCounts.deletions}` : "";
   const accessiblePreview =
     [previewText, expandedRetry ? displayText : answerPreview].filter(Boolean).join(": ") +
-    spokenCounts;
+    spokenLineCounts(lineCounts);
   const commandNotice =
     notice.type === "notification" && notice.summary === displayText
       ? commandNotificationLabel(notice)
@@ -1888,6 +1890,10 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   );
 };
 
+function spokenLineCounts(lines: OrchestrationV2ThreadChanges | null | undefined) {
+  return lines ? `, +${lines.additions} −${lines.deletions}` : "";
+}
+
 export function ThreadWorkGroupToggle(props: {
   readonly detailRef?: ScopedThreadRef | null | undefined;
   readonly environmentId: EnvironmentId;
@@ -1897,6 +1903,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly iconSubtleColor: import("react-native").ColorValue;
   readonly summary: string;
   readonly summaryKind: ToolGroupSummaryKind;
+  readonly lineChanges?: OrchestrationV2ThreadChanges | undefined;
   readonly summaryToolIcon?: "browser" | "device" | "t3-code" | "pull-request" | "brain";
   readonly themeAppearance: "light" | "dark";
   readonly toolSurface?: import("@t3tools/contracts/providerRuntime").ToolActivitySurface;
@@ -1924,7 +1931,8 @@ export function ThreadWorkGroupToggle(props: {
   const statusLabel = props.hasFailure
     ? gt`${{ preview: props.summary }}, tool call failed`
     : props.summary;
-  const accessibilityLabel = thought ? `${thought} ${statusLabel}` : statusLabel;
+  const accessibilityLabel =
+    (thought ? `${thought} ${statusLabel}` : statusLabel) + spokenLineCounts(props.lineChanges);
   const icon =
     props.summaryToolIcon ??
     (props.toolSurface
@@ -2005,6 +2013,7 @@ export function ThreadWorkGroupToggle(props: {
                 <WorkLogLabel>{props.summary}</WorkLogLabel>
               </>
             )}
+            {props.lineChanges ? <DiffCounts {...props.lineChanges} /> : null}
             <ThreadDisclosureChevron
               expanded={props.expanded}
               collapsedDirection="down"

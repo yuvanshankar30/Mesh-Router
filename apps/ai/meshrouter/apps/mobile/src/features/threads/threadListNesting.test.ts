@@ -29,7 +29,6 @@ const row = (
   item: { thread, variant, pinned, snoozed: false, wokeAt: null, isLast: false },
   snoozeWakeLabelText: undefined,
   timeLabel: "",
-  showTrailingDivider: false,
   hasQueuedMessages: false,
   reorderSupported: false,
   canMoveUp: false,

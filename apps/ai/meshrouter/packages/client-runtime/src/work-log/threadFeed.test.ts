@@ -1043,6 +1043,28 @@ describe("buildThreadFeed", () => {
     expect(summarizeToolGroup([activity.workEntry]).summary).toBe("Changed 3 files");
   });
 
+  it("sums the changed lines of a finished group of edits, and none when one is unknown", () => {
+    const edit = (id: string, lines: { additions?: number; deletions?: number }) =>
+      ({
+        ...base(id, "2026-06-20T00:00:04.000Z", 3),
+        type: "file_change",
+        fileName: `src/${id}.ts`,
+        ...lines,
+      }) satisfies OrchestrationV2TurnItem;
+    const toggle = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
+      deriveThreadFeedPresentation(
+        buildThreadFeed(items.map((item, index) => projected(item, index))),
+        null,
+        new Set([runId]),
+      ).find((row) => row.type === "work-toggle");
+    const first = edit("a", { additions: 40, deletions: 1 });
+    const failed = { ...edit("c", { additions: 9, deletions: 9 }), status: "failed" as const };
+    expect(toggle([first, edit("b", { additions: 2, deletions: 2 }), failed])).toMatchObject({
+      lineChanges: { additions: 42, deletions: 3 },
+    });
+    expect(toggle([first, edit("b", {})])).not.toHaveProperty("lineChanges");
+  });
+
   it("labels a running command without command text by its status", () => {
     const item: OrchestrationV2TurnItem = {
       ...base("commandless", "2026-06-20T00:00:02.000Z", 1),
