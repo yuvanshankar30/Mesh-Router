@@ -8,7 +8,7 @@ export function ComposerErrorNotice(props: {
 }) {
   const gt = useGT();
   return (
-    <View className="px-4 pb-3">
+    <View className="px-[16px] pb-[12px]">
       <Notice
         message={props.message}
         icon="exclamationmark.circle"

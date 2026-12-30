@@ -42,7 +42,7 @@ export function ComposerAttachmentButton(props: {
     >
       <View
         className={
-          filled ? "size-9 items-center justify-center rounded-full bg-secondary" : undefined
+          filled ? "size-[36px] items-center justify-center rounded-full bg-secondary" : undefined
         }
       >
         <SymbolView

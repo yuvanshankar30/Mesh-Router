@@ -162,7 +162,7 @@ export function UsageLimitRecoveryCard({
   return (
     <View
       accessibilityRole={chatGptLimit ? "alert" : undefined}
-      className="mx-4 mb-2 flex-row gap-2 rounded-[20px] border-continuous bg-grouped-card p-4"
+      className="mx-[16px] mb-2 flex-row gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]"
     >
       {chatGptLimit ? (
         <View className="pt-0.5">
@@ -255,7 +255,7 @@ function RecoveryAction(props: {
       disabled={props.disabled}
       hitSlop={{ left: 8, right: 8 }}
       onPress={props.onPress}
-      className="min-h-11 justify-center active:opacity-70"
+      className="min-h-[44px] justify-center active:opacity-70"
     >
       <Text
         className={

@@ -213,7 +213,7 @@ function PendingSecretRequestForm(props: {
       <View className="flex-row items-center justify-between gap-2">
         <Pressable
           accessibilityRole="button"
-          className="min-h-11 flex-1 flex-row items-center gap-1.5"
+          className="min-h-[44px] flex-1 flex-row items-center gap-1.5"
           onPress={() =>
             Dialog.alert(withTextDirectionMark(item.label), secretRequestPrivacyNote(item, m))
           }

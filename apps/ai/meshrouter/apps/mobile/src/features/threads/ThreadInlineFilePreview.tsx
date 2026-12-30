@@ -415,7 +415,7 @@ export function ThreadInlineFilePreview(props: PreviewProps) {
   }
   return (
     <View
-      className="my-1 overflow-hidden rounded-xl bg-grouped-card"
+      className="my-1 overflow-hidden rounded-[12px] bg-grouped-card"
       style={{ width: 280, maxWidth: "100%" }}
     >
       {player ?? (

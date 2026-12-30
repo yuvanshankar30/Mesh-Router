@@ -176,12 +176,12 @@ export function FloatingWorkingControl(props: {
     props.status !== null ? (
       <View
         pointerEvents={statusInteractive ? "box-none" : "none"}
-        className="h-11 items-center justify-center overflow-hidden"
+        className="h-[44px] items-center justify-center overflow-hidden"
       >
-        <Animated.View className="h-11" style={capsuleSizerStyle} />
+        <Animated.View className="h-[44px]" style={capsuleSizerStyle} />
         <View
           pointerEvents={statusInteractive ? "box-none" : "none"}
-          className="absolute h-11 items-center justify-center"
+          className="absolute h-[44px] items-center justify-center"
           style={{ width: labelWidth }}
         >
           <FloatingStatusLabel
@@ -208,7 +208,7 @@ export function FloatingWorkingControl(props: {
           onPress={extensionStatus.onPress}
           onLayout={(event) => setExtensionWidth(settleWidth(event.nativeEvent.layout.width))}
           style={{ maxWidth: availableLabelWidth * 0.5 }}
-          className="h-11 flex-row items-center px-3 active:opacity-70"
+          className="h-[44px] flex-row items-center px-3 active:opacity-70"
         >
           <Text className="shrink font-t3-medium text-xs text-foreground" numberOfLines={1}>
             {extensionStatus.label}
@@ -218,7 +218,7 @@ export function FloatingWorkingControl(props: {
       {actions.length > 0 ? (
         <View
           onLayout={(event) => setActionWidth(settleWidth(event.nativeEvent.layout.width))}
-          className="h-11 flex-row items-center"
+          className="h-[44px] flex-row items-center"
         >
           {actions.map((action) => (
             <Pressable
@@ -228,7 +228,7 @@ export function FloatingWorkingControl(props: {
               accessibilityState={{ disabled: action.disabled }}
               disabled={action.disabled}
               onPress={action.onPress}
-              className={`h-11 items-center justify-center px-3 active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
+              className={`h-[44px] items-center justify-center px-3 active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
             >
               <Text className="font-t3-medium text-xs text-foreground" numberOfLines={1}>
                 {action.label}
@@ -239,7 +239,7 @@ export function FloatingWorkingControl(props: {
       ) : null}
       {hasPreview ? (
         <View
-          className="h-11 flex-row items-center"
+          className="h-[44px] flex-row items-center"
           onLayout={(event) => setPreviewWidth(settleWidth(event.nativeEvent.layout.width))}
         >
           {props.devicePreview !== null ? (
@@ -260,7 +260,7 @@ export function FloatingWorkingControl(props: {
           accessibilityHint={gt`Opens this chat's agents`}
           onPress={props.onOpenAgents}
           onLayout={(event) => setAgentsWidth(settleWidth(event.nativeEvent.layout.width))}
-          className="h-11 flex-row items-center gap-1.5 px-3 active:opacity-70"
+          className="h-[44px] flex-row items-center gap-1.5 px-3 active:opacity-70"
         >
           {agents.live ? (
             <WorkingRing size={14} />
@@ -286,7 +286,7 @@ export function FloatingWorkingControl(props: {
           onPress={props.onOpenQueue}
           onLayout={(event) => setQueueWidth(settleWidth(event.nativeEvent.layout.width))}
           style={{ maxWidth: Math.min(overlayWidth, windowWidth) * 0.45 }}
-          className="h-11 flex-row items-center gap-2 px-3 active:opacity-70"
+          className="h-[44px] flex-row items-center gap-2 px-3 active:opacity-70"
         >
           <SymbolView name="list.number" size={13} tintColorClassName="accent-foreground" />
           <Text className="shrink font-t3-medium text-xs tabular-nums" numberOfLines={1}>
@@ -312,10 +312,14 @@ export function FloatingWorkingControl(props: {
       exiting={extensionOnly || reducedMotion ? undefined : CONTROL_EXITING}
     >
       {hasCapsule ? (
-        <View pointerEvents="box-none" className="flex-row items-center gap-4">
+        <View
+          pointerEvents="box-none"
+          className="flex-row items-center"
+          style={{ gap: CONTROL_ROW_GAP }}
+        >
           <Animated.View
             pointerEvents={capsuleInteractive ? "box-none" : "none"}
-            className="h-11 items-center justify-center overflow-hidden rounded-full bg-secondary"
+            className="h-[44px] items-center justify-center overflow-hidden rounded-full bg-secondary"
             style={capsuleStyle}
           >
             {capsuleContent}
@@ -494,7 +498,7 @@ function StatusLabelRow(props: {
   readonly onPress?: () => void;
 }) {
   const reducedMotion = useReducedMotion();
-  const rowClassName = `h-11 flex-row items-center px-4 ${props.className ?? ""}`;
+  const rowClassName = `h-[44px] flex-row items-center px-4 ${props.className ?? ""}`;
   return (
     <Animated.View
       className="absolute max-w-full"
@@ -526,7 +530,7 @@ function ScrollToEndButton(props: { readonly disabled?: boolean; readonly onPres
   return (
     <ControlPill
       accessibilityLabel={gt`Scroll to end`}
-      className="h-11 w-11 bg-secondary android:h-11 android:w-11"
+      className="h-[44px] w-[44px] bg-secondary android:h-[44px] android:w-[44px]"
       disabled={props.disabled}
       icon={{ ios: "chevron.down", android: "keyboard_arrow_down" }}
       onPress={props.onPress}
