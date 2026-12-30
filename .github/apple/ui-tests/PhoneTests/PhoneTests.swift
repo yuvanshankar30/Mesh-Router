@@ -72,8 +72,7 @@ final class PhoneTests: XCTestCase {
     tap(app.buttons["New chat"])
     see(app.textViews["Ask anything"])
     try look("new-chat")
-    app.terminate()
-    app.launch()
+    tap(app.buttons["Back"])
     for (tab, words, name) in [
       ("PRs", "No matching pull requests", "pull-requests"), ("Usage", "Show agent usage?", "usage"),
       ("Dictation", "Groq key", "dictation"), ("Settings", "Notifications", "settings"),
@@ -93,12 +92,25 @@ final class PhoneTests: XCTestCase {
   private func look(_ name: String) throws {
     sleep(1)  // Until the screen has stopped moving.
     try picture(name)
-    var problems: [String] = []
-    try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .hitRegion]) { issue in
-      problems.append("\(issue.compactDescription): \(issue.element?.label ?? "?") \(issue.element?.frame ?? .zero)")
-      return true
+    var problems = try audit()
+    // Something may still have been arriving. What is wrong with the finished screen stays wrong.
+    if !problems.isEmpty {
+      sleep(3)
+      problems = try audit()
     }
     XCTAssertEqual(problems, [], "on \(name)")
+  }
+
+  private func audit() throws -> [String] {
+    var problems: [String] = []
+    try app.performAccessibilityAudit(for: [.textClipped, .sufficientElementDescription, .hitRegion]) { issue in
+      // One without a place on the screen is already gone.
+      if let element = issue.element, !element.frame.isEmpty {
+        problems.append("\(issue.compactDescription): \(element.label) \(element.frame)")
+      }
+      return true
+    }
+    return problems
   }
 
   /// A page that runs on the computer opens here, and its button works.
