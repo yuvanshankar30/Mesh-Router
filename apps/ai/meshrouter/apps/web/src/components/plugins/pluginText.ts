@@ -1,4 +1,5 @@
 import type { PluginItem, PluginPart } from "@t3tools/contracts/plugins";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -23,4 +24,9 @@ export function pluginTypeLabel(
     .slice(0, 3)
     .map((part) => resolve(PART_LABELS[part]))
     .join(", ");
+}
+
+/** The product names of the agents that have plugins. They stay as they are in every language. */
+export function pluginAgentName(driver: ProviderDriverKind | string): string {
+  return driver === "claudeAgent" ? "Claude" : driver === "codex" ? "Codex" : driver;
 }
