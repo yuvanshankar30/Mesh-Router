@@ -9,7 +9,12 @@ type Step =
   // A snapshot at `at` ms, and the text it delivers at once (null when held back).
   | { readonly at: number; readonly text: string; readonly shows: string | null }
   | { readonly at: number; readonly final: string; readonly hidden?: true }
-  | { readonly id: string; readonly at: number; readonly text: string; readonly shows: string }
+  | {
+      readonly id: string;
+      readonly at: number;
+      readonly text: string;
+      readonly shows: string | null;
+    }
   // Held snapshots due by `idle` ms, delivered whole.
   | { readonly idle: number; readonly shows: ReadonlyArray<string> }
   | { readonly dueAt: number | null };
@@ -230,6 +235,70 @@ const paragraphCases: ReadonlyArray<{
       { at: 1_300, text: '::browser-complete{title="A"} is', shows: null },
       { idle: 2_100, shows: ['::browser-complete{title="A"} is'] },
       { at: 2_200, final: '::browser-complete{title="A"} is like ::browser-complete{title="B"}' },
+    ],
+  },
+  {
+    name: "a turn's first sentence before its paragraph ends, then paragraphs",
+    steps: [
+      { at: 0, text: "I will look at", shows: null },
+      { at: 100, text: "I will look at the files. Then", shows: "I will look at the files." },
+      { at: 600, text: "I will look at the files. Then change them. And", shows: null },
+      {
+        at: 700,
+        text: "I will look at the files. Then change them. And test.\n\nNext",
+        shows: "I will look at the files. Then change them. And test.\n\n",
+      },
+    ],
+  },
+  {
+    name: "a turn's first words after 400 ms without a sentence end",
+    steps: [
+      { at: 0, text: "Looking through the", shows: null },
+      { at: 399, text: "Looking through the whole proj", shows: null },
+      {
+        at: 400,
+        text: "Looking through the whole project fo",
+        shows: "Looking through the whole project",
+      },
+      { at: 900, text: "Looking through the whole project for it", shows: null },
+    ],
+  },
+  {
+    name: "no first words that cut Markdown or a number",
+    steps: [
+      { at: 0, text: "Run the `npm test. now", shows: null },
+      {
+        at: 100,
+        text: "Run the `npm test. now` first. Then",
+        shows: "Run the `npm test. now` first.",
+      },
+    ],
+  },
+  {
+    name: "no first words with unfinished bold",
+    steps: [
+      { at: 0, text: "This step is **very important. Do", shows: null },
+      {
+        at: 100,
+        text: "This step is **very important. Do** it now. Then",
+        shows: "This step is **very important. Do** it now.",
+      },
+    ],
+  },
+  {
+    name: "no sentence end after a number",
+    steps: [{ at: 0, text: "The change is in version 2. It", shows: null }],
+  },
+  {
+    name: "only the first reply of a turn early",
+    steps: [
+      {
+        id: "a",
+        at: 0,
+        text: "I will look at the files. Then",
+        shows: "I will look at the files.",
+      },
+      { id: "b", at: 900, text: "Now I am changing the files. And", shows: null },
     ],
   },
   {

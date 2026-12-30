@@ -78,6 +78,7 @@ import {
   expandEnvironmentReferences,
 } from "../mcp/mcpEnvironmentReferences.ts";
 import { readLoginShellVariables } from "../os-jank.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
@@ -110,6 +111,13 @@ import * as ThreadViewers from "./ThreadViewers.ts";
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
 const NO_RESUME_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+// Opening a provider process costs seconds, so the most recently used few that can resume stay up
+// longer while memory allows. Each can hold hundreds of MB, hence the cap.
+const WARM_IDLE_TIMEOUT_MS = 12 * 60 * 1000;
+const WARM_SESSION_LIMIT = 3;
+const WARM_CHECK_INTERVAL_MS = 30 * 1000;
+/** Warm sessions close early below this share of the machine's memory. */
+const WARM_MIN_AVAILABLE_MEMORY_SHARE = 1 / 8;
 const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
 const RELEASE_SCOPE_CLOSE_TIMEOUT_MS = 30 * 1000;
 /** Past adapters' own 10 s stop fallbacks, so they settle first when the provider answers at all. */
@@ -420,6 +428,8 @@ interface LiveSessionEntry {
   readonly superseded: Deferred.Deferred<void> | undefined;
   readonly busyTurns: ReadonlySet<string>;
   readonly idleFiber: Fiber.Fiber<unknown, unknown> | null;
+  /** When the current idle timer started; ranks which idle sessions stay warm. */
+  readonly idleSinceMs: number;
   readonly pinnedSinceMs: number | null;
   /** Keyed by native thread: a fresh session leaves the replaced one to unload on its own timer. */
   readonly idleThreadUnloads: ReadonlyMap<ProviderThreadId, IdleThreadUnload>;
@@ -777,6 +787,66 @@ export const layerWithOptions = (
         const loaded = entry.loadedProviderThreadKeyByThread.get(pending.threadId);
         return loaded !== undefined && isLoadKeyFor(loaded, pending.providerThread);
       };
+      const canResumeSession = (runtime: ProviderAdapter.ProviderAdapterSessionRuntime) =>
+        runtime.canResumeAfterRestart ??
+        runtime.providerSession.capabilities.turns.supportsNativeResume === true;
+      /** Resumable sessions that take the default idle timeout, the only ones kept warm. */
+      const takesDefaultTimeout = (runtime: ProviderAdapter.ProviderAdapterSessionRuntime) =>
+        (options.idleTimeoutMs ?? runtime.idleTimeoutMs) === undefined && canResumeSession(runtime);
+      // Without a memory reading nothing stays warm.
+      const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
+      const memoryShort = Option.match(hostResources, {
+        onNone: () => Effect.succeed(true),
+        onSome: (host) =>
+          Effect.all([host.readPressure, host.read]).pipe(
+            Effect.map(
+              ([pressure, snapshot]) =>
+                pressure.memory !== "none" ||
+                snapshot.availableMemoryBytes <
+                  snapshot.totalMemoryBytes * WARM_MIN_AVAILABLE_MEMORY_SHARE,
+            ),
+            Effect.catchCause(() => Effect.succeed(true)),
+          ),
+      });
+      const isAmongNewestIdle = (
+        entries: ReadonlyMap<string, LiveSessionEntry>,
+        entry: LiveSessionEntry,
+      ) =>
+        [...entries.values()].filter(
+          (other) =>
+            other !== entry &&
+            other.busyTurns.size === 0 &&
+            other.idleFiber !== null &&
+            takesDefaultTimeout(other.runtime) &&
+            (other.idleSinceMs - entry.idleSinceMs || other.openGeneration - entry.openGeneration) >
+              0,
+        ).length < WARM_SESSION_LIMIT;
+      /** Returns once the idle session should close; false when another runtime took its place. */
+      const keepWarm = Effect.fnUntraced(function* (
+        runtime: ProviderAdapter.ProviderAdapterSessionRuntime,
+        idleStartedAt: number,
+        requestIdleRelease: Deferred.Deferred<void> | undefined,
+      ) {
+        while (true) {
+          const entries = yield* Ref.get(sessions);
+          const entry = entries.get(sessionKey(runtime.providerSessionId));
+          if (entry?.runtime !== runtime) return false;
+          const remaining = idleStartedAt + WARM_IDLE_TIMEOUT_MS - (yield* Clock.currentTimeMillis);
+          if (
+            remaining <= 0 ||
+            !isAmongNewestIdle(entries, entry) ||
+            (requestIdleRelease && (yield* Deferred.isDone(requestIdleRelease))) ||
+            (yield* memoryShort)
+          ) {
+            return true;
+          }
+          // A login changed outside needs a new process, so it ends the wait.
+          const invalidated = yield* (entry.viewedIdlePolicy?.invalidated ?? Effect.never).pipe(
+            Effect.timeoutOption(Math.min(WARM_CHECK_INTERVAL_MS, remaining)),
+          );
+          if (Option.isSome(invalidated)) return true;
+        }
+      });
       const checkWhenIdle = Effect.fnUntraced(function* (
         runtime: ProviderAdapter.ProviderAdapterSessionRuntime,
         check: Effect.Effect<void | "retry">,
@@ -784,9 +854,7 @@ export const layerWithOptions = (
         requestIdleRelease?: Deferred.Deferred<void>,
       ) {
         const override = options.idleTimeoutMs ?? runtime.idleTimeoutMs;
-        const canResume =
-          runtime.canResumeAfterRestart ??
-          runtime.providerSession.capabilities.turns.supportsNativeResume === true;
+        const canResume = canResumeSession(runtime);
         const timeout = Math.max(
           1,
           override ?? (canResume ? DEFAULT_IDLE_TIMEOUT_MS : NO_RESUME_IDLE_TIMEOUT_MS),
@@ -809,7 +877,10 @@ export const layerWithOptions = (
             );
             if (Option.isSome(invalidated)) break;
           }
-          return true;
+          // A thread unload inside a shared process costs no restart, so only sessions stay.
+          return startedAt === undefined || providerThreadId !== undefined
+            ? true
+            : yield* keepWarm(runtime, startedAt, requestIdleRelease);
         });
         let update = requestIdleRelease;
         do {
@@ -2366,6 +2437,7 @@ export const layerWithOptions = (
           return;
         }
 
+        const idleSinceMs = yield* Clock.currentTimeMillis;
         // A pending update can skip the timer. Register the checking fiber before it can release.
         yield* Effect.gen(function* () {
           const idleFiber = yield* Effect.fiber;
@@ -2378,6 +2450,7 @@ export const layerWithOptions = (
             updated.set(key, {
               ...latestEntry,
               idleFiber,
+              idleSinceMs,
               ...(options?.providerActivity === true ? { pinnedSinceMs: null } : {}),
             });
             return [latestEntry.idleFiber, updated] as const;
@@ -4330,6 +4403,7 @@ export const layerWithOptions = (
                 superseded,
                 busyTurns: new Set(),
                 idleFiber: null,
+                idleSinceMs: 0,
                 pinnedSinceMs: null,
                 idleThreadUnloads: new Map(),
                 internetAddressByThread: new Map(),
