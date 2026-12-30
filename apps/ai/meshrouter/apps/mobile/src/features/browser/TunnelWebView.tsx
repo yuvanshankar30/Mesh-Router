@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_X_HEADER } from "@t3tools/contracts/legacyNames";
 import { requireNativeModule, requireNativeView } from "expo";
 import { useRef, type Ref } from "react";
 import {
@@ -34,8 +35,11 @@ export interface TunnelWebViewRef {
 }
 
 const PreviewTunnel = requireNativeModule<{
+  /** iOS only. */
+  setPortRefusedHeader?(name: string): void;
   resolveAccess(requestId: string, url: string | null): void;
 }>("T3PreviewTunnel");
+PreviewTunnel.setPortRefusedHeader?.(`${OLD_X_HEADER}tunnel-port-refused`);
 
 const NativeTunnelWebView = requireNativeView<
   ViewProps & {
