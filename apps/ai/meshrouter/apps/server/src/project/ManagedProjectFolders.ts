@@ -115,6 +115,11 @@ export class ManagedProjectFolders extends Context.Service<
   ManagedProjectFolders,
   {
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
+    /**
+     * The last scratchRoot found, without a disk or Git check. Before the first one it waits
+     * briefly, then answers none. settledScratchRoot delivers what this missed.
+     */
+    readonly quickScratchRoot: Effect.Effect<Option.Option<string>>;
     /** Like scratchRoot, but waits out failed Git checks until Git answers. */
     readonly settledScratchRoot: Effect.Effect<Option.Option<string>>;
     /**
@@ -229,6 +234,8 @@ function describeCommitFailure(stderr: string): string {
   return lines.at(-1) ?? "Git could not make the first commit.";
 }
 
+const QUICK_SCRATCH_ROOT_TIMEOUT = Duration.millis(200);
+
 const settledProbeRetry = Schedule.exponential("1 second").pipe(
   Schedule.modifyDelay(({ duration }) =>
     Effect.succeed(Duration.min(duration, Duration.minutes(1))),
@@ -319,11 +326,27 @@ const make = Effect.gen(function* () {
       ),
       Effect.orElseSucceed(() => root),
     );
+  let lastScratchRoot = Option.none<string>();
   const rootFromProbe = (probed: Result.Result<string, ScratchUnavailableError>) =>
     Result.isSuccess(probed)
-      ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
+      ? scratchProjectRoot(probed.success).pipe(
+          Effect.asSome,
+          Effect.tap((root) =>
+            Effect.sync(() => {
+              lastScratchRoot = root;
+            }),
+          ),
+        )
       : Effect.succeedNone;
   const scratchRoot = scratchProbe.pipe(Effect.flatMap(rootFromProbe));
+  const quickScratchRoot = Effect.suspend(() =>
+    Option.isSome(lastScratchRoot)
+      ? Effect.succeed(lastScratchRoot)
+      : scratchRoot.pipe(
+          Effect.timeoutOption(QUICK_SCRATCH_ROOT_TIMEOUT),
+          Effect.map(Option.flatten),
+        ),
+  );
   const settledScratchRoot = probe.pipe(
     // oxlint-disable-next-line t3code/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
     Effect.retry({ schedule: settledProbeRetry }),
@@ -623,6 +646,7 @@ const make = Effect.gen(function* () {
 
   return ManagedProjectFolders.of({
     scratchRoot,
+    quickScratchRoot,
     settledScratchRoot,
     relocateScratchProject,
     ensureScratchProject,

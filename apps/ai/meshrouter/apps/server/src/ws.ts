@@ -164,6 +164,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -387,6 +388,9 @@ import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
+// Effect gives up its turn every 2,048 steps by default, and on a busy server every turn waits
+// behind other work: a chat list took 35. Work for a connected client gets more done per turn.
+const CONNECTION_OPS_PER_TURN = 16_384;
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
@@ -497,15 +501,13 @@ const withLateConfigDiscovery = <E, R>(
     Stream.map((endpoints) => ({ type: "directEndpointsResolved" as const, endpoints })),
   );
 
-  // A Git check that timed out during the snapshot left scratch off; deliver it once Git answers.
-  const lateScratchRoot =
-    config.scratchWorkspaceRoot === undefined
-      ? Stream.fromEffect(scratchRoot).pipe(
-          Stream.catchCause(() => Stream.empty),
-          Stream.filter(Option.isSome),
-          Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
-        )
-      : Stream.empty;
+  // The snapshot does not wait for the disk or Git, so its scratch folder can be missing or old.
+  const lateScratchRoot = Stream.fromEffect(scratchRoot).pipe(
+    Stream.catchCause(() => Stream.empty),
+    Stream.filter(Option.isSome),
+    Stream.filter((root) => root.value !== config.scratchWorkspaceRoot),
+    Stream.map((root) => ({ type: "scratchRootResolved" as const, root: root.value })),
+  );
 
   return Stream.merge(
     labelledUpdates,
@@ -2368,7 +2370,7 @@ export const layerServerConfigWsRpc = (options: {
             currentSettings: serverSettings.getSettings,
             environment: serverEnvironment.getDescriptor,
             auth: serverAuth.getDescriptor(),
-            scratchWorkspaceRoot: managedFolders.scratchRoot,
+            scratchWorkspaceRoot: managedFolders.quickScratchRoot,
             lastEventLoopStall: eventLoopMonitor.latestNoticeableStall,
           },
           { concurrency: "unbounded" },
@@ -5275,6 +5277,7 @@ export const makeWsRoute = <E, R>(
         const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
         yield* startRpcServer(connection).pipe(
           Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
+          Effect.provideService(Scheduler.MaxOpsBeforeYield, CONNECTION_OPS_PER_TURN),
           Effect.forkScoped,
         );
         return httpEffect;
