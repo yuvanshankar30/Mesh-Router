@@ -17,6 +17,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as DocumentText from "./DocumentText.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderCredentialStore from "./ProviderCredentialStore.ts";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 
 export const layer = Layer.effect(
   ProviderHost.ProviderHost,
@@ -33,6 +34,8 @@ export const layer = Layer.effect(
     );
     // Optional so hosts built without the preview layer still construct.
     const portDiscovery = yield* Effect.serviceOption(PortScanner.PortDiscovery);
+    // Optional for the same reason as the lifecycle events.
+    const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
     // Optional like the services above; without it the bundled policy still applies.
     const manifest = yield* Effect.serviceOption(ModelManifest.ModelManifest);
     const currentManifest = Option.match(manifest, {
@@ -56,11 +59,30 @@ export const layer = Layer.effect(
         changes: serverSettings.streamChanges,
         subscribe: serverSettings.subscribeChanges,
       },
-      shouldRunBackgroundWork: backgroundPolicy.shouldRunScopeWork,
+      shouldRunBackgroundWork: Option.match(upkeep, {
+        onNone: () => backgroundPolicy.shouldRunScopeWork,
+        // A provider asks twice, without and with its instance. Only the second can be paced.
+        onSome: (pacing) => (scope) =>
+          scope.type !== "provider-status"
+            ? backgroundPolicy.shouldRunScopeWork(scope)
+            : scope.instanceId === undefined
+              ? Effect.succeed(false)
+              : Effect.gen(function* () {
+                  const wanted =
+                    (yield* backgroundPolicy.shouldRunScopeWork({ type: scope.type })) ||
+                    (yield* backgroundPolicy.shouldRunScopeWork(scope));
+                  return wanted && (yield* pacing.checkDue(scope.instanceId!));
+                }),
+      }),
       isBaseDirShared: Effect.sync(() => isOtherServerOnBaseDir(config.baseDir, config.stateDir)),
       ...Option.match(lifecycleEvents, {
         onNone: () => ({}),
-        onSome: (events) => ({ awaitServerReady: events.awaitReady }),
+        onSome: (events) => ({
+          awaitServerReady: Option.match(upkeep, {
+            onNone: () => events.awaitReady,
+            onSome: (pacing) => events.awaitReady.pipe(Effect.andThen(pacing.startSlot)),
+          }),
+        }),
       }),
       ...Option.match(portDiscovery, {
         onNone: () => ({}),

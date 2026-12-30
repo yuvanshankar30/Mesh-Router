@@ -53,6 +53,7 @@ import {
   resolveProviderStatusCachePath,
   writeProviderStatusCache,
 } from "./providerStatusCache.ts";
+import * as ProviderUpkeep from "./ProviderUpkeep.ts";
 import type {
   ProviderInstance,
   ProviderWorkspaceSnapshot,
@@ -116,6 +117,11 @@ export class ProviderRegistry extends Context.Service<
       readonly fresh?: boolean;
       /** Skip providers whose scan finds only skills and commands. */
       readonly modelsOnly?: boolean;
+      /**
+       * Answer at once with a complete but expired scan and rescan afterwards. Clients are told
+       * to fetch again only if the rescan differs.
+       */
+      readonly allowStale?: boolean;
     }) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
     /**
@@ -555,6 +561,8 @@ export const layer = Layer.effect(
     const installationGate = yield* Effect.serviceOption(
       ProviderInstallationGate.ProviderInstallationGate,
     );
+    // Optional so registries built without it read at once.
+    const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
     if (Option.isSome(installationGate)) {
       yield* installationGate.value.setInstallationResolver((instanceId) =>
         instanceRegistry
@@ -1455,6 +1463,9 @@ export const layer = Layer.effect(
       readonly modelsOnly?: boolean;
       // Set by an instance's own report that its workspace skills changed.
       readonly rescan?: ProviderInstance;
+      readonly allowStale?: boolean;
+      // Set on the rescan behind a stale answer, whose client must hear of a change.
+      readonly notify?: boolean;
     }
     const scanWorkspaceSnapshot = (
       input: WorkspaceSnapshotRefresh,
@@ -1505,6 +1516,21 @@ export const layer = Layer.effect(
           !isProviderWorkspaceSnapshotPending(scannedFrom) &&
           isProviderWorkspaceSnapshotCurrent(scannedFrom, DateTime.toEpochMillis(now)))
       ) {
+        return providers;
+      }
+      if (
+        input.allowStale &&
+        !input.fresh &&
+        !input.rescan &&
+        scannedFrom &&
+        !isProviderWorkspaceSnapshotPending(scannedFrom) &&
+        (scannedFrom.fallbackCwd === undefined || scannedFrom.fallbackCwd === fallbackCwd)
+      ) {
+        const rescan = scanWorkspaceSnapshot({ ...input, allowStale: false, notify: true });
+        yield* (Option.isSome(upkeep) ? upkeep.value.turn(rescan) : rescan).pipe(
+          Effect.ignoreCause({ log: true }),
+          Effect.forkIn(serviceScope),
+        );
         return providers;
       }
       // Use scan start for TTL, not checkedAt inherited from the machine health check.
@@ -1567,7 +1593,7 @@ export const layer = Layer.effect(
                   // Clients keep fetched snapshots, so a changed rescan must tell them to fetch again.
                   const rescanned = workspaceSnapshotOf(scanned);
                   const held = heldBeforeWait ?? scanBase;
-                  return input.rescan &&
+                  return (input.rescan || input.notify) &&
                     !(
                       Equal.equals(rescanned?.skills, held?.skills) &&
                       Equal.equals(rescanned?.models, held?.models) &&
@@ -1738,9 +1764,19 @@ export const layer = Layer.effect(
     ) {
       if (!instance.enabled || !instance.snapshot.refreshUsage) return;
       const providerSource = buildSnapshotSource(instance);
-      const result = yield* instance.snapshot
-        .refreshUsage({ fresh })
-        .pipe(Effect.andThen(readInstanceSnapshot(instance)), Effect.exit);
+      const read = instance.snapshot.refreshUsage({ fresh });
+      const paced =
+        fresh || Option.isNone(upkeep)
+          ? read
+          : upkeep.value.readUsage(
+              instance,
+              (yield* instance.snapshot.getSnapshot).usageLimits,
+              read.pipe(
+                Effect.andThen(instance.snapshot.getSnapshot),
+                Effect.map((provider) => provider.usageLimits),
+              ),
+            );
+      const result = yield* paced.pipe(Effect.andThen(readInstanceSnapshot(instance)), Effect.exit);
       if (!(yield* isCurrentInstance(instance))) return;
       if (Exit.isFailure(result)) {
         if (Cause.hasInterruptsOnly(result.cause)) return yield* Effect.interrupt;
@@ -1806,7 +1842,8 @@ export const layer = Layer.effect(
 
     const refreshAllUsageLimits = Effect.fn("refreshAllUsageLimits")(function* () {
       const claimed = yield* claimUsageLimitsRefresh;
-      yield* Deferred.await(claimed.completion);
+      // Paced reads take their turn; new limits arrive with the providers' changes.
+      if (Option.isNone(upkeep)) yield* Deferred.await(claimed.completion);
     });
 
     const refreshUsageLimits = Effect.fn("ProviderRegistry.refreshUsageLimits")(function* (
@@ -1829,7 +1866,10 @@ export const layer = Layer.effect(
         return;
       }
       const instance = live.get(instanceId);
-      if (instance) yield* refreshOneUsage(instance, fresh);
+      if (!instance) return;
+      const read = refreshOneUsage(instance, fresh);
+      if (fresh || Option.isNone(upkeep)) yield* read;
+      else yield* Effect.forkIn(read.pipe(Effect.ignoreCause({ log: true })), serviceScope);
     });
 
     return {

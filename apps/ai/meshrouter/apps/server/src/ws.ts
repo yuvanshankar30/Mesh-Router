@@ -263,6 +263,7 @@ import {
   userFacingDispatchErrorMessage,
 } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import * as ProviderUpkeep from "./provider/ProviderUpkeep.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
@@ -2587,6 +2588,8 @@ export const layerServerConfigWsRpc = (options: {
                   cwd: input.cwd,
                   scanCwd: yield* projectService.workspaceScanDirectory(input.cwd),
                   fresh: input.fresh === true,
+                  // A composer gets the last scan at once; a change reaches it after the rescan.
+                  allowStale: input.workspaceSnapshotsOnDemand === true,
                 })
               : input.reloadSecrets === true
                 ? providerRegistry.reloadSecretsAndRefresh(input.instanceId)
@@ -5231,6 +5234,9 @@ export const makeWsRoute = <E, R>(
           failEnvironmentInternal("internal_error", error),
         ),
       );
+      // Whoever just connected goes first: upkeep waits.
+      const upkeep = yield* Effect.serviceOption(ProviderUpkeep.ProviderUpkeep);
+      if (Option.isSome(upkeep)) yield* upkeep.value.clientConnected;
       // Desktop bootstrap sessions connect to their own backend, including same-machine WSL.
       if (session.subject === "desktop-bootstrap") {
         delete NodeHttpServerRequest.toIncomingMessage(request).headers["sec-websocket-extensions"];
