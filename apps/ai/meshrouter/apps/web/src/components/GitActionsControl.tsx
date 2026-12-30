@@ -4,6 +4,7 @@ import { mSource, msg, part, plural, T, useGT, useMessages, Var, select } from "
 import type { MessageResolver } from "../i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useDiffTotalFormat } from "./chat/DiffStatLabel";
+import { preloadRightPanelSurface } from "./chat/rightPanelSurfacePreload";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
@@ -984,6 +985,8 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   );
 }
 
+const preloadChanges = () => preloadRightPanelSurface("diff");
+
 interface FailedCommit {
   readonly message: string;
   readonly excludedFiles: ReadonlySet<string>;
@@ -1859,6 +1862,8 @@ function CheckoutGitActionsControl({
                 size="sm"
                 part="row"
                 disabled={!onOpenChanges}
+                onPointerEnter={preloadChanges}
+                onFocus={preloadChanges}
                 onClick={onOpenChanges}
               />
             }

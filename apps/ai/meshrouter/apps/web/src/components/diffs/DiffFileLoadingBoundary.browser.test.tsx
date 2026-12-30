@@ -41,6 +41,8 @@ describe("DiffFileLoadingBoundary", () => {
     await screen.rerender(<DiffFileLoadingBoundary load={() => load()} count={8} />);
 
     await expect.element(screen.getByRole("status", { name: "Loading diff…" })).toBeInTheDocument();
+    // Every file's header is in the list already; a skeleton here would promise more files.
+    expect(screen.container.querySelector('[data-slot="skeleton"]')).toBeNull();
     expect(observer.observeCount).toBe(1);
     expect(load).toHaveBeenCalledTimes(1);
 
