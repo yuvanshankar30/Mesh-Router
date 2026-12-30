@@ -26,7 +26,8 @@ import {
 const TILE_SIZE = 48;
 
 type TileSource =
-  | ProjectIconGlyph
+  // Uncolored letters are drawn in theme colors, so each scheme keeps its own picture of them.
+  | (ProjectIconGlyph & { readonly scheme?: FaviconColorScheme })
   | { readonly kind: "svg"; readonly uri: string; readonly scheme: FaviconColorScheme };
 type TileContent = ProjectIconGlyph | { readonly kind: "svg"; readonly ast: JsxAST };
 
@@ -112,7 +113,11 @@ export function readProjectChipImage(
 ): string | null {
   if (icon.kind === "favicon" && !icon.uri.startsWith(SVG_DATA_URL_PREFIX)) return icon.uri;
   const image = tileImageAtom(
-    icon.kind === "favicon" ? { kind: "svg", uri: icon.uri, scheme } : icon,
+    icon.kind === "favicon"
+      ? { kind: "svg", uri: icon.uri, scheme }
+      : icon.kind === "monogram" && icon.color === null
+        ? { ...icon, scheme }
+        : icon,
   );
   return AsyncResult.getOrElse(read(image), () => null);
 }
@@ -194,7 +199,7 @@ function GlyphTile(props: { readonly glyph: ProjectIconGlyph }) {
   );
 }
 
-function MonogramTile(props: { readonly text: string; readonly color: ProjectIconColor }) {
+function MonogramTile(props: { readonly text: string; readonly color: ProjectIconColor | null }) {
   const classNames = projectIconColorClassNames(props.color);
   const background = useResolveClassNames(classNames.background);
   const foreground = useResolveClassNames(`font-mono ${classNames.text}`);
@@ -213,7 +218,7 @@ function MonogramTile(props: { readonly text: string; readonly color: ProjectIco
         textAnchor="middle"
         fill={String(foreground.color)}
         fontFamily={typeof foreground.fontFamily === "string" ? foreground.fontFamily : undefined}
-        fontWeight="700"
+        fontWeight="600"
         fontSize={fontSize}
       >
         {props.text}

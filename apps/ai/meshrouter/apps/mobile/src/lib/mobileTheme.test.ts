@@ -85,6 +85,7 @@ describe("mobile themes", () => {
         themeColorToNativeColor(colors.sidebarRowHover),
       );
       expect(variables["--color-card"]).toBe(themeColorToNativeColor(colors.surface));
+      expect(variables["--color-input"]).toBe(variables["--color-secondary"]);
       expect(variables["--color-composer-surface"]).toBe(
         themeColorWithAlpha(variables["--color-grouped-card"], appearance === "dark" ? 0.9 : 0.94),
       );
@@ -120,6 +121,8 @@ describe("mobile themes", () => {
         ["--color-foreground", "--color-grouped-card"],
         ["--color-foreground-muted", "--color-grouped-card"],
         ["--color-placeholder", "--color-grouped-card"],
+        ["--color-foreground", "--color-input"],
+        ["--color-placeholder", "--color-input"],
         ["--color-secondary-foreground", "--color-secondary"],
         ["--color-user-bubble-foreground", "--color-user-bubble"],
         ["--color-warning-foreground", "--color-warning"],
