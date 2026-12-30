@@ -7,6 +7,7 @@ import { isValidElement, useEffect, useRef } from "react";
 import { StyleSheet } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../lib/device-type";
+import { themeColorWithAlpha } from "../lib/mobileTheme";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
 import type { ScreenOptions } from "./StackHeader";
@@ -27,6 +28,8 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+// Not quite opaque, or UIKit may lay pages out below the bar instead of under it.
+const PAGE_HEADER_ALPHA = 0.97;
 
 type HeaderItem = NonNullable<NonNullable<StackHeaderConfigProps["ios"]>["leadingItems"]>[number];
 type ToolbarItem =
@@ -36,6 +39,7 @@ type ToolbarItem =
 type Options = ScreenOptions & {
   readonly unstable_navigationItemStyle?: "editor" | "navigator";
   readonly unstable_headerMinimizationBehavior?: StackHeaderMinimizationBehaviorIOS;
+  readonly headerOnPage?: boolean;
   readonly headerSubtitle?: string;
   readonly headerTitleMenu?: StackHeaderMenuIOS;
   readonly unstable_headerSubtitle?: string;
@@ -306,10 +310,18 @@ export function V5StackHeader(props: {
     );
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
+  const pageColor = StyleSheet.flatten(options.contentStyle)?.backgroundColor;
   const appearance = {
     // Clear colors remove UIKit material; let translucent bars supply their own blur background.
     backgroundColor: options.headerTransparent
-      ? undefined
+      ? options.headerOnPage && deviceType === "phone"
+        ? themeColorWithAlpha(
+            typeof pageColor === "string" && pageColor !== "transparent"
+              ? pageColor
+              : theme.colors.background,
+            PAGE_HEADER_ALPHA,
+          )
+        : undefined
       : (headerStyle?.backgroundColor ?? theme.colors.card),
     shadowColor: options.headerShadowVisible === false ? "transparent" : undefined,
     titleFontSize: titleStyle?.fontSize,
