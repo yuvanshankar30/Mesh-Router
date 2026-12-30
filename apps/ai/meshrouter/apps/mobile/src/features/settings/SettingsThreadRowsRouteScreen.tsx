@@ -262,7 +262,7 @@ export function SettingsThreadRowsRouteScreen() {
   const swipeLabels = {
     settle: gt({ context: "verb, thread action" })`Settle`,
     pin: gt({ context: "verb, thread action" })`Pin`,
-    "copy-thread": gt`Copy thread`,
+    "copy-thread": gt`Copy chat`,
     "mark-unread": gt`Mark unread`,
     snooze: gt({ context: "verb, thread action" })`Snooze`,
   };
@@ -303,7 +303,7 @@ export function SettingsThreadRowsRouteScreen() {
     );
 
   return (
-    <SettingsScreen title={gt`Thread rows`}>
+    <SettingsScreen title={gt`Chat rows`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-[24px] px-[16px] pt-4"

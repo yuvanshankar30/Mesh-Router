@@ -109,7 +109,7 @@ export function SettingsUsageSourceRouteScreen({
                 }
               />
             </SettingsSection>
-            <SettingsSection separated title={gt`Environments`}>
+            <SettingsSection separated title={gt`Computers`}>
               {sortMatrixEnvironments(row, environments).map((environment) => {
                 const cell = cellOn(environment);
                 const lock = cell === undefined ? null : usageSourceLock(environment, cell.id);

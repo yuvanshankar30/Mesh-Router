@@ -64,7 +64,7 @@ import { isGateApp } from "../../gate/isGateApp";
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
 const PAGE_TITLES: Record<SettingsPage, string | Msg> = {
-  threads: msg({ context: "settings page title" })`Threads`,
+  threads: msg({ context: "settings page title" })`New chats`,
   "source-control": msg("Source control & issues"),
   worktrees: msg("Worktrees"),
   maintenance: msg("Maintenance"),
@@ -679,7 +679,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                           ]
                         }
                         label={target.label}
-                        value={gt`Server and provider updates`}
+                        value={gt`Updates`}
                         onPress={() =>
                           navigation.navigate("SettingsEnvironmentDetail", {
                             environmentId: target.environmentId,

@@ -175,7 +175,7 @@ export function ScheduledTaskBranchPickerRouteScreen() {
   );
 }
 
-const THREAD_SEARCH_PLACEHOLDER = msg("Search threads, including older ones");
+const THREAD_SEARCH_PLACEHOLDER = msg("Search chats, including older ones");
 
 export function ScheduledTaskThreadPickerRouteScreen() {
   const gt = useGT();
@@ -193,7 +193,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     value: query,
     onChangeText: setQuery,
     placeholder: m(THREAD_SEARCH_PLACEHOLDER),
-    accessibilityLabel: gt`Search threads`,
+    accessibilityLabel: gt`Search chats`,
     clearAccessibilityLabel: gt`Clear thread search`,
     mode: "inline" as const,
     compactToolbar: true,

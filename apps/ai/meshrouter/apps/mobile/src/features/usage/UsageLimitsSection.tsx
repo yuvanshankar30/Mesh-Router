@@ -8,22 +8,14 @@ import type {
   ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
-  ServerProviderUsageWindow,
 } from "@t3tools/contracts/providerUsageLimits";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import {
-  type ResetCreditChoice,
-  paceOf,
-  remainingPercent,
-  usageLimitDisplayPercent,
-} from "@t3tools/shared/usageLimits";
+import type { ResetCreditChoice } from "@t3tools/shared/usageLimits";
 import { limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import * as Atom from "effect/reactivity/Atom";
-import { Pressable, useWindowDimensions, View } from "react-native";
-import { lineLimit } from "../../lib/lineLimit";
-import { usageTone } from "../../lib/usageTone";
+import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -41,40 +33,10 @@ import {
   limitsRefreshFailuresAtom,
   refreshEnvironmentLimits,
 } from "./usageLimitsRefresh";
-import { UsageBar } from "./UsageBar";
-import { PACE_LABEL, quotaLabel, resetLabel } from "./usageLimitCards";
+import { UsageLine } from "./UsageBar";
+import { usageLines } from "./usageLimitCards";
 
 type Driver = ServerProvider["driver"];
-
-function WindowRow(props: { readonly window: ServerProviderUsageWindow; readonly now: number }) {
-  const { window, now } = props;
-  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
-  const m = useMessages();
-  const remaining = remainingPercent(window);
-  const pace = paceOf(window, now);
-  const paceLabel = pace && PACE_LABEL[pace];
-  const reset = remaining === 100 ? null : resetLabel(window, now, m);
-  return (
-    <View className="gap-1.5">
-      <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
-        <Text className="text-sm text-foreground">{window.label}</Text>
-        <Text className="text-sm tabular-nums text-foreground">
-          {quotaLabel(remaining, showUsed, m)}
-        </Text>
-      </View>
-      <UsageBar
-        percent={usageLimitDisplayPercent(remaining, showUsed)}
-        tone={usageTone(remaining)}
-      />
-      {reset || paceLabel ? (
-        <View className="flex-row flex-wrap justify-between gap-x-3">
-          <Text className="shrink text-xs tabular-nums text-foreground-muted">{reset}</Text>
-          {paceLabel ? <Text className="text-xs text-foreground-muted">{m(paceLabel)}</Text> : null}
-        </View>
-      ) : null}
-    </View>
-  );
-}
 
 /** Opens a provider's own usage page. */
 export function ManageUsageLink({ url }: { readonly url: string }) {
@@ -92,73 +54,57 @@ export function ManageUsageLink({ url }: { readonly url: string }) {
   );
 }
 
-function AccountInstanceLabel({ value }: { readonly value: string }) {
-  const [revealed, setRevealed] = useState(false);
-  const { fontScale } = useWindowDimensions();
-  const gt = useGT();
-  if (!value.includes("@")) {
-    return (
-      <Text
-        className="shrink text-xs text-foreground-tertiary"
-        numberOfLines={lineLimit(1, fontScale)}
-      >
-        · {value}
-      </Text>
-    );
-  }
-  return (
-    <Pressable
-      className="shrink active:opacity-60"
-      accessibilityRole="button"
-      accessibilityLabel={revealed ? gt`Hide account label` : gt`Reveal account label`}
-      hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
-      onPress={() => setRevealed((current) => !current)}
-    >
-      <Text className="text-xs text-foreground-tertiary" numberOfLines={lineLimit(1, fontScale)}>
-        · {revealed ? value : "••••••@••••••"}
-      </Text>
-    </Pressable>
-  );
-}
-
+/** One account as `/usage-limits` shows it: its name first, then a line for each window. */
 export function AccountLimits(props: {
   readonly driver: Driver;
-  readonly label: string;
-  readonly instanceLabel: string;
+  readonly name: string;
+  /** Tells accounts with the same name apart. */
+  readonly tag: string | null;
+  readonly provider: string;
   readonly detail: string | undefined;
   readonly limits: ServerProvider["usageLimits"];
   readonly now: number;
   readonly trailing?: ReactNode;
   readonly footer?: ReactNode;
 }) {
-  const { limits, now } = props;
+  const { limits, now, name, tag } = props;
+  const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const m = useMessages();
   if (!limits) return null;
   const notice = limitsNotice(limits, m);
   const externalUsage = limits.externalUsage;
+  const about = [tag, name === props.provider ? null : props.provider, props.detail]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <View className="gap-3 px-4 py-3">
       <View className="flex-row items-center gap-2">
         <ProviderIcon provider={props.driver} size={16} />
-        <View className="min-w-0 flex-1 flex-row items-baseline gap-2">
-          <Text className="text-base font-t3-medium text-foreground">{props.label}</Text>
-          {props.instanceLabel !== props.label ? (
-            <AccountInstanceLabel key={props.instanceLabel} value={props.instanceLabel} />
-          ) : null}
-          {props.detail ? (
-            <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
-              · {props.detail}
+        <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-2">
+          <Text textRole="rowTitle" className="shrink font-t3-medium">
+            {name}
+          </Text>
+          {about ? (
+            <Text textRole="rowDetail" className="shrink text-foreground-muted">
+              {about}
             </Text>
           ) : null}
         </View>
         {props.trailing}
       </View>
       {notice ? (
-        <Text className="text-sm text-foreground-muted">{notice}</Text>
+        <Text textRole="rowDetail" className="text-foreground-muted">
+          {notice}
+        </Text>
       ) : (
-        <View className="gap-3">
-          {limits.windows.map((window) => (
-            <WindowRow key={window.id} window={window} now={now} />
+        <View className="gap-[12px]">
+          {usageLines(
+            limits.windows.map((window) => ({ window })),
+            { driver: props.driver, who: [name, tag], now, showUsed, resolve: m },
+          ).map((line) => (
+            <View key={line.key} accessible accessibilityLabel={line.spoken}>
+              <UsageLine line={line} />
+            </View>
           ))}
         </View>
       )}

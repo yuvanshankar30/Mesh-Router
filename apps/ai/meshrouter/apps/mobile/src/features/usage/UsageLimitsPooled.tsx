@@ -9,9 +9,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   paceRemainingPercent,
-  remainingPercent,
   usageLimitDisplayPercent,
-  type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
 import { collectExternalUsageLinks, collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
 import { T, useGT, useMessages, Var } from "gt-react-native";
@@ -31,77 +29,19 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
-import { UsageBar } from "./UsageBar";
+import { UsageLine, useLasted } from "./UsageBar";
 import { ManageUsageLink, ResetCredits } from "./UsageLimitsSection";
 import {
-  quotaLabel,
+  compareProviderCards,
   resetCreditsLabel,
-  resetLabel,
+  type UsageAccountBlock,
   type UsageAccountRow,
   type UsageLimitCard,
-  type UsageWindowBlock,
   usageLimitCard,
+  usageLines,
 } from "./usageLimitCards";
 
 const CARD_CLASS_NAME = "rounded-[24px] border-continuous bg-grouped-card p-[16px]";
-
-function WindowMeter(props: {
-  readonly label: ReactNode;
-  readonly description?: string | undefined;
-  readonly window: Pick<UsageWindowBlock, "quota" | "percent" | "tone">;
-  readonly children?: ReactNode;
-}) {
-  const largeText = useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
-  return (
-    <View>
-      <View className={largeText ? "gap-1" : "flex-row items-center justify-between gap-3"}>
-        {typeof props.label === "string" ? (
-          <Text textRole="rowTitle" className={largeText ? undefined : "min-w-0 flex-1"}>
-            {props.label}
-          </Text>
-        ) : (
-          props.label
-        )}
-        <Text textRole="rowTitle" className="tabular-nums">
-          {props.window.quota}
-        </Text>
-      </View>
-      {props.description ? (
-        <Text textRole="rowDetail" className="mt-0.5 text-foreground-muted">
-          {props.description}
-        </Text>
-      ) : null}
-      <View className="mt-[8px]">
-        <UsageBar percent={props.window.percent} tone={props.window.tone} />
-      </View>
-      {props.children}
-    </View>
-  );
-}
-
-function WindowBlock(props: { readonly window: UsageWindowBlock; readonly heading?: ReactNode }) {
-  const { window } = props;
-  return (
-    <WindowMeter
-      label={props.heading ?? window.label}
-      description={window.description}
-      window={window}
-    >
-      {window.reset || window.pace ? (
-        <View className="mt-[6px] flex-row flex-wrap items-center justify-between gap-x-3">
-          <Text textRole="rowDetail" className="shrink tabular-nums text-foreground-muted">
-            {window.reset}
-          </Text>
-          {window.pace ? (
-            <Text textRole="rowDetail" className="text-foreground-muted">
-              {window.pace}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-    </WindowMeter>
-  );
-}
 
 function ResetCreditCount({ count }: { readonly count: number }) {
   const m = useMessages();
@@ -120,50 +60,92 @@ function ResetCreditCount({ count }: { readonly count: number }) {
   );
 }
 
-function AccountRow(props: { readonly row: UsageAccountRow; readonly onPress: () => void }) {
-  const { row } = props;
+/** One account: its name, then a line for each of its windows. */
+function AccountBlock(props: {
+  readonly block: UsageAccountBlock;
+  /** Opens the account's page; a quota source's account has none. */
+  readonly onPress?: () => void;
+}) {
+  const { block, onPress } = props;
   const gt = useGT();
   const { fontScale } = useWindowDimensions();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={row.spoken}
-      accessibilityHint={gt`Opens the account`}
-      onPress={props.onPress}
-      className="min-h-[44px] flex-row items-center gap-3 py-1.5 active:opacity-60"
-    >
-      <View className="min-w-0 flex-1 gap-0.5">
-        <View className={cn("flex-row items-center", fontScale >= LARGE_TEXT_SCALE && "flex-wrap")}>
-          <Text textRole="rowDetail" numberOfLines={lineLimit(1, fontScale)} className="shrink">
-            {row.name}
+  const button = onPress
+    ? ({ accessibilityRole: "button", onAccessibilityTap: onPress } as const)
+    : {};
+  const content = (
+    <>
+      <View
+        accessible
+        {...button}
+        accessibilityLabel={block.spoken}
+        accessibilityHint={onPress ? gt`Opens the account` : undefined}
+        className={cn("flex-row items-center gap-2", fontScale >= LARGE_TEXT_SCALE && "flex-wrap")}
+      >
+        <Text
+          textRole="rowTitle"
+          className="shrink font-t3-medium"
+          numberOfLines={lineLimit(1, fontScale)}
+          ellipsizeMode="middle"
+        >
+          {block.name}
+        </Text>
+        {block.tag ? (
+          <Text textRole="rowDetail" className="max-w-[60%] shrink-0 text-foreground-muted">
+            {block.tag}
           </Text>
-          {row.tag ? (
-            <Text textRole="rowDetail" className="max-w-[70%] shrink-0 text-foreground-muted">
-              {" · "}
-              {row.tag}
-            </Text>
+        ) : null}
+        <View className="ml-auto flex-row items-center gap-3">
+          <ResetCreditCount count={block.resetCredits} />
+          {onPress ? (
+            <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
           ) : null}
         </View>
-        <Text textRole="label" className="tabular-nums text-foreground-muted">
-          {row.windows.map((window, index) => (
-            <Fragment key={`${window.kind}:${window.id}`}>
-              {index > 0 ? " · " : null}
-              {window.label ? `${window.label} ` : null}
-              {window.tone === "critical" ? (
-                <Text
-                  textRole="label"
-                  className="font-t3-medium tabular-nums text-status-failed"
-                >{`${window.percent}%`}</Text>
-              ) : (
-                `${window.percent}%`
-              )}
-            </Fragment>
-          ))}
-        </Text>
       </View>
-      <ResetCreditCount count={row.resetCredits} />
-      <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+      <View className="mt-[8px] gap-[12px]">
+        {block.lines.map((line) => (
+          <View key={line.key} accessible {...button} accessibilityLabel={line.spoken}>
+            <UsageLine line={line} />
+          </View>
+        ))}
+      </View>
+    </>
+  );
+  return onPress ? (
+    // Not one element for VoiceOver: each window is read by itself, and each opens the account.
+    <Pressable accessible={false} onPress={onPress} className="active:opacity-60">
+      {content}
     </Pressable>
+  ) : (
+    <View>{content}</View>
+  );
+}
+
+/** The accounts of one card, divided by a line. */
+function AccountBlocks<Block extends UsageAccountBlock>(props: {
+  readonly blocks: readonly Block[];
+  readonly onPress?: (block: Block) => void;
+}) {
+  const { onPress } = props;
+  return props.blocks.map((block, index) => (
+    <Fragment key={block.key}>
+      {index > 0 ? <View className="my-[16px] h-px bg-border-subtle" /> : null}
+      <AccountBlock block={block} {...(onPress ? { onPress: () => onPress(block) } : {})} />
+    </Fragment>
+  ));
+}
+
+function CardHeading(props: { readonly icon?: ReactNode; readonly title: string }) {
+  return (
+    <View className="mb-[12px] flex-row items-center gap-2">
+      {props.icon}
+      <Text
+        textRole="rowTitle"
+        accessibilityRole="header"
+        className="min-w-0 flex-1 font-t3-medium text-foreground-muted"
+      >
+        {props.title}
+      </Text>
+    </View>
   );
 }
 
@@ -172,86 +154,16 @@ function LimitCard(props: {
   readonly environmentIds: readonly string[] | null;
 }) {
   const { card } = props;
-  const gt = useGT();
   const navigation = useNavigation();
-  const { fontScale } = useWindowDimensions();
-  const single = card.accounts.length === 1 ? card.accounts[0] : undefined;
-  const openAccount = (
-    row: UsageAccountRow,
-    window: Pick<UsageWindowBlock, "id" | "kind"> | undefined,
-  ) => {
-    if (!window) return;
+  const openAccount = (row: UsageAccountRow) =>
     navigation.navigate("SettingsUsageAccount", {
       accountKey: row.account.key,
-      windowId: window.id,
-      windowKind: window.kind,
       environmentIds: props.environmentIds,
     });
-  };
-  const heading = (
-    <View className="min-w-0 shrink grow flex-row items-center gap-2">
-      <ProviderIcon provider={card.driver} size={20} />
-      <View className="min-w-0 flex-1">
-        <Text textRole="rowTitle" accessibilityRole="header" className="font-t3-medium">
-          {card.provider}
-        </Text>
-        {single && (single.name !== card.provider || single.tag) ? (
-          <Text
-            textRole="rowDetail"
-            numberOfLines={lineLimit(1, fontScale)}
-            className="text-foreground-muted"
-          >
-            {[single.name === card.provider ? null : single.name, single.tag]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        ) : null}
-      </View>
-      <ResetCreditCount count={card.resetCredits} />
-    </View>
-  );
-  const inlineHeading = card.windows.length === 1 && card.windows[0]?.label === null;
   return (
-    <View className={cn("gap-[20px]", CARD_CLASS_NAME)}>
-      {inlineHeading ? null : heading}
-      {card.windows.map((window) => {
-        const key = `${window.kind}:${window.id}`;
-        const block = <WindowBlock window={window} heading={inlineHeading ? heading : undefined} />;
-        return single ? (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            accessibilityLabel={window.spoken}
-            accessibilityHint={gt`Opens the account`}
-            onPress={() => openAccount(single, window)}
-            className="min-h-[44px] justify-center active:opacity-60"
-          >
-            {block}
-          </Pressable>
-        ) : (
-          <View key={key} accessible accessibilityLabel={window.spoken}>
-            {block}
-          </View>
-        );
-      })}
-      {single ? null : (
-        <View className="mt-[4px]">
-          <Text
-            textRole="rowDetail"
-            accessibilityRole="header"
-            className="mb-1 text-foreground-muted"
-          >
-            {gt({ context: "heading for the accounts of one provider" })`Accounts`}
-          </Text>
-          {card.accounts.map((row) => (
-            <AccountRow
-              key={row.account.key}
-              row={row}
-              onPress={() => openAccount(row, row.lowest)}
-            />
-          ))}
-        </View>
-      )}
+    <View className={CARD_CLASS_NAME}>
+      <CardHeading icon={<ProviderIcon provider={card.driver} size={20} />} title={card.provider} />
+      <AccountBlocks blocks={card.accounts} onPress={openAccount} />
     </View>
   );
 }
@@ -284,40 +196,40 @@ export function UsageLimitsSection({
   const withoutLimits = collectAccountsWithoutLimits(selected);
   const gt = useGT();
   const environmentIds = selectedEnvironmentIds === null ? null : [...selectedEnvironmentIds];
+  const limitCards = [
+    ...quotaSources.map((source) => ({
+      driver: undefined,
+      label: source.label,
+      element: (
+        <View key={source.key} className={CARD_CLASS_NAME}>
+          <CardHeading title={source.label} />
+          <AccountBlocks
+            blocks={(source.quotaAccounts ?? []).map((account) => ({
+              key: account.id,
+              name: account.label,
+              tag: null,
+              lines: usageLines(
+                account.windows.map((window) => ({ window })),
+                { driver: undefined, who: [account.label], now, showUsed, resolve: m },
+              ),
+              resetCredits: 0,
+              spoken: account.label,
+            }))}
+          />
+        </View>
+      ),
+    })),
+    ...pools.map((pool) => {
+      const card = usageLimitCard(pool, { now, showUsed, resolve: m });
+      return {
+        driver: card.driver,
+        label: card.provider,
+        element: <LimitCard key={pool.driver} card={card} environmentIds={environmentIds} />,
+      };
+    }),
+  ].sort(compareProviderCards);
   const cards = [
-    ...quotaSources.map((source) => (
-      <View key={source.key} className={cn("gap-3", CARD_CLASS_NAME)}>
-        <Text textRole="rowTitle" className="font-t3-medium">
-          {source.label}
-        </Text>
-        {source.quotaAccounts?.map((account) => (
-          <View key={account.id} className="gap-1">
-            <Text textRole="rowDetail">{account.label}</Text>
-            {account.windows.map((window) => {
-              const reset = resetLabel(window, now, m);
-              return (
-                <View key={window.id} className="flex-row flex-wrap justify-between gap-x-3">
-                  <Text textRole="label" className="shrink text-foreground-muted">
-                    {window.label}
-                  </Text>
-                  <Text textRole="label" className="tabular-nums text-foreground-muted">
-                    {quotaLabel(remainingPercent(window), showUsed, m)}
-                    {reset ? ` · ${reset}` : ""}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    )),
-    ...pools.map((pool) => (
-      <LimitCard
-        key={pool.driver}
-        card={usageLimitCard(pool, { now, showUsed, resolve: m })}
-        environmentIds={environmentIds}
-      />
-    )),
+    ...limitCards.map((card) => card.element),
     ...externalLinks.map((link) => (
       <View key={`${link.driver}:${link.url}`} className={cn("gap-2", CARD_CLASS_NAME)}>
         <Text textRole="rowTitle" className="font-t3-medium">
@@ -351,13 +263,24 @@ export function UsageLimitsSection({
       </View>
     )),
   ];
+  const empty = cards.length === 0 && notices.length === 0 && failedLabels.length === 0;
+  const saysEmpty = useLasted(empty, 300);
   return (
     <View className="gap-[20px]">
-      {cards.length === 0 && notices.length === 0 && failedLabels.length === 0 ? (
-        <Text className="py-12 text-center text-base text-foreground-muted">
-          {selected.size === 0
-            ? gt`Select an environment to see limits.`
-            : gt`No provider on the selected environments reports subscription limits.`}
+      {empty ? (
+        // Computers may still be connecting, so the space stays blank for a moment.
+        <Text
+          accessibilityElementsHidden={!saysEmpty}
+          className={cn(
+            "py-12 text-center text-base text-foreground-muted",
+            !saysEmpty && "opacity-0",
+          )}
+        >
+          {selected.size > 0
+            ? gt`No provider on the selected environments reports subscription limits.`
+            : selectedEnvironmentIds === null
+              ? gt`Connect an environment to see usage.`
+              : gt`Select an environment to see limits.`}
         </Text>
       ) : null}
       {wide && cards.length > 1 ? (
@@ -406,8 +329,6 @@ export function UsageLimitsSection({
 
 type AccountScreenProps = StaticScreenProps<{
   accountKey: string;
-  windowId: string;
-  windowKind: LimitPoolWindow["kind"];
   environmentIds: readonly string[] | null;
 }>;
 
@@ -415,7 +336,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const insets = useSafeAreaInsets();
   const showUsed = useAtomValue(usageLimitsShowUsedAtom) === true;
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const { accountKey, windowId, windowKind, environmentIds } = route.params;
+  const { accountKey, environmentIds } = route.params;
   const now = useNowMinuteMs();
   const selectedIds =
     environmentIds === null ? null : new Set(environmentIds.map((id) => EnvironmentId.make(id)));
@@ -436,12 +357,6 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
     usageLimitCard(pool, { now, showUsed, resolve: m }).accounts.find(
       (candidate) => candidate.account.key === accountKey,
     );
-  const isOpened = (window: { readonly id: string; readonly kind: string }) =>
-    window.id === windowId && window.kind === windowKind;
-  const windows = [
-    ...(row?.allWindows.filter(isOpened) ?? []),
-    ...(row?.allWindows.filter((window) => !isOpened(window)) ?? []),
-  ];
   return (
     <SettingsScreen title={gt({ context: "screen title" })`Account`}>
       <ScrollView
@@ -449,7 +364,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
         contentContainerClassName="gap-[20px] px-[16px] pt-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        {!account || !row || windows.length === 0 ? (
+        {!account || !row ? (
           <Text className="text-base text-foreground-muted">
             <T>This account is no longer reporting limits on the selected environments.</T>
           </Text>
@@ -481,16 +396,16 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               ) : null}
             </View>
             <View className={cn("gap-6", CARD_CLASS_NAME)}>
-              {windows.map(({ window, restoresPercent, ...meter }) => {
-                const evenPace = paceRemainingPercent(window, now);
+              {row.allLines.map((line) => {
+                const { window } = line;
+                const evenPace = window ? paceRemainingPercent(window, now) : null;
                 return (
-                  <WindowMeter
-                    key={`${meter.kind}:${meter.id}`}
-                    label={meter.label ?? window.label}
-                    window={meter}
-                  >
+                  <View key={line.key}>
+                    <View accessible accessibilityLabel={line.spoken}>
+                      <UsageLine line={line} />
+                    </View>
                     <View className="mt-[6px] gap-0.5">
-                      {window.resetsAt ? (
+                      {window?.resetsAt ? (
                         <Text selectable textRole="rowDetail" className="text-foreground-muted">
                           <T>
                             Resets{" "}
@@ -517,15 +432,8 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
                           )}
                         </Text>
                       ) : null}
-                      {restoresPercent > 0 ? (
-                        <Text textRole="rowDetail" className="text-foreground-muted">
-                          <T>
-                            Restores <Var>{restoresPercent}</Var>% of the pool
-                          </T>
-                        </Text>
-                      ) : null}
                     </View>
-                  </WindowMeter>
+                  </View>
                 );
               })}
             </View>

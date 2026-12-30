@@ -4,7 +4,12 @@ import { collectLimitPools, type LimitAccount } from "@t3tools/shared/usageLimit
 import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
-import { shortAccountNames, spokenDuration, usageLimitCard } from "./usageLimitCards";
+import {
+  compareProviderCards,
+  shortAccountNames,
+  spokenDuration,
+  usageLimitCard,
+} from "./usageLimitCards";
 
 const now = Date.parse("2026-01-10T12:00:00.000Z");
 const HOUR = 3_600_000;
@@ -43,8 +48,17 @@ const account = (
   ...overrides,
 });
 
-const card = (accounts: readonly LimitAccount[], showUsed = false) =>
-  usageLimitCard(collectLimitPools(accounts, now)[0]!, { now, showUsed, resolve: mSource });
+const card = (accounts: readonly LimitAccount[], showUsed = false, at = now) =>
+  usageLimitCard(collectLimitPools(accounts, at)[0]!, { now: at, showUsed, resolve: mSource });
+
+const codex = { driver: ProviderDriverKind.make("codex") };
+const monthly: ServerProviderUsageWindow = {
+  id: "primary",
+  kind: "monthly",
+  label: "Monthly",
+  usedPercent: 60,
+  resetsAt: inHours(400),
+};
 
 describe("shortAccountNames", () => {
   it.each([
@@ -78,49 +92,110 @@ describe("shortAccountNames", () => {
 });
 
 describe("usageLimitCard", () => {
-  it("says when a lone account starts again, and nothing at 100%", () => {
-    const { windows, accounts } = card([account("alex", [session(0), weekly(38)])]);
+  it("gives a lone account its own two lines, with the reset also at 100%", () => {
+    const { accounts } = card([account("alex", [session(0), weekly(38)])]);
     expect(accounts).toHaveLength(1);
-    expect(windows).toMatchObject([
-      { label: "5-hour", quota: "100% left", percent: 100, reset: null },
+    expect(accounts[0]?.lines).toMatchObject([
+      { label: "5-hour", quota: "100% left", percent: 100, reset: "Resets in 3h 0m" },
       { label: "Weekly", quota: "62% left", percent: 62, reset: "Resets in 2d 4h" },
     ]);
-    expect(windows[1]?.spoken).toBe("Claude, alex, Weekly, 62% left, Resets in 2 days 4 hours");
+    expect(accounts[0]?.lines[1]?.spoken).toBe("alex, Weekly, 62% left, Resets in 2 days 4 hours");
   });
 
-  it("averages several accounts and keeps an empty one visible", () => {
-    const { windows, accounts } = card([
-      account("alex@example.com (team)", [session(20), weekly(0)]),
-      account("sam", [weekly(100)]),
-      account("kim", [weekly(0)]),
+  it.each([1, 3, 8])("keeps %i accounts apart, with no pooled number", (size) => {
+    const members = Array.from({ length: size }, (_, index) =>
+      account(`user${index}`, [session(index * 10), weekly(index * 5)]),
+    );
+    const { accounts } = card(members);
+    expect(accounts.map((row) => row.lines.map((line) => line.quota))).toEqual(
+      members.map((_, index) => [`${100 - index * 10}% left`, `${100 - index * 5}% left`]),
+    );
+  });
+
+  it("orders accounts by name, so none moves when a reset passes", () => {
+    const members = [
+      account("sam", [session(50, 1), weekly(10, 2)]),
+      account("alex", [session(50, 5), weekly(10, 80)]),
+    ];
+    const names = (at: number) => card(members, false, at).accounts.map((row) => row.name);
+    expect(names(now)).toEqual(["alex", "sam"]);
+    expect(names(now + 90 * 60_000)).toEqual(["alex", "sam"]);
+  });
+
+  it("tells two equal names apart", () => {
+    const { accounts } = card([
+      account("alex@example.org", [weekly(10)]),
+      account("alex@example.com", [weekly(20)]),
     ]);
-    expect(windows).toMatchObject([
-      { quota: "80% left", tone: "normal", reset: "Resets in 3h 0m" },
-      {
-        quota: "67% left",
-        tone: "normal",
-        reset: "33% back in 2d 4h",
-        spoken: "Claude, Weekly, 67% left, 33% more in 2 days 4 hours",
-      },
+    expect(accounts.map((row) => [row.name, row.tag])).toEqual([
+      ["alex", "example"],
+      ["alex", "example"],
     ]);
-    const rows = new Map(accounts.map((row) => [row.name, row]));
-    // A window that an account does not report is left out of its row.
-    expect(rows.get("sam")?.windows).toMatchObject([
-      { label: "Weekly", percent: 0, tone: "critical" },
+    const tagged = card([
+      account("alex (work)", [weekly(10)]),
+      account("alex (home)", [weekly(20)]),
+    ]).accounts;
+    expect(tagged.map((row) => row.tag)).toEqual(["home", "work"]);
+  });
+
+  it("shows a free plan only what it reports", () => {
+    const { accounts } = card([account("lee", [monthly], codex)]);
+    expect(accounts[0]?.lines.map((line) => [line.label, line.quota])).toEqual([
+      ["Monthly", "40% left"],
     ]);
-    expect(rows.get("alex")).toMatchObject({
-      spoken: "alex, team, 5-hour 80% left, Weekly 100% left",
-      lowest: { id: "five_hour" },
-    });
+  });
+
+  it("says which of the two a Claude or Codex account does not report", () => {
+    const { accounts } = card([
+      account("alex", [weekly(95)]),
+      account("kim", []),
+      account("sam", [session(5)]),
+    ]);
+    expect(accounts.map((row) => row.lines.map((line) => [line.label, line.quota]))).toEqual([
+      [
+        ["5-hour", "No session limit reported"],
+        ["Weekly", "5% left"],
+      ],
+      [
+        ["5-hour", "No session limit reported"],
+        ["Weekly", "No weekly limit reported"],
+      ],
+      [
+        ["5-hour", "95% left"],
+        ["Weekly", "No weekly limit reported"],
+      ],
+    ]);
+    expect(accounts[0]?.lines[0]).toMatchObject({ window: null, reset: null });
+  });
+
+  it("says nothing about limits another provider does not report", () => {
+    const { accounts } = card([
+      account("alex", [weekly(10)], { driver: ProviderDriverKind.make("opencode") }),
+    ]);
+    expect(accounts[0]?.lines.map((line) => line.label)).toEqual(["Weekly"]);
+  });
+
+  it("puts a single model's weekly limit after the account's own", () => {
+    const scoped = { ...weekly(1), id: "seven_day_opus", label: "Weekly · Opus" };
+    const { accounts } = card([account("alex", [scoped, weekly(10), session(10)])]);
+    expect(accounts[0]?.lines.map((line) => line.label)).toEqual([
+      "5-hour",
+      "Weekly",
+      "Weekly · Opus",
+    ]);
+  });
+
+  it("shows nothing left of the five hours once the week is used up", () => {
+    const { accounts } = card([account("alex", [session(10), weekly(100)])]);
+    expect(accounts[0]?.lines).toMatchObject([
+      { quota: "0% left", tone: "critical", reset: "Resets in 2d 4h" },
+      { quota: "0% left", tone: "critical", reset: "Resets in 2d 4h" },
+    ]);
   });
 
   it("turns every number around when showing what is used, but not the warning", () => {
-    const { windows, accounts } = card(
-      [account("alex", [weekly(95)]), account("sam", [weekly(45)])],
-      true,
-    );
-    expect(windows).toMatchObject([{ quota: "70% used", percent: 70, tone: "low" }]);
-    expect(accounts.map(({ windows }) => windows[0])).toMatchObject([
+    const { accounts } = card([account("alex", [weekly(95)]), account("sam", [weekly(45)])], true);
+    expect(accounts.map((row) => row.lines[1])).toMatchObject([
       { quota: "95% used", percent: 95, tone: "critical" },
       { quota: "45% used", percent: 45, tone: "normal" },
     ]);
@@ -133,35 +208,10 @@ describe("usageLimitCard", () => {
     [90, "critical"],
     [100, "critical"],
   ])("with %i%% used is %s", (used, tone) => {
-    expect(card([account("alex", [weekly(used)])]).windows[0]?.tone).toBe(tone);
+    expect(card([account("alex", [weekly(used)])]).accounts[0]?.lines[1]?.tone).toBe(tone);
   });
 
-  it("names the pace only when it is off", () => {
-    const paced = (used: number) =>
-      card([account("alex", [{ ...weekly(used, 84), windowDurationMins: 168 * 60 }])]).windows[0]
-        ?.pace;
-    expect([paced(20), paced(50), paced(80)]).toEqual(["Under pace", null, "Ahead of pace"]);
-  });
-
-  it("lists an account whose only window is hidden for the others", () => {
-    const cursor = (name: string, ids: readonly string[]) =>
-      account(
-        name,
-        ids.map((id, index) => ({ id, kind: "monthly", label: id, usedPercent: 10 * index })),
-        { driver: ProviderDriverKind.make("cursor") },
-      );
-    const { windows, accounts } = card([
-      cursor("alex", ["autoPercentUsed", "apiPercentUsed"]),
-      cursor("sam", ["totalPercentUsed"]),
-    ]);
-    expect(windows.map(({ label }) => label)).toEqual(["Cursor Models", "Other Models"]);
-    expect(accounts.map(({ windows }) => windows.map(({ label }) => label))).toEqual([
-      ["Cursor Models", "Other Models"],
-      ["Overall"],
-    ]);
-  });
-
-  it("keeps every window of an account for its own page, and finds the lowest among them", () => {
+  it("keeps a hidden Cursor total for the account's own page", () => {
     const windows = ["autoPercentUsed", "apiPercentUsed", "totalPercentUsed"].map((id, index) => ({
       id,
       kind: "monthly" as const,
@@ -171,17 +221,28 @@ describe("usageLimitCard", () => {
     const { accounts } = card([
       account("alex", windows, { driver: ProviderDriverKind.make("cursor") }),
     ]);
-    expect(accounts[0]?.windows.map(({ label }) => label)).toEqual([
-      "Cursor Models",
-      "Other Models",
-    ]);
-    expect(accounts[0]?.allWindows.map(({ label }) => label)).toEqual([
+    expect(accounts[0]?.lines.map(({ label }) => label)).toEqual(["Cursor Models", "Other Models"]);
+    expect(accounts[0]?.allLines.map(({ label }) => label)).toEqual([
       "Cursor Models",
       "Other Models",
       "Overall",
     ]);
-    expect(accounts[0]?.lowest?.id).toBe("totalPercentUsed");
   });
+});
+
+it("orders providers Claude, Codex, then the rest by name", () => {
+  const cards = [
+    { label: "Zeta hub" },
+    { driver: "cursor", label: "Cursor" },
+    { driver: "codex", label: "Codex" },
+    { driver: "claudeAgent", label: "Claude" },
+  ];
+  expect(cards.sort(compareProviderCards).map((entry) => entry.label)).toEqual([
+    "Claude",
+    "Codex",
+    "Cursor",
+    "Zeta hub",
+  ]);
 });
 
 it("says durations in whole words and leaves out empty units", () => {
