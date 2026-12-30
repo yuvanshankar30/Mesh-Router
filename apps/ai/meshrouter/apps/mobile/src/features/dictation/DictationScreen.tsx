@@ -425,12 +425,19 @@ function SpeechSection(props: {
   );
 }
 
-export function DictationScreen(props: { readonly workspace?: boolean }) {
+export function DictationScreen(props: {
+  readonly workspace?: boolean;
+  readonly headerTrailing?: ReactNode;
+}) {
   const gt = useGT();
   // A tab not shown yet draws only its header, and reads nothing.
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
   return (
-    <SettingsScreen title={gt`Dictation`} workspaceRoot={props.workspace}>
+    <SettingsScreen
+      title={gt`Dictation`}
+      workspaceRoot={props.workspace}
+      trailing={props.headerTrailing}
+    >
       {headerOnly ? null : <DictationContent />}
     </SettingsScreen>
   );
