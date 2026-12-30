@@ -21,7 +21,7 @@ import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
 import type { MessageResolver } from "../../i18n/messages";
-import { ProviderSignInDialog } from "../onboarding/ProviderSignInDialog";
+import { lazyPanel } from "../../lib/lazyPanel";
 import { PiInstallHint } from "../settings/PiInstallHint";
 import { welcomeGuidesInstance } from "../../onboarding/welcomePage.logic";
 import { welcomeSetupFor } from "../../onboarding/welcomeSetup.logic";
@@ -33,6 +33,11 @@ import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+const ProviderSignInDialog = lazyPanel(async () => {
+  const { ProviderSignInDialog } = await import("../onboarding/ProviderSignInDialog");
+  return { default: ProviderSignInDialog };
+});
 
 function getIncompatibleVersion(status: ServerProvider) {
   const compatibility = status.compatibilityAdvisory;
