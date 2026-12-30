@@ -322,7 +322,7 @@ function UsageScreen(props: {
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={false}
           className="flex-1"
-          contentContainerClassName="px-5 pt-4"
+          contentContainerClassName="px-4 pt-4"
           contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
           onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
           refreshControl={
@@ -334,38 +334,7 @@ function UsageScreen(props: {
             ) : undefined
           }
         >
-          <View className="w-full gap-4 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Open Wrapped 2026`}
-              onPress={() =>
-                (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
-              }
-              className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
-            >
-              <View className="flex-1 gap-0.5 pr-3">
-                <View className="flex-row items-center gap-1.5">
-                  <Text className="text-xs font-t3-semibold text-primary">
-                    <T>Wrapped 2026</T>
-                  </Text>
-                  {isWrappedUnopened ? (
-                    <View
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
-                      className="size-2 rounded-full bg-primary"
-                    />
-                  ) : null}
-                </View>
-                <Text className="text-base font-t3-medium text-foreground">
-                  <T>See your year across connected machines</T>
-                </Text>
-              </View>
-              <SymbolView
-                name="chevron.right"
-                size={13}
-                tintColorClassName="accent-foreground-tertiary"
-              />
-            </Pressable>
+          <View className="w-full gap-5 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
             {wide ? (
               <View className="flex-row items-center gap-3">
                 {showingLimits ? (
@@ -399,7 +368,7 @@ function UsageScreen(props: {
             <Animated.View
               key={showingLimits ? "limits" : "usage"}
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
-              className="gap-4"
+              className="gap-5"
             >
               {accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />
@@ -521,6 +490,33 @@ function UsageScreen(props: {
                 </>
               )}
             </Animated.View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Open Wrapped 2026`}
+              onPress={() =>
+                (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
+              }
+              className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
+            >
+              <View className="flex-1 gap-0.5 pr-3">
+                <View className="flex-row items-center gap-1.5">
+                  <Text className="text-row-title font-t3-medium text-foreground">
+                    <T>Wrapped 2026</T>
+                  </Text>
+                  {isWrappedUnopened ? (
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      className="size-2 rounded-full bg-status-done"
+                    />
+                  ) : null}
+                </View>
+                <Text className="text-row-detail text-foreground-muted">
+                  <T>See your year across connected machines</T>
+                </Text>
+              </View>
+              <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+            </Pressable>
           </View>
         </ScrollView>
       )}
@@ -544,11 +540,8 @@ function UsageUpdating({
           entering={FadeIn.delay(150).duration(150).reduceMotion(ReduceMotion.System)}
           className="flex-row items-center gap-1.5 px-4"
         >
-          <AppActivityIndicator size="small" colorClassName="accent-adaptive-sky-700-300" />
-          <Text
-            className="shrink text-sm text-adaptive-sky-700-300"
-            accessibilityLiveRegion="polite"
-          >
+          <AppActivityIndicator size="small" colorClassName="accent-foreground-muted" />
+          <Text className="shrink text-sm text-foreground-muted" accessibilityLiveRegion="polite">
             {label}
           </Text>
         </Animated.View>
@@ -685,7 +678,7 @@ function UsageSummary({
       className="gap-0.5"
     >
       <Text
-        className="text-4xl font-t3-bold tabular-nums text-foreground"
+        className="text-4xl font-t3-medium tabular-nums text-foreground"
         adjustsFontSizeToFit
         numberOfLines={1}
       >
@@ -962,13 +955,7 @@ function BreakdownSection(props: {
           <ShareBar label={gt`By type`} segments={byType} metric={props.metric} />
         </View>
         {!tokens && speedCost.fast + speedCost.ultrafast > 0 ? (
-          <View
-            className={
-              props.wide
-                ? "min-w-0 flex-1 border-l border-border-subtle"
-                : "border-t border-border-subtle"
-            }
-          >
+          <View className={props.wide ? "min-w-0 flex-1" : undefined}>
             <ShareBar
               label={gt`By speed`}
               segments={bySpeed}
