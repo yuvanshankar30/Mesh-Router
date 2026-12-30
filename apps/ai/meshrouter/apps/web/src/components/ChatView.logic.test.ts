@@ -1444,3 +1444,60 @@ describe("canSwitchEnvironmentOff", () => {
     expect(canSwitchEnvironmentOff(target, true)).toBe(false);
   });
 });
+
+describe("checkout Git memory", () => {
+  const computer = EnvironmentId.make("computer-1");
+  const KEY = "meshrouter:checkout-is-repo";
+  /** A fresh copy of the module, as after a reload of the page. */
+  const reload = async () => {
+    vi.resetModules();
+    return await import("./ChatView.logic");
+  };
+  const stubStorage = (initial?: string) => {
+    const items = new Map(initial === undefined ? [] : [[KEY, initial]]);
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value),
+      },
+    });
+    return { items, [Symbol.dispose]: () => vi.unstubAllGlobals() };
+  };
+
+  it("draws a folder without Git right after a reload, and never acts on that", async () => {
+    using _storage = stubStorage();
+    const before = await reload();
+    before.rememberCheckoutIsRepo(computer, "/work/notes", false);
+    expect(before.recallCheckoutIsRepo(computer, "/work/notes")).toBe(false);
+
+    const after = await reload();
+    expect(after.recallDrawnCheckoutIsRepo(computer, "/work/notes")).toBe(false);
+    expect(after.recallDrawnCheckoutIsRepo(computer, "/work/other")).toBeUndefined();
+    expect(after.recallCheckoutIsRepo(computer, "/work/notes")).toBeUndefined();
+  });
+
+  it("keeps the newest 200 folders", async () => {
+    using _storage = stubStorage();
+    const { rememberCheckoutIsRepo } = await reload();
+    for (let index = 0; index < 200; index++) {
+      rememberCheckoutIsRepo(computer, `/work/${index}`, false);
+    }
+    rememberCheckoutIsRepo(computer, "/work/0", true);
+    rememberCheckoutIsRepo(computer, "/work/200", false);
+
+    const { recallDrawnCheckoutIsRepo } = await reload();
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/0")).toBe(true);
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/1")).toBeUndefined();
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/2")).toBe(false);
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/200")).toBe(false);
+  });
+
+  it("ignores a broken save", async () => {
+    using storage = stubStorage('{"not":"a list"}');
+    const { recallDrawnCheckoutIsRepo, rememberCheckoutIsRepo } = await reload();
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/notes")).toBeUndefined();
+    rememberCheckoutIsRepo(computer, "/work/notes", false);
+    expect(recallDrawnCheckoutIsRepo(computer, "/work/notes")).toBe(false);
+    expect(storage.items.get(KEY)).toContain("/work/notes");
+  });
+});

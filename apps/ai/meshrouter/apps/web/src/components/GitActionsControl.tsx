@@ -162,6 +162,8 @@ interface GitActionsViewProps {
   showChanges?: boolean;
   onOpenChanges?: () => void;
   workspaceMutationId?: string | null;
+  /** What to draw until the folder's Git status arrives; a repository when left out. */
+  isRepoBeforeStatus?: boolean | undefined;
 }
 
 interface GitActionsControlProps extends GitActionsViewProps {
@@ -1013,6 +1015,7 @@ function CheckoutGitActionsControl({
   showChanges = true,
   onOpenChanges,
   workspaceMutationId = null,
+  isRepoBeforeStatus = true,
 }: GitActionsControlProps) {
   const gt = useGT();
   const formatDiffCount = new Intl.NumberFormat(useFormattingLocale()).format;
@@ -1071,7 +1074,7 @@ function CheckoutGitActionsControl({
   const sourceControlPresentation = getSourceControlPresentation(gitStatus?.sourceControlProvider);
   const changeRequestTerminology = sourceControlPresentation.terminology;
   const SourceControlIcon = sourceControlPresentation.Icon;
-  const isRepo = gitStatus?.isRepo ?? true;
+  const isRepo = gitStatus?.isRepo ?? isRepoBeforeStatus;
   const hasPrimaryRemote = gitStatus?.hasPrimaryRemote ?? false;
   const gitStatusForActions = gitStatus;
   const ignoreWhitespaceSetting = useClientSettings((settings) => settings.diffIgnoreWhitespace);

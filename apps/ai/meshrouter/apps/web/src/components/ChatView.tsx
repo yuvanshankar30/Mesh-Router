@@ -59,7 +59,11 @@ import {
   resolveThreadErrorBanner,
 } from "./ChatView.logic";
 import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
-import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
+import {
+  recallCheckoutIsRepo,
+  recallDrawnCheckoutIsRepo,
+  rememberCheckoutIsRepo,
+} from "./ChatView.logic";
 import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
@@ -559,6 +563,8 @@ type ChatViewProps =
       draftId: DraftId;
     };
 
+/** How long a folder never opened before may take to answer before its Git rows show anyway. */
+const GIT_ANSWER_WAIT_MS = 300;
 const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
 
 const ignoreComposerFocus = () => {};
@@ -2229,6 +2235,15 @@ export default function ChatView(props: ChatViewProps) {
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
   const isGitRepo = knownIsGitRepo ?? true;
+  // Drawing waits a moment for a first answer, so no Git row shows only to vanish again.
+  const drawnFromMemory = liveIsGitRepo ?? recallDrawnCheckoutIsRepo(environmentId, gitStatusCwd);
+  const gitAnswerIsLate =
+    useDelayedStatus(
+      `${environmentId}:${gitStatusCwd ?? ""}`,
+      drawnFromMemory === undefined ? "late" : null,
+      GIT_ANSWER_WAIT_MS,
+    ) !== null;
+  const drawnIsGitRepo = drawnFromMemory ?? (gitAnswerIsLate ? true : undefined);
   // A plain folder holding tracked repositories has turn diffs without being a Git repository.
   const diffAvailable =
     isGitRepo ||
@@ -2266,7 +2281,7 @@ export default function ChatView(props: ChatViewProps) {
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
+      isGitRepo: drawnIsGitRepo === true,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
   const terminalShortcutLabelOptions = {
@@ -2845,7 +2860,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const workspaceModesOffered = offersWorkspaceModes({
     isScratchProject: activeProjectIsScratch,
-    isGitRepo,
+    isGitRepo: drawnIsGitRepo === true,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
@@ -4815,7 +4830,7 @@ export default function ChatView(props: ChatViewProps) {
                                   worktreePath={activeThread.worktreePath}
                                   isServerThread={isServerThread}
                                   showGitControls={workspaceModesOffered}
-                                  showBranchControls={isGitRepo}
+                                  showBranchControls={drawnIsGitRepo === true}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
                                   startFromOrigin={startFromOrigin}
@@ -4939,7 +4954,7 @@ export default function ChatView(props: ChatViewProps) {
                   }
                   gitCwd={gitCwd}
                   workspace={threadWorkspace}
-                  isGitRepo={isGitRepo}
+                  isGitRepo={drawnIsGitRepo}
                   offersWorkspaceModes={workspaceModesOffered}
                   envLocked={workspaceLocked}
                   machineLocked={machineLocked}

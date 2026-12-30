@@ -88,7 +88,8 @@ interface ThreadDetailsPanelProps extends Pick<
   openInShortcutEnabled: boolean;
   gitCwd: string | null;
   workspaceMutationId: string | null;
-  isGitRepo: boolean;
+  /** Undefined for the moment before the folder's first answer, which draws no Git row. */
+  isGitRepo: boolean | undefined;
   /** False when no worktree can come from this folder, so it offers no workspace modes. */
   offersWorkspaceModes: boolean;
   envLocked: boolean;
@@ -161,7 +162,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   );
   const taskFolder = taskFolderQuery.data?.taskFolder ?? null;
   // A task folder's plain project directory can sit inside someone else's repository.
-  const folderIsRepo = props.isGitRepo && taskFolder?.projectIsWorktree !== false;
+  const folderIsRepo = props.isGitRepo === true && taskFolder?.projectIsWorktree !== false;
   // A No project thread's folder sits inside the shared scratch root, so it must never get git.
   // Until the config and project load, a No project thread looks like any other folder.
   const offersGit =
@@ -221,6 +222,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     // A plain folder that tracks repositories is not asked to become one itself.
     git:
       offersGit &&
+      props.isGitRepo !== undefined &&
       props.activeProjectName !== undefined &&
       (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
       (visible.gitActions || (showChanges && folderIsRepo)),
@@ -363,6 +365,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           name={props.activeProjectName ?? ""}
           workspaceMutationId={props.workspaceMutationId}
           activeThreadRef={activeThreadRef}
+          isRepoBeforeStatus={props.isGitRepo}
           {...(props.draftId ? { draftId: props.draftId } : {})}
           {...(props.onOpenChanges ? { onOpenChanges: props.onOpenChanges } : {})}
         />
@@ -377,7 +380,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         taskFolder={taskFolder}
         reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
         onTaskFolderChange={taskFolderQuery.refresh}
-        explainsEmpty={!folderIsRepo}
+        explainsEmpty={props.isGitRepo !== undefined && !folderIsRepo}
         showActions={visible.gitActions}
       />
     ) : null,

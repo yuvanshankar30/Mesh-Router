@@ -359,6 +359,7 @@ function Panel({
   draftEnvMode,
   worktreePath,
   isGitRepo = false,
+  gitUnknown = false,
   offersWorkspaceModes = false,
   forceNewWorktree = false,
   onMachines = false,
@@ -372,6 +373,8 @@ function Panel({
   draftEnvMode?: "local" | "worktree";
   worktreePath?: string | null;
   isGitRepo?: boolean;
+  /** The moment before the folder's first Git answer. */
+  gitUnknown?: boolean;
   offersWorkspaceModes?: boolean;
   forceNewWorktree?: boolean;
   onMachines?: boolean;
@@ -419,7 +422,7 @@ function Panel({
           openInShortcutEnabled={false}
           gitCwd={state.folder}
           workspaceMutationId={null}
-          isGitRepo={isGitRepo}
+          isGitRepo={gitUnknown ? undefined : isGitRepo}
           offersWorkspaceModes={offersWorkspaceModes}
           forceNewWorktree={forceNewWorktree}
           envLocked={draftEnvMode === undefined}
@@ -516,6 +519,22 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /additions/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+});
+
+it("draws no Git row that a folder without Git would take away again", async () => {
+  using fixture = setup({ workspaceRoot: "/work/notes", folder: "/work/notes" });
+  state.statusAtom = Atom.make(AsyncResult.initial());
+  const gitActions = page.getByRole("button", { name: "Git action options" });
+  const initializeGit = page.getByRole("button", { name: "Initialize Git" });
+
+  await using screen = await render(<Panel fixture={fixture} gitUnknown />);
+  await expect.element(gitActions).not.toBeInTheDocument();
+  await expect.element(initializeGit).not.toBeInTheDocument();
+
+  // Remembered from the last visit, while Git has still not answered.
+  await screen.rerender(<Panel fixture={fixture} isGitRepo={false} />);
+  await expect.element(initializeGit).toBeInTheDocument();
+  await expect.element(gitActions).not.toBeInTheDocument();
 });
 
 it("keeps the message and left-out files of a commit that fails after you left the folder", async () => {

@@ -47,7 +47,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
-import { deriveTimelineWorking } from "~/components/ChatView.logic";
+import { deriveTimelineWorking, rememberCheckoutIsRepo } from "~/components/ChatView.logic";
 import { environmentCatalog } from "~/connection/catalog";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -1768,6 +1768,8 @@ vi.mock(import("~/components/ChatView.logic"), async (original) => {
 });
 
 it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
+  // Known from an earlier visit, so no wait for Git ends while renders are counted.
+  rememberCheckoutIsRepo(ENVIRONMENT_ID, "/workspace/render", true);
   const history = threadWithHistory("tools", 1);
   const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
   const thread = { ...history, runs: [run] };
