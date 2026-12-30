@@ -54,6 +54,10 @@ final class Model {
     @ObservationIgnored private let dictation: Dictation?
     /// Kept for a slow computer only after the gate confirms the session.
     @ObservationIgnored private var cached: Home?
+    /// What a computer last answered, so a screen opened again shows it at once while it asks anew. In memory
+    /// only, and gone on sign-out.
+    @ObservationIgnored private var accountLists: [String: [Account]] = [:]
+    @ObservationIgnored private var chats: [String: Chat] = [:]
 
     init(gate: Gate = .shared, store: UserDefaults = .standard, dictation: Dictation? = nil) {
         self.gate = gate
@@ -194,6 +198,8 @@ final class Model {
         visit += 1
         home = Home(computers: [])
         cached = nil
+        accountLists = [:]
+        chats = [:]
         problem = nil
         store.removeObject(forKey: "home")
         for key in store.dictionaryRepresentation().keys where key.hasPrefix("last.") || key.hasPrefix("picks.") {
@@ -213,8 +219,26 @@ final class Model {
     }
 
     func accounts(on computer: String) async throws -> [Account] {
-        try await gate.accounts(on: computer)
+        let visit = visit
+        let found = try await gate.accounts(on: computer)
+        if visit == self.visit { accountLists[computer] = found }
+        return found
     }
+
+    func knownAccounts(on computer: String) -> [Account]? { accountLists[computer] }
+
+    func chat(_ id: String, on computer: String) async throws -> Chat {
+        let visit = visit
+        let found = try await gate.chat(id, on: computer)
+        if visit == self.visit {
+            // A few chats are plenty on a Watch, which has little memory.
+            if chats.count >= 8 { chats = [:] }
+            chats["\(computer) \(id)"] = found
+        }
+        return found
+    }
+
+    func knownChat(_ id: String, on computer: String) -> Chat? { chats["\(computer) \(id)"] }
 
     /// What each account was last asked to use, so the next chat starts the same way.
     func rememberedPicks(_ account: Account, on computer: String) -> Picks {

@@ -89,9 +89,11 @@ struct ChatView: View {
     /// Looks often while an answer is being written, and now and then otherwise.
     private func follow() async {
         var soon = 3
+        // Seen before: show it at once, and look again below.
+        if chat == nil { chat = model.knownChat(link.id, on: link.computer) }
         while !Task.isCancelled {
             do {
-                chat = try await Gate.shared.chat(link.id, on: link.computer)
+                chat = try await model.chat(link.id, on: link.computer)
                 problem = nil
             } catch {
                 if let message = model.explain(error) { problem = message }

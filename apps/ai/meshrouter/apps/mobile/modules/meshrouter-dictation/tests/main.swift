@@ -117,8 +117,8 @@ func writing() async {
     groq("hello there everyone", "Hello there, everyone.")
     settings.language = "en"
     store.settings = settings
-    check((try? await engine.write(own))?.text == "Hello there, everyone.", "an m4a is sent as it is")
-    check(Groq.sent.first?.body.range(of: try! Data(contentsOf: own)) != nil, "unchanged")
+    check((try? await engine.write(own))?.text == "Hello there, everyone.", "an m4a is taken")
+    check(Groq.sent.first?.body.range(of: DictationAudio.compact(try! Data(contentsOf: own))) != nil, "not encoded again")
     check(Groq.sent.first?.text.contains("name=\"language\"\r\n\r\nen") == true, "chosen language sent")
     check(store.kept != nil && FileManager.default.fileExists(atPath: keyboards.path), "keyboard's recording stays")
     check((try? FileManager.default.contentsOfDirectory(atPath: store.folder.path))?.contains { $0.hasSuffix(".m4a") } == false, "no upload file left")
@@ -892,7 +892,23 @@ func sound() async {
         } else {
             check(error == nil, "\(name): sent")
         }
-        check(Groq.sent.first?.body.range(of: try! Data(contentsOf: m4a)) != nil, "\(name): unchanged")
+        check(Groq.sent.first?.body.range(of: DictationAudio.compact(try! Data(contentsOf: m4a))) != nil, "\(name): not encoded again")
+    }
+
+    // The room iOS leaves in an m4a is not sent, and the sound stays sample for sample.
+    for seconds in [1.0, 30] {
+        let m4a = testRoot.appending(path: "room.m4a"), tight = testRoot.appending(path: "tight.m4a")
+        try? FileManager.default.removeItem(at: m4a)
+        try! DictationAudio.encode(record(store, samples(seconds: seconds, level: 3_000)), to: m4a, gain: 1)
+        let whole = try! Data(contentsOf: m4a)
+        let small = DictationAudio.compact(whole)
+        try! small.write(to: tight)
+        check(whole.count - small.count > 20_000, "\(seconds) s: the room is gone: \(whole.count) to \(small.count)")
+        check(decoded(tight) == decoded(m4a) && decoded(m4a).count >= Int(seconds * 16_000), "\(seconds) s: the same sound")
+        check(DictationAudio.compact(small) == small, "\(seconds) s: nothing more to take")
+        for broken in [Data(), Data("not a sound file".utf8), Data(whole.prefix(whole.count - 1)), Data(whole.prefix(7))] {
+            check(DictationAudio.compact(broken) == broken, "a file it can't follow goes as it is")
+        }
     }
 
     // Blocks are freed as they are read.
