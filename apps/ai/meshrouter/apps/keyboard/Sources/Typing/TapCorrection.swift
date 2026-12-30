@@ -21,7 +21,10 @@ nonisolated extension WordEngine {
 
         func score(_ word: String, _ weight: Int, cost: Double) {
             let normalized = word.lowercased()
-            var value = Double(weight) - cost
+            // Frequency breaks ties. A clear touch or transposition should
+            // still beat a much more frequent but less plausible edit.
+            var value = (weight >= 100 ? 160 + 0.36 * Double(weight - 160) : Double(weight)) - cost
+            if cost > 0 && normalized.contains("'") { value -= 12 }
             if cost == 0 {
                 if normalized == lower {
                     exact = true
@@ -40,7 +43,7 @@ nonisolated extension WordEngine {
                 var i = view.boundary(key)
                 while view.matches(i, key) {
                     let weight = view.weight(i)
-                    if Double(weight + 50) - cost > best.cutoff { score(view.word(i), weight, cost: cost) }
+                    score(view.word(i), weight, cost: cost)
                     i += 1
                 }
             }
@@ -54,12 +57,14 @@ nonisolated extension WordEngine {
             for i in original.indices {
                 let byte = original[i]
                 edit.remove(at: i)
-                lookup(edit, i > 0 && original[i - 1] == byte ? 5 : 34)
+                let repeated = i > 0 && original[i - 1] == byte
+                let extraCost = original.count <= 3 ? 68.0 : 46.0
+                lookup(edit, repeated ? 9 : extraCost)
                 edit.insert(byte, at: i)
 
                 if i + 1 < original.count && byte != original[i + 1] {
                     edit.swapAt(i, i + 1)
-                    lookup(edit, 6)
+                    lookup(edit, 3)
                     edit.swapAt(i, i + 1)
                 }
 
@@ -70,7 +75,10 @@ nonisolated extension WordEngine {
                         let point = touches[i].point
                         let distance = hypot(point.x - target.x, point.y - target.y) / layout.pitch
                         if !distance.isFinite || distance > 1.85 { continue }
-                        cost = max(1, 86 * (distance * distance - 0.26))
+                        let hit = layout.centers[Int(byte) - 97]
+                        let gap = hypot(target.x - hit.x, target.y - hit.y) / layout.pitch
+                        let drift = hypot(point.x - hit.x, point.y - hit.y) / layout.pitch
+                        cost = max(1, 9 + 75 * ((distance - drift) / max(0.1, gap) - 0.25))
                     }
                     edit[i] = c
                     lookup(edit, cost)
@@ -83,7 +91,7 @@ nonisolated extension WordEngine {
                 for c in UInt8(97)...122 {
                     edit[i] = c
                     let repeated = i < original.count && original[i] == c
-                    lookup(edit, repeated ? 10 : 29)
+                    lookup(edit, repeated ? 13 : 24)
                 }
                 edit.remove(at: i)
             }
@@ -95,7 +103,7 @@ nonisolated extension WordEngine {
                     if view.matches(x, a), view.matches(y, b), min(view.weight(x), view.weight(y)) >= 100 {
                         let first = view.word(x), second = view.word(y)
                         let pair = lexicon.contexts[first.lowercased()]?.contains(second) == true
-                        let value = Double(view.weight(x) + view.weight(y)) / 2 - (pair ? 8 : 75)
+                        let value = Double(view.weight(x) + view.weight(y)) / 2 - (pair ? 15 : 105)
                         best.add(first + " " + second, value)
                     }
                 }
