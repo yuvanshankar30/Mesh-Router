@@ -17,7 +17,8 @@ const limitsRefreshFailedAtom = Atom.family((environmentId: EnvironmentId) =>
 export async function refreshEnvironmentLimits(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
-  options: { readonly automatic?: boolean } = {},
+  /** Who asks, when nobody pressed Refresh: a person who opened the limits, or a timer. */
+  automatic?: "opened" | "timer",
 ): Promise<void> {
   // One refresh runs per environment at a time, so results land in the order
   // they were started and the newest outcome always wins.
@@ -27,10 +28,18 @@ export async function refreshEnvironmentLimits(
       runAtomCommand(
         registry,
         serverEnvironment.refreshProviders,
-        { environmentId, input: { limitsOnly: true, fresh: options.automatic !== true } },
+        {
+          environmentId,
+          // Left out for a timer, whose reads the server may put off.
+          input: {
+            limitsOnly: true,
+            ...(automatic === "timer" ? {} : { fresh: automatic === undefined }),
+          },
+        },
         { reportFailure: false },
       ),
-    options.automatic,
+    automatic !== undefined,
+    automatic === "timer",
   );
   if (result === undefined) return;
   registry.set(limitsRefreshFailedAtom(environmentId), result._tag === "Failure");
@@ -38,24 +47,34 @@ export async function refreshEnvironmentLimits(
 
 // Mounting starts an automatic refresh, which refreshUsageLimits throttles to
 // one every few minutes per environment.
-const limitsAutoRefreshAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) => {
-    void refreshEnvironmentLimits(get.registry, environmentId, { automatic: true });
-  }).pipe(Atom.withLabel(`mobile:limits-auto-refresh:${environmentId}`)),
-);
+const limitsAutoRefreshAtoms = (automatic: "opened" | "timer") =>
+  Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => {
+      void refreshEnvironmentLimits(get.registry, environmentId, automatic);
+    }).pipe(Atom.withLabel(`mobile:limits-auto-refresh:${automatic}:${environmentId}`)),
+  );
 
 function splitEnvironmentIds(key: string): EnvironmentId[] {
   return key === "" ? [] : (JSON.parse(key) as string[]).map((id) => EnvironmentId.make(id));
 }
 
 /** Keyed by a sorted, JSON-encoded id list so equal selections share one atom. */
-export const limitsAutoRefreshSetAtom = Atom.family((environmentIds: string) =>
-  Atom.make((get) => {
-    for (const environmentId of splitEnvironmentIds(environmentIds)) {
-      get(limitsAutoRefreshAtom(environmentId));
-    }
-  }),
-);
+const limitsAutoRefreshSetAtoms = (automatic: "opened" | "timer") => {
+  const limitsAutoRefreshAtom = limitsAutoRefreshAtoms(automatic);
+  return Atom.family((environmentIds: string) =>
+    Atom.make((get) => {
+      for (const environmentId of splitEnvironmentIds(environmentIds)) {
+        get(limitsAutoRefreshAtom(environmentId));
+      }
+    }),
+  );
+};
+
+/** Apart, so that opening the limits still reads them while Home shows its usage button. */
+export const limitsAutoRefreshSetAtom = {
+  opened: limitsAutoRefreshSetAtoms("opened"),
+  timer: limitsAutoRefreshSetAtoms("timer"),
+};
 
 export const limitsRefreshFailuresAtom = Atom.family((environmentIds: string) =>
   Atom.make((get) =>

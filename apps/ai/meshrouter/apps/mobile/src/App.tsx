@@ -33,8 +33,7 @@ import * as Dialog from "./components/ui/Dialog";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
 import { environmentCatalog } from "./connection/catalog";
-import { AccountSheetHost } from "./features/layout/account-presentation";
-import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
+import { setAgentAwarenessRelayTokenProvider } from "./features/agent-awareness/remoteRegistration";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import { installShowcaseCapture } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
@@ -82,7 +81,6 @@ import {
   takeCachedAndroidNotificationPath,
 } from "./lib/appLinking";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
-import { hasCloudPublicConfig } from "./features/cloud/publicConfig";
 import {
   gateSessionAtom,
   removalAtom,
@@ -166,6 +164,10 @@ if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
 
 void hydrateWorkspaceSelections();
 
+// No MeshRouter Connect account can sign in here, so drop what an earlier build with one left
+// registered.
+setAgentAwarenessRelayTokenProvider(null);
+
 const linkingConfig = {
   initialRouteName: "Home",
   screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
@@ -193,7 +195,7 @@ const appLinking = {
     DEFAULT_HOSTED_APP_URL,
   ],
   config: { initialRouteName: "Home" },
-  filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
+  filter: shouldHandleAppLink,
   ...(Platform.OS === "android" && {
     subscribe(listener: (url: string) => void) {
       const subscription = Linking.addEventListener("url", ({ url }) => {
@@ -208,7 +210,6 @@ const appLinking = {
       getInitialURL: () => Linking.getInitialURL(),
       clearInitialURL: () => Linking.clearInitialURL(),
       consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
-      cloudConfigured: hasCloudPublicConfig(),
       isAndroid: Platform.OS === "android",
     })) ?? (await launchWorkspaceURL()),
   getActionFromState: (
@@ -422,13 +423,11 @@ function QuickActionsLanguage() {
 export default function App() {
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
-      <CloudAuthProvider>
-        <AppearancePreferencesProvider>
-          <I18nProvider>
-            <GateContent />
-          </I18nProvider>
-        </AppearancePreferencesProvider>
-      </CloudAuthProvider>
+      <AppearancePreferencesProvider>
+        <I18nProvider>
+          <GateContent />
+        </I18nProvider>
+      </AppearancePreferencesProvider>
     </RegistryContext.Provider>
   );
 }
@@ -505,7 +504,6 @@ function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
                 />
                 <Dialog.Host />
                 <ThreadArrangementHost />
-                <AccountSheetHost />
                 <ProjectChipIconRasterizer />
               </NativeLayoutMetricsProvider>
             </GlobalVoiceInputControl>

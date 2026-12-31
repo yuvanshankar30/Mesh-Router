@@ -155,11 +155,6 @@
       --color-adaptive-violet-500-a12-a16: #f0f0f0;
       --color-adaptive-violet-600-400: #666666;
       --color-adaptive-violet-700-300: #666666;
-      --color-clerk-page: #ffffff;
-      --color-clerk-foreground: #1c1c1c;
-      --color-clerk-foreground-muted: #666666;
-      --color-clerk-border: #e2e2e2;
-      --color-clerk-danger: #b42318;
     }
 
     @variant dark {
@@ -316,11 +311,6 @@
       --color-adaptive-violet-500-a12-a16: #2a2a2a;
       --color-adaptive-violet-600-400: #9c9c9c;
       --color-adaptive-violet-700-300: #9c9c9c;
-      --color-clerk-page: #191919;
-      --color-clerk-foreground: #eeeeee;
-      --color-clerk-foreground-muted: #9c9c9c;
-      --color-clerk-border: #333333;
-      --color-clerk-danger: #ff7a7a;
     }
 
     @variant t3-chat-light {
@@ -477,11 +467,6 @@
       --color-adaptive-violet-500-a12-a16: #eaa7cb;
       --color-adaptive-violet-600-400: #8d1255;
       --color-adaptive-violet-700-300: #8d1255;
-      --color-clerk-page: #ffffff;
-      --color-clerk-foreground: #1c1c1c;
-      --color-clerk-foreground-muted: #666666;
-      --color-clerk-border: #e2e2e2;
-      --color-clerk-danger: #b42318;
     }
 
     @variant t3-chat-dark {
@@ -638,11 +623,6 @@
       --color-adaptive-violet-500-a12-a16: #423a45;
       --color-adaptive-violet-600-400: #e7d0dd;
       --color-adaptive-violet-700-300: #e7d0dd;
-      --color-clerk-page: #191919;
-      --color-clerk-foreground: #eeeeee;
-      --color-clerk-foreground-muted: #9c9c9c;
-      --color-clerk-border: #333333;
-      --color-clerk-danger: #ff7a7a;
     }
 
     @variant grove-light {
@@ -799,11 +779,6 @@
       --color-adaptive-violet-500-a12-a16: #e6f0ea;
       --color-adaptive-violet-600-400: #6d686e;
       --color-adaptive-violet-700-300: #6d686e;
-      --color-clerk-page: #ffffff;
-      --color-clerk-foreground: #1c1c1c;
-      --color-clerk-foreground-muted: #666666;
-      --color-clerk-border: #e2e2e2;
-      --color-clerk-danger: #b42318;
     }
 
     @variant grove-dark {
@@ -960,11 +935,6 @@
       --color-adaptive-violet-500-a12-a16: #253e31;
       --color-adaptive-violet-600-400: #acb2b0;
       --color-adaptive-violet-700-300: #acb2b0;
-      --color-clerk-page: #191919;
-      --color-clerk-foreground: #eeeeee;
-      --color-clerk-foreground-muted: #9c9c9c;
-      --color-clerk-border: #333333;
-      --color-clerk-danger: #ff7a7a;
     }
 
     @variant ocean-light {
@@ -1121,11 +1091,6 @@
       --color-adaptive-violet-500-a12-a16: #e8eff4;
       --color-adaptive-violet-600-400: #6f6873;
       --color-adaptive-violet-700-300: #6f6873;
-      --color-clerk-page: #ffffff;
-      --color-clerk-foreground: #1c1c1c;
-      --color-clerk-foreground-muted: #666666;
-      --color-clerk-border: #e2e2e2;
-      --color-clerk-danger: #b42318;
     }
 
     @variant ocean-dark {
@@ -1282,11 +1247,6 @@
       --color-adaptive-violet-500-a12-a16: #233544;
       --color-adaptive-violet-600-400: #a2a7b0;
       --color-adaptive-violet-700-300: #a2a7b0;
-      --color-clerk-page: #191919;
-      --color-clerk-foreground: #eeeeee;
-      --color-clerk-foreground-muted: #9c9c9c;
-      --color-clerk-border: #333333;
-      --color-clerk-danger: #ff7a7a;
     }
 
     @variant ember-light {
@@ -1443,11 +1403,6 @@
       --color-adaptive-violet-500-a12-a16: #f4ede9;
       --color-adaptive-violet-600-400: #73686e;
       --color-adaptive-violet-700-300: #73686e;
-      --color-clerk-page: #ffffff;
-      --color-clerk-foreground: #1c1c1c;
-      --color-clerk-foreground-muted: #666666;
-      --color-clerk-border: #e2e2e2;
-      --color-clerk-danger: #b42318;
     }
 
     @variant ember-dark {
@@ -1604,11 +1559,6 @@
       --color-adaptive-violet-500-a12-a16: #432e23;
       --color-adaptive-violet-600-400: #afa5a2;
       --color-adaptive-violet-700-300: #afa5a2;
-      --color-clerk-page: #191919;
-      --color-clerk-foreground: #eeeeee;
-      --color-clerk-foreground-muted: #9c9c9c;
-      --color-clerk-border: #333333;
-      --color-clerk-danger: #ff7a7a;
     }
 
     @variant iris-light {
@@ -1765,11 +1715,6 @@
       --color-adaptive-violet-500-a12-a16: #f0edf6;
       --color-adaptive-violet-600-400: #716773;
       --color-adaptive-violet-700-300: #716773;
-      --color-clerk-page: #ffffff;
-      --color-clerk-foreground: #1c1c1c;
-      --color-clerk-foreground-muted: #666666;
-      --color-clerk-border: #e2e2e2;
-      --color-clerk-danger: #b42318;
     }
 
     @variant iris-dark {
@@ -1926,11 +1871,6 @@
       --color-adaptive-violet-500-a12-a16: #2d2643;
       --color-adaptive-violet-600-400: #a19cab;
       --color-adaptive-violet-700-300: #a19cab;
-      --color-clerk-page: #191919;
-      --color-clerk-foreground: #eeeeee;
-      --color-clerk-foreground-muted: #9c9c9c;
-      --color-clerk-border: #333333;
-      --color-clerk-danger: #ff7a7a;
     }
   }
 }

@@ -44,7 +44,7 @@ export function installSubscriptionUsageRefresh(): () => void {
     getRefreshableEnvironments: () => appAtomRegistry.get(refreshableEnvironmentsAtom),
     // Shared with the Usage page's own refresh: one at a time, and throttled.
     refreshEnvironment: (environmentId: EnvironmentId) =>
-      refreshEnvironmentLimits(appAtomRegistry, environmentId, { automatic: true }),
+      refreshEnvironmentLimits(appAtomRegistry, environmentId, "timer"),
     subscribeCatalog: (onChange) =>
       appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, onChange),
     subscribeEnvironments: (onChange) =>

@@ -7,7 +7,7 @@ import { isGateApp } from "../gate/isGateApp";
  * the launcher, not app navigation. Without this filter it falls through
  * to the NotFound wildcard route on every dev launch.
  */
-export function shouldHandleAppLink(url: string, cloudConfigured: boolean): boolean {
+export function shouldHandleAppLink(url: string): boolean {
   // Only the route: a thread link's ?prompt= may mention either lifecycle URL.
   const route = url.split(/[?#]/)[0] ?? "";
   return (
@@ -15,7 +15,7 @@ export function shouldHandleAppLink(url: string, cloudConfigured: boolean): bool
     !route.includes("://expo-sharing") &&
     !/^meshrouter(-dev|-preview)?:\/*$/.test(url) &&
     !(isGateApp && ADD_COMPUTER_LINK_PATH.test(route)) &&
-    (cloudConfigured || !CLOUD_ONLY_LINK_PATH.test(route))
+    !CLOUD_ONLY_LINK_PATH.test(route)
   );
 }
 
@@ -27,12 +27,11 @@ export async function consumeInitialAppURL(input: {
   readonly getInitialURL: () => Promise<string | null>;
   readonly clearInitialURL?: () => void;
   readonly consumeNativeLaunchIntent: () => Promise<boolean> | boolean;
-  readonly cloudConfigured: boolean;
   readonly isAndroid: boolean;
 }): Promise<string | null> {
   const url = await input.getInitialURL();
   if (!url) return null;
-  if (input.isAndroid && shouldHandleAppLink(url, input.cloudConfigured)) {
+  if (input.isAndroid && shouldHandleAppLink(url)) {
     try {
       input.clearInitialURL?.();
     } catch (error) {
@@ -48,8 +47,8 @@ export async function consumeInitialAppURL(input: {
 }
 
 /**
- * Screens that only exist with MeshRouter Connect configured. A build without it has
- * no entry points to them, so a link must not open one empty. Anchored to the
+ * MeshRouter Connect screens this app does not have, so a link must not open the not-found page.
+ * Anchored to the
  * app-relative path (after `exp://host/--/` in Expo Go) so a file route whose
  * path merely ends in one of these names still opens.
  */

@@ -216,7 +216,7 @@ function UsageScreen(props: {
   const isFocused = useIsFocused();
   const limits = useRefreshLimits(
     selectedEnvironmentIds,
-    isFocused && view === "limits" && !headerOnly,
+    isFocused && view === "limits" && !headerOnly ? "opened" : null,
   );
   const sourceMessages = usageSourceMessages(
     selectedEnvironments.flatMap((environment) => environment.summary?.sources ?? []),

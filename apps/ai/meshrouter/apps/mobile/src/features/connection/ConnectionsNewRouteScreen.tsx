@@ -1,10 +1,8 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useMessages, T, useGT } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
-import { ListRow } from "../../components/ui/ListRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { useAuth } from "@clerk/expo";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import {
@@ -32,18 +30,14 @@ import { FrostedCutout } from "../../components/ui/FrostedCutout";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { hasCloudPublicConfig } from "../cloud/publicConfig";
-import { CloudEnvironmentRows } from "./CloudEnvironmentRows";
 import {
   autoConnectReport,
   devAutoConnectAttemptAtom,
   pairingLinksAllowed,
 } from "./devAutoConnect";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
-import { splitEnvironmentSections } from "./environmentSections";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
-import { openAccount } from "../layout/account-presentation";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -62,10 +56,9 @@ export function ConnectionsNewRouteScreen({
   const routePairingUrl = pairingLinksAllowed() ? (params.pairingUrl?.trim() ?? "") : "";
   const known = useAtomValue(linkedEnvironmentPrefillAtom);
   const linked = known !== null && known.environmentId === params.linked ? known : null;
-  const Form = hasCloudPublicConfig() && params.mode !== "direct" ? CloudPairingForm : PairingForm;
   // A new prefill link replaces whatever the form held.
   return (
-    <Form
+    <PairingForm
       key={`${routePairingUrl}:${linked?.environmentId ?? ""}`}
       routePairingUrl={routePairingUrl}
       routeFor={params.routeFor ?? linked?.environmentId}
@@ -80,22 +73,7 @@ type PairingFormProps = {
   readonly linked: { readonly label: string; readonly host: string | null } | null;
 };
 
-function CloudPairingForm(props: PairingFormProps) {
-  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
-  return (
-    <PairingForm
-      {...props}
-      account={isSignedIn ? "signed-in" : isLoaded ? "signed-out" : "loading"}
-    />
-  );
-}
-
-function PairingForm({
-  routePairingUrl,
-  routeFor,
-  linked,
-  account,
-}: PairingFormProps & { readonly account?: "loading" | "signed-in" | "signed-out" }) {
+function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
   const m = useMessages();
   const gt = useGT();
   const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
@@ -130,10 +108,8 @@ function PairingForm({
     };
   }, []);
   const [scannerLocked, setScannerLocked] = useState(false);
-  const showSignIn = account === "signed-out" || account === "loading";
-  const signInFirst = showSignIn && !routeFor && !routePairingUrl;
-  // Wait for a tap when sign-in comes first, and park the camera after a good scan.
-  const [scannerPaused, setScannerPaused] = useState(signInFirst);
+  // Parks the camera after a good scan.
+  const [scannerPaused, setScannerPaused] = useState(false);
   const cameraActive = cameraPermission?.granted === true && screenFocused && !scannerPaused;
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
@@ -234,21 +210,6 @@ function PairingForm({
     }
   };
 
-  const signIn = showSignIn ? (
-    <View className="gap-2">
-      <Button
-        fullWidth
-        tone="primary"
-        label={gt`Sign in to ${{ product: "MeshRouter Connect" }}`}
-        disabled={account === "loading"}
-        onPress={openAccount}
-      />
-      <Text className="px-2 text-center text-sm leading-normal text-foreground-muted">
-        {gt`Connect to all your computers automatically.`}
-      </Text>
-    </View>
-  ) : null;
-
   return (
     <SettingsScreen
       title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add computer`}
@@ -281,9 +242,7 @@ function PairingForm({
         }}
       >
         <View collapsable={false} className="gap-6.5">
-          {signInFirst ? signIn : null}
           <PairingScanCard
-            compact={signInFirst}
             cameraActive={cameraActive}
             onScan={handleQrScan}
             onScanPress={() => void handleScanPress()}
@@ -342,9 +301,6 @@ function PairingForm({
               />
             ) : null}
           </View>
-
-          {account === "signed-in" ? <T3ConnectSection /> : null}
-          {!signInFirst ? signIn : null}
         </View>
       </ScrollView>
     </SettingsScreen>
@@ -357,7 +313,6 @@ const SCAN_RETICLE_TOP = 36;
 const SCAN_RETICLE_RADIUS = 28;
 
 function PairingScanCard(props: {
-  readonly compact: boolean;
   readonly cameraActive: boolean;
   readonly onScan: (result: { readonly data: string }) => void;
   readonly onScanPress: () => void;
@@ -365,18 +320,6 @@ function PairingScanCard(props: {
   const gt = useGT();
   const light = useAppearancePreferences().themeAppearance === "light";
   const hint = `${gt`On the computer, open ${{ product: "MeshRouter" }} and choose Connect a phone.`}\n${gt`No screen there? Run its link command.`}`;
-  if (props.compact && !props.cameraActive) {
-    return (
-      <View className="overflow-hidden rounded-[24px] border-continuous">
-        <ListRow
-          icon="qrcode.viewfinder"
-          label={gt`Scan QR code`}
-          description={hint}
-          onPress={props.onScanPress}
-        />
-      </View>
-    );
-  }
   return (
     <Pressable
       accessibilityRole={props.cameraActive ? undefined : "button"}
@@ -443,29 +386,6 @@ function PairingScanCard(props: {
         </Text>
       </View>
     </Pressable>
-  );
-}
-
-function T3ConnectSection() {
-  const { connectedEnvironments, onSetEnvironmentEnabled, onRemoveEnvironmentPress } =
-    useRemoteConnections();
-  const { connectedCloudEnvironments } = splitEnvironmentSections({
-    connectedEnvironments,
-    cloudEnvironments: null,
-  });
-
-  return (
-    <View collapsable={false} className="gap-2">
-      <Text className="px-[8px] text-row-detail text-foreground-muted">
-        <T>Or use the managed relay</T>
-      </Text>
-      <CloudEnvironmentRows
-        connectedCloudEnvironments={connectedCloudEnvironments}
-        onSetEnvironmentEnabled={onSetEnvironmentEnabled}
-        onRemoveEnvironment={onRemoveEnvironmentPress}
-        showHeader={false}
-      />
-    </View>
   );
 }
 

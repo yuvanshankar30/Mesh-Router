@@ -71,6 +71,15 @@ describe("subscription widget snapshots", () => {
     expect(snapshot.url).toBe(deepLink);
     expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
   });
+  it("names this app in every text", () => {
+    const snapshot = buildSubscriptionUsageSnapshot(presentations(), deepLink);
+    expect(snapshot.text).toMatchObject({
+      refresh: "Open MeshRouter to refresh",
+      tapToConnect: "Tap to connect in MeshRouter",
+      moreInApp: { 1: "1 more in MeshRouter" },
+      noSessionLimit: "No 5-hour limit reported",
+    });
+  });
   it("uses the freshest copy of an account across environments before pooling", () => {
     const input = presentations();
     input.set(EnvironmentId.make("other"), {

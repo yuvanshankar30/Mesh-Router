@@ -30,10 +30,8 @@ vi.mock("../connection/catalog", async () => {
 });
 vi.mock("../connection/onboarding", () => ({ connectPairingUrl: {} }));
 vi.mock("../components/ui/Dialog", () => ({ confirm: mocks.confirm }));
-vi.mock("../features/cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
 vi.mock("../features/connection/useConnectionController", () => ({}));
 vi.mock("../features/connection/useRetryEnvironment", () => ({}));
-vi.mock("../features/layout/account-presentation", () => ({ openAccount: () => {} }));
 vi.mock("./presentation", () => ({ environmentPresentations: {} }));
 vi.mock("./workspace", () => ({}));
 vi.mock("./session", () => ({ environmentSession: {} }));

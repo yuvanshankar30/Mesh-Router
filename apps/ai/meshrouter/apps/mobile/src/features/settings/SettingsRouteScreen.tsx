@@ -14,7 +14,6 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { useAuth, useUser } from "@clerk/expo";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
@@ -22,7 +21,6 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
@@ -36,7 +34,6 @@ import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections, type SettingsSearchRow } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { openAccount } from "../layout/account-presentation";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import { gateSessionAtom, HAS_GATE_ADDRESS, signOutOfGate } from "../../gate/session";
@@ -72,10 +69,6 @@ function useSettingsListPlacement() {
       : (state.routes[list + 1]?.name ?? null);
   });
   return { sidebar, selected };
-}
-
-function SettingsListContent() {
-  return hasCloudPublicConfig() ? <ConfiguredSettingsRouteScreen /> : <LocalSettingsRouteScreen />;
 }
 
 export function SettingsListScreen(props: {
@@ -118,37 +111,7 @@ interface SettingsListSection {
   readonly rows: readonly SettingsListRow[];
 }
 
-function ConfiguredSettingsRouteScreen() {
-  const gt = useGT();
-  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
-  const { user } = useUser();
-  const { savedConnectionsById } = useSavedRemoteConnections();
-  const accountLabel = !isLoaded
-    ? gt`Checking`
-    : !isSignedIn
-      ? gt`Sign in`
-      : (user?.primaryEmailAddress?.emailAddress ?? gt`Signed in`);
-
-  return (
-    <SettingsList
-      connections={[
-        {
-          id: "account",
-          icon: "person.crop.circle",
-          label: gt`MeshRouter Account`,
-          value: accountLabel,
-          disabled: !isLoaded,
-          onPress: openAccount,
-        },
-        environmentsRow(gt`Computers`, Object.keys(savedConnectionsById).length),
-        accessRow(gt`Sharing & access`, Object.keys(savedConnectionsById).length),
-        notificationsRow(gt`Notifications`),
-      ]}
-    />
-  );
-}
-
-function LocalSettingsRouteScreen() {
+function SettingsListContent() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const session = useAtomValue(gateSessionAtom);

@@ -140,10 +140,16 @@ it("says which limit an account does not report, and shows a free plan its own",
     ]),
     "systemLarge",
   );
-  expect(shown).toContain("No session limit reported");
+  expect(shown).toContain("No 5-hour limit reported");
   expect(shown.filter((text) => text === "No weekly limit reported")).toEqual([]);
   expect(shown).toContain("Monthly");
   expect(shown).toContain("40%");
+});
+
+it("names the app before it has published anything", () => {
+  const shown = texts({} as SubscriptionUsageSnapshot, "systemMedium").join("\n");
+  expect(shown).toContain("Open MeshRouter to connect");
+  expect(shown).not.toMatch(/\bT3\b/);
 });
 
 it("still reads a snapshot stored without accounts", () => {

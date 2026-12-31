@@ -16,7 +16,7 @@ export function useReviewHeaderPresentation(
       title: gt`Refresh current diff`,
       disabled: !props.selectedSection || props.selectedSection.isLoading,
       onPress: () => {
-        void props.onRefresh();
+        props.onRefresh();
       },
     },
   };

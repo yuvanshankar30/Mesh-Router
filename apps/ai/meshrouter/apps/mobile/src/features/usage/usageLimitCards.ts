@@ -296,7 +296,7 @@ export function usageLines(
         0,
         "session",
         resolve(msg({ context: "usage limit window" })`5-hour`),
-        resolve(msg("No session limit reported")),
+        resolve(msg("No 5-hour limit reported")),
       );
       missing(
         1,

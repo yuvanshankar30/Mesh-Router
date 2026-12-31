@@ -187,14 +187,14 @@ function subscriptionUsageText(
   maxHiddenWindows: number,
 ): SubscriptionUsageText {
   return {
-    refresh: resolve(msg`Open ${{ app: "T3" }} to refresh`),
-    noSessionLimit: resolve(msg("No session limit reported")),
+    refresh: resolve(msg`Open ${{ app: "MeshRouter" }} to refresh`),
+    noSessionLimit: resolve(msg("No 5-hour limit reported")),
     noWeeklyLimit: resolve(msg("No weekly limit reported")),
     left: resolve(msg({ context: "follows a bold percentage, as in 40% left" })`left`),
     noLimits: resolve(msg("No subscription limits available.")),
     asOf: resolve(msg`As of ${{ time: "{time}" }}`),
     nextReset: resolve(msg`Next reset ${{ time: "{time}" }}`),
-    tapToConnect: resolve(msg`Tap to connect in ${{ app: "T3" }}`),
+    tapToConnect: resolve(msg`Tap to connect in ${{ app: "MeshRouter" }}`),
     windowAccessibility: resolve(
       // oxlint-disable-next-line t3code/no-untranslated-copy -- placeholders the widget fills in
       msg`${{ provider: "{provider}" }}, ${{ window: "{window}" }}, ${{ remaining: "{remaining}" }} percent remaining. ${{ reset: "{reset}" }}. ${{ detail: "{detail}" }}.`,
@@ -206,8 +206,8 @@ function subscriptionUsageText(
           msg`${plural(
             { count: index + 1 },
             {
-              one: part`${{ count: index + 1 }} more in ${{ app: "T3" }}`,
-              other: part`${{ count: index + 1 }} more in ${{ app: "T3" }}`,
+              one: part`${{ count: index + 1 }} more in ${{ app: "MeshRouter" }}`,
+              other: part`${{ count: index + 1 }} more in ${{ app: "MeshRouter" }}`,
             },
           )}`,
         ),
@@ -279,7 +279,7 @@ function subscriptionUsageProps(
           colors,
           detail: fresh
             ? resolve(msg("Subscription remaining"))
-            : resolve(msg`Open ${{ app: "T3" }} to refresh`),
+            : resolve(msg`Open ${{ app: "MeshRouter" }} to refresh`),
           expiresAt: fresh ? expiresAt : 0,
           totalWindows: fresh ? pool.windows.length : 0,
           windows: fresh
@@ -365,7 +365,7 @@ export function subscriptionUsageTimeline(snapshot: SubscriptionUsageSnapshot, n
         provider.windows.length > 0 && provider.expiresAt <= date
           ? {
               ...provider,
-              detail: snapshot.text?.refresh ?? m(msg`Open ${{ app: "T3" }} to refresh`),
+              detail: snapshot.text?.refresh ?? m(msg`Open ${{ app: "MeshRouter" }} to refresh`),
               windows: [],
               totalWindows: 0,
             }

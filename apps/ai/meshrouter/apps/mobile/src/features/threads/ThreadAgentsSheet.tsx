@@ -852,7 +852,7 @@ function AgentRowBody(props: {
   const messages = useMessages();
   const { fontScale } = useWindowDimensions();
   const { childShell } = row;
-  const displaySubagent = agentRowDisplaySubagent(row);
+  const displaySubagent = agentRowDisplaySubagent(row, messages);
   if (displaySubagent === null) return null;
 
   const target: SubagentThreadTarget | null =

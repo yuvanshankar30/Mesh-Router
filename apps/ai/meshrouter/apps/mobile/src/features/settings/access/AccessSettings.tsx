@@ -38,8 +38,7 @@ import { relayEnvironmentDiscovery } from "../../../state/relay";
 import { serverEnvironment } from "../../../state/server";
 import { environmentSession } from "../../../state/session";
 import { refreshManagedRelayEnvironments } from "../../cloud/managedRelayState";
-import { hasCloudPublicConfig, resolveCloudPublicConfig } from "../../cloud/publicConfig";
-import { openAccount } from "../../layout/account-presentation";
+import { resolveCloudPublicConfig } from "../../cloud/publicConfig";
 import { SettingsSection } from "../components/SettingsSection";
 import { accessEnvironmentsAtom } from "./accessClients";
 
@@ -51,7 +50,8 @@ const settingsAtom = createAccessSettingsAtom({
   preparedConnectionValueAtom: environmentSession.preparedConnectionValueAtom,
   linkStateAtom,
   relayDiscoveryAtom: relayEnvironmentDiscovery.stateValueAtom,
-  cloudConfigured: hasCloudPublicConfig,
+  // No account can sign in on the phone, so the MeshRouter Connect switches stay out.
+  cloudConfigured: () => false,
 });
 
 const {
@@ -107,17 +107,7 @@ export function AccessSettingsSection(props: {
         const account = id === "tunnel" || id === "activity" || id === "webhooks";
         const presence = accessSettingPresence(id, settings);
         if (presence === "hidden") return null;
-        if (account && !signedIn) {
-          return id === "tunnel" ? (
-            <ListRow
-              key={id}
-              icon={ICONS[id]}
-              label={messages(label)}
-              detail={gt`Sign in`}
-              onPress={openAccount}
-            />
-          ) : null;
-        }
+        if (account && !signedIn) return null;
         return (
           <AccessSwitch
             key={id}

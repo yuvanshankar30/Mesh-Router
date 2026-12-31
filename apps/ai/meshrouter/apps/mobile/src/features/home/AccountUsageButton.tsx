@@ -44,8 +44,8 @@ function useAccountEmail(): string | null {
 /** The tightest limit of any one account, or null when there is no data to show. */
 function useAccountUsage(): LowestAccountLimit | null {
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
-  // Reads limits, and refreshes them, as the Usage tab does.
-  const { now } = useRefreshLimits(null, true);
+  // Nobody opened the limits here, so the computer may put these reads off.
+  const { now } = useRefreshLimits(null, "timer");
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
     tabActive,

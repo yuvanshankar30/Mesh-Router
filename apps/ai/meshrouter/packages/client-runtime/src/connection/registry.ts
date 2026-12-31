@@ -776,6 +776,11 @@ export const make = Effect.gen(function* () {
           persistedRoutes(entry),
           options?.sshTunnelClaim,
         );
+        // It starts switched on, so an off mark from the website's listing must not outlast it.
+        if (previous === undefined && disabledEnvironmentIds.has(environmentId)) {
+          yield* registrations.setEnabled(environmentId, true);
+          disabledEnvironmentIds.delete(environmentId);
+        }
         yield* Ref.update(platformEnvironmentIds, (current) => {
           const next = new Set(current);
           next.delete(environmentId);

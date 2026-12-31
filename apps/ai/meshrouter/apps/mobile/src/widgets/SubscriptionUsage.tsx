@@ -55,21 +55,21 @@ function SubscriptionUsage(
   const secondary = palette?.secondary ?? "secondary";
   // English until the app publishes its first snapshot in the UI language.
   const text = props.text ?? {
-    refresh: "Open T3 to refresh",
-    noSessionLimit: "No session limit reported",
+    refresh: "Open MeshRouter to refresh",
+    noSessionLimit: "No 5-hour limit reported",
     noWeeklyLimit: "No weekly limit reported",
     noLimits: "No subscription limits available.",
     asOf: "As of {time}",
     nextReset: "Next reset {time}",
-    tapToConnect: "Tap to connect in T3",
+    tapToConnect: "Tap to connect in MeshRouter",
     windowAccessibility: "{provider}, {window}, {remaining} percent remaining. {reset}. {detail}.",
     moreInApp: {} as Record<string, string>,
   };
   const providers = props.providers ?? [
     // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Codex", detail: "Open T3 to connect", windows: [], expiresAt: 0 },
+    { name: "Codex", detail: "Open MeshRouter to connect", windows: [], expiresAt: 0 },
     // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
-    { name: "Claude", detail: "Open T3 to connect", windows: [], expiresAt: 0 },
+    { name: "Claude", detail: "Open MeshRouter to connect", windows: [], expiresAt: 0 },
   ];
 
   type Cell = { label: string; remaining: number; reset?: string | undefined };
@@ -330,7 +330,7 @@ function SubscriptionUsage(
         </VStack>
       ))}
       {!accessory && hidden > 0
-        ? small(text.moreInApp[String(hidden)] ?? `${hidden} more in T3`, secondary)
+        ? small(text.moreInApp[String(hidden)] ?? `${hidden} more in MeshRouter`, secondary)
         : null}
       {!accessory ? <Spacer /> : null}
       {!accessory

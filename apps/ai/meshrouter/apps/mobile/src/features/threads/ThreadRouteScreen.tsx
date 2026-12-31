@@ -494,6 +494,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
 
 function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const gt = useGT();
+  const m = useMessages();
   useAndroidWorkspaceBack();
   const connectionsReady = useConnectionsReady();
   const { selectedThread, selectedThreadListed } = useThreadSelection();
@@ -591,7 +592,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
     props.inspectorPresentation ? (
       <InspectorHeaderShownContext value>
         <ThreadInspectorHeader
-          title={selectedThread?.title ?? gt`Chat`}
+          title={selectedThread ? shownThreadTitle(selectedThread.title, m) : gt`Chat`}
           {...props.inspectorPresentation}
         />
         {content}
@@ -785,7 +786,7 @@ function ThreadRouteContent(
     // A preview beside its host names its thread, so the two threads' statuses can't be confused.
     subject:
       props.inspectorPresentation !== undefined && "onMaximize" in props.inspectorPresentation
-        ? (selectedThread?.title ?? null)
+        ? selectedThread && shownThreadTitle(selectedThread.title, m)
         : null,
     approvalRequestId: requests.activePendingApproval?.requestId ?? null,
     userInputRequestId: requests.activePendingUserInput?.requestId ?? null,
@@ -949,7 +950,7 @@ function ThreadRouteContent(
   // A linked environment's delegated task names its parent; other linked work its origin.
   const headerOriginLabel =
     delegatedFrom !== null
-      ? gt`Subagent of ${{ title: delegatedFromThread?.title ?? delegatedFrom.title }}`
+      ? gt`Subagent of ${{ title: shownThreadTitle(delegatedFromThread?.title ?? delegatedFrom.title, m) }}`
       : selectedThread?.linkOrigin
         ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
         : null;
@@ -1579,7 +1580,7 @@ function ThreadRouteContent(
     : null;
   const inspectorHeader = props.inspectorPresentation ? (
     <ThreadInspectorHeader
-      title={selectedThread?.title ?? gt`Chat`}
+      title={selectedThread ? shownThreadTitle(selectedThread.title, m) : gt`Chat`}
       subtitle={threadStatusLabel ?? undefined}
       activityMenu={activityMenu}
       {...props.inspectorPresentation}
