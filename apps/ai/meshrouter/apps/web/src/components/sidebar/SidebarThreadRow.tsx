@@ -4,6 +4,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { isGateApp } from "../../env";
 import { environmentPresentations } from "../../state/presentation";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
@@ -1432,8 +1433,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
     ) : null;
 
+  const shownTitle = shownThreadTitle(thread.title, messages);
   const accessibility = resolveSidebarRowAccessibility({
-    title: thread.title,
+    title: shownTitle,
     statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
@@ -1501,11 +1503,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       : "text-secondary-label/70",
               ),
       )}
-      dir={textDirection(thread.title)}
+      dir={textDirection(shownTitle)}
     >
-      {thread.title}
+      {shownTitle}
       {isRegeneratingTitle ? (
-        <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
+        <ActivityShimmerOverlay className="truncate">{shownTitle}</ActivityShimmerOverlay>
       ) : null}
     </span>
   );
@@ -2515,8 +2517,9 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   const thread =
     useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
     props.thread;
+  const shownTitle = shownThreadTitle(thread.title, messages);
   const accessibility = resolveSidebarRowAccessibility({
-    title: thread.title,
+    title: shownTitle,
     statusLabel: null,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isRouteActive,
@@ -2681,11 +2684,11 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
                     ? "text-secondary-label/70 group-hover/sidebar-row:text-foreground"
                     : "text-foreground",
               )}
-              dir={textDirection(thread.title)}
+              dir={textDirection(shownTitle)}
             >
-              {thread.title}
+              {shownTitle}
               {isRegeneratingTitle ? (
-                <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
+                <ActivityShimmerOverlay className="truncate">{shownTitle}</ActivityShimmerOverlay>
               ) : null}
             </span>
             <span id={`${props.resultId}-pr`} className="contents">

@@ -40,6 +40,7 @@ import type {
   SourceControlDiscoveryResult,
   SourceControlRepositoryInfo,
 } from "@t3tools/contracts/sourceControl";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { filterFilesystemBrowseEntries } from "@t3tools/client-runtime/state/filesystem";
 import { type ReactNode } from "react";
 import { mSource, msg } from "gt-react";
@@ -63,7 +64,7 @@ export function buildLinkedThreadActionItems(
     kind: "action",
     value: `thread:${input.environmentId}:${thread.id}`,
     threadRef: { environmentId: input.environmentId, threadId: thread.id },
-    title: thread.title || resolve(msg("Untitled thread")),
+    title: shownThreadTitle(thread.title, resolve) || resolve(msg("Untitled thread")),
     description:
       thread.archivedAt === null ? resolve(msg("Linked thread")) : resolve(msg("Archived thread")),
     searchTerms: [input.query, thread.title],
@@ -101,7 +102,7 @@ export function buildArchivedThreadItems(
     )
     .toSorted((left, right) => right.archivedAt.localeCompare(left.archivedAt))
     .map(({ environmentId, thread, project, archivedAt }) => {
-      const title = thread.title || resolve(msg("Untitled thread"));
+      const title = shownThreadTitle(thread.title, resolve) || resolve(msg("Untitled thread"));
       const computer = input.computerLabels?.get(environmentId);
       return {
         kind: "action",
@@ -596,7 +597,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
           searchableProjectTitle,
           input.environmentLabelOf?.(thread),
         ),
-        title: thread.title,
+        title: shownThreadTitle(thread.title, resolve),
         description,
         descriptionBelow: true,
         timestamp: formatRelativeTimeLabel(

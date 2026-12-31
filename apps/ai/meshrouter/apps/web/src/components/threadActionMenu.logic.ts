@@ -568,7 +568,7 @@ export function buildThreadActionMenuItems(
       ? [
           {
             id: "new-thread-on-branch" as const,
-            label: resolve(msg`New thread on ${{ branch: state.branch }}`),
+            label: resolve(msg`New chat on ${{ branch: state.branch }}`),
             icon: "message-square-plus",
           },
         ]
