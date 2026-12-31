@@ -50,6 +50,16 @@ with hidden typing, keeps it only in memory, and takes a few minutes, because it
 
 `--rehearse` runs it without a key or network.
 
+## English word lists
+
+The typing engine uses modified SCOWL lists from wordlist-english 1.2.1.
+[Full SCOWL, WordNet, UKACD, VarCon and Ispell notices](Sources/Typing/README.md#notices-from-copyright)
+are also included in the keyboard’s English data file.
+
+**UK Advanced Cryptics Dictionary (UKACD)**
+
+**Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.**
+
 ## Copied work
 
 The app lists each of these from `third-party-licenses.config.json`. All MIT.
