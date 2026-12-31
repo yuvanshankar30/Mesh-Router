@@ -24,7 +24,9 @@ import {
 } from "@meshrouter/shared/paletteSearch";
 import { foldLatinDiacritics } from "@meshrouter/shared/path";
 import { threadSearchPullRequests } from "@meshrouter/shared/threadPullRequests";
+import { type M, mSource } from "gt-i18n";
 
+import { shownThreadTitle } from "../operations/threadTitle.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
 
@@ -40,12 +42,14 @@ export interface ThreadOpenLedger {
   readonly release: (environmentId: EnvironmentId, threadId: string) => void;
   /**
    * What the web and mobile palettes rank a thread shell by. Pass the environment label only
-   * when there are two or more environments.
+   * when there are two or more environments, and `resolve` so a chat without a title is found by
+   * the name people see.
    */
   readonly subject: (
     thread: ThreadSearchShell,
     projectTitle: string | null | undefined,
     environmentLabel?: string | null,
+    resolve?: M,
   ) => ThreadSearchSubject;
   /** A thread's recency alone, for callers that rank without searching. */
   readonly recency: (thread: ThreadSearchShell) => ThreadRecency;
@@ -92,11 +96,13 @@ export function makeThreadOpenLedger(): ThreadOpenLedger {
     release: (environmentId, threadId) => {
       if (lastOpenedKey === `${environmentId}:${threadId}`) lastOpenedKey = null;
     },
-    subject: (thread, projectTitle, environmentLabel) => {
+    subject: (thread, projectTitle, environmentLabel, resolve = mSource) => {
       const cached = subjects.get(thread);
+      const title = shownThreadTitle(thread.title, resolve);
       const localOpenedAt = localOpens.get(thread.environmentId)?.get(thread.id) ?? 0;
       if (
         cached !== undefined &&
+        cached.subject.title === title &&
         cached.projectTitle === projectTitle &&
         cached.environmentLabel === environmentLabel &&
         cached.localOpenedAt === localOpenedAt
@@ -105,6 +111,7 @@ export function makeThreadOpenLedger(): ThreadOpenLedger {
       }
       const subject = buildThreadSearchSubject(
         thread,
+        title,
         projectTitle,
         environmentLabel,
         localOpenedAt,
@@ -411,6 +418,7 @@ function threadRecency(thread: ThreadSearchShell, localOpenedAt: number): Thread
 
 function buildThreadSearchSubject(
   thread: ThreadSearchShell,
+  title: string,
   projectTitle: string | null | undefined,
   environmentLabel: string | null | undefined,
   localOpenedAt: number,
@@ -422,7 +430,7 @@ function buildThreadSearchSubject(
     opens === null;
   return {
     id: thread.id,
-    title: thread.title,
+    title,
     branch: thread.branch,
     projectTitle: projectTitle ?? null,
     environmentLabel: environmentLabel ?? null,

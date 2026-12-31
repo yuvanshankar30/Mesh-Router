@@ -89,7 +89,7 @@ it("calls a chat without a title a new chat, in the list and in results", async 
   const { app, search, results } = await openSearchApp([], [untitled, second]);
   await using _app = app;
   await expect.element(page.getByText("New chat", { exact: true })).toBeVisible();
-  await userEvent.fill(search, "new");
+  await userEvent.fill(search, "new chat");
   await expect.element(results.getByRole("option", { name: /New chat/ })).toBeVisible();
   expect(page.getByText("New thread").query()).toBeNull();
 });

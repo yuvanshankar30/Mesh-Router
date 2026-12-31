@@ -1184,7 +1184,7 @@ function ThreadRouteContent(
     }
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
-      threadTitle: selectedThread.title,
+      threadTitle: shownThreadTitle(selectedThread.title, m),
       projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "MeshRouter",
     });
   };
@@ -1411,7 +1411,7 @@ function ThreadRouteContent(
     if (launched._tag !== "Success") return;
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: selectedThread.environmentId,
-      threadTitle: selectedThread.title,
+      threadTitle: shownThreadTitle(selectedThread.title, m),
       projectTitle: selectedEnvironmentConnection?.environmentLabel ?? "MeshRouter",
     });
     navigation.dispatch(

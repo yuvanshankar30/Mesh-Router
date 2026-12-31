@@ -44,6 +44,7 @@ import {
 import { deriveBottomControlInsets, type NativeLayoutMetrics } from "../../lib/reserved-regions";
 import { NativeLayoutObserver } from "../../native/NativeLayoutObserver";
 import { useOpenThread } from "../threads/thread-inspector-navigation";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
@@ -298,6 +299,7 @@ function LinkedPullRequests(props: {
 /** The threads this issue is linked to, most recently active first; hidden while there are none. */
 function LinkedThreads(props: { readonly params: IssueParams; readonly host: string }) {
   const gt = useGT();
+  const m = useMessages();
   const openThread = useOpenThread();
   const { environmentId, input } = issueTarget(props.params);
   const listsThreads =
@@ -329,7 +331,7 @@ function LinkedThreads(props: { readonly params: IssueParams; readonly host: str
         <T>Linked chats</T>
       </PullRequestSectionHeading>
       {threads.map((thread) => {
-        const title = thread.title || gt`Untitled chat`;
+        const title = shownThreadTitle(thread.title, m) || gt`Untitled chat`;
         return (
           <Pressable
             key={thread.id}

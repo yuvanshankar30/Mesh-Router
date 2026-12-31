@@ -218,3 +218,16 @@ describe("matchComposerEnvironmentItems", () => {
     expect(labelsFor("Café Mac", "cafe")).toEqual(["Café Mac"]);
   });
 });
+
+it("offers a chat without a title as a new chat", () => {
+  const items = matchComposerThreadItems({
+    threadOpens: makeThreadOpenLedger(),
+    shells: [shell("untitled", "New thread")],
+    environmentId,
+    linkedEnvironments: new Map(),
+    excludeThreadId: null,
+    query: "new chat",
+    now: Date.parse("2026-10-23T00:00:00.000Z"),
+  });
+  expect(items.map((item) => item.label)).toEqual(["New chat"]);
+});

@@ -596,6 +596,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
           thread,
           searchableProjectTitle,
           input.environmentLabelOf?.(thread),
+          resolve,
         ),
         title: shownThreadTitle(thread.title, resolve),
         description,

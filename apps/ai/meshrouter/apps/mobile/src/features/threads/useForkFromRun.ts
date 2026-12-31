@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@meshrouter/client-runtime/state/runtime";
 import { type EnvironmentId, type RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
@@ -10,10 +10,12 @@ import { uuidv4 } from "../../lib/uuid";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 
 export function useForkFromRun(environmentId: EnvironmentId, sourceTitle: string) {
   const gt = useGT();
+  const m = useMessages();
   const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork from response");
   const selectDetail = useSelectWorkspaceDetail();
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export function useForkFromRun(environmentId: EnvironmentId, sourceTitle: string
         sourceThreadId,
         targetThreadId,
         runId,
-        title: gt`${{ title: sourceTitle }} fork`,
+        title: gt`${{ title: shownThreadTitle(sourceTitle, m) }} fork`,
         creationSource: "mobile",
       },
     })

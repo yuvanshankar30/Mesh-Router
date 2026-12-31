@@ -8,6 +8,7 @@ import { useMemo, useCallback, type Dispatch, type SetStateAction } from "react"
 import { useProjects, useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { threadFamilies } from "../../state/threads";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 import { createDraft } from "./scheduledTaskDraft";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { settingsTargetsForProject } from "./settings-environment-filter.logic";
@@ -45,7 +46,7 @@ export function useScheduledTaskDestinationLabel(
   const m = useMessages();
   const thread = useScheduledTaskThread(environmentId, threadId);
   if (environmentId === null || threadId === null) return m(msg("Started by the first run"));
-  return thread?.title.trim() || m(msg`Chat ${{ id: threadId }}`);
+  return shownThreadTitle(thread?.title.trim() ?? "", m) || m(msg`Chat ${{ id: threadId }}`);
 }
 
 /** The form draft lives in an atom, so it survives while its native picker routes are on top. */

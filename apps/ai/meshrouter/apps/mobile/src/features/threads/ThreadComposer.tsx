@@ -149,6 +149,7 @@ import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { watchShownPage } from "./threadForkNavigation";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 import type { ComposerEnvironmentCandidate } from "@meshrouter/client-runtime/composerThreadItems";
 import { offersLinkedEnvironments } from "@meshrouter/client-runtime/link-request";
@@ -614,7 +615,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               },
             })
         : null,
-    label: props.selectedThread.title || gt`Untitled chat`,
+    label: shownThreadTitle(props.selectedThread.title, messages) || gt`Untitled chat`,
     draftText: draftMessage,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
@@ -910,7 +911,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     // Arm after send so preference reads and native Activity startup do not delay tap-frame feedback.
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: props.environmentId,
-      threadTitle: props.selectedThread.title,
+      threadTitle: shownThreadTitle(props.selectedThread.title, messages),
       projectTitle: props.environmentLabel ?? "MeshRouter",
     });
   };

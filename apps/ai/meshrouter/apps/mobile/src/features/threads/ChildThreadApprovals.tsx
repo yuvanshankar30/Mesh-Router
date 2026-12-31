@@ -6,7 +6,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@meshrouter/client-runtime/state/runtime";
-import { T, useGT, Var } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useState } from "react";
 import { useEnvironmentScope } from "../../state/session";
 import { ScrollView, View } from "react-native";
@@ -15,9 +15,11 @@ import { AppText } from "../../components/ui/AppText";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { PendingApprovalCard } from "./PendingApprovalCard";
+import { shownThreadTitle } from "./shownThreadTitle";
 
 function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const gt = useGT();
+  const m = useMessages();
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const [responding, setResponding] = useState(false);
@@ -26,7 +28,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
     <View className="mx-[16px] my-2 gap-2">
       <AppText className="font-mesh-medium text-sm text-foreground">
         <T>
-          Approval from <Var>{entry.title}</Var>
+          Approval from <Var>{shownThreadTitle(entry.title, m)}</Var>
         </T>
       </AppText>
       <PendingApprovalCard

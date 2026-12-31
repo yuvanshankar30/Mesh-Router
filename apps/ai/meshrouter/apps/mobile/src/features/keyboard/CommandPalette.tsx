@@ -593,6 +593,7 @@ export function CommandPalette(props: {
           thread,
           project?.isScratch ? null : project?.title,
           environments.length > 1 ? environment : null,
+          m,
         ),
         // Last among threads: picking the thread already open does nothing.
         ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id

@@ -409,6 +409,20 @@ describe("buildThreadListItems", () => {
     expect(layout.snoozedCount).toBe(1);
   });
 
+  it("finds a chat without a title when people search for a new chat", () => {
+    const layout = buildThreadListItems({
+      threads: [
+        makeThread({ id: ThreadId.make("untitled"), title: "New thread" }),
+        makeThread({ id: ThreadId.make("other"), title: "Fix the build" }),
+      ],
+      environmentId: null,
+      searchQuery: "new chat",
+      now: NOW,
+    });
+
+    expect(layout.items.map((item) => item.thread.id)).toEqual(["untitled"]);
+  });
+
   it("builds snoozed rows between active and settled when the shelf is expanded", () => {
     const layout = buildThreadListItems({
       threads: [

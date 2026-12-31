@@ -14,6 +14,7 @@ const reactTests = [
   "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/ThreadGuestShareSheet.test.tsx",
+  "src/features/threads/untitledChatRows.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
   "src/features/threads/useHandoffProject.test.tsx",
   "src/features/threads/useJobStop.test.tsx",

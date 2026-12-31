@@ -6,6 +6,7 @@ import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMar
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { submittedThreadParams, type NewTaskDraftRouteParams } from "./thread-route-state";
 import { ThreadScreenBinding, ThreadScreenFallback } from "./ThreadScreenHost";
 import { draftThreadShell } from "./draft-thread-shell";
@@ -752,11 +753,12 @@ export function NewTaskDraftScreen(props: {
       const owner = flow.environments.find(
         (environment) => environment.environmentId === strandedThread.environmentId,
       )?.environmentLabel;
+      const title = shownThreadTitle(strandedThread.title, m);
       Dialog.alert(
         gt`Attached chat unavailable`,
         owner === undefined
-          ? gt`"${{ title: strandedThread.title }}" is on another computer. Switch back to its computer or remove it from the draft.`
-          : gt`"${{ title: strandedThread.title }}" is on another computer. Switch back to ${{ owner }} or remove it from the draft.`,
+          ? gt`"${{ title }}" is on another computer. Switch back to its computer or remove it from the draft.`
+          : gt`"${{ title }}" is on another computer. Switch back to ${{ owner }} or remove it from the draft.`,
       );
       return null;
     }

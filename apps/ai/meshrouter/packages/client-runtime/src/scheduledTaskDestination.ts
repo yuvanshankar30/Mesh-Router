@@ -1,5 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { M } from "gt-i18n";
 
+import { shownThreadTitle } from "./operations/threadTitle.ts";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { filterSearchableThreads, threadTitleMatchesQuery } from "./state/threadSearch.ts";
 
@@ -13,6 +15,8 @@ export function scheduledTaskDestinationRows(
     readonly query: string;
     /** Shown for threads without a title; each client translates it. */
     readonly untitledTitle: string;
+    /** The language of the titles on screen. */
+    readonly resolve?: M;
   },
 ): ReadonlyArray<{ readonly id: ThreadId; readonly title: string }> {
   const others = filterSearchableThreads(threads)
@@ -21,10 +25,13 @@ export function scheduledTaskDestinationRows(
         thread.environmentId === target.environmentId &&
         thread.projectId === target.projectId &&
         thread.id !== target.current?.id &&
-        threadTitleMatchesQuery(thread.title, target.query),
+        threadTitleMatchesQuery(shownThreadTitle(thread.title, target.resolve), target.query),
     )
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    .map((thread) => ({ id: thread.id, title: thread.title.trim() || target.untitledTitle }));
+    .map((thread) => ({
+      id: thread.id,
+      title: shownThreadTitle(thread.title.trim(), target.resolve) || target.untitledTitle,
+    }));
   return target.current !== null && threadTitleMatchesQuery(target.current.title, target.query)
     ? [target.current, ...others]
     : others;

@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ProjectId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
@@ -179,6 +180,23 @@ describe("buildThreadActionItems", () => {
       })[0]?.threadSearch;
 
     expect(build()).toBe(build());
+  });
+
+  it("finds a chat without a title by the name on its row, in the app's language", () => {
+    const words = new Map([["New chat", "Neuer Chat"]]);
+    const german = ((message: Parameters<typeof mSource>[0]) =>
+      words.get(String(mSource(message))) ?? mSource(message)) as typeof mSource;
+    const [item] = buildThreadActionItems(
+      {
+        threads: [makeThread({ title: "New thread" })],
+        projectByKey: new Map(),
+        icon: null,
+        runThread: async () => undefined,
+      },
+      german,
+    );
+    expect(item?.title).toBe("Neuer Chat");
+    expect(item?.threadSearch?.title).toBe("Neuer Chat");
   });
 
   it("hides subagent threads and delegated tasks but keeps forks", () => {

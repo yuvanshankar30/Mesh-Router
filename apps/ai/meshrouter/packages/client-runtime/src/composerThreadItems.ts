@@ -8,6 +8,7 @@ import {
 } from "@meshrouter/shared/paletteSearch";
 import { fileBasename } from "@meshrouter/shared/path";
 
+import { shownThreadTitle } from "./operations/threadTitle.ts";
 import type { EnvironmentProject, EnvironmentThreadShell } from "./state/models.ts";
 import type { ThreadOpenLedger, ThreadSearchShell } from "./state/threadSearch.ts";
 import { mSource, msg } from "gt-i18n";
@@ -102,7 +103,7 @@ export function matchComposerThreadItems(
       (isListedThreadLineage(shell.lineage) || isOwnSideChat(shell)),
   );
   return rankSearchItems(candidates, (shell, options) =>
-    scoreThreadSearch(query, input.threadOpens.subject(shell, null), input.now, {
+    scoreThreadSearch(query, input.threadOpens.subject(shell, null, null, resolve), input.now, {
       ...options,
       picks: false,
     }),
@@ -117,7 +118,7 @@ export function matchComposerThreadItems(
         id: `thread:${shell.environmentId}:${shell.id}`,
         type: "thread",
         thread: { environmentId: shell.environmentId, threadId: shell.id },
-        label: shell.title,
+        label: shownThreadTitle(shell.title, resolve),
         description: isOwnSideChat(shell)
           ? resolve(msg("Side chat"))
           : machine === undefined

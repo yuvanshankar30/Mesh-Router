@@ -10,6 +10,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
+import { mSource } from "gt-i18n";
 import { searchThreadList } from "./threadList.ts";
 
 import {
@@ -219,6 +220,24 @@ describe("searchThreadList", () => {
       environmentLabelOf: (thread) => (thread.environmentId === envB ? "BeeBox" : "MacBook"),
     });
     expect(result.results.map((thread) => thread.id)).toEqual(["thread-remote"]);
+  });
+
+  it("finds a chat without a title by the name people see, in their language", () => {
+    const untitled = searchThread("untitled", "New thread", "2026-10-20T00:00:00.000Z");
+    const list = [untitled, ...threads];
+    const found = (query: string, resolve?: typeof mSource) =>
+      searchThreadList(list, query, new Map(), now, resolve && { resolve }).results.map(
+        (thread) => thread.id,
+      );
+    expect(found("new chat")).toEqual(["untitled"]);
+    expect(found("new thread")).toEqual([]);
+
+    // The same chat again after the language changed.
+    const words = new Map([["New chat", "Neuer Chat"]]);
+    const german = ((message: Parameters<typeof mSource>[0]) =>
+      words.get(String(mSource(message))) ?? mSource(message)) as typeof mSource;
+    expect(found("neuer chat", german)).toEqual(["untitled"]);
+    expect(found("new chat", german)).toEqual([]);
   });
 
   it("keeps message matches visible when titleLimit trims overflow title matches", () => {

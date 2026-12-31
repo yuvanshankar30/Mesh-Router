@@ -35,4 +35,14 @@ describe("PR agent tasks", () => {
       attributes: { disabled: true },
     });
   });
+
+  it("calls a chat without a title a new chat", () => {
+    const untitled = {
+      id: ThreadId.make("thread-one"),
+      projectId: ProjectId.make("project-one"),
+      title: "New thread",
+      archivedAt: null,
+    };
+    expect(pullRequestAgentThreadActions([untitled], "ask", false)[0]?.title).toBe("New chat");
+  });
 });

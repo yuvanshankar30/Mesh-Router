@@ -64,6 +64,7 @@ import {
   buildCancelQueuedRunCommand,
   resolveThreadQueueRowControls,
 } from "./threadQueueControlPresentation";
+import { shownThreadTitle } from "./shownThreadTitle";
 
 const REMOVE_ACTION_WIDTH = 76;
 const THUMBNAIL_LIMIT = 3;
@@ -94,6 +95,7 @@ function QueuedRunSender(props: {
   readonly message: QueuedRunMessage;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { attribution, scheduledTaskId } = resolveUserMessagePresentation(props.message);
   const senderThreadId = attribution === "agent" ? props.message.senderThreadId : undefined;
   // A linked environment's agent sent it from a thread there.
@@ -116,7 +118,9 @@ function QueuedRunSender(props: {
       : attribution === "agent"
         ? {
             icon: "bubble.left.and.bubble.right" as const,
-            label: senderShell?.title.trim() || linkedSender?.title.trim() || gt`Agent`,
+            label:
+              shownThreadTitle(senderShell?.title.trim() || linkedSender?.title.trim() || "", m) ||
+              gt`Agent`,
           }
         : attribution === "meshrouter"
           ? { icon: null, label: gt`Sent by MeshRouter` }
@@ -306,7 +310,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
               }
               armAgentAwarenessLiveActivityForLocalWork({
                 environmentId: target.environmentId,
-                threadTitle: threadShell?.title ?? "",
+                threadTitle: shownThreadTitle(threadShell?.title ?? "", m),
                 projectTitle:
                   appAtomRegistry.get(environmentServerConfigsAtom).get(target.environmentId)
                     ?.environment.label ?? "MeshRouter",

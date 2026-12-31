@@ -30,6 +30,7 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { waitForThreadShell } from "./threadForkNavigation";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 
@@ -98,7 +99,7 @@ export function useStartSideChat() {
     const armActivity = (title: string) =>
       armAgentAwarenessLiveActivityForLocalWork({
         environmentId: source.environmentId,
-        threadTitle: title,
+        threadTitle: shownThreadTitle(title, m),
         projectTitle:
           appAtomRegistry.get(environmentServerConfigsAtom).get(source.environmentId)?.environment
             .label ?? "MeshRouter",

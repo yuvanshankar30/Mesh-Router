@@ -318,6 +318,7 @@ export function useThreadList(input: {
         ...(input.environmentLabelById === undefined
           ? {}
           : { environmentLabelById: input.environmentLabelById }),
+        resolve: messages,
         queuedThreadKeys: input.queuedThreadKeys,
         settledLimit: input.settledLimit,
         now: layoutTime,
@@ -355,6 +356,7 @@ export function useThreadList(input: {
       input.searchMatches,
       input.projectTitleByKey,
       input.environmentLabelById,
+      messages,
       input.queuedThreadKeys,
       input.settledLimit,
       layoutTime,

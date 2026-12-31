@@ -1602,6 +1602,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           thread,
           searchProjectTitleOf(thread),
           searchEnvironmentLabelOf?.(thread),
+          messages,
         )
       : undefined;
   };
@@ -1653,6 +1654,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : { environmentLabelOf: searchEnvironmentLabelOf }),
       // Keep the unvirtualized sidebar search list bounded when a query matches a large project name.
       titleLimit: 50,
+      resolve: messages,
     },
   );
   // Only rows listed for their messages show one, and open find on it.

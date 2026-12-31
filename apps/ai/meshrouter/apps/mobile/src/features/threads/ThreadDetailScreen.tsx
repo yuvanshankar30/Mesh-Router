@@ -278,6 +278,7 @@ import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import { threadOpens } from "../../state/threadOpens";
@@ -1114,12 +1115,13 @@ function ThreadDetailBody(
     }
     const childInput = childThreadInputs[0];
     if (childInput && contentPresentationKind === "ready") {
+      const title = shownThreadTitle(childInput.title, messages);
       return {
         kind: "child-input",
         label: childThreadInputsTitle(childThreadInputs, messages),
         accessibilityLabel: childInput.hasPendingApprovals
-          ? gt`Open approval from ${{ title: childInput.title }}`
-          : gt`Open question from ${{ title: childInput.title }}`,
+          ? gt`Open approval from ${{ title }}`
+          : gt`Open question from ${{ title }}`,
         onPress: () => {
           Keyboard.dismiss();
           openLinkedThread({ environmentId: childInput.environmentId, threadId: childInput.id });

@@ -346,6 +346,7 @@ import {
   type ThreadHistoryGapSeam,
 } from "@meshrouter/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
+import { shownThreadTitle } from "./shownThreadTitle";
 import {
   resolveThreadFeedReflowAnchor,
   type ThreadFeedReflowAnchor,
@@ -1880,7 +1881,9 @@ function AgentMessageFoldHeader(props: {
     selectShellTitle,
   );
   const gt = useGT();
-  const label = senderShellTitle || props.senderTitle?.trim() || gt`Agent`;
+  const m = useMessages();
+  const label =
+    shownThreadTitle(senderShellTitle || props.senderTitle?.trim() || "", m) || gt`Agent`;
   return (
     <Pressable
       accessibilityRole="button"
@@ -4332,7 +4335,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (thread) {
         return {
           title:
-            appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread))?.title ?? gt`Chat`,
+            shownThreadTitle(
+              appAtomRegistry.get(environmentThreadShells.threadShellAtom(thread))?.title ?? "",
+              m,
+            ) || gt`Chat`,
           actions: [
             { id: "open-thread", title: gt`Open chat` },
             // The link opens on the website, so a build without one has none to copy.

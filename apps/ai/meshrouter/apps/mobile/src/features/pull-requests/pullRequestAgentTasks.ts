@@ -9,6 +9,7 @@ import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 
 export function pullRequestAgentThreadActions(
   threads: PullRequestLinkedThreadsResult["threads"],
@@ -21,7 +22,7 @@ export function pullRequestAgentThreadActions(
   for (const thread of threads) {
     const action = {
       id: `${task}:${thread.id}`,
-      title: thread.title,
+      title: shownThreadTitle(thread.title, resolve),
       subtitle: thread.archivedAt
         ? resolve(msg("Archived chat"))
         : thread.settled

@@ -15,6 +15,7 @@ import type {
 import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import { canLeadThreadList } from "@meshrouter/client-runtime/state/thread-list";
 import { foldSearchQuery, rankMessageMatches } from "@meshrouter/shared/paletteSearch";
+import { useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -40,6 +41,7 @@ export function useThreadListSearchMatches(input: {
   readonly query: string;
   readonly selectedThreadKey: string | null;
 }) {
+  const m = useMessages();
   const [now] = useState(() => Date.now());
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const environmentLabelById =
@@ -81,10 +83,11 @@ export function useThreadListSearchMatches(input: {
             thread,
             projectTitleByKey.get(scopedProjectKey(thread.environmentId, thread.projectId)) ?? null,
             environmentLabelById?.get(thread.environmentId) ?? null,
+            m,
           ),
         ]),
       ),
-    [environmentLabelById, hasMatches, input.threads, projectTitleByKey],
+    [environmentLabelById, hasMatches, input.threads, m, projectTitleByKey],
   );
   const rankedKeys = useMemo(() => {
     if (search.matches.length === 0) return [];

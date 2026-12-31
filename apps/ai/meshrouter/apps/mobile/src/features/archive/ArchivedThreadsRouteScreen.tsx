@@ -2,6 +2,7 @@ import { orderPinnedEnvironmentsFirst } from "@meshrouter/client-runtime/state/p
 import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
+import { useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 
 import { useRefocusEffect } from "../../lib/useRefocusEffect";
@@ -18,6 +19,7 @@ import {
 } from "./useArchivedThreadSnapshots";
 
 export function ArchivedThreadsRouteScreen() {
+  const m = useMessages();
   const { environments: allEnvironments } = useEnvironments();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
@@ -69,8 +71,9 @@ export function ArchivedThreadsRouteScreen() {
         environmentId: activeSelectedEnvironmentId,
         searchQuery,
         sortOrder,
+        resolve: m,
       }),
-    [activeSelectedEnvironmentId, environmentLabels, searchQuery, snapshots, sortOrder],
+    [activeSelectedEnvironmentId, environmentLabels, m, searchQuery, snapshots, sortOrder],
   );
   const refreshChangedEnvironment = (thread: { readonly environmentId: EnvironmentId }) => {
     refreshArchivedThreadsForEnvironment(thread.environmentId);

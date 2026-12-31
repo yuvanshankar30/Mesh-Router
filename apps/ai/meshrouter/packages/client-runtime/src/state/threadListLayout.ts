@@ -1268,6 +1268,8 @@ export function buildThreadListItems(input: {
   /** Titles a search also matches, by `environmentId:projectId`; leave scratch projects out. */
   readonly projectTitleByKey?: ReadonlyMap<string, string>;
   readonly environmentLabelById?: ReadonlyMap<EnvironmentId, string>;
+  /** The language of the titles a search matches. */
+  readonly resolve?: M;
   readonly settledLimit?: number;
   readonly now: string;
   readonly workingShelfEnabled?: boolean;
@@ -1345,6 +1347,7 @@ export function buildThreadListItems(input: {
               environmentLabelOf: (thread) =>
                 environmentLabelById.get(thread.environmentId) ?? null,
             }),
+        ...(input.resolve === undefined ? {} : { resolve: input.resolve }),
       },
     );
     const contentOnlyThreadKeys = new Set(

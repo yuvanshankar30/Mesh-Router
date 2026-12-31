@@ -216,6 +216,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     current: threadId === null ? null : { id: threadId, title: currentLabel },
     query,
     untitledTitle: gt`Untitled chat`,
+    resolve: m,
   });
 
   return (

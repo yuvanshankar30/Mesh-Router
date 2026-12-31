@@ -113,6 +113,7 @@ import {
   resolveThreadWorkGroupInitialScroll,
   type ThreadWorkGroupScrollPosition,
 } from "./thread-feed-scroll-position";
+import { shownThreadTitle } from "./shownThreadTitle";
 import {
   resolveWorkEntryToolPresentation,
   toolGroupAction,
@@ -1216,10 +1217,11 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       : null,
   );
   const lookedUpTitle = readRef ? readTitleLookup.data?.[readRef.threadId] : undefined;
-  const readTitle =
+  const storedReadTitle =
     readShellTitle ||
     (typeof lookedUpTitle === "string" ? lookedUpTitle.trim() : "") ||
     readTarget?.title;
+  const readTitle = storedReadTitle && shownThreadTitle(storedReadTitle, messages);
 
   const canSignInToMcp = useAtomValue(
     threadEnvironment.mcpSignInStart.permissionAtom(props.environmentId),
