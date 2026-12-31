@@ -162,7 +162,7 @@ const layerWakeups = Layer.effect(
       Stream.callback<"application-active" | "application-active-probe">((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
-            let hiddenAt = document.visibilityState === "hidden" ? Date.now() : null;
+            let hiddenAt: number | null = null;
             const listener = () => {
               if (document.visibilityState !== "visible") {
                 hiddenAt ??= Date.now();

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- the whole app is mounted; the connection and the sign-in gate are stood in */
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { WorkflowDefinitionFiles } from "@t3tools/contracts/workflow";
 import type * as Context from "effect/Context";
@@ -35,16 +36,14 @@ it("Back from a deleted file does not open it again as a new one", async () => {
     .spyOn(primaryAuth, "resolveInitialServerAuthGateState")
     .mockResolvedValue({ status: "authenticated" });
   using _read = answerRpc(WS_METHODS.workflowsGetDefinition, () =>
-    Effect.sync(
-      (): WorkflowDefinitionFiles => ({
-        directory: "/home/user/workflows",
-        single: false,
-        files,
-        problems: [],
-        revision: 1,
-        problem: null,
-      }),
-    ),
+    Effect.sync((): WorkflowDefinitionFiles => ({
+      directory: "/home/user/workflows",
+      single: false,
+      files,
+      problems: [],
+      revision: 1,
+      problem: null,
+    })),
   );
   using _delete = answerRpc(WS_METHODS.workflowsDeleteDefinition, () =>
     Effect.sync(() => {
@@ -54,7 +53,9 @@ it("Back from a deleted file does not open it again as a new one", async () => {
   );
   await using app = await openApp("/workflows?definitions=true");
   await userEvent.click(page.getByRole("button", { name: /gone\.ts/ }).first());
-  await vi.waitFor(() => expect(app.router.state.location.search).toMatchObject({ file: "gone.ts" }));
+  await vi.waitFor(() =>
+    expect(app.router.state.location.search).toMatchObject({ file: "gone.ts" }),
+  );
   await userEvent.click(page.getByRole("button", { name: "Delete", exact: true }));
   await userEvent.click(page.getByRole("button", { name: "Confirm", exact: true }));
   await vi.waitFor(() => expect(app.router.state.location.search).not.toHaveProperty("file"));

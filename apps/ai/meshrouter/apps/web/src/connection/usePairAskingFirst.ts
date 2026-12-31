@@ -4,18 +4,21 @@ import {
   type ListedComputerError,
   pairAskingFirst,
 } from "@t3tools/client-runtime/connection";
+import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
 
 import { requestConfirmDialog } from "../confirmDialog";
 import { useAtomCommand } from "../state/use-atom-command";
 import { connectPairing } from "./onboarding";
 
+const isTransientError = Schema.is(ConnectionTransientError);
+
 /**
  * Whether nothing usable answered at the address. The error then names the address and the technical
  * cause, which belong in the browser's log and not on the page.
  */
 export function noComputerAnswered(error: unknown): boolean {
-  if (!(error instanceof ConnectionTransientError) || error.failureCause !== undefined) return false;
+  if (!isTransientError(error) || error.failureCause !== undefined) return false;
   const { reason } = error;
   return reason === "network" || reason === "timeout" || reason === "remote-unavailable";
 }
