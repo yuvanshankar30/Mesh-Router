@@ -531,6 +531,26 @@ it("does not check an address on Enter without permission to manage accounts", a
   expect(settingsHooks.mutate).not.toHaveBeenCalled();
 });
 
+it("says why an account cannot start, in the list and in its window", async () => {
+  const message = "Codex app-server provider probe failed: exited with code 1.";
+  setupAccounts({ providers: [snapshot("codex", "codex", { status: "error", message })] });
+  accounts.environments = [
+    {
+      environmentId: remoteEnvironmentId,
+      label: "Remote device",
+      connection: { phase: "connected" },
+      serverConfig: {},
+    },
+  ];
+  await using _screen = await render(<SettingsPage />);
+  await expect.element(page.getByText(message)).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Manage / })
+    .first()
+    .click();
+  await expect.element(page.getByRole("dialog").getByText(message)).toBeVisible();
+});
+
 it("keeps an unsaved account name when returning from sign-in", async () => {
   setupAccounts({ providers: [snapshot("codex", "codex", signedOut)] });
   await using _screen = await render(

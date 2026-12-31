@@ -114,11 +114,17 @@ function MoreMenu({ name, children }: { readonly name: string; readonly children
 /** Asks, then says whether the person wants the plugin gone from these accounts. */
 function useConfirmRemovePlugin() {
   const gt = useGT();
-  return async (name: string, account: string) =>
-    (await requestConfirmDialog(
-      gt`Remove ${{ name }} from ${{ account }}? Its saved settings go too.`,
-      { variant: "destructive" },
-    )) === true;
+  return async (
+    name: string,
+    account: string,
+    from: ReadonlyArray<Pick<InstalledPlugin, "uses">>,
+  ) => {
+    const uses = [...new Set(from.flatMap((plugin) => plugin.uses ?? []))].join(", ");
+    const question = gt`Remove ${{ name }} from ${{ account }}? Its saved settings go too.`;
+    // Other plugins may have come along with it, and the agent does not take them away again.
+    const stay = uses === "" ? "" : `\n${gt`Plugins it uses stay installed: ${{ uses }}.`}`;
+    return (await requestConfirmDialog(question + stay, { variant: "destructive" })) === true;
+  };
 }
 
 /** What one account can do with a plugin it has: set up, update, switch and remove. */
@@ -198,7 +204,7 @@ export function PluginAccountControls({
                 variant="destructive"
                 disabled={busy}
                 onClick={() =>
-                  void confirmRemove(name, accountName).then((yes) => {
+                  void confirmRemove(name, accountName, [account]).then((yes) => {
                     if (yes) void send("remove");
                   })
                 }
@@ -674,6 +680,7 @@ function FrontAction({ entry, yours }: { readonly entry: InstalledEntry; readonl
                 .confirmRemove(
                   entry.name,
                   changeable.map((account) => yours.accountName(account.targetId)).join(", "),
+                  changeable,
                 )
                 .then((yes) => {
                   if (yes) void sendAll("remove", changeable);

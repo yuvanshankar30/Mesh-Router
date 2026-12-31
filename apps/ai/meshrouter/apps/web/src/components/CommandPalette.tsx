@@ -1450,7 +1450,7 @@ function OpenCommandPaletteDialog(props: {
     description: option.isConnected
       ? option.isPrimary
         ? gt`This device`
-        : option.environmentId
+        : undefined
       : option.status,
     disabled: !option.isConnected,
     icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
@@ -1483,7 +1483,7 @@ function OpenCommandPaletteDialog(props: {
   const addProjectEnvironmentGroups = [
     {
       value: "environments",
-      label: gt`Environments`,
+      label: gt`Computers`,
       items: addProjectEnvironmentItems,
     },
   ];
@@ -1559,7 +1559,7 @@ function OpenCommandPaletteDialog(props: {
           : [
               {
                 value: "environments",
-                label: gt`Environments`,
+                label: gt`Computers`,
                 items: orderedAddProjectEnvironmentOptions.map((option) => {
                   const value = `action:open-folder:environment:${option.environmentId}`;
                   return buildEnvironmentItem(option, value, (environmentId) => {
@@ -1600,16 +1600,16 @@ function OpenCommandPaletteDialog(props: {
       actionItems.push({
         kind: "action",
         value: "action:new-thread",
-        searchTerms: ["new thread", "chat", "create", "draft"],
+        searchTerms: ["new chat", "new thread", "chat", "create", "draft"],
         title: (
           <T>
-            New thread in{" "}
+            New chat in{" "}
             <span className="font-semibold">
               <Var>{activeProjectTitle}</Var>
             </span>
           </T>
         ),
-        searchTitle: gt`New thread in ${{ project: activeProjectTitle }}`,
+        searchTitle: gt`New chat in ${{ project: activeProjectTitle }}`,
         icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "chat.newLocal",
         run: async () => {
@@ -1626,8 +1626,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "submenu",
       value: "action:new-thread-in",
-      searchTerms: ["new thread", "project", "pick", "choose", "select"],
-      title: gt`New thread in...`,
+      searchTerms: ["new chat", "new thread", "project", "pick", "choose", "select"],
+      title: gt`New chat in...`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
@@ -1638,8 +1638,8 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:new-thread-without-project",
-      searchTerms: ["new thread", "no project", "without project", "none", "chat"],
-      title: gt`New thread without a project`,
+      searchTerms: ["new chat", "new thread", "no project", "without project", "none", "chat"],
+      title: gt`New chat without a project`,
       icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "chat.newWithoutProject",
       run: () => startScratchThread(scratchTargetEnvironmentId),
@@ -3104,7 +3104,7 @@ function OpenCommandPaletteDialog(props: {
       ? null
       : {
           value: "new-project-machines",
-          label: gt`Environments`,
+          label: gt`Computers`,
           items: newProjectEnvironmentOptions.map((option) => ({
             ...buildEnvironmentItem(
               option,

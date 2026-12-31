@@ -329,6 +329,8 @@ export const InstalledPlugin = Schema.Struct({
   needsSetup: Schema.Boolean,
   /** Whether it has values to fill in at all. */
   hasSettings: Schema.optionalKey(Schema.Boolean),
+  /** Names of the other plugins here that it needs. They stay when it is removed. */
+  uses: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type InstalledPlugin = typeof InstalledPlugin.Type;
 

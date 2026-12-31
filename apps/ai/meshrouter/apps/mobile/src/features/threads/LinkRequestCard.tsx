@@ -421,7 +421,7 @@ function LinkRequestSheet(props: {
           <Text className="font-sans text-sm leading-5 text-foreground-muted">
             <T>
               This environment is already linked to <Var>{targetName}</Var>. The agent can use that
-              link as it is; change its access in Settings → Environments.
+              link as it is; change its access in Settings → Computers.
             </T>
           </Text>
         ) : target.kind === "none" ? null : (

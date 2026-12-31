@@ -5,7 +5,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { connectPairing } from "../../connection/onboarding";
+import { usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
@@ -14,10 +14,10 @@ import {
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
-import { useAtomCommand } from "../../state/use-atom-command";
 import type { MessageResolver } from "../../i18n/messages";
 
 export function PairingPendingSurface() {
@@ -165,9 +165,7 @@ export function PairingRouteSurface({
 
 export function HostedPairingRouteSurface() {
   const m = useMessages();
-  const connectPairingEnvironment = useAtomCommand(connectPairing, {
-    reportFailure: false,
-  });
+  const connectPairingEnvironment = usePairAskingFirst({ reportFailure: false });
   const [request] = useState(readHostedPairingRequest);
   // The origin shows the scheme along with the host.
   const [origin] = useState(() => {
@@ -184,9 +182,12 @@ export function HostedPairingRouteSurface() {
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
     origin ? "confirm" : "error",
   );
+  const trustQuestion = m(
+    msg("This link adds a backend to this browser. Continue only if you trust it."),
+  );
   const [message, setMessage] = useState(() =>
     origin
-      ? m(msg("This link adds a backend to this browser. Continue only if you trust it."))
+      ? trustQuestion
       : request
         ? m(msg("This pairing link has an invalid backend host."))
         : m(msg("This pairing link is missing its backend host or token.")),
@@ -223,6 +224,13 @@ export function HostedPairingRouteSurface() {
       host: request.host,
       pairingCode: request.token,
     });
+    if (result === null) {
+      // The person said no, and the link's code is still good.
+      tokenSubmittedRef.current = false;
+      setStatus("confirm");
+      setMessage(trustQuestion);
+      return;
+    }
     if (result._tag === "Success") {
       setStatus("paired");
       setMessage(
@@ -310,6 +318,8 @@ export function HostedPairingRouteSurface() {
           </Button>
         ) : null}
       </div>
+      {/* This page opens without the app around it, which holds the window for questions. */}
+      <ConfirmDialogHost />
     </StandalonePage>
   );
 }

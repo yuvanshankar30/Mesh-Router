@@ -540,6 +540,23 @@ it.live("shows and installs the plugins another one brings along", () =>
       ],
     );
 
+    // What came along stays when the one that needed it goes, so each names the ones it needs.
+    const uses = Effect.map(plugins.installed, (installed) =>
+      installed.plugins
+        .filter(({ targetId }) => targetId === CLAUDE)
+        .map((plugin) => [plugin.name, plugin.uses]),
+    );
+    assert.deepStrictEqual(yield* uses, [
+      ["front", ["back", "deep"]],
+      ["back", ["deep", "front"]],
+      ["deep", undefined],
+    ]);
+    yield* plugins.change({ type: "remove", targetId: CLAUDE, pluginId: "front@example-tools" });
+    assert.deepStrictEqual(yield* uses, [
+      ["back", ["deep"]],
+      ["deep", undefined],
+    ]);
+
     yield* writeFiles(market, layered({ dependencies: ["nowhere", "back"] }));
     const without = yield* plugins.inspect({ id: FRONT });
     assert.isFalse(without.complete);

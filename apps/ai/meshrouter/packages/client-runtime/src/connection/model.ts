@@ -162,6 +162,26 @@ export class ConnectionBlockedError extends Schema.TaggedError<ConnectionBlocked
 
 export type ConnectionAttemptError = ConnectionTransientError | ConnectionBlockedError;
 
+/**
+ * An address answers as a computer the website lists. Nothing changed: only a person's yes lets the
+ * address take that computer over, because the address names its own computer and could be lying.
+ */
+export class ListedComputerError extends Schema.TaggedError<ListedComputerError>()(
+  "ListedComputerError",
+  {
+    environmentId: EnvironmentId,
+    detail: Schema.String,
+    /** What the person is told, then what they are asked. */
+    i18nMessage: MarkedText,
+  },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
+export const isListedComputerError = Schema.is(ListedComputerError);
+
 export const DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS = 60_000;
 
 export type PreparedHttpAuthorization =

@@ -32,12 +32,12 @@ const storageKey = "t3code:thread-search-history:v1";
 
 // Mounts the whole app on the second thread with `history` as the saved recent searches.
 // Each test mounts its own app: one long flow overran the per-test timeout on slow CI runners.
-async function openSearchApp(history: ReadonlyArray<string> = []) {
+async function openSearchApp(history: ReadonlyArray<string> = [], threads = [first, second]) {
   await using stack = new AsyncDisposableStack();
   const searchHistory = useSearchQueryHistoryStore.getState();
   searchHistory.clear();
   for (const query of history) searchHistory.remember(query);
-  stack.use(installFakeEnvironment([first, second]));
+  stack.use(installFakeEnvironment(threads));
   stack.use(
     vi
       .spyOn(primaryAuth, "resolveInitialServerAuthGateState")
@@ -80,6 +80,17 @@ it("keeps the search query and results after opening a result", async () => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
   });
   expect(useSearchQueryHistoryStore.getState().queries[0]).toBe("search-second");
+});
+
+it("calls a chat without a title a new chat, in the list and in results", async () => {
+  // The stored title stays: the server knows by it that the chat still needs one.
+  const untitled = { ...threadWithHistory("untitled", 1), title: "New thread" };
+  const { app, search, results } = await openSearchApp([], [untitled, second]);
+  await using _app = app;
+  await expect.element(page.getByText("New chat", { exact: true })).toBeVisible();
+  await userEvent.fill(search, "new");
+  await expect.element(results.getByRole("option", { name: /New chat/ })).toBeVisible();
+  expect(page.getByText("New thread").query()).toBeNull();
 });
 
 it("reopens and clears recent searches", async () => {
@@ -160,7 +171,7 @@ it("keeps the header buttons' touch targets from covering each other", async () 
   const projectsLocator = page.getByRole("combobox", { name: "Projects" });
   await expect.element(projectsLocator).toBeVisible();
   const projects = projectsLocator.element();
-  const newThread = page.getByRole("button", { name: "New thread" }).element();
+  const newThread = page.getByRole("button", { name: "New chat" }).element();
   const hit = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button");
   const box = newThread.getBoundingClientRect();
   expect(hit(box.left + box.width / 2, box.bottom - 2)).toBe(newThread);

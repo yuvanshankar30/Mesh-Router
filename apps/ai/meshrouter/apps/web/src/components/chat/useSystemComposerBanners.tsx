@@ -184,14 +184,14 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
           size="xs"
           variant="ghost"
           disabled={disconnectingEnvironment}
-          title={gt`Hide this server's threads. Switch it on again in Environments.`}
+          title={gt`Hide this computer's chats. Switch it on again in Computers.`}
           onClick={() =>
             void handleDisconnectActiveEnvironmentStable(
               activeEnvironmentUnavailableState.environmentId,
             )
           }
         >
-          <T>Disconnect server</T>
+          <T>Disconnect computer</T>
         </Button>
       ) : undefined;
     const environmentReconnecting =

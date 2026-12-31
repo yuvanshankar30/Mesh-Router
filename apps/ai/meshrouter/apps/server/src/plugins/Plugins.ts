@@ -71,7 +71,7 @@ import {
 } from "./mcpRegistry.ts";
 import { addSkill, checkSkill, listSkills, removeSkill, skillPlaces } from "./ownSkills.ts";
 import { type PluginAccount, pluginAccounts, toPluginsError } from "./pluginAccounts.ts";
-import { folderPluginFiles, readPluginContents } from "./pluginFiles.ts";
+import { dependencyIds, folderPluginFiles, readPluginContents } from "./pluginFiles.ts";
 import { layerIconFetches, makePluginIcons } from "./pluginIcons.ts";
 import { makePluginLooks } from "./pluginLook.ts";
 
@@ -396,10 +396,27 @@ const make = Effect.gen(function* () {
       const target: PluginTarget = { ...shown, state, message };
       return { target, plugins: [] };
     }
+    const listed = library.byPluginId[account.agent];
+    const here = new Map(found.plugins.map((plugin) => [plugin.pluginId, plugin]));
+    /** The plugins here that this one needs, and those they need. */
+    const usedBy = (pluginId: string) => {
+      const used = new Set([pluginId]);
+      for (const id of used) {
+        const plugin = here.get(id);
+        const marketplace = id.slice(id.lastIndexOf("@") + 1);
+        const declared = listed.get(id)?.entries[account.agent]?.declares ?? {};
+        for (const needed of [...(plugin?.needs ?? []), ...dependencyIds(declared, marketplace)]) {
+          if (needed !== undefined && here.has(needed)) used.add(needed);
+        }
+      }
+      used.delete(pluginId);
+      return [...used].map((id) => listed.get(id)?.item.name ?? here.get(id)!.name);
+    };
     const plugins = yield* Effect.forEach(
       found.plugins,
       Effect.fnUntraced(function* (plugin) {
-        const row = library.byPluginId[account.agent].get(plugin.pluginId);
+        const row = listed.get(plugin.pluginId);
+        const uses = account.agent === "claudeAgent" ? usedBy(plugin.pluginId) : [];
         const entry = row?.entries[account.agent];
         const marketplace = plugin.pluginId.slice(plugin.pluginId.lastIndexOf("@") + 1);
         const parts = plugin.parts ?? row?.item.parts;
@@ -419,6 +436,7 @@ const make = Effect.gen(function* () {
           enabled: plugin.enabled,
           canChange: plugin.canChange,
           hasSettings: plugin.asks,
+          ...(uses.length === 0 ? {} : { uses }),
           needsSetup: plugin.asks && (yield* claudeNeedsSetup(account, plugin.pluginId)),
         };
         return installed;

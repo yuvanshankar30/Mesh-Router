@@ -43,6 +43,7 @@ import {
   ConnectionBlockedError,
   ConnectionTransientError,
   isGateTarget,
+  type ListedComputerError,
   SshConnectionTarget,
   type ConnectionAttemptError,
 } from "./model.ts";
@@ -65,6 +66,8 @@ export interface PairingConnectionInput {
   readonly host?: string;
   readonly pairingCode?: string;
   readonly expectedEnvironmentId?: EnvironmentId;
+  /** The computer of a `ListedComputerError` the person said yes to. */
+  readonly replaceListed?: EnvironmentId;
 }
 
 export interface SshConnectionInput {
@@ -91,13 +94,13 @@ export class ConnectionOnboarding extends Context.Service<
       input: PairingConnectionInput,
     ) => Effect.Effect<
       EnvironmentId,
-      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
     >;
     readonly registerSsh: (
       input: SshConnectionInput,
     ) => Effect.Effect<
       EnvironmentId,
-      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
     >;
     /**
      * Pairs this device with an address MeshRouter Connect found, using a code the host mints over the
@@ -106,10 +109,16 @@ export class ConnectionOnboarding extends Context.Service<
      */
     readonly pairDirectly: (
       input: DirectPairingInput,
-    ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    ) => Effect.Effect<
+      void,
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
+    >;
     readonly updateBearer: (
       input: BearerConnectionUpdateInput,
-    ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    ) => Effect.Effect<
+      void,
+      ConnectionAttemptError | ListedComputerError | Persistence.ConnectionPersistenceError
+    >;
     /** Whether `host` answers this device as `environmentId`. Nothing is sent but the question. */
     readonly reaches: (input: {
       readonly host: string;
@@ -176,12 +185,11 @@ const preparePairingRegistration = Effect.fn(
       wsBaseUrl: target.wsBaseUrl,
     }),
   };
-  // The registry checks again under its lease; this early check keeps a refused code unspent. A
-  // computer the website lists is not refused: the person's own address takes that listing over.
-  if (input.expectedEnvironmentId === undefined) {
-    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-    yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
-  }
+  // The registry checks again under its lease; these early checks keep a refused code unspent.
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const incoming = { ...route, profile: Option.some(route.profile) };
+  if (input.expectedEnvironmentId === undefined) yield* registry.assertKnownAddress(incoming);
+  if (input.replaceListed !== descriptor.environmentId) yield* registry.assertNotListed(incoming);
   const compatibilityError = orchestrationProtocolCompatibilityError(descriptor);
   // An outdated server is still saved so it can be updated from this client.
   if (compatibilityError !== null && compatibilityError.serverUpdateRequired !== true) {
@@ -241,7 +249,13 @@ const registerPairingConnection = Effect.fn(
   const registration = yield* preparePairingRegistration(input);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const knownAddressOnly = input.expectedEnvironmentId === undefined;
-  if (!(yield* registry.register(registration, { knownAddressOnly }))) {
+  const { replaceListed } = input;
+  if (
+    !(yield* registry.register(registration, {
+      knownAddressOnly,
+      ...(replaceListed === undefined ? {} : { replaceListed }),
+    }))
+  ) {
     return registration.target.environmentId;
   }
   yield* registry.setCompatibility(registration.target.environmentId, null);

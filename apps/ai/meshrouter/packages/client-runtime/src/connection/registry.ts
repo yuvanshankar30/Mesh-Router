@@ -36,7 +36,7 @@ import type {
   PersistedConnectionTarget,
   SupervisorConnectionState,
 } from "./model.ts";
-import { ConnectionBlockedError, isGateTarget } from "./model.ts";
+import { ConnectionBlockedError, isGateTarget, ListedComputerError } from "./model.ts";
 import * as Persistence from "../platform/persistence.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionDriver from "./driver.ts";
@@ -99,6 +99,7 @@ export class PlatformEnvironmentRemovalError extends Schema.TaggedError<Platform
 
 interface RegistrationOptions {
   readonly knownAddressOnly?: boolean;
+  readonly replaceListed?: EnvironmentId;
   readonly sshTunnelClaim?: string;
   readonly adopt?: number;
   readonly directPairing?: { readonly generation: number; readonly routeId: string };
@@ -113,15 +114,17 @@ export class EnvironmentRegistry extends Context.Service<
     readonly networkStatus: SubscriptionRef.SubscriptionRef<NetworkStatus>;
     readonly start: Effect.Effect<void>;
     /**
-     * Succeeds with `false` and changes nothing for a platform-managed environment. `adopt` is the
-     * `relayGeneration` of a MeshRouter Connect listing: it skips an environment saved or removed here, or a
-     * listing a later sign-out ended. `knownAddressOnly` fails like `assertKnownAddress`. Every
-     * route takes the registration's label, the name its server reported.
+     * Succeeds with `false` and changes nothing for a platform-managed environment, or a stale
+     * `adopt` listing. Fails as `assertKnownAddress` and `assertNotListed` do. Every route takes
+     * the registration's label, the name its server reported.
      */
     readonly register: (
       registration: ConnectionRegistration,
       options?: RegistrationOptions,
-    ) => Effect.Effect<boolean, Persistence.ConnectionPersistenceError | ConnectionBlockedError>;
+    ) => Effect.Effect<
+      boolean,
+      Persistence.ConnectionPersistenceError | ConnectionBlockedError | ListedComputerError
+    >;
     /** Counts sign-out cleanups, each of which ends the MeshRouter Connect listings before it. */
     readonly relayGeneration: Effect.Effect<number>;
     /**
@@ -131,6 +134,8 @@ export class EnvironmentRegistry extends Context.Service<
     readonly assertKnownAddress: (
       route: ConnectionRoute,
     ) => Effect.Effect<void, ConnectionBlockedError>;
+    /** Fails when the route would take over a computer the website lists. */
+    readonly assertNotListed: (route: ConnectionRoute) => Effect.Effect<void, ListedComputerError>;
     readonly reconcilePlatform: (
       registrations: ReadonlyArray<PlatformConnectionRegistration>,
     ) => Effect.Effect<void>;
@@ -675,6 +680,29 @@ export const make = Effect.gen(function* () {
     }
   });
 
+  const assertNotListed = Effect.fn("EnvironmentRegistry.assertNotListed")(function* ({
+    target: { environmentId },
+    profile,
+  }: ConnectionRoute) {
+    const saved = (yield* SubscriptionRef.get(entries)).get(environmentId);
+    if (saved === undefined || !isGateTarget(saved.target)) return;
+    const details = Option.getOrUndefined(profile);
+    const address =
+      details?._tag === "BearerConnectionProfile"
+        ? new URL(details.httpBaseUrl).origin
+        : details?._tag === "SshConnectionProfile"
+          ? details.target.hostname
+          : "MeshRouter Connect";
+    // The name the website gave it: the address could claim any.
+    return yield* new ListedComputerError({
+      environmentId,
+      ...translatableDetail(
+        msg`${{ name: saved.target.label }} is already connected through your website.`,
+        msg`Connect to it directly at ${{ address }} instead?`,
+      ),
+    });
+  });
+
   // A sign-out cleanup waits for an adoption save in flight, then ends that listing's generation.
   const relayGeneration = yield* Ref.make(0);
   const relayAdoptionLock = yield* Semaphore.make(1);
@@ -691,13 +719,16 @@ export const make = Effect.gen(function* () {
     const save = withLeaseLock(
       environmentId,
       Effect.gen(function* () {
-        // The website's listing gives way to an address the person adds themselves, which then
-        // outlasts that sign-in. What the app runs itself does not.
+        // The website's listing gives way to an address the person says yes to, which then outlasts
+        // that sign-in. What the app runs itself does not.
         const known = (yield* SubscriptionRef.get(entries)).get(environmentId);
         const listed = (yield* Ref.get(platformEnvironmentIds)).has(environmentId);
         if (listed && (known === undefined || !isGateTarget(known.target))) return false;
         if (options?.knownAddressOnly === true) {
           yield* assertKnownAddress(incoming);
+        }
+        if (options?.adopt === undefined && options?.replaceListed !== environmentId) {
+          yield* assertNotListed(incoming);
         }
         // The website's way in is not kept as a second route.
         const previous = listed ? undefined : known;
@@ -1493,6 +1524,7 @@ export const make = Effect.gen(function* () {
     register,
     relayGeneration: Ref.get(relayGeneration),
     assertKnownAddress,
+    assertNotListed,
     reconcilePlatform,
     remove,
     removeRoute,
