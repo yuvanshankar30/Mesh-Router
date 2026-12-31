@@ -66,7 +66,7 @@ elif name == "ioreg": print(scene["usb"])
 elif name == "curl":
     pathlib.Path(value("-o")).write_text(scene["site"][1]); print(scene["site"][0], end="")
 '''
-TOOLS = "caffeinate xcodebuild xcrun defaults security codesign df ioreg curl pod node".split()
+TOOLS = "caffeinate xcodebuild xcrun defaults security codesign df ioreg curl pod pnpm node".split()
 
 
 def device(kind, udid, **changes):
@@ -132,6 +132,10 @@ class Install(unittest.TestCase):
         # Both builds leave out the names of functions, a quarter of the app.
         self.assertTrue(all("DEPLOYMENT_POSTPROCESSING=YES" in b for b in builds), builds)
         self.assertIn(f"process launch --device {PHONE} {APP}", self.calls)
+        # A server update left the iPhone app's packages alone, so they are fetched before the project is made.
+        calls = self.calls.splitlines()
+        self.assertLess(calls.index("pnpm install --frozen-lockfile"),
+                        calls.index("expo prebuild --platform ios --no-install --clean"), self.calls)
         # Seven days later: the same, without the settings.
         code, out = self.run_it(env={})
         self.assertEqual(code, 0, out)
