@@ -8,12 +8,16 @@
 import { createHash, randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, parseEnv } from "node:util";
 import { loadSettings } from "./settings.mjs";
+
+const { OLD_WELL_KNOWN } = parseEnv(
+  readFileSync(new URL("../../ops/old-names.env", import.meta.url), "utf8"),
+);
 
 const { values: flags } = parseArgs({
   options: { site: { type: "string" }, "after-removal": { type: "boolean", default: false } },
@@ -170,7 +174,7 @@ async function others(origin, call, check, A, B) {
   const message = { id, text: "Hi", thread: "no-such-chat" };
   const calls = (at) => [
     ["GET", `/env/${at}`],
-    ["GET", `/env/${at}/.well-known/t3/environment`],
+    ["GET", `/env/${at}${OLD_WELL_KNOWN}environment`],
     ["HEAD", `/env/${at}/api/auth/session`],
     ["POST", `/env/${at}/oauth/token`, {}],
     ["PUT", `/env/${at}/api/files/note.txt`, "x".repeat(100_000)],
