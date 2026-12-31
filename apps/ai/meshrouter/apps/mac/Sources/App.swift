@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func loadFailed(serverAnswered: Bool) {
-        reopening.pageFailed(serverAnswered: serverAnswered)
+        reopening.pageFailed(serverAnswered: serverAnswered, isSite: web.isSite)
         _ = begin { [weak self] in self?.start() }
         showUnavailable(web.isSite ? .offline : .notRunning(tooOld: false))
     }

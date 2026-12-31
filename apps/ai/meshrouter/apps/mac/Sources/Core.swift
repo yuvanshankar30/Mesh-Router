@@ -127,7 +127,10 @@ struct Reopening {
         return pause
     }
     mutating func pageLoaded() { self = Reopening() }
-    mutating func pageFailed(serverAnswered: Bool) { needsRestart = serverAnswered }
+    /// A page of the website says nothing about this Mac's server.
+    mutating func pageFailed(serverAnswered: Bool, isSite: Bool) {
+        if !isSite { needsRestart = serverAnswered }
+    }
     mutating func opens(_ local: LocalState) -> Bool {
         if local != .running { needsRestart = false }
         return local == .running && !needsRestart

@@ -162,7 +162,9 @@ check((0..<7).map { _ in reopening.nextPause() } == [2, 4, 8, 16, 32, 60, 60], "
 reopening.pageLoaded()
 check(reopening.nextPause() == 2, "a page that loaded starts over")
 check(reopening.opens(.running), "a server that is back is opened")
-reopening.pageFailed(serverAnswered: true)
+reopening.pageFailed(serverAnswered: true, isSite: true)
+check(reopening.opens(.running), "a website that failed does not hold this Mac's server back")
+reopening.pageFailed(serverAnswered: true, isSite: false)
 check(!reopening.opens(.running) && !reopening.opens(.running), "a server whose page fails is not opened again")
 check(!reopening.opens(.none) && reopening.opens(.running), "until it was restarted")
 
