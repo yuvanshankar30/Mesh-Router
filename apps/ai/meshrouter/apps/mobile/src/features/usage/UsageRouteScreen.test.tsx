@@ -110,10 +110,10 @@ const answer = (marker: string): MergedUsage => ({
   duplicateSources: [marker],
 });
 
-function usage(state: "answered" | "loading", marker: string) {
+function usage(state: "answered" | "loading", marker: string, environmentId = "env") {
   const loaded = state === "answered";
   const environment = {
-    environmentId: "env",
+    environmentId,
     label: "Laptop",
     isConnected: true,
     canReadDiagnostics: true,
@@ -177,6 +177,32 @@ it("keeps the old totals and chart until the window picked next has answered", (
   expect(text()).toContain("seven");
   expect(text()).toContain("Jan 24Jan 30");
   expect(text()).not.toContain("thirty");
+});
+
+it("drops the old totals when the selected computers change during a window switch", () => {
+  usage("answered", "old computer");
+  render();
+  usage("loading", "pending");
+  press("7d");
+  usage("loading", "pending", "other");
+  render();
+  expect(text()).not.toContain("old computer");
+});
+
+it("ignores a late 24h refresh while switching from an answered week to a month", async () => {
+  usage("answered", "day totals");
+  render();
+  press("24h");
+  vi.advanceTimersByTime(3600000);
+  act(() => mocks.refreshControl!());
+  usage("answered", "week totals");
+  press("7d");
+  usage("loading", "pending");
+  press("30d");
+  expect(text()).toContain("week totals");
+  await act(async () => mocks.refreshed!());
+  expect(text()).toContain("week totals");
+  expect(text()).not.toContain("day totals");
 });
 
 it("says it is scanning only on a first load that lasts", () => {
