@@ -41,6 +41,21 @@ describe("startSiteUpdates", () => {
     );
   const badGateway = () => new Response("<h1>502 Bad gateway</h1>", { status: 502 });
 
+  it("asks seldom while a tab stays in front", async () => {
+    sessionStorage.clear();
+    using cleanup = new DisposableStack();
+    cleanup.use(fakeTimers({ now: 0 }));
+    document.head.insertAdjacentHTML("beforeend", `<meta name="build-id" content="${oldId}" />`);
+    cleanup.defer(() => document.head.querySelector('meta[name="build-id"]')?.remove());
+    // Not a real Response: reading one takes a turn that the fake clock does not give.
+    const answer = { ok: true, json: async () => ({ id: oldId }) } as Response;
+    const request = vi.fn(async () => answer);
+    cleanup.defer(startSiteUpdates(mSource, request, vi.fn()));
+
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
   it.each([
     ["the connection is gone", false, served],
     ["the site fails", true, badGateway],

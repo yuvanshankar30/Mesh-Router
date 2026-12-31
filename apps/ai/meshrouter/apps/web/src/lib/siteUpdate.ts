@@ -11,7 +11,9 @@ import type { MessageResolver } from "../i18n/messages";
 import { pageBuildId } from "./chunkReloadGuard";
 import { canReloadNow, saveBeforeReload, watchInput } from "./reloadSafety";
 
-const CHECK_MS = 60_000;
+// A tab that comes back to the front checks at once. One left in front asks seldom, because each
+// check counts twice against the gate's free day.
+const CHECK_MS = 5 * 60_000;
 const RETRY_MS = 5_000;
 const RELOADED_FOR_KEY = "meshrouter:reloaded-for-builds";
 
