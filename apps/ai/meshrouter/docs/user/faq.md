@@ -65,7 +65,7 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup**, or run **Del
 
 ## Is there voice input?
 
-Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a dictation keyboard for other apps. See [Voice input](./voice-input.md).
+Yes, in the browser, the Mac app, the iPhone app and on Apple Watch. The iPhone app also has a keyboard for other apps: a full keyboard with a microphone for dictation. What you type on it stays on your iPhone. See [Voice input](./voice-input.md).
 
 ## Does it work on Windows, Mac, and Linux?
 

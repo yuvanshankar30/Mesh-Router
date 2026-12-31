@@ -6,7 +6,7 @@ Run AI coding agents, such as Claude Code and Codex, on your own computers, and 
 
 - **Use your own accounts.** Claude, ChatGPT and [other agents](apps/ai/meshrouter/docs/user/install.md#providers) in one place.
 - **Pick up a chat anywhere.** Start at your desk, answer from your phone or watch.
-- **Talk instead of type.** The iPhone app adds a dictation keyboard you can use in other apps too (iOS 26 or later).
+- **Talk or type.** The iPhone app adds a full keyboard with a microphone, to use in other apps too (dictation needs iOS 26 or later).
 - **Split big jobs.** One agent can hand parts of the work to others.
 
 ## Quick start

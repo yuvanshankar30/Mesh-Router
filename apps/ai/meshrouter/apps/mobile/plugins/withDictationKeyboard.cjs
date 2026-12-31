@@ -1,3 +1,4 @@
+const fs = require("node:fs");
 const path = require("node:path");
 const { withEntitlementsPlist, withXcodeProject } = require("expo/config-plugins");
 const {
@@ -13,6 +14,9 @@ const KEYBOARD_DIR = path.join(__dirname, "../../keyboard");
 const KEYBOARD_PATH = "../../keyboard";
 const APP_GROUPS = "com.apple.security.application-groups";
 const KEYCHAIN_GROUPS = "keychain-access-groups";
+// The word list that corrections, suggestions and swiping work from.
+const WORDS = "Resources/Typing/English.bin";
+const WORDS_PHASE = "Copy Word Data";
 const quoted = (text) => `"${text}"`;
 
 function addKeyboardTarget(project, name, bundleIdentifier) {
@@ -43,7 +47,22 @@ function addKeyboardTarget(project, name, bundleIdentifier) {
   embed.comment = objects.PBXCopyFilesBuildPhase[`${embed.value}_comment`] = "Embed Keyboard";
 }
 
-/** Builds the dictation keyboard in `apps/keyboard` with the iPhone app and puts it inside. */
+/** A script, as for the privacy manifests. Without the list the keyboard would type but never suggest a word. */
+function addWordData(project, target) {
+  const file = path.join(KEYBOARD_DIR, WORDS);
+  if (!fs.existsSync(file)) throw new Error(`The keyboard's word list is missing: ${file}`);
+  const phases = project.pbxNativeTargetSection()[target].buildPhases;
+  if (phases.some((phase) => phase.comment === WORDS_PHASE)) return;
+  const built = `$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/${path.basename(WORDS)}`;
+  project.addBuildPhase([], "PBXShellScriptBuildPhase", WORDS_PHASE, target, {
+    shellPath: "/bin/sh",
+    shellScript: 'cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"',
+    inputPaths: [quoted(`$(SRCROOT)/${KEYBOARD_PATH}/${WORDS}`)],
+    outputPaths: [quoted(built)],
+  });
+}
+
+/** Builds the keyboard in `apps/keyboard` with the iPhone app and puts it inside. */
 module.exports = function withDictationKeyboard(config, options) {
   const { target: name, principalClass, bundleIdentifier, appGroup } = options;
 
@@ -77,6 +96,8 @@ module.exports = function withDictationKeyboard(config, options) {
         projectRoot,
       });
     }
+
+    addWordData(project, target);
 
     const configurations = project.pbxXCBuildConfigurationSection();
     const listKey = project.pbxNativeTargetSection()[target].buildConfigurationList;

@@ -150,11 +150,23 @@ describe("third-party license generation", () => {
       "utf8",
     );
     const projects = [...readme.matchAll(/^\| \[[^\]]+\]\(([^)]+)\) *\| \(c\) (.+?) *\|/gmu)];
-    expect(projects).toHaveLength(6);
+    expect(projects).toHaveLength(7);
     for (const [, url, holder] of projects) {
       const entry = manifest.entries.find(({ sourceUrl }) => sourceUrl === url);
       expect(entry?.noticeText).toContain(`Copyright (c) ${holder}`);
       expect(entry?.noticeText).toContain("Permission is hereby granted, free of charge");
     }
+  });
+
+  it("ships the notices of the dictation keyboard's word list", async () => {
+    const manifest = await generateThirdPartyLicenseManifest({
+      configFile: NodePath.resolve(import.meta.dirname, "../../third-party-licenses.config.json"),
+      packageManifests: [],
+      bundleName: "mobile",
+    });
+    const words = manifest.entries.find(({ name }) => name.startsWith("SCOWL word lists"));
+    expect(words?.noticeText).toContain("Copyright 2000-2016 by Kevin Atkinson");
+    expect(words?.noticeText).toContain("WordNet 1.6 Copyright 1997 by Princeton University");
+    expect(words?.noticeText).toContain("Copyright 1993, Geoff Kuenning");
   });
 });
