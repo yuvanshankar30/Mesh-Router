@@ -9,7 +9,8 @@ nonisolated extension WordEngine {
         let lower = Self.normalized(typed)
         guard !lexicon.excluded(lower) else { return unchanged }
         let snapshot = vocabulary
-        let kept = snapshot.saturated || snapshot.personal[lower] != nil || (snapshot.history[lower]?.count ?? 0) >= 2
+        let kept = snapshot.saturated || snapshot.personal[lower] != nil || lexicon.keep.contains(lower)
+            || (snapshot.history[lower]?.count ?? 0) >= (lower == "i" ? 1 : 2)
         let layout = snapshot.keys
         let context = context(before)
         let touches = keys.filter { $0.letter.isLetter }
@@ -51,8 +52,13 @@ nonisolated extension WordEngine {
             lookup(original, 0)
             snapshot.each { entry in
                 if entry.bytes == original {
-                    score(entry.word, entry.weight, cost: 0)
-                } else if original.count >= 3 && Self.oneEdit(original, entry.bytes) {
+                    if entry.lower != lower && !entry.lower.contains("'") {
+                        // Keep a contact's accents in suggestions, even if the plain spelling exists.
+                        best.add(entry.word, 520)
+                    } else {
+                        score(entry.word, entry.weight, cost: 0)
+                    }
+                } else if entry.count != 1 && original.count >= 3 && Self.oneEdit(original, entry.bytes) {
                     score(entry.word, entry.weight, cost: 30)
                 }
             }
@@ -90,7 +96,7 @@ nonisolated extension WordEngine {
                         let drift = hypot(point.x - hit.x, point.y - hit.y) / layout.pitch
                         // Require stronger language evidence for centered hits.
                         let offset = (distance - drift) / max(0.1, gap)
-                        cost = max(1, 9 + 75 * (offset - 0.25)) + (drift < 0.2 ? 30 : 0)
+                        cost = max(1, 9 + 50 * (offset - 0.25)) + (drift < 0.2 ? 9 : 0)
                     }
                     edit[i] = c
                     lookup(edit, cost)
@@ -128,9 +134,32 @@ nonisolated extension WordEngine {
               original.count > 1 || lower == "i" else {
             return TapCorrection(guesses: guesses, replacement: nil)
         }
-        let mixedCase = typed.dropFirst().contains(where: \.isUppercase) && typed != typed.uppercased()
-        let replace = !mixedCase && !lower.contains("'")
-        return TapCorrection(guesses: guesses, replacement: replace ? first.word : nil)
+        let suggest = TapCorrection(guesses: guesses, replacement: nil)
+        let caps = typed.count > 1 && typed == typed.uppercased()
+        let mixedCase = !caps && typed.dropFirst().contains(where: \.isUppercase)
+        // Keep identifiers and compounds intact. A split is still a useful suggestion.
+        guard !mixedCase, !lower.contains("'"), !first.word.contains(" ") else { return suggest }
+        let spelling = Self.key(first.word)
+        if caps && (spelling != original || original.count <= 3) { return suggest }
+        if spelling != original {
+            let familiarTypo = ["teh", "adn", "thier", "recieve"].contains(lower)
+            let personal = snapshot.personal[Self.normalized(first.word)] != nil
+            // A capital after another word is much more likely to be a name than a typo.
+            if typed.first?.isUppercase == true {
+                guard Self.sentenceStart(before), familiarTypo || personal || first.score >= 175 else {
+                    return suggest
+                }
+            }
+            guard aligned || familiarTypo || personal else { return suggest }
+            // The center of the next key is still a possible slip. If several edits
+            // explain the taps equally well, let the person choose from the bar.
+            if !familiarTypo && !personal && guesses.count > 1 && first.score - guesses[1].score < 10 {
+                return suggest
+            }
+            // An English spelling variant is not a mistap.
+            if lower.hasSuffix("iser") && first.word.lowercased().hasSuffix("izer") { return suggest }
+        }
+        return TapCorrection(guesses: guesses, replacement: first.word)
     }
 
     // The small personal vocabulary has no mapped prefix index.
