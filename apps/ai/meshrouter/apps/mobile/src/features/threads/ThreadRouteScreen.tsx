@@ -7,6 +7,7 @@ import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/ui/AppBar";
@@ -1360,7 +1361,7 @@ function ThreadRouteContent(
     }
     Dialog.confirm({
       title: gt`Stop agent?`,
-      message: gt`Stop ${{ label: selectedThread.title }}?`,
+      message: gt`Stop ${{ label: shownThreadTitle(selectedThread.title, m) }}?`,
       confirmText: gt({ context: "verb, confirm button" })`Stop`,
       destructive: true,
       onConfirm: () => void stopConfirmedRun(stopTarget),
@@ -1623,13 +1624,7 @@ function ThreadRouteContent(
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
-              title={
-                // The stored placeholder title stays as the server knows it.
-                selectedThread.title === "New thread" ||
-                selectedThread.title === m(msg("New thread"))
-                  ? gt`New chat`
-                  : selectedThread.title
-              }
+              title={shownThreadTitle(selectedThread.title, m)}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}

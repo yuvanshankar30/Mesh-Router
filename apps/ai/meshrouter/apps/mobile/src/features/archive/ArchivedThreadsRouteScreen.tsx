@@ -2,9 +2,9 @@ import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/pres
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { useRefocusEffect } from "../../lib/useRefocusEffect";
 import { useEnvironments } from "../../state/environments";
 import { useArchivedThreadListActions } from "../home/useThreadListActions";
 import {
@@ -78,11 +78,7 @@ export function ArchivedThreadsRouteScreen() {
   const { unarchiveThread, confirmDeleteThread } =
     useArchivedThreadListActions(refreshChangedEnvironment);
 
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
-  );
+  useRefocusEffect(refresh);
 
   return (
     <ArchivedThreadsScreen

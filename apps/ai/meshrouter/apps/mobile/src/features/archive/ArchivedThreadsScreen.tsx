@@ -14,7 +14,7 @@ import { useNavigation } from "@react-navigation/native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar, listSearchMode } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useMemo, useRef, type ComponentProps } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,12 +24,13 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { Delayed } from "../../components/ui/Delayed";
-import { usePulledRefreshing } from "../../lib/usePulledRefreshing";
+import { usePulledRefresh } from "../../lib/usePulledRefresh";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { RelativeTime } from "../../components/RelativeTime";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { ThreadSwipeable, type ThreadSwipeAccessibility } from "../home/thread-swipe-actions";
@@ -189,6 +190,7 @@ function ArchivedThreadRow(props: {
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const gt = useGT();
+  const title = shownThreadTitle(props.thread.title, useMessages());
   const cardColor = useUniwindTheme()["--color-grouped-card"];
   const canOperateThread = useEnvironmentScope(
     props.thread.environmentId,
@@ -218,7 +220,7 @@ function ArchivedThreadRow(props: {
             className="min-w-0 flex-1 text-base font-t3-medium leading-snug text-foreground"
             numberOfLines={1}
           >
-            {props.thread.title}
+            {title}
           </Text>
           <Text className="min-w-[30px] text-right text-xs tabular-nums text-foreground-tertiary">
             <RelativeTime timestamp={props.thread.archivedAt ?? props.thread.updatedAt} />
@@ -263,13 +265,13 @@ function ArchivedThreadRow(props: {
       onSwipeableClose={props.onSwipeableClose}
       onSwipeableWillOpen={props.onSwipeableWillOpen}
       primaryAction={{
-        accessibilityLabel: gt`Unarchive ${{ title: props.thread.title }}`,
+        accessibilityLabel: gt`Unarchive ${{ title }}`,
         icon: "arrow.uturn.backward",
         label: gt({ context: "verb, swipe action" })`Unarchive`,
         onPress: props.onUnarchive,
       }}
       simultaneousWith={props.simultaneousSwipeGesture}
-      threadTitle={props.thread.title}
+      threadTitle={title}
     >
       {(_close, swipeAccessibility) => rowContent(swipeAccessibility)}
     </ThreadSwipeable>
@@ -359,7 +361,7 @@ export function ArchivedThreadsScreen(props: {
       openSwipeableRef.current = null;
     }
   };
-  const pull = usePulledRefreshing(props.isLoading, props.onRefresh);
+  const pull = usePulledRefresh(props.isLoading, props.onRefresh);
   const isInitialLoad = props.isLoading && props.groups.length === 0 && props.error === null;
   const isFiltered = props.searchQuery.trim().length > 0 || props.selectedEnvironmentId !== null;
   const renderListItem = ({ item }: { item: ArchivedThreadListItem }) => {

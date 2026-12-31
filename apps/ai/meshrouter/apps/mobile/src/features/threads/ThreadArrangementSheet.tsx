@@ -22,6 +22,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { shownThreadTitle } from "./shownThreadTitle";
 import { threadDragGapOffset } from "./threadDragGap";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
@@ -333,7 +334,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     const target =
       latest.current.rows.find((row) => contentY < row.offset + row.height) ??
       latest.current.rows.at(-1);
-    const section = target && arrangementDropSection(target);
+    const section = target && arrangementDropSection(target, contentY);
     let destination: Destination | null = null;
     let assignments: ReturnType<typeof planners.pinned> = null;
     if (
@@ -576,10 +577,10 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                         {thread ? (
                           <>
                             <Text numberOfLines={2} className="flex-1 text-base">
-                              {thread.title}
+                              {shownThreadTitle(thread.title, m)}
                             </Text>
                             <DragHandle
-                              title={thread.title}
+                              title={shownThreadTitle(thread.title, m)}
                               disabled={
                                 dropBusy ||
                                 pendingOrder !== null ||
@@ -649,7 +650,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                               {olderSettledShelf.loading
                                 ? gt({ context: "older threads are loading" })`Loading`
                                 : olderSettledFailed
-                                  ? gt`Could not load older threads. Retry`
+                                  ? gt`Could not load older chats. Retry`
                                   : gt`${plural(
                                       { count: settledCount - visibleSettled.length },
                                       {
@@ -693,7 +694,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                       numberOfLines={visiblePreview.destination?.section ? 1 : 2}
                       className="text-base font-t3-medium"
                     >
-                      {visiblePreview.thread.title}
+                      {shownThreadTitle(visiblePreview.thread.title, m)}
                     </Text>
                     {visiblePreview.destination?.section ? (
                       <Text className="text-xs text-foreground-muted">

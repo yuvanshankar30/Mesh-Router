@@ -1728,7 +1728,7 @@ function EnvironmentTasks({
               actions={[
                 { id: "edit", title: gt`Edit` },
                 ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                  ? [{ id: "thread", title: gt`Open thread` }]
+                  ? [{ id: "thread", title: gt`Open chat` }]
                   : []),
                 {
                   id: "toggle",

@@ -32,7 +32,7 @@ export function WorkspaceEmptyDetail(props: {
         {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
             <EmptyState
-              title={gt`No environments connected`}
+              title={gt`No computers connected`}
               detail={gt`Add an environment to load projects and start coding sessions.`}
               variant="plain"
               action={

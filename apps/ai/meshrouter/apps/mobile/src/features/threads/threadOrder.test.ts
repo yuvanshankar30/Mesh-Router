@@ -10,9 +10,12 @@ it("leaves out the heading of a group with nothing pinned or snoozed", () => {
   expect(showsArrangementSection("settled", 0)).toBe(true);
 });
 
-it("pins a chat dropped on the first heading when nothing is pinned yet", () => {
-  expect(arrangementDropSection({ section: "active", offset: 0 })).toBe("pinned");
-  expect(arrangementDropSection({ section: "active", offset: 100 })).toBe("active");
-  expect(arrangementDropSection({ section: "active", offset: 0, thread: {} })).toBe("active");
-  expect(arrangementDropSection({ section: "settled", offset: 0 })).toBe("settled");
+it("splits the first heading between Pinned and Active when nothing is pinned yet", () => {
+  const drop = (section: string, y: number, row: { offset?: number; thread?: object } = {}) =>
+    arrangementDropSection({ section, offset: 0, height: 40, ...row }, y);
+  expect(drop("active", 19)).toBe("pinned");
+  expect(drop("active", 20)).toBe("active");
+  expect(drop("active", 101, { offset: 100 })).toBe("active");
+  expect(drop("active", 1, { thread: {} })).toBe("active");
+  expect(drop("settled", 1)).toBe("settled");
 });

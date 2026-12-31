@@ -873,15 +873,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         {catalogState.isLoadingConnections
           ? gt`Loading chats…`
           : showAddEnvironment
-            ? gt`No environments connected`
+            ? gt`No computers connected`
             : props.searchQuery.trim().length > 0
               ? threadSearch.isPending
                 ? gt`Searching messages…`
                 : threadSearch.failed
-                  ? gt`Couldn't search thread messages`
-                  : gt`No matching threads`
+                  ? gt`Couldn't search messages`
+                  : gt`No matching chats`
               : selectedProjectScope !== null
-                ? gt`No threads in ${{ project: selectedProjectScope.title }}`
+                ? gt`No chats in ${{ project: selectedProjectScope.title }}`
                 : gt`No chats yet`}
       </Text>
       {showAddEnvironment ? (

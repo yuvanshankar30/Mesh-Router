@@ -107,10 +107,10 @@ export function ConnectionEnvironmentRow(props: {
     }
     const error = Cause.squash(result.cause);
     Dialog.alert(
-      gt`Could not update environment`,
+      gt`Could not update computer`,
       error instanceof Error
         ? (errorDisplayMessage(error, m) ?? error.message)
-        : gt`The environment could not be updated.`,
+        : gt`The computer could not be updated.`,
     );
   };
 
@@ -302,7 +302,7 @@ export function ConnectionEnvironmentRow(props: {
               </View>
             )}
             <IconButton
-              accessibilityLabel={gt`Reconnect environment`}
+              accessibilityLabel={gt`Reconnect computer`}
               icon="arrow.clockwise"
               variant="tonal"
               disabled={!enabled}
@@ -310,7 +310,7 @@ export function ConnectionEnvironmentRow(props: {
             />
             {props.environment.isGate ? null : (
               <IconButton
-                accessibilityLabel={gt`Remove environment`}
+                accessibilityLabel={gt`Remove computer`}
                 icon="trash"
                 variant="danger"
                 onPress={() => props.onRemove(props.environment.environmentId)}

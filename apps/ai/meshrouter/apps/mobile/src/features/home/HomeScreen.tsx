@@ -712,6 +712,7 @@ export function HomeScreen(props: HomeScreenProps) {
     query: props.searchQuery.trim(),
     isPending: threadSearch.isPending,
     failed: threadSearch.failed,
+    empty: threadListItems.length === 0,
   });
   const reportTitleScroll = useWorkspaceTitleScroll(
     "threads",
@@ -1385,15 +1386,15 @@ export function HomeScreen(props: HomeScreenProps) {
     )
   ) : scopedProjectGroup !== null ? (
     <EmptyState
-      title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
-      detail={gt`Choose another project or create a new task.`}
+      title={gt`No chats in ${{ name: scopedProjectGroup.title }}`}
+      detail={gt`Choose another project or start a new chat.`}
       {...clearAction(() => onProjectChange(null))}
       variant={emptyVariant}
     />
   ) : selectedEnvironmentLabel ? (
     <EmptyState
-      title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
-      detail={gt`Choose another environment or create a new task.`}
+      title={gt`No chats in ${{ name: selectedEnvironmentLabel }}`}
+      detail={gt`Choose another computer or start a new chat.`}
       {...clearAction(() => onEnvironmentChange(null))}
       variant={emptyVariant}
     />

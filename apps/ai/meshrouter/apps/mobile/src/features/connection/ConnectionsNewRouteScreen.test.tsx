@@ -263,8 +263,8 @@ it("says which computers are off, and offers no way to remove one or change its 
     const labels = [...container.querySelectorAll("button")].map((one) =>
       one.getAttribute("aria-label"),
     );
-    expect(labels).toContain("Reconnect environment");
-    expect(labels).not.toContain("Remove environment");
+    expect(labels).toContain("Reconnect computer");
+    expect(labels).not.toContain("Remove computer");
     expect(labels).not.toContain("URL");
     expect(labels).not.toContain("Save");
 
@@ -273,7 +273,7 @@ it("says which computers are off, and offers no way to remove one or change its 
     const own = [...container.querySelectorAll("button")].map((one) =>
       one.getAttribute("aria-label"),
     );
-    expect(own).toContain("Remove environment");
+    expect(own).toContain("Remove computer");
     expect(own).toContain("Save");
 
     // Signed out, there are no website computers to look for.

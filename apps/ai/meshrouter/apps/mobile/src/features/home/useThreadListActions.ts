@@ -42,6 +42,7 @@ import {
   threadDropLifecycle,
 } from "../threads/threadOrder";
 import { threadCanArchive } from "./threadArchive";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 import { useStableCallback } from "../../lib/useStableCallback";
 
@@ -259,7 +260,7 @@ function confirmThreadDeletion(
   if (!checkThreadOperationPermission(m, thread, actionFailureTitle(m, "delete"))) return;
   const title = m(msg("Delete chat?"));
   const message = m(
-    msg`“${{ title: thread.title }}” will be permanently deleted, including its terminal history.`,
+    msg`“${{ title: shownThreadTitle(thread.title, m) }}” will be permanently deleted, including its terminal history.`,
   );
   Dialog.confirm({
     title,
@@ -787,7 +788,11 @@ export function useThreadListActions(): {
   };
   const renameThread = (thread: EnvironmentThreadShell) => {
     const commit = (title: string) => {
-      const resolution = resolveThreadTitleRename({ title, originalTitle: thread.title });
+      const resolution = resolveThreadTitleRename({
+        title,
+        originalTitle: thread.title,
+        shownTitle: shownThreadTitle(thread.title, m),
+      });
       if (resolution.action === "reject-empty") {
         Dialog.alert(m(msg("Could not rename thread")), m(msg("Thread title cannot be empty.")));
         return;
@@ -811,7 +816,7 @@ export function useThreadListActions(): {
 
     Dialog.prompt({
       title: m(msg("Rename chat")),
-      initialValue: thread.title,
+      initialValue: shownThreadTitle(thread.title, m),
       confirmText: m(msg({ context: "verb, confirms renaming a thread" })`Rename`),
       onConfirm: commit,
     });
@@ -1657,7 +1662,7 @@ export function useThreadListActions(): {
       message:
         only !== null
           ? m(
-              msg`“${{ title: only.title }}” will be permanently deleted, including its terminal history.`,
+              msg`“${{ title: shownThreadTitle(only.title, m) }}” will be permanently deleted, including its terminal history.`,
             )
           : m(
               msg`${plural(

@@ -87,7 +87,7 @@ function deriveProjectEmptyState(
 
   if (!catalogState.hasConnections) {
     return {
-      title: resolve(msg("No environments connected")),
+      title: resolve(msg("No computers connected")),
       detail: isGateApp ? noComputers : resolve(msg("Add an environment before creating a task.")),
       loading: false,
     };
