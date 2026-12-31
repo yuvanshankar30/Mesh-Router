@@ -74,8 +74,14 @@ const snapshot = (
   })),
 });
 
-const texts = (props: SubscriptionUsageSnapshot, family: string) =>
-  renderToStaticMarkup(<>{widget.render!(props, { widgetFamily: family } as WidgetEnvironment)}</>)
+const texts = (
+  props: SubscriptionUsageSnapshot,
+  family: string,
+  configuration?: Record<string, string>,
+) =>
+  renderToStaticMarkup(
+    <>{widget.render!(props, { widgetFamily: family, configuration } as WidgetEnvironment)}</>,
+  )
     .split(/<[^>]+>/)
     .map((text) => text.trim())
     .filter(Boolean);
@@ -150,4 +156,35 @@ it("asks for the app once the numbers are too old", () => {
   const shown = texts(old, "systemMedium");
   expect(shown.filter((text) => text.endsWith(" to refresh"))).toHaveLength(1);
   expect(shown).not.toContain("60%");
+});
+
+it("draws only the limit the person chose, and does not call the other one unreported", () => {
+  const chosen = (claudePeriod: string) => texts(full, "systemMedium", { claudePeriod });
+  expect(chosen("session")).toContain("5-hour");
+  expect(chosen("session")).not.toContain("Weekly");
+  expect(chosen("weekly")).toContain("Weekly");
+  expect(chosen("weekly")).not.toContain("5-hour");
+  for (const period of ["session", "weekly"])
+    expect(chosen(period).filter((text) => text.endsWith("limit reported"))).toEqual([]);
+});
+
+it("keeps the accounts with fresh numbers when another one's are too old", () => {
+  const shown = texts(
+    snapshot([
+      {
+        name: "Claude",
+        windows: [
+          window("session", "5-hour", [
+            { name: "alex", remaining: 70, checkedAt: now, expiresAt: future },
+            { name: "sam", remaining: 5, checkedAt: now - future, expiresAt: now - 1 },
+          ]),
+        ],
+      },
+    ]),
+    "systemMedium",
+  );
+  expect(shown).toContain("70%");
+  expect(shown).toContain("sam");
+  expect(shown).not.toContain("5%");
+  expect(shown.filter((text) => text.endsWith(" to refresh"))).toHaveLength(1);
 });

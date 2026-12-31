@@ -1,3 +1,4 @@
+import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
@@ -9,8 +10,14 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts/server";
 import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import { describe, expect, it } from "vite-plus/test";
-import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import { mSource } from "gt-react-native";
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  buildSubscriptionUsageSnapshot,
+  createWidgetRefresher,
+  subscriptionUsageTimeline,
+  WIDGET_REFRESH_INTERVAL,
+} from "./subscriptionUsageSnapshot";
 
 const checkedAt = "2026-09-05T12:00:00.000Z";
 const now = Date.parse(checkedAt);
@@ -108,6 +115,35 @@ describe("subscription widget snapshots", () => {
     expect(snapshot.text?.nextReset).toBe("Next reset {time}");
     expect(snapshot.text?.moreInApp["2"]).toBeDefined();
     expect(JSON.stringify(snapshot)).not.toContain("@");
+  });
+  it("expires each account by itself, so an old reading does not take the fresh ones along", () => {
+    const old = new Date(now - 60 * 60_000).toISOString();
+    const snapshot = buildSubscriptionUsageSnapshot(
+      presentations([
+        provider({ instanceId: ProviderInstanceId.make("awake"), displayName: "awake" }),
+        provider({
+          instanceId: ProviderInstanceId.make("asleep"),
+          displayName: "asleep",
+          auth: { status: "authenticated", email: "asleep@example.com" },
+          usageLimits: { checkedAt: old, windows: [{ ...window, resetsAt: undefined }] },
+        }),
+      ]),
+      deepLink,
+    );
+    const codex = snapshot.providers[0];
+    expect(codex?.expiresAt).toBe(now + 10 * 60_000);
+    expect(
+      Object.fromEntries(
+        codex?.windows[0]?.accounts?.map((account) => [account.name, account.expiresAt]) ?? [],
+      ),
+    ).toEqual({ awake: now + 10 * 60_000, asleep: now - 45 * 60_000 });
+    const drawn = subscriptionUsageTimeline(snapshot, now - 60 * 60_000, mSource);
+    expect(drawn.map((entry) => entry.date.getTime())).toEqual([
+      now - 60 * 60_000,
+      now - 45 * 60_000,
+      now + 10 * 60_000,
+    ]);
+    expect(drawn.map((entry) => entry.props.providers[0]?.windows.length)).toEqual([1, 1, 0]);
   });
   it("keeps the account's own limits ahead of a single model's, and marks that one", () => {
     const main = { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 10 } as const;
@@ -235,4 +271,35 @@ describe("subscription widget snapshots", () => {
       tenMinutesLaterMs + 15 * 60_000,
     ]);
   });
+});
+
+it("reads the limits again at every interval, although the last read ended a few seconds in", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const id = EnvironmentId.make("widget-interval");
+    let reading = Promise.withResolvers<void>();
+    let reads = 0;
+    const refresh = createWidgetRefresher(() =>
+      refreshUsageLimits(
+        id,
+        () => {
+          reads += 1;
+          return reading.promise;
+        },
+        true,
+      ),
+    );
+    for (const expected of [1, 2, 3]) {
+      const tick = now + expected * WIDGET_REFRESH_INTERVAL;
+      vi.setSystemTime(tick);
+      reading = Promise.withResolvers<void>();
+      const refreshed = refresh([id], tick);
+      vi.setSystemTime(tick + 4_000);
+      reading.resolve();
+      await refreshed;
+      expect(reads).toBe(expected);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
 });

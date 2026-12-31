@@ -42,6 +42,10 @@ export interface WidgetLimitAccount {
   resetsAt?: number;
   reset?: string;
   durationMs?: number;
+  /** When these numbers were read. */
+  checkedAt?: number;
+  /** When these numbers are too old to show. Absent from a snapshot stored by an earlier version. */
+  expiresAt?: number;
 }
 
 export interface SubscriptionUsageSnapshot {
@@ -62,6 +66,7 @@ export interface SubscriptionUsageSnapshot {
       reset: string;
       accounts?: WidgetLimitAccount[];
     }>;
+    /** When the last of its accounts expires. */
     expiresAt: number;
     totalWindows: number;
   }>;
@@ -69,7 +74,9 @@ export interface SubscriptionUsageSnapshot {
 
 // Snapshots expire after 15 minutes; suspended refresh requires a separate authenticated transport.
 const SNAPSHOT_MAX_AGE = 15 * 60_000;
-export const WIDGET_REFRESH_INTERVAL = 5 * 60_000;
+// Longer than the five minutes refreshUsageLimits waits after a refresh has ended, or every second
+// one would be skipped.
+export const WIDGET_REFRESH_INTERVAL = 5.5 * 60_000;
 
 export function createWidgetRefresher<Id>(refresh: (id: Id) => Promise<unknown>) {
   const attempted = new Map<Id, number>();
@@ -116,7 +123,11 @@ function clockLabel(at: number, from: number) {
   );
 }
 
-function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): WidgetLimitAccount[] {
+function widgetAccounts(
+  window: LimitPoolWindow,
+  expiries: ReadonlyMap<LimitAccount, number>,
+  resolve: MessageResolver,
+): WidgetLimitAccount[] {
   const bases = window.columns.map((column) => accountName(column.account, resolve));
   // Redacted initials can collide, and the widget keys segments by name.
   const taken = new Set(bases);
@@ -141,6 +152,8 @@ function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): Widg
     const reset = resetsAt > checkedAt;
     return {
       ...account,
+      checkedAt: Number.isFinite(checkedAt) ? checkedAt : 0,
+      expiresAt: expiries.get(column.account) ?? 0,
       remaining: remainingPercent(column.window),
       refill: reset ? column.refillPercent : 0,
       ...(reset && {
@@ -157,7 +170,7 @@ function widgetAccounts(window: LimitPoolWindow, resolve: MessageResolver): Widg
 const isScoped = (window: LimitPoolWindow) =>
   window.members.every((member) => isModelLimit(member.window));
 
-// A reset at or before its account's observation already happened, so it cannot expire the snapshot.
+// A reset at or before its account's observation already happened, so it cannot expire the numbers.
 const isUpcoming = (reset: LimitPoolWindow["resets"][number]) =>
   reset.at > Date.parse(reset.member.account.limits.checkedAt);
 
@@ -235,14 +248,19 @@ function subscriptionUsageProps(
             expiresAt: 0,
             totalWindows: 0,
           };
-        const checkedAt = Math.min(...pool.accounts.map((a) => Date.parse(a.limits.checkedAt)));
-        const expiresAt = Math.min(
-          checkedAt + SNAPSHOT_MAX_AGE,
-          ...pool.windows.flatMap((window) =>
-            window.resets.filter(isUpcoming).map((reset) => reset.at),
-          ),
+        // Per account: one that a sleeping computer reported must not hide the others.
+        const resets = pool.windows.flatMap((window) => window.resets.filter(isUpcoming));
+        const expiries = new Map(
+          pool.accounts.map((account) => {
+            const expiresAt = Math.min(
+              Date.parse(account.limits.checkedAt) + SNAPSHOT_MAX_AGE,
+              ...resets.filter((reset) => reset.member.account === account).map(({ at }) => at),
+            );
+            return [account, Number.isFinite(expiresAt) ? expiresAt : 0];
+          }),
         );
-        const fresh = Number.isFinite(expiresAt) && expiresAt > now;
+        const expiresAt = Math.max(...expiries.values());
+        const fresh = expiresAt > now;
         const sortedWindows = [...pool.windows].sort(
           (a, b) => a.remainingPercent - b.remainingPercent,
         );
@@ -275,7 +293,7 @@ function subscriptionUsageProps(
                     ? resolve(msg`Next reset ${{ time: resetTime(window.resets[0].at) }}`)
                     : resolve(msg`Reset ${{ time: resetTime(window.resets[0].at) }}`)
                   : resolve(msg("Reset time unavailable")),
-                accounts: widgetAccounts(window, resolve),
+                accounts: widgetAccounts(window, expiries, resolve),
               }))
             : [],
         };
@@ -325,8 +343,18 @@ export function buildSubscriptionUsageSnapshot(
   };
 }
 
+/** Every moment at which numbers become too old, so that the widget must be drawn again. */
+export function subscriptionUsageDeadlines(snapshot: SubscriptionUsageSnapshot): number[] {
+  return snapshot.providers.flatMap((provider) => [
+    provider.expiresAt,
+    ...provider.windows.flatMap((window) =>
+      (window.accounts ?? []).flatMap((account) => account.expiresAt ?? []),
+    ),
+  ]);
+}
+
 export function subscriptionUsageTimeline(snapshot: SubscriptionUsageSnapshot, now: number, m: M) {
-  const deadlines = [...new Set(snapshot.providers.map((p) => p.expiresAt))]
+  const deadlines = [...new Set(subscriptionUsageDeadlines(snapshot))]
     .filter((deadline) => deadline > now)
     .sort((a, b) => a - b);
   return [now, ...deadlines].map((date) => ({

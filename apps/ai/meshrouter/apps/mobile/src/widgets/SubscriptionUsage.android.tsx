@@ -189,7 +189,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     const frameModifiers = fillWidth
       ? [fillMaxWidth(), height(barHeight)]
       : [size(safeWidth, barHeight)];
-    if (account.remaining === undefined)
+    if (account.remaining === undefined || now >= (account.expiresAt ?? Infinity))
       return <Spacer key={account.name} modifiers={frameModifiers} />;
     const fill = Math.max(0, Math.min(safeWidth, (safeWidth * account.remaining) / 100));
     const refill = Math.max(

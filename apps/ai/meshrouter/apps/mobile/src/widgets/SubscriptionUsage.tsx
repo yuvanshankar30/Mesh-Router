@@ -77,6 +77,11 @@ function SubscriptionUsage(
     provider: string;
     name: string;
     detail: string;
+    /** Whether the widget shows both the 5-hour and the weekly limit, not one the person chose. */
+    both: boolean;
+    /** Its numbers are too old to show, although another account's are not. */
+    stale: boolean;
+    checkedAt?: number | undefined;
     session?: Cell;
     weekly?: Cell;
     others: Cell[];
@@ -97,7 +102,13 @@ function SubscriptionUsage(
     for (const window of windows) {
       // A snapshot stored by an earlier version may have no accounts, only the total.
       const members = window.accounts ?? [
-        { name: "", remaining: window.remaining, reset: undefined },
+        {
+          name: "",
+          remaining: window.remaining,
+          reset: undefined,
+          checkedAt: undefined,
+          expiresAt: undefined,
+        },
       ];
       for (const member of members) {
         if (member.remaining === undefined) continue;
@@ -105,6 +116,9 @@ function SubscriptionUsage(
           provider: provider.name,
           name: member.name,
           detail: provider.detail,
+          both: period === "auto",
+          stale: now >= (member.expiresAt ?? provider.expiresAt),
+          checkedAt: member.checkedAt,
           others: [],
         };
         byName.set(member.name, account);
@@ -134,47 +148,53 @@ function SubscriptionUsage(
     const main = [account.session, account.weekly].filter((cell) => cell !== undefined);
     return main.length > 0 ? main : account.others.slice(0, 2);
   };
+  // One with old numbers comes last, so it only takes a place that is free.
   const leastLeft = (account: Account) =>
-    Math.min(100, ...cellsOf(account).map((cell) => cell.remaining));
+    account.stale ? 101 : Math.min(100, ...cellsOf(account).map((cell) => cell.remaining));
   // The tightest accounts are never the hidden ones.
   const tightest = [...accounts]
     .sort((a, b) => leastLeft(a) - leastLeft(b))
     .slice(0, Math.max(1, limit - notes.length));
   const shown = compact ? tightest : accounts.filter((account) => tightest.includes(account));
   const hidden = accounts.length - shown.length;
+  const checks = shown.flatMap((account) => (account.stale ? [] : (account.checkedAt ?? [])));
+  const checkedAt = checks.length > 0 ? Math.min(...checks) : props.checkedAt;
 
+  const light = palette ? appearance === "light" : widgetEnvironment.colorScheme !== "dark";
   const tintOf = (remaining: number) =>
     monochrome || remaining > 30
       ? undefined
       : remaining > 10
-        ? "#b27700"
-        : (palette?.danger ?? (appearance === "light" ? "#b42318" : "#ff7a7a"));
-  const bar = (provider: string, remaining: number) => (
+        ? light
+          ? "#8a5200"
+          : "#f0b429"
+        : (palette?.danger ?? (light ? "#b42318" : "#ff7a7a"));
+  const bar = (remaining: number) => (
     <ProgressView
       value={remaining / 100}
       modifiers={[
         progressViewStyle("linear"),
         frame({ height: 4 }),
-        ...(monochrome
-          ? []
-          : [tint(tintOf(remaining) ?? (provider === "Claude" ? "#d97757" : "#8e8e93"))]),
+        ...(monochrome ? [] : [tint(tintOf(remaining) ?? primary)]),
       ]}
     />
   );
   const spoken = (account: Account) =>
-    cellsOf(account)
-      .map((cell) =>
-        text.windowAccessibility
-          .replace("{provider}", [account.name, account.provider].filter(Boolean).join(", "))
-          .replace("{window}", cell.label)
-          .replace("{remaining}", String(cell.remaining))
-          .replace(
-            "{reset}",
-            cell.reset ? (text.nextReset ?? "{time}").replace("{time}", cell.reset) : "",
+    account.stale
+      ? [account.name, account.provider, text.refresh].filter(Boolean).join(", ")
+      : cellsOf(account)
+          .map((cell) =>
+            text.windowAccessibility
+              .replace("{provider}", [account.name, account.provider].filter(Boolean).join(", "))
+              .replace("{window}", cell.label)
+              .replace("{remaining}", String(cell.remaining))
+              .replace(
+                "{reset}",
+                cell.reset ? (text.nextReset ?? "{time}").replace("{time}", cell.reset) : "",
+              )
+              .replace("{detail}", account.detail),
           )
-          .replace("{detail}", account.detail),
-      )
-      .join(" ");
+          .join(" ");
   const small = (content: string, color: string, bold?: boolean) => (
     <Text
       modifiers={[
@@ -198,8 +218,9 @@ function SubscriptionUsage(
       ]}
     >
       {small([account.name, account.provider].filter(Boolean).join(" · "), primary, true)}
+      {account.stale ? small(text.refresh, secondary) : null}
       <HStack spacing={3}>
-        {cellsOf(account).flatMap((cell, index) => [
+        {(account.stale ? [] : cellsOf(account)).flatMap((cell, index) => [
           ...(index > 0
             ? [
                 <Text
@@ -224,7 +245,7 @@ function SubscriptionUsage(
       </HStack>
     </VStack>
   );
-  const column = (account: Account, cell: Cell | undefined, missing: string) => (
+  const column = (cell: Cell | undefined, missing: string) => (
     <VStack
       key={cell?.label ?? missing}
       alignment="leading"
@@ -244,7 +265,7 @@ function SubscriptionUsage(
           {missing}
         </Text>
       )}
-      {cell ? bar(account.provider, cell.remaining) : null}
+      {cell ? bar(cell.remaining) : null}
       {cell?.reset ? (
         <HStack spacing={2}>
           <Image systemName="arrow.clockwise" size={8} modifiers={[foregroundStyle(secondary)]} />
@@ -270,14 +291,16 @@ function SubscriptionUsage(
         {small(account.name || account.provider, primary, true)}
         {account.name ? small(account.provider, secondary) : null}
       </VStack>
-      {account.session || account.weekly ? (
+      {account.stale ? (
+        small(text.refresh, secondary)
+      ) : account.both && (account.session || account.weekly) ? (
         <HStack alignment="top" spacing={8}>
-          {column(account, account.session, text.noSessionLimit)}
-          {column(account, account.weekly, text.noWeeklyLimit)}
+          {column(account.session, text.noSessionLimit)}
+          {column(account.weekly, text.noWeeklyLimit)}
         </HStack>
       ) : (
         <HStack alignment="top" spacing={8}>
-          {cellsOf(account).map((cell) => column(account, cell, cell.label))}
+          {cellsOf(account).map((cell) => column(cell, cell.label))}
         </HStack>
       )}
     </HStack>
@@ -314,10 +337,10 @@ function SubscriptionUsage(
       {!accessory ? <Spacer /> : null}
       {!accessory
         ? small(
-            props.checkedAt
+            checkedAt
               ? text.asOf.replace(
                   "{time}",
-                  new Date(props.checkedAt).toLocaleString(undefined, {
+                  new Date(checkedAt).toLocaleString(undefined, {
                     hour: "numeric",
                     minute: "2-digit",
                     month: "short",
