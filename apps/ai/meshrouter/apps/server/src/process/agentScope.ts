@@ -583,7 +583,8 @@ export const make = Effect.gen(function* () {
   });
 
   const stop: AgentScopeShape["stop"] = Effect.fn("AgentScope.stop")(function* (unit, options) {
-    if (!SCOPE_PREFIXES.some((prefix) => unit.startsWith(prefix)) || !unit.endsWith(".scope")) return;
+    if (!SCOPE_PREFIXES.some((prefix) => unit.startsWith(prefix)) || !unit.endsWith(".scope"))
+      return;
     const scope = yield* systemd;
     if (scope === undefined) return;
     if (yield* stopExited(scope, unit, options)) return;

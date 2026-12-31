@@ -644,9 +644,7 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  const sharedHome = path.resolve(
-    options.sharedHome ?? (yield* defaultDataHome(NodeOS.homedir())),
-  );
+  const sharedHome = path.resolve(options.sharedHome ?? (yield* defaultDataHome(NodeOS.homedir())));
   const sourcePath = path.resolve(
     input.source ?? path.join(sharedHome, "userdata", "statev2.sqlite"),
   );
@@ -808,7 +806,9 @@ export const migrateDevDbCommand = Command.make(
     ),
     source: Flag.String("source").pipe(
       Flag.optional,
-      Flag.withDescription("Source database. Defaults to userdata/statev2.sqlite in the default data folder."),
+      Flag.withDescription(
+        "Source database. Defaults to userdata/statev2.sqlite in the default data folder.",
+      ),
     ),
     dropResumable: Flag.String("drop-resumable").pipe(
       Flag.optional,

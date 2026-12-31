@@ -18,39 +18,39 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
 
 describe("npm launcher release address", () => {
   it("refuses a missing address, even with a matching cache of the original program", async () => {
-      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-npm-launcher-"));
-      try {
-        // The launcher reads its version from the package.json above its own folder.
-        const launcher = NodePath.join(root, "bin", "t3.mjs");
-        await NodeFSP.mkdir(NodePath.dirname(launcher));
-        await NodeFSP.copyFile(
-          NodePath.join(import.meta.dirname, "npm-launcher", "t3.mjs"),
-          launcher,
-        );
-        await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{ "version": "1.2.3" }');
-        const home = NodePath.join(root, "home");
-        if (HostProcess.Platform.defaultValue() !== "win32") {
-          const target = NodePath.join(home, "runtime", "versions", "1.2.3");
-          await NodeFSP.mkdir(target, { recursive: true });
-          await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3");
-          await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\necho 't3 v1.2.3'\n", {
-            mode: 0o755,
-          });
-        }
-        const result = NodeChildProcess.spawnSync(process.execPath, [launcher, "--version"], {
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            T3CODE_HOME: home,
-            T3CODE_RELEASE_BASE_URL: "",
-          },
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-npm-launcher-"));
+    try {
+      // The launcher reads its version from the package.json above its own folder.
+      const launcher = NodePath.join(root, "bin", "t3.mjs");
+      await NodeFSP.mkdir(NodePath.dirname(launcher));
+      await NodeFSP.copyFile(
+        NodePath.join(import.meta.dirname, "npm-launcher", "t3.mjs"),
+        launcher,
+      );
+      await NodeFSP.writeFile(NodePath.join(root, "package.json"), '{ "version": "1.2.3" }');
+      const home = NodePath.join(root, "home");
+      if (HostProcess.Platform.defaultValue() !== "win32") {
+        const target = NodePath.join(home, "runtime", "versions", "1.2.3");
+        await NodeFSP.mkdir(target, { recursive: true });
+        await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3");
+        await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\necho 't3 v1.2.3'\n", {
+          mode: 0o755,
         });
-        expect(result.status).not.toBe(0);
-        expect(result.stderr).toContain("MeshRouter has no downloads yet");
-      } finally {
-        await NodeFSP.rm(root, { recursive: true, force: true });
       }
-    });
+      const result = NodeChildProcess.spawnSync(process.execPath, [launcher, "--version"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          T3CODE_HOME: home,
+          T3CODE_RELEASE_BASE_URL: "",
+        },
+      });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain("MeshRouter has no downloads yet");
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 // regression: #22490

@@ -52,7 +52,7 @@
         // Keep this small boot-time copy in sync with the built-in palettes so
         // the selected theme is visible before the app has mounted.
         const BUILT_IN_THEME_PALETTES = {
-          "__OLD_THEME_ROSE__": {
+          ["__OLD_THEME_ROSE__"]: {
             light: {
               background: "oklch(0.982446 0.010114 325.653)",
               foreground: "oklch(0.325698 0.116116 325.037)",
@@ -222,11 +222,11 @@
           const storedTheme = window.localStorage.getItem("__OLD_KEY__:theme");
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           const LEGACY_THEME_IDS = {
-            "__OLD_THEME__chat-dark": "__OLD_THEME_ROSE__",
-            "__OLD_THEME__grove": "grove",
-            "__OLD_THEME__ocean": "ocean",
-            "__OLD_THEME__ember": "ember",
-            "__OLD_THEME__iris": "iris",
+            ["__OLD_THEME__chat-dark"]: "__OLD_THEME_ROSE__",
+            ["__OLD_THEME__grove"]: "grove",
+            ["__OLD_THEME__ocean"]: "ocean",
+            ["__OLD_THEME__ember"]: "ember",
+            ["__OLD_THEME__iris"]: "iris",
           };
           const isOldRoseDark = storedTheme === "__OLD_THEME__chat-dark";
           const themeId =
@@ -349,11 +349,7 @@
             // Same as themeAttribute in themePalettes.ts.
             const shownId = effectiveCustomTheme ? effectiveCustomTheme.id : effectiveThemeId;
             document.documentElement.dataset.themeId =
-              shownId === "rose"
-                ? "own-rose"
-                : shownId === "__OLD_THEME_ROSE__"
-                  ? "rose"
-                  : shownId;
+              shownId === "rose" ? "own-rose" : shownId === "__OLD_THEME_ROSE__" ? "rose" : shownId;
           } else {
             delete document.documentElement.dataset.themeId;
           }
@@ -758,7 +754,8 @@
               ><span id="boot-shell-progress-elapsed" aria-hidden="true"></span>
             </p>
             <p id="boot-shell-progress-hint" hidden>
-              This step can take a while with a lot of chat history. MeshRouter opens when it's done.
+              This step can take a while with a lot of chat history. MeshRouter opens when it's
+              done.
             </p>
           </div>
         </div>

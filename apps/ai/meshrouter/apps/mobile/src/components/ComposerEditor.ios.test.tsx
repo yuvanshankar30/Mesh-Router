@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { OLD_CONTEXT_FRAGMENT, OLD_THREAD_LINK } from "@t3tools/contracts/legacyNames";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -26,6 +27,7 @@ interface NativeProps {
 
 // Mirrors the iOS editor's revision and reset bookkeeping (T3ComposerEditorView.setControlledDocumentJson).
 const native = vi.hoisted(() => ({
+  clipboardNames: [] as ReadonlyArray<string>,
   text: "",
   eventCount: 0,
   resetGeneration: 0,
@@ -99,7 +101,14 @@ function emit(value: string, resetGeneration = native.resetGeneration) {
   });
 }
 
-vi.mock("expo", () => ({ requireNativeModule: () => ({}), requireNativeView: () => NativeView }));
+vi.mock("expo", () => ({
+  requireNativeModule: () => ({
+    setClipboardNames: (...names: ReadonlyArray<string>) => {
+      native.clipboardNames = names;
+    },
+  }),
+  requireNativeView: () => NativeView,
+}));
 // Vite resolves the platform-neutral module; the race lives in the iOS editor.
 vi.mock("../native/T3ComposerEditor", () => import("../native/T3ComposerEditor.ios"));
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
@@ -161,6 +170,10 @@ import { ComposerEditor } from "./ComposerEditor";
 import type { ComposerEditorHandle } from "../native/T3ComposerEditor.types";
 
 const DRAFT_KEY = "environment:thread";
+
+it("tells the editor the names other devices and earlier versions copy with", () => {
+  expect(native.clipboardNames).toEqual([`data-${OLD_CONTEXT_FRAGMENT}`, OLD_THREAD_LINK]);
+});
 
 function ThreadComposer({
   draftKey = DRAFT_KEY,

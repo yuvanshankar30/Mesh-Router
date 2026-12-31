@@ -38,6 +38,12 @@ describe("settings with their old names", () => {
     expect(environment.MESHROUTER_RELEASE_BASE_URL).toBeUndefined();
   });
 
+  it("never copy an account's secret to a second name, which nothing takes out again", () => {
+    const secrets = { MESHROUTER_API_KEY: "key", MESHROUTER_BRIDGE_TOKEN: "token" };
+    expect(withBothEnvNames(secrets)).toEqual(secrets);
+    expect(envNamesOf("MESHROUTER_BRIDGE_TOKEN")).toEqual(["MESHROUTER_BRIDGE_TOKEN"]);
+  });
+
   it("are removed together", () => {
     const environment = { [`${OLD_ENV}LAN`]: "true", MESHROUTER_LAN: "true", PATH: "/bin" };
     deleteEnv(environment, "MESHROUTER_LAN");

@@ -19,15 +19,15 @@ it.layer(layerTest)("project file", (it) => {
       const path = yield* Path.Path;
       const loader = yield* T3ProjectFileLoader.T3ProjectFileLoader;
       const root = yield* fs.makeTempDirectoryScoped();
-      const title = loader.load(root).pipe(Effect.map(Option.map((file) => file.name)));
-      const write = (file: string, name: string) =>
-        fs.writeFileString(path.join(root, file), JSON.stringify({ name }));
+      const icon = loader.load(root).pipe(Effect.map(Option.map((file) => file.iconPath)));
+      const write = (file: string, iconPath: string) =>
+        fs.writeFileString(path.join(root, file), JSON.stringify({ iconPath }));
 
-      assert.deepEqual(yield* title, Option.none());
-      yield* write(OLD_PROJECT_FILE, "Old");
-      assert.deepEqual(yield* title, Option.some("Old"));
-      yield* write(PROJECT_FILE, "New");
-      assert.deepEqual(yield* title, Option.some("New"));
+      assert.deepEqual(yield* icon, Option.none());
+      yield* write(OLD_PROJECT_FILE, "old.svg");
+      assert.deepEqual(yield* icon, Option.some("old.svg"));
+      yield* write(PROJECT_FILE, "new.svg");
+      assert.deepEqual(yield* icon, Option.some("new.svg"));
     }),
   );
 });

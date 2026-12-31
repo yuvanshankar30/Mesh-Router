@@ -11,8 +11,16 @@ const SPELLINGS = [
   [SHORT_ENV, OLD_SHORT_ENV],
 ] as const;
 
+// Never had another name. An API account's key is taken out of every program's environment by its one name, so a copy
+// under a second one would reach the programs.
+const ONE_NAME = ["API_KEY", "API_ACCOUNT", "BRIDGE_TOKEN"].flatMap((name) => [
+  `${ENV}${name}`,
+  `${OLD_ENV}${name}`,
+]);
+
 /** `MESHROUTER_LAN` for either spelling of it, and any other name as it is. */
 export const newEnvName = (name: string): string => {
+  if (ONE_NAME.includes(name)) return name;
   for (const [now, before] of SPELLINGS) {
     if (name.startsWith(before)) return `${now}${name.slice(before.length)}`;
   }
@@ -21,6 +29,7 @@ export const newEnvName = (name: string): string => {
 
 /** The names one setting goes by, the new one first. One name when it is not ours. */
 export const envNamesOf = (name: string): ReadonlyArray<string> => {
+  if (ONE_NAME.includes(name)) return [name];
   const current = newEnvName(name);
   for (const [now, before] of SPELLINGS) {
     if (current.startsWith(now)) return [current, `${before}${current.slice(now.length)}`];

@@ -24,9 +24,7 @@ export function shownThemeId<Id extends string>(themeId: Id): ShownThemeId<Id> {
 /** The id to save for one a person or an agent gave. A theme of their own with that id wins. */
 export function savedThemeId(themeId: string, own: ReadonlyArray<string>): string {
   if (own.includes(themeId)) return themeId;
-  return (
-    Object.entries(SHOWN_THEME_IDS).find(([, shown]) => shown === themeId)?.[0] ?? themeId
-  );
+  return Object.entries(SHOWN_THEME_IDS).find(([, shown]) => shown === themeId)?.[0] ?? themeId;
 }
 
 /** The page's `data-theme-id`. A theme of a person's own must not get the built-in Rose's styles. */

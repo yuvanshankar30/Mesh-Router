@@ -2400,7 +2400,9 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
       state = adoptLegacyServiceState(contents);
       if (state === undefined) throw new Error("Service state is invalid or unsupported.");
       if (!(await runtimeExists(baseDir, state.activeVersion))) {
-        throw new Error(`Selected version ${state.activeVersion} runtime is missing or incomplete.`);
+        throw new Error(
+          `Selected version ${state.activeVersion} runtime is missing or incomplete.`,
+        );
       }
     }
     const logPath = await serviceLogPath(options, serviceUnit);

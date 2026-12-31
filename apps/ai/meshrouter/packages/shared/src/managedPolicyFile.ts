@@ -4,8 +4,20 @@ import {
   ManagedPolicyDocument,
   type ManagedPolicyRemote,
 } from "@t3tools/contracts/managedPolicy";
-import { OLD_FOLDER, OLD_POLICY_FOLDER, OLD_POLICY_FOLDER_UNIX, OLD_POLICY_PLIST, OLD_POLICY_REGISTRY } from "@t3tools/contracts/legacyNames";
-import { FOLDER, POLICY_FOLDER, POLICY_FOLDER_UNIX, POLICY_PLIST, POLICY_REGISTRY } from "@t3tools/contracts/names";
+import {
+  OLD_FOLDER,
+  OLD_POLICY_FOLDER,
+  OLD_POLICY_FOLDER_UNIX,
+  OLD_POLICY_PLIST,
+  OLD_POLICY_REGISTRY,
+} from "@t3tools/contracts/legacyNames";
+import {
+  FOLDER,
+  POLICY_FOLDER,
+  POLICY_FOLDER_UNIX,
+  POLICY_PLIST,
+  POLICY_REGISTRY,
+} from "@t3tools/contracts/names";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -230,9 +242,7 @@ const readRemotePolicy = Effect.fn("readRemotePolicy")(function* (
         installed
           ? fs.readFileString(savedPath).pipe(
               Effect.flatMap(verify),
-              Effect.catch(() =>
-                fs.readFileString(oldSavedPath).pipe(Effect.flatMap(verify)),
-              ),
+              Effect.catch(() => fs.readFileString(oldSavedPath).pipe(Effect.flatMap(verify))),
               Effect.tap(() =>
                 Effect.logWarning("Using the saved managed policy; the current one is unusable.", {
                   url: redactConfiguredUrl(url),

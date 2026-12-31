@@ -554,9 +554,7 @@ function parseT3McpToolName(value: string): string | null {
   const mcpMatch = /^mcp__(?<server>.+?)__(?<tool>.+)$/i.exec(label);
   if (mcpMatch?.groups) {
     const { server, tool } = mcpMatch.groups;
-    return server !== undefined &&
-      tool !== undefined &&
-      isOwnMcpServer(server)
+    return server !== undefined && tool !== undefined && isOwnMcpServer(server)
       ? (ownToolName(tool) ?? tool)
       : null;
   }

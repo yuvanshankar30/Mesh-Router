@@ -33,9 +33,12 @@ export const otherToolName = (name: string): string | undefined =>
 export const oldToolName = (name: string): string =>
   name.startsWith(TOOL) ? `${OLD_TOOL}${name.slice(TOOL.length)}` : name;
 
+const OWN_CALL = new RegExp(`^(?:mcp[-_]{1,2})?${OWN_MCP_SERVER_PATTERN}(?=[-_.:/ ])`, "i");
 const SERVER_IN_NAME = new RegExp(`^((?:mcp[-_]{1,2})?)${MCP_SERVER}(?=[-_.:/ ])`, "i");
-const TOOL_IN_NAME = new RegExp(`(^|[-_.:/ ])${TOOL}(?=[a-z_]+$)`);
+const TOOL_IN_NAME = new RegExp(`([-_.:/ ])${TOOL}(?=[a-z_]+$)`);
 
 /** The name of a call to one of our tools, with or without its server, as saved chats and older phones have it. */
 export const oldQualifiedToolName = (name: string): string =>
-  name.replace(SERVER_IN_NAME, `$1${OLD_MCP_SERVER}`).replace(TOOL_IN_NAME, `$1${OLD_TOOL}`);
+  OWN_CALL.test(name)
+    ? name.replace(SERVER_IN_NAME, `$1${OLD_MCP_SERVER}`).replace(TOOL_IN_NAME, `$1${OLD_TOOL}`)
+    : oldToolName(name);

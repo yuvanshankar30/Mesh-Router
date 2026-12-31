@@ -265,7 +265,7 @@ describe("ProviderEventIngestor progress writes", () => {
         const replayed = yield* eventStore
           .read({ threadId, afterSequence: stored[0]!.sequence - 1 })
           .pipe(Stream.runCollect);
-        assert.deepEqual(replayed, stored);
+        assert.deepEqual(replayed, [...stored, call]);
       }).pipe(Effect.provide(layer)),
   );
 });

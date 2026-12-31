@@ -190,6 +190,7 @@ it.effect("keeps the expiry the peer answers with, so a used link outlives its f
     Effect.gen(function* () {
       const handlers = McpToolAccess.toLayer(toolkit, {
         probe: McpToolAccess.reads(() => Effect.succeed({ modes: "" })),
+        [OLD_TOOL_NAME]: McpToolAccess.reads(() => Effect.succeed({ modes: "" })),
         hold: McpToolAccess.reads(() => Effect.succeed({ modes: "" })),
       });
       const box = descriptorOf("environment-box", "Box");

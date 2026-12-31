@@ -1460,10 +1460,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     runner.run({ command, args, timeout: Duration.seconds(5) }).pipe(Effect.option);
   const succeeded = (result: Option.Option<ProcessRunner.ProcessRunOutput>) =>
     Option.isSome(result) && result.value.code === 0;
-  const launchdJobState = probe("launchctl", [
-    "print",
-    `gui/${uid}/${names.launchdLabel}`,
-  ]).pipe(
+  const launchdJobState = probe("launchctl", ["print", `gui/${uid}/${names.launchdLabel}`]).pipe(
     Effect.map((result) => {
       if (succeeded(result)) return "loaded";
       // launchctl exits 113 when the service is absent from the gui domain.

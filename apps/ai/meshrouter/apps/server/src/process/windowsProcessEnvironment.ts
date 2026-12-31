@@ -123,7 +123,9 @@ export const readNativeWindowsProcessEnvironments = (
         let value: string | null = null;
         for (const entry of envBuf.toString("utf16le").split("\0")) {
           if (entry.length === 0) break;
-          const prefix = prefixes.find((name) => entry.slice(0, name.length).toLowerCase() === name);
+          const prefix = prefixes.find(
+            (name) => entry.slice(0, name.length).toLowerCase() === name,
+          );
           if (prefix !== undefined) {
             value = entry.slice(prefix.length);
             break;

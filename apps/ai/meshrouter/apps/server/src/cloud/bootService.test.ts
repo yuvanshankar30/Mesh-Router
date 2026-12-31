@@ -2,6 +2,7 @@ import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts/desktopBo
 import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { envNamesOf } from "@t3tools/contracts/envNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -583,8 +584,10 @@ it.layer(withReleases)("boot service install", (it) => {
   it.effect("keeps a service installed under the old name, and only for its own data folder", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
-      const { service, makeService, fs, home } = yield* makeHarness();
+      const { service, makeService, fs, home, control, runtime } = yield* makeHarness();
       const { unitPath } = yield* service.install();
+      // A program that says what it is decides. One that gives no answer leaves it to the data folder.
+      control.failCommand = `${runtime.entryPath} --version`;
       const oldUnitPath = path.join(path.dirname(unitPath), OLD_SERVICE_NAMES.unitFile);
       yield* fs.rename(unitPath, oldUnitPath);
 
@@ -912,7 +915,7 @@ it.layer(withReleases)("boot service install", (it) => {
         "--quiet",
         `--property=StandardOutput=append:${plan.logPath}`,
         `--property=StandardError=append:${plan.logPath}`,
-        "--setenv=T3_BOOT_SERVICE_UNIT=",
+        ...envNamesOf("T3_BOOT_SERVICE_UNIT").map((name) => `--setenv=${name}=`),
         pinnedRuntimePaths(path, baseDir, "1.2.4", "linux").entryPath,
         "service",
         "install",
@@ -1176,8 +1179,8 @@ it.layer(withReleases)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(commands.filter((command) => command.startsWith(`${SCHTASKS} `))).toEqual([
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN t3code-PC-theo /F`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN meshrouter-PC-theo /F`,
+        `${SCHTASKS} /Run /TN meshrouter-PC-theo`,
       ]);
       // No launcher holds the lock here.
       expect(yield* service.status).toMatchObject({
@@ -1187,7 +1190,7 @@ it.layer(withReleases)("boot service install", (it) => {
       });
 
       // A task that Task Scheduler refuses to delete stays installed, so a retry finds it.
-      control.failCommand = `${SCHTASKS} /Delete /TN t3code-PC-theo /F`;
+      control.failCommand = `${SCHTASKS} /Delete /TN meshrouter-PC-theo /F`;
       expect((yield* service.uninstall.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
       expect((yield* service.status).installed).toBe(true);
       control.failCommand = undefined;
@@ -1195,9 +1198,9 @@ it.layer(withReleases)("boot service install", (it) => {
       commands.length = 0;
       expect(yield* service.uninstall).toBe(true);
       expect(commands).toEqual([
-        `${SCHTASKS} /Change /TN t3code-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
-        `${SCHTASKS} /Delete /TN t3code-PC-theo /F`,
+        `${SCHTASKS} /Change /TN meshrouter-PC-theo /DISABLE`,
+        `${SCHTASKS} /End /TN meshrouter-PC-theo`,
+        `${SCHTASKS} /Delete /TN meshrouter-PC-theo /F`,
       ]);
       expect(control.task).toBeUndefined();
       expect((yield* service.status).installed).toBe(false);
@@ -1237,11 +1240,11 @@ it.layer(withReleases)("boot service install", (it) => {
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands.filter((command) => !command.includes("/Query"))).toEqual([
-        `${SCHTASKS} /Change /TN t3code-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
+        `${SCHTASKS} /Change /TN meshrouter-PC-theo /DISABLE`,
+        `${SCHTASKS} /End /TN meshrouter-PC-theo`,
         "repair",
-        `${SCHTASKS} /Change /TN t3code-PC-theo /ENABLE`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Change /TN meshrouter-PC-theo /ENABLE`,
+        `${SCHTASKS} /Run /TN meshrouter-PC-theo`,
       ]);
     }),
   );
@@ -1322,7 +1325,7 @@ it.layer(withReleases)("boot service install", (it) => {
       expect(repaired).toMatchObject({ _tag: "Success", value: "repaired" });
       expect(commands).toContain(`${TASKKILL} /PID 4242 /F`);
       expect(control.task).toMatchObject({ enabled: true });
-      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN t3code-PC-theo`);
+      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN meshrouter-PC-theo`);
     }),
   );
 
@@ -1342,9 +1345,9 @@ it.layer(withReleases)("boot service install", (it) => {
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
       const relayMarker = `${plan.baseDir}/runtime/${DESKTOP_UPDATE_RESTART_MARKER_FILE}`;
       const handoff = [
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN t3code-PC-theo /F`,
-        `${SCHTASKS} /End /TN t3code-PC-theo`,
-        `${SCHTASKS} /Run /TN t3code-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN meshrouter-PC-theo /F`,
+        `${SCHTASKS} /End /TN meshrouter-PC-theo`,
+        `${SCHTASKS} /Run /TN meshrouter-PC-theo`,
       ];
       commands.length = 0;
 

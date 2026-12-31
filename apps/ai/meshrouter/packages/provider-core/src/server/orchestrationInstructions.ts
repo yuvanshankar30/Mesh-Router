@@ -1,4 +1,8 @@
-import { OLD_APP_NAME, OLD_FEEDBACK_LINES, OLD_INSTRUCTIONS_TAGS } from "@t3tools/contracts/legacyNames";
+import {
+  OLD_APP_NAME,
+  OLD_FEEDBACK_LINES,
+  OLD_INSTRUCTIONS_TAGS,
+} from "@t3tools/contracts/legacyNames";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";

@@ -8,6 +8,8 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@t3tools/contracts/desktopBootstrap";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
+import { OLD_ENV } from "@t3tools/contracts/legacyNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -343,7 +345,7 @@ setInterval(() => {}, 1_000);
         });
         assert.deepEqual(
           yield* Effect.promise(() => readServiceEnvironment(root, inherited)),
-          inherited,
+          withBothEnvNames(inherited),
         );
         yield* fs.writeFileString(
           path.join(root, SERVICE_ENV_FILE),
@@ -361,15 +363,21 @@ setInterval(() => {}, 1_000);
             "t3_boot_service_unit=bad",
             "T3_SERVICE_LAUNCHER_CONTEXT=bad",
             "t3_service_launcher_context=bad",
+            `${OLD_ENV}LAN=false`,
           ].join("\n"),
         );
-        assert.deepEqual(yield* Effect.promise(() => readServiceEnvironment(root, inherited)), {
-          ...inherited,
-          T3CODE_PORT: "1234",
-          T3CODE_TOKEN: "literal $HOME ${USER} $(whoami) # token",
-          MULTILINE: "first\nsecond",
-          EMPTY: "",
-        });
+        // Both names of a setting, so a server from before or after the change can be started with it.
+        assert.deepEqual(
+          yield* Effect.promise(() => readServiceEnvironment(root, inherited)),
+          withBothEnvNames({
+            ...inherited,
+            T3CODE_PORT: "1234",
+            T3CODE_TOKEN: "literal $HOME ${USER} $(whoami) # token",
+            T3CODE_LAN: "false",
+            MULTILINE: "first\nsecond",
+            EMPTY: "",
+          }),
+        );
       }),
   );
 

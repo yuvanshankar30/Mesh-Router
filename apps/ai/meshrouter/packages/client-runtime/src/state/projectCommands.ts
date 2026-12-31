@@ -106,10 +106,9 @@ export const projectFileWriteRevision = (environmentId: EnvironmentId, cwd: stri
 /** Reads a file. A project without the settings file can have it under its old name. */
 const readFileOrOlder = (input: EnvironmentRpcInput<typeof WS_METHODS.projectsReadFile>) =>
   request(WS_METHODS.projectsReadFile, input).pipe(
-    Effect.flatMap((result) =>
-      result.exists === false && input.relativePath === T3_PROJECT_FILE_NAME
-        ? request(WS_METHODS.projectsReadFile, { ...input, relativePath: OLD_PROJECT_FILE })
-        : Effect.succeed(result),
+    Effect.filterOrElse(
+      (result) => result.exists !== false || input.relativePath !== T3_PROJECT_FILE_NAME,
+      () => request(WS_METHODS.projectsReadFile, { ...input, relativePath: OLD_PROJECT_FILE }),
     ),
   );
 

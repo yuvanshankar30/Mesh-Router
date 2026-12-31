@@ -22,7 +22,8 @@ export const defaultDataHomes = Effect.fnUntraced(function* (home: string) {
 export const defaultDataHome = Effect.fn("dataHome.defaultDataHome")(function* (home: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const exists = (target: string) => fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false));
+  const exists = (target: string) =>
+    fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false));
   const [current, before] = yield* defaultDataHomes(home);
   if (yield* exists(path.join(current, DEFAULT_HOME_MARKER))) return current;
   for (const state of ["userdata", "dev"]) {
@@ -43,5 +44,7 @@ export const keepDefaultDataHome = Effect.fn("dataHome.keepDefaultDataHome")(fun
   if (baseDir === before) {
     return yield* Effect.logInfo(`Using the data folder of an earlier version: ${before}`);
   }
-  yield* fileSystem.writeFileString(path.join(current, DEFAULT_HOME_MARKER), "").pipe(Effect.ignore);
+  yield* fileSystem
+    .writeFileString(path.join(current, DEFAULT_HOME_MARKER), "")
+    .pipe(Effect.ignore);
 });

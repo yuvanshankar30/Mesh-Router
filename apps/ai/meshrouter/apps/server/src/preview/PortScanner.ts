@@ -446,9 +446,7 @@ const lsofProcessIds = (raw: string): ReadonlyArray<number> => {
 const AGENT_THREAD_NAMES = envNamesOf(AGENT_THREAD_ENV);
 const AGENT_MCP_SERVER_NAMES = envNamesOf(AGENT_MCP_SERVER_ENV);
 const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)(?:${AGENT_THREAD_NAMES.join("|")})=(\\S+)`);
-const AGENT_MCP_SERVER_ASSIGNMENT = new RegExp(
-  `(?:^|\\s)(?:${AGENT_MCP_SERVER_NAMES.join("|")})=`,
-);
+const AGENT_MCP_SERVER_ASSIGNMENT = new RegExp(`(?:^|\\s)(?:${AGENT_MCP_SERVER_NAMES.join("|")})=`);
 
 /** A browser an agent's tool drives listens only for DevTools, which is not a page to preview. */
 const DEVTOOLS_PORT_ARGUMENT = /(?:^|[\s\0])--remote-debugging-port=/;

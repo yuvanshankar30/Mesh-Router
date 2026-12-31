@@ -67,7 +67,9 @@ const readFolder = Effect.fn("SessionTypes.readFolder")(function* (
     fs.readDirectory(directory).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
   const newer = new Set(newerFolder === undefined ? [] : yield* list(newerFolder));
   const names = (yield* list(folder))
-    .filter((name) => name.toLowerCase().endsWith(".md") && !name.startsWith(".") && !newer.has(name))
+    .filter(
+      (name) => name.toLowerCase().endsWith(".md") && !name.startsWith(".") && !newer.has(name),
+    )
     .toSorted((left, right) => left.localeCompare(right))
     .slice(0, MAX_FILES);
   if (names.length === 0) return [];

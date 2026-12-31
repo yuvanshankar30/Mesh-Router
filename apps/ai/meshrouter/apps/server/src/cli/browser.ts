@@ -74,7 +74,6 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
     )
     .pipe(Effect.orElseSucceed(() => ""));
   const home = entry.trim().split(":")[5];
-  const path = yield* Path.Path;
   return home ? yield* defaultDataHome(home) : yield* resolveBaseDir(undefined);
 });
 

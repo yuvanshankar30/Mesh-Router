@@ -2,7 +2,7 @@
 // repositories still use them, so each one stays exactly as it is. This is the only TypeScript file that spells them;
 // everything else imports from here. No imports in this file: the gate and the first script of the page read it too.
 
-// --- Said between computers, phones and the gate. Everyone still sends and reads exactly these. ---
+// Said between computers, phones and the gate. Everyone still sends and reads exactly these.
 export const OLD_WELL_KNOWN = "/.well-known/t3/";
 export const OLD_CONNECT_API = "/api/t3-connect";
 export const OLD_PARTNER_LINK_API = "/v1/client/t3chat-link";
@@ -26,7 +26,7 @@ export const OLD_NOT_OURS = "not_a_t3_environment";
 export const OLD_FOLDER_MISSING = "t3_workspace_missing";
 export const OLD_LAUNCHER = "t3-launcher";
 export const OLD_UNKNOWN_PROCESS = "unknown-t3";
-export const OLD_OWNER = "t3";
+export const OLD_OWNER = "t3" as const;
 export const OLD_OWN_STORAGE_KEY = "isT3Storage";
 export const OLD_OWN_TOTAL_KEY = "allT3";
 export const OLD_OWN_COST_KEY = "t3CostUsd";
@@ -41,15 +41,24 @@ export const OLD_FRAME_KEY = "t3-";
 export const OLD_FRAME_FIELD = "t3";
 export const OLD_MCP_APP_KEY = "t3McpApp";
 export const OLD_DESKTOP_SCHEME = "t3code";
-export const OLD_APP_SCHEMES = ["t3code:", "t3code-dev:", "t3code-preview:", "t3nitro:", "t3nitro-dev:"] as const;
+export const OLD_APP_SCHEMES = [
+  "t3code:",
+  "t3code-dev:",
+  "t3code-preview:",
+  "t3nitro:",
+  "t3nitro-dev:",
+] as const;
 
-// --- Inside saved chats, clipboards and what agent programs saved. ---
+// Inside saved chats, clipboards and what agent programs saved.
 export const OLD_THREAD_LINK = "t3-thread";
 export const OLD_CONTEXT_LINK = "t3-context";
 export const OLD_CITATION_LINK = "t3-citation";
 export const OLD_CONTEXT_FRAGMENT = "t3-context-fragment";
 export const OLD_CONTEXT_TAG = "t3_context";
-export const OLD_INSTRUCTIONS_TAGS = ["t3_code_instructions", "t3_code_orchestration_instructions"] as const;
+export const OLD_INSTRUCTIONS_TAGS = [
+  "t3_code_instructions",
+  "t3_code_orchestration_instructions",
+] as const;
 /** Lines of the hidden instructions in chats from before, which are cut off again when a chat is shown. */
 export const OLD_FEEDBACK_LINES = [
   "Use `t3_feedback` only when the user asks you to send T3 feedback.",
@@ -64,10 +73,16 @@ export const OLD_CHILD_RULES_KEY = "t3code/child-rules";
 export const OLD_DEFAULT_VARIANT = "t3:default";
 export const OLD_COMPACTION_TITLE = "T3 Code (background compaction)";
 
-// --- Tools for agents. Agents see the new names. Older computers and phones, and saved chats, know these. ---
+// Tools for agents. Agents see the new names. Older computers and phones, and saved chats, know these.
 export const OLD_MCP_SERVER = "t3-code";
 export const OLD_MCP_SERVER_DIRECT = "t3-code-direct";
-export const OLD_MCP_SERVERS = ["t3-code", "t3_code", "t3code", "t3-code-direct", "t3_code_direct"] as const;
+export const OLD_MCP_SERVERS = [
+  "t3-code",
+  "t3_code",
+  "t3code",
+  "t3-code-direct",
+  "t3_code_direct",
+] as const;
 /** The same names in a regular expression, however a program separates the words. */
 export const OLD_MCP_SERVER_PATTERN = "t3[-_ ]?code";
 /** Starts the second name Pi has for each of our tools. */
@@ -78,7 +93,7 @@ export const OLD_TOOL = "t3_";
 export const OLD_APP_NAME = "T3 Code";
 export const OLD_MUSE_CLIENT = "t3_code";
 
-// --- In people's repositories. ---
+// In people's repositories.
 export const OLD_REFS = "refs/t3/";
 export const OLD_HANDOFF_REFS = "refs/t3code/";
 export const OLD_BRANCH = "t3code/";
@@ -94,7 +109,7 @@ export const OLD_FOLDER = ".t3";
 /** Holds vcs.json in a project. */
 export const OLD_VCS_FOLDER = ".t3code";
 
-// --- On this computer or phone. ---
+// On this computer or phone.
 export const OLD_KEY = "t3code";
 export const OLD_SHORT_KEY = "t3";
 export const OLD_PHONE_DATABASE = "t3code-client.db";
@@ -122,12 +137,12 @@ export const OLD_POLICY_REGISTRY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
 /** The object workflow files call: `T3.workflow(...)`. */
 export const OLD_WORKFLOW_GLOBAL = "T3";
 
-// --- Settings in the environment, `service.env` and the gate's secrets. ---
+// Settings in the environment, `service.env` and the gate's secrets.
 export const OLD_ENV = "T3CODE_";
 export const OLD_SHORT_ENV = "T3_";
 export const OLD_TOKEN_SECRET = "T3_TOKEN_";
 
-// --- Addresses that belong to others. ---
+// Addresses that belong to others.
 export const AUDIO_CPP_REPOSITORY = "pingdotgg/audio.cpp";
 export const AUDIO_CPP_TAG = "t3-";
 export const PARTNER_GITHUB_APP = "https://github.com/apps/t3-code-for-github/installations/new";

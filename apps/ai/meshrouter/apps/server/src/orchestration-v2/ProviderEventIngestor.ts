@@ -863,9 +863,7 @@ export const layer: Layer.Layer<
                   threadId: input.event.turnItem.threadId,
                   payload: capToolItemForStorage(
                     boundFileChangeForStorage(
-                      withStoredToolName(
-                        stripUnservedToolOutputImageBytes(input.event.turnItem),
-                      ),
+                      withStoredToolName(stripUnservedToolOutputImageBytes(input.event.turnItem)),
                     ),
                   ),
                   runId: input.event.turnItem.runId,

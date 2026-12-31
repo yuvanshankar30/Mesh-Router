@@ -441,7 +441,12 @@ const belongsToBootService = Effect.fn("cli.update.belongs_to_boot_service")(fun
   const runner = yield* ProcessRunner.ProcessRunner;
   if (platform === "linux") {
     const cgroup = yield* fs.readFileString(`/proc/${pid}/cgroup`).pipe(Effect.option);
-    return Option.isSome(cgroup) && [SERVICE_NAMES, OLD_SERVICE_NAMES].some((names) => cgroup.value.includes(`/${names.unitFile}`));
+    return (
+      Option.isSome(cgroup) &&
+      [SERVICE_NAMES, OLD_SERVICE_NAMES].some((names) =>
+        cgroup.value.includes(`/${names.unitFile}`),
+      )
+    );
   }
   if (platform === "darwin") {
     const parent = yield* runner

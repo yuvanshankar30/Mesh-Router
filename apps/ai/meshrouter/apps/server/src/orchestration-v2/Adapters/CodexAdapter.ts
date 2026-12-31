@@ -7794,8 +7794,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     projectId: context.input.appThread.projectId,
                     instanceId: adapterOptions.instanceId,
                     // Saved approvals keep the names from before.
-                    server:
-                      server === CODEX_T3_MCP_SERVER ? OLD_MCP_SERVER : OLD_MCP_SERVER_DIRECT,
+                    server: server === CODEX_T3_MCP_SERVER ? OLD_MCP_SERVER : OLD_MCP_SERVER_DIRECT,
                     tool: oldToolName(tool),
                   }
                 : undefined;

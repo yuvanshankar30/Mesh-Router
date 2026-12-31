@@ -49,11 +49,9 @@ export const OLD_SERVICE_NAMES = serviceNames(
 );
 /** The names that go with a definition's file name, as `SERVICE_UNIT_ENV` holds it. */
 export const serviceNamesOfUnit = (unitName: string): ServiceNames =>
-  [
-    OLD_SERVICE_NAMES.unitFile,
-    OLD_SERVICE_NAMES.plistFile,
-    OLD_SERVICE_NAMES.taskFile,
-  ].includes(unitName)
+  [OLD_SERVICE_NAMES.unitFile, OLD_SERVICE_NAMES.plistFile, OLD_SERVICE_NAMES.taskFile].includes(
+    unitName,
+  )
     ? OLD_SERVICE_NAMES
     : SERVICE_NAMES;
 /** Written before explicit stop to distinguish shutdown from update handoff. */
