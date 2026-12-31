@@ -396,6 +396,24 @@ it("puts a switch back when the computer refuses", async () => {
   await expect.element(button("Install")).not.toBeInTheDocument();
 });
 
+it("updates an account that is behind", async () => {
+  const change = vi.fn(succeed(done()));
+  await using _app = await openDetail({
+    [WS_METHODS.pluginsDetail]: succeed(detail()),
+    [WS_METHODS.pluginsInstalled]: succeed(
+      installed({ plugins: [{ ...account, newVersion: "1.2.0" }] }),
+    ),
+    [WS_METHODS.pluginsChange]: change,
+  });
+  await button("Update to 1.2.0").click();
+  await vi.waitFor(() =>
+    expect(change).toHaveBeenCalledWith(
+      { type: "update", targetId: claude, pluginId: account.pluginId },
+      expect.anything(),
+    ),
+  );
+});
+
 it("removes a plugin only after the question", async () => {
   const change = vi.fn(succeed(done()));
   await using _app = await openDetail({
