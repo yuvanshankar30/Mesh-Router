@@ -37,15 +37,15 @@ private final class ParakeetStore: PhoneModelStore, @unchecked Sendable {
     }
     // iOS keeps the Neural Engine for the app in front, and ends large apps behind it first.
     center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) {
-      [speech] _ in
-      speech.closed()
-      speech.drop()
+      [speech] _ in speech.closed()
     }
   }
 
   override var isSupported: Bool { ParakeetSpeech.isSupported }
   override var totalBytes: Int { download.files.bytes }
-  override var state: [String: Any] { Self.values(download.state) }
+  override var state: [String: Any] { values(download.state) }
+  /// The model, or what there is of it, and the copies iOS made of it for the app and the keyboard.
+  override var usedBytes: Int { download.bytesHere + store.compiledBytes }
 
   override func start() { download.start() }
   override func stop() { download.stop() }
@@ -54,13 +54,14 @@ private final class ParakeetStore: PhoneModelStore, @unchecked Sendable {
     choose(.groq)
     speech.drop()
     try download.delete()
+    speech.tidy()
   }
 
   private func changed(_ state: ModelDownload.State) {
     // The person asked for it by downloading. Until now Groq stayed on, and it stays for a language the model
     // doesn't know, or while it isn't sure that the keyboard has the memory: the tab says so.
     if state == .ready, PhoneSpeech.mayStartByItself(store) { choose(.phone) }
-    onChange?(Self.values(state))
+    onChange?(values(state))
   }
 
   private func choose(_ place: SpeechPlace) {
@@ -69,13 +70,13 @@ private final class ParakeetStore: PhoneModelStore, @unchecked Sendable {
     store.settings = settings
   }
 
-  private static func values(_ state: ModelDownload.State) -> [String: Any] {
+  private func values(_ state: ModelDownload.State) -> [String: Any] {
     switch state {
     case .missing(let bytes): ["state": "missing", "bytes": bytes]
     case .downloading(let bytes): ["state": "downloading", "bytes": bytes]
     case .waitingForWiFi(let bytes): ["state": "waiting", "bytes": bytes]
-    case .noSpace: ["state": "noSpace", "bytes": 0]
-    case .failed: ["state": "failed", "bytes": 0]
+    case .noSpace: ["state": "noSpace", "bytes": download.bytesHere]
+    case .failed: ["state": "failed", "bytes": download.bytesHere]
     case .ready: ["state": "ready", "bytes": 0]
     }
   }
