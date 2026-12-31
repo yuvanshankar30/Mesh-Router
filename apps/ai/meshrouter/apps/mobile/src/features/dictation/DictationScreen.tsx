@@ -32,7 +32,6 @@ import { GROQ_KEYS_URL } from "../../native/meshrouterDictationNames";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import {
   LONGEST_OWN_INSTRUCTIONS,
-  TONES,
   type DictationOutcome,
   type DictationSettings,
   type DictationState,
