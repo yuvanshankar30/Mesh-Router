@@ -21,7 +21,7 @@ const QUOTA = {
 const HEIGHT = 6;
 
 /** One unbroken bar. The words beside it carry its value, so screen readers skip it. */
-export function UsageBar(props: { readonly percent: number; readonly tone: UsageTone }) {
+function UsageBar(props: { readonly percent: number; readonly tone: UsageTone }) {
   return (
     <View
       accessibilityElementsHidden

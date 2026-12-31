@@ -188,7 +188,7 @@ function isLinked(): boolean {
 }
 
 /** The questions the app asks by itself, at launch, on return and while it has no answer. */
-export function refreshGateSession(): void {
+function refreshGateSession(): void {
   const { state } = appAtomRegistry.get(gateSessionAtom);
   if (state === "signed-in" || isLinked()) {
     void checkGateSession();

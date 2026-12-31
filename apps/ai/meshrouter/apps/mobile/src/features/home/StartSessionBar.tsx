@@ -98,7 +98,7 @@ export function StartSessionBar(props: {
 const percent = (part: number, whole: number) => `${((part / whole) * 100).toFixed(2)}%`;
 
 /** The page's colour rising behind the start field, or behind the tabs alone without it. */
-export function phoneDockFade(dock: PhoneDockMetrics, hasStartField: boolean) {
+function phoneDockFade(dock: PhoneDockMetrics, hasStartField: boolean) {
   if (!hasStartField) {
     const solid = dock.tabBottom + TAB_ROW_HEIGHT;
     const height = solid + TAB_FADE_HEIGHT;

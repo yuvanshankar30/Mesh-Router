@@ -166,7 +166,7 @@ export function spokenDuration(ms: number, resolve: MessageResolver): string {
 type DurationFormat = (ms: number, resolve: MessageResolver) => string;
 
 /** When one account's window starts again. */
-export function resetLabel(
+function resetLabel(
   window: ServerProviderUsageWindow,
   now: number,
   resolve: MessageResolver,

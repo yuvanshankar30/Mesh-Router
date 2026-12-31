@@ -51,7 +51,7 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
 ];
 
 /** The phone's own default palette. The web keeps the T3 Code one. */
-export const MOBILE_NEUTRAL_DARK: ThemeColors = {
+const MOBILE_NEUTRAL_DARK: ThemeColors = {
   ...T3_CODE_DARK_THEME_COLORS,
   canvas: "#191919",
   chrome: "#191919",
@@ -112,7 +112,7 @@ export const MOBILE_NEUTRAL_DARK: ThemeColors = {
   terminalScrollbarHover: "#4a4a4a",
 };
 
-export const MOBILE_NEUTRAL_LIGHT: ThemeColors = {
+const MOBILE_NEUTRAL_LIGHT: ThemeColors = {
   ...T3_CODE_LIGHT_THEME_COLORS,
   canvas: "#ffffff",
   chrome: "#ffffff",
