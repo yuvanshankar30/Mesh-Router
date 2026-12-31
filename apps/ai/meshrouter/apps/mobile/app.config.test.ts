@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import packageJson from "./package.json" with { type: "json" };
 import { DEFAULT_MOBILE_THEME_ID, getMobileThemeVariables } from "./src/lib/mobileTheme";
 
 // Keep config parsing independent of local env files and build credentials.
@@ -48,6 +49,16 @@ it.each([
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
+});
+
+it("builds no account sign-in SDK into the app, as no screen can reach one", async () => {
+  const { plugins = [], extra } = await loadConfig("production");
+  const names = plugins.map((plugin) => (typeof plugin === "string" ? plugin : plugin[0]));
+  expect(names).not.toContain("@clerk/expo");
+  expect(extra).not.toHaveProperty("clerk");
+  expect(
+    Object.keys(packageJson.dependencies).filter((name) => name.startsWith("@clerk/")),
+  ).toEqual([]);
 });
 
 it("starts on the page color of each theme", async () => {

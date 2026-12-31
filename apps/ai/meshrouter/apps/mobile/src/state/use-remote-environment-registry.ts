@@ -10,8 +10,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 
-import { hasCloudPublicConfig } from "../features/cloud/publicConfig";
-
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { environmentPresentations } from "./presentation";
@@ -28,7 +26,6 @@ import {
 import { serverEnvironment } from "./server";
 import { relayEnvironmentDiscovery } from "./relay";
 import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onboarding";
-import { openAccount as openAccountSheet } from "../features/layout/account-presentation";
 
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
   registered: msg`It stays on your ${{ connect: "MeshRouter Connect" }} account and keeps its computer space. Deregister it under ${{ account: "MeshRouter Account" }} → ${{ connect: "MeshRouter Connect" }} to free it.`,
@@ -232,19 +229,12 @@ export function useRemoteConnections() {
         appAtomRegistry.get(relayEnvironmentDiscovery.stateValueAtom),
         environmentId,
       );
-      const openAccount = {
-        text: m(msg`Open ${{ account: "MeshRouter Account" }}`),
-        onPress: openAccountSheet,
-      };
-      const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;
       Dialog.alert(
         m(msg("Remove from this device?")),
         `${m(
           msg`Forget ${{ name: environment.environmentLabel }} and its cached chats on this device.`,
         )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
-        registration === "unregistered" || !hasCloudPublicConfig()
-          ? [cancel, remove]
-          : [cancel, openAccount, remove],
+        [{ text: m(msg("Cancel")), style: "cancel" }, remove],
       );
       return;
     }

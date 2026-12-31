@@ -87,7 +87,6 @@ vi.mock("expo-constants", () => ({
   default: { expoConfig: { extra: { gateUrl: "https://gate.test" } } },
 }));
 vi.mock("expo-crypto", () => ({}));
-vi.mock("expo-web-browser", () => ({}));
 vi.mock("react-native", () => ({ AppState: {} }));
 vi.mock("expo-secure-store", () => ({}));
 

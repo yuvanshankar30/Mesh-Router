@@ -31,7 +31,6 @@ import {
   leaveWebsite,
 } from "../../gate/session";
 import { hasDirectComputerAtom } from "../../gate/directComputers";
-import { accountSheetPresentedAtom } from "../layout/account-presentation";
 import { createCodeScan } from "./codeScan";
 import { ART_BACKGROUND, uncoverSignOut } from "./SignOutCover";
 
@@ -47,7 +46,6 @@ export function WelcomeRouteScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ReactNavigation.RootParamList>>();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const accountPresented = useAtomValue(accountSheetPresentedAtom);
   const { colorScheme } = useControlTheme();
   const background = ART_BACKGROUND[colorScheme];
   const isSignedIn = useAtomValue(gateSessionAtom, (session) => session.state === "signed-in");
@@ -151,17 +149,17 @@ export function WelcomeRouteScreen() {
   useEffect(() => {
     // Connected: leaving this screen must no longer count as Cancel.
     if (isSignedIn) attempt.current = null;
-    if (!accountPresented && focused && isSignedIn) navigation.goBack();
-  }, [accountPresented, focused, isSignedIn, navigation]);
+    if (focused && isSignedIn) navigation.goBack();
+  }, [focused, isSignedIn, navigation]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the form over this screen saves the first computer; then there is something to show without a website.
   useEffect(() => {
-    if (accountPresented || !focused || openedWithDirect || !hasDirectComputer) return;
+    if (!focused || openedWithDirect || !hasDirectComputer) return;
     // A website's chats stay covered until its person signs in.
     if (isSignedIn || hasWebsiteComputers()) return;
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.dispatch(StackActions.replace("Home"));
-  }, [accountPresented, focused, hasDirectComputer, isSignedIn, navigation, openedWithDirect]);
+  }, [focused, hasDirectComputer, isSignedIn, navigation, openedWithDirect]);
 
   if (isSignedIn) {
     return (

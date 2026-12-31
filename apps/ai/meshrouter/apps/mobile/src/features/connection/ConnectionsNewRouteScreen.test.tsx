@@ -65,7 +65,6 @@ vi.mock("@effect/atom-react", () => ({
 vi.mock("../../gate/computers", () => ({ unseenComputersAtom: harness.unseenComputersAtom }));
 vi.mock("../../gate/session", () => ({ gateSessionAtom: harness.gateSessionAtom }));
 vi.mock("../../state/workspace", () => ({ useWorkspaceEnvironments: () => [] }));
-vi.mock("@clerk/expo", () => ({ useAuth: () => ({ isLoaded: false, isSignedIn: false }) }));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
   useCameraPermissions: () => [null, vi.fn()],
@@ -129,8 +128,6 @@ vi.mock("../settings/settings-navigation", () => ({
 vi.mock("../layout/workspace/workspace-selection-store", () => ({
   workspaceHasColumns: () => false,
 }));
-vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
-vi.mock("../layout/account-presentation", () => ({ openAccount: vi.fn() }));
 vi.mock("./CloudEnvironmentRows", () => ({ CloudEnvironmentRows: () => null }));
 vi.mock("./environmentSections", () => ({
   splitEnvironmentSections: () => ({ connectedCloudEnvironments: [] }),

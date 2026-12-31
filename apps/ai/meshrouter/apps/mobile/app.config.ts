@@ -404,8 +404,6 @@ const config: ExpoConfig = {
         mode: APP_VARIANT === "development" ? "development" : "production",
       },
     ],
-    ["@clerk/expo", { theme: "./clerk-theme.json", appleSignIn: false }],
-    "expo-web-browser",
     [
       "expo-quick-actions",
       {
@@ -480,11 +478,6 @@ const config: ExpoConfig = {
         },
         ios: {
           deploymentTarget: "18.0",
-          // AppCheckCore 11.3+ includes Swift and needs module maps for these Objective-C dependencies.
-          extraPods: [
-            { name: "GoogleUtilities", modular_headers: true },
-            { name: "RecaptchaInterop", modular_headers: true },
-          ],
         },
       },
     ],
@@ -509,13 +502,9 @@ const config: ExpoConfig = {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     gateUrl: repoEnv.MESHROUTER_GATE_URL ?? "https://meshrouter.example.com",
-    // MeshRouter Connect and telemetry are off: no relay, Clerk or traces endpoint, whatever the env says.
+    // MeshRouter Connect and telemetry are off: no relay or traces endpoint, whatever the env says.
     relay: {
       url: null,
-    },
-    clerk: {
-      publishableKey: null,
-      jwtTemplate: null,
     },
     observability: {
       tracesUrl: null,

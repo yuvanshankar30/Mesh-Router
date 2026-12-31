@@ -4,7 +4,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 const { Children, atoms, harness } = vi.hoisted(() => ({
   Children: ({ children }: { children?: import("react").ReactNode }) => <>{children}</>,
-  atoms: { session: {}, catalog: {}, hasDirect: {}, account: {} },
+  atoms: { session: {}, catalog: {}, hasDirect: {} },
   harness: { website: true, direct: false },
 }));
 
@@ -58,7 +58,6 @@ vi.mock("../../gate/session", () => ({
   hasWebsiteComputers: () => harness.website,
 }));
 vi.mock("../../gate/directComputers", () => ({ hasDirectComputerAtom: atoms.hasDirect }));
-vi.mock("../layout/account-presentation", () => ({ accountSheetPresentedAtom: atoms.account }));
 
 import { WelcomeRouteScreen } from "./WelcomeRouteScreen";
 

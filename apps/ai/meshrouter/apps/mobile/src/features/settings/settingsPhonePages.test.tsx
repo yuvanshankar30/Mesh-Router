@@ -84,7 +84,6 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ goBack: state.goBack, navigate: () => {} }),
   useNavigationState: () => null,
 }));
-vi.mock("@clerk/expo", () => ({ useAuth: () => ({}), useUser: () => ({}) }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => ({ state: "signed-out" }) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../layout/workspace/navigation-tab-order", () => ({
@@ -112,7 +111,6 @@ vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: Nothing }));
 vi.mock("../../native/native-layout-metrics", () => ({ useNativeColumnLayoutMetrics: () => null }));
-vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
 vi.mock("../layout/adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ layout: {} }),
 }));
@@ -140,7 +138,6 @@ vi.mock("./settings-environment-filter", () => ({
   }),
 }));
 vi.mock("../../components/ui/Pane", () => ({ usePaneRole: () => null }));
-vi.mock("../layout/account-presentation", () => ({ openAccount: () => {} }));
 vi.mock("../../components/ui/Dialog", () => ({}));
 vi.mock("../../gate/session", () => ({
   gateSessionAtom: {},
