@@ -413,6 +413,8 @@ const readMarketplaceFolder = Effect.fn("Plugins.readMarketplaceFolder")(functio
     entries.push({
       ...own,
       ...entry,
+      // Claude Code installs the version the plugin itself names, whatever the marketplace says.
+      ...(own?.version === undefined ? {} : { version: own.version }),
       ...(input.repository === undefined ? {} : { repository: input.repository }),
       ...(commit === undefined ? {} : { commit }),
       ...(entry.declares === undefined ? { declares: {} } : {}),

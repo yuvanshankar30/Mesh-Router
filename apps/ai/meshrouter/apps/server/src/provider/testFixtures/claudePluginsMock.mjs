@@ -181,6 +181,18 @@ if (words[0] === "marketplace") {
     if (state.plugins[id].enabled === enabled) {
       fail(`Plugin is already ${action}d`, { alreadyInGoalState: true });
     }
+    const dependent = Object.keys(state.plugins).find(
+      (other) =>
+        state.plugins[other].enabled &&
+        (findPlugin(other)?.manifest.dependencies ?? []).some(
+          (needed) => id === (needed.includes("@") ? needed : `${needed}@${other.split("@")[1]}`),
+        ),
+    );
+    if (behaviour.keepsNeeded && !enabled && dependent) {
+      fail(`${id} is still required by ${dependent}. Disable that plugin first`, {
+        failureCode: "required_by_dependents",
+      });
+    }
     state.plugins[id].enabled = enabled;
     done({});
   } else if (action === "update") {

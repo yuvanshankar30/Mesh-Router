@@ -15,7 +15,8 @@ shared dictation engine when it has the person's Groq key.
 - The iPhone makes a separate key for the Watch on each computer added by address. It may only read
   chats and work in them, and shows there as "Apple Watch" under the connected devices. Removed there,
   it stays removed: the iPhone makes a new one only after the computer is removed on it and added
-  again. One that ends soon is renewed, and the old one runs out by itself. The list
+  again. Removing the iPhone there ends the Watch's key too; the iPhone makes a new one once it is
+  connected again. One that ends soon is renewed, and the old one runs out by itself. The list
   with the keys comes over Apple's link to the iPhone, never in the application context, and is kept
   in the Watch's Keychain, for that Watch only. The Watch asks for it when the app becomes active and
   when the iPhone comes into reach. No answer, or an unreadable one, keeps what is there.

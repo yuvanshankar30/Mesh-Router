@@ -83,6 +83,12 @@ export class ProviderRegistry extends Context.Service<
       instanceId: ProviderInstanceId,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
+    /**
+     * For when a plugin or skill of the instance's own changed: refreshes it and forgets its
+     * folder scans. Clients are told to fetch theirs again.
+     */
+    readonly rescanInstance: (instanceId: ProviderInstanceId) => Effect.Effect<void>;
+
     /** Re-reads secret-backed environments first, so a fixed secret applies without a restart. */
     readonly reloadSecretsAndRefresh: (
       instanceId?: ProviderInstanceId,
@@ -1467,6 +1473,24 @@ export const layer = Layer.effect(
       readonly allowStale?: boolean;
     }
     type WorkspaceCatalog = NonNullable<ServerProvider["workspaceSnapshots"]>[number] | undefined;
+    // Scans whose change clients were told of, so two requests for one folder tell it once.
+    const toldScans = new WeakSet<NonNullable<WorkspaceCatalog>>();
+    /** One value tells for every folder, so it has to move even when another folder's is newer. */
+    const laterThan = (told: string | undefined, checkedAt: string) =>
+      told === undefined || told < checkedAt
+        ? checkedAt
+        : DateTime.formatIso(DateTime.makeUnsafe(Date.parse(told) + 1));
+    const tellRescanned = (
+      provider: ServerProvider,
+      scan: WorkspaceCatalog,
+      checkedAt: string,
+    ): ServerProvider => {
+      if (scan) toldScans.add(scan);
+      return {
+        ...provider,
+        workspaceRescannedAt: laterThan(provider.workspaceRescannedAt, checkedAt),
+      };
+    };
     const sameWorkspaceCatalog = (rescanned: WorkspaceCatalog, held: WorkspaceCatalog) =>
       // One that was incomplete is asked for again until clients see it complete.
       (!held ||
@@ -1540,13 +1564,12 @@ export const layer = Layer.effect(
             updateProviders((current) =>
               current.map((candidate) => {
                 const rescanned = workspaceSnapshotOf(candidate);
-                const told = candidate.workspaceRescannedAt;
                 return candidate.instanceId !== input.instanceId ||
                   !rescanned ||
                   sameWorkspaceCatalog(rescanned, scannedFrom) ||
-                  (told !== undefined && told >= rescanned.checkedAt)
+                  toldScans.has(rescanned)
                   ? candidate
-                  : { ...candidate, workspaceRescannedAt: rescanned.checkedAt };
+                  : tellRescanned(candidate, rescanned, rescanned.checkedAt);
               }),
             ),
           ),
@@ -1618,7 +1641,7 @@ export const layer = Layer.effect(
                   const rescanned = workspaceSnapshotOf(scanned);
                   const held = heldBeforeWait ?? scanBase;
                   return input.rescan && !sameWorkspaceCatalog(rescanned, held)
-                    ? { ...scanned, workspaceRescannedAt: scannedAt }
+                    ? tellRescanned(scanned, rescanned, scannedAt)
                     : scanned;
                 });
               });
@@ -1682,6 +1705,30 @@ export const layer = Layer.effect(
       yield* Queue.offerAll(
         workspaceRescans,
         instances.map((instance) => ({ instance, cwd })),
+      );
+    });
+
+    const rescanInstance = Effect.fn("ProviderRegistry.rescanInstance")(function* (
+      instanceId: ProviderInstanceId,
+    ) {
+      const instance = yield* instanceRegistry.getInstance(instanceId);
+      yield* instance?.invalidateCaches ?? Effect.void;
+      yield* refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure));
+      // A scan still running may have read the files as they were, so it publishes nothing.
+      if (instance) {
+        yield* Ref.update(workspaceRefreshesRef, (refreshes) => {
+          const next = new Map(refreshes);
+          next.delete(instance);
+          return next;
+        });
+      }
+      const now = DateTime.formatIso(yield* DateTime.now);
+      yield* updateProviders((providers) =>
+        providers.map((provider) => {
+          if (provider.instanceId !== instanceId) return provider;
+          const { workspaceSnapshots: _outdated, ...rest } = provider;
+          return { ...rest, workspaceRescannedAt: laterThan(provider.workspaceRescannedAt, now) };
+        }),
       );
     });
 
@@ -1901,6 +1948,7 @@ export const layer = Layer.effect(
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshInstance: (instanceId: ProviderInstanceId) =>
         refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
+      rescanInstance,
       reloadSecretsAndRefresh: (instanceId?: ProviderInstanceId) =>
         reloadSecretsAndRefresh(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
       rebuildMissingAndRefresh: rebuildMissingAndRefresh().pipe(
@@ -1941,6 +1989,7 @@ export const layerEmpty: Layer.Layer<ProviderRegistry> = Layer.succeed(
     preloadAdapter: Effect.fn("ProviderRegistry.preloadAdapter")(() => Effect.void),
     refresh: Effect.fn("ProviderRegistry.refresh")(() => Effect.succeed([])),
     refreshInstance: Effect.fn("ProviderRegistry.refreshInstance")(() => Effect.succeed([])),
+    rescanInstance: Effect.fn("ProviderRegistry.rescanInstance")(() => Effect.void),
     reloadSecretsAndRefresh: Effect.fn("ProviderRegistry.reloadSecretsAndRefresh")(() =>
       Effect.succeed([]),
     ),

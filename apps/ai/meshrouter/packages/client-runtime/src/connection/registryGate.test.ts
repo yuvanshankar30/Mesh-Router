@@ -314,8 +314,11 @@ describe("a computer the person added themselves", () => {
       const first = yield* openRegistry(disk);
       yield* first.registry.reconcilePlatform([website]);
       yield* first.registry.setEnabled(ID, false);
+      expect(disk.document.disabledEnvironmentIds).toEqual([ID]);
+
       yield* first.registry.register(direct, { replaceListed: ID });
       expect((yield* first.entry)?.enabled).toBe(true);
+      expect(disk.document.disabledEnvironmentIds).toEqual([]);
 
       const second = yield* openRegistry(disk);
       yield* second.registry.start;

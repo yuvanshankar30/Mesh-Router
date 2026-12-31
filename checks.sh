@@ -84,6 +84,7 @@ part_dictation() {
   apps/mobile/modules/meshrouter-dictation/test.sh
   apps/mobile/modules/meshrouter-dictation/tests/path/test.sh
   apps/keyboard/test.sh
+  apps/local-speech/test.sh
 }
 part_watch() { apps/watch/test.sh; }
 part_mac() { apps/mac/test.sh; }

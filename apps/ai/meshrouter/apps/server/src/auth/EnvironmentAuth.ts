@@ -102,6 +102,12 @@ const RENEWABLE_ACCESS_TOKEN_TTL = Duration.hours(1);
 const RENEWABLE_SESSION_WINDOW = Duration.days(30);
 const PAIRING_LINK_SUBJECT = "one-time-token";
 
+// What an iPhone calls the key it makes here for its Apple Watch (watchComputers.ts in the phone app).
+const WATCH_LABEL = "Apple Watch";
+const WATCH_SUBJECT_PREFIX = "watch-of:";
+
+const watchSubject = (phone: AuthSessionId) => `${WATCH_SUBJECT_PREFIX}${phone}`;
+
 export interface McpClientSession {
   readonly sessionId: AuthSessionId;
   readonly label: string;
@@ -1508,7 +1514,9 @@ export const make = Effect.gen(function* () {
       subject:
         input?.purpose === "peer-link" && input.access
           ? `${PEER_LINK_PAIRING_SUBJECT_PREFIX}${input.access}`
-          : "one-time-token",
+          : input?.label === WATCH_LABEL && callerSessionId !== undefined
+            ? watchSubject(callerSessionId)
+            : PAIRING_LINK_SUBJECT,
       ...(input?.label ? { label: input.label } : {}),
       ...(input?.access && input.purpose !== "peer-link" ? { mcpApproval: input.access } : {}),
     });
@@ -1569,11 +1577,30 @@ export const make = Effect.gen(function* () {
   const revokeClient: EnvironmentAuth["Service"]["revokeClient"] = Effect.fn(
     "EnvironmentAuth.revokeClient",
   )(function* (sessionId) {
+    const proofKey = Option.getOrUndefined(yield* proofKeyOf(sessionId));
+    const failed = Effect.mapError(
+      (cause: unknown) => new ServerAuthSessionRevocationError({ cause }),
+    );
+    // A device key can hold several sessions, and they all end here.
+    const ended =
+      proofKey === undefined
+        ? [sessionId]
+        : (yield* sessions.listActive().pipe(failed))
+            .filter((session) => session.proofKeyThumbprint === proofKey)
+            .map((session) => session.sessionId);
     // A MeshRouter Connect device would otherwise mint itself a new session right away.
-    return yield* Option.match(yield* proofKeyOf(sessionId), {
-      onNone: () => revokeSession(sessionId),
-      onSome: revokeConnectDevice,
-    });
+    const revoked = yield* proofKey === undefined
+      ? revokeSession(sessionId)
+      : revokeConnectDevice(proofKey);
+    // The key an iPhone made for its Apple Watch is on that iPhone too, so it ends with it.
+    const watches = new Set(ended.map(watchSubject));
+    for (const code of yield* bootstrapCredentials.listActive().pipe(failed)) {
+      if (watches.has(code.subject)) yield* bootstrapCredentials.revoke(code.id).pipe(failed);
+    }
+    for (const session of yield* sessions.listActive().pipe(failed)) {
+      if (watches.has(session.subject)) yield* revokeSession(session.sessionId);
+    }
+    return revoked;
   });
 
   const revokeClientSession: EnvironmentAuth["Service"]["revokeClientSession"] = Effect.fn(
@@ -1908,9 +1935,11 @@ const revokePairedClientsThePolicyDisallows = Effect.fn(
   if (!remoteAllowed) disallowed.add(LINK_PAIRED_SUBJECTS.link);
   if (!ManagedLimits.allowsConnect(policy)) disallowed.add(LINK_PAIRED_SUBJECTS.connect);
   if (disallowed.size === 0) return;
+  const isDisallowed = (subject: string) =>
+    disallowed.has(subject) || (!remoteAllowed && subject.startsWith(WATCH_SUBJECT_PREFIX));
   const sessions = (yield* stores.sessions.listActive()).filter(
     (session) =>
-      disallowed.has(session.subject) ||
+      isDisallowed(session.subject) ||
       // The startup link also pairs browsers on this machine; only a device elsewhere goes.
       (!remoteAllowed &&
         session.subject === INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT &&
@@ -1919,7 +1948,7 @@ const revokePairedClientsThePolicyDisallows = Effect.fn(
   );
   const links = (yield* stores.pairingLinks.listActive()).filter(
     (link) =>
-      disallowed.has(link.subject) ||
+      isDisallowed(link.subject) ||
       // Approval codes let an agent elsewhere sign in, as plain codes do.
       (!remoteAllowed && link.subject.startsWith(MCP_APPROVAL_SUBJECT_PREFIX)),
   );

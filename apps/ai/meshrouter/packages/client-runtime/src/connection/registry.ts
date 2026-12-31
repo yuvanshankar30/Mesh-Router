@@ -777,7 +777,10 @@ export const make = Effect.gen(function* () {
           options?.sshTunnelClaim,
         );
         // It starts switched on, so an off mark from the website's listing must not outlast it.
-        if (previous === undefined && disabledEnvironmentIds.has(environmentId)) {
+        if (
+          (previous === undefined || entry.enabled) &&
+          disabledEnvironmentIds.has(environmentId)
+        ) {
           yield* registrations.setEnabled(environmentId, true);
           disabledEnvironmentIds.delete(environmentId);
         }

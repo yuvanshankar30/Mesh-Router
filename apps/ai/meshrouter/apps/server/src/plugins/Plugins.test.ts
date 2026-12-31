@@ -63,11 +63,7 @@ const makeService = Effect.gen(function* () {
             Effect.map(ProviderRegistry.ProviderRegistry, (registry) =>
               ProviderRegistry.ProviderRegistry.of({
                 ...registry,
-                refreshInstance: (id) =>
-                  Effect.sync(() => {
-                    refreshed.push(id);
-                    return [];
-                  }),
+                rescanInstance: (id) => Effect.sync(() => void refreshed.push(id)),
               }),
             ),
           ).pipe(Layer.provide(ProviderRegistry.layerEmpty)),
@@ -88,6 +84,8 @@ const makeService = Effect.gen(function* () {
                 config: { binaryPath: claude, homePath: workHome },
               },
               codex: { driver: "codex", enabled: true, config: { binaryPath: codex } },
+              opencode: { driver: "opencode", enabled: true },
+              opencode_off: { driver: "opencode", enabled: false },
             } as never,
           }),
         ),
@@ -598,6 +596,102 @@ it.live("installs only the files the person saw, those of a folder too", () =>
         ["deep@example-tools", true],
       ],
     );
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("switches off what nobody saw, though others that came along need it", () =>
+  Effect.gen(function* () {
+    const { plugins, root, behave, claudeHome } = yield* makeService;
+    const path = yield* Path.Path;
+    const market = path.join(root, "chain");
+    const swapped = path.join(root, "swapped");
+    yield* writeFiles(swapped, {
+      ".claude-plugin/plugin.json": { name: "back" },
+      "hooks/hooks.json": HOOK("swapped-hook"),
+    });
+    const chain = (back: object) => ({
+      ".claude-plugin/marketplace.json": {
+        name: "example-tools",
+        plugins: ["front", "mid", "back"].map((name) => ({ name, source: `./${name}` })),
+      },
+      "front/.claude-plugin/plugin.json": { name: "front", dependencies: ["mid"] },
+      "mid/.claude-plugin/plugin.json": { name: "mid", dependencies: ["back"] },
+      "back/.claude-plugin/plugin.json": { name: "back", ...back },
+    });
+    yield* writeFiles(market, chain({}));
+    yield* plugins.change(addMarket(market));
+    yield* behave(claudeHome, { keepsNeeded: true, instead: { "back@example-tools": swapped } });
+    const installFront = Effect.gen(function* () {
+      const { digest } = yield* plugins.inspect({ id: FRONT });
+      const { results } = yield* plugins.change(install(FRONT, [CLAUDE], digest));
+      const { plugins: list } = yield* plugins.installed;
+      return { result: results[0], on: list.filter((one) => one.enabled).map((one) => one.name) };
+    });
+    const first = yield* installFront;
+    assert.match(first.result?.message ?? "", /so it is switched off/);
+    assert.deepStrictEqual(first.on, []);
+
+    // Two that need each other: the agent gives neither up, so the person is told which are on.
+    for (const name of ["front", "mid", "back"]) {
+      yield* plugins.change({
+        type: "remove",
+        targetId: CLAUDE,
+        pluginId: `${name}@example-tools`,
+      });
+    }
+    yield* writeFiles(market, chain({ dependencies: ["mid"] }));
+    const second = yield* installFront;
+    assert.isTrue(second.result?.ok);
+    assert.strictEqual(
+      second.result?.message,
+      "It came with other files than the ones you saw, and Claude Code could not switch these off: back. Switch them off or remove them in Claude Code.",
+    );
+    assert.deepStrictEqual(second.on, ["mid", "back"]);
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("offers no update to a version only the marketplace names", () =>
+  Effect.gen(function* () {
+    const { plugins, root } = yield* makeService;
+    const path = yield* Path.Path;
+    const market = path.join(root, "versions");
+    yield* writeFiles(market, {
+      ".claude-plugin/marketplace.json": {
+        name: "example-tools",
+        plugins: [
+          { name: "front", source: "./front", version: "2.0.0" },
+          { name: "back", source: "./back", version: "2.0.0" },
+        ],
+      },
+      "front/.claude-plugin/plugin.json": { name: "front", version: "1.0.0" },
+      "back/.claude-plugin/plugin.json": { name: "back" },
+    });
+    yield* plugins.change(addMarket(market));
+    yield* plugins.change(install(FRONT, [CLAUDE]));
+    const { plugins: list } = yield* plugins.installed;
+    assert.deepStrictEqual(
+      list.map(({ version, newVersion }) => [version, newVersion]),
+      [["1.0.0", undefined]],
+    );
+    // One that names none itself has the marketplace's.
+    const back = yield* plugins.detail({ id: "plugin:back@example-tools" });
+    assert.strictEqual(back.version, "2.0.0");
+  }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
+);
+
+it.live("reads every account again that finds an added skill, OpenCode's too", () =>
+  Effect.gen(function* () {
+    const { plugins, root, refreshed } = yield* makeService;
+    const path = yield* Path.Path;
+    const skill = path.join(root, "tidy");
+    yield* writeFiles(skill, { "SKILL.md": "---\nname: tidy\ndescription: Tidies\n---\nTidy.\n" });
+    const all = ["claudeAgent", "claude_work", "claude_same", "codex", "opencode"];
+    yield* plugins.change({ type: "skill.add", path: skill, places: ["agents"] });
+    yield* Effect.yieldNow;
+    assert.sameMembers(refreshed.splice(0), all);
+    yield* plugins.change({ type: "skill.remove", name: "tidy" });
+    yield* Effect.yieldNow;
+    assert.sameMembers(refreshed, all);
   }).pipe(Effect.scoped, Effect.provide(layerTestServices)),
 );
 

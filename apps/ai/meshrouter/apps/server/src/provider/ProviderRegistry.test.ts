@@ -2713,6 +2713,69 @@ it.layer(
       }),
     );
 
+    it.effect("forgets every folder's scan of an account whose plugins or skills changed", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        const { instanceId } = h.first.instance;
+        yield* h.seed("/workspace");
+        yield* h.seed("/other");
+        // Began before the change, so it must not put the old skills back.
+        const early = yield* h.refresh("/early").pipe(Effect.forkChild);
+        const completeEarly = yield* h.nextScan("/early");
+
+        yield* h.registry.rescanInstance(instanceId);
+        const told = yield* h.rescannedAtOf;
+        assert.isString(told);
+        yield* completeEarly("initial");
+        yield* Fiber.join(early);
+        for (const cwd of ["/workspace", "/other", "/early"]) {
+          assert.isUndefined(yield* h.skillsOf(cwd));
+          const asked = yield* h.registry
+            .refreshWorkspaceSnapshot({ instanceId, cwd, allowStale: true })
+            .pipe(Effect.forkChild);
+          yield* (yield* h.nextScan(cwd))("added");
+          yield* Fiber.join(asked);
+          assert.deepEqual(yield* h.skillsOf(cwd), ["added"]);
+        }
+        // A second change in the same moment is told too.
+        yield* h.registry.rescanInstance(instanceId);
+        assert.notEqual(yield* h.rescannedAtOf, told);
+      }),
+    );
+
+    it.effect("tells of a folder's change after another folder's later scan was told", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness();
+        yield* h.seed("/barrier");
+        yield* h.seed("/one");
+        yield* h.seed("/two");
+        yield* TestClock.adjust("6 minutes");
+        const ask = (cwd: string) =>
+          h.registry.refreshWorkspaceSnapshot({
+            instanceId: h.first.instance.instanceId,
+            cwd,
+            allowStale: true,
+          });
+        yield* ask("/one");
+        const completeOne = yield* h.nextScan("/one");
+        // Two readers of one folder: its change is told once.
+        yield* ask("/one");
+        yield* TestClock.adjust("1 second");
+        yield* ask("/two");
+        const completeTwo = yield* h.nextScan("/two");
+        yield* completeTwo("added two");
+        yield* h.drainRescans;
+        const second = yield* h.rescannedAtOf;
+        assert.isString(second);
+        yield* completeOne("added one");
+        yield* h.drainRescans;
+        assert.deepEqual(yield* h.skillsOf("/one"), ["added one"]);
+        const first = yield* h.rescannedAtOf;
+        // One step: told, and only once.
+        assert.equal(Date.parse(first!) - Date.parse(second!), 1);
+      }),
+    );
+
     it.effect("rescans a current cwd when T3 changed its workspace", () =>
       Effect.gen(function* () {
         const h = yield* makeWorkspaceRescanHarness();
