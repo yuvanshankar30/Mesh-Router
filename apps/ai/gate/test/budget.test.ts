@@ -119,6 +119,22 @@ describe("the rows of the free plan", () => {
     await mf.dispose();
   });
 
+  it("saves for few rows once a person has as many as may be kept", async () => {
+    await start();
+    await meter("seed?count=5000");
+    await save(row("s4999", "one"));
+    await meter();
+
+    await save(row("s4999", "two"));
+    expect((await meter()).read).toBeLessThan(50);
+
+    // A new chat pushes the oldest out: finding it reads them all, once to sort and once to delete.
+    await save(row("new"));
+    expect((await meter()).read).toBeLessThan(10_100);
+    expect(await meter<string[]>("kept")).toHaveLength(5000);
+    await mf.dispose();
+  });
+
   it("sets no second alarm for a later connection", async () => {
     await start();
     const connect = async () => {

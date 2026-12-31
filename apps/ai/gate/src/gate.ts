@@ -587,7 +587,15 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       storage.transactionSync(() => {
         // Not INSERT OR REPLACE: that writes the row's key again too, and writes are what a free
         // plan has least of.
-        for (const row of upsert)
+        let added = 0;
+        for (const row of upsert) {
+          const known = sql.exec(
+            "SELECT 1 FROM saved WHERE person = ? AND computer = ? AND session = ?",
+            person,
+            row.computer,
+            row.sessionId,
+          );
+          if (known.toArray().length === 0) added += 1;
           sql.exec(
             `INSERT INTO saved (person, computer, session, updated, row) VALUES (?, ?, ?, ?, ?)
              ON CONFLICT (person, computer, session)
@@ -598,6 +606,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
             row.updatedAt,
             JSON.stringify(row),
           );
+        }
         for (const { computer, sessionId } of remove)
           sql.exec(
             "DELETE FROM saved WHERE person = ? AND computer = ? AND session = ?",
@@ -605,7 +614,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
             computer,
             sessionId,
           );
-        if (upsert.length > 0) this.trimSaved(person, upsert.length);
+        if (upsert.length > 0) this.trimSaved(person, added);
       });
       return "saved";
     }
@@ -613,11 +622,15 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
     /** Lets the oldest of a person's saved rows go once there are more than one person may keep. */
     trimSaved(person: string, added: number): void {
       const sql = this.ctx.storage.sql;
-      const count = () =>
-        sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM saved WHERE person = ?", person).one().n;
-      // Finding the oldest reads every row the person has, so it waits until there can be too many.
+      // Counting and finding the oldest both read every row the person has. So the count is kept, as
+      // the most there can be (removals are not taken off), and the look waits until it is too high.
       const known = this.savedCounts.get(person);
-      let most = known === undefined ? count() : known + added;
+      let most =
+        known === undefined
+          ? sql
+              .exec<{ n: number }>("SELECT COUNT(*) AS n FROM saved WHERE person = ?", person)
+              .one().n
+          : known + added;
       if (most > LIMITS.savedPerPerson) {
         sql.exec(
           `DELETE FROM saved WHERE rowid IN
@@ -625,7 +638,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
           person,
           LIMITS.savedPerPerson,
         );
-        most = count();
+        most = LIMITS.savedPerPerson;
       }
       this.savedCounts.set(person, most);
     }
