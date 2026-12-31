@@ -145,6 +145,11 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         });
         assert.equal(unpack.exitCode, 0, unpack.stderr);
         const packageDir = path.join(installed, "package");
+        // Code we build on: its licence says the notice travels with every copy.
+        assert.include(
+          yield* fs.readFileString(path.join(packageDir, "dist/THIRD_PARTY_NOTICES.txt")),
+          "Permission is hereby granted",
+        );
 
         const release = yield* serveFakeRelease(root);
         // regression: #32897

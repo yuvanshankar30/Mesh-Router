@@ -1,3 +1,4 @@
+import { NOT_OUR_RELEASES } from "@t3tools/contracts/legacyNames";
 import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
 
 import { compareSemverVersions } from "./semver.ts";
@@ -18,7 +19,7 @@ export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
  * Standalone installers and the npm launcher use the same environment switch and address check.
  */
 export function isT3CodeReleaseAddress(url: string): boolean {
-  return /pingdotgg|\bt3\.(?:codes|chat|gg|tools)\b|\bt3tools\.com\b/i.test(url);
+  return NOT_OUR_RELEASES.test(url);
 }
 
 /** An explicit mirror is the opt-in for standalone installers and SSH. */

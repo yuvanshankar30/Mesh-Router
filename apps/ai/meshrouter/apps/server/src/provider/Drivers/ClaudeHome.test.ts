@@ -2,6 +2,7 @@ import * as NodeOS from "node:os";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { OLD_CLAUDE_ENTRYPOINT } from "@t3tools/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -79,7 +80,7 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
   );
 
   it.effect(
-    "drops the launching Claude session and Electron's run-as-Node flag, and labels processes t3-code unless overridden, without reading settings while turned off",
+    "drops the launching Claude session and Electron's run-as-Node flag, and labels processes with the name hubs know unless overridden, without reading settings while turned off",
     () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -102,7 +103,7 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
         expect(
           yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, undefined, host),
         ).toEqual({
-          CLAUDE_CODE_ENTRYPOINT: "t3-code",
+          CLAUDE_CODE_ENTRYPOINT: OLD_CLAUDE_ENTRYPOINT,
           CLAUDE_CODE_MCP_APPS_HOST: "1",
           KEEP: "1",
         });

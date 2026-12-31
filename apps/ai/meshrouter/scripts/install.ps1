@@ -30,20 +30,6 @@ function Fail([string] $message) {
 }
 
 if (-not $baseUrl) { Fail "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md" }
-function Test-UpstreamRelease([string] $uri) {
-  return $uri -match "pingdotgg|\bt3\.(codes|chat|gg|tools)\b|\bt3tools\.com\b"
-}
-
-function Assert-ReleaseDestination([string] $uri) {
-  if (Test-UpstreamRelease $uri) {
-    Fail "The release mirror redirected to an upstream address. Download refused."
-  }
-}
-
-if (Test-UpstreamRelease $baseUrl) {
-  Fail "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
-}
-
 $terminal = -not [Console]::IsErrorRedirected -and $env:TERM -ne "dumb"
 $interactive = $terminal -and $Host.UI.SupportsVirtualTerminal
 if ($interactive) {
@@ -96,13 +82,7 @@ function Invoke-Retrying([scriptblock] $request) {
 function Fetch([string] $uri, [string] $destination, [switch] $progress) {
   if (-not $progress -or -not $interactive) {
     $ProgressPreference = if ($progress -and $terminal) { "Continue" } else { "SilentlyContinue" }
-    $download = Invoke-Retrying { Invoke-WebRequest -Uri $uri -OutFile $destination -PassThru -UseBasicParsing }
-    $finalUri = if ($download.BaseResponse -is [Net.HttpWebResponse]) {
-      $download.BaseResponse.ResponseUri
-    } else {
-      $download.BaseResponse.RequestMessage.RequestUri
-    }
-    Assert-ReleaseDestination $finalUri
+    Invoke-Retrying { Invoke-WebRequest -Uri $uri -OutFile $destination -UseBasicParsing }
     return
   }
   Add-Type -AssemblyName System.Net.Http
@@ -115,7 +95,6 @@ function Fetch([string] $uri, [string] $destination, [switch] $progress) {
       if ($response.IsSuccessStatusCode -or -not (Wait-Retry ([int]$response.StatusCode) $attempt)) { break }
       $response.Dispose()
     }
-    Assert-ReleaseDestination $response.RequestMessage.RequestUri
     $response.EnsureSuccessStatusCode() | Out-Null
     $source = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
     $file = [IO.File]::Create($destination)

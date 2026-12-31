@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Runs the generated runner in a real shell.
+import { NOT_OUR_RELEASES_SH } from "@t3tools/contracts/legacyNames";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
@@ -9,6 +10,8 @@ import * as NodePath from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import { DATABASE_MIGRATION_PROGRESS_MESSAGE } from "@t3tools/shared/databaseMigrationLog";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
@@ -38,6 +41,8 @@ import * as SshAuth from "./auth.ts";
 import { remoteStateKey } from "./command.ts";
 import { SshCommandError, SshPasswordPromptError, SshReadinessError } from "./errors.ts";
 import * as SshTunnel from "./tunnel.ts";
+
+const [NOT_OUR_OWNER, NOT_OUR_SITE] = NOT_OUR_RELEASES_SH.replace(/[*[\]]/g, "").split(" | ");
 
 const isSshCommandError = Schema.is(SshCommandError);
 
@@ -151,7 +156,9 @@ describe("ssh tunnel scripts", () => {
         );
         NodeFS.writeFileSync(
           NodePath.join(bin, "curl"),
-          redirect ? "#!/bin/sh\necho https://releases.t3.codes/file\n" : "#!/bin/sh\nexit 22\n",
+          redirect
+            ? `#!/bin/sh\necho https://releases.${NOT_OUR_SITE}/file\n`
+            : "#!/bin/sh\nexit 22\n",
           { mode: 0o755 },
         );
         const runner = NodePath.join(root, "run-t3.sh");
@@ -177,8 +184,8 @@ describe("ssh tunnel scripts", () => {
 
   it.each([
     undefined,
-    "https://github.com/pingdotgg/t3code/releases/download",
-    "https://Releases.T3.Codes/download",
+    `https://github.com/${NOT_OUR_OWNER}/app/releases/download`,
+    `https://Releases.${NOT_OUR_SITE?.toUpperCase()}/download`,
   ])("does not download from a missing or upstream release address %s", (releaseBaseUrl) => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
     try {
@@ -214,10 +221,10 @@ describe("ssh tunnel scripts", () => {
     }
   });
 
-  it("accepts a configured source launcher running the real MeshRouter entry", () => {
+  it.each([FOLDER, OLD_FOLDER])("accepts a source launcher configured in %s", (folder) => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "meshrouter-ssh-source-"));
     try {
-      const home = NodePath.join(root, ".t3");
+      const home = NodePath.join(root, folder);
       NodeFS.mkdirSync(home);
       const launcher = NodePath.join(root, "source launcher");
       const entry = new URL("../../../apps/server/src/bin.ts", import.meta.url);
@@ -1233,7 +1240,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
         holderPort,
         sshAsLocalShell,
         staleId: staleId === "an unrelated process" ? holder.pid : tid,
-        stateDir: `${home}/.t3/ssh-launch/${yield* remoteStateKey(target)}`,
+        stateDir: `${home}/${OLD_FOLDER}/ssh-launch/${yield* remoteStateKey(target)}`,
       };
     });
 
@@ -1285,7 +1292,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
           "--port",
           "0",
           "--base-dir",
-          `${home}/.t3`,
+          `${home}/${OLD_FOLDER}`,
         ]),
       );
       const externalPort = Number(
@@ -1304,7 +1311,10 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
               process.kill(
                 Number(
                   JSON.parse(
-                    NodeFS.readFileSync(`${home}/.t3/userdata/server-runtime.json`, "utf8"),
+                    NodeFS.readFileSync(
+                      `${home}/${OLD_FOLDER}/userdata/server-runtime.json`,
+                      "utf8",
+                    ),
                   ).pid,
                 ),
                 "SIGKILL",
@@ -1334,7 +1344,7 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
             launcherId,
           ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, sshAsLocalShell));
         const runtimePid = fs
-          .readFileString(`${home}/.t3/userdata/server-runtime.json`)
+          .readFileString(`${home}/${OLD_FOLDER}/userdata/server-runtime.json`)
           .pipe(Effect.map((runtime) => Number(JSON.parse(runtime).pid)));
 
         assert.equal((yield* launch("a".repeat(32))).remoteServerKind, "managed");
@@ -1461,7 +1471,7 @@ const canBind = (port) =>
   } else if (helper === "wait-ready") {
     const timeout = path.join(process.env.HOME, "migration-timeouts");
     if (fs.existsSync(timeout)) {
-      const log = path.join(process.env.HOME, ".t3/ssh-launch/test-state/server.log");
+      const log = path.join(process.env.HOME, "${OLD_FOLDER}/ssh-launch/test-state/server.log");
       fs.appendFileSync(log, "${DATABASE_MIGRATION_PROGRESS_MESSAGE} (4 of 14, long step)\\n");
       const remaining = Number(fs.readFileSync(timeout, "utf8")) - 1;
       if (remaining > 0) fs.writeFileSync(timeout, String(remaining));
@@ -1535,13 +1545,13 @@ const canBind = (port) =>
       const fs = yield* FileSystem.FileSystem;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-archive-launch-" });
       const home = `${root}/home`;
-      const stateDir = `${home}/.t3/ssh-launch/test-state`;
+      const stateDir = `${home}/${OLD_FOLDER}/ssh-launch/test-state`;
       const fakeT3 = `${root}/fake-t3.cjs`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       yield* fs.writeFileString(`${stateDir}/port`, `${yield* freeLoopbackPort}\n`);
       yield* fs.writeFileString(fakeT3, FAKE_T3);
       for (const version of versions) {
-        const runtimeDir = `${home}/.t3/runtime/versions/${version}`;
+        const runtimeDir = `${home}/${OLD_FOLDER}/runtime/versions/${version}`;
         yield* fs.makeDirectory(runtimeDir, { recursive: true });
         // The runner gets only HOME, so `node` would resolve on sh's default PATH, which may not have it.
         yield* fs.writeFileString(
@@ -1555,7 +1565,7 @@ const canBind = (port) =>
         .readFileString(`${stateDir}/pid`)
         .pipe(Effect.map((pid) => Number(pid.trim())));
       const readServerVersion = fs
-        .readFileString(`${home}/.t3/userdata/server-runtime.json`)
+        .readFileString(`${home}/${OLD_FOLDER}/userdata/server-runtime.json`)
         .pipe(Effect.map((raw) => (JSON.parse(raw) as { serverVersion: string }).serverVersion));
       // Launched servers outlive the script, so stop each PID it recorded.
       const launchedPids = new Set<number>();
@@ -1901,7 +1911,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stop-zombie-" });
       const home = `${root}/home`;
       const target = { alias: "devbox", hostname: "devbox", username: null, port: null } as const;
-      const stateDir = `${home}/.t3/ssh-launch/${yield* remoteStateKey(target)}`;
+      const stateDir = `${home}/${OLD_FOLDER}/ssh-launch/${yield* remoteStateKey(target)}`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       // The shell starts the server, then becomes a sleep that never waits for it.
       const parent = yield* realSpawner.spawn(

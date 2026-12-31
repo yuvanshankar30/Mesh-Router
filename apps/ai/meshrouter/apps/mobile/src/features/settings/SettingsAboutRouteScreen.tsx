@@ -29,7 +29,6 @@ import { isGateApp } from "../../gate/isGateApp";
 
 const MIT_LICENSE = [
   "MIT License",
-  "Copyright (c) 2026 T3 Tools Inc.",
   "Copyright (c) 2026 Yuvan Shankar and MeshRouter contributors",
   'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:',
   "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
@@ -50,7 +49,7 @@ export function SettingsAboutRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <AppSettingsSection />
-        <ForkAttribution />
+        <OwnLicense />
       </ScrollView>
     </SettingsScreen>
   );
@@ -195,8 +194,8 @@ function AppSettingsSection() {
   );
 }
 
-// The notice the MIT licence requires in every copy, as the web app's /license.txt.
-function ForkAttribution() {
+// Our own licence, as the web app's /license.txt. Other people's notices are in the list that opens above.
+function OwnLicense() {
   return (
     <View className="gap-2 px-2">
       <Text className="text-sm leading-normal text-foreground-muted">

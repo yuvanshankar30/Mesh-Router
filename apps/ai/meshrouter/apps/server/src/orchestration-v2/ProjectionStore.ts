@@ -1,3 +1,4 @@
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
   type PlanId,
@@ -3214,7 +3215,7 @@ const INLINE_WORK_OUTPUT = new RegExp(
   "i",
 );
 const TOOL_NAME_PREFIX = /"toolName":"/i;
-const INLINE_TOOL_NAME = /(?:delegate.task|send.to.user|t3.widget.set)"/is;
+const INLINE_TOOL_NAME = new RegExp(`(?:delegate.task|send.to.user|${OLD_TOOL}widget.set)"`, "is");
 
 const isInlineWorkOutput = (payloadJson: string) => {
   if (INLINE_WORK_OUTPUT.test(payloadJson)) return true;

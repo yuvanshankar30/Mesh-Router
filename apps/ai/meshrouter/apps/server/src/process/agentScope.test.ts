@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
+import { OLD_AGENT_SCOPE } from "@t3tools/contracts/legacyNames";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -574,6 +575,9 @@ describe("AgentScope service", () => {
         expect(agent.unit).toBe(unit);
 
         yield* scope.stop("session-2.scope");
+        const old = `${OLD_AGENT_SCOPE}codex-1a2b3c4d.scope`;
+        yield* scope.stop(old);
+        expect(calls.some((args) => args.includes(old))).toBe(true);
         expect(calls.some((args) => args.includes("session-2.scope"))).toBe(false);
         yield* scope.stop(unit);
         exitedAgent(units, cgroupRoot, unit, { populated: false, oomKills: 0 });

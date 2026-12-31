@@ -13,6 +13,7 @@ import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
+import { parseEnv } from "node:util";
 import {
   LONG_THREAD_ID,
   projectIdOf,
@@ -25,7 +26,10 @@ const root = windows
   : linux
     ? join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share"), "meshrouter/runner")
     : join(homedir(), "Library/Application Support/MeshRouter/runner");
-const home = join(root, "t3");
+const home = join(root, "data");
+const { OLD_WELL_KNOWN } = parseEnv(
+  readFileSync(new URL("../../apps/ai/ops/old-names.env", import.meta.url), "utf8"),
+);
 const node = join(root, windows ? "node/node.exe" : "MeshRouter");
 const server = () =>
   windows
@@ -110,7 +114,7 @@ function checkLink() {
 async function waitForService(up) {
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    const response = await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`, {
+    const response = await fetch(`http://127.0.0.1:${port}${OLD_WELL_KNOWN}environment`, {
       signal: AbortSignal.timeout(3000),
     }).catch((error) => {
       if (error.cause?.code === "ECONNREFUSED") return null;

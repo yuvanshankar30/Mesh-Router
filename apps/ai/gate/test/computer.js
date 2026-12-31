@@ -1,4 +1,4 @@
-// A stand-in T3 server.
+// A stand-in T3 server. test/harness.ts puts the OLD_ names in front.
 const closes = [];
 const calls = [];
 /** What the other computer does when asked for its list: "refuse", "silent" or nothing, for an empty list. */
@@ -165,7 +165,7 @@ export default {
       if (path === "/api/preview/tunnel" && url.searchParams.get("port") === "1")
         return new Response("secret detail", {
           status: 404,
-          headers: { "x-t3-tunnel-port-refused": "secret detail" },
+          headers: { [`${OLD_X_HEADER}tunnel-port-refused`]: "secret detail" },
         });
       const [client, server] = Object.values(new WebSocketPair());
       server.binaryType = "arraybuffer";
@@ -209,7 +209,7 @@ export default {
     if (path === "/closes") return Response.json(closes);
     if (path === "/calls") return Response.json(calls.splice(0));
     if (path === "/api/orchestration/shell") {
-      if (headers["x-t3-orchestration-protocol"] !== "2") return new Response("", { status: 400 });
+      if (headers[OLD_PROTOCOL_HEADER] !== "2") return new Response("", { status: 400 });
       if (headers.authorization === "Bearer token-mac") {
         if (linked === "refuse") return new Response("", { status: 500 });
         if (linked === "silent") await new Promise((resolve) => setTimeout(resolve, 10_000));
@@ -321,7 +321,7 @@ export default {
         },
       });
     if (path.startsWith("/api/orchestration/threads/")) return new Response("no", { status: 404 });
-    if (path === "/.well-known/t3/environment") return Response.json({});
+    if (path === `${OLD_WELL_KNOWN}environment`) return Response.json({});
     if (path === "/page.html")
       return reply("<script>1</script>", "text/html; charset=utf-8", {
         "content-security-policy": "sandbox allow-scripts allow-same-origin",

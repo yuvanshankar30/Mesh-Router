@@ -1,4 +1,5 @@
 import { resolveManagedCodexHomeLayout } from "./CodexManagedHome.ts";
+import { deleteEnv } from "@t3tools/contracts/envNames";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import { CodexSettings } from "@t3tools/contracts/settings";
@@ -126,7 +127,7 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
       CODEX_HOME: homePath,
     };
     delete environment.ACCESS_TOKEN;
-    delete environment.T3CODE_CODEX_LAUNCH_ARGS;
+    deleteEnv(environment, "T3CODE_CODEX_LAUNCH_ARGS");
     delete environment.OPENAI_API_KEY;
     delete environment.OPENAI_BASE_URL;
     return {

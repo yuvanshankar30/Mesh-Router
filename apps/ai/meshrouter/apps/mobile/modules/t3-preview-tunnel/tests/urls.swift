@@ -25,7 +25,7 @@ enum UrlsCheck {
         T3PreviewUrls.reloadsAfterCrash(
           last: later == nil ? nil : start, now: start.addingTimeInterval(later ?? 0))
       })
-    print(["t3lo.test", "T3LO.test", "example.com", ""].map(T3PreviewUrls.panelTitle))
+    print([T3Loopback.standInHost, T3Loopback.standInHost.uppercased(), "example.com", ""].map(T3PreviewUrls.panelTitle))
     print(
       [
         (NSURLErrorDomain, NSURLErrorCancelled), ("WebKitErrorDomain", 102),

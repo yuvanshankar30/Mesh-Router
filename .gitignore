@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.t3/
+.meshrouter/
 .DS_Store
 .env
 .env.*

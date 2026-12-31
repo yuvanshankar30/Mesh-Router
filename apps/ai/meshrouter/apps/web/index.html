@@ -14,11 +14,11 @@
       (() => {
         const LIGHT_BACKGROUND = "#ffffff";
         const DARK_BACKGROUND = "#000000";
-        const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";
-        const ENVIRONMENT_THEMES_STORAGE_KEY = "t3code:environment-themes:v1";
-        const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "t3code:theme-follow-system";
-        const THEME_APPEARANCE_MODE_STORAGE_KEY = "t3code:theme-appearance-mode";
-        const THEME_HALVES_STORAGE_KEY = "t3code:theme-halves:v1";
+        const CUSTOM_THEMES_STORAGE_KEY = "__OLD_KEY__:themes:v1";
+        const ENVIRONMENT_THEMES_STORAGE_KEY = "__OLD_KEY__:environment-themes:v1";
+        const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "__OLD_KEY__:theme-follow-system";
+        const THEME_APPEARANCE_MODE_STORAGE_KEY = "__OLD_KEY__:theme-appearance-mode";
+        const THEME_HALVES_STORAGE_KEY = "__OLD_KEY__:theme-halves:v1";
         const SPLASH_COLORS = {
           light: {
             background: "#ffffff",
@@ -52,7 +52,7 @@
         // Keep this small boot-time copy in sync with the built-in palettes so
         // the selected theme is visible before the app has mounted.
         const BUILT_IN_THEME_PALETTES = {
-          "t3-chat": {
+          ["__OLD_THEME_ROSE__"]: {
             light: {
               background: "oklch(0.982446 0.010114 325.653)",
               foreground: "oklch(0.325698 0.116116 325.037)",
@@ -133,16 +133,16 @@
           "system",
           "light",
           "dark",
-          "t3-chat",
+          "__OLD_THEME_ROSE__",
           "grove",
           "ocean",
           "ember",
           "iris",
-          "t3-chat-dark",
-          "t3-grove",
-          "t3-ocean",
-          "t3-ember",
-          "t3-iris",
+          "__OLD_THEME__chat-dark",
+          "__OLD_THEME__grove",
+          "__OLD_THEME__ocean",
+          "__OLD_THEME__ember",
+          "__OLD_THEME__iris",
         ];
         const setThemeColor = (color) => {
           for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
@@ -219,19 +219,19 @@
         };
 
         try {
-          const storedTheme = window.localStorage.getItem("t3code:theme");
+          const storedTheme = window.localStorage.getItem("__OLD_KEY__:theme");
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           const LEGACY_THEME_IDS = {
-            "t3-chat-dark": "t3-chat",
-            "t3-grove": "grove",
-            "t3-ocean": "ocean",
-            "t3-ember": "ember",
-            "t3-iris": "iris",
+            ["__OLD_THEME__chat-dark"]: "__OLD_THEME_ROSE__",
+            ["__OLD_THEME__grove"]: "grove",
+            ["__OLD_THEME__ocean"]: "ocean",
+            ["__OLD_THEME__ember"]: "ember",
+            ["__OLD_THEME__iris"]: "iris",
           };
-          const isLegacyT3ChatDark = storedTheme === "t3-chat-dark";
+          const isOldRoseDark = storedTheme === "__OLD_THEME__chat-dark";
           const themeId =
             storedTheme === null ? "" : (LEGACY_THEME_IDS[storedTheme] ?? storedTheme);
-          const legacyMode = isLegacyT3ChatDark ? "dark" : null;
+          const legacyMode = isOldRoseDark ? "dark" : null;
           const builtInModes = BUILT_IN_THEME_MODES[themeId] ?? null;
           const customTheme = builtInModes ? null : findCustomTheme(themeId);
           const themeModes =
@@ -346,9 +346,10 @@
               }
             : null;
           if (effectiveIsThemed) {
-            document.documentElement.dataset.themeId = effectiveCustomTheme
-              ? effectiveCustomTheme.id
-              : effectiveThemeId;
+            // Same as themeAttribute in themePalettes.ts.
+            const shownId = effectiveCustomTheme ? effectiveCustomTheme.id : effectiveThemeId;
+            document.documentElement.dataset.themeId =
+              shownId === "rose" ? "own-rose" : shownId === "__OLD_THEME_ROSE__" ? "rose" : shownId;
           } else {
             delete document.documentElement.dataset.themeId;
           }

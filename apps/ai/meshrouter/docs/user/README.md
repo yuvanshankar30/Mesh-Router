@@ -10,7 +10,7 @@ Welcome to MeshRouter. This guide explains how MeshRouter works, what you need b
 
 MeshRouter is an open-source control plane for coding agents. It gives the coding agents already installed on your computer one interface in a **web browser**, a **Mac app**, and on **iPhone and Apple Watch**.
 
-To install it, use the [MeshRouter guides](../../../../../docs/README.md). `meshrouter.example.com` in these pages stands for [your own website](../../../../../docs/guides/web-app.md). Many pages come from T3 Code, so some name things that MeshRouter doesn't offer, such as Android or a Windows and Linux desktop app.
+To install it, use the [MeshRouter guides](../../../../../docs/README.md). `meshrouter.example.com` in these pages stands for [your own website](../../../../../docs/guides/web-app.md). Many pages are older than MeshRouter, so some name things that MeshRouter doesn't offer, such as Android or a Windows and Linux desktop app.
 
 ![The Mac app, a web browser, and the iPhone and Watch connect to the MeshRouter server on your computer, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 

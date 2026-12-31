@@ -4,7 +4,9 @@ import * as NodeOS from "node:os";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { deleteEnv, fillNewEnv } from "@t3tools/contracts/envNames";
 import * as NetService from "@t3tools/shared/Net";
+import { defaultDataHome, defaultDataHomes } from "@t3tools/shared/dataHome";
 import { resolveGitWorktreePath, resolveWorktreeT3Home } from "@t3tools/shared/devHome";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
@@ -28,6 +30,7 @@ import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-
 import { loadRepoEnv } from "./lib/public-config.ts";
 
 Object.assign(process.env, loadRepoEnv());
+fillNewEnv(process.env);
 
 const BASE_SERVER_PORT = 13773;
 const BASE_WEB_PORT = 5733;
@@ -76,9 +79,7 @@ function backendLoopbackHost(host: string | undefined): string {
   return normalized === "::1" || normalized === "::" ? "[::1]" : "127.0.0.1";
 }
 
-export const DEFAULT_T3_HOME = Effect.map(Effect.service(Path.Path), (path) =>
-  path.join(NodeOS.homedir(), ".t3"),
-);
+export const DEFAULT_T3_HOME = Effect.suspend(() => defaultDataHome(NodeOS.homedir()));
 
 const MODE_ARGS = {
   dev: [
@@ -280,7 +281,7 @@ export function resolveOffset(config: {
 
 const resolveBaseDir = Effect.fn("dev-runner.resolveBaseDir")(function* (
   baseDir: string | undefined,
-): Effect.fn.Return<string, never, Path.Path> {
+): Effect.fn.Return<string, never, FileSystem.FileSystem | Path.Path> {
   const path = yield* Path.Path;
   const configured = baseDir?.trim();
 
@@ -323,7 +324,11 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   host,
   port,
   devUrl,
-}: CreateDevRunnerEnvInput): Effect.fn.Return<NodeJS.ProcessEnv, never, Path.Path> {
+}: CreateDevRunnerEnvInput): Effect.fn.Return<
+  NodeJS.ProcessEnv,
+  never,
+  FileSystem.FileSystem | Path.Path
+> {
   const serverPort = port ?? BASE_SERVER_PORT + serverOffset;
   const webPort = BASE_WEB_PORT + webOffset;
   const configuredBaseDir = t3Home?.trim() || undefined;
@@ -339,20 +344,22 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     VITE_DEV_SERVER_URL: devUrl?.toString() ?? `http://${DEV_WEB_LOOPBACK_HOST}:${webPort}`,
   };
 
-  const path = yield* Path.Path;
-  // The server stores an explicit home's state in userdata, which for ~/.t3 is the live
-  // install. Left implicit, dev state goes to ~/.t3/dev.
-  const isLiveHome = resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".t3");
+  // The server stores an explicit home's state in userdata, which for the default folder is the
+  // live install. Left implicit, dev state goes to `dev` in that folder.
+  const liveHomes: ReadonlyArray<string> = yield* defaultDataHomes(
+    yield* HostProcess.HomeDirectory,
+  );
+  const isLiveHome = liveHomes.includes(resolvedBaseDir);
   if (configuredBaseDir !== undefined && !isLiveHome) {
     output.T3CODE_HOME = resolvedBaseDir;
   } else {
-    delete output.T3CODE_HOME;
+    deleteEnv(output, "T3CODE_HOME");
   }
 
   // Managed MeshRouter service shells leak launcher variables that make dev servers fail version checks.
   // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).
-  delete output.T3_SERVICE_LAUNCHER_CONTEXT;
-  delete output.T3_BOOT_SERVICE_UNIT;
+  deleteEnv(output, "T3_SERVICE_LAUNCHER_CONTEXT");
+  deleteEnv(output, "T3_BOOT_SERVICE_UNIT");
 
   // Each worktree has its own state, so a dev server would count as a new
   // install of the developer's real accounts. Set it or T3CODE_TELEMETRY_TIER to opt in.
@@ -379,7 +386,7 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     } else {
       output.VITE_HTTP_URL = `http://${backendLoopbackHost(host)}:${serverPort}`;
       output.VITE_WS_URL = `ws://${backendLoopbackHost(host)}:${serverPort}`;
-      delete output.T3CODE_SINGLE_ORIGIN_DEV;
+      deleteEnv(output, "T3CODE_SINGLE_ORIGIN_DEV");
     }
   } else {
     output.T3CODE_PORT = String(serverPort);
@@ -387,18 +394,18 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     output.VITE_WS_URL = `ws://${DESKTOP_DEV_LOOPBACK_HOST}:${serverPort}`;
     // Desktop pins the renderer to loopback on purpose; an ambient marker
     // must not make Vite drop those URLs.
-    delete output.T3CODE_SINGLE_ORIGIN_DEV;
-    delete output.T3CODE_MODE;
-    delete output.T3CODE_NO_BROWSER;
-    delete output.T3CODE_DEV_AUTH_TOKEN;
+    deleteEnv(output, "T3CODE_SINGLE_ORIGIN_DEV");
+    deleteEnv(output, "T3CODE_MODE");
+    deleteEnv(output, "T3CODE_NO_BROWSER");
+    deleteEnv(output, "T3CODE_DEV_AUTH_TOKEN");
   }
 
   // Agent shells inherit the parent MeshRouter server's bind settings; only --host widens the dev server.
-  delete output.T3CODE_LAN;
+  deleteEnv(output, "T3CODE_LAN");
   if (!isDesktopMode && host !== undefined) {
     output.T3CODE_HOST = host;
   } else {
-    delete output.T3CODE_HOST;
+    deleteEnv(output, "T3CODE_HOST");
   }
 
   if (!isDesktopMode) {
@@ -408,28 +415,28 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   if (autoBootstrapProjectFromCwd !== undefined) {
     output.T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD = autoBootstrapProjectFromCwd ? "1" : "0";
   } else {
-    delete output.T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD;
+    deleteEnv(output, "T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD");
   }
 
   if (logWebSocketEvents !== undefined) {
     output.T3CODE_LOG_WS_EVENTS = logWebSocketEvents ? "1" : "0";
   } else {
-    delete output.T3CODE_LOG_WS_EVENTS;
+    deleteEnv(output, "T3CODE_LOG_WS_EVENTS");
   }
 
   if (mode === "dev") {
     output.T3CODE_MODE = "web";
-    delete output.T3CODE_DESKTOP_WS_URL;
+    deleteEnv(output, "T3CODE_DESKTOP_WS_URL");
   }
 
   if (mode === "dev:server" || mode === "dev:web") {
     output.T3CODE_MODE = "web";
-    delete output.T3CODE_DESKTOP_WS_URL;
+    deleteEnv(output, "T3CODE_DESKTOP_WS_URL");
   }
 
   if (isDesktopMode) {
     output.HOST = DESKTOP_DEV_LOOPBACK_HOST;
-    delete output.T3CODE_DESKTOP_WS_URL;
+    deleteEnv(output, "T3CODE_DESKTOP_WS_URL");
   }
 
   return output;
@@ -680,7 +687,11 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
         );
       }
     }
-    const source = path.join(yield* HostProcess.HomeDirectory, ".t3", "userdata", "statev2.sqlite");
+    const source = path.join(
+      yield* defaultDataHome(yield* HostProcess.HomeDirectory),
+      "userdata",
+      "statev2.sqlite",
+    );
     // A V1 state.sqlite counts as data too: the server imports it only while
     // statev2.sqlite is missing, so seeding would hide it.
     if (

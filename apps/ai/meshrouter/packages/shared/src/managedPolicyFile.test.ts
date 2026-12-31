@@ -1,7 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { OLD_POLICY_FOLDER_UNIX, OLD_POLICY_PLIST } from "@t3tools/contracts/legacyNames";
 import type { ManagedPolicyDocument, ManagedPolicyRemote } from "@t3tools/contracts/managedPolicy";
+import { FOLDER } from "@t3tools/contracts/names";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpClient from "effect/http/HttpClient";
@@ -133,6 +135,20 @@ const read = (
   );
 
 describe("readManagedPolicy", () => {
+  it.effect("reads the places of an earlier version when the new ones hold nothing", () =>
+    Effect.gen(function* () {
+      const linux = `${OLD_POLICY_FOLDER_UNIX}policy.json`;
+      assert.equal(yield* read("linux", { [linux]: policy }), linux);
+      assert.equal(
+        yield* read("linux", { [linux]: policy, [managedPolicyPath("linux")]: policy }),
+        managedPolicyPath("linux"),
+      );
+      const profile = `/Library/Managed Preferences/${OLD_POLICY_PLIST}.plist`;
+      const plutil = { "/usr/bin/plutil": { stdout: policy, exitCode: 0 } };
+      assert.equal(yield* read("darwin", { [profile]: "<binary plist>" }, plutil), profile);
+    }),
+  );
+
   it.effect("reads a macOS configuration profile, and refuses one beside a policy file", () =>
     Effect.gen(function* () {
       const plutil = { "/usr/bin/plutil": { stdout: policy, exitCode: 0 } };
@@ -474,7 +490,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("resolveRemotePol
       }
       assert.deepEqual(yield* resolve(yield* sign(next, draft), true), draft);
 
-      const t3Home = path.join(home, ".t3");
+      const t3Home = path.join(home, FOLDER);
       for (const name of yield* fs.readDirectory(t3Home)) {
         yield* fs.writeFileString(path.join(t3Home, name), yield* sign(user));
       }

@@ -1,3 +1,5 @@
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 import * as NodeOS from "node:os";
 import * as NodeSqlite from "node:sqlite";
@@ -1065,7 +1067,7 @@ function isT3ManagedWorktree(
   const normalized = normalizeForWorktreeMatch(candidatePath, caseFold);
   return (
     normalized.startsWith(normalizeForWorktreeMatch(worktreesDir, caseFold)) ||
-    normalized.includes("/.t3/worktrees/")
+    [FOLDER, OLD_FOLDER].some((folder) => normalized.includes(`/${folder}/worktrees/`))
   );
 }
 

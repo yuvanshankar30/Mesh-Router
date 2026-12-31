@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OLD_CITATION_LINK } from "@t3tools/contracts/legacyNames";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
@@ -55,7 +56,9 @@ describe("assistant citation references", () => {
     const href = formatAssistantCitationHref(citation);
     expect(parseAssistantCitationHref(href)).toEqual(citation);
     expect(href).toMatch(
-      /^t3-citation:\/\/v1\/environment%2Fremote\/thread%3Aone\/assistant%3Fone\?/,
+      new RegExp(
+        String.raw`^${OLD_CITATION_LINK}://v1/environment%2Fremote/thread%3Aone/assistant%3Fone\?`,
+      ),
     );
     expect(href).not.toContain("localhost");
     const marker = serializeAssistantCitation(citation);

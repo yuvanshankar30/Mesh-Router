@@ -5,6 +5,7 @@ import {
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
   t3CodeOrchestrationSections,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { OLD_PI_TOOL } from "@t3tools/contracts/legacyNames";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { SKILL_TRAILING_PUNCTUATION } from "@t3tools/shared/composerInlineTokens";
 import { SCRIPT_PUNCTUATION } from "@t3tools/shared/markdownLinks";
@@ -121,6 +122,8 @@ export const piMcpConfig = {
   SKILL_MENTION_PATTERN: String.raw`(?<=(?:^|\s|${SCRIPT_PUNCTUATION.source})[*~]*)\p{Sc}((?:(?!${SCRIPT_PUNCTUATION.source})\S)+)`,
   SKILL_TRAILING_PUNCTUATION: [...SKILL_TRAILING_PUNCTUATION],
   FILE_CHANGE_TOOLS: PI_FILE_CHANGE_TOOLS,
+  // Saved Pi sessions hold calls and declarations under this name.
+  ALIAS_PREFIX: OLD_PI_TOOL,
 };
 
 declare const __T3CODE_PI_MCP_EXTENSION__: string;

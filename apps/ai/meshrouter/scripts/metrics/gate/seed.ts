@@ -20,6 +20,7 @@ import {
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { defaultDataHomes } from "@t3tools/shared/dataHome";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -329,7 +330,7 @@ const seed = Effect.fn("gateSeed.run")(function* (input: {
   const environment = yield* HostProcess.Environment;
   const dir = path.resolve(input.dir);
   const live = [
-    path.join(environment.HOME ?? environment.USERPROFILE ?? "/", ".t3"),
+    ...(yield* defaultDataHomes(environment.HOME ?? environment.USERPROFILE ?? "/")),
     ...(environment.T3CODE_HOME ? [path.resolve(environment.T3CODE_HOME)] : []),
   ];
   const real = live.find((base) => dir === base || dir.startsWith(`${base}${path.sep}`));

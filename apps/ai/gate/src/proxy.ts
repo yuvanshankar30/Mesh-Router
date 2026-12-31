@@ -1,5 +1,5 @@
 import { type Env, type GateConfig, LIMITS } from "./config.ts";
-import { tokenName, type Computer } from "./settings.ts";
+import { tokenNames, type Computer } from "./settings.ts";
 import { COMPUTER_CSP, json, secure } from "./http.ts";
 
 /**
@@ -76,7 +76,9 @@ export function requestHeaders(incoming: Headers, token: string): Headers {
 
 /** Takes the entry, not its id: a request can only have got one from `computersOf`. */
 export function computer<E extends Env>(config: GateConfig<E>, env: E, entry: Computer) {
-  const token = env[tokenName(entry)];
+  const token = tokenNames(entry)
+    .map((name) => env[name])
+    .find(Boolean);
   const send = config.computer(env, entry.id);
   return token && send ? { token, send } : null;
 }

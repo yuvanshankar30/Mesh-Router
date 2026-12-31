@@ -3,10 +3,13 @@ import UIKit
 
 enum T3ComposerClipboard {
   static let fragmentType = "app.t3.context-fragment"
+  // Other devices, the web app and earlier versions read these names. JavaScript sets them before the editor is drawn.
+  static var fragmentAttribute = "data-context-fragment"
+  static var threadLink = "context-thread"
 
   // Pasted thread links become chips in JS; packages/shared/src/threadLinks.ts parses them.
   static func hasThreadLink(_ text: String) -> Bool {
-    text.contains("t3-thread://v2/") || text.contains("https://meshrouter.example.com/threads/")
+    text.contains("\(threadLink)://v2/") || text.contains("https://meshrouter.example.com/threads/")
   }
 
   private static func filteredFragment(for text: String, fragment: String) -> (encoded: Data, attribute: String)? {
@@ -33,7 +36,7 @@ enum T3ComposerClipboard {
 
   private static func hasContextFragmentAttribute(_ html: String) -> Bool {
     html.range(
-      of: #"^(?:\s*<!DOCTYPE[^>]*>)?\s*<(?:html|div|pre)\b[^>]*\bdata-t3-context-fragment=(?:"[^"]+"|'[^']+')"#,
+      of: #"^(?:\s*<!DOCTYPE[^>]*>)?\s*<(?:html|div|pre)\b[^>]*\b\#(fragmentAttribute)=(?:"[^"]+"|'[^']+')"#,
       options: [.regularExpression, .caseInsensitive]
     ) != nil
   }
@@ -45,13 +48,13 @@ enum T3ComposerClipboard {
       }
       if let range = html.range(of: #"<html(?=[\s>])"#, options: [.regularExpression, .caseInsensitive]) {
         var updated = html
-        updated.replaceSubrange(range, with: "\(html[range]) data-t3-context-fragment=\"\(attribute)\"")
+        updated.replaceSubrange(range, with: "\(html[range]) \(fragmentAttribute)=\"\(attribute)\"")
         return Data(updated.utf8)
       }
-      return Data("<div data-t3-context-fragment=\"\(attribute)\">\(html)</div>".utf8)
+      return Data("<div \(fragmentAttribute)=\"\(attribute)\">\(html)</div>".utf8)
     }
     let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-    return Data("<pre data-t3-context-fragment=\"\(attribute)\">\(escaped)</pre>".utf8)
+    return Data("<pre \(fragmentAttribute)=\"\(attribute)\">\(escaped)</pre>".utf8)
   }
 
   static func write(text: String, fragment: String) {
@@ -108,6 +111,11 @@ public class T3ComposerEditorModule: Module {
   }
 
   public func definition() -> ModuleDefinition {
+    Function("setClipboardNames") { (fragmentAttribute: String, threadLink: String) in
+      T3ComposerClipboard.fragmentAttribute = fragmentAttribute
+      T3ComposerClipboard.threadLink = threadLink
+    }
+
     View(T3ComposerEditorView.self) {
       Prop("controlledDocumentJson") { (view: T3ComposerEditorView, documentJson: String) in
         view.setControlledDocumentJson(documentJson)

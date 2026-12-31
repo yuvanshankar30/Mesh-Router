@@ -4,7 +4,9 @@ import {
   type AgentToolsSkill,
   type ResolvedMcpServer,
   type ThreadToolOverrides,
+  isReservedMcpServerName,
   mcpServerTransportSummary,
+  suggestMcpServerName,
 } from "@t3tools/contracts/agentTools";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -39,7 +41,10 @@ export function resolveAgentTools(
   const servers: ResolvedMcpServer[] = Object.entries(effective.mcpServers)
     .filter(([, server]) => server.enabled)
     .map(([name, { transport }]) => ({
-      name,
+      // Saved before the name was ours. Agents take one server per name, so this one steps aside.
+      name: isReservedMcpServerName(name)
+        ? suggestMcpServerName(name, new Set(Object.keys(effective.mcpServers)))
+        : name,
       transport,
       ...(transport.type === "stdio" && mcpServerStartsEagerly(settings, projectId, name)
         ? { eager: true }

@@ -5,6 +5,8 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import type { ServerInstallation } from "@t3tools/contracts/environment";
+import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
+import { COMMAND } from "@t3tools/contracts/names";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 
@@ -16,7 +18,9 @@ import {
 } from "../cloud/pinnedRuntime.ts";
 import { ReleasesPublished } from "../cloud/releaseSource.ts";
 
-const PINNED_RUNTIME_ENTRY = /^(.*)\/runtime\/versions\/[^/]+\/t3$/;
+const PINNED_RUNTIME_ENTRY = new RegExp(
+  `^(.*)/runtime/versions/[^/]+/(?:${COMMAND}|${OLD_COMMAND})$`,
+);
 const MAX_SYMLINK_HOPS = 40;
 
 /** Follows a chain of links to the one that points into a runtime/versions dir, like the kernel would. */
@@ -77,9 +81,12 @@ export function detectCliRunner(entryPath: string): CliRunner | null {
 const InstallManifest = Schema.Struct({
   name: Schema.String,
   version: Schema.String,
-  bin: Schema.optionalKey(Schema.Struct({ t3: Schema.String })),
+  bin: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
 });
 const decodeInstallManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(InstallManifest));
+
+/** Whether an installed npm package is this program, an earlier version of it too. */
+const isOwnPackage = (name: unknown) => name === "t3" || name === OLD_COMMAND;
 
 /**
  * `T3CODE_NPM_LAUNCHER_PATH` is inherited by child shells, so accept it only for this package
@@ -95,7 +102,7 @@ export const resolveEntryPath = Effect.gen(function* () {
       .pipe(Effect.flatMap(decodeInstallManifest), Effect.option);
     if (
       Option.isSome(manifest) &&
-      manifest.value.name === "t3" &&
+      isOwnPackage(manifest.value.name) &&
       manifest.value.version === packageJson.version
     ) {
       return npmLauncher;
@@ -104,6 +111,10 @@ export const resolveEntryPath = Effect.gen(function* () {
   if (yield* HostProcess.IsExecutable) return yield* HostProcess.ExecutablePath;
   return (yield* HostProcess.Arguments)[1] ?? "";
 });
+
+const NPM_ENTRY = new RegExp(
+  `^(.*)/lib/node_modules/(t3|${OLD_COMMAND})/(?:dist/bin\\.mjs|bin/\\2\\.mjs)$`,
+);
 
 export const resolveServerInstallation = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -129,7 +140,7 @@ export const resolveServerInstallation = Effect.gen(function* () {
       baseDir: linked[1] || "/",
     } satisfies ServerInstallation;
   }
-  const match = /^(.*)\/lib\/node_modules\/t3\/(?:dist\/bin\.mjs|bin\/t3\.mjs)$/.exec(entry);
+  const match = NPM_ENTRY.exec(entry);
   if (!match) {
     const runner = detectCliRunner(entry);
     return runner === null
@@ -138,6 +149,7 @@ export const resolveServerInstallation = Effect.gen(function* () {
   }
   if (platform === "win32") return null;
   const prefix = match[1] || "/";
+  const packageName = match[2]!;
   if (
     prefix.includes("/node_modules/") ||
     /\/(?:Cellar|Caskroom)\//i.test(prefix) ||
@@ -145,13 +157,14 @@ export const resolveServerInstallation = Effect.gen(function* () {
   )
     return null;
 
-  const packageRoot = path.join(prefix, "lib/node_modules/t3");
+  const packageRoot = path.join(prefix, "lib/node_modules", packageName);
   const manifest = yield* fs
     .readFileString(path.join(packageRoot, "package.json"))
     .pipe(Effect.flatMap(decodeInstallManifest));
-  if (manifest.name !== "t3" || !manifest.bin) return null;
-  const bin = yield* fs.realPath(path.join(packageRoot, manifest.bin.t3));
-  const globalBin = yield* fs.realPath(path.join(prefix, "bin/t3"));
+  const binPath = manifest.bin?.[packageName];
+  if (manifest.name !== packageName || binPath === undefined) return null;
+  const bin = yield* fs.realPath(path.join(packageRoot, binPath));
+  const globalBin = yield* fs.realPath(path.join(prefix, "bin", packageName));
   if (globalBin !== bin || bin !== entry) return null;
   return { kind: "npm-global", prefix } satisfies ServerInstallation;
 }).pipe(Effect.orElseSucceed(() => null));

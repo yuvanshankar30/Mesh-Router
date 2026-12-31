@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { OLD_THREAD_LINK } from "@t3tools/contracts/legacyNames";
 import { mSource } from "gt-i18n";
 import type { Nodes } from "mdast";
 import remarkParse from "remark-parse";
@@ -236,7 +237,7 @@ describe("thread links", () => {
 
   it("keeps a title's backslashes and markup characters as written", () => {
     const title = String.raw`C:\*draft [x] snake\_case *em* C:\draft*notes*&copy;[x]`;
-    const link = String.raw`[C:&#92;&#42;draft \[x\] snake\\\_case \*em\* C:&#92;draft&#42;notes&#42;&#38;copy;&#91;x&#93;](t3-thread://v2/there/t1)`;
+    const link = String.raw`[C:&#92;&#42;draft \[x\] snake\\\_case \*em\* C:&#92;draft&#42;notes&#42;&#38;copy;&#91;x&#93;](${OLD_THREAD_LINK}://v2/there/t1)`;
     expect(formatThreadLink(ref("there", "t1"), title)).toBe(link);
     expect(threadLinkLabelText(link.slice(1, link.indexOf("](")))).toBe(title);
     expect(threadLinkRefs(link, local)).toEqual([ref("there", "t1")]);
@@ -272,7 +273,7 @@ describe("thread links", () => {
   });
 
   it("escapes a written label once when it stands in for the title", () => {
-    const written = String.raw`[\*draft\* \[Data\] back\\slash](t3-thread://v2/there/t1)`;
+    const written = String.raw`[\*draft\* \[Data\] back\\slash](${OLD_THREAD_LINK}://v2/there/t1)`;
     expect(relabelThreadLinks(written, local, (_ref, label) => label)).toBe(written);
     expect(relabelThreadLinks(written, local, () => "")).toBe(written);
   });
@@ -324,8 +325,8 @@ describe("hosted thread links", () => {
       "https://meshrouter.example.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",
     );
     expect(parseThreadLinkHref(link)).toEqual({ ...thread, hosted: true });
-    expect(hostedThreadLink(thread, "https://preview.t3.codes/")).toMatch(
-      /^https:\/\/preview\.t3\.codes\/threads\//,
+    expect(hostedThreadLink(thread, "https://preview.example.com/")).toMatch(
+      /^https:\/\/preview\.example\.com\/threads\//,
     );
 
     const literal = ref("local", "task%3A1");

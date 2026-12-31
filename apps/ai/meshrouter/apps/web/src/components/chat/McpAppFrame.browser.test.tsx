@@ -1,3 +1,4 @@
+import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import {
   EnvironmentId,
@@ -374,7 +375,7 @@ describe("McpApp document link", () => {
       window.dispatchEvent(
         new MessageEvent("message", {
           source: frame.contentWindow,
-          data: { t3: MCP_APP_DOCUMENT_MESSAGE, proof: "other-document" },
+          data: { [OLD_FRAME_FIELD]: MCP_APP_DOCUMENT_MESSAGE, proof: "other-document" },
           ports: [channel.port1],
         }),
       );

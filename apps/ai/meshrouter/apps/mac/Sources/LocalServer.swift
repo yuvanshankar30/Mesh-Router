@@ -11,15 +11,17 @@ struct LocalServer: Equatable, Sendable {
 
     struct Folder {
         let base: URL
-        /// False for the shared `~/.t3` folder, where a server without `cli` is another app and not an old MeshRouter.
+        /// False for the older folder in the person's home, where a server without `cli` is another app and not an old MeshRouter.
         let meshRouter: Bool
     }
 
     static func folders(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [Folder] {
-        [
-            Folder(base: home.appending(path: "Library/Application Support/MeshRouter/runner/t3"), meshRouter: true),
+        let runner = home.appending(path: "Library/Application Support/MeshRouter/runner")
+        return [
+            Folder(base: runner.appending(path: "data"), meshRouter: true),
+            Folder(base: runner.appending(path: OldNames.dataFolder), meshRouter: true),
             Folder(base: home.appending(path: ".meshrouter"), meshRouter: true),
-            Folder(base: home.appending(path: ".t3"), meshRouter: false),
+            Folder(base: home.appending(path: OldNames.homeFolder), meshRouter: false),
         ]
     }
 
@@ -101,7 +103,7 @@ struct LocalServer: Equatable, Sendable {
     static func cookies(_ all: [HTTPCookie], for address: Origin) -> [HTTPCookie] {
         let bare = { (host: String) in host.trimmingCharacters(in: ["[", "]"]) }
         return all.filter {
-            $0.name.hasPrefix("t3_session_") && bare($0.domain) == bare(address.host) && !$0.isSecure
+            $0.name.hasPrefix(OldNames.sessionCookie) && bare($0.domain) == bare(address.host) && !$0.isSecure
                 && ($0.expiresDate.map { $0 > Date() } ?? true)
         }
     }

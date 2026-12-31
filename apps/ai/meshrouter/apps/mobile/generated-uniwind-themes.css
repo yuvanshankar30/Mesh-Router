@@ -313,7 +313,7 @@
       --color-adaptive-violet-700-300: #9c9c9c;
     }
 
-    @variant t3-chat-light {
+    @variant rose-light {
       --color-status-running: #ac1668;
       --color-status-waiting: #895100;
       --color-status-waiting-dot: #805500;
@@ -469,7 +469,7 @@
       --color-adaptive-violet-700-300: #8d1255;
     }
 
-    @variant t3-chat-dark {
+    @variant rose-dark {
       --color-status-running: #e7d0dd;
       --color-status-waiting: #f0b429;
       --color-status-waiting-dot: #f0b429;

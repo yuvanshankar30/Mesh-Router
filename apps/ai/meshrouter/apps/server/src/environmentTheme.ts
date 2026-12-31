@@ -16,6 +16,8 @@ import type { StoredSidebarRowLayout } from "@t3tools/shared/sidebarRowLayout";
 import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
 import {
   MOBILE_DEFAULT_THEME_ID,
+  savedThemeId,
+  shownThemeId,
   MOBILE_THEME_IDS,
   UNPUBLISHABLE_THEME_IDS,
 } from "@t3tools/shared/themePalettes";
@@ -505,7 +507,14 @@ const make = Effect.gen(function* () {
   const apply: EnvironmentThemeService["Service"]["apply"] = Effect.fn(
     "EnvironmentThemeService.apply",
   )(function* (input) {
-    const { themeId, appearance, sidebarRowLayout } = input;
+    const { appearance, sidebarRowLayout } = input;
+    const themeId =
+      input.themeId === undefined || input.theme !== undefined
+        ? input.themeId
+        : savedThemeId(
+            input.themeId,
+            (yield* refresh).themes.map(({ id }) => id),
+          );
     const theme = "theme" in input ? input.theme : undefined;
     if (themeId !== undefined && !isEnvironmentThemeId(themeId)) {
       return yield* new EnvironmentThemeRefusedError({ themeId, problem: INVALID_ID });
@@ -542,7 +551,7 @@ const make = Effect.gen(function* () {
             return yield* new EnvironmentThemeRefusedError({
               themeId,
               problem: "is not a built-in or published theme.",
-              known,
+              known: known.map(shownThemeId),
             });
           }
           return yield* select;

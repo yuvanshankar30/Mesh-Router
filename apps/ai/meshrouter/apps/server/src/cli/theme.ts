@@ -11,7 +11,12 @@ import {
 } from "@t3tools/contracts/server";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import { themeCssLoadsRemoteFiles } from "@t3tools/shared/themeCss";
-import { BUILT_IN_THEME_IDS, UNPUBLISHABLE_THEME_IDS } from "@t3tools/shared/themePalettes";
+import {
+  BUILT_IN_THEME_IDS,
+  savedThemeId,
+  shownThemeId,
+  UNPUBLISHABLE_THEME_IDS,
+} from "@t3tools/shared/themePalettes";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
@@ -536,12 +541,6 @@ const publishThemeFile = Effect.fn(function* (input: {
   return { themeId, revert, cleanup };
 });
 
-/** Web and desktop cannot resolve the mobile default, and mobile does not follow this setting. */
-const resolvableThemeIds = Effect.fn(function* (themesDir: string) {
-  const published = yield* readPublishedThemes(themesDir);
-  return [...BUILT_IN_THEME_IDS, ...published.map((theme) => theme.id)].toSorted();
-});
-
 const themeSetCommand = Command.make("set", {
   baseDir: baseDirFlag,
   id: Flag.String("id").pipe(
@@ -605,11 +604,14 @@ const themeSetCommand = Command.make("set", {
       } else if (Option.isSome(flags.id)) {
         return yield* new ThemeIdFlagUnusedError({ themeId: target });
       } else if (isEnvironmentThemeId(target)) {
-        const known = yield* resolvableThemeIds(paths.themesDir);
-        if (!known.includes(target)) {
-          return yield* new ThemeIdUnknownError({ themeId: target, known });
+        const own = (yield* readPublishedThemes(paths.themesDir)).map((theme) => theme.id);
+        themeId = savedThemeId(target, own);
+        if (![...BUILT_IN_THEME_IDS, ...own].includes(themeId)) {
+          return yield* new ThemeIdUnknownError({
+            themeId: target,
+            known: [...BUILT_IN_THEME_IDS.map(shownThemeId), ...own].toSorted(),
+          });
         }
-        themeId = target;
       } else {
         return yield* new ThemeIdInvalidError({ themeId: target });
       }
@@ -621,7 +623,7 @@ const themeSetCommand = Command.make("set", {
       yield* Console.log(
         targetIsFile
           ? `Published ${target} as "${themeId}" and set it as the environment theme.\n`
-          : `Environment theme set to "${themeId}" in ${paths.settingsPath}.\n`,
+          : `Environment theme set to "${shownThemeId(themeId)}" in ${paths.settingsPath}.\n`,
       );
     }).pipe(Effect.scoped),
   ),
@@ -656,7 +658,7 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
       yield* Console.log(
         defaultTheme === null
           ? "Environment theme: not set.\n"
-          : `Environment theme: "${defaultTheme}".\n`,
+          : `Environment theme: "${shownThemeId(defaultTheme)}".\n`,
       );
       yield* Console.log(
         published.length === 0

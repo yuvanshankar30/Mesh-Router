@@ -119,7 +119,7 @@ if (args[0] === "pair") {
   console.log("Pairing URL: https://fake.example/pair#token=MADEUPCODE");
 } else if (args[0] === "backup") {
   const old = existsSync(path.join(here, "no-backup-command"));
-  if (args.includes("--help")) console.log(old ? "usage: t3 [cwd]" : "t3 backup [--out] [--keep]");
+  if (args.includes("--help")) console.log(old ? "usage: meshrouter [cwd]" : "meshrouter backup [--out] [--keep]");
   else if (old) writeFileSync(path.join(fake, "server-started"), version);
   else if (existsSync(path.join(fake, "backup-fails"))) process.exit(1);
   else {
@@ -129,7 +129,7 @@ if (args[0] === "pair") {
     appendFileSync(path.join(fake, "backups.log"), `${version} ${option("--base-dir")}\n`);
   }
 } else {
-  const file = path.join(process.env.T3CODE_HOME, "sessions.json");
+  const file = path.join(process.env.MESHROUTER_HOME, "sessions.json");
   const sessions = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
   const save = (list) => {
     mkdirSync(path.dirname(file), { recursive: true });
@@ -166,10 +166,13 @@ END
 cat >"$repo/apps/ai/gate/node_modules/wrangler/bin/wrangler.js" <<'END'
 const { readFileSync, writeFileSync } = require("node:fs");
 const [, verb, name] = process.argv.slice(2);
-if (verb === "list" && require("node:fs").existsSync(`${process.env.FAKE_DIR}/no-network`)) {
-  console.log("listing the names");
-  console.error("the network is down");
-  process.exit(1);
+if (verb === "list") {
+  if (require("node:fs").existsSync(`${process.env.FAKE_DIR}/no-network`)) {
+    console.log("listing the names");
+    console.error("the network is down");
+    process.exit(1);
+  }
+  console.log(readFileSync(`${process.env.FAKE_DIR}/secret-list`, "utf8"));
 }
 if (verb === "put") writeFileSync(`${process.env.FAKE_DIR}/secrets/${name}`, readFileSync(0));
 // The secret is saved, but the answer never arrives.
@@ -182,6 +185,7 @@ example_gate='{ "routes": [{ "pattern": "meshrouter.example.com" }], "vars": { "
 own_gate='// Comments may name example.com.
 { "name": "gate", "routes": [{ "pattern": "chat.test" }] }'
 echo "$example_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
+echo "[]" >"$fake/secret-list"
 echo main >"$fake/branch"
 echo "v1 (2026-01-01)" >"$fake/head"
 
@@ -207,7 +211,7 @@ installed() { [ "$(cat "$runner/app/meshrouter-version")" = "$1" ]; }
 backups() { [ "$(cat "$fake/backups.log" 2>/dev/null | wc -l | tr -d ' ')" = "$1" ]; }
 loaded() { [ -f "$fake/loaded/$1" ]; }
 absent() { [ ! -e "$1" ]; }
-chats_kept() { [ "$(cat "$runner/t3/userdata/chat")" = "my chat" ]; }
+chats_kept() { [ "$(cat "$runner/data/userdata/chat")" = "my chat" ]; }
 server=com.example.meshrouter.server
 v1="v1 (2026-01-01)" v2="v2 (2026-01-02)" v3="v3 (2026-01-03)" v4="v4 (2026-01-04)" v5="v5 (2026-01-05)"
 
@@ -221,8 +225,8 @@ check "the server is trimmed before it is installed" test -f "$runner/app/trimme
 check "Node takes no second room on the disk" grep -qF -- "-c $bin/node $runner/MeshRouter.new" "$fake/cp.log"
 check "the reminder folder is private without a tunnel" test "$(stat -f %Lp "$app")" = 700
 check "install has nothing to back up" backups 0
-mkdir -p "$runner/t3/userdata"
-echo "my chat" >"$runner/t3/userdata/chat"
+mkdir -p "$runner/data/userdata"
+echo "my chat" >"$runner/data/userdata/chat"
 run install
 check "installing again is safe" ok
 check "the same version needs no backup" backups 0
@@ -254,7 +258,7 @@ check "a refused update changes nothing" installed "$v1"
 run update
 check "update works" ok
 check "update installs the new version" installed "$v2"
-check "update backs up first, with the new version's command" grep -q "^$v2 $runner/t3\$" "$fake/backups.log"
+check "update backs up first, with the new version's command" grep -q "^$v2 $runner/data\$" "$fake/backups.log"
 
 echo "$v3" >"$fake/next"
 touch "$fake/backup-fails"
@@ -309,7 +313,7 @@ mv "$tmp/wrangler.jsonc" "$repo/apps/ai/gate/wrangler.jsonc"
 run renew
 check "renew stops on example values" failed
 check "and says so" says "example values"
-check "and issues nothing" absent "$runner/t3/sessions.json"
+check "and issues nothing" absent "$runner/data/sessions.json"
 echo "$own_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
 run renew 'mac; rm -rf /'
 check "renew refuses an unsafe name" failed
@@ -317,7 +321,7 @@ touch "$fake/no-network"
 run renew
 check "renew stops when it can't ask Cloudflare" failed
 check "and says what Cloudflare's program said" says "the network is down"
-check "and issues nothing then" absent "$runner/t3/sessions.json"
+check "and issues nothing then" absent "$runner/data/sessions.json"
 rm "$fake/no-network"
 touch "$fake/bad-reply"
 run renew
@@ -327,21 +331,21 @@ check "renew keeps the server response private" private_output_hidden
 rm "$fake/bad-reply"
 touch "$fake/no-token"
 run renew
-check "an empty reply leaves the gate alone" absent "$fake/secrets/T3_TOKEN_MAC"
+check "an empty reply leaves the gate alone" absent "$fake/secrets/MESH_TOKEN_MAC"
 rm "$fake/no-token"
-sessions() { [ "$(grep -o sessionId "$runner/t3/sessions.json" | wc -l | tr -d ' ')" = "$1" ]; }
+sessions() { [ "$(grep -o sessionId "$runner/data/sessions.json" | wc -l | tr -d ' ')" = "$1" ]; }
 run renew
 check "renew works" ok
-check "renew saves the secret for this Mac" grep -qx token-1 "$fake/secrets/T3_TOKEN_MAC"
+check "renew saves the secret for this Mac" grep -qx token-1 "$fake/secrets/MESH_TOKEN_MAC"
 echo '{ "name": "gate", "vars": { "GATE_SETTINGS": { "computers": [{ "id": "studio-3", "tokenSecret": "OTHER_NAME" }] } } }' \
   >"$repo/apps/ai/gate/wrangler.jsonc"
 run renew studio-3
 check "renew uses the secret's name from the settings" grep -q token- "$fake/secrets/OTHER_NAME"
-rm "$runner/t3/sessions.json"
+rm "$runner/data/sessions.json"
 echo "$own_gate" >"$repo/apps/ai/gate/wrangler.jsonc"
 run renew
 run renew studio-2
-check "renew takes another name" grep -qx token-2 "$fake/secrets/T3_TOKEN_STUDIO_2"
+check "renew takes another name" grep -qx token-2 "$fake/secrets/MESH_TOKEN_STUDIO_2"
 check "the old token stays until the gate uses the new one" sessions 2
 touch "$fake/gate-connects"
 run renew
@@ -376,14 +380,14 @@ END
 hook=$("$node" -e 'console.log(require("node:url").pathToFileURL(process.argv[1]).href)' "$tmp/osascript-hook.mjs")
 in_days() { "$node" -e 'console.log(new Date(Date.now() + Number(process.argv[1]) * 86400000).toISOString())' -- "$1"; }
 set_gate_token() {
-  mkdir -p "$tmp/t3"
+  mkdir -p "$tmp/chats"
   printf '[{"sessionId":"gate-1","client":{"label":"gate"},"issuedAt":"2026-01-01T00:00:00.000Z","expiresAt":"%s","lastConnectedAt":null}]\n' \
-    "$1" >"$tmp/t3/sessions.json"
-  rm -f "$tmp/t3/gate-token-ends"
+    "$1" >"$tmp/chats/sessions.json"
+  rm -f "$tmp/chats/gate-token-ends"
 }
 gate_token() {
   status=0
-  sandbox "$node" --import "$hook" "$ops/gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$tmp/t3" \
+  sandbox "$node" --import "$hook" "$ops/gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$tmp/chats" \
     >"$tmp/out" 2>&1 </dev/null || status=$?
 }
 messages() { [ "$(cat "$fake/messages" 2>/dev/null | wc -l | tr -d ' ')" = "$1" ]; }
@@ -565,8 +569,8 @@ check "and uninstall says so" says "$server"
 rm -f "$agents/$server.plist" "$fake/loaded/$server"
 run uninstall
 env_of() { plutil -extract "EnvironmentVariables.$1" raw -o - "$agents/$server.plist" 2>/dev/null; }
-this_mac_only() { [ "$(env_of T3CODE_HOST)" = 127.0.0.1 ] && ! env_of T3CODE_LAN >/dev/null; }
-on_the_network() { [ "$(env_of T3CODE_LAN)" = true ] && ! env_of T3CODE_HOST >/dev/null; }
+this_mac_only() { [ "$(env_of MESHROUTER_HOST)" = 127.0.0.1 ] && ! env_of MESHROUTER_LAN >/dev/null; }
+on_the_network() { [ "$(env_of MESHROUTER_LAN)" = true ] && ! env_of MESHROUTER_HOST >/dev/null; }
 run lan on
 check "lan needs an install" failed
 run install
@@ -651,7 +655,7 @@ run uninstall --remove-token
 # A code and link for a phone or another computer. The server's pair command makes them.
 codes() { cat "$fake/pair.log" 2>/dev/null | wc -l | tr -d ' '; }
 pairs() { [ "$(codes)" = "$1" ]; }
-paired() { [ "$(tail -n 1 "$fake/pair.log" 2>/dev/null)" = "pair --base-dir $runner/t3$1" ]; }
+paired() { [ "$(tail -n 1 "$fake/pair.log" 2>/dev/null)" = "pair --base-dir $runner/data$1" ]; }
 rm -f "${fake:?}/pair.log"
 run link
 check "link needs an install" says "Install MeshRouter first"
@@ -701,6 +705,39 @@ check "link with the server down says where to look" says "MeshRouter is not run
 # The installed stand-in server holds the text itself.
 no_code_saved() { ! grep -rqF --exclude=bin.mjs MADEUPCODE "$home"; }
 check "no code is kept in any file or log" no_code_saved
+# An install from before MeshRouter had its own names keeps its folder.
+. "$ops/old-names.env"
+rm -rf "$runner"
+mkdir -p "$runner/$OLD_DATA_FOLDER/userdata"
+echo "my chat" >"$runner/$OLD_DATA_FOLDER/userdata/chat"
+echo "$v1" >"$fake/head"
+run install
+check "an older install keeps its data folder" test "$(env_of MESHROUTER_HOME)" = "$runner/$OLD_DATA_FOLDER"
+check "and makes no second one" absent "$runner/data"
+run status
+check "status shows that folder" says "folder:     $runner/$OLD_DATA_FOLDER"
+: >"$fake/backups.log"
+echo "$v2" >"$fake/head"
+run install
+check "an update backs that folder up" grep -qx "$v2 $runner/$OLD_DATA_FOLDER" "$fake/backups.log"
+run undo
+# The program that undo brings back can be one that only knows the old names.
+for name in HOME HOST PORT NO_BROWSER TELEMETRY_ENABLED; do
+  check "undo gives the older program its $name" test "$(env_of "$OLD_ENV$name")" = "$(env_of "MESHROUTER_$name")"
+done
+run lan on
+check "with lan on too" test "$(env_of "${OLD_ENV}LAN")/$(env_of "${OLD_ENV}HOST" || true)" = true/
+echo "[{\"name\": \"${OLD_TOKEN_SECRET}MAC\"}]" >"$fake/secret-list"
+run renew
+check "renew keeps a secret's old name" test -s "$fake/secrets/${OLD_TOKEN_SECRET}MAC"
+echo "[{\"name\": \"${OLD_TOKEN_SECRET}MAC\"}, {\"name\": \"MESH_TOKEN_MAC\"}]" >"$fake/secret-list"
+rm "$fake/secrets/"*
+run renew
+check "but not when the new one is there" test -s "$fake/secrets/MESH_TOKEN_MAC"
+rm "$repo/apps/ai/ops/old-names.env"
+run status
+check "without the names file it stops" failed
+check "and says which" says "old-names.env is missing"
 
 if [ $failures != 0 ]; then echo "$failures failed."; exit 1; fi
 echo "All install checks passed."

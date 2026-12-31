@@ -11,6 +11,8 @@ final class T3SocksListener {
   typealias AccessRequest = (_ port: UInt16, _ done: @escaping (String?) -> Void) -> Void
 
   static let username = "t3"
+  /// The header a computer answers with when it refuses the port. JavaScript sets it before any page opens.
+  static var portRefusedHeader = ""
 
   private let queue = DispatchQueue(label: "com.t3tools.preview-tunnel")
   private let password: String
@@ -306,7 +308,7 @@ private final class T3SocksConnection {
           self.onOutcome(
             T3TunnelFailure.classify(
               status: response?.statusCode,
-              portRefused: response?.value(forHTTPHeaderField: "x-t3-tunnel-port-refused") != nil
+              portRefused: response?.value(forHTTPHeaderField: T3SocksListener.portRefusedHeader) != nil
             ))
           return self.finish(socksReply(replyFailure))
         }

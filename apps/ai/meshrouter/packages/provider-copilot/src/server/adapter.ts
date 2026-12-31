@@ -1,5 +1,6 @@
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   type OrchestrationV2ConversationMessage,
@@ -657,7 +658,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
         ),
         ...workspaceEnvironment(input.runtimePolicy, options.environment),
         // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
-        T3CODE_THREAD_ID: input.threadId,
+        ...withBothEnvNames({ T3CODE_THREAD_ID: input.threadId }),
       };
       const client = yield* sdk
         .open({ binaryPath: options.binaryPath, environment, cwd, threadId: input.threadId })

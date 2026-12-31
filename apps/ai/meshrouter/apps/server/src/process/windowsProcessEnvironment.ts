@@ -1,5 +1,6 @@
 import * as NodeModule from "node:module";
 
+import { envNamesOf } from "@t3tools/contracts/envNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
 import * as Context from "effect/Context";
@@ -44,7 +45,7 @@ export const NativeBinding = Context.Reference<typeof import("ffi-rs") | null>(
   },
 );
 
-/** Reads `pids` directly from each 64-bit process PEB via FFI; returns null if FFI cannot run. */
+/** Reads `pids`, under either spelling of `variable`, directly from each 64-bit process PEB via FFI; returns null if FFI cannot run. */
 export const readNativeWindowsProcessEnvironments = (
   loaded: typeof import("ffi-rs"),
   pids: ReadonlyArray<number>,
@@ -57,7 +58,7 @@ export const readNativeWindowsProcessEnvironments = (
     const pebBuf = Buffer.alloc(8);
     const paramsBuf = Buffer.alloc(PROCESS_PARAMETERS_BYTES);
     const readOut = Buffer.alloc(8);
-    const prefix = `${variable.toLowerCase()}=`;
+    const prefixes = envNamesOf(variable).map((name) => `${name.toLowerCase()}=`);
 
     const readInto = (handle: bigint, address: bigint, target: Buffer): boolean => {
       if (address === 0n || target.length === 0) return false;
@@ -122,10 +123,10 @@ export const readNativeWindowsProcessEnvironments = (
         let value: string | null = null;
         for (const entry of envBuf.toString("utf16le").split("\0")) {
           if (entry.length === 0) break;
-          if (
-            entry.length >= prefix.length &&
-            entry.slice(0, prefix.length).toLowerCase() === prefix
-          ) {
+          const prefix = prefixes.find(
+            (name) => entry.slice(0, name.length).toLowerCase() === name,
+          );
+          if (prefix !== undefined) {
             value = entry.slice(prefix.length);
             break;
           }
@@ -167,7 +168,7 @@ public static class T3ProcessEnvironment {
     return ReadProcessMemory(handle, address, buffer, new IntPtr(size), out read) && read.ToInt64() == size ? buffer : null;
   }
   static string Field(string text) { return text.Replace('\\t', ' ').Replace('\\r', ' ').Replace('\\n', ' '); }
-  public static string Describe(int pid, string name) {
+  public static string Describe(int pid, string names) {
     if (IntPtr.Size != 8) return null;
     var handle = OpenProcess(0x0410, false, pid);
     if (handle == IntPtr.Zero) return null;
@@ -186,7 +187,10 @@ public static class T3ProcessEnvironment {
       if (environment == null) return null;
       string value = null;
       foreach (var entry in Encoding.Unicode.GetString(environment).Split('\\0')) {
-        if (entry.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) { value = entry.Substring(name.Length + 1); break; }
+        foreach (var name in names.Split(',')) {
+          if (value == null && entry.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) value = entry.Substring(name.Length + 1);
+        }
+        if (value != null) break;
       }
       return pid + "\\t" + info[5].ToInt64() + "\\t" + (value == null ? "0\\t" : "1\\t" + Field(value)) + "\\t" + Field(Encoding.Unicode.GetString(commandLine));
     } finally {
@@ -196,7 +200,7 @@ public static class T3ProcessEnvironment {
 }
 '@
 foreach ($id in ([Console]::In.ReadToEnd() -split ',')) {
-  $row = [T3ProcessEnvironment]::Describe([int]$id, '${variable}')
+  $row = [T3ProcessEnvironment]::Describe([int]$id, '${envNamesOf(variable).join(",")}')
   if ($row) { Write-Output $row }
 }
 `;

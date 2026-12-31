@@ -1,7 +1,7 @@
 # MeshRouter for iPhone
 
 > [!NOTE]
-> To put the app on your own iPhone and Watch, follow [the install guide](../../../../../docs/guides/install-iphone.md). There is no App Store version and no Android app. This page is for developers and comes mostly from T3 Code, so it still names T3 Code's builds, Android and services that MeshRouter doesn't use.
+> To put the app on your own iPhone and Watch, follow [the install guide](../../../../../docs/guides/install-iphone.md). There is no App Store version and no Android app. This page is for developers and is mostly older than MeshRouter, so it still names builds, Android and services that MeshRouter doesn't use.
 
 ## Quickstart
 

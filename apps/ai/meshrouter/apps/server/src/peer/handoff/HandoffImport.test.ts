@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -35,6 +36,21 @@ it.effect("checks bundle ownership before looking up the upload", () =>
       message: "Only the caller that prepared a pending upload can import it.",
     });
     expect(owners.owns(attachmentId, "client:sender")).toBe(true);
+
+    // The other computer compares this text, and an older one has the tool's old name in it.
+    const notPending = yield* handoffs
+      .applyBundle({
+        projectId: ProjectId.make("project-1"),
+        repoRoot: "/unused",
+        handoffId: "handoff",
+        uploadOwner: "client:sender",
+        fenced: false,
+        bundle: { attachmentId: "thread-1", branch: null, tip: "", snapshot: "" },
+      })
+      .pipe(Effect.flip);
+    expect(notPending).toMatchObject({
+      message: `The file must be a pending upload from ${OLD_TOOL}attachment_prepare_upload.`,
+    });
   }).pipe(
     Effect.provide(
       Layer.merge(HandoffImport.layer, PendingUploadOwners.layer).pipe(

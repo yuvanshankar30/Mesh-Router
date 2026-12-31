@@ -15,14 +15,17 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use MeshRouter in another app 
 
 - **Claude Code**:
   ```sh
-  claude mcp add --transport http t3 https://<environment-address>/mcp
-  claude mcp login t3   # add --no-browser on headless computers
+  claude mcp add --transport http my-meshrouter https://<environment-address>/mcp
+  claude mcp login my-meshrouter   # add --no-browser on headless computers
   ```
 - **Codex**:
   ```sh
-  codex mcp add t3 --url https://<environment-address>/mcp
-  codex mcp login t3    # add --no-browser on headless computers
+  codex mcp add my-meshrouter --url https://<environment-address>/mcp
+  codex mcp login my-meshrouter    # add --no-browser on headless computers
   ```
+
+Don't name it plain `meshrouter`: agents that run inside MeshRouter already have a server with that name.
+
 - **ChatGPT / other OAuth MCP clients**: Add a custom remote MCP server pointing to `https://<environment-address>/mcp` with **OAuth** authentication (no client ID or secret needed).
 
 ## Approve access and permissions

@@ -8,6 +8,7 @@ import {
   type DiscoveredLocalServer,
   type PreviewStopLocalServerInput,
 } from "@t3tools/contracts/preview";
+import { envNamesOf } from "@t3tools/contracts/envNames";
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
@@ -441,25 +442,30 @@ const lsofProcessIds = (raw: string): ReadonlyArray<number> => {
   return [...pids];
 };
 
-const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_THREAD_ENV}=(\\S+)`);
-const AGENT_MCP_SERVER_ASSIGNMENT = new RegExp(`(?:^|\\s)${AGENT_MCP_SERVER_ENV}=`);
+// Processes that an earlier version started carry only the old names.
+const AGENT_THREAD_NAMES = envNamesOf(AGENT_THREAD_ENV);
+const AGENT_MCP_SERVER_NAMES = envNamesOf(AGENT_MCP_SERVER_ENV);
+const AGENT_THREAD_ASSIGNMENT = new RegExp(`(?:^|\\s)(?:${AGENT_THREAD_NAMES.join("|")})=(\\S+)`);
+const AGENT_MCP_SERVER_ASSIGNMENT = new RegExp(`(?:^|\\s)(?:${AGENT_MCP_SERVER_NAMES.join("|")})=`);
 
 /** A browser an agent's tool drives listens only for DevTools, which is not a page to preview. */
 const DEVTOOLS_PORT_ARGUMENT = /(?:^|[\s\0])--remote-debugging-port=/;
 
 /** Reads NUL-separated entries, as in `/proc/<pid>/environ`. */
 const parseEnvironThread = (raw: string): ThreadId | null => {
-  const prefix = `${AGENT_THREAD_ENV}=`;
-  const value = raw
-    .split("\0")
-    .find((entry) => entry.startsWith(prefix))
-    ?.slice(prefix.length)
-    .trim();
+  const entries = raw.split("\0");
+  const value = AGENT_THREAD_NAMES.flatMap((name) =>
+    entries
+      .filter((entry) => entry.startsWith(`${name}=`))
+      .map((entry) => entry.slice(name.length + 1).trim()),
+  )[0];
   return value ? ThreadId.make(value) : null;
 };
 
 const hasEnvironMcpServer = (raw: string): boolean =>
-  raw.split("\0").some((entry) => entry.startsWith(`${AGENT_MCP_SERVER_ENV}=`));
+  raw
+    .split("\0")
+    .some((entry) => AGENT_MCP_SERVER_NAMES.some((name) => entry.startsWith(`${name}=`)));
 
 /**
  * A listener with an agent thread in its environment. The CLI itself, a child of this server or

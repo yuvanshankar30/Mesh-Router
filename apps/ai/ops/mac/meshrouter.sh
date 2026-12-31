@@ -73,13 +73,13 @@ check_needs() {
 install_reminder() {
   local label=com.example.meshrouter.token plist value
   plist="$agents/$label.plist"
-  cp "$here/../gate-token.mjs" "$app/gate-token.mjs"
+  cp "$here/../gate-token.mjs" "$here/../old-names.env" "$app/"
   plutil -create xml1 "$plist"
   plutil -insert Label -string "$label" "$plist"
   plutil -insert MeshRouterInstall -bool true "$plist"
   plutil -insert StartCalendarInterval -json '{"Hour": 10, "Minute": 0}' "$plist"
   plutil -insert ProgramArguments -array "$plist"
-  for value in "$runner/MeshRouter" "$app/gate-token.mjs" remind "$runner/app/dist/bin.mjs" "$runner/t3"; do
+  for value in "$runner/MeshRouter" "$app/gate-token.mjs" remind "$runner/app/dist/bin.mjs" "$data"; do
     plutil -insert ProgramArguments -string "$value" -append "$plist"
   done
   launchctl bootout "$domain/$label" 2>/dev/null || true
@@ -144,16 +144,22 @@ replace_services() {
 }
 
 # Whether the service lets the network in. The file runner/lan is only the choice for the next time
-# the service is written.
+# the service is written. A service from before has only the old names.
 server_plist="$agents/com.example.meshrouter.server.plist"
-lan_open() { [ "$(plutil -extract EnvironmentVariables.T3CODE_LAN raw -o - "$server_plist" 2>/dev/null)" = true ]; }
+lan_named() { [ "$(plutil -extract "EnvironmentVariables.$1LAN" raw -o - "$server_plist" 2>/dev/null)" = true ]; }
+lan_open() { lan_named MESHROUTER_ || lan_named "$OLD_ENV"; }
 
 # Closes a service that lets the network in, whatever else went wrong.
 close_lan() {
   lan_open || return 0
   launchctl bootout "$domain/com.example.meshrouter.server" 2>/dev/null || true
-  if plutil -insert EnvironmentVariables.T3CODE_HOST -string 127.0.0.1 "$server_plist" &&
-    plutil -remove EnvironmentVariables.T3CODE_LAN "$server_plist"; then
+  local start
+  for start in MESHROUTER_ "$OLD_ENV"; do
+    ! lan_named "$start" ||
+      { plutil -insert "EnvironmentVariables.${start}HOST" -string 127.0.0.1 "$server_plist" &&
+        plutil -remove "EnvironmentVariables.${start}LAN" "$server_plist"; } || break
+  done
+  if ! lan_open; then
     for _ in 1 2 3 4 5; do launchctl bootstrap "$domain" "$server_plist" 2>/dev/null && break; sleep 1; done
   else
     rm -f "${server_plist:?}"
@@ -188,6 +194,7 @@ install() {
 status() {
   [ -d "$runner/app" ] || stop "MeshRouter is not installed."
   echo "version:    $(version "$runner/app")"
+  echo "folder:     $data"
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi

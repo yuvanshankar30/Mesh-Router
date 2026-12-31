@@ -1,3 +1,4 @@
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeUtil from "node:util";
@@ -524,7 +525,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             environment: {
               ...options.environment,
               ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
-              T3CODE_THREAD_ID: input.threadId,
+              ...withBothEnvNames({ T3CODE_THREAD_ID: input.threadId }),
             },
             mcpSession,
             extensionPath,
@@ -3442,7 +3443,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 environment: {
                   ...options.environment,
                   ...copyInput.environment,
-                  T3CODE_THREAD_ID: input.threadId,
+                  ...withBothEnvNames({ T3CODE_THREAD_ID: input.threadId }),
                 },
                 mcpSession,
                 extensionPath,

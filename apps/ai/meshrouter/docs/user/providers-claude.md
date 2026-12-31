@@ -64,5 +64,5 @@ To run Claude Code on an API key from OpenRouter, Anthropic, another provider, o
 
 **CLIProxyAPI**: To keep Claude's prompt cache working through a [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) hub:
 
-1. Add `t3-code` to `upstream.claude.header-defaults.native-entrypoints` in the hub's config. Without it, the hub rewrites MeshRouter's requests, and a chat can write most of its history to the cache again.
+1. Add the name in `OLD_CLAUDE_ENTRYPOINT`, in [`legacyNames.ts`](../../packages/contracts/src/legacyNames.ts), to `upstream.claude.header-defaults.native-entrypoints` in the hub's config. MeshRouter sends the same name as before, so a hub that has it needs no change. Without it, the hub rewrites MeshRouter's requests, and a chat can write most of its history to the cache again.
 2. Then add `ENABLE_PROMPT_CACHING_1H=1` to the Claude instance's **Environment variables**. Without it, the cache lasts 5 minutes instead of 1 hour.

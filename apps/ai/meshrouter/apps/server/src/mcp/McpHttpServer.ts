@@ -1,3 +1,4 @@
+import { otherToolName } from "@t3tools/contracts/mcpNames";
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -1880,6 +1881,58 @@ const withoutUndeclaredToolSummary = (
   return rest;
 };
 
+/** The client a call came from, for a tool that calls another one. */
+const callerOf = (context: Context.Context<never>) => {
+  const requestContext = Context.getOrUndefined(context, McpSchema.McpRequestContext);
+  return (
+    Context.getOrUndefined(context, McpSchema.McpServerClient) ??
+    McpSchema.McpServerClient.of({
+      clientId: 0,
+      clientCapabilities: requestContext?.clientCapabilities ?? {},
+      clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
+      protocolVersion: enabledWhenFallbackClient.protocolVersion,
+      initializePayload: {
+        protocolVersion: enabledWhenFallbackClient.protocolVersion,
+        capabilities: requestContext?.clientCapabilities ?? {},
+        clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
+      },
+      getClient: Effect.die("Stateless MCP requests do not expose a client RPC handle."),
+    })
+  );
+};
+
+/**
+ * Answers a call that uses a tool's other spelling: an older linked computer and an agent that was started before the
+ * rename know the one from before. It is never listed. Computers read each other's errors, so an error names the tool as
+ * the caller did.
+ */
+export const layerOtherToolNames = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const served = (name: string) => server.tools.some(({ tool }) => tool.name === name);
+    yield* server.addToolSource({
+      owns: (name) => {
+        const other = otherToolName(name);
+        return other !== undefined && !served(name) && served(other);
+      },
+      list: Effect.succeed([]),
+      call: (asked, args) =>
+        Effect.withFiber((fiber) => {
+          const name = otherToolName(asked) ?? asked;
+          return server.callTool({ name, arguments: args }).pipe(
+            Effect.provideService(McpSchema.McpServerClient, callerOf(fiber.context)),
+            Effect.mapError((error) => {
+              const message = error.message.replaceAll(`'${name}'`, `'${asked}'`);
+              return isMcpInvalidParams(error)
+                ? new McpSchema.InvalidParams({ message })
+                : new McpSchema.InternalError({ message });
+            }),
+          );
+        }),
+    });
+  }),
+);
+
 /**
  * Runs a deferred MeshRouter MCP tool by name for ACP harnesses that freeze their tool list
  * per turn. Registered directly on `McpServer` so image results pass through intact.
@@ -1956,21 +2009,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
             new McpSchema.InvalidParams({ message: "arguments must be a JSON object." }),
           );
         }
-        const requestContext = Context.getOrUndefined(fiber.context, McpSchema.McpRequestContext);
-        const client =
-          Context.getOrUndefined(fiber.context, McpSchema.McpServerClient) ??
-          McpSchema.McpServerClient.of({
-            clientId: 0,
-            clientCapabilities: requestContext?.clientCapabilities ?? {},
-            clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
-            protocolVersion: enabledWhenFallbackClient.protocolVersion,
-            initializePayload: {
-              protocolVersion: enabledWhenFallbackClient.protocolVersion,
-              capabilities: requestContext?.clientCapabilities ?? {},
-              clientInfo: requestContext?.clientInfo ?? enabledWhenFallbackClient.clientInfo,
-            },
-            getClient: Effect.die("Stateless MCP requests do not expose a client RPC handle."),
-          });
+        const client = callerOf(fiber.context);
         return server
           .callTool({
             name,
@@ -2121,7 +2160,7 @@ export const layerMilestoneEvents = Layer.effectDiscard(
 );
 
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
+  Layer.mergeAll(layerTools, layerToolSearch, layerOtherToolNames, layerMilestoneEvents).pipe(
     Layer.provide(ToolFailures.layer),
   ),
 );

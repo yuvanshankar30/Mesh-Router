@@ -3,6 +3,7 @@ import { normalizeLineBreaks, type FileContents } from "@pierre/diffs";
 import { Editor, type EditorFactory, type EditorOptions, type Marker } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_WORKFLOW_GLOBAL } from "@t3tools/contracts/legacyNames";
 import type { WorkflowDefinitionProblem } from "@t3tools/contracts/workflow";
 import {
   isAtomCommandInterrupted,
@@ -26,7 +27,7 @@ import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "../files/useEditableAfterHighlight";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import newWorkflow from "./newWorkflow.js.template?raw";
+import newWorkflowTemplate from "./newWorkflow.js.template?raw";
 import {
   type DiskChange,
   diskChange,
@@ -34,6 +35,9 @@ import {
   staleAfterSave,
 } from "./WorkflowDefinitionEditor.logic";
 import { WorkflowsEmpty } from "./WorkflowsEmpty";
+
+// Computers from before know only this name for the object, so a new file starts with it.
+const NEW_WORKFLOW = newWorkflowTemplate.replace("__WORKFLOWS__", OLD_WORKFLOW_GLOBAL);
 
 type DefinitionEditor = Editor<"file", undefined, undefined>;
 const createEditor: EditorFactory<undefined, undefined> = (editorType, options, editStateKey) =>
@@ -494,7 +498,7 @@ export default function WorkflowDefinitionEditor({
             source={shown?.source ?? ""}
             revision={revision}
             onDisk={shown?.problems ?? []}
-            {...(shown === null ? { draft: newWorkflow } : {})}
+            {...(shown === null ? { draft: NEW_WORKFLOW } : {})}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
             onDeleted={onDeleted}

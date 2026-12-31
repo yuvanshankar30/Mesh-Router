@@ -1,6 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- builds real worktree layouts on disk.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -58,12 +60,24 @@ describe("resolveGitWorktreePath", () => {
 });
 
 describe("resolveWorktreeT3Home", () => {
-  it.effect("answers with .t3 before the dev runner creates it", () =>
+  it.effect("answers with the new folder before the dev runner creates it", () =>
     Effect.gen(function* () {
       const { root, nested } = yield* makeRepo("worktree");
       const home = yield* resolveWorktreeT3Home(nested);
-      assert.equal(home, NodePath.join(NodePath.resolve(root), ".t3"));
+      assert.equal(home, NodePath.join(NodePath.resolve(root), FOLDER));
       assert.isFalse(NodeFS.existsSync(home ?? ""));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps the data of a worktree from before the new name", () =>
+    Effect.gen(function* () {
+      const { root, nested } = yield* makeRepo("worktree");
+      const before = NodePath.join(NodePath.resolve(root), OLD_FOLDER);
+      NodeFS.mkdirSync(NodePath.join(before, "userdata"), { recursive: true });
+      assert.equal(yield* resolveWorktreeT3Home(nested), before);
+      const current = NodePath.join(NodePath.resolve(root), FOLDER);
+      NodeFS.mkdirSync(NodePath.join(current, "userdata"), { recursive: true });
+      assert.equal(yield* resolveWorktreeT3Home(nested), current);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

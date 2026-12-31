@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { OLD_THEME_ROSE } from "@t3tools/contracts/legacyNames";
 import * as NetService from "@t3tools/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -73,6 +74,24 @@ describe("t3 theme", () => {
       assert.equal(settings.enableProviderUpdateChecks, false);
       assert.deepEqual(settings.somethingFromANewerBuild, { nested: true });
     }),
+  );
+
+  it.effect(
+    "saves the id clients know for a built-in theme's name, and still takes the old one",
+    () =>
+      Effect.gen(function* () {
+        const baseDir = makeBaseDir();
+        for (const name of ["rose", OLD_THEME_ROSE]) {
+          yield* runCli(["theme", "set", name, "--base-dir", baseDir]);
+          assert.equal(readSettings(baseDir).defaultTheme, OLD_THEME_ROSE);
+        }
+        // A theme of the person's own with that name wins.
+        const own = NodePath.join(baseDir, "rose.json");
+        NodeFS.writeFileSync(own, NIGHTFALL_THEME_JSON);
+        yield* runCli(["theme", "set", own, "--base-dir", baseDir]);
+        yield* runCli(["theme", "set", "rose", "--base-dir", baseDir]);
+        assert.equal(readSettings(baseDir).defaultTheme, "rose");
+      }),
   );
 
   it.effect("publishes a .json theme file under its filename and sets it", () =>

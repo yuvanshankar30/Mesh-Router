@@ -1,6 +1,6 @@
 #!/bin/sh
 # Stops and removes the LaunchAgents. The token file is kept unless --remove-token is given, and
-# the runner's threads and projects (runner/t3, runner/projects) are always kept.
+# the runner's threads and projects (runner/data, runner/projects) are always kept.
 # MeshRouter is not touched.
 set -eu
 
@@ -24,7 +24,7 @@ rm -rf "$app/runner/app" "$app/runner/app.new" "$app/runner/app.old"
 rm -f "$app/runner/switch.note" "$app/runner/lan"
 rm -f "$HOME/Library/LaunchAgents/$reminder.plist" "$app/gate-token.mjs"
 rm -f "$HOME/Library/LaunchAgents/$server.plist" "$app/runner/MeshRouter" "$app/runner/server.log"
-rm -f "$plist" "$app/meshrouter-tunnel.mjs" "$app/config.json" \
+rm -f "$plist" "$app/old-names.env" "$app/meshrouter-tunnel.mjs" "$app/config.json" \
   "$app/tunnel.log" "$app/tunnel.log.1" "$app/launchd-error.log"
 if [ "${1:-}" = --remove-token ]; then
   rm -f "$app/tunnel-token"

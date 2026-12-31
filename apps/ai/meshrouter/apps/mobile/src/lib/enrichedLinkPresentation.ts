@@ -18,6 +18,7 @@ import {
   formatComposerContextHref,
   parseComposerContextHref,
 } from "@t3tools/shared/composerContextReferences";
+import { OLD_THREAD_LINK } from "@t3tools/contracts/legacyNames";
 import { hasThreadLinks, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { INLINE_CODE_FILE_LINK_REGEX } from "@t3tools/shared/markdownLinks";
 
@@ -54,6 +55,8 @@ export function enrichedThreadLinkPresentation(
   };
 }
 
+const THREAD_LINK = new RegExp(`\\]\\(<?(${OLD_THREAD_LINK}://v[12]/[^\\s>)]+)>?\\)`, "g");
+
 export interface ThreadChipTarget {
   readonly href: string;
   readonly environmentId: EnvironmentId;
@@ -68,7 +71,7 @@ export function threadChipTargets(
 ): ReadonlyArray<ThreadChipTarget> {
   const targets = new Map<string, ThreadChipTarget>();
   if (hasThreadLinks(markdown)) {
-    for (const [, href = ""] of markdown.matchAll(/\]\(<?(t3-thread:\/\/v[12]\/[^\s>)]+)>?\)/g)) {
+    for (const [, href = ""] of markdown.matchAll(THREAD_LINK)) {
       const link = parseThreadLinkHref(href);
       if (link) {
         targets.set(href, {

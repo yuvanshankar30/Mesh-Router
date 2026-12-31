@@ -1,4 +1,3 @@
-import { requireNativeModule } from "expo";
 import { getMessages, msg } from "gt-react-native";
 import { translatableError } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -29,6 +28,7 @@ import { assetEnvironment } from "../state/assets";
 import { environmentSession } from "../state/session";
 import { environmentThreadShells } from "../state/threads";
 import { workspaceConnections } from "../state/workspace";
+import { composerClipboard } from "../native/composerClipboard";
 import { downloadAttachmentForPreview } from "./attachmentDownload";
 import { notifyClipboardWriteStart } from "./clipboardWriteObserver";
 import {
@@ -54,16 +54,6 @@ function checkAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new Error("Context import cancelled");
 }
 
-const nativeClipboard = () =>
-  requireNativeModule<{
-    writeContextClipboard: (text: string, fragment: string) => Promise<void>;
-    attachContextClipboard?: (
-      text: string,
-      fragment: string,
-      expectedText?: string,
-    ) => Promise<void>;
-  }>("T3ComposerEditor");
-
 export function writeComposerContextClipboard(
   text: string,
   fragment: ComposerContextClipboardFragment,
@@ -74,7 +64,7 @@ export function writeComposerContextClipboard(
     return Promise.reject(
       translatableError(msg("This context selection is too large to copy. Select fewer items.")),
     );
-  return nativeClipboard().writeContextClipboard(text, encoded);
+  return composerClipboard().writeContextClipboard(text, encoded);
 }
 
 /** Attaches context metadata to the current clipboard entry while preserving rich representations. */
@@ -89,7 +79,7 @@ export function attachComposerContextClipboard(
     return Promise.reject(
       translatableError(msg("This context selection is too large to copy. Select fewer items.")),
     );
-  const clipboard = nativeClipboard();
+  const clipboard = composerClipboard();
   if (clipboard.attachContextClipboard) {
     return clipboard.attachContextClipboard(text, encoded, expectedText ?? text);
   }

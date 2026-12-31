@@ -3,7 +3,11 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import tailwindColors from "tailwindcss/colors";
-import { BUILT_IN_THEME_IDS, type BuiltInThemeId } from "@t3tools/shared/themePalettes";
+import {
+  BUILT_IN_THEME_IDS,
+  shownThemeId,
+  type BuiltInThemeId,
+} from "@t3tools/shared/themePalettes";
 
 import {
   getMobileThemeVariables,
@@ -114,7 +118,7 @@ const ADAPTIVE_COLORS: Readonly<Record<string, readonly [light: string, dark: st
 };
 
 export const customThemeNames = BUILT_IN_THEME_IDS.flatMap((themeId) =>
-  APPEARANCES.map((appearance) => `${themeId}-${appearance}`),
+  APPEARANCES.map((appearance) => `${shownThemeId(themeId)}-${appearance}`),
 );
 
 // The app shows two status hues, green and red. These names keep the Tailwind family they had, so
@@ -175,7 +179,7 @@ export const renderUniwindThemesCSS = () => {
     ),
     ...BUILT_IN_THEME_IDS.flatMap((themeId) =>
       APPEARANCES.map((appearance) =>
-        renderVariant(`${themeId}-${appearance}`, variablesFor(themeId, appearance)),
+        renderVariant(`${shownThemeId(themeId)}-${appearance}`, variablesFor(themeId, appearance)),
       ),
     ),
   ];

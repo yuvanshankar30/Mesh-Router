@@ -1,15 +1,14 @@
 # MeshRouter app rules
 
-MeshRouter is an unofficial fork of an MIT project (see `LICENSE`). It is not made, endorsed or
-supported by that team. Keep the credit in the README and the copyright lines in `LICENSE`.
+MeshRouter is MIT (see `LICENSE`). Keep `third-party-licenses/base-code.txt` and its entry in
+`third-party-licenses.config.json`: the law needs them.
 
 It prompts coding agents from a browser, Mac, iPhone or Apple Watch. `apps/server` is a Node
 WebSocket server that wraps the provider CLIs. The hosted copy puts a Cloudflare Worker
 (`../gate`) in front for sign-in and to proxy to each computer.
 
 Read the root [AGENTS.md](../../../AGENTS.md) first: repo layout, checks, branch and pull request
-rules, and what never goes in. This file covers the app only. The `CONTRIBUTING.md` here is T3
-Code's upstream file; this repo's guide is the root [CONTRIBUTING.md](../../../CONTRIBUTING.md).
+rules, and what never goes in. This file covers the app only.
 
 ## Surfaces and code
 
@@ -22,9 +21,9 @@ MeshRouter is for Apple devices and the browser. There is no Android app and no 
 - `packages/contracts`: Effect/Schema wire contracts. `packages/shared`: shared runtime utilities.
   `packages/client-runtime`: connection and domain state shared by web and mobile.
 
-Desktop, `apps/mobile-nitro`, `apps/marketing`, `evals` and `.repos` are not in this repo (see
-`SNAPSHOT.md`). The hosted site is served by our own gate, not the original project's. The gate blocks T3
-Connect routes and the apps turn T3 Connect off.
+Desktop, `apps/mobile-nitro`, `apps/marketing`, `evals` and `.repos` are not in this repo. The
+hosted site is served by our own gate. The gate blocks T3 Connect routes and the apps turn T3
+Connect off.
 
 ## Hit every surface
 
@@ -54,8 +53,10 @@ A change works on every surface it touches. Before calling a feature or fix done
 - Never set `VITE_HTTP_URL` or `VITE_WS_URL` for dev. Dev is single-origin and Vite proxies
   `/api`, `/ws`, `/oauth` and `/.well-known`. Setting them bakes localhost into the bundle and
   silently breaks every remote browser.
-- Never write to a live data folder. Chats and settings live in `~/.t3` unless `T3CODE_HOME` is
-  set. For tests use a copy and its own folder, e.g. `T3CODE_HOME=~/.meshrouter`.
+- Never write to a live data folder. Chats and settings live in `~/.meshrouter`, or in the folder of
+  an install from before that name (`OLD_FOLDER` in `packages/contracts/src/legacyNames.ts`), unless
+  `T3CODE_HOME` is set. For tests use a copy and its own folder, e.g.
+  `T3CODE_HOME=~/.meshrouter-test`.
 - Never kill by name or pattern (`pkill -f`, `kill` on a matched path). Kill only a PID you
   started.
 - Start dev servers and builds in your own shell, so they exit with it. Never detach them.

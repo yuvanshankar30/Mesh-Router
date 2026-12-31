@@ -5,6 +5,10 @@ public final class T3PreviewTunnelModule: Module {
   public func definition() -> ModuleDefinition {
     Name("T3PreviewTunnel")
 
+    Function("setPortRefusedHeader") { (name: String) in
+      T3SocksListener.portRefusedHeader = name
+    }
+
     Function("resolveAccess") { (requestId: String, url: String?) in
       T3TunnelAccess.shared.resolve(requestId: requestId, url: url)
     }

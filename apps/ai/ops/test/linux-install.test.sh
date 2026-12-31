@@ -9,6 +9,7 @@ node=$(command -v node) || { echo "needs Node" >&2; exit 1; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/meshrouter-linux.XXXXXX")
 tmp=$(cd "$tmp" && pwd -P)
 trap 'rm -rf "${tmp:?}"' EXIT
+. "$ops/old-names.env"
 
 # Spaces and % in HOME: both mean something in a unit file.
 fake=$tmp/fake home="$tmp/my home 100%" repo=$tmp/repo bin=$tmp/bin
@@ -158,7 +159,7 @@ const option = (name) => args[args.indexOf(name) + 1];
 const version = readFileSync(path.join(import.meta.dirname, "..", "meshrouter-version"), "utf8").trim();
 
 if (args[0] === "backup") {
-  if (args.includes("--help")) console.log("t3 backup [--out] [--keep]");
+  if (args.includes("--help")) console.log("meshrouter backup [--out] [--keep]");
   else {
     mkdirSync(path.join(option("--base-dir"), "backups", `meshrouter-backup-${Date.now()}`), {
       recursive: true,
@@ -173,7 +174,7 @@ if (args[0] === "backup") {
   }
   console.log("Pairing URL: https://fake.example/pair#token=MADEUPCODE\nToken: MADEUPCODE");
 } else {
-  const file = path.join(process.env.T3CODE_HOME, "sessions.json");
+  const file = path.join(process.env.MESHROUTER_HOME, "sessions.json");
   const sessions = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
   if (args[2] === "list") console.log(JSON.stringify(sessions));
   else if (args[2] === "issue") {
@@ -226,10 +227,10 @@ installed() { [ "$(cat "$runner/app/meshrouter-version")" = "$1" ]; }
 backups() { [ "$(cat "$fake/backups.log" 2>/dev/null | wc -l | tr -d ' ')" = "$1" ]; }
 running() { [ -f "$fake/loaded/$1" ]; }
 absent() { [ ! -e "$1" ]; }
-chats_kept() { [ "$(cat "$runner/t3/userdata/chat")" = "my chat" ]; }
+chats_kept() { [ "$(cat "$runner/data/userdata/chat")" = "my chat" ]; }
 has_line() { grep -qxF -- "$2" "$1"; }
 private() { case $(ls -ld "$1") in "$2"*) true ;; *) false ;; esac; }
-paired() { [ "$(tail -n 1 "$fake/pair.log" 2>/dev/null)" = "pair --base-dir $runner/t3$1" ]; }
+paired() { [ "$(tail -n 1 "$fake/pair.log" 2>/dev/null)" = "pair --base-dir $runner/data$1" ]; }
 codes() { cat "$fake/pair.log" 2>/dev/null | wc -l | tr -d ' '; }
 pairs() { [ "$(codes)" = "$1" ]; }
 unit_path=${runner//\%/%%}
@@ -272,12 +273,12 @@ check "the unit carries the marker" test "$(head -n 1 "$unit")" = "# MeshRouterI
 check "the server's pairing output is discarded" has_line "$unit" "StandardOutput=null"
 check "errors are kept" has_line "$unit" "StandardError=append:$unit_path/server.log"
 check "it starts again after a crash" has_line "$unit" "Restart=always"
-check "for this computer only" has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"'
-check "on its port" has_line "$unit" 'Environment="T3CODE_PORT=47821"'
+check "for this computer only" has_line "$unit" 'Environment="MESHROUTER_HOST=127.0.0.1"'
+check "on its port" has_line "$unit" 'Environment="MESHROUTER_PORT=47821"'
 check "spaces and % in HOME are written as systemd reads them" has_line "$unit" \
   "ExecStart=:\"$unit_path/MeshRouter\" \"$unit_path/app/dist/bin.mjs\" serve"
 check "so is the working folder" has_line "$unit" "WorkingDirectory=$unit_path/projects"
-check "and the data folder" has_line "$unit" "Environment=\"T3CODE_HOME=$unit_path/t3\""
+check "and the data folder" has_line "$unit" "Environment=\"MESHROUTER_HOME=$unit_path/data\""
 check "PATH is the login shell's" has_line "$unit" "Environment=\"PATH=${home//\%/%%}/agents bin:/opt/100%%/bin:/usr/bin\""
 check "the program folder is private" private "$app" drwx------
 check "and so is the runner" private "$runner" drwx------
@@ -287,8 +288,8 @@ check "Tailscale among them" says "link --tailscale"
 check "and an address of your own" says "link --address https://"
 check "and shows no code" pairs 0
 check "no tunnel without a website" absent "$units/$tunnel"
-mkdir -p "$runner/t3/userdata"
-echo "my chat" >"$runner/t3/userdata/chat"
+mkdir -p "$runner/data/userdata"
+echo "my chat" >"$runner/data/userdata/chat"
 run install
 check "installing again is safe" ok
 check "the same version needs no backup" backups 0
@@ -354,8 +355,8 @@ run lan
 check "lan needs on or off" failed
 run lan on
 check "lan on works" ok
-check "lan on lets the network in" has_line "$unit" 'Environment="T3CODE_LAN=true"'
-check "with no fixed host left" has_line "$unit" "UnsetEnvironment=T3CODE_HOST"
+check "lan on lets the network in" has_line "$unit" 'Environment="MESHROUTER_LAN=true"'
+check "with no fixed host left" has_line "$unit" "UnsetEnvironment=MESHROUTER_HOST ${OLD_ENV}HOST"
 check "and names the next step" says "For a code: "
 run status
 check "status says lan is on" says "lan:        on"
@@ -365,9 +366,9 @@ run link
 check "with lan on, link needs no flag" paired ""
 run lan off
 check "lan off works" ok
-check "lan off is for this computer only again" has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"'
+check "lan off is for this computer only again" has_line "$unit" 'Environment="MESHROUTER_HOST=127.0.0.1"'
 run install --lan
-check "install --lan turns lan on" has_line "$unit" 'Environment="T3CODE_LAN=true"'
+check "install --lan turns lan on" has_line "$unit" 'Environment="MESHROUTER_LAN=true"'
 check "and ends with a code" says "MADEUPCODE"
 
 # update
@@ -386,7 +387,7 @@ run update
 check "update works" ok
 check "update installs the new version" installed "$v2"
 check "update backs up first" backups 1
-check "update keeps lan on" has_line "$unit" 'Environment="T3CODE_LAN=true"'
+check "update keeps lan on" has_line "$unit" 'Environment="MESHROUTER_LAN=true"'
 check "update prints no code" silent "MADEUPCODE"
 check "and makes none" pairs "$before"
 
@@ -407,7 +408,7 @@ run lan off
 run install --lan
 check "--lan with a version that does not start fails" failed
 check "and lan stays off" absent "$runner/lan"
-check "in the service too" has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"'
+check "in the service too" has_line "$unit" 'Environment="MESHROUTER_HOST=127.0.0.1"'
 unset_fake broken
 run install
 check "the next install works" installed "$v3"
@@ -452,11 +453,11 @@ check "and the unit" absent "$unit"
 check "and stops the server" absent "$fake/loaded/$server"
 check "uninstall keeps the chats" chats_kept
 run install
-check "uninstall forgets lan" has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"'
+check "uninstall forgets lan" has_line "$unit" 'Environment="MESHROUTER_HOST=127.0.0.1"'
 run uninstall
 
 # A first install with --lan whose server does not answer in time may still start later.
-closed() { has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"' && ! grep -q T3CODE_LAN "$unit"; }
+closed() { has_line "$unit" 'Environment="MESHROUTER_HOST=127.0.0.1"' && ! grep -q LAN= "$unit"; }
 cp "$fake/head" "$fake/broken"
 run install --lan
 check "a first install with --lan that does not answer fails" failed
@@ -546,7 +547,7 @@ run status
 check "status shows the tunnel" says "tunnel:     watcher running"
 run renew
 check "renew works" ok
-check "renew calls this computer linux" grep -qx made-up-gate-token "$fake/secrets/T3_TOKEN_LINUX"
+check "renew calls this computer linux" grep -qx made-up-gate-token "$fake/secrets/MESH_TOKEN_LINUX"
 check "and prints no token" silent "made-up-gate-token"
 run uninstall
 check "uninstall stops the tunnel" absent "$fake/loaded/$tunnel"
@@ -556,6 +557,27 @@ check "--remove-token removes it" absent "$app/tunnel-token"
 
 no_code_saved() { ! grep -rqF MADEUPCODE "$home"; }
 check "no code is kept in any file or log" no_code_saved
+
+# An install from before MeshRouter had its own names keeps its folder, and its unit has only the old names.
+run uninstall
+rm -rf "${runner:?}"
+mkdir -p "$runner/$OLD_DATA_FOLDER/userdata"
+run install
+older="Environment=\"${OLD_ENV}HOME=$unit_path/$OLD_DATA_FOLDER\""
+check "an older install keeps its data folder" has_line "$unit" "Environment=\"MESHROUTER_HOME=$unit_path/$OLD_DATA_FOLDER\""
+check "undo gives the older program its folder" has_line "$unit" "$older"
+check "and makes no second one" absent "$runner/data"
+run status
+check "status shows that folder" says "folder:     $runner/$OLD_DATA_FOLDER"
+run lan on
+check "the older program gets lan too" has_line "$unit" "Environment=\"${OLD_ENV}LAN=true\""
+grep -v MESHROUTER_ "$unit" >"$tmp/older.service"
+cp "$tmp/older.service" "$unit"
+run status
+check "status reads an older unit" says "lan:        on"
+run lan off
+check "lan off closes both names" has_line "$unit" "Environment=\"${OLD_ENV}HOST=127.0.0.1\""
+check "for good" closed
 
 if [ $failures != 0 ]; then echo "$failures failed."; exit 1; fi
 echo "All Linux install checks passed."

@@ -1,14 +1,15 @@
 // The token that lets the gate reach this computer. It runs out, and then the site shows this
 // computer as offline. mac/meshrouter.sh and windows/meshrouter.ps1 run this. Prints no token.
-//   node gate-token.mjs check  SERVER T3HOME        says how long the token still works
-//   node gate-token.mjs remind SERVER T3HOME        opens a message in its last week (runs daily)
-//   node gate-token.mjs renew  SERVER T3HOME ID     gives the gate a new token
+//   node gate-token.mjs check  SERVER HOME        says how long the token still works
+//   node gate-token.mjs remind SERVER HOME        opens a message in its last week (runs daily)
+//   node gate-token.mjs renew  SERVER HOME ID     gives the gate a new token
 // SERVER is the installed dist/bin.mjs. ID is the computer's name at the gate, such as mac or pc.
 // An older token is ended only after the gate has connected with a newer one. renew waits for
 // that, and check and remind finish the job if it happens later.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { parseEnv } from "node:util";
 
 const LABEL = "gate";
 const LIFETIME_DAYS = 90;
@@ -18,9 +19,16 @@ const DAY = 24 * 60 * 60 * 1000;
 const COMPUTER_ID = /^[a-z][a-z0-9-]{0,30}$/;
 const WAIT_SECONDS = Number(process.env.MESHROUTER_GATE_WAIT_SECONDS ?? 120);
 
+const namesFile = path.join(import.meta.dirname, "old-names.env");
+if (!existsSync(namesFile)) {
+  console.error(`${namesFile} is missing. Run install again.`);
+  process.exit(1);
+}
+const { OLD_ENV, OLD_TOKEN_SECRET } = parseEnv(readFileSync(namesFile, "utf8"));
+
 const [action, server, home, computer] = process.argv.slice(2);
 if (!["check", "remind", "renew"].includes(action) || !home) {
-  console.error("usage: gate-token.mjs check|remind|renew SERVER T3HOME [ID]");
+  console.error("usage: gate-token.mjs check|remind|renew SERVER HOME [ID]");
   process.exit(2);
 }
 // A token that has run out is no longer listed, so its end is kept here (a date, not a secret).
@@ -32,7 +40,8 @@ function session(action, ...args) {
   try {
     const output = execFileSync(process.execPath, [server, "auth", "session", action, ...args], {
       encoding: "utf8",
-      env: { ...process.env, T3CODE_HOME: home },
+      // Under both names: the installed server can be an older one.
+      env: { ...process.env, MESHROUTER_HOME: home, [`${OLD_ENV}HOME`]: home },
       stdio: ["ignore", "pipe", "pipe"],
     });
     if (args.includes("--json")) return JSON.parse(output);
@@ -123,8 +132,11 @@ function gateConfig(gate) {
   return readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
 }
 
-/** The settings can give a computer's secret another name. */
-function secretName(gate) {
+/**
+ * The settings can give a computer's secret another name. Otherwise a gate that has the token under the
+ * old name keeps it there, or there would be two and an older gate would not see the new one.
+ */
+function secretName(gate, saved) {
   let own;
   try {
     const { computers } = JSON.parse(gateConfig(gate)).vars.GATE_SETTINGS;
@@ -132,7 +144,10 @@ function secretName(gate) {
   } catch {
     // A file made by hand has no settings in it.
   }
-  return own ?? `T3_TOKEN_${computer.toUpperCase().replaceAll("-", "_")}`;
+  if (own) return own;
+  const id = computer.toUpperCase().replaceAll("-", "_");
+  const [name, oldName] = [`MESH_TOKEN_${id}`, `${OLD_TOKEN_SECRET}${id}`];
+  return saved.includes(`"${oldName}"`) && !saved.includes(`"${name}"`) ? oldName : name;
 }
 
 /** The public repo ships placeholders, and a token saved with those would reach no gate. */
@@ -165,7 +180,6 @@ async function renew() {
         "then run renew again.",
     );
   }
-  const secret = secretName(gate);
   // Asked for a Worker that does not exist, "secret put" makes an empty one and reports success.
   const found = wrangler(gate, ["secret", "list"]);
   if (found.status !== 0) {
@@ -177,6 +191,7 @@ async function renew() {
     );
     process.exit(1);
   }
+  const secret = secretName(gate, found.stdout);
   const label = `${LABEL}:${computer}@${gateName(gate)}`;
   const issued = session("issue", "--label", label, "--ttl", `${LIFETIME_DAYS}d`, "--json");
   if (typeof issued?.token !== "string" || !issued.token.trim()) {

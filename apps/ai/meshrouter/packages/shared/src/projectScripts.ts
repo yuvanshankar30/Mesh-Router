@@ -1,4 +1,5 @@
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import type { ProjectScript } from "@t3tools/contracts/project";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 
@@ -48,10 +49,7 @@ export function projectScriptRuntimeEnv(
   if (input.worktreePath) {
     env.T3CODE_WORKTREE_PATH = input.worktreePath;
   }
-  if (input.extraEnv) {
-    return { ...env, ...input.extraEnv };
-  }
-  return env;
+  return withBothEnvNames({ ...env, ...input.extraEnv });
 }
 
 export function setupProjectScript(scripts: readonly ProjectScript[]): ProjectScript | null {

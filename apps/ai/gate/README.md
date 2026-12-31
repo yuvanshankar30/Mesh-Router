@@ -204,15 +204,17 @@ On their Mac, in Terminal:
 
 ```sh
 R="$HOME/Library/Application Support/MeshRouter/runner"
-T3CODE_HOME="$R/t3" "$R/MeshRouter" "$R/app/dist/bin.mjs" auth session issue --label gate --ttl 90d --token-only | pbcopy
+T3CODE_HOME="$R/data" "$R/MeshRouter" "$R/app/dist/bin.mjs" auth session issue --label gate --ttl 90d --token-only | pbcopy
 ```
 
 On their Windows PC, in PowerShell opened with "Run as administrator":
 
 ```powershell
-$env:T3CODE_HOME = 'C:\meshrouter\t3'
+$env:T3CODE_HOME = 'C:\meshrouter\data'
 & C:\meshrouter\node\node.exe (Get-Content C:\meshrouter\bin\server-path.txt -Raw).Trim() auth session issue --label gate --ttl 90d --token-only | Set-Clipboard
 ```
+
+An older install keeps the folder it has: `meshrouter.sh status` or `meshrouter.ps1 status` shows it.
 
 The token works for 90 days. In its last week their computer shows a message that says to run `renew`: they run the
 command above again instead, and you save the new token.

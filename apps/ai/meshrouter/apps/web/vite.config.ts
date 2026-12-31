@@ -25,6 +25,7 @@ import { preloadEntryPlugin } from "./vite/preloadEntry";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
+import { fillIndexHtmlNames } from "./src/indexHtmlNames";
 
 const repoEnv = loadRepoEnv();
 Object.assign(process.env, repoEnv);
@@ -407,6 +408,11 @@ function bootstrapTitlePlugin(): Plugin {
   };
 }
 
+const indexHtmlNamesPlugin: Plugin = {
+  name: "t3code:index-html-names",
+  transformIndexHtml: fillIndexHtmlNames,
+};
+
 // Allow Tailnet hosts for sharing; Tailscale-controlled DNS prevents attacker rebinding.
 const configuredAllowedHosts = (process.env.T3CODE_DEV_ALLOWED_HOSTS ?? "")
   .split(",")
@@ -443,6 +449,7 @@ export default defineConfig(({ command, mode }) => {
     assetsInclude: ["**/*.wasm"],
     plugins: [
       bootstrapTitlePlugin(),
+      indexHtmlNamesPlugin,
       devCompressionPlugin(),
       desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),

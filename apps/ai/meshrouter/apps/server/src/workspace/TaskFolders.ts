@@ -12,6 +12,7 @@ import {
   linkOriginIsFenced,
   type OrchestrationV2LinkOrigin,
 } from "@t3tools/contracts/orchestrationV2";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import type { ProjectTrackedFolder } from "@t3tools/contracts/project";
 import {
   isRuntimeModeAbove,
@@ -71,6 +72,7 @@ import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
 import { projectFolders, parseGitmodulesPaths } from "./WorkspaceFolders.ts";
 import { withWorkspaceLease } from "./workspaceLease.ts";
+import { readProjectFile } from "../project/T3ProjectFileLoader.ts";
 
 // Each worktree is a checkout: enough at once to finish four repositories together, few enough
 // to leave Git's server-wide process slots to running threads.
@@ -527,7 +529,7 @@ const make = Effect.gen(function* () {
 
   // A project that lays its own thread folder out says so in its `t3.json`.
   const projectFile = (projectRoot: string) =>
-    fileSystem.readFileString(path.join(projectRoot, T3_PROJECT_FILE_NAME)).pipe(
+    readProjectFile((name) => fileSystem.readFileString(path.join(projectRoot, name))).pipe(
       Effect.map(parseT3ProjectFile),
       Effect.orElseSucceed(() => null),
     );
@@ -632,12 +634,14 @@ const make = Effect.gen(function* () {
               ...hostEnvironment,
               // A `GIT_DIR` the server inherited would point the command's Git at another repository.
               ...VcsProcess.unsetInheritedRepositoryEnv(hostEnvironment, hostPlatform),
-              T3_PROJECT_ROOT: taskFolder.projectRoot,
-              T3_WORKTREE_ROOT: taskFolder.root,
-              T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
-              T3_WORKTREE_BRANCH: branch,
-              T3_WORKTREE_BASE: baseBranch ?? "",
-              T3_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              ...withBothEnvNames({
+                T3_PROJECT_ROOT: taskFolder.projectRoot,
+                T3_WORKTREE_ROOT: taskFolder.root,
+                T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
+                T3_WORKTREE_BRANCH: branch,
+                T3_WORKTREE_BASE: baseBranch ?? "",
+                T3_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              }),
             },
             timeoutMs: LAYOUT_COMMAND_TIMEOUT_MS,
           })

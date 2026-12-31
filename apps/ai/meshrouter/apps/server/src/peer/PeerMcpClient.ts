@@ -3,6 +3,7 @@ import type {
   OrchestrationV2HelperJob,
   OrchestrationV2LinkedSender,
 } from "@t3tools/contracts/orchestrationV2";
+import { oldToolName } from "@t3tools/contracts/mcpNames";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { PeerLinkError } from "@t3tools/contracts/peerLink";
 import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -314,7 +315,7 @@ const make = Effect.gen(function* () {
             jsonrpc: "2.0",
             id: 1,
             method: "tools/call",
-            params: { name: input.tool, arguments: input.arguments },
+            params: { name: oldToolName(input.tool), arguments: input.arguments },
           },
           {
             ...limitHeader,

@@ -1,4 +1,5 @@
 import {
+  isReservedMcpServerName,
   McpServerName,
   type AgentMcpServer,
   type McpServerConfig,
@@ -266,7 +267,8 @@ export function draftProblem(
   taken: ReadonlySet<string>,
 ): McpServerDraftProblem | undefined {
   const name = draft.name.trim();
-  if (!isServerName(name)) return { field: "name", reason: "invalid" };
+  if (!isServerName(name) || isReservedMcpServerName(name))
+    return { field: "name", reason: "invalid" };
   if (taken.has(name)) return { field: "name", reason: "taken" };
   if (draft.kind === "stdio" && draft.command.trim().length === 0) {
     return { field: "command", reason: "missing" };

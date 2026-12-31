@@ -13,6 +13,7 @@ import type {
   ProviderInstanceId,
   ResolvedProviderInstanceEnvironment,
 } from "@t3tools/contracts/providerInstance";
+import { envNamesOf } from "@t3tools/contracts/envNames";
 import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import {
   type ApiProviderEndpoint,
@@ -272,7 +273,7 @@ export const makePrepareApiAccount = (services: {
     const blanked = [...Object.keys(inherited), "T3CODE_CODEX_LAUNCH_ARGS"].filter((name) => {
       const upper = name.toUpperCase();
       return (
-        (upper === "T3CODE_CODEX_LAUNCH_ARGS" ||
+        (envNamesOf("T3CODE_CODEX_LAUNCH_ARGS").includes(upper) ||
           (harness === "pi" ? PI_INHERITED_PREFIXES : INHERITED_PREFIXES).some((prefix) =>
             upper.startsWith(prefix),
           )) &&

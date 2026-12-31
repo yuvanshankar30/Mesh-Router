@@ -4,10 +4,14 @@
 # meshrouter.sh also sets source (the app's source), app, this ("this Mac" or "this computer") and
 # note, and has refuse_other_services, replace_services, stop_server_step, lan_open and close_lan.
 
+. "$here/../mac/names.sh"
+# Where the chats are.
+data=$(data_folder "$runner")
+
 stop() { echo "$1" >&2; exit 1; }
-answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; }
+answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port${OLD_WELL_KNOWN}environment" 2>/dev/null; }
 version() { cat "$1/meshrouter-version" 2>/dev/null || echo "unknown version"; }
-gate_token() { "$runner/MeshRouter" "$here/../gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$runner/t3" "${@:2}"; }
+gate_token() { "$runner/MeshRouter" "$here/../gate-token.mjs" "$1" "$runner/app/dist/bin.mjs" "$data" "${@:2}"; }
 # This script, ready to copy into a terminal.
 command_path() { printf '%q' "$here/meshrouter.sh"; }
 
@@ -94,7 +98,7 @@ backup_chats() {
   local node="$runner/MeshRouter" server help
   # install-runner.sh does the same when run by hand. This also covers putting a version back.
   export MESHROUTER_BACKED_UP=1
-  [ -d "$runner/t3" ] || return 0
+  [ -d "$data" ] || return 0
   [ -x "$node" ] || node=node
   for server in "$@"; do
     [ -f "$server" ] || continue
@@ -103,7 +107,7 @@ backup_chats() {
     [[ $help == *--keep* ]] || continue
     echo "Backing up the chats first."
     # The same accounts the service sees, whatever this Terminal has set.
-    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$runner/t3" </dev/null ||
+    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$data" </dev/null ||
       stop "The backup failed, so the installed version was not changed."
     return 0
   done
@@ -139,12 +143,12 @@ explain_restore() {
   echo "Version $old did not start. Your chats are safe. See $runner/server.log" >&2
   [ -n "$backup" ] && [ -n "$newer" ] || stop "No backup from before the change was noted."
   echo "If it can't open chats that $new upgraded, go back to the backup from before the change." >&2
-  echo "What was written since stays in t3.upgraded. Run:" >&2
-  # Stopped first, or the service would make a new t3 folder while it is being restored.
+  echo "What was written since stays in ${data##*/}.upgraded. Run:" >&2
+  # Stopped first, or the service would make a new folder while it is being restored.
   stop_server_step >&2
-  printf '  mv %q %q\n' "$runner/t3" "$runner/t3.upgraded" >&2
+  printf '  mv %q %q\n' "$data" "$data.upgraded" >&2
   printf '  %q %q restore %q --into %q\n' "$runner/MeshRouter" "$newer/dist/bin.mjs" \
-    "$runner/t3.upgraded/${backup#"$runner/t3/"}" "$runner/t3" >&2
+    "$data.upgraded/${backup#"$data/"}" "$data" >&2
   stop "Then run meshrouter.sh install, and sign in to your accounts again."
 }
 
@@ -256,7 +260,7 @@ link() {
     choices "Other devices can't reach this computer yet. Pick one:"
     return 1
   fi
-  "$runner/MeshRouter" "$runner/app/dist/bin.mjs" pair --base-dir "$runner/t3" ${how[@]+"${how[@]}"}
+  "$runner/MeshRouter" "$runner/app/dist/bin.mjs" pair --base-dir "$data" ${how[@]+"${how[@]}"}
 }
 
 # How install ends: with a code, or with how to get one. A code that fails leaves the install be.
@@ -285,7 +289,7 @@ check_gate_token() {
 # Run by hand, install-runner.sh backs the chats up before the version changes. meshrouter.sh
 # already has.
 backup_before_switch() {
-  [ -z "${MESHROUTER_BACKED_UP:-}" ] && [ -d "$runner/t3" ] &&
+  [ -z "${MESHROUTER_BACKED_UP:-}" ] && [ -d "$data" ] &&
     ! cmp -s "$runner/app/meshrouter-version" "$source/meshrouter-version" || return 0
   local server
   for server in "$source/dist/bin.mjs" "$runner/app/dist/bin.mjs"; do
@@ -293,7 +297,7 @@ backup_before_switch() {
     # A version without the command prints other help. Without --help it would start a server.
     case $("$node" "$server" backup --help </dev/null 2>/dev/null || true) in *--keep*) ;; *) continue ;; esac
     echo "Backing up the chats first."
-    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$runner/t3" </dev/null ||
+    env -u CLAUDE_CONFIG_DIR -u CODEX_HOME "$node" "$server" backup --base-dir "$data" </dev/null ||
       stop "The backup failed, so the installed version was not changed."
     return 0
   done
@@ -320,7 +324,7 @@ stage_version() {
   local note=$runner/switch.note latest dir
   if [ -d "$runner/app" ] && [ ! -f "$note" ] &&
     ! cmp -s "$runner/app/meshrouter-version" "$runner/app.new/meshrouter-version"; then
-    latest=$(ls -d "$runner/t3/backups"/meshrouter-backup-* 2>/dev/null | tail -1) || true
+    latest=$(ls -d "$data/backups"/meshrouter-backup-* 2>/dev/null | tail -1) || true
     for dir in app app.new; do
       version "$runner/$dir"
     done >"$note.tmp"
@@ -344,7 +348,7 @@ switch_version() {
 wait_for_server() {
   # The first start waits for the login shell, up to a minute.
   for _ in $(seq 90); do
-    curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null &&
+    curl -fsS -m 2 -o /dev/null "http://127.0.0.1:$port${OLD_WELL_KNOWN}environment" 2>/dev/null &&
       { rm -f "$runner/switch.note"; echo "Runner answers on port $port"; exit 0; }
     sleep 1
   done

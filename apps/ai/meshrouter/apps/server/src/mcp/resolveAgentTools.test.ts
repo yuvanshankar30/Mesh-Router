@@ -1,4 +1,6 @@
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isOwnMcpServer } from "@t3tools/contracts/mcpNames";
+import { MCP_SERVER } from "@t3tools/contracts/names";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
@@ -91,6 +93,13 @@ describe("listAgentTools", () => {
 });
 
 describe("resolveAgentTools", () => {
+  it("lets a person's own server step aside when its name became MeshRouter's", () => {
+    const own = { ...settings, mcpServers: { [MCP_SERVER]: settings.mcpServers["docs"]! } };
+    const { servers } = resolveAgentTools({ ...own, disabledAgentMcpServers: [] }, null);
+    expect(servers).toHaveLength(1);
+    expect(isOwnMcpServer(servers[0]!.name)).toBe(false);
+  });
+
   it("turns off only the agents' own servers, never one T3 gives them", () => {
     const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
     const tools = resolveAgentTools(off, projectId);

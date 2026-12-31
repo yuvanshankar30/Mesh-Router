@@ -226,7 +226,9 @@ export function SidebarAccountMenu({
               </MenuItem>
             </>
           )}
-          <MenuItem render={<a href="/license.txt" target="_blank" rel="noreferrer noopener" />}>
+          <MenuItem
+            render={<a href="/third-party-notices.txt" target="_blank" rel="noreferrer noopener" />}
+          >
             <ScaleIcon />
             <T>Open source licenses</T>
           </MenuItem>

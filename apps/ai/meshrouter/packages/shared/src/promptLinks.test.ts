@@ -1,4 +1,5 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OLD_DESKTOP_SCHEME } from "@t3tools/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -153,13 +154,15 @@ describe("link round trips", () => {
     const path = promptLinkAppPath(link);
     expect(path).toBe("/env-1/mcp%3A1");
     const deepLink = promptLinkDeepLink(path!);
-    expect(deepLink).toBe("t3code://threads/env-1/mcp%3A1");
+    expect(deepLink).toBe("meshrouter://threads/env-1/mcp%3A1");
     expect(promptLinkAppPath(deepLink)).toBe(path);
   });
 
   it("maps app scheme and hosted links to in-app paths, and nothing else", () => {
-    expect(promptLinkAppPath("t3code://new?prompt=hi")).toBe("/new?prompt=hi");
-    expect(promptLinkAppPath("t3code-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
+    for (const scheme of ["meshrouter", OLD_DESKTOP_SCHEME]) {
+      expect(promptLinkAppPath(`${scheme}://new?prompt=hi`)).toBe("/new?prompt=hi");
+      expect(promptLinkAppPath(`${scheme}-dev://threads/env-1/thread-1`)).toBe("/env-1/thread-1");
+    }
     expect(promptLinkAppPath("https://meshrouter.example.com/env-1/thread-1?prompt=go")).toBe(
       "/env-1/thread-1?prompt=go",
     );
