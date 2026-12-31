@@ -25,7 +25,7 @@ const SECTION_VIEWS: ReadonlySet<unknown> = new Set([
   "updated",
 ]);
 
-export function isPluginSection(view: PluginsSearch["view"]): view is PluginSectionId {
+function isPluginSection(view: PluginsSearch["view"]): view is PluginSectionId {
   return SECTION_VIEWS.has(view);
 }
 

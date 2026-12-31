@@ -62,7 +62,7 @@ export function PluginRows({
   ));
 }
 
-export function PluginRow({
+function PluginRow({
   item,
   icon,
   installed,

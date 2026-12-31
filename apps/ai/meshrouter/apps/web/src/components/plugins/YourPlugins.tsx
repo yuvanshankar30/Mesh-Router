@@ -60,7 +60,7 @@ const FRONT_ROWS_NARROW = 4;
 const WIDE_ROW = "hidden @xl:flex";
 
 /** A switch that moves at once and goes back when the computer refuses. */
-export function ChangeSwitch({
+function ChangeSwitch({
   checked,
   label,
   disabled = false,
@@ -90,13 +90,7 @@ export function ChangeSwitch({
 }
 
 /** The "…" button of a row. */
-export function MoreMenu({
-  name,
-  children,
-}: {
-  readonly name: string;
-  readonly children: ReactNode;
-}) {
+function MoreMenu({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   const gt = useGT();
   return (
     <Menu>
@@ -716,12 +710,12 @@ function FrontSection(props: PluginsPageProps & { readonly kind: Kind }) {
   const loading = installed.data === null && !installed.error;
   return (
     <section aria-labelledby="your-plugins" className="min-w-0">
-      <div className="mb-1 flex min-h-7 items-center justify-between gap-2 pointer-coarse:min-h-11">
+      <div className="mb-1 flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
         <h2 id="your-plugins" className="text-sm font-semibold">
           <T>Your plugins</T>
         </h2>
         {loading ? null : (
-          <Button size="compact" variant="ghost" className="pointer-coarse:h-11" onClick={showAll}>
+          <Button size="sm" variant="ghost" className="pointer-coarse:h-11" onClick={showAll}>
             <T>Show all</T>
             <ArrowRightIcon aria-hidden className="rtl:rotate-180" />
           </Button>

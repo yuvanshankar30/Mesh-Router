@@ -355,7 +355,7 @@ function UnknownNote({
 }) {
   const gt = useGT();
   return kind === undefined || count === 0 ? null : (
-    <p className="text-sm text-muted-foreground">
+    <p className="mt-3 text-sm text-muted-foreground">
       {gt`${plural(
         { count },
         {
