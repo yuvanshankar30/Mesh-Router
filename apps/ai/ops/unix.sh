@@ -2,7 +2,7 @@
 # Read by those scripts, not run. It has to work with bash 3.2 (macOS) and with GNU tools (Linux).
 # Each script sets here (its own folder), runner (where the program and chats are) and port.
 # meshrouter.sh also sets source (the app's source), app, this ("this Mac" or "this computer") and
-# note, and has refuse_other_services, replace_services and stop_server_step.
+# note, and has refuse_other_services, replace_services, stop_server_step, lan_open and close_lan.
 
 stop() { echo "$1" >&2; exit 1; }
 answers() { curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$port/.well-known/t3/environment" 2>/dev/null; }
@@ -80,7 +80,8 @@ start_version() {
   [ ! -f "$runner/lan" ] || had_lan=1
   [ -z "$open_lan" ] || { mkdir -p "$runner" && touch "$runner/lan"; }
   "$here/install-runner.sh" "$work/app" || {
-    [ -n "$had_lan" ] || rm -f "$runner/lan"
+    # The service may be set up already, and would let the network in once it does start.
+    [ -n "$had_lan" ] || { rm -f "$runner/lan"; close_lan; }
     go_back "$had" "$new"
   }
 }
@@ -210,14 +211,24 @@ lan() {
   [ -d "$runner/app" ] || stop "Install MeshRouter first."
   replace_services ours
   if [ "$1" = on ]; then touch "$runner/lan"; else rm -f "$runner/lan"; fi
-  MESHROUTER_NODE="$runner/MeshRouter" "$here/install-runner.sh" "$runner/app" ||
+  MESHROUTER_NODE="$runner/MeshRouter" "$here/install-runner.sh" "$runner/app" || {
+    # It can stop before the service is written again.
+    [ "$1" = on ] || close_lan
     stop "MeshRouter did not start. See $runner/server.log"
+  }
   if [ "$1" = on ]; then
     echo "Phones on your network can now reach $this. What they send is not encrypted there."
     echo "For a code: $(command_path) link"
   else
-    echo "Only $this can reach it now."
+    echo "It is closed to your network now. A link made with --tailscale or --address still works."
+    tailscale_note
   fi
+}
+
+# Tailscale keeps passing its address on to this port, also after an update or uninstall.
+tailscale_note() {
+  [[ $(tailscale serve status 2>/dev/null || true) == *"127.0.0.1:$port"* ]] || return 0
+  echo "Devices in your tailnet can still open port $port. To stop that: tailscale serve --https=443 --set-path=/ off"
 }
 
 # The ways a phone or another computer can get to this one. The first argument goes above them.
@@ -239,7 +250,7 @@ link() {
     how=(--tailscale)
   elif [ -n "$address" ]; then
     how=(--address "$address")
-  elif [ ! -f "$runner/lan" ]; then
+  elif ! lan_open; then
     choices "Other devices can't reach this computer yet. Pick one:"
     return 1
   fi
@@ -249,7 +260,7 @@ link() {
 # How install ends: with a code, or with how to get one. A code that fails leaves the install be.
 offer_code() {
   local again
-  if [ -n "$tailscale$address" ] || [ -f "$runner/lan" ]; then
+  if [ -n "$tailscale$address" ] || lan_open; then
     [ -z "${MESHROUTER_NO_LINK:-}" ] || return 0
     echo
     again="$(command_path) link${tailscale:+ --tailscale}"
@@ -257,7 +268,8 @@ offer_code() {
     (link) || echo "MeshRouter is installed, but there is no code yet (see above). Try again: $again"
   elif [ ! -f "$app/tunnel-token" ]; then
     # A website connects phones itself.
-    choices "Only this computer can reach it. For a phone: meshrouter.sh lan on, or pick another way:"
+    tailscale_note
+    choices "It is not open to your network. For a phone: meshrouter.sh lan on, or pick another way:"
   fi
 }
 

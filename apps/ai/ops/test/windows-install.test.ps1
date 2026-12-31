@@ -62,8 +62,12 @@ foreach ($lan in $false, $true) {
 # link and lan: the script's own functions, with stand-ins for the server, the files and the tasks.
 $ast = [System.Management.Automation.Language.Parser]::ParseFile("$windows/meshrouter.ps1", [ref]$null, [ref]$null)
 $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false) |
-  Where-Object Name -in 'Show-Choices', 'Show-Link', 'Show-Offer', 'Set-Lan' |
+  Where-Object Name -in 'Show-Choices', 'Show-Link', 'Show-Offer', 'Set-Lan', 'Undo-Lan', 'Test-Lan', 'Show-TailscaleNote' |
   ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
+
+# PowerShell reads $address and $Address as one variable, so the script must not set it itself.
+$sets = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($node.Left)" -eq '$address' }, $true)
+if ($sets) { throw 'The script replaces what -Address was given' }
 
 $command = 'meshrouter'
 $files = @{}
@@ -72,12 +76,15 @@ function New-Item { $files["$($args[-1])"] = $true }
 function Remove-Item($Path) { $files.Remove("$Path") }
 function Test-Server { $script:answers }
 function Invoke-Server([string[]]$Arguments) { $script:pairs += , ($Arguments -join ' '); $global:LASTEXITCODE = $script:pairExit }
+function Restart-ServerTask { $script:restarts++ }
+function Get-NetTCPConnection { if ($listens) { [pscustomobject]@{ LocalAddress = $listens } } }
+function tailscale { $script:serves }
 function Restart-Server { $script:restarts++; $script:answers }
 function Write-Host($Text) { $script:said += "$Text`n" }
 function Stop-Here($Text) { throw $Text }
 
 function Reset {
-  $script:answers = $true; $script:pairExit = 0; $script:pairs = @(); $script:restarts = 0; $script:said = ''
+  $script:answers = $true; $script:pairExit = 0; $script:pairs = @(); $script:restarts = 0; $script:said = ''; $script:listens = ''; $script:serves = 'No serve config'
   $files.Clear()
   $script:Tailscale = $false; $script:Address = ''; $env:MESHROUTER_NO_LINK = $null
 }
@@ -109,8 +116,18 @@ Check 'a failed link says the server is installed' ($said -like '*installed, but
 Reset; Set-Lan $true
 Check 'lan on writes the file and restarts the server' ($files.ContainsKey("$root\lan") -and $restarts -eq 1 -and $said -like '*For a code:*')
 $said = ''; Set-Lan $false
-Check 'lan off removes it and restarts the server' (-not $files.ContainsKey("$root\lan") -and $restarts -eq 2 -and $said -like '*Only this PC*')
+Check 'lan off removes it and restarts the server' (-not $files.ContainsKey("$root\lan") -and $restarts -eq 2 -and $said -like '*closed to your network*')
 Reset; $answers = $false; $failed = ''
 try { Set-Lan $true } catch { $failed = "$_" }
 Check 'lan on with a server that does not start fails' ($failed -like '*did not start*')
+Reset; $files["$root\lan"] = $true; Undo-Lan
+Check 'a failed install -Lan restarts the task without the file' (-not $files.ContainsKey("$root\lan") -and $restarts -eq 1)
+Reset; $listens = '0.0.0.0'
+Check 'a server that still listens to the network counts as lan on' (Test-Lan)
+Reset; $listens = '127.0.0.1'; $files["$root\lan"] = $true
+Check 'one that listens to this PC only does not' (-not (Test-Lan))
+Reset; $serves = '|-- / proxy http://127.0.0.1:47820'; Show-Offer
+Check 'a plain install says what Tailscale still passes on' ($said -like '*tailnet*--https=443 --set-path=/ off*')
+Reset; Show-Offer
+Check 'and nothing about it otherwise' ($said -notlike '*tailnet*')
 'Windows link and lan passed.'

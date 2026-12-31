@@ -58,12 +58,15 @@ END
 tool cloudflared <<'END'
 echo "cloudflared version 2026.1.0"
 END
-for name in npx tailscale; do
-  tool "$name" <<'END'
-echo "$(basename "$0") must not run in a test" >&2
+tool npx <<'END'
+echo "npx must not run in a test" >&2
 exit 1
 END
-done
+# Shows what it passes on. Only the server's own pair command changes that.
+tool tailscale <<'END'
+[ "$*" = "serve status" ] || { echo "tailscale $* must not run in a test" >&2; exit 1; }
+cat "$fake/tailscale-serves" 2>/dev/null || echo "No serve config"
+END
 # The login shell the agents' PATH comes from.
 tool loginshell <<'END'
 echo "noise from a profile"
@@ -290,6 +293,15 @@ run install
 check "a refused linger does not fail install" ok
 check "and says how to turn it on" says "MeshRouter stops when you sign out. To keep it on: sudo loginctl enable-linger meshrouter"
 unset_fake no-linger
+check "nothing about a tailnet without Tailscale" silent "tailnet"
+echo "|-- / proxy http://127.0.0.1:47821" >"$fake/tailscale-serves"
+off="tailscale serve --https=443 --set-path=/ off"
+run install
+check "install says that Tailscale still lets devices in" says "Devices in your tailnet can still open port 47821"
+check "and how to stop that" says "$off"
+run lan off
+check "so does lan off" says "$off"
+unset_fake tailscale-serves
 echo "MemTotal: 2000000 kB" >"$fake/meminfo"
 run install
 check "a small computer gets a note" says "less than 4 GB"
@@ -420,14 +432,41 @@ unset_fake broken
 run install
 check "the next run finishes the way back" installed "$v2"
 
+echo "|-- / proxy http://127.0.0.1:47821" >"$fake/tailscale-serves"
 run uninstall
 check "uninstall works" ok
+check "uninstall names what Tailscale still passes on" says "tailscale serve --https=443 --set-path=/ off"
+unset_fake tailscale-serves
 check "uninstall removes the program" absent "$runner/app"
 check "and the unit" absent "$unit"
 check "and stops the server" absent "$fake/loaded/$server"
 check "uninstall keeps the chats" chats_kept
 run install
 check "uninstall forgets lan" has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"'
+run uninstall
+
+# A first install with --lan whose server does not answer in time may still start later.
+closed() { has_line "$unit" 'Environment="T3CODE_HOST=127.0.0.1"' && ! grep -q T3CODE_LAN "$unit"; }
+cp "$fake/head" "$fake/broken"
+run install --lan
+check "a first install with --lan that does not answer fails" failed
+check "and leaves the service closed to the network" closed
+check "running, so that it can still come up" running $server
+unset_fake broken
+run status
+check "status says lan is off" says "lan:        off"
+
+# lan off when the service cannot be written again, such as with a full disk.
+run lan on
+cp "$repo/apps/ai/ops/linux/install-runner.sh" "$tmp/install-runner.sh"
+printf '#!/bin/bash\nexit 1\n' >"$repo/apps/ai/ops/linux/install-runner.sh"
+rm -f "${runner:?}/lan"
+run status
+check "status reads the service, not the choice" says "lan:        on"
+run lan off
+check "lan off that cannot finish fails" failed
+check "and still closes the service" closed
+cp "$tmp/install-runner.sh" "$repo/apps/ai/ops/linux/install-runner.sh"
 run uninstall
 
 # Someone's own service under this script's name.

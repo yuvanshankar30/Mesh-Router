@@ -143,6 +143,23 @@ replace_services() {
   done
 }
 
+# Whether the service lets the network in. The file runner/lan is only the choice for the next time
+# the service is written.
+server_plist="$agents/com.example.meshrouter.server.plist"
+lan_open() { [ "$(plutil -extract EnvironmentVariables.T3CODE_LAN raw -o - "$server_plist" 2>/dev/null)" = true ]; }
+
+# Closes a service that lets the network in, whatever else went wrong.
+close_lan() {
+  lan_open || return 0
+  launchctl bootout "$domain/com.example.meshrouter.server" 2>/dev/null || true
+  if plutil -insert EnvironmentVariables.T3CODE_HOST -string 127.0.0.1 "$server_plist" &&
+    plutil -remove EnvironmentVariables.T3CODE_LAN "$server_plist"; then
+    for _ in 1 2 3 4 5; do launchctl bootstrap "$domain" "$server_plist" 2>/dev/null && break; sleep 1; done
+  else
+    rm -f "${server_plist:?}"
+  fi
+}
+
 stop_server_step() { printf '  launchctl bootout %q\n' "$domain/com.example.meshrouter.server"; }
 
 install() {
@@ -174,7 +191,7 @@ status() {
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi
-  if [ -f "$runner/lan" ]; then echo "lan:        on"; else echo "lan:        off"; fi
+  if lan_open; then echo "lan:        on"; else echo "lan:        off"; fi
   check_gate_token
   if [ -f "$app/config.json" ]; then "$here/status.sh"; else echo "tunnel:     not installed"; fi
 }
@@ -196,6 +213,7 @@ case $action in
     refuse_other_services ours
     replace_services ours
     "$here/uninstall.sh" ${args[@]+"${args[@]}"}
-    echo "Your chats and projects are still in $runner. Installing again picks them up." ;;
+    echo "Your chats and projects are still in $runner. Installing again picks them up."
+    tailscale_note ;;
   *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p;}' "$0" >&2; exit 2 ;;
 esac

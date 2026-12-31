@@ -49,7 +49,8 @@ $Root = $Root.TrimEnd('\')
 # Other characters could change the meaning of the commands that the scheduled tasks run.
 if ($Root -notmatch '^[A-Za-z]:\\[\w .\\-]+$') { Stop-Here "Not a folder this can use: $Root. Example: D:\MeshRouter" }
 $source = (Resolve-Path "$PSScriptRoot\..\..\meshrouter").Path
-$address = 'http://127.0.0.1:47820/.well-known/t3/environment'
+# Not called address: PowerShell does not tell that apart from -Address.
+$health = 'http://127.0.0.1:47820/.well-known/t3/environment'
 # Each version has its own folder in app, because pnpm's links on Windows break when a folder moves.
 # These two files say which one runs and which one undo returns to.
 $currentFile = "$Root\bin\server-path.txt"
@@ -97,7 +98,7 @@ function Find-Program([string]$Name) {
 function Test-Ours { (Test-Path "$Root\t3") -or (Test-Path "$Root\secrets") }
 
 function Test-Server {
-  try { (Invoke-WebRequest $address -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false }
+  try { (Invoke-WebRequest $health -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { $false }
 }
 
 $ourTasks = 'MeshRouter Server', 'MeshRouter Tunnel', 'MeshRouter Token'
@@ -361,23 +362,52 @@ function Invoke-GateToken([string]$What) {
   & "$Root\node\node.exe" "$PSScriptRoot\..\gate-token.mjs" $What (Read-Server $currentFile) "$Root\t3" $Computer
 }
 
-# supervise.ps1 reads the lan file when the server starts, so only the server task restarts.
+# Whether the network can reach the server. The lan file is only read when the server task starts,
+# so what listens on the port now goes first.
+function Test-Lan {
+  $listeners = @(Get-NetTCPConnection -LocalPort 47820 -State Listen -ErrorAction SilentlyContinue)
+  if (-not $listeners) { return (Test-Path "$Root\lan") }
+  [bool]@($listeners | Where-Object { $_.LocalAddress -notin '127.0.0.1', '::1' })
+}
+
+# Tailscale keeps passing its address on to this port, also after an update or uninstall.
+function Show-TailscaleNote {
+  if (-not (Get-Command tailscale -ErrorAction SilentlyContinue)) { return }
+  # An error it prints must not end this script.
+  $ErrorActionPreference = 'Continue'
+  if ("$(tailscale serve status 2>$null)" -like '*127.0.0.1:47820*') {
+    Write-Host 'Devices in your tailnet can still open port 47820. To stop that: tailscale serve --https=443 --set-path=/ off'
+  }
+}
+
+# supervise.ps1 reads the lan file when the server task starts, so only that task restarts.
+function Restart-ServerTask {
+  Stop-ScheduledTask 'MeshRouter Server'
+  # Ending a task leaves its program running, and the old server would answer in its place.
+  Get-CimInstance Win32_Process |
+    Where-Object { $_.ExecutablePath -eq "$Root\node\node.exe" -and $_.CommandLine -like '*\dist\bin.mjs" serve*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep 2
+  Start-ScheduledTask 'MeshRouter Server'
+}
+
 # Returns whether the server answers again.
 function Restart-Server {
   try {
-    Stop-ScheduledTask 'MeshRouter Server'
-    # Ending a task leaves its program running, and the old server would answer the check below.
-    Get-CimInstance Win32_Process |
-      Where-Object { $_.ExecutablePath -eq "$Root\node\node.exe" -and $_.CommandLine -like '*\dist\bin.mjs" serve*' } |
-      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Start-Sleep 2
-    Start-ScheduledTask 'MeshRouter Server'
+    Restart-ServerTask
     for ($i = 0; $i -lt 90; $i++) {
       if (Test-Server) { return $true }
       Start-Sleep 1
     }
   } catch { Write-Host "$_" -ForegroundColor Red }
   $false
+}
+
+# Takes back -Lan after a failed start. The task started with the lan file there, and would let the
+# network in once the server does come up.
+function Undo-Lan {
+  Remove-Item "$Root\lan" -Force -ErrorAction SilentlyContinue
+  try { Restart-ServerTask } catch { Write-Host "$_" -ForegroundColor Red }
 }
 
 # This script, ready to copy into PowerShell.
@@ -403,7 +433,7 @@ function Show-Link {
   $how = @()
   if ($Tailscale) { $how = @('--tailscale') }
   elseif ($Address) { $how = @('--address', $Address) }
-  elseif (-not (Test-Path "$Root\lan")) {
+  elseif (-not (Test-Lan)) {
     Show-Choices "Other devices can't reach this computer yet. Pick one:"
     return
   }
@@ -415,7 +445,7 @@ function Show-Link {
 
 # How install ends: with a code, or with how to get one. A code that fails leaves the install be.
 function Show-Offer {
-  if ($Tailscale -or $Address -or (Test-Path "$Root\lan")) {
+  if ($Tailscale -or $Address -or (Test-Lan)) {
     # update sets this: it shows no code.
     if ($env:MESHROUTER_NO_LINK) { return }
     Show-Link
@@ -425,7 +455,8 @@ function Show-Offer {
     }
   } elseif (-not (Test-Path "$Root\secrets\tunnel-token")) {
     # A website connects phones itself.
-    Show-Choices 'Only this computer can reach it. For a phone: meshrouter.ps1 lan on, or pick another way:'
+    Show-TailscaleNote
+    Show-Choices 'It is not open to your network. For a phone: meshrouter.ps1 lan on, or pick another way:'
   }
 }
 
@@ -438,7 +469,8 @@ function Set-Lan([bool]$On) {
     Write-Host "If a phone can't connect, allow $Root\node\node.exe on private networks in Windows Firewall."
     Write-Host "For a code: $command link"
   } else {
-    Write-Host 'Only this PC can reach it now.'
+    Write-Host 'It is closed to your network now. A link made with -Tailscale or -Address still works.'
+    Show-TailscaleNote
   }
 }
 
@@ -475,7 +507,7 @@ switch ($Action) {
     $hadLan = Test-Path "$Root\lan"
     if ($Lan) { New-Item -ItemType File -Force "$Root\lan" | Out-Null }
     if (-not (Restart-MeshRouter $copy)) {
-      if (-not $hadLan) { Remove-Item "$Root\lan" -Force -ErrorAction SilentlyContinue }
+      if ($Lan -and -not $hadLan) { Undo-Lan }
       if (Test-Path $switchFile) {
         Write-Host "Version $version did not start, so $(Get-ServerVersion $installed) is being put back."
         if (Restore-Previous) {
@@ -531,7 +563,7 @@ switch ($Action) {
     if ($earlier) { "undo gives: $(Get-ServerVersion $earlier)" }
     if (Test-Path $switchFile) { 'A change of version stopped halfway. Run install to finish going back.' }
     "server:     $(if (Test-Server) { 'answers on port 47820' } else { 'NO ANSWER' })"
-    "lan:        $(if (Test-Path "$Root\lan") { 'on' } else { 'off' })"
+    "lan:        $(if (Test-Lan) { 'on' } else { 'off' })"
     Invoke-GateToken 'check'
     & "$PSScriptRoot\status.ps1" -Root $Root
   }
@@ -556,6 +588,7 @@ switch ($Action) {
     Disable-OtherTasks
     & "$PSScriptRoot\uninstall.ps1" -Root $Root -RemoveProgram
     "Your chats, projects and accounts are still in $Root. Installing again picks them up."
+    Show-TailscaleNote
   }
 }
 exit 0

@@ -143,6 +143,25 @@ replace_services() {
   systemctl --user daemon-reload
 }
 
+# Whether the service lets the network in. The file runner/lan is only the choice for the next time
+# the service is written.
+lan_open() { grep -qx 'Environment="T3CODE_LAN=true"' "$units/$server_unit" 2>/dev/null; }
+
+# Closes a service that lets the network in, whatever else went wrong.
+close_lan() {
+  local file="$units/$server_unit"
+  lan_open || return 0
+  if sed -e '/^UnsetEnvironment=T3CODE_HOST$/d' \
+    -e 's/^Environment="T3CODE_LAN=true"$/Environment="T3CODE_HOST=127.0.0.1"/' "$file" >"$file.new" &&
+    mv -f "$file.new" "$file"; then
+    systemctl --user daemon-reload
+    systemctl --user restart "$server_unit" || true
+  else
+    systemctl --user stop "$server_unit" || true
+    systemctl --user disable "$server_unit" >/dev/null 2>&1 || true
+  fi
+}
+
 stop_server_step() { echo "  systemctl --user stop $server_unit"; }
 
 # A user's services stop at sign-out unless the user may linger.
@@ -181,7 +200,7 @@ status() {
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi
-  if [ -f "$runner/lan" ]; then echo "lan:        on"; else echo "lan:        off"; fi
+  if lan_open; then echo "lan:        on"; else echo "lan:        off"; fi
   who=$(id -un)
   [ "$(loginctl show-user "$who" -p Linger --value 2>/dev/null)" = yes ] ||
     echo "sign out:   MeshRouter stops. To keep it on: sudo loginctl enable-linger $who"
@@ -213,6 +232,7 @@ uninstall() {
   [ "${args[0]:-}" != --remove-token ] || rm -f "${app:?}/tunnel-token"
   rmdir "$app" 2>/dev/null || echo "Kept $app (it still holds files)."
   echo "Removed MeshRouter. Your chats and projects are still in $runner. Installing again picks them up."
+  tailscale_note
 }
 
 action=${1:-}

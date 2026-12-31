@@ -565,6 +565,15 @@ run lan on
 run uninstall
 run install
 check "uninstall forgets lan" this_mac_only
+run uninstall
+cp "$fake/head" "$fake/broken"
+run install --lan
+check "a first install with --lan that does not answer fails" failed
+check "and leaves the service closed to the network" this_mac_only
+check "running, so that it can still come up" loaded $server
+rm "$fake/broken"
+run status
+check "status says lan is off" says "lan:        off"
 
 # The tunnel token is for a website only: asked with --website, and an existing one keeps working.
 # Runs the script in a terminal of its own, and presses Return when asked for the token.
