@@ -4,8 +4,8 @@ A full keyboard: letters, numbers, symbols and emoji, suggestions, correction an
 dictates. Upright it is 260 high (268 on wider iPhones), sideways 196, whatever it shows.
 
 Over the keys is a bar: three suggestions, then the settings button and the white mic. A **Formal** pill (the
-tone) stands at its left when a line is empty and while you dictate. Listening, writing, messages, the six tones
-and the settings lie over the keys, one at a time.
+tone) stands at its left when a line is empty and while you dictate, with Full Access. Listening, writing,
+messages, the six tones and the settings lie over the keys, one at a time.
 
 | File                                                            | What it does                                                           |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -58,7 +58,8 @@ measured from pictures. No code is taken from other keyboards.
 ## Dictation
 
 Speech on the iPhone (`PhoneSpeech` in the Engine) loads its model only when it is chosen, downloaded, and iOS
-gives the keyboard 131 MB or more. If iOS ends the keyboard twice during the same work, it does not try a third
+gives the keyboard 131 MB or more. It loads as the finger lands on the mic, never for typing: opening the
+keyboard or choosing a tone only opens the line to Groq, if the next dictation needs it. If iOS ends the keyboard twice during the same work, it does not try a third
 time by itself. The tests use a fake model.
 
 To check on a phone:
@@ -77,14 +78,30 @@ To check on a phone:
   VoiceOver.
 - The path in the Full Access message.
 
+## Tones without a key
+
+With a Groq key all six tones work. Without one, and with speech on the iPhone, the Engine writes them there:
+
+| Tone                | Without a key                                                                    |
+| ------------------- | -------------------------------------------------------------------------------- |
+| Clean, Formal       | Fixed rules (`DictationRules`), on every iPhone                                  |
+| Exact words         | What was heard                                                                   |
+| Casual, Short       | The rules, then Apple's text model: iOS 27.2 or later with Apple Intelligence on |
+| My own instructions | Not possible                                                                     |
+
+The Engine says which tones work now (`DictationWriting.tones`). The others are dimmed and say what they need. A
+saved tone that doesn't work stays saved and keeps its mark, and writes like Clean: the pill then says **Clean**,
+and the settings say why. With Groq chosen and no key, no tone works and the keyboard can't dictate.
+
 ## Taking words back
 
-"Meet on Thursday, no, Wednesday" writes only Wednesday. "Scratch that" or "never mind" can take back whole
-sentences. If all of it is taken back, nothing is written; **Use plain words** puts in what was said. It needs
-clean-up (a Groq key, any tone except Exact words) and works inside one dictation only. The full list of rules is
-in the [voice input guide](../../docs/user/voice-input.md#taking-words-back).
+"Meet on Thursday, no, Wednesday" writes "Meet on Wednesday". "Scratch that" or "never mind" can take back whole
+sentences. If all of it is taken back, nothing is written; **Use plain words** puts in what was said. It works in
+every tone except Exact words, inside one dictation only. With a key Groq does it. Without one, or when Groq
+fails, rules on the iPhone do; when they are not sure, they leave the words as said. The full list of rules is in
+the [voice input guide](../../docs/user/voice-input.md#taking-words-back).
 
-The tests use made-up answers. To try it with the real models, run this in Terminal; it asks for your Groq key
+The tests use made-up answers. To try it with the real models of Groq, run this in Terminal; it asks for your Groq key
 with hidden typing, keeps it only in memory, and takes a few minutes, because it keeps to Groq's limits:
 
     ../mobile/modules/meshrouter-dictation/tests/live.sh

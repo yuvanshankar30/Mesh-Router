@@ -179,6 +179,15 @@ kept.barOffersLast = true
 draw("recording-kept-insert-last", kept)
 
 draw("tones", Shot(typing: typing([], inWord: false, atStart: true), after: tap("Tone")))
+// Without a key: Apple Intelligence on or off, with a saved tone that doesn't work, and Groq chosen.
+func tones(_ tones: [Tone], _ tone: Tone) -> KeyboardState { state { $0.tones = tones; $0.tone = tone } }
+let rules: [Tone] = [.formal, .clean, .exact]
+let atStart = typing([], inWord: false, atStart: true)
+draw("start-no-key", Shot(state: tones(rules, .casual), typing: atStart))
+draw("tones-no-key", Shot(state: tones(rules, .casual), typing: atStart, after: tap("Tone")))
+draw("tones-no-key-apple", Shot(state: tones(rules + [.casual, .short], .casual), typing: atStart, after: tap("Tone")))
+draw("tones-groq-no-key", Shot(state: tones([], .formal), typing: atStart, after: tap("Tone")))
+draw("settings-no-key", Shot(state: tones(rules, .casual), typing: typing(), after: tap("Keyboard settings")))
 draw("settings", Shot(typing: typing(), after: tap("Keyboard settings")))
 draw(
     "settings-end",
@@ -208,6 +217,7 @@ draw("sideways-digits", Shot(typing: typing([], inWord: false, atStart: true) { 
 var sidewaysListening = listening
 sidewaysListening.width = 874
 draw("sideways-listening", sidewaysListening)
+draw("sideways-tones-no-key", Shot(state: tones(rules, .casual), typing: atStart, width: 874, after: tap("Tone")))
 draw("sideways-settings", Shot(typing: typing(), width: 874, after: tap("Keyboard settings")))
 
 if failures > 0 {

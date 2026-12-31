@@ -222,8 +222,8 @@ final class KeyboardView: UIView {
                 panel: panel),
             animated: animated)
         voice.show(state, notice: notice, animated: animated)
-        tones.show(state.tone)
-        settings.show(tone: state.hasTone ? state.tone.title : nil, canChange: !writing)
+        tones.show(state)
+        settings.show(tone: state.hasTone ? state.toneInUse.title : nil, note: state.toneNote, canChange: !writing)
         let showsKeys = panel == nil && !covers
         if !showsKeys, keys.isUserInteractionEnabled { keys.cancelTouches() }
         voice.setShown(covers && panel == nil, animated: animated)

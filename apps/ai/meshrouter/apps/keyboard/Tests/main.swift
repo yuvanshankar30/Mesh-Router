@@ -44,7 +44,10 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
     var hold = false
     /// The text was already there when Cancel came.
     var missesCancel = false
+    var opened = 0
     var warmed = 0
+    /// The tones that work.
+    var tones = Tone.allCases
     var writes: [Bool] = []
     var retones = 0
     var cancelled = 0
@@ -53,6 +56,7 @@ nonisolated final class FakeWriter: DictationWriting, @unchecked Sendable {
     var phone: PhoneSpeech?
 
     init(store: DictationStore) { self.store = store }
+    func open() { opened += 1 }
     func warm() {
         warmed += 1
         if store.settings.speech == .phone { phone?.prepare() }
@@ -216,14 +220,60 @@ final class Rig {
 // Opening.
 do {
     let rig = Rig()
-    check(rig.writer.warmed == 1 && rig.recorder.log == ["load"], "warm and load on opening")
+    check(rig.writer.opened == 1 && rig.recorder.log == ["load"], "the line and the recorder's page on opening")
+    check(rig.writer.warmed == 0, "no model for somebody who only types")
     check(rig.store.keyboardSeenAt != nil, "seen is marked with Full Access")
     check(rig.state.tone == .formal && rig.state.message == nil, "formal first")
     rig.model.touchDown()
-    check(rig.writer.warmed == 2, "warm at touch down")
+    check(rig.writer.warmed == 1, "warm at touch down")
     rig.model.handle(.setTone(.short))
     check(rig.state.tone == .short && rig.store.settings.tone == .short, "tone stays as chosen")
-    check(rig.writer.warmed == 3, "the writer hears of another tone")
+    check(rig.writer.opened == 2 && rig.writer.warmed == 1, "the writer hears of another tone, and loads nothing for it")
+}
+
+// Typing with speech on the iPhone: the model comes with the finger on the mic.
+do {
+    let rig = Rig(onPhone: true)
+    rig.model.typed()
+    rig.model.fieldChanged()
+    rig.model.handle(.setTone(.clean))
+    await rig.reach()
+    check(rig.phoneModel.loads == 0 && rig.writer.warmed == 0, "typing loads no model: \(rig.phoneModel.loads)")
+    rig.model.touchDown()
+    await rig.reach()
+    check(rig.phoneModel.loads == 1, "touching the mic does")
+}
+
+// Only some tones work, as without a key.
+do {
+    let rig = Rig(key: .none, onPhone: true)
+    check(rig.state.hasTone && rig.state.tones == Tone.allCases && rig.state.tonesNote == nil, "all of them")
+    rig.writer.tones = [.formal, .clean, .exact]
+    rig.model.appear()
+    check(rig.state.hasTone && rig.state.tones == [.formal, .clean, .exact], "the writer says which, at each opening")
+    check(rig.state.toneInUse == .formal && rig.state.need(of: .formal) == nil, "a tone that works")
+    check(rig.state.need(of: .casual) == "a Groq key or Apple Intelligence" && rig.state.need(of: .short) == rig.state.need(of: .casual), "why not")
+    check(rig.state.need(of: .own) == "a Groq key", "Apple's model never writes these")
+    check(rig.state.tonesNote?.hasPrefix("Casual and Short need") == true, "the note names them")
+    rig.store.settings.tone = .casual
+    rig.model.appear()
+    check(rig.state.tonesNote?.hasSuffix("Until then, Casual writes like Clean.") == true, "and says what happens to the saved one")
+    check(rig.state.tone == .casual && rig.state.toneInUse == .clean, "a saved tone that doesn't work writes as Clean")
+    check(rig.store.settings.tone == .casual, "and stays saved for when it does")
+
+    // Try tone again can bring one back.
+    rig.writer.plain = .cleanupFailed
+    await rig.dictate()
+    rig.writer.tones = [.formal, .clean, .casual, .short, .exact]
+    rig.model.handle(.tryToneAgain)
+    await rig.settle()
+    check(rig.state.toneInUse == .casual, "it works again")
+    check(rig.state.tonesNote == "My own instructions need a Groq key.", "only one left")
+
+    rig.writer.tones = []
+    rig.model.appear()
+    check(rig.state.toneInUse == .casual && rig.state.need(of: .casual) == "a Groq key", "with Groq and no key nothing is written")
+    check(rig.state.tonesNote == "Tones need a Groq key.", "so all need one")
 }
 
 // Without Full Access.
@@ -231,14 +281,15 @@ do {
     let rig = Rig()
     rig.field.hasFullAccess = false
     rig.recorder.log = []
-    let warmed = rig.writer.warmed
+    let opened = rig.writer.opened
     rig.model.appear()
     rig.model.touchDown()
+    rig.model.handle(.setTone(.short))
     check(rig.state.message == nil && !rig.model.isVoiceOpen && !rig.state.hasTone, "nothing in the way of typing")
     rig.model.handle(.dictate)
     check(rig.state.message == .needsFullAccess && rig.state.phase == .idle, "asks for Full Access at the tap")
     check(rig.model.isVoiceOpen, "in a card")
-    check(rig.recorder.log.isEmpty && rig.writer.warmed == warmed, "no web page or connection without it")
+    check(rig.recorder.log.isEmpty && rig.writer.opened == opened && rig.writer.warmed == 0, "no web page or connection without it")
 }
 
 // Start and done.
@@ -1350,7 +1401,7 @@ do {
 // Speech on the iPhone.
 do {
     let rig = Rig(key: .none, onPhone: true)
-    check(rig.state.message == nil && !rig.state.hasTone, "no key is no obstacle, and there is no tone to choose")
+    check(rig.state.message == nil && rig.state.hasTone, "no key is no obstacle, and the tone button is there")
     await rig.dictate()
     check(rig.field.text == "Hello there.", "written without a key: \(rig.field.text)")
     let groq = Rig(key: .none)

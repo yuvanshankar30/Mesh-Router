@@ -142,7 +142,8 @@ final class KeyboardModel {
         store.dropOldThings(now: now())
         var next = state
         next.tone = store.settings.tone
-        next.hasTone = field?.hasFullAccess == true && (!usesPhone || store.keyState != .none)
+        next.hasTone = field?.hasFullAccess == true
+        if next.hasTone { next.tones = writer.tones }
         next.canInsertLast = store.last != nil
         if next.phase == .idle { next.message = nil }
         state = next
@@ -150,7 +151,8 @@ final class KeyboardModel {
             store.markKeyboardSeen()
             // Before the model loads, or the app could not say yet whether it will fit.
             if let bytes = room() { store.noteKeyboardRoom(bytes) }
-            writer.warm()
+            // No model for somebody who only types: `warm` loads that, at the mic.
+            writer.open()
             recorder.load()
             if state.phase == .idle, let kept = store.kept {
                 switch kept.stage {
@@ -278,7 +280,7 @@ final class KeyboardModel {
             store.settings = settings
             state.tone = tone
             // Another tone may need Groq, or need it no longer.
-            if field?.hasFullAccess == true { writer.warm() }
+            if field?.hasFullAccess == true { writer.open() }
         }
     }
 
@@ -453,6 +455,8 @@ final class KeyboardModel {
             guard mine == request else { return }
             retoning = false
             state.phase = .idle
+            // It can bring back a tone that iOS had stopped.
+            state.tones = writer.tones
             isVoiceOpen = false
             guard let result, result.plainBecause == nil else {
                 let why = KeyboardMessage.plainWords(result?.plainBecause ?? .cleanupFailed)

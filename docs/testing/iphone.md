@@ -82,6 +82,7 @@ Use the MeshRouter keyboard in Notes, then Safari and Messages. Keep Apple's key
 - [ ] Hold **space** and slide, also over emoji. **Expect:** the cursor moves one sign at a time. Hold delete. **Expect:** it speeds up.
 - [ ] Turn **Clicks** on in iOS and **Haptics** on under the gear, with Full Access on and off. **Expect:** write down what you hear and feel each time.
 - [ ] Open a web address, an email, a search and a number field. **Expect:** the matching keys and return key. In a password or phone-number field, **expect:** Apple's keyboard.
+- [ ] Without a key: choose **Casual** while a key is saved, then choose **On this iPhone**, remove the key and turn Apple Intelligence off. Open the keyboard on an empty line. **Expect:** the pill says **Clean**. Tap it: **Casual**, **Short** and **My own instructions** are dimmed, and a line says what they need. Say "Meet on Thursday, no, Wednesday". **Expect:** "Meet on Wednesday."
 - [ ] With **On this iPhone** chosen and the model loaded, type while it writes. **Expect:** the keyboard stays. It needs 131 MB of memory; write down if iOS closes it.
 - [ ] Turn on VoiceOver and type a word. **Expect:** each key is named, and typing works. Turn VoiceOver off.
 
