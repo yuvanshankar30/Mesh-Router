@@ -70,6 +70,7 @@ export interface UsageLimitCard {
 const EMAIL = /^([^\s@]+)@([^\s@]+)$/;
 
 type NamedAccount = Pick<LimitAccount, "driver" | "email"> & {
+  readonly key?: string | undefined;
   readonly displayName?: string | null | undefined;
 };
 
@@ -90,7 +91,7 @@ function nameParts(account: NamedAccount) {
 /** Short names for one provider's accounts. The full address stays on the account page. */
 export function shortAccountNames(accounts: readonly NamedAccount[]) {
   const named = accounts.map(nameParts);
-  return named.map(({ name, suffix, email, domain }) => {
+  const labels = named.map(({ name, suffix, email, domain }) => {
     const shared =
       named.filter((other) => other.name.toLowerCase() === name.toLowerCase()).length > 1;
     return {
@@ -99,6 +100,31 @@ export function shortAccountNames(accounts: readonly NamedAccount[]) {
       email,
     };
   });
+  // Reserve real tags first. A numbered fallback must not collide with a literal "(1)".
+  const identity = (name: string, tag: string | null) => JSON.stringify([name, tag]).toLowerCase();
+  const groups = new Map<string, number[]>();
+  labels.forEach(({ name, tag }, index) => {
+    const id = identity(name, tag);
+    const group = groups.get(id) ?? [];
+    group.push(index);
+    groups.set(id, group);
+  });
+  const taken = new Set(groups.keys());
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    // Pool order changes with reset times. Number by stable account identity instead.
+    const key = (index: number) => accounts[index]?.key ?? labels[index]?.email ?? "";
+    group.sort((a, b) => key(a).localeCompare(key(b)));
+    let next = 1;
+    for (const index of group) {
+      const row = labels[index]!;
+      const prefix = row.tag ? row.tag + " · " : "";
+      while (taken.has(identity(row.name, prefix + next))) next++;
+      row.tag = prefix + next++;
+      taken.add(identity(row.name, row.tag));
+    }
+  }
+  return labels;
 }
 
 export function quotaLabel(remaining: number, showUsed: boolean, resolve: MessageResolver) {

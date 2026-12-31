@@ -63,6 +63,20 @@ const monthly: ServerProviderUsageWindow = {
 describe("shortAccountNames", () => {
   it.each([
     [["alex@example.com (team)"], [["alex", "team"]]],
+    [
+      ["Alex", "Alex"],
+      [
+        ["Alex", "1"],
+        ["Alex", "2"],
+      ],
+    ],
+    [
+      ["alex@example.com", "alex@example.org"],
+      [
+        ["alex", "example · 1"],
+        ["alex", "example · 2"],
+      ],
+    ],
     [["Work laptop"], [["Work laptop", null]]],
     [["Studio (Berlin)"], [["Studio", "Berlin"]]],
     [
@@ -77,6 +91,15 @@ describe("shortAccountNames", () => {
     expect(
       shortAccountNames(names.map((name) => account(name))).map(({ name, tag }) => [name, tag]),
     ).toEqual(expected);
+  });
+
+  it("keeps account numbers stable through reset reordering and avoids real numeric tags", () => {
+    const accounts = [
+      account("Alex", [], { key: "b" }),
+      account("Alex (1)"),
+      account("Alex", [], { key: "a" }),
+    ];
+    expect(shortAccountNames(accounts).map(({ tag }) => tag)).toEqual(["3", "1", "2"]);
   });
 
   it("keeps the whole address for the account page", () => {
@@ -128,8 +151,8 @@ describe("usageLimitCard", () => {
       account("alex@example.com", [weekly(20)]),
     ]);
     expect(accounts.map((row) => [row.name, row.tag])).toEqual([
-      ["alex", "example"],
-      ["alex", "example"],
+      ["alex", "example · 1"],
+      ["alex", "example · 2"],
     ]);
     const tagged = card([
       account("alex (work)", [weekly(10)]),
