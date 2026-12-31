@@ -768,7 +768,8 @@ const codexProcessGroupIsBusy = Effect.fn("codexProcessGroupIsBusy")(
   Effect.orElseSucceed(() => false),
 );
 
-const stopCodexAfterStartupWork = (pid: number, processScope: Scope.Closeable) =>
+/** Stops a Codex whose work is done, once the git work it started by itself has ended. */
+export const stopCodexAfterStartupWork = (pid: number, processScope: Scope.Closeable) =>
   codexProcessGroupIsBusy(pid).pipe(
     Effect.repeat({ schedule: Schedule.spaced("500 millis"), while: (busy) => busy }),
     Effect.timeoutOption(CODEX_STARTUP_WORK_GRACE),

@@ -18,6 +18,27 @@ import {
   AgentToolsListInput,
 } from "./agentTools.ts";
 import {
+  PluginContents,
+  PluginDetail,
+  PluginsChange,
+  PluginsChangeResult,
+  PluginsError,
+  PluginsIcons,
+  PluginsIconsInput,
+  PluginsInstalled,
+  PluginsItemInput,
+  PluginsOptions,
+  PluginsOptionsInput,
+  PluginsOverview,
+  PluginsOverviewInput,
+  PluginsRegistrySearchInput,
+  PluginsRegistrySearchResult,
+  PluginsSearchInput,
+  PluginsSearchResult,
+  PluginsSkillCheck,
+  PluginsSkillCheckInput,
+} from "./plugins.ts";
+import {
   McpAppCallToolInput,
   McpAppCallToolResult,
   McpAppReadResourceInput,
@@ -661,6 +682,17 @@ export const WS_METHODS = {
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
+  pluginsOverview: "plugins.overview",
+  pluginsSearch: "plugins.search",
+  pluginsRegistrySearch: "plugins.registrySearch",
+  pluginsDetail: "plugins.detail",
+  pluginsIcons: "plugins.icons",
+  pluginsRefresh: "plugins.refresh",
+  pluginsInstalled: "plugins.installed",
+  pluginsInspect: "plugins.inspect",
+  pluginsOptions: "plugins.options",
+  pluginsSkillCheck: "plugins.skillCheck",
+  pluginsChange: "plugins.change",
   serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
@@ -1050,6 +1082,65 @@ const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
   payload: Schema.Struct({}),
   success: AgentMcpServers,
   error: EnvironmentAuthorizationError,
+});
+
+const PluginsRpcError = Schema.Union([PluginsError, EnvironmentAuthorizationError]);
+const WsPluginsOverviewRpc = Rpc.make(WS_METHODS.pluginsOverview, {
+  payload: PluginsOverviewInput,
+  success: PluginsOverview,
+  error: PluginsRpcError,
+});
+const WsPluginsSearchRpc = Rpc.make(WS_METHODS.pluginsSearch, {
+  payload: PluginsSearchInput,
+  success: PluginsSearchResult,
+  error: PluginsRpcError,
+});
+const WsPluginsRegistrySearchRpc = Rpc.make(WS_METHODS.pluginsRegistrySearch, {
+  payload: PluginsRegistrySearchInput,
+  success: PluginsRegistrySearchResult,
+  error: PluginsRpcError,
+});
+const WsPluginsDetailRpc = Rpc.make(WS_METHODS.pluginsDetail, {
+  payload: PluginsItemInput,
+  success: PluginDetail,
+  error: PluginsRpcError,
+});
+const WsPluginsIconsRpc = Rpc.make(WS_METHODS.pluginsIcons, {
+  payload: PluginsIconsInput,
+  success: PluginsIcons,
+  error: PluginsRpcError,
+});
+/** Reads every list again, past what is kept. */
+const WsPluginsRefreshRpc = Rpc.make(WS_METHODS.pluginsRefresh, {
+  payload: Schema.Struct({}),
+  error: PluginsRpcError,
+});
+const WsPluginsInstalledRpc = Rpc.make(WS_METHODS.pluginsInstalled, {
+  payload: Schema.Struct({}),
+  success: PluginsInstalled,
+  error: PluginsRpcError,
+});
+/** Reads the files of a plugin that is not installed. Nothing of it runs. */
+const WsPluginsInspectRpc = Rpc.make(WS_METHODS.pluginsInspect, {
+  payload: PluginsItemInput,
+  success: PluginContents,
+  error: PluginsRpcError,
+});
+const WsPluginsOptionsRpc = Rpc.make(WS_METHODS.pluginsOptions, {
+  payload: PluginsOptionsInput,
+  success: PluginsOptions,
+  error: PluginsRpcError,
+});
+const WsPluginsSkillCheckRpc = Rpc.make(WS_METHODS.pluginsSkillCheck, {
+  payload: PluginsSkillCheckInput,
+  success: PluginsSkillCheck,
+  error: PluginsRpcError,
+});
+/** Installing runs somebody else's code, so every change needs the grant that manages agents. */
+const WsPluginsChangeRpc = Rpc.make(WS_METHODS.pluginsChange, {
+  payload: PluginsChange,
+  success: PluginsChangeResult,
+  error: PluginsRpcError,
 });
 
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
@@ -2845,6 +2936,17 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,
+  WsPluginsOverviewRpc,
+  WsPluginsSearchRpc,
+  WsPluginsRegistrySearchRpc,
+  WsPluginsDetailRpc,
+  WsPluginsIconsRpc,
+  WsPluginsRefreshRpc,
+  WsPluginsInstalledRpc,
+  WsPluginsInspectRpc,
+  WsPluginsOptionsRpc,
+  WsPluginsSkillCheckRpc,
+  WsPluginsChangeRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,

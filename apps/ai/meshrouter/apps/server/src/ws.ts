@@ -142,6 +142,7 @@ import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
+import * as Plugins from "./plugins/Plugins.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
@@ -3482,6 +3483,7 @@ const layerWsRpc = (
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
         const mcpSignIn = yield* McpSignIn.McpSignIn;
         const agentMcpServers = yield* AgentMcpServers.AgentMcpServers;
+        const plugins = yield* Plugins.Plugins;
         const analytics = yield* AnalyticsService.AnalyticsService;
         const originProps = clientAnalyticsProps;
         const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
@@ -4416,6 +4418,17 @@ const layerWsRpc = (
               Effect.andThen(peerLinkRequests.answer(input)),
             ),
           [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
+          [WS_METHODS.pluginsOverview]: plugins.overview,
+          [WS_METHODS.pluginsSearch]: plugins.search,
+          [WS_METHODS.pluginsRegistrySearch]: plugins.registrySearch,
+          [WS_METHODS.pluginsDetail]: plugins.detail,
+          [WS_METHODS.pluginsIcons]: plugins.icons,
+          [WS_METHODS.pluginsRefresh]: () => plugins.refresh,
+          [WS_METHODS.pluginsInstalled]: () => plugins.installed,
+          [WS_METHODS.pluginsInspect]: plugins.inspect,
+          [WS_METHODS.pluginsOptions]: plugins.options,
+          [WS_METHODS.pluginsSkillCheck]: plugins.skillCheck,
+          [WS_METHODS.pluginsChange]: plugins.change,
           [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
             const thread =
               input.threadId === undefined
