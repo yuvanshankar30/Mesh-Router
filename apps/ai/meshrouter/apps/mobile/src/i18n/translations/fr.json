@@ -528,7 +528,7 @@
     [
       "environment"
     ],
-    " passent par sa connexion. Réessaie une fois la connexion rétablie."
+    " passent par sa connexion. Réessayez une fois la connexion rétablie."
   ],
   "07627d52520f91af": [
     "Rien n’écoute sur le port ",
@@ -4768,13 +4768,13 @@
   "df92dd799e6892c1": "Impossible de confirmer la duplication",
   "99cecd2c46bc6ed7": "Discussion dupliquée",
   "a0f6a0dbc5d114e1": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
-  "172369da3b8a662e": "Pas encore liée",
+  "172369da3b8a662e": "Pas encore associé",
   "4fe8a3bf8d87dc66": [
-    "Cet appareil ne peut pas créer de lien sur ",
+    "Cet appareil ne peut pas créer d’association sur ",
     [
       "machine"
     ],
-    ". Liez-le depuis les Réglages sur un appareil autorisé."
+    ". Associez l’ordinateur depuis les Paramètres sur un appareil autorisé."
   ],
   "522b0a03d2b2eae6": "Ce que les agents d’ici peuvent faire là-bas",
   "ecda9fcf706022e0": "Ajouter le projet et déplacer",
@@ -12462,7 +12462,7 @@
     ]
   ],
   "ece450a743ee54dc": [
-    "En attente de toi · ",
+    "En attente de vous · ",
     {
       "i": 1,
       "v": "v"
@@ -23430,7 +23430,7 @@
     [
       "name"
     ],
-    " et ses discussions en cache sur cet appareil. Éteignez-le plutôt pour le garder enregistré."
+    " et ses discussions en cache sur cet appareil. Désactivez-le plutôt pour le garder enregistré."
   ],
   "542c426f19d70b10": "Ordinateurs",
   "5f3ec13f66c987ed": "Sélectionnez une discussion",
@@ -23446,7 +23446,7 @@
   "82400dc5fc190b11": "Reconnectez l’ordinateur pour charger l’aperçu.",
   "fd0a59a8d980b519": "Reconnectez l’ordinateur pour charger la revue.",
   "eba371b825562137": "Reconnectez l’ordinateur pour charger le terminal.",
-  "f6b3086837c51927": "Utilisez des versions compatibles de l’app et de l’ordinateur pour vous connecter.",
+  "f6b3086837c51927": "Utilisez des versions compatibles de l’app et de MeshRouter sur l’ordinateur pour vous connecter.",
   "e1f7d7846fef8c10": [
     "Associer plusieurs ordinateurs à ",
     [
@@ -23456,7 +23456,7 @@
   ],
   "42f7362ab5681775": "Associer plusieurs ordinateurs",
   "c89f5716c1d9c795": [
-    "Impossible de vérifier quels ordinateurs sont déjà associées ; aucune ne peut donc être choisie : ",
+    "Impossible de vérifier quels ordinateurs sont déjà associés ; aucun ne peut donc être choisi : ",
     [
       "error"
     ]
@@ -23519,13 +23519,13 @@
           [
             "count"
           ],
-          " discussion clos"
+          " discussion close"
         ],
         "other": [
           [
             "count"
           ],
-          " discussions clos"
+          " discussions closes"
         ]
       }
     ]
@@ -23559,18 +23559,18 @@
           [
             "count"
           ],
-          " discussion désépinglé"
+          " discussion désépinglée"
         ],
         "other": [
           [
             "count"
           ],
-          " discussions désépinglés"
+          " discussions désépinglées"
         ]
       }
     ]
   ],
-  "3e478ae8ac0c3f32": "Discussion clos",
+  "3e478ae8ac0c3f32": "Discussion close",
   "d6b4422eeb3c3d4d": "Discussion reportée",
   "57f005024ad4d92f": "Discussion désépinglée",
   "0c531b60f94dc623": "Ouvre les paramètres de l’ordinateur",
@@ -23592,7 +23592,7 @@
   "9d9eaa0676f31f6b": "Choisissez un autre projet ou commencez une nouvelle discussion.",
   "bbb6d0303c0dc827": "Choisissez un autre ordinateur ou commencez une nouvelle discussion.",
   "f87c3aa7a66620ef": "Créez une tâche pour démarrer une nouvelle discussion de code.",
-  "90fd6ff38b258bb5": "Ordinateur surchargée",
+  "90fd6ff38b258bb5": "Ordinateur surchargé",
   "0330a19efe6144d2": [
     "Déplacer ",
     [
@@ -23653,20 +23653,20 @@
           [
             "count"
           ],
-          " discussion clos"
+          " discussion close"
         ],
         "other": [
           [
             "count"
           ],
-          " discussions clos"
+          " discussions closes"
         ]
       }
     ]
   ],
-  "acf95a952ec35124": "Réduit les discussions clos.",
-  "e081b15d338a8a5e": "Développe les discussions clos.",
-  "a84ad33dc6483e51": "Dissocier les discussions",
+  "acf95a952ec35124": "Réduit les discussions closes.",
+  "e081b15d338a8a5e": "Développe les discussions closes.",
+  "a84ad33dc6483e51": "Dégrouper les discussions",
   "aa4a0867f1141fd4": "Réveiller la discussion",
   "3a7a7402ab41b48a": "Continuer sur un autre ordinateur",
   "e1a61174245f6c9a": [
@@ -23676,29 +23676,29 @@
     ]
   ],
   "74dd71d2fd4aa138": "Copier l’ID de la discussion",
-  "523cbc963d50b5de": "Essayez de copier à nouvelle cette discussion.",
-  "52365f98701af9f5": "La discussion n’a pas pu être reporté.",
+  "523cbc963d50b5de": "Essayez de copier à nouveau cette discussion.",
+  "52365f98701af9f5": "La discussion n’a pas pu être reportée.",
   "528756b4673c7959": "Impossible d’annuler l’action sur la discussion",
   "b99315bbfa5bd07e": "Impossible de reporter la discussion",
   "4385f18796744f00": "Cet ordinateur ne permet pas encore de reporter les discussions. Mettez-y à jour MeshRouter pour utiliser Reporter.",
   "d7879953f59c73d3": "Impossible de réveiller la discussion",
   "143ecf74120a7092": "Cet ordinateur ne prend pas encore en charge le report. Mettez-y à jour MeshRouter pour réveiller cette discussion.",
-  "ab8b45236e9812e2": "La discussion n’a pas pu être réveillé.",
+  "ab8b45236e9812e2": "La discussion n’a pas pu être réveillée.",
   "d5daddceb94f8509": "Impossible d’épingler la discussion",
   "62c416e13f58b9e9": "Cet ordinateur ne permet pas encore l’épinglage. Mettez-y à jour MeshRouter pour utiliser Épingler.",
-  "980b2878fa968e93": "La discussion n’a pas pu être épinglé.",
+  "980b2878fa968e93": "La discussion n’a pas pu être épinglée.",
   "2238f1935ce707b2": "Impossible de désépingler la discussion",
-  "edc7b7b1a73be7fb": "La discussion n’a pas pu être désépinglé.",
+  "edc7b7b1a73be7fb": "La discussion n’a pas pu être désépinglée.",
   "9d714e3f4fd9e7dd": "Cet ordinateur ne permet pas encore de désactiver la clôture automatique par discussion. Mettez-y à jour MeshRouter pour l’utiliser.",
   "7de6a68acc4bdf4c": "Cet ordinateur ne prend pas encore en charge la régénération des titres. Mettez-y à jour MeshRouter pour régénérer les titres des discussions.",
   "9c853ba78d1aa52b": "Le titre de la discussion n’a pas pu être régénéré.",
   "51572a32f7ab7a17": "Impossible de renommer la discussion",
   "631b16e3e80e255e": "Le titre de la discussion ne peut pas être vide.",
-  "0d401b73daa7ed03": "La discussion n’a pas pu être renommé.",
+  "0d401b73daa7ed03": "La discussion n’a pas pu être renommée.",
   "3fbfdc98bcf7e351": "Renommer la discussion",
   "5ab1d06ff216c8c3": "Impossible de déplacer la discussion",
   "6cfc562367ca2804": "Cet ordinateur ne permet pas de réordonner ces discussions. Mettez-y à jour MeshRouter pour les organiser.",
-  "e1866c24dcd083be": "La discussion n’a pas pu être déplacé.",
+  "e1866c24dcd083be": "La discussion n’a pas pu être déplacée.",
   "21a39cf5a4dfc3dd": [
     [
       "count",
@@ -23839,9 +23839,9 @@
     ]
   ],
   "56f63d134dba17f3": "Ordinateur hors ligne",
-  "3aa9d8d159478bdb": "Mettez à jour MeshRouter sur l’ordinateur pour parcourir les issues.",
+  "3aa9d8d159478bdb": "Mettez à jour MeshRouter sur l’ordinateur pour parcourir les tickets.",
   "86220de15c6b9730": "Ajoutez un ordinateur dans Paramètres pour parcourir ses tickets.",
-  "9b3f539e5f7a5501": "Cet appareil n’est pas autorisé à modifier la gestion de versions dans cet ordinateur.",
+  "9b3f539e5f7a5501": "Cet appareil n’est pas autorisé à modifier la gestion de versions sur cet ordinateur.",
   "d90f7321ee3d5756": "Connecter un ordinateur",
   "d5f9bdccd6390e62": "Les tickets des projets de vos ordinateurs apparaissent ici.",
   "3294fb42cc7adf03": [
@@ -23925,13 +23925,13 @@
     ]
   ],
   "d32ff3368c38d741": "Démarrage de la discussion…",
-  "6da3e1b7219590a6": "Discussion joint indisponible",
+  "6da3e1b7219590a6": "Discussion jointe indisponible",
   "b6ca74b75d58736f": [
     "« ",
     [
       "title"
     ],
-    " » est sur un autre ordinateur. Revenez sur son ordinateur ou retirez-le du brouillon."
+    " » est sur un autre ordinateur. Revenez sur son ordinateur ou retirez-la du brouillon."
   ],
   "a688507044aeac0d": [
     "« ",
@@ -23942,7 +23942,7 @@
     [
       "owner"
     ],
-    " ou retirez-le du brouillon."
+    " ou retirez-la du brouillon."
   ],
   "398545143342d8e9": "Démarre les nouvelles discussions dans l’espace de travail existant.",
   "708d251787c4be24": "Donne à chaque nouvelle discussion un checkout distinct.",
@@ -24008,7 +24008,7 @@
   "8b21cc91ed16bad5": "Cet ordinateur peut afficher les piles mais pas les fusionner.",
   "db849a12e664d139": "Discussion archivée",
   "57779b58cfeec59d": "Démarrer une nouvelle discussion",
-  "540bf7177e91adde": "Discussions clos",
+  "540bf7177e91adde": "Discussions closes",
   "05df1e65e09ec507": "Ordinateur",
   "5200be528ae938cf": "Les pull requests des projets des ordinateurs sélectionnés apparaissent ici.",
   "da684de1925a77c2": "Ajoutez un ordinateur dans les Paramètres pour parcourir ses pull requests.",
@@ -24035,7 +24035,7 @@
   "ec6cc381624f733b": "Cette connexion n’est pas autorisée à modifier les paramètres de l’ordinateur sélectionné.",
   "9af24e25df4d3513": "Essayez une autre recherche ou un autre ordinateur.",
   "dd46432f3c7f31b0": "Les discussions que vous archivez apparaîtront ici.",
-  "8fec4505d166ff7b": "Aucune discussion correspondant",
+  "8fec4505d166ff7b": "Aucune discussion correspondante",
   "a666c62168f8ceb4": "Aucune discussion archivée",
   "dafef0878acd772a": "Actualiser les discussions archivées",
   "078c8d7e8ad768ca": "Connexion directe",
@@ -24059,7 +24059,7 @@
     [
       "version"
     ],
-    ". L’app de bureau va se fermer et se relancer. Les discussions en cours peuvent être interrompus."
+    ". L’app de bureau va se fermer et se relancer. Les discussions en cours peuvent être interrompues."
   ],
   "f4e444fd21524bc6": [
     "Installez ",
@@ -24122,7 +24122,7 @@
     ],
     ". Mettez-le à jour pour planifier une tâche ponctuelle, ou choisissez une autre planification."
   ],
-  "77833cca6f876a0c": "Choisissez un projet dans cet ordinateur.",
+  "77833cca6f876a0c": "Choisissez un projet sur cet ordinateur.",
   "eb2a0c300059cc8c": "Chaque agent des ordinateurs choisis le reçoit.",
   "59176e1fb1bc22c3": "Les secrets restent sur l’ordinateur qui les détient, saisissez-les donc à nouveau pour celui-ci.",
   "13d6603eae9d2739": [
@@ -24181,7 +24181,7 @@
     [
       "envVar"
     ],
-    " ou l’identifiant ",
+    " ou la connexion ",
     [
       "cliName"
     ],
@@ -24193,7 +24193,7 @@
   "4b74beebd19a956c": "Un ordinateur",
   "84937c8c6a86b9ed": "Maintenez un élément pour le faire glisser vers une autre ligne, ou vers Masqué pour le masquer. Touchez le titre, Branche ou Ordinateur pour changer son affichage. Le statut d’une discussion, comme En cours ou Terminé, s’affiche à la place de son heure. Si l’heure est masquée, le statut reste à la fin de la ligne du haut.",
   "023105278d02eb83": "Adapter à chaque discussion",
-  "c1fa75029a7fe261": "La dictée dans un ordinateur est désactivée pour cette session. Enregistrez à nouveau avant de fermer l’app, sinon votre choix précédent pourrait revenir au redémarrage.",
+  "c1fa75029a7fe261": "La dictée sur un ordinateur est désactivée pour cette session. Enregistrez à nouveau avant de fermer l’app, sinon votre choix précédent pourrait revenir au redémarrage.",
   "99fd261fcb7684f5": "Envoie les enregistrements terminés à cet ordinateur.",
   "a4089cecb64c06a1": "Utiliser l’ordinateur",
   "38ec8e069644a4bc": "S’exécute sur l’ordinateur sélectionné : les réponses sont lues sans le quitter.",
@@ -24203,7 +24203,7 @@
   "596954db612fb7e3": "Ordinateur non connecté",
   "a78fdeaf40be8122": "Mettez à jour l’ordinateur pour utiliser ce fournisseur",
   "1de5518ecb5dc904": "Demandez à un administrateur de l’ordinateur d’ajouter une clé d’API",
-  "88047012fbcde872": "Utilise la clé d’API enregistrée dans cet ordinateur. Le choix du modèle ne s’applique qu’à cet appareil.",
+  "88047012fbcde872": "Utilise la clé d’API enregistrée sur cet ordinateur. Le choix du modèle ne s’applique qu’à cet appareil.",
   "6407592114c160f8": "Retirer la clé de l’ordinateur",
   "2afb0f452e460acb": "Connectez un ordinateur pour voir et créer des tâches planifiées.",
   "0ca845a4caee0dff": "Aucun ordinateur ne correspond à ces filtres. Modifiez le filtre ci-dessus.",
@@ -24226,11 +24226,11 @@
   "cfa3aede6f5f2ee1": "Reconnectez-vous et vérifiez la liste des discussions avant de réessayer.",
   "16774ce357f5350e": "Ses données ne sont pas parvenues à ce client. Reconnectez-vous et essayez de l’ouvrir depuis la liste des discussions.",
   "ccd1574f4d7f816e": [
-    "Cet ordinateur n’est pas encore lié à ",
+    "Cet ordinateur n’est pas encore associé à ",
     [
       "machine"
     ],
-    ". Le déplacement de la discussion les lie d’abord, avec un code que cet appareil crée là-bas. Choisissez ce que les agents d’ici peuvent y faire."
+    ". Le déplacement de la discussion les associe d’abord, avec un code que cet appareil crée là-bas. Choisissez ce que les agents d’ici peuvent y faire."
   ],
   "c699a4bc6c70ab54": "Aucun projet n’est disponible sur cet ordinateur.",
   "711f5ad081e938fb": "Seule une personne autorisée à exécuter des agents sur cet ordinateur peut la déplacer ou refuser.",
@@ -24251,8 +24251,8 @@
     ]
   ],
   "ef4defc1b8f03dd7": "Interrogation des ordinateurs associés…",
-  "34e14ee96dbb863c": "Cet ordinateur n’a aucun ordinateur lié.",
-  "9c096b5a67fe056b": "Il se déplace avec ses messages et son code, modifications non validées comprises. Cette copie passe en lecture seule.",
+  "34e14ee96dbb863c": "Cet ordinateur n’a aucun ordinateur associé.",
+  "9c096b5a67fe056b": "Elle se déplace avec ses messages et son code, modifications non validées comprises. Cette copie passe en lecture seule.",
   "e0f996b587701ecd": "Associer un ordinateur",
   "6aea3a915b01739c": "Associez un ordinateur que cette app ne connaît pas, par son adresse https ou Tailscale.",
   "6dfecda919069f1b": "Ouvre la discussion de cet agent. Appuyez longuement pour copier.",
@@ -24299,7 +24299,7 @@
     [
       "product"
     ],
-    " sur cet ordinateur pour utiliser les discussions latérales."
+    " sur cet ordinateur pour utiliser les discussions annexes."
   ],
   "d386431f5d70918d": [
     "Démarrez d’abord une discussion ",
@@ -24438,7 +24438,7 @@
     [
       "count"
     ],
-    " ordinateurs sont surchargées"
+    " ordinateurs sont surchargés"
   ],
   "439df02b57c89522": "Aucune adresse joignable par un autre ordinateur",
   "057d13ce99468423": [
@@ -24875,14 +24875,14 @@
       "plural",
       {
         "one": [
-          "Discussions recherchés ",
+          "Discussions recherchées ",
           [
             "count"
           ],
           " fois"
         ],
         "other": [
-          "Discussions recherchés ",
+          "Discussions recherchées ",
           [
             "count"
           ],
@@ -25820,8 +25820,8 @@
     ],
     " à la place ?"
   ],
-  "e87a7e1073b8bcf2": "Les chemins de style Windows ne sont pris en charge que dans les ordinateurs Windows.",
-  "6766ef23f514a7c9": "Les chemins relatifs nécessitent un projet actif dans cet ordinateur.",
+  "e87a7e1073b8bcf2": "Les chemins de style Windows ne sont pris en charge que sur les ordinateurs Windows.",
+  "6766ef23f514a7c9": "Les chemins relatifs nécessitent un projet actif sur cet ordinateur.",
   "3c5aa985534f37c0": "Cet ordinateur bloque le bac à sable dans lequel tourne son navigateur. Exécutez ceci une fois sur l’ordinateur, puis réessayez :",
   "06071e531a165c5f": "Il manque à cet ordinateur des bibliothèques nécessaires à son navigateur. Exécutez ceci une fois sur l’ordinateur, puis réessayez :",
   "9ee92249efc93a5d": "Le relais a renvoyé le statut d’un autre ordinateur.",
@@ -25925,7 +25925,7 @@
   "eb9dd3ee805b1b7a": "Connectez-vous à MeshRouter Connect avant de désinscrire un ordinateur.",
   "0a6120a914f58ac4": "Connectez-vous à MeshRouter Connect avant d'ajouter ou de refuser un ordinateur.",
   "06d5d3ca87ed51e2": [
-    "Le point de terminaison distant de l’ordinateur ",
+    "Le point de terminaison de l’ordinateur distant ",
     [
       "url"
     ],
@@ -25936,7 +25936,7 @@
     "."
   ],
   "c60137a1ea881a15": [
-    "Le point de terminaison distant de l’ordinateur ",
+    "Le point de terminaison de l’ordinateur distant ",
     [
       "url"
     ],
@@ -26501,9 +26501,9 @@
   "49ede72314842083": "Lire les discussions, le statut, les points de contrôle et la configuration.",
   "f1390f9a371d8a58": "Modifier les paramètres de l’ordinateur",
   "508030d4f8267065": "Modifier les préférences et les raccourcis clavier de l’ordinateur.",
-  "bf9ea918996fae37": "Maintenir l’ordinateur",
+  "bf9ea918996fae37": "Entretenir l’ordinateur",
   "b36210e66d7fb287": "Mettre à jour MeshRouter et contrôler les processus sur l’ordinateur.",
-  "cc133abbf3df29df": "Ouvrir des aperçus dans le navigateur et héberger l’automatisation du navigateur sur l’ordinateur.",
+  "cc133abbf3df29df": "Ouvrir des aperçus dans le navigateur et utiliser l’automatisation du navigateur sur l’ordinateur.",
   "e6a9a9f03d4e41d7": "Parcourir les fichiers de l’ordinateur, rechercher dans les espaces de travail et inspecter les modifications locales.",
   "6239dace4bbf6fc6": "Connectez-vous à cet ordinateur pour voir les autorisations de cette session.",
   "34cd1d5e468e4150": "Cet ordinateur n’a pas accepté votre session. Reconnectez-vous pour réessayer.",
@@ -26647,20 +26647,20 @@
   ],
   "fe0264e8f0a65fd8": "Les agents d’ici pourront alors lancer des discussions sur chaque ordinateur choisi, leur envoyer des messages et les attendre. Chaque association apparaît sous Clients autorisés dans Partage et accès de l’ordinateur concerné, où elle peut être révoquée.",
   "8cf02df89af2780f": "Cette app ne connaît aucun autre ordinateur. Ajoutez-les d’abord dans Ordinateurs.",
-  "9411a8779df622d7": "Vérification des ordinateurs déjà associées…",
+  "9411a8779df622d7": "Vérification des ordinateurs déjà associés…",
   "90959195d608e267": "Aucun ordinateur connecté pour l’instant.",
-  "8fbecee9625ac864": "Garder les requêtes de gestion de versions dans cet ordinateur.",
+  "8fbecee9625ac864": "Garder les requêtes de gestion de versions sur cet ordinateur.",
   "4ea312d4259d53e3": "Partage les données des PR avec les autres ordinateurs activés.",
   "e15d10f06e3ffb87": "Les actions peuvent utiliser des autorisations de gestion de versions plus larges que celles de l’ordinateur d’origine.",
   "de83b249337dee2f": "Choisissez les ordinateurs auxquels vous faites confiance pour partager les données des PR et utiliser l’accès à la gestion de versions des uns et des autres. Activez les deux ordinateurs. Ne s’applique qu’à ce client.",
   "d5856b134f1c82f6": "Ordinateur",
   "340c11e638c5fe0c": "Ce fichier est peut-être manquant, non pris en charge ou indisponible sur cet ordinateur.",
   "8761433f373f642e": "Démarrez une discussion ci-dessous.",
-  "28c59cfb95f2514e": "La discussion n’a pas pu être archivé.",
-  "0ceb0d7cbc8c8ba1": "La discussion n’a pas pu être désarchivé.",
-  "45fa22c791eebf0e": "La discussion n’a pas pu être supprimé.",
-  "f66a67ed45cff6b3": "La discussion n’a pas pu être clos.",
-  "62dc50760771076b": "La discussion n’a pas pu être rouvert.",
+  "28c59cfb95f2514e": "La discussion n’a pas pu être archivée.",
+  "0ceb0d7cbc8c8ba1": "La discussion n’a pas pu être désarchivée.",
+  "45fa22c791eebf0e": "La discussion n’a pas pu être supprimée.",
+  "f66a67ed45cff6b3": "La discussion n’a pas pu être close.",
+  "62dc50760771076b": "La discussion n’a pas pu être rouverte.",
   "9152263b46f86116": "Impossible d’archiver la discussion",
   "fa6a2193cb9010f4": "Impossible de désarchiver la discussion",
   "edad927fe1b36ec9": "Impossible de clore la discussion",
@@ -26670,7 +26670,7 @@
   "45d6d7b1c8bb5bb3": "Cet ordinateur ne permet pas encore de clore les discussions. Mettez-y à jour MeshRouter pour utiliser Clore.",
   "22cf93786cd5642a": "Cette discussion est en cours. Interrompez-la d’abord, puis réessayez.",
   "4707b69b6ac0418e": "Supprimer la discussion ?",
-  "a9dffc5531359573": "Discussions associés",
+  "a9dffc5531359573": "Discussions associées",
   "4d9d822c6dc4628d": "Discussion archivée",
   "611651561cd0ee96": "Nouvelle discussion dans…",
   "dd3b5e9fd2e611ab": "Rechercher des commandes, des projets et des discussions",
@@ -26693,7 +26693,7 @@
     [
       "product"
     ],
-    " redémarre sur cet ordinateur et se reconnecte. Les discussions en cours peuvent être interrompus."
+    " redémarre sur cet ordinateur et se reconnecte. Les discussions en cours peuvent être interrompues."
   ],
   "9cfc2defd604d95f": [
     "Cette application nécessite une version plus récente de ",
@@ -26702,7 +26702,7 @@
     ],
     " sur cet ordinateur."
   ],
-  "db6e0c7c9317f35e": "Aucune discussion correspondant",
+  "db6e0c7c9317f35e": "Aucune discussion correspondante",
   "5ad816a8330887e1": "Cela supprime les discussions hors ligne, les métadonnées de l’ordinateur et les branches en cache de cet ordinateur. La connexion enregistrée et les identifiants restent intacts.",
   "f6b0969e01cd03fa": "Cela supprime les données hors ligne de chaque ordinateur. Les connexions, identifiants, données du compte et préférences de l’app restent intacts.",
   "0bfac674bcc32b9a": "Caches des ordinateurs",
@@ -26729,8 +26729,8 @@
     ]
   ],
   "bdeaa821f9924d3a": "Supprime l’entrée du projet et ses discussions. Les fichiers sur le disque ne sont pas touchés.",
-  "a516193290005bc5": "Ce projet n’a aucun checkout dans les ordinateurs connectés sélectionnés. Modifiez le filtre ci-dessus.",
-  "e89ccc323ff11c25": "Sélectionnez un projet qui a un checkout dans un ordinateur connecté.",
+  "a516193290005bc5": "Ce projet n’a aucun checkout sur les ordinateurs connectés sélectionnés. Modifiez le filtre ci-dessus.",
+  "e89ccc323ff11c25": "Sélectionnez un projet qui a un checkout sur un ordinateur connecté.",
   "a21433efe6e57f29": "Connectez un ordinateur pour créer une tâche planifiée.",
   "67f7f612ba11c65c": "Aucun ordinateur ne correspond aux filtres actuels. Modifiez les filtres pour créer une tâche.",
   "cb3420e1be71620e": "Cet ordinateur est déconnecté. Reconnectez-le avant d’enregistrer.",
@@ -26738,7 +26738,7 @@
   "cdd4f8b741121e08": "Utilisez le filtre ci-dessus pour sélectionner un ordinateur connecté.",
   "c52eec30e86cddde": "Le fournisseur est installé, mais l’ordinateur n’a pas pu le vérifier entièrement.",
   "8fb463d757c05181": "Lit un point de terminaison accessible à l’ordinateur.",
-  "5a055734ce3f2b5f": "Conservé dans l’ordinateur et jamais renvoyé à l’application.",
+  "5a055734ce3f2b5f": "Conservé sur l’ordinateur et jamais renvoyé à l’application.",
   "577ff8f7dc82d575": "Vos ordinateurs exécutent ce serveur différemment.",
   "d083398720c2d48c": [
     "Injoignable sur ",
@@ -26786,10 +26786,10 @@
     ]
   ],
   "d7c58da8bb97f937": "Les ordinateurs sélectionnés utilisent des valeurs différentes",
-  "331b412784628fb9": "Un rapport que vous demandez vous est d’abord montré dans une carte, avec un aperçu des tours récents. Activez-y Inclure la discussion pour ajouter les messages des tours concernés par le rapport.",
+  "331b412784628fb9": "Un rapport que vous demandez vous est d’abord montré dans une carte, avec un aperçu des tours récents. Activez-y Inclure les messages pour ajouter les messages des tours concernés par le rapport.",
   "3b3434398dacd96d": "Connectez un ordinateur où ce générateur de texte est activé.",
   "8d70f0572a7aa39c": "Regroupe les discussions en cours et en surveillance dans une section En cours sous les autres. Tant que cette option est désactivée, elles restent en haut de la liste.",
-  "377416e96b12f79d": "Non disponible dans cet ordinateur",
+  "377416e96b12f79d": "Non disponible sur cet ordinateur",
   "841f55b38204d96b": "lignes des fils",
   "4c6313835fc51bbb": "lignes des discussions",
   "e0411a270b0b385d": "conversations",
@@ -26885,7 +26885,7 @@
     ]
   ],
   "c6c561ec552630e4": "Fermer l’organisation des discussions",
-  "4ca6e570d3bf4d50": "Impossible de charger les discussions plus anciens. Réessayer",
+  "4ca6e570d3bf4d50": "Impossible de charger les discussions plus anciennes. Réessayer",
   "e847c4fa08f1dd2f": "Reprendre la discussion",
   "a072a6491f7111b2": [
     [
@@ -26898,7 +26898,7 @@
           [
             "count"
           ],
-          " discussion en cours. Arrêtez-le pour le libérer."
+          " discussion en cours. Arrêtez-la pour le libérer."
         ],
         "other": [
           "Il est partagé avec ",
@@ -26915,7 +26915,7 @@
   "870a2b6d58b5b1f9": "La discussion n’a pas pu être affichée",
   "f35f78a0808e6ed6": "Envoyez ou ignorez les messages de l'invité en attente dans la discussion avant de créer un nouveau lien.",
   "9576898c1aec1b3f": "L'invité voit la discussion comme vous, y compris les sorties des commandes et le raisonnement de l'agent. Chaque message qu'il envoie attend votre intervention.",
-  "2723cc9ff7f3eafd": "Impossible d’en faire une discussion normal",
+  "2723cc9ff7f3eafd": "Impossible d’en faire une discussion normale",
   "9f0aa4971aa513d8": "Cette discussion a été déplacée ici via un lien limité",
   "9e11324f3f5c0027": [
     "Son agent ne peut modifier que ce que ",
@@ -26924,7 +26924,7 @@
     ],
     " a lancé ici et ne peut pas utiliser les liens de cet ordinateur tant que vous n’en faites pas une discussion normale."
   ],
-  "5b8bf0b678fe85d7": "En faire une discussion normal",
+  "5b8bf0b678fe85d7": "En faire une discussion normale",
   "921e8c13088b87aa": "Cet ordinateur n’a aucun ordinateur associé. Associez-en un dans les Paramètres de l’app de bureau ou du web.",
   "2fc6f8b763a8e7be": [
     [
@@ -26945,9 +26945,9 @@
   "f39449842983a8c1": "Impossible de reprendre la discussion",
   "4c7b37ed03dae68c": "Filtrer les ordinateurs d’utilisation",
   "0630068e779208be": "Sa discussion n’est pas encore disponible",
-  "56772198954208cb": "Cette discussion continuera dans un dossier vide. Son historique reste ici.",
+  "56772198954208cb": "Cette discussion continuera dans un dossier vide. Ses messages restent ici.",
   "ed7d85ab901a76ac": "L’historique de la discussion est conservé. Les fichiers restent dans leur dossier actuel.",
-  "cd04eb195fc81e4a": "L’ordinateur n’a pas indiqué si ce projet est à la racine du dépôt, ce worktree ne peut donc pas être réutilisé en toute sécurité. Mettez à jour l’ordinateur ou choisissez une autre branche.",
+  "cd04eb195fc81e4a": "L’ordinateur n’a pas indiqué si ce projet est à la racine du dépôt, ce worktree ne peut donc pas être réutilisé en toute sécurité. Mettez-y à jour MeshRouter ou choisissez une autre branche.",
   "29e19c2b4b55acd6": "La prise en charge des pièces jointes par l’ordinateur est encore en cours de chargement.",
   "d44176aed83b4496": "Discussion déplacée depuis",
   "98a26bc79a9030f3": "Discussion déplacée",
@@ -26968,9 +26968,9 @@
   "110410ce1fdf2f79": "Aucun fournisseur des ordinateurs sélectionnés ne signale de limites d’abonnement.",
   "12aa76f8ad2792bf": "Connectez un ordinateur pour voir l’utilisation.",
   "f049089589bc0b55": "Sélectionnez un ordinateur pour voir les limites.",
-  "72b0d03fb3470063": "Ce compte ne signale plus de limites dans les ordinateurs sélectionnés.",
+  "72b0d03fb3470063": "Ce compte ne signale plus de limites sur les ordinateurs sélectionnés.",
   "fb603aa822183c98": "Votre année sur tous les ordinateurs connectés",
-  "8486964a9828a220": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Si un ordinateur affiche une commande, lancez-la sur cet ordinateur. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’ordinateur.",
+  "8486964a9828a220": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Si un ordinateur affiche une commande, lancez-la sur cet ordinateur. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle y exécute MeshRouter.",
   "80a366da1a044501": "Tous les ordinateurs connectés",
   "8ae6e7186c4123bc": "Filtrer les ordinateurs et projets des paramètres",
   "8de806fd84e79f4b": "Filtrer les ordinateurs des paramètres",
@@ -27014,13 +27014,13 @@
           [
             "count"
           ],
-          " discussion n'a pas pu être mis à jour"
+          " discussion n'a pas pu être mise à jour"
         ],
         "other": [
           [
             "count"
           ],
-          " discussions n'ont pas pu être mis à jour"
+          " discussions n'ont pas pu être mises à jour"
         ]
       }
     ]
@@ -27037,14 +27037,14 @@
           [
             "count"
           ],
-          " autre discussion clos"
+          " autre discussion close"
         ],
         "other": [
           "Afficher ",
           [
             "count"
           ],
-          " autres discussions clos"
+          " autres discussions closes"
         ]
       }
     ]
@@ -27063,8 +27063,8 @@
   "320abe0769b33737": "ordinateur indisponible",
   "f2458274fe3daf7f": "Sur un ordinateur",
   "e750ee29404ab875": "Rechercher des discussions, y compris les anciennes",
-  "f77afd5540c044c4": "La discussion n’a pas pu être marqué comme non lu.",
-  "02c849104f0b39f8": "Impossible de marquer la discussion comme non lu",
+  "f77afd5540c044c4": "La discussion n’a pas pu être marquée comme non lue.",
+  "02c849104f0b39f8": "Impossible de marquer la discussion comme non lue",
   "55781cb2486a8a4c": [
     [
       "count",
@@ -27075,14 +27075,14 @@
           [
             "count"
           ],
-          " discussion comme non lu"
+          " discussion comme non lue"
         ],
         "other": [
           "Impossible de marquer ",
           [
             "count"
           ],
-          " discussions comme non lus"
+          " discussions comme non lues"
         ]
       }
     ]
@@ -27228,7 +27228,7 @@
     ". Choisissez Mot pour mot et rien ne quitte l’iPhone. Sans Internet, l’iPhone nettoie lui-même les mots, sans le ton."
   ],
   "241204a1db63eadc": "Rien ne quitte cet iPhone. Vous obtenez les mots tels que vous les avez dits.",
-  "b8a7db42598b6e42": "Rien ne quitte cet iPhone. Il retire aussi les mots que vous reprenez, écrit les listes et la ponctuation que vous dictez, et supprime les « um ».",
+  "b8a7db42598b6e42": "Rien ne quitte cet iPhone. Il retire aussi les mots que vous reprenez, écrit les listes et la ponctuation que vous dictez, et supprime les « euh ».",
   "478d77d8909261cd": [
     "Fait sur cet iPhone, pour le clavier et cette app. Les textes longs sont écrits comme Épuré. Mes consignes nécessite une clé ",
     [
@@ -27247,7 +27247,7 @@
     ],
     ". D’ici là, ils écrivent comme Épuré."
   ],
-  "d09e2d8c83c016ce": "Mettez à jour MeshRouter pour transcrire dans un ordinateur.",
+  "d09e2d8c83c016ce": "Mettez à jour MeshRouter pour transcrire sur un ordinateur.",
   "e2ac2aab8e9639d2": "Installez un modèle de transcription pour cet ordinateur dans Paramètres → Voix, puis réessayez.",
   "7882ac03e2807d00": "En attente des détails d’installation et d’authentification de l’ordinateur.",
   "6011ce889820fa86": "Cet ordinateur ne prend pas en charge ce paramètre. Mettez-y MeshRouter à jour.",
@@ -27289,8 +27289,8 @@
   "f13b0f7feb279781": "Les paramètres ci-dessous s’appliquent à tout l’ordinateur. Sélectionnez Tous les projets pour les modifier.",
   "1b9c343b5816052d": "Activez ce fournisseur pour l’utiliser dans de nouvelles discussions.",
   "98843b7942f6cf13": "L’ajout télécharge l’agent sur chaque ordinateur choisi, ce qui peut prendre quelques minutes.",
-  "e47b35927759ce4b": "Vous ne pouvez pas vérifier les secrets dans cet ordinateur",
-  "92ffe7b397f2d394": "Ordinateur lié",
+  "e47b35927759ce4b": "Vous ne pouvez pas vérifier les secrets sur cet ordinateur",
+  "92ffe7b397f2d394": "Ordinateur associé",
   "8ad8c48457758233": "Nouvelles discussions",
   "30f11d59b182e4b4": "Ouvre le site web, sans installation",
   "09d48ff8cf8089c8": "Clients sur cet ordinateur",
@@ -27313,14 +27313,14 @@
     " ordinateurs ?"
   ],
   "0f78d6cb179c9884": [
-    "Le point de terminaison distant de l’ordinateur a renvoyé une réponse non valide depuis ",
+    "Le point de terminaison de l’ordinateur distant a renvoyé une réponse non valide depuis ",
     [
       "url"
     ],
     "."
   ],
   "b7c0ec0dfbae0e1f": [
-    "Impossible de joindre le point de terminaison distant de l’ordinateur ",
+    "Impossible de joindre le point de terminaison de l’ordinateur distant ",
     [
       "url"
     ],
@@ -27331,7 +27331,7 @@
     ")."
   ],
   "7d13261d7dac59dd": "Cette connexion n’est pas autorisée à gérer l’ordinateur.",
-  "5fbb9346a5d76f97": "Les commandes du terminal peuvent lire ou modifier des fichiers selon les autorisations du compte ordinateur.",
+  "5fbb9346a5d76f97": "Les commandes du terminal peuvent lire ou modifier des fichiers selon les autorisations du compte de l’ordinateur.",
   "7dce969659574acf": "Aucun ordinateur connecté ne répertorie ce client.",
   "a0eccc9c86f1e621": "Cet ordinateur ne demande plus d’approbation : un appareil en attente aura accès à sa prochaine connexion.",
   "20ee74429cc8d78e": "Seul un appareil autorisé à gérer les accès à cet ordinateur peut l’approuver.",

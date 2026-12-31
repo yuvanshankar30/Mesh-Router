@@ -23547,7 +23547,7 @@
   "82400dc5fc190b11": "Reconecte o computador para carregar a pré-visualização.",
   "fd0a59a8d980b519": "Reconecte o computador para carregar a revisão.",
   "eba371b825562137": "Reconecte o computador para carregar o terminal.",
-  "f6b3086837c51927": "Use versões compatíveis do app e do computador para conectar.",
+  "f6b3086837c51927": "Use versões compatíveis do app e do MeshRouter no computador para conectar.",
   "e1f7d7846fef8c10": [
     "Vincular vários computadores a ",
     [
@@ -23592,7 +23592,7 @@
       }
     ]
   ],
-  "6e6ac7b28a15abed": "Este chat foi excluída.",
+  "6e6ac7b28a15abed": "Este chat foi excluído.",
   "ee37d7fba57c8315": "Esta conexão não pode ler arquivos do computador.",
   "79b0cd23450a18b4": "Este chat não tem um caminho de workspace ativo.",
   "ed7b5b8fc73b65e2": [
@@ -24233,7 +24233,7 @@
     ]
   ],
   "81237dab086bed84": "Usar os padrões do computador neste projeto",
-  "8662a953504c6e83": "Mostra uma próxima mensagem prevista no editor vazio após um turno, nos provedores que oferecem suporte. Tab a usa na web e no desktop, Espaço no celular. Cada uma é uma requisição extra em cache no seu plano. Chats abertos podem precisar ser reiniciadas para aplicar uma mudança.",
+  "8662a953504c6e83": "Mostra uma próxima mensagem prevista no editor vazio após um turno, nos provedores que oferecem suporte. Tab a usa na web e no desktop, Espaço no celular. Cada uma é uma requisição extra em cache no seu plano. Chats abertos podem precisar ser reiniciados para aplicar uma mudança.",
   "8bdbaef0bb41819b": "Retoma os chats automaticamente quando os limites de uso deles forem redefinidos. Você pode cancelar a retomada automática em cada chat.",
   "7309985b69d5f196": "Adia os chats até os limites de uso deles serem redefinidos. Ative a retomada automática para continuar o agente após a redefinição.",
   "98258d0f26663a30": "Concluir automaticamente chats mesclados",
@@ -24353,7 +24353,7 @@
   ],
   "ef4defc1b8f03dd7": "Consultando os computadores vinculados…",
   "34e14ee96dbb863c": "Este computador não tem computadores vinculados.",
-  "9c096b5a67fe056b": "Ela se move com as mensagens e o código, incluindo alterações sem commit. Esta cópia passa a ser somente leitura.",
+  "9c096b5a67fe056b": "Ele se move com as mensagens e o código, incluindo alterações sem commit. Esta cópia passa a ser somente leitura.",
   "e0f996b587701ecd": "Vincular um computador",
   "6aea3a915b01739c": "Vincule um computador que este app não conhece pelo endereço https ou Tailscale dele.",
   "6dfecda919069f1b": "Abre o chat deste agente. Mantenha pressionado para copiar.",
@@ -24410,7 +24410,7 @@
     " primeiro"
   ],
   "c41d73a23b64efc9": "Esta execução falhou.",
-  "f64d3b19102add33": "Este chat foi excluída ou não está mais disponível.",
+  "f64d3b19102add33": "Este chat foi excluído ou não está mais disponível.",
   "a687e8248cabd603": "Não foi possível carregar o chat",
   "c8eba55db7201dbd": [
     [
@@ -24582,7 +24582,7 @@
     [
       "via"
     ],
-    " para ler os chats dos computadores às quais se vincula."
+    " para ler os chats dos computadores aos quais se vincula."
   ],
   "e809ed23e5becbf3": [
     "Vincule novamente em ",
@@ -26903,9 +26903,9 @@
     ]
   ],
   "d7c58da8bb97f937": "Os computadores selecionados usam valores diferentes",
-  "331b412784628fb9": "Um relatório que você pede é mostrado primeiro em um cartão, com um resumo dos turnos recentes. Ative ali Incluir o chat para adicionar as mensagens dos turnos de que o relatório trata.",
+  "331b412784628fb9": "Um relatório que você pede é mostrado primeiro em um cartão, com um resumo dos turnos recentes. Ative ali Incluir as mensagens para adicionar as mensagens dos turnos de que o relatório trata.",
   "3b3434398dacd96d": "Conecte um computador com este gerador de texto ativado.",
-  "8d70f0572a7aa39c": "Agrupa os chats em andamento e em monitoramento numa seção Trabalhando abaixo das outras. Enquanto estiver desativado, elas ficam no topo da lista.",
+  "8d70f0572a7aa39c": "Agrupa os chats em andamento e em monitoramento numa seção Trabalhando abaixo dos outros. Enquanto estiver desativado, eles ficam no topo da lista.",
   "377416e96b12f79d": "Não disponível neste computador",
   "841f55b38204d96b": "linhas das conversas",
   "4c6313835fc51bbb": "linhas dos chats",
@@ -26949,7 +26949,7 @@
   ],
   "7a1ad91e423240bb": "Escolher computador…",
   "28feb5101d516073": "Os agentes daqui poderão então iniciar chats lá, enviar mensagens e aguardá-los. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquele computador, onde pode ser revogado.",
-  "d9147bdf11f2d362": "Este app não pode confirmar que esta é um dos seus computadores. O código de pareamento que você colar será enviado para lá.",
+  "d9147bdf11f2d362": "Este app não pode confirmar que este é um dos seus computadores. O código de pareamento que você colar será enviado para lá.",
   "5a36771a833564fc": [
     "Este app não tem um endereço de ",
     {
@@ -27002,7 +27002,7 @@
     ]
   ],
   "c6c561ec552630e4": "Fechar organização de chats",
-  "4ca6e570d3bf4d50": "Não foi possível carregar chats mais antigas. Tentar novamente",
+  "4ca6e570d3bf4d50": "Não foi possível carregar chats mais antigos. Tentar novamente",
   "e847c4fa08f1dd2f": "Retomar chat",
   "a072a6491f7111b2": [
     [
@@ -27042,7 +27042,7 @@
     " iniciou aqui e não pode usar os vínculos deste computador até que você o torne um chat normal."
   ],
   "5b8bf0b678fe85d7": "Tornar um chat normal",
-  "921e8c13088b87aa": "Este computador não tem computadores vinculados. Vincule uma em Configurações no desktop ou na web.",
+  "921e8c13088b87aa": "Este computador não tem computadores vinculados. Vincule um em Configurações no desktop ou na web.",
   "2fc6f8b763a8e7be": [
     [
       "appName"
@@ -27064,8 +27064,8 @@
   "0630068e779208be": "O chat dele ainda não está disponível",
   "56772198954208cb": "Este chat continuará em uma pasta vazia. O histórico permanece aqui.",
   "ed7d85ab901a76ac": "O histórico do chat é mantido. Os arquivos ficam na pasta atual.",
-  "cd04eb195fc81e4a": "O computador não informou se este projeto está na raiz do repositório, então este worktree não pode ser reutilizado com segurança. Atualize o computador ou escolha outro branch.",
-  "29e19c2b4b55acd6": "O suporte a anexos do computador ainda está carregando.",
+  "cd04eb195fc81e4a": "O computador não informou se este projeto está na raiz do repositório, então este worktree não pode ser reutilizado com segurança. Atualize o MeshRouter nele ou escolha outro branch.",
+  "29e19c2b4b55acd6": "O suporte a anexos ainda está carregando.",
   "d44176aed83b4496": "Chat movido de",
   "98a26bc79a9030f3": "Chat movido",
   "b1346daf70deda9e": "de outro computador",
@@ -27087,7 +27087,7 @@
   "f049089589bc0b55": "Selecione um computador para ver os limites.",
   "72b0d03fb3470063": "Esta conta não está mais informando limites nos computadores selecionados.",
   "fb603aa822183c98": "Seu ano nos computadores conectados",
-  "8486964a9828a220": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Se um computador mostrar um comando, execute-o nele. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o computador.",
+  "8486964a9828a220": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Se um computador mostrar um comando, execute-o nele. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se for ele que executa o MeshRouter lá.",
   "80a366da1a044501": "Todos os computadores conectados",
   "8ae6e7186c4123bc": "Filtrar computadores e projetos das configurações",
   "8de806fd84e79f4b": "Filtrar computadores das configurações",
@@ -27096,7 +27096,7 @@
   "36c413c12ea30100": "Remover deste chat",
   "a3aa8e0b4a753301": "Os repositórios aparecem aqui quando este chat os altera.",
   "3079726371f8b0c9": "Este chat ainda não tem worktrees de repositório.",
-  "d9d12b668e9a9624": "Adicionar um repositório rastreado o este chat",
+  "d9d12b668e9a9624": "Adicionar um repositório rastreado a este chat",
   "660d62a2c17be79f": "Tema",
   "7d25e28e0c48e0b6": "Agrupa os chats da barra lateral em pastas de projeto. Os chats fixados ficam no topo, e Adiados e Concluídos ficam abaixo das pastas.",
   "8f7ba99ba5a34f87": "Grupos de chats",
@@ -27142,7 +27142,7 @@
       }
     ]
   ],
-  "fbda14cd7008218e": "Os chats de um grupo aparecem juntas, também entre projetos e computadores.",
+  "fbda14cd7008218e": "Os chats de um grupo aparecem juntos, também entre projetos e computadores.",
   "53fc3acfb92b7b15": "Os chats continuam nas listas atuais.",
   "ab9137a0b335f342": [
     [
@@ -27254,18 +27254,18 @@
       "plural",
       {
         "one": [
-          "Esta ",
+          "Este ",
           [
             "count"
           ],
-          " chat será excluída permanentemente, incluindo o histórico do terminal."
+          " chat será excluído permanentemente, incluindo o histórico do terminal."
         ],
         "other": [
-          "Estas ",
+          "Estes ",
           [
             "count"
           ],
-          " chats serão excluídas permanentemente, incluindo o histórico do terminal."
+          " chats serão excluídos permanentemente, incluindo o histórico do terminal."
         ]
       }
     ]
@@ -27296,7 +27296,7 @@
   "86102fdc2cc5e5e1": "Só é possível editar computadores bearer salvos.",
   "efc8a6612d4bb7e9": "5 horas",
   "2e8ae3eb931fdfe5": "Semanal",
-  "9901b434e3531df6": "Redimensiona imagens anexadas para no máximo 2000px no lado maior. Desative para manter as dimensões originais até 10 MB; alguns provedores rejeitam imagens grandes em chats longas.",
+  "9901b434e3531df6": "Redimensiona imagens anexadas para no máximo 2000px no lado maior. Desative para manter as dimensões originais até 10 MB; alguns provedores rejeitam imagens grandes em chats longos.",
   "981267d5c35de980": "Direciona o turno atual quando ele pode receber novas instruções. Caso contrário, funciona como “Enfileirar”, que inicia um novo turno quando o chat está ocioso.",
   "4c8abf6b5a5166e8": "Aguardando uma resposta no chat original",
   "9762ab16ba94b9c9": "Computador vinculado",
@@ -27309,8 +27309,8 @@
   "c7eed1e5bad71ff4": "Não foi possível carregar os modelos de voz. Verifique a conexão do computador e a configuração do servidor de voz.",
   "f4c250ce84b8a6d4": "Este computador não está mais salvo neste dispositivo.",
   "2f76471e8afa01e7": "O login continua no computador. Para removê-lo, ative a conta e saia antes de remover a conta.",
-  "ec3f3e04b87ed2c9": "Compactar chats ociosas",
-  "720c77501c0a7f71": "Para chats ociosas com mais de 200.000 tokens.",
+  "ec3f3e04b87ed2c9": "Compactar chats ociosos",
+  "720c77501c0a7f71": "Para chats ociosos com mais de 200.000 tokens.",
   "4184834f907b88b8": [
     "Você não precisa de chave para isso. Com uma, a ",
     [

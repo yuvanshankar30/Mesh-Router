@@ -22103,7 +22103,7 @@
   ],
   "2b31a6cfb4988b01": "Przytrzymaj i przeciągnij, aby zmienić kolejność.",
   "506a52049f391bdb": [
-    "Zapisane w ",
+    "Zapisane na ",
     [
       "environment"
     ],
@@ -27904,23 +27904,23 @@
   "3cd76a24575abcd0": "Żądanie komputera nie powiodło się.",
   "8889735717ff17aa": "Synchronizowanie czatów...",
   "9ee733d81a13c79e": "Wczytywanie czatów...",
-  "d28745606ccd46c5": "Podgląd wczyta się, gdy tylko komputer będzie gotowe.",
-  "f2c9dc7d7b4533c8": "Przegląd wczyta się, gdy tylko komputer będzie gotowe.",
-  "1b6650968dbb9709": "Terminal wczyta się, gdy tylko komputer będzie gotowe.",
+  "d28745606ccd46c5": "Podgląd wczyta się, gdy tylko komputer będzie gotowy.",
+  "f2c9dc7d7b4533c8": "Przegląd wczyta się, gdy tylko komputer będzie gotowy.",
+  "1b6650968dbb9709": "Terminal wczyta się, gdy tylko komputer będzie gotowy.",
   "82400dc5fc190b11": "Połącz komputer ponownie, aby wczytać podgląd.",
   "fd0a59a8d980b519": "Połącz komputer ponownie, aby wczytać przegląd.",
   "eba371b825562137": "Połącz komputer ponownie, aby wczytać terminal.",
-  "f6b3086837c51927": "Użyj zgodnych wersji aplikacji i komputera, aby się połączyć.",
+  "f6b3086837c51927": "Użyj zgodnych wersji aplikacji i MeshRouter na komputerze, aby się połączyć.",
   "e1f7d7846fef8c10": [
-    "Połącz kilka komputerów z ",
+    "Powiąż kilka komputerów z ",
     [
       "environment"
     ],
     "…"
   ],
-  "42f7362ab5681775": "Połącz kilka komputerów",
+  "42f7362ab5681775": "Powiąż kilka komputerów",
   "c89f5716c1d9c795": [
-    "Nie udało się sprawdzić, jakie komputery są już połączone, więc żadnego nie można wybrać: ",
+    "Nie udało się sprawdzić, jakie komputery są już powiązane, więc żadnego nie można wybrać: ",
     [
       "error"
     ]
@@ -28116,7 +28116,7 @@
   "9d9eaa0676f31f6b": "Wybierz inny projekt albo rozpocznij nowy czat.",
   "bbb6d0303c0dc827": "Wybierz inny komputer albo rozpocznij nowy czat.",
   "f87c3aa7a66620ef": "Utwórz zadanie, aby rozpocząć nowy czat o kodowaniu.",
-  "90fd6ff38b258bb5": "Komputer przeciążona",
+  "90fd6ff38b258bb5": "Komputer przeciążony",
   "0330a19efe6144d2": [
     "Przenieś ",
     [
@@ -28505,7 +28505,7 @@
   "8184be0368d117b1": "Komputer nie mógł przygotować triage.",
   "c6481e1c47309ece": "Wybierz repozytoria, na których pracuje ten czat.",
   "e656be5a58c64572": "Każde otrzyma własny worktree na gałęzi czatu.",
-  "7c555fcdd9568fa2": "Żadny połączony komputer nie oferuje czatów bez projektu.",
+  "7c555fcdd9568fa2": "Żaden połączony komputer nie oferuje czatów bez projektu.",
   "bf8dddc659c37a4a": "Nie udało się utworzyć folderu dla czatów bez projektu.",
   "24c9739ea1feb2ef": [
     [
@@ -28618,7 +28618,7 @@
     [
       "title"
     ],
-    "” jest na innym komputerze. Przełącz z powrotem na jej komputer albo usuń ją ze szkicu."
+    "” jest na innym komputerze. Przełącz z powrotem na jego komputer albo usuń go ze szkicu."
   ],
   "a688507044aeac0d": [
     "„",
@@ -28629,7 +28629,7 @@
     [
       "owner"
     ],
-    " albo usuń ją ze szkicu."
+    " albo usuń go ze szkicu."
   ],
   "398545143342d8e9": "Rozpoczynaj nowe czaty w istniejącym obszarze roboczym.",
   "708d251787c4be24": "Daj każdemu nowemu czatowi osobny checkout.",
@@ -28734,8 +28734,8 @@
     ],
     " i jego czaty zapisane w pamięci podręcznej na tym urządzeniu."
   ],
-  "2b5e0ea86ffa0009": "Wczytywanie połączonych komputerów chmurowych.",
-  "4736e5cc65a1a87a": "Brak dodatkowych połączonych komputerów chmurowych.",
+  "2b5e0ea86ffa0009": "Wczytywanie powiązanych komputerów chmurowych.",
+  "4736e5cc65a1a87a": "Brak dodatkowych powiązanych komputerów chmurowych.",
   "c8ff5c7aad3ff1fd": "Zaktualizować komputer?",
   "13700c9a0f6698ce": [
     "Instaluje ",
@@ -28759,7 +28759,7 @@
     ],
     ". MeshRouter uruchomi się ponownie i połączy. Trwające czaty mogą zostać przerwane."
   ],
-  "26988b77c6e812eb": "Zaktualizuj aplikację komputerową na tym komputerze.",
+  "26988b77c6e812eb": "Zaktualizuj aplikację desktopową na tym komputerze.",
   "93b7b4154e3220ad": [
     "Zaktualizuj i uruchom ponownie ",
     [
@@ -28787,11 +28787,11 @@
   "5dd1d03d691c1015": "W systemach Windows i Linux przygotowuje worktree nowego czatu podczas pisania. Jeśli nie wyślesz wiadomości, zostanie usunięty po pięciu minutach. Na Macu klonuje nowe worktree z checkoutu w pamięci podręcznej, usuwanego po wyłączeniu tej opcji.",
   "f117b485bd908e61": "Trwale usuwa wywołania narzędzi i rozumowanie, gdy subagent jest nieaktywny przez 2 dni, a inny czat przez 30 dni, oraz długie dane wejściowe i wyjściowe narzędzi sprzed kompaktowania po 2 dniach. Wiadomości i odpowiedzi pozostają. Działa tylko wtedy, gdy baza danych przekracza 1 GiB.",
   "b43641ed4dc3539a": "Workflowy",
-  "8dac773c8921ebb9": "Uruchamia pliki przepływów pracy na tym komputerze. Gdy opcja jest wyłączona, przebiegi są wstrzymane.",
+  "8dac773c8921ebb9": "Uruchamia pliki workflowów na tamtym komputerze. Gdy opcja jest wyłączona, przebiegi są wstrzymane.",
   "f0fb1fdc47f1c704": "Rozpoczynaj nowe czaty w ostatnim projekcie, którego użyłeś na tym urządzeniu.",
   "0570089f5d44d91b": "Otwieranie czatów",
   "c5c414a4a5df7d17": "Otwieraj czaty od ostatniej wiadomości",
-  "5fd75bd8c4a425f7": "Połącz każdą komputer z tym projektem, aby to zmienić.",
+  "5fd75bd8c4a425f7": "Połącz każdy komputer z tym projektem, aby to zmienić.",
   "4325b252491263cb": "Ukryte w listach wyboru projektów. Czaty i pliki są zachowywane.",
   "fc65aa9968a3817f": "Ukrywa projekt w listach wyboru projektów. Czaty i pliki są zachowywane.",
   "ffcfc3d5389fdadb": "Otwórz czat",
@@ -28824,8 +28824,8 @@
   "7309985b69d5f196": "Usypiaj czaty do czasu resetu ich limitów użycia. Włącz automatyczne wznawianie, aby kontynuować agenta po resecie.",
   "98258d0f26663a30": "Automatycznie dokańczaj scalone czaty",
   "b2d8b75444f8bf3e": "Automatycznie dokańczaj nieaktywne czaty",
-  "d70d3c29a9f9c81d": "We wszystkich komputerach",
-  "059f0616b66a85eb": "Klonuj do folderóna na komputerze",
+  "d70d3c29a9f9c81d": "Na wszystkich komputerach",
+  "059f0616b66a85eb": "Klonuj do folderów na komputerze",
   "2b90687e3d324024": "Ustawienie dla całego komputera. Wybierz Wszystkie projekty, aby je zmienić.",
   "728c15a5cfb957b0": "Wznawiaj przerwane czaty po aktualizacji lub ponownym uruchomieniu.",
   "cb5e32b37b450a29": "środowiska",
@@ -28941,22 +28941,22 @@
       "plural",
       {
         "few": [
-          "Połączono ",
+          "Powiązano ",
           0,
-          " komputera."
+          " komputery."
         ],
         "many": [
-          "Połączono ",
+          "Powiązano ",
           0,
           " komputerów."
         ],
         "one": [
-          "Połączono ",
+          "Powiązano ",
           0,
           " komputer."
         ],
         "other": [
-          "Połączono ",
+          "Powiązano ",
           0,
           " komputerów."
         ]
@@ -28966,8 +28966,8 @@
   "ef4defc1b8f03dd7": "Odpytywanie powiązanych komputerów…",
   "34e14ee96dbb863c": "Ten komputer nie ma powiązanych komputerów.",
   "9c096b5a67fe056b": "Przenosi się z wiadomościami i kodem, łącznie z niezatwierdzonymi zmianami. Ta kopia staje się tylko do odczytu.",
-  "e0f996b587701ecd": "Połącz komputer",
-  "6aea3a915b01739c": "Połącz komputer, którego ta aplikacja nie zna, podając jej adres https lub Tailscale.",
+  "e0f996b587701ecd": "Powiąż komputer",
+  "6aea3a915b01739c": "Powiąż komputer, którego ta aplikacja nie zna, podając jego adres https lub Tailscale.",
   "6dfecda919069f1b": "Otwiera czat tego agenta. Przytrzymaj, aby skopiować.",
   "62cda50152d3789a": "Uporządkuj czaty…",
   "c9cc1df2c675fe2c": "Ten komputer nie mógł zgłosić użycia.",
@@ -28999,7 +28999,7 @@
   "45002cdce264d915": "Otwieranie czatu…",
   "18f47a270864107b": "Nie dodano komputera",
   "c2bde9fdcbfcb78f": "Komputer tego czatu jest wyłączony lub nie należy do Twoich. Jeśli jest wyłączony, włącz go, a pojawi się tutaj automatycznie.",
-  "a922ef85c8280927": "Dodaj je, aby otworzyć ten czat.",
+  "a922ef85c8280927": "Dodaj go, aby otworzyć ten czat.",
   "62be9dd1fffd411f": "Przenieś czat",
   "0b2fd31be092b8f9": "Podaj ścieżkę względną względem obszaru roboczego czatu. Plik istniejący pod tą ścieżką zostanie zastąpiony.",
   "a2aaca7ff8310186": "Otwórz czat",
@@ -29044,14 +29044,14 @@
   ],
   "9946389d37cb3b9b": "Może być starsze niż uruchomienia, które ten komputer nadal wyświetla.",
   "156127c50e085943": "Brak połączonego komputera",
-  "19e999d58f0081a7": "Połącz komputer, aby zobaczyć jego uruchomienia workflow.",
+  "19e999d58f0081a7": "Połącz komputer, aby zobaczyć jego uruchomienia workflowów.",
   "84f9db9a54c9f9a8": "Przewodniki przeglądu są wyłączone dla tego komputera.",
   "f35e0a8d94cb8346": "Checkout w tym czacie",
   "a678eb112feb434f": "Otwórz port",
   "e81aabd26ab01cab": "Wpisz port od 1 do 65535.",
   "e70e1a14ee66eb5e": "Przenieść ten czat na inny komputer?",
   "a789f642c7ca9894": "To połączenie nie może zaktualizować gałęzi czatu.",
-  "2dead9f39a517f0f": "Przenieś najnowszą wymianę tego czatu do jej źródła",
+  "2dead9f39a517f0f": "Przenieś najnowszą turę tego czatu do jego źródła",
   "57eed90c6e1dd3f2": "Nie udało się odczytać stanu linku chmury komputera.",
   "c1e4d0d571c1217a": [
     "Nie udało się odczytać stanu linku chmury komputera: ",
@@ -29252,17 +29252,17 @@
     [
       "target"
     ],
-    " nie może połączyć z powrotem: Powiązane komputery są tam wyłączone."
+    " nie może powiązać z powrotem: Powiązane komputery są tam wyłączone."
   ],
   "7630be4ac8a50913": "Odpowiedział inny komputer",
   "4207e4a44c6ea2f0": "komputer",
   "454fadb7d97c1630": [
-    "Połączono komputer · ",
+    "Powiązano komputer · ",
     [
       "access"
     ]
   ],
-  "213fa8b07b121c97": "Nie udało się połączyć: drugi komputer odmówił",
+  "213fa8b07b121c97": "Nie udało się powiązać: drugi komputer odmówił",
   "9b5e5f2ec7b1afca": [
     "Nie udało się odczytać tego czatu przez ",
     [
@@ -29289,7 +29289,7 @@
     ", aby czytać czaty na komputerach, z którymi się łączy."
   ],
   "e809ed23e5becbf3": [
-    "Połącz ponownie na ",
+    "Powiąż go ponownie na ",
     [
       "via"
     ],
@@ -29426,7 +29426,7 @@
           [
             "count"
           ],
-          " forku czatu"
+          " forka czatu"
         ],
         "other": [
           "Zażądano ",
@@ -29462,7 +29462,7 @@
           [
             "count"
           ],
-          " forku czatu"
+          " forka czatu"
         ],
         "other": [
           "Próbowano zażądać ",
@@ -29552,28 +29552,28 @@
       "plural",
       {
         "few": [
-          "Poproszono o połączenie ",
+          "Poproszono o powiązanie ",
           [
             "count"
           ],
           " komputerów"
         ],
         "many": [
-          "Poproszono o połączenie ",
+          "Poproszono o powiązanie ",
           [
             "count"
           ],
           " komputerów"
         ],
         "one": [
-          "Poproszono o połączenie ",
+          "Poproszono o powiązanie ",
           [
             "count"
           ],
           " komputera"
         ],
         "other": [
-          "Poproszono o połączenie ",
+          "Poproszono o powiązanie ",
           [
             "count"
           ],
@@ -29588,28 +29588,28 @@
       "plural",
       {
         "few": [
-          "Próbowano poprosić o połączenie ",
+          "Próbowano poprosić o powiązanie ",
           [
             "count"
           ],
           " komputerów"
         ],
         "many": [
-          "Próbowano poprosić o połączenie ",
+          "Próbowano poprosić o powiązanie ",
           [
             "count"
           ],
           " komputerów"
         ],
         "one": [
-          "Próbowano poprosić o połączenie ",
+          "Próbowano poprosić o powiązanie ",
           [
             "count"
           ],
           " komputera"
         ],
         "other": [
-          "Próbowano poprosić o połączenie ",
+          "Próbowano poprosić o powiązanie ",
           [
             "count"
           ],
@@ -29660,28 +29660,28 @@
       "plural",
       {
         "few": [
-          "Próbowano odłączyć ",
+          "Próbowano zapomnieć ",
           [
             "count"
           ],
           " powiązane komputery"
         ],
         "many": [
-          "Próbowano odłączyć ",
+          "Próbowano zapomnieć ",
           [
             "count"
           ],
           " powiązanych komputerów"
         ],
         "one": [
-          "Próbowano odłączyć ",
+          "Próbowano zapomnieć ",
           [
             "count"
           ],
           " powiązany komputer"
         ],
         "other": [
-          "Próbowano odłączyć ",
+          "Próbowano zapomnieć ",
           [
             "count"
           ],
@@ -31662,7 +31662,7 @@
   ],
   "a49b65c8dc123def": "Relay nie ma aktywnego połączenia dla tego komputera. Jeśli został wyrejestrowany z MeshRouter Connect, połącz go ponownie na tym komputerze.",
   "b3e17c5f8bd9c8ea": "Tunel MeshRouter Connect tego komputera jest nadal konfigurowany.",
-  "32eef1b71355befd": "Ten komputer jest połączony tylko po to, by publikować aktywność agentów, więc nie przyjmuje połączeń. Włącz MeshRouter Connect na tamtym komputerze.",
+  "32eef1b71355befd": "Ten komputer jest powiązany tylko po to, by publikować aktywność agentów, więc nie przyjmuje połączeń. Włącz MeshRouter Connect na tamtym komputerze.",
   "ff1dad4edcebbd98": [
     "Relay odrzucił żądanie połączenia komputera (",
     [
@@ -31876,7 +31876,7 @@
                 [
                   "count"
                 ],
-                " czatów wymaga wkładu"
+                " czatów wymaga odpowiedzi"
               ],
               "other": [
                 [
@@ -31902,7 +31902,7 @@
                 [
                   "count"
                 ],
-                " czatów bocznych wymaga wkładu"
+                " czatów bocznych wymaga odpowiedzi"
               ],
               "other": [
                 [
@@ -31928,7 +31928,7 @@
                 [
                   "count"
                 ],
-                " subagentów wymaga wkładu"
+                " subagentów wymaga odpowiedzi"
               ],
               "other": [
                 [
@@ -32254,12 +32254,12 @@
       "status",
       "select",
       {
-        "completed": "Wyświetlono listę podłączonych komputerów",
-        "declined": "Odmówiono wyświetlenia listy podłączonych komputerów",
-        "failed": "Nie udało się wyświetlić listy podłączonych komputerów",
-        "inProgress": "Wyświetlanie listy podłączonych komputerów",
-        "other": "Wyświetlanie listy podłączonych komputerów",
-        "stopped": "Zatrzymano wyświetlanie listy podłączonych komputerów"
+        "completed": "Wyświetlono listę powiązanych komputerów",
+        "declined": "Odmówiono wyświetlenia listy powiązanych komputerów",
+        "failed": "Nie udało się wyświetlić listy powiązanych komputerów",
+        "inProgress": "Wyświetlanie listy powiązanych komputerów",
+        "other": "Wyświetlanie listy powiązanych komputerów",
+        "stopped": "Zatrzymano wyświetlanie listy powiązanych komputerów"
       }
     ]
   ],
@@ -32268,12 +32268,12 @@
       "status",
       "select",
       {
-        "completed": "Poproszono o podłączenie komputera",
-        "declined": "Odmówiono poproszenia o podłączenie komputera",
-        "failed": "Nie udało się poprosić o podłączenie komputera",
-        "inProgress": "Prośba o podłączenie komputera",
-        "other": "Prośba o podłączenie komputera",
-        "stopped": "Zatrzymano prośbę o podłączenie komputera"
+        "completed": "Poproszono o powiązanie komputera",
+        "declined": "Odmówiono poproszenia o powiązanie komputera",
+        "failed": "Nie udało się poprosić o powiązanie komputera",
+        "inProgress": "Prośba o powiązanie komputera",
+        "other": "Prośba o powiązanie komputera",
+        "stopped": "Zatrzymano prośbę o powiązanie komputera"
       }
     ]
   ],
@@ -32282,12 +32282,12 @@
       "status",
       "select",
       {
-        "completed": "Zapomniano podłączony komputer",
-        "declined": "Odmówiono zapomnienia podłączonego komputera",
-        "failed": "Nie udało się zapomnieć podłączonego komputera",
-        "inProgress": "Zapominanie podłączonego komputera",
-        "other": "Zapominanie podłączonego komputera",
-        "stopped": "Zatrzymano zapominanie podłączonego komputera"
+        "completed": "Zapomniano powiązany komputer",
+        "declined": "Odmówiono zapomnienia powiązanego komputera",
+        "failed": "Nie udało się zapomnieć powiązanego komputera",
+        "inProgress": "Zapominanie powiązanego komputera",
+        "other": "Zapominanie powiązanego komputera",
+        "stopped": "Zatrzymano zapominanie powiązanego komputera"
       }
     ]
   ],
@@ -32327,11 +32327,11 @@
   "f1390f9a371d8a58": "Zmienianie ustawień komputera",
   "508030d4f8267065": "Edytowanie preferencji komputera i skrótów klawiszowych.",
   "bf9ea918996fae37": "Utrzymywanie komputera",
-  "b36210e66d7fb287": "Aktualizowanie MeshRouter i kontrolowanie procesóna na komputerze.",
+  "b36210e66d7fb287": "Aktualizowanie MeshRouter i kontrolowanie procesów na komputerze.",
   "cc133abbf3df29df": "Otwieranie podglądów w przeglądarce i hostowanie automatyzacji przeglądarki na komputerze.",
   "e6a9a9f03d4e41d7": "Przeglądanie plików komputera, przeszukiwanie obszarów roboczych i sprawdzanie lokalnych zmian.",
   "6239dace4bbf6fc6": "Połącz się z tym komputerem, aby wyświetlić uprawnienia tej sesji.",
-  "34cd1d5e468e4150": "Ten komputer nie przyjęł Twojej sesji. Połącz się ponownie, aby spróbować jeszcze raz.",
+  "34cd1d5e468e4150": "Ten komputer nie przyjął Twojej sesji. Połącz się ponownie, aby spróbować jeszcze raz.",
   "c03bcad8629413ae": "Utwórz czaty MeshRouter",
   "0fc7933b6200e942": "Uruchom czat MeshRouter",
   "158cccbad473e7c3": "Wyświetl listę czatów MeshRouter",
@@ -32351,9 +32351,9 @@
   "73034df8591ea774": "Zorganizuj czat",
   "383a687e628c890d": "Zaktualizuj metadane czatu MeshRouter",
   "d19a3976c158a87d": "Przeczytaj preferencje komputera",
-  "b9932c8e39f8937b": "Wyświetl listę podłączonych komputerów",
-  "62b26af213688f50": "Poproś o podłączenie komputera",
-  "505e82b7e80e77a2": "Zapomnij podłączony komputer",
+  "b9932c8e39f8937b": "Wyświetl listę powiązanych komputerów",
+  "62b26af213688f50": "Poproś o powiązanie komputera",
+  "505e82b7e80e77a2": "Zapomnij powiązany komputer",
   "97e4886f9e6082cc": "Zaktualizuj preferencje komputera",
   "c1349bc30ae205ec": "Uruchom czat projektu",
   "cb1dca8d76c83fd3": "Czat już niedostępny",
@@ -32362,7 +32362,7 @@
     [
       "environment"
     ],
-    " działa na starszej wersji MeshRouter i nie jest wliczane do sum."
+    " działa na starszej wersji MeshRouter i nie jest wliczany do sum."
   ],
   "f2cccb6c74948b65": [
     "Ten klient jest starszy niż MeshRouter na ",
@@ -32371,7 +32371,7 @@
     ],
     "; jego użycie nie jest wliczane do sum."
   ],
-  "f4ba3d609c3d47a9": "Mobilna powierzchnia sterowania dla Twoich komputerów kodowania na żywo",
+  "f4ba3d609c3d47a9": "Mobilna powierzchnia sterowania dla Twoich aktywnych komputerów do kodowania",
   "fd9b31230c88d82e": "MeshRouter, Czaty",
   "7c287d655f9485bd": "Połącz się ponownie z komputerem i spróbuj ponownie.",
   "e763e0b1fd933719": "Czat",
@@ -32392,7 +32392,7 @@
           [
             "titles"
           ],
-          " jest na innym komputerze."
+          " są na innym komputerze."
         ],
         "one": [
           [
@@ -32404,7 +32404,7 @@
           [
             "titles"
           ],
-          " jest na innym komputerze."
+          " są na innym komputerze."
         ]
       }
     ]
@@ -32441,7 +32441,7 @@
     [
       "connect"
     ],
-    " i zachowuje swoje miejsce na komputerze. Wyrejestruj je w ",
+    " i zachowuje miejsce komputera. Wyrejestruj go w ",
     [
       "account"
     ],
@@ -32470,36 +32470,36 @@
       "plural",
       {
         "few": [
-          "Połącz ",
+          "Powiąż ",
           0,
           " komputery"
         ],
         "many": [
-          "Połącz ",
+          "Powiąż ",
           0,
           " komputerów"
         ],
         "one": [
-          "Połącz ",
+          "Powiąż ",
           0,
           " komputer"
         ],
         "other": [
-          "Połącz ",
+          "Powiąż ",
           0,
           " komputerów"
         ]
       }
     ]
   ],
-  "fe0264e8f0a65fd8": "Agenci tutaj będą mogli wtedy uruchamiać, wysyłać wiadomości i czekać na czaty na każdym komputerze, którą wybierzesz. Każdy pojawia się w Autoryzowanych klientach w Udostępnianiu i dostępie tego komputera, gdzie można go cofnąć.",
+  "fe0264e8f0a65fd8": "Agenci tutaj będą mogli wtedy uruchamiać czaty, wysyłać do nich wiadomości i czekać na nie na każdym komputerze, który wybierzesz. Każdy pojawia się w Autoryzowanych klientach w Udostępnianiu i dostępie tego komputera, gdzie można go cofnąć.",
   "8cf02df89af2780f": "Ta aplikacja nie zna innych komputerów. Najpierw dodaj je w Komputerach.",
-  "9411a8779df622d7": "Sprawdzanie, jakie komputery są już połączone…",
+  "9411a8779df622d7": "Sprawdzanie, jakie komputery są już powiązane…",
   "90959195d608e267": "Nie połączono jeszcze żadnych komputerów.",
   "8fbecee9625ac864": "Zachowuj żądania kontroli wersji na tym komputerze.",
   "4ea312d4259d53e3": "Udostępniaj dane PR innym włączonym komputerom.",
-  "e15d10f06e3ffb87": "Akcje mogą używać szerszych uprawnień kontroli wersji niż komputer źródłowe.",
-  "de83b249337dee2f": "Wybieraj komputery, którym ufasz, aby udostępniać dane PR i korzystać z dostępu do kontroli wersji drugiej strony. Włącz oba komputera. Dotyczy to tylko tego klienta.",
+  "e15d10f06e3ffb87": "Akcje mogą używać szerszych uprawnień kontroli wersji niż komputer źródłowy.",
+  "de83b249337dee2f": "Wybieraj komputery, którym ufasz, aby udostępniać dane PR i korzystać z dostępu do kontroli wersji drugiej strony. Włącz oba komputery. Dotyczy to tylko tego klienta.",
   "d5856b134f1c82f6": "Komputer",
   "340c11e638c5fe0c": "Ten plik może nie istnieć, być nieobsługiwany lub niedostępny na tym komputerze.",
   "8761433f373f642e": "Rozpocznij czat poniżej.",
@@ -32522,7 +32522,7 @@
   "611651561cd0ee96": "Nowy czat w…",
   "dd3b5e9fd2e611ab": "Szukaj poleceń, projektów i czatów",
   "975274e72eb72b00": "Szukaj poleceń, projektów i czatów…",
-  "83eb9547302a95ac": "Uruchom albo połącz ponowni komputer przed dodaniem projektu.",
+  "83eb9547302a95ac": "Uruchom albo połącz ponownie komputer przed dodaniem projektu.",
   "2d40920f0a953173": "Kontynuuj czat",
   "9c20bf856c1aab91": "Nie udało się otworzyć czatu",
   "e400f08119af1a6a": "Ten czat nie ma gotowych diffów tur, a diff worktree jest pusty.",
@@ -32556,7 +32556,7 @@
   "fb3a8c26c534d1cd": "Zapisy pamięci podręcznej offline pojawią się tutaj po użyciu komputerów.",
   "e279066a2c55b05a": "Czyszczenie pamięci podręcznych nigdy nie usuwa połączeń komputerów, danych uwierzytelniających, danych konta ani preferencji wyglądu.",
   "8b686607e84abf61": "Zaktualizuj tego dostawcę na komputerze.",
-  "1b4037e23894c208": "Odśwież komputera chmurowe",
+  "1b4037e23894c208": "Odśwież komputery chmurowe",
   "2095cbc9ca29afe8": "To połączenie nie może zmieniać projektów na tym komputerze.",
   "37b999b81efc764c": "Usuwa wpisy checkoutu wybranego komputera i ich czaty. Inne komputery i pliki na dysku pozostają nietknięte.",
   "0ea4d63a998bf3d7": [
@@ -32667,8 +32667,8 @@
   "e0411a270b0b385d": "wątki",
   "db14ab475e6e1112": "czaty",
   "6636604dae857cee": "zachowanie czatów",
-  "5d33a85f939960dc": "klonuj do folderóna na komputerze",
-  "25a4fd97da9b1b3c": "połącz komputer",
+  "5d33a85f939960dc": "klonuj do folderów na komputerze",
+  "25a4fd97da9b1b3c": "powiąż komputer",
   "b10fedb89a164b95": [
     "Pominięto '",
     [
@@ -32694,9 +32694,9 @@
     ", Połączono"
   ],
   "9a5795f9bf7fda1e": "Odczyt projektów i czatów. Nie może uruchamiać, wysyłać wiadomości ani zmieniać czegokolwiek.",
-  "930b642dd84280ea": "Połącz komputer z tym komputerem",
+  "930b642dd84280ea": "Powiąż komputer z tym komputerem",
   "074c7bf745b814f3": [
-    "Połącz ",
+    "Powiąż ",
     [
       "target"
     ],
@@ -32711,17 +32711,17 @@
       "i": 1,
       "v": "v"
     },
-    " takiego, aby inne komputery mogły się z nią połączyć. Podaj jej adres https lub Tailscale."
+    " takiego, aby inne komputery mogły się z nim połączyć. Podaj jego adres https lub Tailscale."
   ],
   "7152adc53558594b": [
-    "Ten komputer jest już połączone z ",
+    "Ten komputer jest już powiązany z ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Agent może korzystać z tego połączenia bez zmian; zmień jego dostęp w Ustawienia → Komputera."
+    ". Agent może korzystać z tego powiązania bez zmian; zmień jego dostęp w Ustawienia → Komputery."
   ],
-  "7f026dd78b65ef90": "Utwórz połączenie na komputerze: Ustawienia → Udostępnianie i dostęp → Autoryzowani klienci → Utwórz połączenie, a następnie wklej tutaj jego kod.",
+  "7f026dd78b65ef90": "Utwórz link na komputerze: Ustawienia → Udostępnianie i dostęp → Autoryzowani klienci → Utwórz link, a następnie wklej tutaj jego kod.",
   "06cea8268cc9bdec": "Agent tutaj nie uzyska tam nigdy więcej, niż wynika z jego własnego trybu tutaj. Czaty, które tam uruchomi, nie mogą zmieniać czatów, projektów ani ustawień samego komputera.",
   "f02f0d9a55daefbd": "W tym czacie nie ma jeszcze niczego.",
   "825ab8d490f829d8": [
@@ -32745,7 +32745,7 @@
   ],
   "dd7c26c634c88ee9": "Wybierz połączony komputer.",
   "a7bd6ad74025913d": "Połącz komputer, aby zmienić jego ustawienia.",
-  "7189e6362133cefa": "To konto nie jest już skonfigurowane w żadnym połączonym komputerze.",
+  "7189e6362133cefa": "To konto nie jest już skonfigurowane na żadnym połączonym komputerze.",
   "39eeffa91497079a": "Twój szkic jest zapisany na tym urządzeniu. Połącz się z komputerem, aby wybrać jego pierwszy model.",
   "08893cc6fc377842": "Dodaj komputer przed utworzeniem zadania.",
   "bfbe197c7bb7a8a4": "Ładowanie projektów z zapisanego komputera.",
@@ -32797,7 +32797,7 @@
     ]
   ],
   "3f9bbfe450850f3d": "Nie udało się zaktualizować czatu",
-  "b5b070e801fa8a83": "Nie odpowiedział na Zatrzymaj. Wymuszone zatrzymanie kończy wymianę i ubija procesy agenta, chyba że współdzielą je inne działające czaty.",
+  "b5b070e801fa8a83": "Nie odpowiedział na Zatrzymaj. Wymuszone zatrzymanie kończy turę i ubija procesy agenta, chyba że współdzielą je inne działające czaty.",
   "870a2b6d58b5b1f9": "Nie udało się wyświetlić czatu",
   "f35f78a0808e6ed6": "Wyślij lub odrzuć oczekujące wiadomości gości w czacie przed utworzeniem nowego linku.",
   "9576898c1aec1b3f": "Gość widzi czat tak jak Ty, łącznie z wyjściem poleceń i rozumowaniem agenta. Każda wiadomość, którą wyśle, czeka na Ciebie.",
@@ -32826,15 +32826,15 @@
     ]
   ],
   "7f4bd45458f54e6b": "Nie znaleziono czatu",
-  "1c5855d1703c2e6a": "Włącz je, aby otworzyć ten czat.",
+  "1c5855d1703c2e6a": "Włącz go, aby otworzyć ten czat.",
   "8cc789162345b3a7": "Czat otworzy się po nawiązaniu połączenia.",
   "f39449842983a8c1": "Nie udało się wznowić czatu",
-  "4c7b37ed03dae68c": "Filtruj komputera użycia",
+  "4c7b37ed03dae68c": "Filtruj komputery użycia",
   "0630068e779208be": "Jego czat nie jest jeszcze dostępny",
   "56772198954208cb": "Ten czat będzie kontynuowany w pustym folderze. Wiadomości zostaną tutaj.",
   "ed7d85ab901a76ac": "Wiadomości zostaną w czacie. Pliki pozostaną w bieżącym folderze.",
-  "cd04eb195fc81e4a": "Komputer nie zgłosił, czy ten projekt znajduje się w katalogu głównym repozytorium, więc tego worktree nie można bezpiecznie użyć ponownie. Zaktualizuj komputer lub wybierz inną gałąź.",
-  "29e19c2b4b55acd6": "Obsługa załączników komputera wciąż się ładuje.",
+  "cd04eb195fc81e4a": "Komputer nie zgłosił, czy ten projekt znajduje się w katalogu głównym repozytorium, więc tego worktree nie można bezpiecznie użyć ponownie. Zaktualizuj na nim MeshRouter lub wybierz inną gałąź.",
+  "29e19c2b4b55acd6": "Obsługa załączników wciąż się ładuje.",
   "d44176aed83b4496": "Czat przeniesiony z",
   "98a26bc79a9030f3": "Czat przeniesiony",
   "b1346daf70deda9e": "z innego komputera",
@@ -32856,10 +32856,10 @@
   "f049089589bc0b55": "Wybierz komputer, aby zobaczyć limity.",
   "72b0d03fb3470063": "To konto nie zgłasza już limitów na wybranych komputerach.",
   "fb603aa822183c98": "Twój rok na połączonych komputerach",
-  "8486964a9828a220": "Te bazy danych wciąż zajmują miejsce zwolnione przez czyszczenie historii. Jeśli przy komputerze widać polecenie, uruchom je na niej. Uruchamia ono ponownie usługę w tle. Najpierw zamknij aplikację desktopową, jeśli to ona hostuje ten komputer.",
+  "8486964a9828a220": "Te bazy danych wciąż zajmują miejsce zwolnione przez czyszczenie historii. Jeśli przy komputerze widać polecenie, uruchom je na nim. Uruchamia ono ponownie usługę w tle. Najpierw zamknij aplikację desktopową, jeśli to ona uruchamia tam MeshRouter.",
   "80a366da1a044501": "Wszystkie połączone komputery",
-  "8ae6e7186c4123bc": "Filtruj komputera i projekty ustawień",
-  "8de806fd84e79f4b": "Filtruj komputera ustawień",
+  "8ae6e7186c4123bc": "Filtruj komputery i projekty ustawień",
+  "8de806fd84e79f4b": "Filtruj komputery ustawień",
   "9d8784f1778cf5e6": "Po wyłączeniu go na komputerze Claude, Codex i GitHub Copilot przestają go tam wczytywać. Inni agenci nadal to robią.",
   "8005ca18478f4724": "Ta kompilacja nie ma strony z informacjami prawnymi.",
   "36c413c12ea30100": "Usuń z tego czatu",
@@ -32977,7 +32977,7 @@
   "3390104771be6a83": "Ukrywa czaty grupy.",
   "74cb2310e963e7fd": "Wyśle po ponownym połączeniu komputera. Otwiera zadanie do edycji.",
   "64771e4da8a15f3c": "Nowy czat w grupie",
-  "f8b4b689a4e7344b": "Pozostałe komputera",
+  "f8b4b689a4e7344b": "Pozostałe komputery",
   "fe8fbab42c22d7fc": "Przypięte komputery są pierwsze w selektorach komputerów.",
   "c3748f509eb4624b": "Sprawdź, czy to urządzenie jest zalogowane do tego samego konta MeshRouter Connect co komputer.",
   "774fcec82b976744": "Nie udało się pobrać modelu. Sprawdź połączenie komputera i wolne miejsce na dysku.",
@@ -33176,7 +33176,7 @@
   "9901b434e3531df6": "Skaluj załączone obrazy do maksymalnie 2000px na dłuższym boku. Wyłącz, aby zachować oryginalne wymiary do 10 MB; niektórzy dostawcy odrzucają zbyt duże obrazy w długich czatach.",
   "981267d5c35de980": "Steruje bieżącą turą, gdy może ona przyjąć nowe dane. W przeciwnym razie działa jak Kolejkuj, czyli rozpoczyna nową turę, gdy czat jest bezczynny.",
   "4c8abf6b5a5166e8": "Oczekiwanie na odpowiedź w oryginalnym czacie",
-  "9762ab16ba94b9c9": "Połączono komputer",
+  "9762ab16ba94b9c9": "Powiązano komputer",
   "3b5732e469c0cdf6": "Czas używa strefy czasowej komputera, która może różnić się od strefy Twojego telefonu.",
   "1636187e3ab74de5": "Odznacza ten czat.",
   "42e8d39154c2cabd": "Zaznacza ten czat.",
@@ -33254,7 +33254,7 @@
           [
             "count"
           ],
-          " aktualizacje, komputera: ",
+          " aktualizacje, komputerów: ",
           [
             "environments"
           ],
@@ -33264,7 +33264,7 @@
           [
             "count"
           ],
-          " aktualizacji, komputera: ",
+          " aktualizacji, komputerów: ",
           [
             "environments"
           ],
@@ -33274,7 +33274,7 @@
           [
             "count"
           ],
-          " aktualizacja, komputera: ",
+          " aktualizacja, komputerów: ",
           [
             "environments"
           ],
@@ -33284,7 +33284,7 @@
           [
             "count"
           ],
-          " aktualizacji, komputera: ",
+          " aktualizacji, komputerów: ",
           [
             "environments"
           ],
@@ -33302,9 +33302,9 @@
   ],
   "f13b0f7feb279781": "Poniższe ustawienia dotyczą całego komputera. Wybierz Wszystkie projekty, aby je zmienić.",
   "1b9c343b5816052d": "Włącz tego dostawcę, aby używać go w nowych czatach.",
-  "98843b7942f6cf13": "Dodanie pobiera agenta do każdego wybranego komputera, co może potrwać kilka minut.",
+  "98843b7942f6cf13": "Dodanie pobiera agenta na każdy wybrany komputer, co może potrwać kilka minut.",
   "e47b35927759ce4b": "Nie możesz sprawdzać sekretów na tym komputerze",
-  "92ffe7b397f2d394": "Połączony komputer",
+  "92ffe7b397f2d394": "Powiązany komputer",
   "8ad8c48457758233": "Nowe czaty",
   "30f11d59b182e4b4": "Otwiera witrynę internetową, bez instalacji",
   "09d48ff8cf8089c8": "Klienci na tym komputerze",
@@ -33346,18 +33346,18 @@
   ],
   "7d13261d7dac59dd": "To połączenie nie ma uprawnienia do zarządzania komputerem.",
   "5fbb9346a5d76f97": "Polecenia terminala mogą odczytywać lub zmieniać pliki w ramach uprawnień konta komputera.",
-  "7dce969659574acf": "Żadny połączony komputer nie ma tego klienta na liście.",
+  "7dce969659574acf": "Żaden połączony komputer nie ma tego klienta na liście.",
   "a0eccc9c86f1e621": "Ten komputer nie wymaga już zatwierdzania, więc oczekujące urządzenie uzyska dostęp przy następnym połączeniu.",
   "20ee74429cc8d78e": "Zatwierdzić je może tylko urządzenie, które może zarządzać dostępem do tego komputera.",
   "43bdb62ee90ff170": [
-    "Połączenia z innych komputerów przestaną działać: ",
+    "Powiązania z innych komputerów przestaną działać: ",
     [
       "machines"
     ],
     "."
   ],
   "9419cfe869af3b04": "Połącz ten komputer, aby zarządzać tym, kto ma do niego dostęp.",
-  "c315857c2c4f15be": "Relay zwróciło dane uwierzytelniające dla innego komputera.",
+  "c315857c2c4f15be": "Relay zwrócił dane uwierzytelniające dla innego komputera.",
   "817dbe0f8f70db35": [
     "Nie można zmienić na komputerach: ",
     [
@@ -33365,7 +33365,7 @@
     ]
   ],
   "7055441c593b080b": [
-    "Wylogować wszystkich pozostałych klientóna na komputerach (",
+    "Wylogować wszystkich pozostałych klientów na komputerach (",
     [
       "count"
     ],

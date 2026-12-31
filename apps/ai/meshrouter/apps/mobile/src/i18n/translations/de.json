@@ -20778,8 +20778,8 @@
   "fa06965dfd9ea0d0": "Mit OpenRouter anmelden",
   "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
   "394673f8222519ae": "oder füge einen API-Schlüssel ein",
-  "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, und versuchen Sie es dann erneut.",
-  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuchen Sie es erneut.",
+  "929573e3cfc82ae9": "Es kann immer nur ein Modell gleichzeitig heruntergeladen oder geändert werden. Warte, bis der aktuelle Vorgang abgeschlossen ist, und versuche es dann erneut.",
+  "0a75e07822f0a9dc": "Das Modell konnte nicht geändert werden. Versuche es erneut.",
   "60558c23fb38674e": [
     [
       "environment"
@@ -20788,7 +20788,7 @@
     [
       "company"
     ],
-    "-API-Schlüssel. Fügen Sie unter „Sprach-API-Schlüssel“ einen hinzu."
+    "-API-Schlüssel. Füge unter „Sprach-API-Schlüssel“ einen hinzu."
   ],
   "8bdac2b9db9ce1c8": [
     [
@@ -20798,7 +20798,7 @@
     [
       "company"
     ],
-    "-API-Schlüssel. Bitten Sie dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
+    "-API-Schlüssel. Bitte dort eine Administratorin oder einen Administrator, einen hinzuzufügen."
   ],
   "06b1ecea7b15828d": [
     "Antworten mit ",
@@ -23445,7 +23445,7 @@
     [
       "name"
     ],
-    " und seine zwischengespeicherten Chats auf diesem Gerät vergessen. Schalte es stattdessen aus, um es gespeichert zu lassen."
+    " und seine zwischengespeicherten Chats auf diesem Gerät vergessen. Schalte ihn stattdessen aus, um ihn gespeichert zu lassen."
   ],
   "542c426f19d70b10": "Computer",
   "5f3ec13f66c987ed": "Chat auswählen",
@@ -23461,7 +23461,7 @@
   "82400dc5fc190b11": "Verbinde den Computer erneut, um die Vorschau zu laden.",
   "fd0a59a8d980b519": "Verbinde den Computer erneut, um das Review zu laden.",
   "eba371b825562137": "Verbinde den Computer erneut, um das Terminal zu laden.",
-  "f6b3086837c51927": "Verwende kompatible Versionen von App und Computer, um dich zu verbinden.",
+  "f6b3086837c51927": "Verwende kompatible Versionen der App und von MeshRouter auf dem Computer, um dich zu verbinden.",
   "e1f7d7846fef8c10": [
     "Mehrere Computer mit ",
     [
@@ -23501,7 +23501,7 @@
           [
             "count"
           ],
-          " Computer"
+          " Computern"
         ]
       }
     ],
@@ -24173,7 +24173,7 @@
           [
             "count"
           ],
-          " Computer nicht gespeichert"
+          " Computern nicht gespeichert"
         ]
       }
     ]
@@ -24206,7 +24206,7 @@
   "a78fdeaf40be8122": "Aktualisiere den Computer, um diesen Anbieter zu nutzen",
   "1de5518ecb5dc904": "Bitte einen Administrator des Computers, einen API-Schlüssel hinzuzufügen",
   "88047012fbcde872": "Verwendet den auf diesem Computer gespeicherten API-Schlüssel. Die Modellwahl gilt nur für dieses Gerät.",
-  "6407592114c160f8": "Schlüssel von dem Computer entfernen",
+  "6407592114c160f8": "Schlüssel vom Computer entfernen",
   "2afb0f452e460acb": "Verbinde einen Computer, um geplante Aufgaben anzusehen und zu erstellen.",
   "0ca845a4caee0dff": "Keine Computer entsprechen diesen Filtern. Ändere den Filter oben.",
   "2bdc753ab9b3a849": "Dieser Chat hat noch kein Arbeitsbereich-Stammverzeichnis, daher gibt es keinen Ort, um eine Shell zu öffnen.",
@@ -24289,12 +24289,12 @@
   "45002cdce264d915": "Chat wird geöffnet…",
   "18f47a270864107b": "Computer nicht hinzugefügt",
   "c2bde9fdcbfcb78f": "Der Computer dieses Chats ist aus oder gehört nicht zu deinen. Wenn er aus ist, schalte ihn ein, dann erscheint er hier von selbst.",
-  "a922ef85c8280927": "Füge sie hinzu, um diesen Chat zu öffnen.",
+  "a922ef85c8280927": "Füge ihn hinzu, um diesen Chat zu öffnen.",
   "62be9dd1fffd411f": "Chat verschieben",
   "0b2fd31be092b8f9": "Gib einen Pfad relativ zum Arbeitsbereich des Chats ein. Eine bereits vorhandene Datei unter diesem Pfad wird ersetzt.",
   "a2aaca7ff8310186": "Chat öffnen",
   "555d7215e80d2bf1": "Der Zeitpunkt der Zurücksetzung ist vorbei. Versuche den Chat manuell erneut.",
-  "0660e98ae6186968": "Diese Verbindung kann keine Dateien des Computer lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
+  "0660e98ae6186968": "Diese Verbindung kann keine Dateien des Computers lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
   "c9fa21ae20f7a5dd": "Verfügbar, sobald der Worktree des Chats eingerichtet ist.",
   "9b57744adef075b4": "Subagenten-Chats können keine Nebenchats starten.",
   "a71755be4e81a51f": [
@@ -24488,7 +24488,7 @@
     " ein, um Chats auf den damit verknüpften Computern zu lesen."
   ],
   "e809ed23e5becbf3": [
-    "Verknüpfe es auf ",
+    "Verknüpfe den Computer auf ",
     [
       "via"
     ],
@@ -24674,7 +24674,7 @@
           [
             "count"
           ],
-          " Computer angefragt"
+          " Computern angefragt"
         ]
       }
     ]
@@ -24696,7 +24696,7 @@
           [
             "count"
           ],
-          " Computer anzufragen"
+          " Computern anzufragen"
         ]
       }
     ]
@@ -25817,7 +25817,7 @@
     [
       "host"
     ],
-    " aus, das bereits gespeichert ist. Füge sie stattdessen in den Einstellungen dieses Computers als Route hinzu."
+    " aus, der bereits gespeichert ist. Füge sie stattdessen in den Einstellungen dieses Computers als Route hinzu."
   ],
   "84eec57a2012a23c": [
     [
@@ -25835,7 +25835,7 @@
   "e87a7e1073b8bcf2": "Windows-Pfade werden nur auf Windows-Computern unterstützt.",
   "6766ef23f514a7c9": "Relative Pfade erfordern ein aktives Projekt auf diesem Computer.",
   "3c5aa985534f37c0": "Dieser Computer blockiert die Sandbox, in der sein Browser läuft. Führe dies einmal auf dem Computer aus und versuche es dann erneut:",
-  "06071e531a165c5f": "Auf dem Computer dieses Computers fehlen Bibliotheken, die sein Browser braucht. Führe dies einmal auf dem Computer aus und versuche es dann erneut:",
+  "06071e531a165c5f": "Auf diesem Computer fehlen Bibliotheken, die sein Browser braucht. Führe dies einmal auf dem Computer aus und versuche es dann erneut:",
   "9ee92249efc93a5d": "Das Relay hat den Status eines anderen Computers zurückgegeben.",
   "9fd6e4e5020d24cc": "Das Relay hat den Status eines anderen Computerendpunkts zurückgegeben.",
   "647755812107a7ff": "Das Relay hat einen Deskriptor für einen anderen Computer zurückgegeben.",
@@ -25851,13 +25851,13 @@
   "b3e17c5f8bd9c8ea": "Der MeshRouter-Connect-Tunnel des Computers wird noch eingerichtet.",
   "32eef1b71355befd": "Dieser Computer ist nur zum Veröffentlichen der Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Schalte auf jenem Computer MeshRouter Connect ein.",
   "ff1dad4edcebbd98": [
-    "Das Relay hat die Verbindungsanfrage des Computers abgelehnt (",
+    "Das Relay hat die Anfrage zur Verbindung mit dem Computer abgelehnt (",
     [
       "reason"
     ],
     ")."
   ],
-  "65f27f0eefcc5516": "Das Relay hat die Verbindungsanfrage des Computers abgelehnt.",
+  "65f27f0eefcc5516": "Das Relay hat die Anfrage zur Verbindung mit dem Computer abgelehnt.",
   "e9a64c3ab72e4cdd": [
     "Das Relay konnte den Endpunkt des Computers nicht erreichen (",
     [
@@ -26154,7 +26154,7 @@
           [
             "count"
           ],
-          " Computer wird wiederhergestellt"
+          " Computern wird wiederhergestellt"
         ]
       }
     ]
@@ -26470,9 +26470,9 @@
       {
         "completed": "Verknüpften Computer entfernt",
         "declined": "Entfernen eines verknüpften Computers abgelehnt",
-        "failed": "Verknüpften Computer konnte nicht entfernt werden",
-        "inProgress": "Verknüpften Computer wird entfernt",
-        "other": "Verknüpften Computer wird entfernt",
+        "failed": "Verknüpfter Computer konnte nicht entfernt werden",
+        "inProgress": "Verknüpfter Computer wird entfernt",
+        "other": "Verknüpfter Computer wird entfernt",
         "stopped": "Entfernen eines verknüpften Computers abgebrochen"
       }
     ]
@@ -26514,8 +26514,8 @@
   "508030d4f8267065": "Computereinstellungen und Tastenkürzel bearbeiten.",
   "bf9ea918996fae37": "Computer warten",
   "b36210e66d7fb287": "MeshRouter aktualisieren und Prozesse auf dem Computer steuern.",
-  "cc133abbf3df29df": "Browservorschauen öffnen und die Browserautomatisierung des Computer nutzen.",
-  "e6a9a9f03d4e41d7": "Dateien des Computer durchsuchen, Arbeitsbereiche durchsuchen und lokale Änderungen prüfen.",
+  "cc133abbf3df29df": "Browservorschauen öffnen und die Browserautomatisierung des Computers nutzen.",
+  "e6a9a9f03d4e41d7": "Dateien des Computers durchsuchen, Arbeitsbereiche durchsuchen und lokale Änderungen prüfen.",
   "6239dace4bbf6fc6": "Verbinde dich mit diesem Computer, um die Berechtigungen dieser Sitzung zu sehen.",
   "34cd1d5e468e4150": "Dieser Computer hat deine Sitzung nicht akzeptiert. Verbinde dich erneut, um es noch einmal zu versuchen.",
   "c03bcad8629413ae": "MeshRouter-Chats erstellen",
@@ -26750,7 +26750,7 @@
   "5b99e8086255afa1": "Neue Chats",
   "cdd4f8b741121e08": "Verwende den Filter oben, um einen verbundenen Computer auszuwählen.",
   "c52eec30e86cddde": "Der Anbieter ist installiert, aber der Computer konnte ihn nicht vollständig verifizieren.",
-  "8fb463d757c05181": "Liest einen Endpunkt, den den Computer erreicht.",
+  "8fb463d757c05181": "Liest einen Endpunkt, den der Computer erreicht.",
   "5a055734ce3f2b5f": "Wird auf dem Computer gespeichert und nie an die App zurückgegeben.",
   "577ff8f7dc82d575": "Deine Computer führen diesen Server unterschiedlich aus.",
   "d083398720c2d48c": [
@@ -26799,7 +26799,7 @@
     ]
   ],
   "d7c58da8bb97f937": "Ausgewählte Computer verwenden unterschiedliche Werte",
-  "331b412784628fb9": "Ein von dir angeforderter Bericht wird dir zuerst in einer Karte angezeigt, mit einer Übersicht der letzten Runden. Aktiviere dort „Chat mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
+  "331b412784628fb9": "Ein von dir angeforderter Bericht wird dir zuerst in einer Karte angezeigt, mit einer Übersicht der letzten Runden. Aktiviere dort „Nachrichten mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "3b3434398dacd96d": "Verbinde einen Computer, auf dem dieser Textgenerator eingeschaltet ist.",
   "8d70f0572a7aa39c": "Fasst arbeitende und überwachende Chats in einem Abschnitt „In Arbeit“ unter den anderen zusammen. Ist dies ausgeschaltet, bleiben sie oben in der Liste.",
   "377416e96b12f79d": "Auf diesem Computer nicht verfügbar",
@@ -26843,7 +26843,7 @@
     " mit diesem Computer verknüpfen"
   ],
   "7a1ad91e423240bb": "Computer wählen…",
-  "28feb5101d516073": "Agenten hier können dort dann Chats starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Computers und kann dort widerrufen werden.",
+  "28feb5101d516073": "Agenten hier können dort dann Chats starten, ihnen Nachrichten senden und auf sie warten. Die Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieses Computers und kann dort widerrufen werden.",
   "d9147bdf11f2d362": "Diese App kann nicht bestätigen, dass es einer deiner Computer ist. Der eingefügte Kopplungscode wird dorthin gesendet.",
   "5a36771a833564fc": [
     "Diese App hat keine Adresse für ",
@@ -26952,14 +26952,14 @@
     ]
   ],
   "7f4bd45458f54e6b": "Chat nicht gefunden",
-  "1c5855d1703c2e6a": "Schalte sie ein, um diesen Chat zu öffnen.",
+  "1c5855d1703c2e6a": "Schalte ihn ein, um diesen Chat zu öffnen.",
   "8cc789162345b3a7": "Der Chat wird geöffnet, sobald die Verbindung steht.",
   "f39449842983a8c1": "Chat konnte nicht fortgesetzt werden",
   "4c7b37ed03dae68c": "Nutzungscomputer filtern",
   "0630068e779208be": "Sein Chat ist noch nicht verfügbar",
-  "56772198954208cb": "Dieser Chat wird in einem leeren Ordner fortgesetzt. Die Nachrichten bleiben erhalten.",
+  "56772198954208cb": "Dieser Chat wird in einem leeren Ordner fortgesetzt. Seine Nachrichten bleiben hier.",
   "ed7d85ab901a76ac": "Die Nachrichten bleiben im Chat. Die Dateien bleiben in ihrem aktuellen Ordner.",
-  "cd04eb195fc81e4a": "Der Computer hat nicht gemeldet, ob dieses Projekt im Repository-Stammverzeichnis liegt, daher kann dieser Worktree nicht sicher wiederverwendet werden. Aktualisiere den Computer oder wähle einen anderen Branch.",
+  "cd04eb195fc81e4a": "Der Computer hat nicht gemeldet, ob dieses Projekt im Repository-Stammverzeichnis liegt, daher kann dieser Worktree nicht sicher wiederverwendet werden. Aktualisiere MeshRouter darauf oder wähle einen anderen Branch.",
   "29e19c2b4b55acd6": "Die Anhangsunterstützung des Computers wird noch geladen.",
   "d44176aed83b4496": "Chat verschoben von",
   "98a26bc79a9030f3": "Chat verschoben",
@@ -26982,7 +26982,7 @@
   "f049089589bc0b55": "Wähle einen Computer, um Limits zu sehen.",
   "72b0d03fb3470063": "Dieses Konto meldet auf den ausgewählten Computern keine Limits mehr.",
   "fb603aa822183c98": "Dein Jahr auf allen verbundenen Computern",
-  "8486964a9828a220": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Zeigt ein Computer einen Befehl, führe ihn dort aus. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie den Computer hostet.",
+  "8486964a9828a220": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Zeigt ein Computer einen Befehl, führe ihn dort aus. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie dort MeshRouter ausführt.",
   "80a366da1a044501": "Alle verbundenen Computer",
   "8ae6e7186c4123bc": "Computer und Projekte der Einstellungen filtern",
   "8de806fd84e79f4b": "Computer der Einstellungen filtern",
@@ -27066,9 +27066,9 @@
   "f8b4b689a4e7344b": "Andere Computer",
   "fe8fbab42c22d7fc": "Angeheftete Computer stehen in der Computerauswahl oben.",
   "c3748f509eb4624b": "Prüfe, ob dieses Gerät beim selben MeshRouter-Connect-Konto angemeldet ist wie der Computer.",
-  "774fcec82b976744": "Das Modell konnte nicht heruntergeladen werden. Prüfen Sie die Verbindung und den Speicherplatz des Computers.",
+  "774fcec82b976744": "Das Modell konnte nicht heruntergeladen werden. Prüfe die Verbindung und den Speicherplatz des Computers.",
   "b33170f529f000d0": "Dieser Computer",
-  "81438ef731294154": "Gehostete Anbieter erhalten den Antworttext über Ihren ausgewählten Computer, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft auf diesem Computer. Die Wiedergabe endet, wenn Sie den Chat verlassen.",
+  "81438ef731294154": "Gehostete Anbieter erhalten den Antworttext über deinen ausgewählten Computer, rechnen über die API ab und teilen Schlüssel mit dem Diktat. Ein lokales Modell läuft auf diesem Computer. Die Wiedergabe endet, wenn du den Chat verlässt.",
   "3af6b855fc86faeb": "Nicht verfügbarer Computer",
   "320abe0769b33737": "nicht verfügbarer Computer",
   "f2458274fe3daf7f": "Auf einem Computer",
@@ -27191,7 +27191,7 @@
   "6d60da84ee08ac1a": "Computer nicht erreichbar",
   "4ef3ce3efbe6468b": "Deine Anmeldung und der Chat-Verlauf bleiben erhalten.",
   "a2b837ff84a76034": "Für Claude-Chats mit über 200.000 Tokens. „Vor Ablauf des Caches“ ist Beta.",
-  "c7eed1e5bad71ff4": "Sprachmodelle konnten nicht geladen werden. Prüfen Sie die Verbindung zum Computer und die Einrichtung des Sprachservers.",
+  "c7eed1e5bad71ff4": "Sprachmodelle konnten nicht geladen werden. Prüfe die Verbindung zum Computer und die Einrichtung des Sprachservers.",
   "f4c250ce84b8a6d4": "Dieser Computer ist auf diesem Gerät nicht mehr gespeichert.",
   "2f76471e8afa01e7": "Die Anmeldung bleibt auf dem Computer. Um sie zu entfernen, schalte das Konto ein und melde dich ab, bevor du das Konto entfernst.",
   "ec3f3e04b87ed2c9": "Inaktive Chats komprimieren",
@@ -27262,21 +27262,21 @@
           [
             "count"
           ],
-          " Update in ",
+          " Update auf ",
           [
             "environments"
           ],
-          " Computer."
+          " Computern."
         ],
         "other": [
           [
             "count"
           ],
-          " Updates in ",
+          " Updates auf ",
           [
             "environments"
           ],
-          " Computer."
+          " Computern."
         ]
       }
     ]

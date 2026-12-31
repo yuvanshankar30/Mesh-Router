@@ -23559,7 +23559,7 @@
     [
       "name"
     ],
-    " y sus chats en caché en este dispositivo. Apágalo en su lugar para mantenerlo guardado."
+    " y sus chats en caché en este dispositivo. Mejor desactívalo para mantenerlo guardado."
   ],
   "542c426f19d70b10": "Ordenadores",
   "5f3ec13f66c987ed": "Selecciona un chat",
@@ -23575,7 +23575,7 @@
   "82400dc5fc190b11": "Vuelve a conectar el ordenador para cargar la vista previa.",
   "fd0a59a8d980b519": "Vuelve a conectar el ordenador para cargar la revisión.",
   "eba371b825562137": "Vuelve a conectar el ordenador para cargar la terminal.",
-  "f6b3086837c51927": "Usa versiones compatibles de la app y el ordenador para conectarte.",
+  "f6b3086837c51927": "Usa versiones compatibles de la app y de MeshRouter en el ordenador para conectarte.",
   "e1f7d7846fef8c10": [
     "Vincular varios ordenadores a ",
     [
@@ -24156,7 +24156,7 @@
     [
       "product"
     ],
-    ", envía al ordenador de MeshRouter cuánto tardó cada paso, el tipo de error si lo hay, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus chats, prompts ni código."
+    ", envía al equipo de MeshRouter cuánto tardó cada paso, el tipo de error si lo hay, un ID de esta sesión de la app y la versión de la app. Las trazas nunca incluyen tus chats, prompts ni código."
   ],
   "c8bc8ee85acfe0b1": "Ninguno de estos ordenadores está conectado. Lo que has escrito se conserva.",
   "0f81ab8889cd9f4d": "El ordenador no está conectado. Vuelve a conectarlo e inténtalo de nuevo.",
@@ -24241,7 +24241,7 @@
   "85b0cb3f037424b4": "Almacenamiento en este teléfono",
   "33dc053c780e112c": "Cada ejecución inicia un chat nuevo.",
   "bd18172d97234275": "Las ejecuciones continúan un mismo chat. La primera ejecución inicia el chat. Al eliminarlo también se elimina esta tarea.",
-  "ef95abb4770153af": "Las ejecuciones continúan un mismo chat. Al eliminarla también se elimina esta tarea.",
+  "ef95abb4770153af": "Las ejecuciones continúan un mismo chat. Al eliminarlo también se elimina esta tarea.",
   "a6ff2c32da81607e": "Las ejecuciones comparten un chat, cada una en una sesión nueva sin el contexto de las anteriores. La primera ejecución inicia el chat. Al eliminarlo también se elimina esta tarea.",
   "fa52199bf1c1cb64": "Las ejecuciones comparten un chat, cada una en una sesión nueva sin el contexto de las anteriores. Al eliminarlo también se elimina esta tarea.",
   "e6982ae27c7ef424": [
@@ -24569,7 +24569,7 @@
     [
       "count"
     ],
-    " ordenadores están sobrecargadas"
+    " ordenadores están sobrecargados"
   ],
   "439df02b57c89522": "Ninguna dirección a la que pueda llegar otro ordenador",
   "057d13ce99468423": [
@@ -25966,7 +25966,7 @@
     ],
     "?"
   ],
-  "e87a7e1073b8bcf2": "Las rutas de estilo Windows solo son compatibles en ordenadores Windows.",
+  "e87a7e1073b8bcf2": "Las rutas de estilo Windows solo son compatibles con ordenadores Windows.",
   "6766ef23f514a7c9": "Las rutas relativas requieren un proyecto activo en este ordenador.",
   "3c5aa985534f37c0": "Este ordenador bloquea el sandbox en el que se ejecuta su navegador. Ejecuta esto una vez en el ordenador y vuelve a intentarlo:",
   "06071e531a165c5f": "A este ordenador le faltan bibliotecas que necesita su navegador. Ejecuta esto una vez en el ordenador y vuelve a intentarlo:",
@@ -26302,7 +26302,7 @@
   "f8e54cafb747b68c": "El ordenador guardado está sin conexión. Revisa la URL o inicia el ordenador y vuelve a intentarlo.",
   "03a35cf1e215204b": "Cargando chats",
   "4a42e07ee5da48fc": "Conectando con el ordenador",
-  "ad4e7c06b2c81148": "Cargando proyectos e chats del ordenador guardado.",
+  "ad4e7c06b2c81148": "Cargando proyectos y chats del ordenador guardado.",
   "d49e41cd1fdb1420": "El ordenador conectado no informó de ningún proyecto.",
   "e707b6c3f4ee73d3": [
     [
@@ -26451,7 +26451,7 @@
       {
         "completed": "Usó los ajustes de modelo del chat",
         "declined": "Se rechazó usar los ajustes de modelo del chat",
-        "failed": "No se pudo usar los ajustes de modelo del chat",
+        "failed": "No se pudieron usar los ajustes de modelo del chat",
         "inProgress": "Usando los ajustes de modelo del chat",
         "other": "Usando los ajustes de modelo del chat",
         "stopped": "Se dejó de usar los ajustes de modelo del chat"
@@ -26465,7 +26465,7 @@
       {
         "completed": "Usó las transferencias de chats",
         "declined": "Se rechazó usar las transferencias de chats",
-        "failed": "No se pudo usar las transferencias de chats",
+        "failed": "No se pudieron usar las transferencias de chats",
         "inProgress": "Usando las transferencias de chats",
         "other": "Usando las transferencias de chats",
         "stopped": "Se dejó de usar las transferencias de chats"
@@ -26521,7 +26521,7 @@
       {
         "completed": "Leyó las transferencias de chats",
         "declined": "Se rechazó leer las transferencias de chats",
-        "failed": "No se pudo leer las transferencias de chats",
+        "failed": "No se pudieron leer las transferencias de chats",
         "inProgress": "Leyendo las transferencias de chats",
         "other": "Leyendo las transferencias de chats",
         "stopped": "Se dejó de leer las transferencias de chats"
@@ -26563,7 +26563,7 @@
       {
         "completed": "Leyó las preferencias del ordenador",
         "declined": "Se rechazó leer las preferencias del ordenador",
-        "failed": "No se pudo leer las preferencias del ordenador",
+        "failed": "No se pudieron leer las preferencias del ordenador",
         "inProgress": "Leyendo las preferencias del ordenador",
         "other": "Leyendo las preferencias del ordenador",
         "stopped": "Se dejó de leer las preferencias del ordenador"
@@ -26577,7 +26577,7 @@
       {
         "completed": "Listó ordenadores vinculados",
         "declined": "Se rechazó listar ordenadores vinculados",
-        "failed": "No se pudo listar ordenadores vinculados",
+        "failed": "No se pudieron listar ordenadores vinculados",
         "inProgress": "Listando ordenadores vinculados",
         "other": "Listando ordenadores vinculados",
         "stopped": "Se dejó de listar ordenadores vinculados"
@@ -26619,7 +26619,7 @@
       {
         "completed": "Actualizó las preferencias del ordenador",
         "declined": "Se rechazó actualizar las preferencias del ordenador",
-        "failed": "No se pudo actualizar las preferencias del ordenador",
+        "failed": "No se pudieron actualizar las preferencias del ordenador",
         "inProgress": "Actualizando las preferencias del ordenador",
         "other": "Actualizando las preferencias del ordenador",
         "stopped": "Se dejó de actualizar las preferencias del ordenador"
@@ -26819,8 +26819,8 @@
   "a9dffc5531359573": "Chats vinculados",
   "4d9d822c6dc4628d": "Chat archivado",
   "611651561cd0ee96": "Nuevo chat en…",
-  "dd3b5e9fd2e611ab": "Buscar comandos, proyectos e chats",
-  "975274e72eb72b00": "Buscar comandos, proyectos e chats…",
+  "dd3b5e9fd2e611ab": "Buscar comandos, proyectos y chats",
+  "975274e72eb72b00": "Buscar comandos, proyectos y chats…",
   "83eb9547302a95ac": "Inicia o vuelve a conectar un ordenador antes de añadir un proyecto.",
   "2d40920f0a953173": "Continuar chat",
   "9c20bf856c1aab91": "No se pudo abrir un chat",
@@ -26932,7 +26932,7 @@
     ]
   ],
   "d7c58da8bb97f937": "Los ordenadores seleccionados usan valores distintos",
-  "331b412784628fb9": "Un informe que pidas se te muestra primero en una tarjeta, con un resumen de los turnos recientes. Activa allí Incluir el chat para añadir los mensajes de los turnos de los que trata el informe.",
+  "331b412784628fb9": "Un informe que pidas se te muestra primero en una tarjeta, con un resumen de los turnos recientes. Activa allí Incluir los mensajes para añadir los mensajes de los turnos de los que trata el informe.",
   "3b3434398dacd96d": "Conecta un ordenador que tenga activado este generador de texto.",
   "8d70f0572a7aa39c": "Agrupa los chats activos y en seguimiento en una sección En curso debajo de los demás. Mientras esté desactivado, permanecen arriba de la lista.",
   "377416e96b12f79d": "No disponible en este ordenador",
@@ -26967,7 +26967,7 @@
     ],
     ", conectado"
   ],
-  "9a5795f9bf7fda1e": "Leer proyectos e chats. No puede iniciar, enviar mensajes ni cambiar nada.",
+  "9a5795f9bf7fda1e": "Leer proyectos y chats. No puede iniciar, enviar mensajes ni cambiar nada.",
   "930b642dd84280ea": "Vincular un ordenador a este ordenador",
   "074c7bf745b814f3": [
     "Vincular ",
@@ -27091,9 +27091,9 @@
   "f39449842983a8c1": "No se pudo reanudar el chat",
   "4c7b37ed03dae68c": "Filtrar ordenadores de uso",
   "0630068e779208be": "Su chat aún no está disponible",
-  "56772198954208cb": "Este chat continuará en una carpeta vacía. El chat se queda aquí.",
-  "ed7d85ab901a76ac": "El chat sigue en el chat. Los archivos se quedan en su carpeta actual.",
-  "cd04eb195fc81e4a": "El ordenador no indicó si este proyecto está en la raíz del repositorio, así que no se puede reutilizar este worktree de forma segura. Actualiza el ordenador o elige otra rama.",
+  "56772198954208cb": "Este chat continuará en una carpeta vacía. Sus mensajes se quedan aquí.",
+  "ed7d85ab901a76ac": "Los mensajes siguen en el chat. Los archivos se quedan en su carpeta actual.",
+  "cd04eb195fc81e4a": "El ordenador no indicó si este proyecto está en la raíz del repositorio, así que no se puede reutilizar este worktree de forma segura. Actualiza MeshRouter en él o elige otra rama.",
   "29e19c2b4b55acd6": "La compatibilidad del ordenador con adjuntos aún se está cargando.",
   "d44176aed83b4496": "Chat movido desde",
   "98a26bc79a9030f3": "Chat movido",
@@ -27116,7 +27116,7 @@
   "f049089589bc0b55": "Selecciona un ordenador para ver los límites.",
   "72b0d03fb3470063": "Esta cuenta ya no informa de límites en los ordenadores seleccionados.",
   "fb603aa822183c98": "Tu año en todos los ordenadores conectados",
-  "8486964a9828a220": "Estas bases de datos aún ocupan el espacio liberado al limpiar el historial. Si un ordenador muestra un comando, ejecútalo allí. Reinicia el servicio en segundo plano. Si la app de escritorio aloja el ordenador, ciérrala primero.",
+  "8486964a9828a220": "Estas bases de datos aún ocupan el espacio liberado al limpiar el historial. Si un ordenador muestra un comando, ejecútalo allí. Reinicia el servicio en segundo plano. Si la app de escritorio ejecuta MeshRouter allí, ciérrala primero.",
   "80a366da1a044501": "Todos los ordenadores conectados",
   "8ae6e7186c4123bc": "Filtrar los ordenadores y proyectos de los ajustes",
   "8de806fd84e79f4b": "Filtrar los ordenadores de los ajustes",
@@ -27374,7 +27374,7 @@
     ". Elige Palabras exactas y nada sale del iPhone. Sin internet, el iPhone limpia las palabras por sí mismo, sin el tono."
   ],
   "241204a1db63eadc": "Nada sale de este iPhone. Recibes las palabras tal como las dijiste.",
-  "b8a7db42598b6e42": "Nada sale de este iPhone. Además retira las palabras que corriges, escribe las listas y los signos que dictas y quita los «um».",
+  "b8a7db42598b6e42": "Nada sale de este iPhone. Además retira las palabras que corriges, escribe las listas y los signos que dictas y quita los «eh».",
   "478d77d8909261cd": [
     "Se hace en este iPhone, para el teclado y esta app. Los textos largos se escriben como Limpio. Mis instrucciones necesita una clave de ",
     [
