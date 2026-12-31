@@ -302,6 +302,25 @@ func phoneSpeech() async {
         check(store.unfinished(.loading) == 0, "and gone once done")
     }
 
+    // Back, but only to type: `open` loads nothing, and what still runs from before the closing counts again.
+    do {
+        let (store, engine, model) = makePhone(.none)
+        engine.open()
+        await pause(50)
+        check(model.log.isEmpty, "opening loads nothing: \(model.log)")
+        model.set { $0.holdsHear = true }
+        let sound = record(store)
+        let work = Task { try await engine.write(sound) }
+        await until { model.log.last == "hear any" }
+        engine.phone?.closed()
+        check(store.unfinished(.hearing) == 0, "forgotten when closed")
+        engine.open()
+        check(store.unfinished(.hearing) == 1, "noted again when the keyboard is back")
+        model.set { $0.holdsHear = false }
+        _ = try? await work.value
+        check(store.unfinished(.hearing) == 0 && engine.phone?.isReady == true, "and the model stays for that keyboard")
+    }
+
     // Closing takes back only its own note, not that of a process iOS ended before.
     do {
         let (store, engine, model) = makePhone()

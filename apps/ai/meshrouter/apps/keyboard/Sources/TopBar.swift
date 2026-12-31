@@ -240,9 +240,10 @@ final class TopBar: UIView {
             }
             button.setShown(shown[button] != nil, animated: animated)
         }
-        tone.title = state.tone.shortTitle
+        tone.title = state.toneInUse.shortTitle
         tone.symbol = content.panel == .tones ? "chevron.up" : "chevron.down"
-        tone.accessibilityValue = state.tone.title
+        tone.accessibilityValue = state.toneInUse == state.tone
+            ? state.tone.title : "\(state.toneInUse.title), in place of \(state.tone.title)"
         tone.isEnabled = !isWriting
 
         if let statusFrame {

@@ -394,6 +394,19 @@ for width in widths {
         check(choices.allSatisfy { $0.bounds.height >= 44 && !$0.isCramped && screen.keyArea.contains(screen.frame($0)) }, "choices fit \(at)")
         check(screen.label("Tone") != nil && screen.reaches("Show keys"), "title \(at)")
         screen.checkBar("tones")
+        // Without a key the note takes some of their height, and none of it is cut.
+        for tones in [[], [.formal, .clean, .exact], [.formal, .clean, .casual, .short, .exact]] as [[Tone]] {
+            screen.show(state { $0.tones = tones; $0.tone = tones.contains(.casual) ? .own : .casual })
+            let note = screen.label(screen.keyboard.state.tonesNote ?? "")
+            check(note != nil, "note for \(tones.count) tones \(at)")
+            guard let note else { continue }
+            let place = screen.frame(note)
+            check(note.sizeThatFits(CGSize(width: place.width, height: .infinity)).height <= place.height, "note whole \(at)")
+            check(note.font.pointSize >= 9.5, "and readable \(at): \(note.font.pointSize)")
+            check(screen.keyArea.contains(place) && choices.allSatisfy { !screen.frame($0).intersects(place) }, "note has its place \(at): \(place)")
+            check(choices.allSatisfy { $0.bounds.height >= 44 && !$0.isCramped }, "choices still fit \(at): \(choices[0].bounds.height)")
+        }
+        screen.show()
         screen.tap("Show keys")
         check(screen.keys.alpha == 1 && screen.button("Formal") == nil || screen.button("Tone") != nil, "back \(at)")
 
@@ -499,6 +512,35 @@ do {
     check(screen.tapped == [.setTone(.casual)] && screen.keyboard.panel == .settings, "back to the settings")
     screen.show(state { $0.hasTone = false })
     check(screen.settingsRow("Tone") == nil && screen.settingsRow("Haptics") != nil, "no tone row without tones")
+}
+
+// Without a key: the tone button stays, and what doesn't work is dimmed and says why.
+do {
+    let screen = Screen(402)
+    let some = state { $0.tones = [.formal, .clean, .exact]; $0.tone = .casual }
+    screen.show(some)
+    let pill = screen.button("Tone")
+    check(pill?.title == "Clean" && pill?.accessibilityValue == "Clean, in place of Casual", "the pill says what is written: \(pill?.title ?? "none")")
+    screen.tap("Tone")
+    let casual = screen.button("Casual")!, own = screen.button("My own instructions")!
+    check(Tone.allCases.filter { screen.button($0.title)?.isEnabled == true } == [.formal, .clean, .exact], "three to choose")
+    check(casual.accessibilityValue == "Needs a Groq key or Apple Intelligence" && own.accessibilityValue == "Needs a Groq key", "why not")
+    check(casual.accessibilityTraits.isSuperset(of: [.notEnabled, .selected]) && casual.symbol == "checkmark", "the saved one keeps its mark")
+    check(screen.button("Clean")!.accessibilityValue == nil, "nothing to say about one that works")
+    check(screen.hit(screen.face("Casual")) !== screen.keys, "a tap on it types nothing")
+    screen.show(state { $0.tones = Tone.allCases; $0.tone = .casual })
+    check(Tone.allCases.allSatisfy { screen.button($0.title)!.isEnabled } && casual.accessibilityValue == nil, "a key brings them back")
+    check(screen.keyboard.state.tonesNote == nil && casual.bounds.height >= 56, "and the note goes")
+
+    screen.tap("Show keys")
+    screen.show(some)
+    screen.tap("Keyboard settings")
+    let row = screen.settingsRow("Tone")!
+    check(row.value == "Clean" && row.note == "Casual needs a Groq key or Apple Intelligence", "the settings say so too: \(row.note ?? "nothing")")
+    let words = screen.label(row.note!)!
+    check(row.accessibilityHint == row.note && words.intrinsicContentSize.width <= words.bounds.width, "whole")
+    screen.show(state { $0.tones = Tone.allCases; $0.tone = .casual })
+    check(row.value == "Casual" && row.note == nil && row.bounds.height == 44, "and stop when it works")
 }
 
 // The tone pill: opens, chooses, goes back to where it was.

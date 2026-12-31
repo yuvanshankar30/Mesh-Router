@@ -12,9 +12,11 @@ struct KeyboardState: Equatable {
     }
 
     var phase = Phase.idle
+    /// The saved one, for the app and the Watch too.
     var tone = Tone.formal
-    /// False without Full Access, and when speech stays on the iPhone and there is no Groq key: then nothing can
-    /// change the words.
+    /// The tones that work now. The others show, but can't be chosen.
+    var tones = Tone.allCases
+    /// False without Full Access: the keyboard can't dictate then.
     var hasTone = true
     /// Done was pressed before the speech model on the iPhone was loaded.
     var isPreparing = false
@@ -27,6 +29,9 @@ struct KeyboardState: Equatable {
     var canUsePlainWords = false
     /// A finished text waits in the store.
     var canInsertLast = false
+
+    /// What the next text is written in: Clean, when the saved tone doesn't work now. Without any, nothing is written.
+    var toneInUse: Tone { tones.isEmpty || tones.contains(tone) ? tone : .clean }
 }
 
 /// Everything there is to say. Each brings its own buttons.
