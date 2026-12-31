@@ -757,6 +757,8 @@ export function HomeScreen(props: HomeScreenProps) {
     onProjectChange(null);
     setNeedsYouFilterActive(false);
   };
+  // A number, so that a chat's update does not hand the header a new menu.
+  const needsYouCount = needsYouThreads.length;
   const homeMenu: HomeMenu | null =
     phoneList && props.visible
       ? {
@@ -766,7 +768,7 @@ export function HomeScreen(props: HomeScreenProps) {
               selectedProjectKey: props.selectedProjectKey,
               onProjectChange,
               onSelectChats: hasVisibleThreads ? () => startSelection() : undefined,
-              needsYouCount: needsYouThreads.length,
+              needsYouCount,
               needsYouActive: needsYouFiltering,
               onToggleNeedsYou: () => setNeedsYouFilterActive((active) => !active),
               groupByProject,
@@ -777,7 +779,7 @@ export function HomeScreen(props: HomeScreenProps) {
             },
             m,
           ),
-          attention: needsYouThreads.length > 0,
+          attention: needsYouCount > 0,
           selecting: selectionMode,
           onDone: cancelSelection,
         }

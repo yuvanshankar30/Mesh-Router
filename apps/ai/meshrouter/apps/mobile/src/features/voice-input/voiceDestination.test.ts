@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   probe: vi.fn(),
   fetch: vi.fn<typeof fetch>(),
   gate: false,
+  onAppState: vi.fn((_event: string, _change: (state: string) => void) => ({ remove: () => {} })),
   gateFetch: vi.fn<typeof fetch>(),
   bytes: vi.fn<() => Promise<Uint8Array>>(),
   savedComputers: vi.fn<(key: string) => string | null>(() => null),
@@ -63,7 +64,7 @@ vi.mock("expo-constants", () => ({
 }));
 vi.mock("expo-crypto", () => ({}));
 vi.mock("react-native", () => ({
-  AppState: { currentState: "active", addEventListener: () => ({ remove: () => {} }) },
+  AppState: { currentState: "active", addEventListener: mocks.onAppState },
 }));
 vi.mock("expo", () => ({
   requireOptionalNativeModule: (name: string) =>
@@ -619,6 +620,22 @@ it("asks the gate who is signed in again after a failed first check", async () =
     stop();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    appAtomRegistry.reset();
+  }
+});
+
+it("asks the gate once when Control Center was opened and closed", () => {
+  const tick = vi.fn();
+  appAtomRegistry.set(gateSessionAtom, { state: "signed-in", email: "owner@kite.example" });
+  mocks.onAppState.mockClear();
+  const stop = installGatePolling(tick);
+  try {
+    tick.mockClear();
+    const change = mocks.onAppState.mock.lastCall![1];
+    for (const state of ["inactive", "active"]) change(state);
+    expect(tick).toHaveBeenCalledTimes(1);
+  } finally {
+    stop();
     appAtomRegistry.reset();
   }
 });

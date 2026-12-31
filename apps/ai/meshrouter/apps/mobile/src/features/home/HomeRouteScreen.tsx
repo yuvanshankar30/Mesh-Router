@@ -55,7 +55,14 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
-import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
+import {
+  buildHomeListFilterMenuItems,
+  homeListFilterEnvironments,
+  type HomeListFilterMenuProject,
+} from "./home-list-filter-menu";
+
+const parseProjectOptions = (json: string): ReadonlyArray<HomeListFilterMenuProject> =>
+  JSON.parse(json);
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -170,20 +177,27 @@ export function HomeRouteScreen() {
       ),
     [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
   );
-  const projectFilterOptions = useMemo(
+  const projectFilterOptionsJson = useMemo(
     () =>
-      pickableProjectGroups(
-        sortHomeProjectScopes({
-          scopes: projectScopes,
-          threads,
-          pendingTasks: [],
-          projectSortOrder: "updated_at",
-        }),
-      ).map((scope) => ({
-        key: scope.key,
-        label: scope.title,
-      })),
+      JSON.stringify(
+        pickableProjectGroups(
+          sortHomeProjectScopes({
+            scopes: projectScopes,
+            threads,
+            pendingTasks: [],
+            projectSortOrder: "updated_at",
+          }),
+        ).map((scope) => ({
+          key: scope.key,
+          label: scope.title,
+        })),
+      ),
     [projectScopes, threads],
+  );
+  // The same list until a project moves or is renamed, not a new one with every chat's update.
+  const projectFilterOptions = useMemo(
+    () => parseProjectOptions(projectFilterOptionsJson),
+    [projectFilterOptionsJson],
   );
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
