@@ -111,6 +111,7 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
+import type * as ServerConfig from "../config.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import {
   accountsLimitedInChat,
@@ -150,6 +151,7 @@ import {
   helperLink,
   type HelperPlaces,
   makeHelperPlaces,
+  makeSentJobsFile,
   OrchestratorHelperLimitError,
 } from "./HelperPlaces.ts";
 import {
@@ -2161,6 +2163,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     projectionStore,
     serverSettings,
     jobUsageState: eventSink.jobUsageState,
+    sentJobsFile: yield* makeSentJobsFile,
   });
   // Dispatch records the checkpoint root. ProviderTurnStartService discovers the live folders after commit.
   const resolveCheckpointCwd = (thread: OrchestrationV2AppThread, modelSelection: ModelSelection) =>
@@ -22465,6 +22468,7 @@ export const layer: Layer.Layer<
   | ProviderSwitchServiceV2
   | ProjectionStoreV2
   | RuntimePolicyV2
+  | ServerConfig.ServerConfig
   | ServerSettings.ServerSettingsService
   | TaskFolderStore.TaskFolderStore
   | ThreadForkServiceV2

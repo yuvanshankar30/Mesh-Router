@@ -29,7 +29,13 @@ import {
   usageChunk,
 } from "./testing/fakeProvider.ts";
 
-type Kind = "claude-translate" | "codex-translate" | "claude-direct" | "codex-direct";
+type Kind =
+  | "claude-translate"
+  | "codex-translate"
+  | "claude-direct"
+  | "codex-direct"
+  | "pi-translate"
+  | "pi-direct";
 
 const KINDS: Record<Kind, { id: string; harness: ApiHarness; path: string }> = {
   "claude-translate": { id: "custom-openai", harness: "claudeAgent", path: "/v1/messages" },
