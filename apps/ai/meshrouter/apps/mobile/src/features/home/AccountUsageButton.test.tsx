@@ -8,7 +8,9 @@ const { Children, session } = vi.hoisted(() => ({
 }));
 
 vi.mock("@effect/atom-react", () => ({
-  useAtomValue: (_atom: unknown, select: (value: unknown) => unknown) => select(session.value),
+  // Read without a selector: the choice to show what is used, which is off here.
+  useAtomValue: (_atom: unknown, select?: (value: unknown) => unknown) =>
+    select ? select(session.value) : false,
 }));
 vi.mock("react-native", () => ({
   Pressable: ({
@@ -39,6 +41,7 @@ vi.mock("../../native/v5-workspace-context", async () => {
   const { createContext } = await import("react");
   return { NativeWorkspaceTabActivityContext: createContext(null) };
 });
+vi.mock("../../state/preferences", () => ({ usageLimitsShowUsedAtom: {} }));
 vi.mock("../../state/presentation", () => ({ environmentPresentations: {} }));
 vi.mock("../layout/workspace/navigation-tabs", () => ({
   WORKSPACE_TAB_LABELS: { usage: "Usage" },
