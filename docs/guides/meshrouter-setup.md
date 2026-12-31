@@ -147,15 +147,26 @@ computer yet.
 
 1. **Rent or make one.** A Linux with systemd (for example Ubuntu 24.04), 8 GB of free disk space, and 4 GB
    of memory and swap together to build the app.
-2. **Use an ordinary user, not root**, because agents run as that user. As root:
-   `sudo adduser meshrouter`, then sign in as that user (with `ssh`, not `su`).
-3. **Install the tools.** Git and `curl` from your system's installer,
-   [Node](https://nodejs.org/en/download) 26.15.1, then `npm install -g pnpm@12.26.0`. Install the agents
-   you want there, such as Claude Code or Codex. If you add one later, run the install line's last part again,
-   without `--tailscale`, so that the server finds it.
-4. **Install [Tailscale](https://tailscale.com/download)** on the machine and on your phone, and sign in to
-   both. In its admin console, on the DNS page, turn on HTTPS certificates. On the machine, once:
-   `sudo tailscale set --operator=meshrouter`.
+2. **As root (or with `sudo`), install the tools**: Git and `curl` from your system's installer,
+   [Node](https://nodejs.org/en/download) 26.15.1 for every user, then `npm install -g pnpm@12.26.0`. Install
+   [Tailscale](https://tailscale.com/download) on the machine and on your phone, and sign in to both. In its
+   admin console, on the DNS page, turn on HTTPS certificates.
+3. **Still as root, make an ordinary user.** Agents run as that user, so it must not be root. The last lines
+   let you sign in with the same SSH key as root. Without Tailscale, leave its line out.
+
+   ```bash
+   adduser meshrouter
+   loginctl enable-linger meshrouter
+   tailscale set --operator=meshrouter
+   install -d -m 700 -o meshrouter -g meshrouter ~meshrouter/.ssh
+   install -m 600 -o meshrouter -g meshrouter ~/.ssh/authorized_keys ~meshrouter/.ssh/authorized_keys
+   ```
+
+   With `sudo` from another user, put `sudo` in front of each line. The machine has no `authorized_keys`
+   file if you sign in with a password: then leave the last two lines out.
+4. **Sign in as that user**, with `ssh meshrouter@ADDRESS`, not `su`. The rest needs no root. Install the
+   agents you want there, such as Claude Code or Codex. If you add one later, run the install line's last part
+   again, without `--tailscale`, so that the server finds it.
 5. **Run one line.** It builds MeshRouter, keeps it running and ends with a QR code, a link and a code:
 
    ```bash

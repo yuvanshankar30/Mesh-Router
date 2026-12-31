@@ -76,6 +76,9 @@ On Windows: `meshrouter.ps1 link -Tailscale`, `lan on` then `link`, or `link -Ad
 The address of your own has to pass requests, WebSockets included, to `127.0.0.1` on the server's port
 (47821 on a Mac and Linux, 47820 on Windows).
 
+Tailscale and your own address keep passing requests on, also after `lan off`, `update` and `uninstall`. To
+stop Tailscale: `tailscale serve --https=443 --set-path=/ off`. The scripts say so when it still does.
+
 ### Phones on your network
 
 To let phones on the same network in:
