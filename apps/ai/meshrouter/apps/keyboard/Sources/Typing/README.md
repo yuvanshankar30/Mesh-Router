@@ -29,8 +29,10 @@ The included file is a **modified version of SCOWL**, from the English and Ameri
 Credit to Kevin Atkinson and the SCOWL contributors, including Alan Beale for 12Dicts and the Supplement.
 The original distribution's `Copyright` file documents public-domain contributions including MWords and the
 UK English Wordlist With Frequency Classification. This build uses unaccented ASCII spellings, without
-the level 80 or 95 lists. The applicable SCOWL, WordNet, VarCon and Ispell notices below travel inside
-the binary. Preserve these notices in distributed copies and supporting documentation.
+the level 80 or 95 lists. The package cites UKACD for tier 80 and accent information.
+The SCOWL, WordNet, UKACD, VarCon and Ispell notices below travel inside the binary.
+Preserve them in distributed copies and supporting documentation. Display the UKACD notice
+prominently with the app's third-party credits.
 
 From the keyboard folder, point the builder at the extracted npm package folder containing `Copyright`,
 `package.json` and the JSON lists. No npm installation is required.
@@ -108,6 +110,19 @@ Inflections database, is under the following copyright:
   and/or database.  Title to copyright in this software, database and
   any associated documentation shall at all times remain with
   Princeton University and LICENSEE agrees to preserve same.
+
+UK Advanced Cryptics Dictionary (UKACD)
+
+  Copyright (c) J Ross Beresford 1993-1999. All Rights Reserved.
+
+  The following restriction is placed on the use of this publication:
+  if The UK Advanced Cryptics Dictionary is used in a software package
+  or redistributed in any form, the copyright notice must be
+  prominently displayed and the text of this document must be included
+  verbatim.
+
+  There are no other restrictions: I would like to see the list
+  distributed as widely as possible.
 
 The VarCon package was used to create the American, British, Canadian,
 and Australian word list.  It is under the following copyright:

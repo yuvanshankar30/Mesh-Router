@@ -10,6 +10,12 @@ nonisolated struct Lexicon: Sendable {
     private let excludedParts: [String]
     private let excludedWords: Set<String>
 
+    private let blocked: Set<String>
+
+    func neverOffer(_ word: String) -> Bool {
+        blocked.contains(word)
+    }
+
     func excluded(_ lower: String) -> Bool {
         excludedWords.contains(lower) || excludedParts.contains { lower.contains($0) }
     }
@@ -50,7 +56,7 @@ nonisolated struct Lexicon: Sendable {
                 offset = next
             }
             let filters = raw[(base + offset)...].prefix(while: { $0 != 0 })
-            guard filters.count < 8192 else { throw Failure.invalidData }
+            guard filters.endIndex < raw.endIndex, filters.count < 8192 else { throw Failure.invalidData }
             return (count, end, String(decoding: filters, as: UTF8.self))
         }
         self.data = data
@@ -61,9 +67,11 @@ nonisolated struct Lexicon: Sendable {
             let words = line.split(separator: " ").map(String.init)
             if let first = words.first { lists[first] = Array(words.dropFirst()) }
         }
-        guard let parts = lists["contains"], let exact = lists["exact"] else { throw Failure.invalidData }
+        guard let parts = lists["contains"], let exact = lists["exact"],
+              let never = lists["never"] else { throw Failure.invalidData }
         excludedParts = parts
-        excludedWords = Set(exact)
+        blocked = Set(never)
+        excludedWords = Set(exact).union(blocked)
     }
 
     func followers(_ key: String) -> [String] {

@@ -86,7 +86,7 @@ nonisolated struct UserWord: Sendable {
         self.word = word
         self.lower = WordEngine.normalized(word)
         self.count = count
-        self.bytes = WordEngine.key(word)
+        self.bytes = WordEngine.key(word.folding(options: .diacriticInsensitive, locale: nil))
     }
 }
 
@@ -126,12 +126,19 @@ nonisolated final class WordEngine: @unchecked Sendable {
         return bytes.allSatisfy { (97...122).contains($0) } ? bytes : []
     }
 
+    private func allowed(_ entry: UserWord, learned: Bool) -> Bool {
+        let letters = String(decoding: entry.bytes, as: UTF8.self)
+        return learned ? !lexicon.neverOffer(letters) : !lexicon.excluded(letters)
+    }
+
     func addPersonal(_ words: [String]) {
         lock.withLock {
-            for word in words {
-                guard state.personal.count < 1024 else { break }
-                if let entry = UserWord(word, count: 0), !lexicon.excluded(entry.lower) {
-                    state.personal[entry.lower] = entry
+            for name in words {
+                for part in name.split(whereSeparator: { $0.isWhitespace || $0 == "-" || $0 == "." }) {
+                    guard state.personal.count < 1024 else { return }
+                    if let entry = UserWord(String(part), count: 0), allowed(entry, learned: false) {
+                        state.personal[entry.lower] = entry
+                    }
                 }
             }
         }
@@ -142,7 +149,7 @@ nonisolated final class WordEngine: @unchecked Sendable {
         let key = Self.normalized(word)
         lock.withLock {
             let count = min(10, (state.history[key]?.count ?? 0) + 1)
-            guard let entry = UserWord(word, count: count) else { return }
+            guard let entry = UserWord(word, count: count), allowed(entry, learned: true) else { return }
             if count == 1 && state.history.count == 4096 {
                 if let old = state.history.first(where: { $0.value.count == 1 }) {
                     state.history.removeValue(forKey: old.key)
@@ -182,7 +189,8 @@ nonisolated final class WordEngine: @unchecked Sendable {
               saved.words.count <= 4096 else { return }
         var history = [String: UserWord]()
         for (word, count) in saved.words {
-            guard (1...10).contains(count), let entry = UserWord(word, count: count) else { return }
+            guard (1...10).contains(count), let entry = UserWord(word, count: count),
+                  allowed(entry, learned: true) else { continue }
             history[Self.normalized(word)] = entry
         }
         lock.withLock {

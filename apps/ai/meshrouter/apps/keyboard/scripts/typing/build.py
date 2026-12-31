@@ -9,13 +9,13 @@ import sys
 here = Path(__file__).resolve().parent
 output = here.parents[1] / "Resources/Typing/English.bin"
 words = {}
-# Keep these out of all indexes. A user may still add them locally.
+# Keep these out of all indexes. Only ordinary profanity can be learned locally.
 exclusions = (here / "excluded.txt").read_text()
 filters = {}
 for row in exclusions.splitlines():
     kind, *items = row.split()
     filters[kind] = items
-excluded = re.compile("|".join(filters["contains"]) + "|^(" + "|".join(filters["exact"]) + ")$")
+excluded = re.compile("|".join(filters["contains"]) + "|^(" + "|".join(filters["exact"] + filters["never"]) + ")$")
 
 
 def add(word, weight):
@@ -82,6 +82,14 @@ for key, choices in sorted(contexts.items()):
 index = struct.pack(f"<{len(positions) + 1}I", len(contexts), *positions)
 readme = (here.parents[1] / "Sources/Typing/README.md").read_text()
 notices = readme.split("## Notices from Copyright")[1].split("```text")[1].split("```")[0]
+copyright_text = (source / "Copyright").read_text()
+for start, stop in [("  Copyright 2000", "Alan Beale"), ("  This software and database", "The 40 level"),
+                    ("  Copyright (c) J Ross", "The 95 level"), ("The VarCon package", None)]:
+    block = copyright_text[copyright_text.index(start):]
+    if stop:
+        block = block[:block.index(stop)]
+    if block.strip() not in notices:
+        sys.exit(f"Missing notice starting with {start}")
 credit = "MeshRouter modified SCOWL, wordlist-english 1.2.1" + notices
 tail = index + rows + exclusions.encode() + b"\0" + credit.encode()
 print(len(base), "source spellings,", novel, "modern spellings absent from SCOWL")
