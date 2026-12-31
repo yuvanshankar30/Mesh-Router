@@ -14,6 +14,7 @@ import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
   EnvironmentVoiceBodyLimit,
+  EnvironmentWatchKeyRefusal,
   type EnvironmentAuthInvalidError,
 } from "@t3tools/contracts/environmentHttp";
 import * as DateTime from "effect/DateTime";
@@ -76,6 +77,7 @@ export async function installEnvironmentHttpTest(scenario: EnvironmentHttpTestSc
       Effect.provide([
         NodeHttpServer.layerHttpServices,
         Layer.succeed(EnvironmentVoiceBodyLimit, () => unexpectedEndpoint("voice")),
+        Layer.succeed(EnvironmentWatchKeyRefusal, () => unexpectedEndpoint("watch")),
         HttpApiBuilder.group(EnvironmentHttpApi, "metadata", (handlers) =>
           handlers.handle(
             "descriptor",

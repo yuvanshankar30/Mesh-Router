@@ -358,6 +358,31 @@ it.effect("Stop whole job names a third computer that cannot be told", () =>
   ),
 );
 
+it.effect("Stop whole job names no computer that the lead's own one reached", () =>
+  run(
+    Effect.gen(function* () {
+      const alpha = yield* makeComputer("alpha");
+      const bravo = yield* makeComputer("bravo");
+      const charlie = yield* makeComputer("charlie");
+      yield* link(alpha, bravo, "full-access");
+      yield* link(bravo, charlie, "auto");
+      yield* alpha.startLead;
+      const helper = yield* launch(alpha, lead, bravo, "helper");
+      const far = yield* launch(bravo, helper, charlie, "far");
+      // The second computer can't pass the stop on, but the lead's has a link of its own.
+      for (const session of yield* charlie.peer.linkedSessions) {
+        yield* charlie.peer.auth.revokeSession(session.sessionId);
+      }
+      yield* link(alpha, charlie, "full-access");
+
+      yield* alpha.stopWholeJob();
+
+      assert.isTrue(yield* bravo.told(helper));
+      assert.isTrue(yield* charlie.told(far));
+    }),
+  ),
+);
+
 it.effect("Stop whole job ends on links that form a ring", () =>
   run(
     Effect.gen(function* () {

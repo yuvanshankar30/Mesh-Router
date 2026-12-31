@@ -24,6 +24,7 @@ import {
   type OrchestratorMcpThreadSendInput,
   type OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadTimelineItem,
+  type OrchestratorMcpUnreachedComputer,
 } from "@t3tools/contracts/orchestratorMcp";
 import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
@@ -197,8 +198,8 @@ export class RemoteDelegation extends Context.Service<
     ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | { readonly problem: string } | null>;
     /**
      * Passes another environment's "Stop whole job" on to the linked environments that have not
-     * had it: a helper this one launched there leaves no record here either. Returns the labels of
-     * those that could not be told.
+     * had it: a helper this one launched there leaves no record here either. Returns those that
+     * could not be told.
      */
     readonly passJobStop: (input: {
       readonly scope: McpInvocationContext.McpInvocationScope;
@@ -206,7 +207,7 @@ export class RemoteDelegation extends Context.Service<
       /** The environments that passed the stop on before this one. */
       readonly via: ReadonlyArray<EnvironmentId>;
       readonly requestId: string;
-    }) => Effect.Effect<ReadonlyArray<string>>;
+    }) => Effect.Effect<ReadonlyArray<OrchestratorMcpUnreachedComputer>>;
     /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
@@ -262,6 +263,11 @@ const launchUnconfirmed = (clientRequestId: string) =>
     code: "orchestration_error",
     message: `The linked computer did not confirm the launch, so its outcome is unknown: the task may be running there. MeshRouter keeps asking and records the task once that computer answers. To look it up, repeat delegate_task with the same clientRequestId (${clientRequestId}). A new one could start the task twice.`,
   });
+
+const unreachedLink = (link: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}): OrchestratorMcpUnreachedComputer => ({ environmentId: link.environmentId, label: link.label });
 
 const make = Effect.gen(function* () {
   const followRetry = yield* FollowRetrySchedule;
@@ -2035,7 +2041,7 @@ const make = Effect.gen(function* () {
   /**
    * Sends a job's stop to every linked environment that may run helpers for it: a helper launched
    * there leaves no record here, so only the environment running it knows. A read-only link never
-   * ran one. Returns the labels of those that could not be told, here or further on.
+   * ran one. Returns those that could not be told, here or further on.
    */
   const sendJobStop = Effect.fn("RemoteDelegation.sendJobStop")(
     function* (input: {
@@ -2052,7 +2058,7 @@ const make = Effect.gen(function* () {
           !input.via.includes(link.environmentId),
       );
       // A longer chain than the request can carry ends here.
-      if (input.via.length > MAX_JOB_STOP_PASSES) return targets.map((link) => link.label);
+      if (input.via.length > MAX_JOB_STOP_PASSES) return targets.map(unreachedLink);
       // So a silent environment further on is named rather than timing out the one that asked.
       const timeout = Duration.max(
         Duration.millis(
@@ -2061,6 +2067,7 @@ const make = Effect.gen(function* () {
         ),
         JOB_STOP_TIMEOUT_STEP,
       );
+      const reached = new Set<EnvironmentId>();
       const unreached = yield* Effect.forEach(
         targets,
         (link) =>
@@ -2072,21 +2079,33 @@ const make = Effect.gen(function* () {
             })
             .pipe(
               Effect.timeout(timeout),
-              Effect.map((result) => result.unreached ?? []),
+              Effect.map((result) => {
+                reached.add(link.environmentId);
+                return result.unreached ?? [];
+              }),
               Effect.catch((error) =>
                 Effect.logWarning("Unable to stop a job on a linked computer", {
                   environmentId: link.environmentId,
                   error,
-                }).pipe(Effect.as([link.label])),
+                }).pipe(Effect.as([unreachedLink(link)])),
               ),
             ),
         { concurrency: "unbounded" },
       );
-      return [...new Set(unreached.flat())];
+      // The lead's own environment stops every helper where it gets through. One further on that did
+      // not get through to the same computer, such as over an older version, then changes nothing.
+      const stopped = ({ environmentId }: OrchestratorMcpUnreachedComputer) =>
+        input.via.length === 0 && environmentId !== undefined && reached.has(environmentId);
+      const missing = unreached.flat().filter((computer) => !stopped(computer));
+      return [
+        ...new Map(
+          missing.map((computer) => [computer.environmentId ?? computer.label, computer]),
+        ).values(),
+      ];
     },
     Effect.catch((error) =>
       Effect.logWarning("Unable to read the linked computers", error).pipe(
-        Effect.as(["linked computers"]),
+        Effect.as([{ label: "linked computers" }]),
       ),
     ),
   );
@@ -2099,7 +2118,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       if ((yield* links.list).length === 0) return [];
       const { thread } = yield* threads.getThreadRecords(lead, []);
-      return yield* sendJobStop({
+      const unreached = yield* sendJobStop({
         scope: {
           environmentId: hereId,
           requestNamespace: `job-stop:${lead}`,
@@ -2116,6 +2135,7 @@ const make = Effect.gen(function* () {
         via: [],
         requestId: commandId,
       });
+      return [...new Set(unreached.map(({ label }) => label))];
     }).pipe(
       Effect.catch((error) =>
         Effect.logWarning("Unable to read the linked computers", error).pipe(

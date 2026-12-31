@@ -880,6 +880,13 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
 });
 export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadInterruptInput.Type;
 
+/** A computer that a job's stop could not be told to. The id is missing when even the links could not be read. */
+export const OrchestratorMcpUnreachedComputer = Schema.Struct({
+  environmentId: Schema.optional(EnvironmentId),
+  label: Schema.String,
+});
+export type OrchestratorMcpUnreachedComputer = typeof OrchestratorMcpUnreachedComputer.Type;
+
 export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
@@ -889,7 +896,7 @@ export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
     Schema.Literals(["completed", "failed", "cancelled", "interrupted", "rolled_back"]),
   ]),
   /** For a job's stop: the computers it was passed on to that could not be told. */
-  unreached: Schema.optional(Schema.Array(Schema.String)),
+  unreached: Schema.optional(Schema.Array(OrchestratorMcpUnreachedComputer)),
 });
 export type OrchestratorMcpThreadInterruptResult = typeof OrchestratorMcpThreadInterruptResult.Type;
 

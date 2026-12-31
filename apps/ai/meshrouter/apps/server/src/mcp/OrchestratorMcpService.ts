@@ -3311,7 +3311,7 @@ const make = Effect.gen(function* () {
     const fromJob = client.senderThread?.environmentId === job.environmentId;
     const answer = (
       status: OrchestratorMcpThreadInterruptResult["status"],
-      unreached: ReadonlyArray<string> = [],
+      unreached: OrchestratorMcpThreadInterruptResult["unreached"] = [],
     ): OrchestratorMcpThreadInterruptResult => ({
       threadId: input.threadId,
       runId: null,
