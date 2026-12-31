@@ -1,5 +1,6 @@
 import { withBothEnvNames } from "@t3tools/contracts/envNames";
 import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
+import { COMMAND } from "@t3tools/contracts/names";
 import { updatingTroubleshootingUrl } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
@@ -214,6 +215,27 @@ export function runServicePreflight(input: {
   return { status: "ready", version, launcherProtocol };
 }
 
+// A service installed before the program was renamed keeps running under its old name.
+const PROGRAM = `(?:${COMMAND}|${OLD_COMMAND})`;
+const VERSIONED_PROGRAM = new RegExp(
+  String.raw`[\\/]versions[\\/]([^\\/]+)[\\/]${PROGRAM}(?:\.exe)?(?: \(deleted\))?$`,
+  "i",
+);
+const INSTALLED_PROGRAM = new RegExp(`/runtime/(?:versions/[^/]+|launcher)/${PROGRAM}$`);
+const LAUNCHER_COPY = new RegExp(`/runtime/launcher/${PROGRAM}$`);
+const VERSION_ANSWER = new RegExp(`^(?:MeshRouter|${PROGRAM}) v`);
+
+/** The version a program's place in the data folder names, null when it names none. */
+export const versionOfProgram = (program: string | undefined): string | null =>
+  program?.match(VERSIONED_PROGRAM)?.[1] ?? null;
+
+/** Whether a file is an installed MeshRouter program, a version's own or the launcher's copy. */
+export const isInstalledProgram = (file: string): boolean => INSTALLED_PROGRAM.test(file);
+
+/** The version in what `--version` prints. */
+export const versionInAnswer = (answer: string): string =>
+  answer.trim().replace(VERSION_ANSWER, "");
+
 /** The version of the launcher process whose server runs this command: undefined when the caller is
     not a server, as for a local `t3 update`, and null when it is one whose launcher cannot be told.
     A committed update repoints the unit while the old launcher keeps running. */
@@ -221,8 +243,6 @@ export const runningLauncherVersion = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const platform = yield* HostProcess.Platform;
   const fs = yield* FileSystem.FileSystem;
-  const versionOf = (program: string | undefined) =>
-    program?.match(/[\\/]versions[\\/]([^\\/]+)[\\/]t3(?:\.exe)?(?: \(deleted\))?$/i)?.[1] ?? null;
   const parentPid = process.ppid;
   if (platform === "linux") {
     // Linux servers can spawn preflight through their long-lived process launcher.
@@ -230,7 +250,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
     for (let fromServer = false; ; fromServer = true) {
       const command = (yield* fs.readFileString(`/proc/${pid}/cmdline`)).split("\0")[1];
       if (command === "__service-launcher") {
-        return versionOf(yield* fs.readLink(`/proc/${pid}/exe`));
+        return versionOfProgram(yield* fs.readLink(`/proc/${pid}/exe`));
       }
       if (command !== "__process-launcher" && command !== "serve") {
         return fromServer ? null : undefined;
@@ -255,7 +275,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
       timeout: Duration.seconds(20),
     });
     const program = result.stdout.trim();
-    return program === "other" ? undefined : versionOf(program);
+    return program === "other" ? undefined : versionOfProgram(program);
   }
   const ps = (...args: ReadonlyArray<string>) =>
     runner
@@ -279,12 +299,9 @@ export const runningLauncherVersion = Effect.gen(function* () {
   const image = images.stdout
     .split(/^f/m)
     .map((file) => ({ ino: /^i(\d+)$/m.exec(file)?.[1], name: /^n(.*)$/m.exec(file)?.[1] }))
-    .find(({ name }) => name && /\/runtime\/(?:versions\/[^/]+|launcher)\/t3$/.test(name));
+    .find(({ name }) => name && isInstalledProgram(name));
   const program = image?.name ?? launchedAs;
-  const isLauncherCopy = ["t3", OLD_COMMAND].some((name) =>
-    program.endsWith(`/runtime/launcher/${name}`),
-  );
-  if (!isLauncherCopy) return versionOf(program);
+  if (!LAUNCHER_COPY.test(program)) return versionOfProgram(program);
 
   const probe = yield* runner.run({
     command: program,
@@ -294,7 +311,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
   });
   const { ino } = yield* fs.stat(program);
   if (probe.code === 0 && Option.isSome(ino) && image?.ino === String(ino.value)) {
-    return probe.stdout.trim().replace(/^(?:MeshRouter|t3) v/, "");
+    return versionInAnswer(probe.stdout);
   }
   // An update replaced the file under the running launcher, as every remote update does. Its own
   // PATH normally names the runtime it was installed from, and remote updates only move forward.
@@ -302,7 +319,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
   // but refusing here would also refuse the next remote update of a normal service.
   const launched = yield* ps("-E", "-ww", "-o", "command=", "-p", pid);
   const path = / PATH=(.*?)(?= [A-Za-z_][A-Za-z0-9_]*=|$)/.exec(launched)?.[1]?.split(":") ?? [];
-  const versions = yield* fs.realPath(program.replace(/launcher\/t3$/, "versions"));
+  const versions = yield* fs.realPath(program.replace(/launcher\/[^/]+$/, "versions"));
   const installed = new Set<string>();
   for (const directory of path) {
     const [, parent, version] = /^(.*\/versions)\/([^/]+)\/?$/.exec(directory) ?? [];

@@ -114,11 +114,13 @@ export const legacyPreflightWarning =
 export const worktreeRecovery = (remote: OrchestrationV2RemoteTaskChild) =>
   `Partial work is in thread ${remote.threadId} on the linked computer. Open that thread, commit the work in its worktree, push a new branch to a shared Git remote, then fetch it on the lead computer.`;
 
+// The linked computer names the tool as the call did.
+const NO_PROJECT_CHECK = new RegExp(
+  `^(?:Tool ['"]${OLD_TOOL}delegated_project_check['"] not found|Unknown tool:? ['"]?${OLD_TOOL}delegated_project_check['"]?)[.]?$`,
+  "i",
+);
 const lacksProjectCheck = (error: OrchestratorMcpFailure) =>
-  error.code === "invalid_request" &&
-  /^(?:Tool ['"]t3_delegated_project_check['"] not found|Unknown tool:? ['"]?t3_delegated_project_check['"]?)[.]?$/i.test(
-    error.message,
-  );
+  error.code === "invalid_request" && NO_PROJECT_CHECK.test(error.message);
 
 /** A peer whose project check is from before it took the account. */
 const refusesCheckedAccount = (error: OrchestratorMcpFailure) =>

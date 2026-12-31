@@ -3,6 +3,8 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { withBothEnvNames } from "@t3tools/contracts/envNames";
+import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
+import { COMMAND } from "@t3tools/contracts/names";
 import { updatingTroubleshootingUrl } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -24,10 +26,26 @@ import {
 
 import { NO_CLI_RELEASES_MESSAGE } from "@t3tools/shared/cliRelease";
 import * as ProcessRunner from "../processRunner.ts";
-import { runServicePreflight, runStagedServicePreflight } from "./servicePreflight.ts";
+import {
+  isInstalledProgram,
+  runServicePreflight,
+  runStagedServicePreflight,
+  versionInAnswer,
+  versionOfProgram,
+} from "./servicePreflight.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
 // regression: #13239 a stale CLI shadowing the updated one kept "updating" to itself
+it.each([COMMAND, OLD_COMMAND])("knows the version of a running service named %s", (name) => {
+  expect(versionOfProgram(`/home/ada/runtime/versions/1.2.3/${name}`)).toBe("1.2.3");
+  expect(versionOfProgram(`C:\\data\\runtime\\versions\\1.2.3\\${name}.exe`)).toBe("1.2.3");
+  expect(versionOfProgram(`/home/ada/runtime/versions/1.2.3/${name} (deleted)`)).toBe("1.2.3");
+  expect(isInstalledProgram(`/home/ada/runtime/launcher/${name}`)).toBe(true);
+  expect(isInstalledProgram(`/usr/bin/${name}`)).toBe(false);
+  expect(versionInAnswer(`${name} v1.2.3\n`)).toBe("1.2.3");
+  expect(versionInAnswer("MeshRouter v1.2.3\n")).toBe("1.2.3");
+});
+
 it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (launcherProtocol) => {
   const result = runServicePreflight({
     databasePath: "/missing/state.sqlite",
