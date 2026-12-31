@@ -2459,6 +2459,54 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       }),
   );
 
+  it.effect("waits again for the same command list when an MCP server holds it up", () =>
+    Effect.gen(function* () {
+      const answer = gate<{ data: ReadonlyArray<{ name: string }> }>();
+      const asked = gate<void>();
+      const reads: Array<AbortSignal> = [];
+      const prompts: Array<{ messageID: string }> = [];
+      const calls = yield* Queue.unbounded<{ messageID: string; command: string }>();
+      const h = yield* openHarness({
+        suffix: "cmd-slow-list",
+        sdk: {
+          command: {
+            list: (_: unknown, options: { signal: AbortSignal }) => (
+              reads.push(options.signal),
+              asked.resolve(),
+              answer.promise
+            ),
+          },
+        },
+        session: {
+          promptAsync: async (input: { messageID: string }) => (prompts.push(input), ok(true)),
+          command: async (input: { messageID: string; command: string }) => (
+            Queue.offerUnsafe(calls, input),
+            ok(true)
+          ),
+        },
+      });
+      const first = yield* h.thread.startTurn("/review one").pipe(Effect.forkScoped);
+      yield* wait(asked);
+      yield* TestClock.adjust("10 seconds");
+      const turn = yield* Fiber.join(first);
+      assert.equal(prompts.length, 1);
+      const at = DateTime.toEpochMillis(yield* DateTime.now);
+      yield* h.push(ev.user(prompts[0]!.messageID, "root", at), ev.status("busy"), ev.idle());
+      yield* turn.awaitTerminal();
+
+      const second = yield* h.thread.startTurn("/review two").pipe(Effect.forkScoped);
+      yield* TestClock.adjust("5 seconds");
+      assert.equal(reads.length, 1);
+      assert.isFalse(reads[0]!.aborted);
+      answer.resolve(ok([{ name: "review" }]));
+      const call = yield* Queue.take(calls);
+      assert.equal(call.command, "review");
+      yield* h.push(ev.user(call.messageID, "root", DateTime.toEpochMillis(yield* DateTime.now)));
+      yield* Fiber.join(second);
+      assert.equal(prompts.length, 1);
+    }),
+  );
+
   it.effect("prepares, discards, and validates background compaction forks while turns run", () =>
     Effect.gen(function* () {
       const h = yield* openBgCompaction("prepare", {
