@@ -4,7 +4,7 @@ Run MeshRouter as a background user service on Linux, macOS, or Windows so your 
 
 ## Manage the service
 
-> **MeshRouter:** the background service runs a published `t3` release, and every one of those is MeshRouter. So `t3 up`, `t3 service install` and `t3 update` refuse to run. Use the scripts in [`apps/ai/ops`](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/ops/README.md) instead. The other commands below manage a MeshRouter service that is already installed.
+> **MeshRouter:** the background service needs a published release, and MeshRouter has none. So `t3 up`, `t3 service install` and `t3 update` refuse to run. Use the scripts in [`apps/ai/ops`](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/ops/README.md) instead. The other commands below manage a MeshRouter service that is already installed.
 
 Run these commands on the host machine ([Command line](./install.md#command-line)):
 

@@ -53,8 +53,10 @@ A change works on every surface it touches. Before calling a feature or fix done
 - Never set `VITE_HTTP_URL` or `VITE_WS_URL` for dev. Dev is single-origin and Vite proxies
   `/api`, `/ws`, `/oauth` and `/.well-known`. Setting them bakes localhost into the bundle and
   silently breaks every remote browser.
-- Never write to a live data folder. Chats and settings live in `~/.t3` unless `T3CODE_HOME` is
-  set. For tests use a copy and its own folder, e.g. `T3CODE_HOME=~/.meshrouter`.
+- Never write to a live data folder. Chats and settings live in `~/.meshrouter`, or in the folder of
+  an install from before that name (`OLD_FOLDER` in `packages/contracts/src/legacyNames.ts`), unless
+  `T3CODE_HOME` is set. For tests use a copy and its own folder, e.g.
+  `T3CODE_HOME=~/.meshrouter-test`.
 - Never kill by name or pattern (`pkill -f`, `kill` on a matched path). Kill only a PID you
   started.
 - Start dev servers and builds in your own shell, so they exit with it. Never detach them.

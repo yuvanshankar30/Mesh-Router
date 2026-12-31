@@ -69,8 +69,9 @@ and Muse Code has one account per computer. Each agent's page in
 [the user docs](../../apps/ai/meshrouter/docs/user) says what else is shared. **Manage account** is also where
 you switch or sign out of an account.
 
-Your chats and settings are saved in `~/.t3`. If you also use the original `t3` app, start MeshRouter with its own
-folder so that the two don't mix: `T3CODE_HOME=~/.meshrouter pnpm start`.
+Your chats and settings are saved in `~/.meshrouter`. An older install keeps the folder it has. If you also use the
+program MeshRouter was made from, start MeshRouter with its own folder, because it opens that program's folder if it
+finds one and has none of its own yet: `T3CODE_HOME=~/.meshrouter pnpm start`.
 
 MeshRouter sends no usage data to anyone. See [what it collects and contacts](../../apps/ai/meshrouter/docs/user/telemetry.md).
 
@@ -150,7 +151,7 @@ deletes the chats and unsent messages saved in this browser, but nothing on that
 ## Update it
 
 Stop MeshRouter, then in `apps/ai/meshrouter` run `git pull`, `pnpm install`, `pnpm build` and
-`pnpm start`. Don't use `npx t3`: it installs the original project, not MeshRouter.
+`pnpm start`. Don't use `npx`: MeshRouter publishes no packages, so it would install someone else's program.
 MeshRouter's own `update` and `service install` commands refuse to run for the same reason.
 
 To keep a copy of your chats first, see [Back up and restore](../../apps/ai/meshrouter/docs/user/backup-and-restore.md).

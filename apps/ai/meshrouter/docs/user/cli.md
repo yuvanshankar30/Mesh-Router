@@ -1,6 +1,6 @@
 # CLI reference (`t3`)
 
-> The install and update commands on this page get the upstream project. MeshRouter has no published releases: to run or update it, follow [the setup guide](../../../../../docs/guides/meshrouter-setup.md).
+> The install and update commands on this page do not work yet, because MeshRouter has no published releases. To run or update it, follow [the setup guide](../../../../../docs/guides/meshrouter-setup.md).
 
 The `t3` command runs and manages MeshRouter servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
 
