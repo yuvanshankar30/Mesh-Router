@@ -150,7 +150,7 @@ To stop without inserting, tap **Cancel**: while listening it deletes the record
 
 The limit is 5 minutes. At the limit it stops and writes what it has. A recording under 0.3 seconds shows nothing; it is treated as a slip and nothing is sent.
 
-The **Formal** pill (or whichever tone you chose) stands at the left above the keys when a line is empty and while you dictate. Tap it for the six tones. In the middle of typing, find it under the gear, as **Tone**. **My own instructions** is shortened to **My own** on the pill. Without a Groq key some tones may be dimmed (see [Tones](#tones)), and a line under them says what they need. If the tone you chose is one of them, the pill says **Clean**, because that is how your words are written.
+The **Formal** pill (or whichever tone you chose) stands at the left above the keys when a line is empty and while you dictate. Tap it for the six tones. In the middle of typing, find it under the gear, as **Tone**. **My own instructions** is shortened to **My own** on the pill. Without a Groq key some tones may be dimmed (see [Tones](#tones)), and a line under them says what they need. If the tone you chose is one of them and speech stays on the iPhone, the pill says **Clean**, because that is how your words are written. With **Groq** chosen and no key, all six are dimmed and dictating needs the key first.
 
 - **Undo** removes only the text just inserted. It goes away as soon as anything else is typed. If the bar is too full, it shows as an arrow.
 - **Use plain words** appears beside Undo when clean-up changed your words. It stays as long as Undo shows. If the bar is too full, it shortens to **Plain words**.

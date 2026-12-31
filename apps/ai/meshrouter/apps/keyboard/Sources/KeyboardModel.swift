@@ -279,8 +279,8 @@ final class KeyboardModel {
             settings.tone = tone
             store.settings = settings
             state.tone = tone
-            // Another tone may need Groq, or need it no longer.
-            if field?.hasFullAccess == true { writer.open() }
+            // Another tone may need Groq, or need it no longer. While the mic is on, the next words need it now.
+            if field?.hasFullAccess == true { if isRecording { writer.warm() } else { writer.open() } }
         }
     }
 
@@ -607,6 +607,8 @@ final class KeyboardModel {
     }
 
     private func write(into spot: Spot?) {
+        // No finger landed on the mic for these words.
+        writer.warm()
         target = spot
         inserted = nil
         showWriting()

@@ -83,6 +83,7 @@ public nonisolated final class DictationEngine: DictationWriting {
     }
 
     public func open() {
+        phone?.reopened()
         phoneText?.reopened()
         guard Self.needsGroq(store) else { return line.rest() }
         line.warm { [store] in Self.needsGroq(store) }

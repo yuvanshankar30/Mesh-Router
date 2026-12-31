@@ -244,6 +244,22 @@ do {
     check(rig.phoneModel.loads == 1, "touching the mic does")
 }
 
+// Words that will be written without another touch on the mic: what writes them is readied all the same.
+do {
+    let rig = Rig()
+    rig.listen()
+    var warmed = rig.writer.warmed
+    rig.model.handle(.setTone(.casual))
+    check(rig.writer.warmed == warmed + 1, "another tone while it listens")
+    rig.model.disappear(rig.field)
+    rig.model.appear()
+    warmed = rig.writer.warmed
+    rig.model.handle(.retry(evenIfQuiet: false))
+    check(rig.writer.warmed == warmed + 1, "Write it")
+    await rig.settle()
+    check(rig.field.text == "Hello there.", "written: \(rig.field.text)")
+}
+
 // Only some tones work, as without a key.
 do {
     let rig = Rig(key: .none, onPhone: true)

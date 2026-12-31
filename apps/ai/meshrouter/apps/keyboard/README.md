@@ -58,9 +58,10 @@ measured from pictures. No code is taken from other keyboards.
 ## Dictation
 
 Speech on the iPhone (`PhoneSpeech` in the Engine) loads its model only when it is chosen, downloaded, and iOS
-gives the keyboard 131 MB or more. It loads as the finger lands on the mic, never for typing: opening the
-keyboard or choosing a tone only opens the line to Groq, if the next dictation needs it. If iOS ends the keyboard twice during the same work, it does not try a third
-time by itself. The tests use a fake model.
+gives the keyboard 131 MB or more. It loads as the finger lands on the mic, or when a kept recording is written,
+never for typing: opening the keyboard or choosing a tone only opens the line to Groq, if the next dictation needs
+it. If iOS ends the keyboard twice during the same work, it does not try a third time by itself. The tests use a
+fake model.
 
 To check on a phone:
 

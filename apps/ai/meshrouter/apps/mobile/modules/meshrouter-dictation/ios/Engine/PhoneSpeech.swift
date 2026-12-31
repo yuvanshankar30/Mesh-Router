@@ -334,8 +334,9 @@ public nonisolated final class PhoneSpeech: Sendable {
         return try await body()
     }
 
-    /// Notes again what still runs from before the keyboard closed.
-    private func reopened() {
+    /// The keyboard is back: notes again what still runs from before it closed, and keeps the model for it as
+    /// before. Loads nothing.
+    func reopened() {
         let running = state.withLock { state -> Set<PhoneWork> in
             defer { state.isClosed = false }
             return isKeyboard && state.isClosed ? state.running : []
