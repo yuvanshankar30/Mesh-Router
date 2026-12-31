@@ -498,7 +498,7 @@ func compiledCopies() async {
         await pause(50)
         check(hasCopies(caches), "and while loaded")
         phone.drop()
-        await until { hasNoCopies(caches) }
+        await until { hasNoCopies(caches) && store.compiledBytes == 0 }
         check(hasNoCopies(caches) && store.compiledBytes == 0, "gone once the model is unloaded too")
     }
     UserDefaults.standard.removeObject(forKey: DictationNames.compiledForKey)
