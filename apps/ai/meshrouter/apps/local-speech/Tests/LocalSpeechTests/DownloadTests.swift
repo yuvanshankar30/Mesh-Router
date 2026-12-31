@@ -164,6 +164,7 @@ final class DownloadTests: XCTestCase {
         XCTAssertFalse(marked)
         let part = folder.appending(path: "Encoder.mlmodelc/weights/weight.bin.part")
         XCTAssertFalse(FileManager.default.fileExists(atPath: part.path), "bad bytes are not kept")
+        XCTAssertEqual(download.bytesHere, small.count, "what did arrive still takes room")
     }
 
     func testAnErrorPageIsAFailure() async {
@@ -183,6 +184,7 @@ final class DownloadTests: XCTestCase {
         }
         download.stop()
         XCTAssertEqual(download.state, .missing(small.count + 70_000))
+        XCTAssertEqual(download.bytesHere, small.count + 70_000)
         XCTAssertEqual(seen.with { $0.last }, .missing(small.count + 70_000))
         Server.state.with { $0.breaksAfter = nil }
         download.start()
@@ -195,6 +197,21 @@ final class DownloadTests: XCTestCase {
         download.start()
         XCTAssertEqual(download.state, .noSpace)
         XCTAssertTrue(requests.isEmpty)
+        XCTAssertEqual(download.bytesHere, 0)
+    }
+
+    func testCountsAndDeletesWhatIsHereWithoutSpace() async throws {
+        Server.state.with { $0.breaksAfter = 70_000 }
+        let (first, _) = download()
+        first.start()
+        _ = await end(first)
+        let (second, _) = download(space: 0)
+        second.start()
+        XCTAssertEqual(second.state, .noSpace)
+        XCTAssertEqual(second.bytesHere, small.count + 70_000)
+        try second.delete()
+        XCTAssertEqual(second.bytesHere, 0)
+        XCTAssertEqual(second.state, .missing(0))
     }
 
     func testDeletes() async throws {

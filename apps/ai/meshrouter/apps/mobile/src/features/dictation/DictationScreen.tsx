@@ -37,6 +37,7 @@ import {
   type DictationState,
   type PhoneModel,
   type SavedDictation,
+  type Tone,
 } from "../../native/meshrouterDictation.types";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -313,6 +314,8 @@ function TryItSection() {
 }
 
 const MODEL_KEEP_AWAKE = "dictation-model";
+/** What the iPhone writes without a key or a text model. */
+const RULE_TONES: readonly Tone[] = ["formal", "clean", "exact"];
 
 /** Groq, or the model on this iPhone with its download. */
 function SpeechSection(props: {
@@ -320,6 +323,8 @@ function SpeechSection(props: {
   readonly onPhone: boolean;
   /** Also true for a key that can't be read now: the next dictation may use it. */
   readonly hasKey: boolean;
+  /** Word for word, without any clean-up. */
+  readonly exact: boolean;
   /** Said when the model doesn't know the chosen language. */
   readonly languageProblem: string | undefined;
   readonly onChoose: (speech: "groq" | "phone") => void;
@@ -339,7 +344,8 @@ function SpeechSection(props: {
   const ready = phone.state === "ready";
   const total = megabytes(phone.totalBytes);
   const done = megabytes(phone.bytes);
-  const started = phone.state === "missing" && phone.bytes > 0;
+  // Bytes are here and nothing brings more: after Stop, a failure or a full iPhone.
+  const started = !ready && !busy && phone.bytes > 0;
   const downloads =
     phone.supported && !ready && (asked || onPhone || phone.state !== "missing" || started);
   const shown = onPhone || downloads;
@@ -358,8 +364,10 @@ function SpeechSection(props: {
       gt`The model is ready. To use it, choose On this iPhone above.`,
     onPhone &&
       (hasKey
-        ? gt`Your recording stays on this iPhone. For a tone, the words go to ${{ provider: "Groq" }}. Choose Exact words and nothing leaves the iPhone. Without internet you get the words as spoken.`
-        : gt`Nothing leaves this iPhone. You get the words as spoken, with punctuation. Tones need a ${{ provider: "Groq" }} key.`),
+        ? gt`Your recording stays on this iPhone. For a tone, the words go to ${{ provider: "Groq" }}. Choose Exact words and nothing leaves the iPhone. Without internet, the iPhone cleans up the words itself, without the tone.`
+        : props.exact
+          ? gt`Nothing leaves this iPhone. You get the words as you said them.`
+          : gt`Nothing leaves this iPhone. It also takes words back, writes the lists and marks you say, and removes “um”.`),
     downloads &&
       gt`Wi-Fi only. Needs 2 GB free. Keep ${{ product: "MeshRouter" }} open until it’s done.`,
     (shown || ready) && gt`Check numbers and names: the model sometimes gets them wrong.`,
@@ -430,7 +438,7 @@ function SpeechSection(props: {
       {downloads && busy ? (
         <ListActionRow label={gt`Stop`} onPress={() => meshrouterDictation.stopPhoneModel()} />
       ) : null}
-      {downloads && started ? (
+      {downloads && started && phone.state === "missing" ? (
         <ListRowLayout label={gt`Download stopped at ${{ done }} of ${{ total }} MB.`} />
       ) : null}
       {downloads && !busy ? (
@@ -438,6 +446,13 @@ function SpeechSection(props: {
           icon="arrow.down.circle"
           label={started ? gt`Continue` : gt`Download (${{ size: total }} MB)`}
           onPress={() => meshrouterDictation.downloadPhoneModel()}
+        />
+      ) : null}
+      {ready && phone.usedBytes !== undefined ? (
+        <ListRowLayout
+          label={gt`Storage used`}
+          description={gt`The model and the copies iOS makes of it.`}
+          detail={gt`${{ size: megabytes(phone.usedBytes) }} MB`}
         />
       ) : null}
       {ready || (downloads && started) ? (
@@ -544,6 +559,9 @@ function DictationPage({
   const hasKey = state.key === "saved";
   const onPhone = settings.speech === "phone";
   const canChooseLanguage = hasKey || onPhone;
+  // Without a key the iPhone does the tones itself, and only some may work.
+  const toneWorks = (tone: Tone) =>
+    hasKey || (onPhone && (state.tones ?? RULE_TONES).includes(tone));
   const keyUnreadable = state.key === "unreadable";
   const checklist = dictationChecklist({ state, microphoneGranted: microphone === "granted" });
   const expiry = signingExpiry(state.worksUntil, now);
@@ -559,6 +577,14 @@ function DictationPage({
     wordsDraft !== null &&
     formatWordsText(parseWordsText(wordsDraft)) !== formatWordsText(settings.words);
   const privacy = gt`With your key, your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
+  // A key that can't be read now still brings all the tones.
+  const toneFooter = toneWorks("own")
+    ? gt`Used by the keyboard, this app and the Watch.`
+    : !onPhone
+      ? needsKey
+      : toneWorks("casual") || toneWorks("short")
+        ? gt`Done on this iPhone, for the keyboard and this app. Long texts write like Clean. My own instructions need a ${{ provider: "Groq" }} key.`
+        : gt`Casual and Short need a ${{ provider: "Groq" }} key, or iOS 27.2 with Apple Intelligence. My own instructions need a ${{ provider: "Groq" }} key. Until then they write like Clean.`;
   const keyProblem = keyFailed
     ? say(dictationProblemMessage("failed"))
     : keyResult && !keyResult.saved
@@ -580,7 +606,7 @@ function DictationPage({
               gt`Your Watch gets this key by itself.`,
             ].join("\n\n")
         : onPhone
-          ? gt`Only tones need a key.`
+          ? gt`You need no key for this. With one, ${{ provider: "Groq" }} writes the tones, and your Watch can use it.`
           : [
               m(micWriterMessage(state)),
               gt`Until there is a key, tones and Dictate in the keyboard stay off.`,
@@ -634,7 +660,7 @@ function DictationPage({
     void Dialog.confirm({
       title: gt`Remove ${{ provider: "Groq" }} key?`,
       message: onPhone
-        ? gt`Tones stop, and any kept recording is deleted. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`
+        ? gt`The iPhone then cleans up by itself, and any kept recording is deleted. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`
         : gt`Dictation in the keyboard stops, and any kept recording is deleted. The app’s mic then uses your website’s voice typing, or Apple’s built-in dictation if there is none. Your Watch removes its copy the next time you open ${{ product: "MeshRouter" }} there near your iPhone.`,
       confirmText: gt`Remove`,
       destructive: true,
@@ -951,6 +977,7 @@ function DictationPage({
           phone={state.phone}
           onPhone={onPhone}
           hasKey={state.key !== "none"}
+          exact={settings.tone === "exact"}
           languageProblem={
             isLanguageOnPhone(settings.language)
               ? undefined
@@ -961,22 +988,18 @@ function DictationPage({
         />
       ) : null}
 
-      <SettingsSection
-        separated
-        title={gt`Tone`}
-        footer={hasKey ? gt`Used by the keyboard, this app and the Watch.` : needsKey}
-      >
+      <SettingsSection separated title={gt`Tone`} footer={toneFooter}>
         {TONE_OPTIONS.map((option) => (
           <ListChoiceRow
             key={option.value}
             label={m(option.label)}
             description={m(option.description)}
             selected={settings.tone === option.value}
-            disabled={!hasKey}
+            disabled={!toneWorks(option.value)}
             onPress={() => applySettings({ tone: option.value })}
           />
         ))}
-        {hasKey && settings.tone === "own" ? (
+        {settings.tone === "own" && toneWorks("own") ? (
           <View>
             <ListInputRow
               accessibilityLabel={gt`My own instructions`}
@@ -992,7 +1015,7 @@ function DictationPage({
             ) : null}
           </View>
         ) : null}
-        {hasKey && settings.tone === "own" ? (
+        {settings.tone === "own" && toneWorks("own") ? (
           <View>
             <ListActionRow label={gt`Start from Clean`} onPress={startFromClean} />
             {ownText !== settings.ownInstructions ? (
