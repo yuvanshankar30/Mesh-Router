@@ -196,7 +196,7 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run MeshRouter in this terminal, with no browser.",
       description:
-        "Run MeshRouter in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run MeshRouter in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: run `pair` for a code. A background install from apps/ai/ops has `link` for that.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
@@ -397,7 +397,7 @@ async function buildCli({
 
   return Command.make("t3", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run MeshRouter in this terminal and open it in your browser. To use it from your other devices, run `t3 up`.",
+      "Run MeshRouter in this terminal and open it in your browser. To use it from your other devices, run `pair` while it runs, or `link` of a background install (apps/ai/ops).",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
