@@ -255,7 +255,7 @@ for name in ["common", "modern", "next", "keep"] {
 let codeTokens = Set(try String(contentsOfFile: "scripts/typing/asis.txt", encoding: .utf8)
     .split(whereSeparator: \.isWhitespace).map(String.init))
 precondition(unseenKeys.intersection(codeTokens) == ["readme"])
-precondition(codeTokens.count == 76)
+precondition(codeTokens.count == 232)
 for token in codeTokens {
     precondition(engine.correct([], typed: token, before: "").replacement == nil, token)
 }
@@ -339,7 +339,8 @@ func checkMessages(seed: UInt64) {
             before += word + " "
         }
     }
-    precondition(changes == 0 && fixed >= (seed == 42 ? 110 : 116) && wrong <= (seed == 42 ? 4 : 2))
+    // One slip for "split" gives "spilt", which is a word in most regions.
+    precondition(changes == 0 && fixed >= (seed == 42 ? 110 : 115) && wrong <= (seed == 42 ? 4 : 2))
     print(seed, "messages changed", changes, "/", clean, "mistakes", errors, "fixed/wrong/top3", fixed, wrong, top3)
 }
 
@@ -434,6 +435,81 @@ func examples() {
     print("Behavior checks passed")
 }
 examples()
+
+// Every spelling of every region stays as typed, on every phone. Only the offers differ.
+func regionChecks() throws {
+    func check(_ ok: Bool, _ hint: String, line: Int = #line) {
+        if !ok { FileHandle.standardError.write(Data("Check failed on line \(line) \(hint)\n".utf8)) }
+        precondition(ok)
+    }
+    func taps(_ word: String) -> [TypedKey] {
+        word.lowercased().compactMap { c in centers[c].map { TypedKey(letter: c, point: $0) } }
+    }
+    for (language, region) in [
+        ("en-US", EnglishRegion.american), ("en", .american), ("en-PH", .american), ("en-GB", .british), ("en-IN", .british),
+        ("en-IE", .british), ("en-ZA", .british), ("en-CA", .canadian), ("en-AU", .australian), ("en-NZ", .australian),
+    ] {
+        check(EnglishRegion(language: language) == region, language)
+    }
+    let messages = [
+        "I want to apologise for that", "we should prioritise the work", "please analyse the data",
+        "please summarise the call", "I memorise the words", "we categorise the bills", "to emphasise the point",
+        "I learnt a lot", "cosy cafe", "the colour of my favourite centre", "maths is one metre away",
+        "I want to apologize for the color of the center", "cups, etc. and some ice", "See you Wed at five", "see you wed",
+        "Wed at five", "It is 5 cm wide", "back in 2 hrs or so", "6 oz", "20 pcs", "My bff is here", "gm everyone", "co worker",
+        "Press alt and tab", "dept mgr said misc stuff", "hw is due", "the op said so", "Thurs or fri", "pre org com hr",
+    ]
+    for region in EnglishRegion.allCases {
+        let test = try WordEngine(data: data, region: region)
+        test.setKeys(frames)
+        for message in messages {
+            var before = ""
+            for word in message.split(separator: " ").map(String.init) {
+                let change = test.correct(taps(word), typed: word, before: before).replacement
+                check(change == nil, "\(region): \(message): \(word) became \(change ?? "")")
+                before += word + " "
+            }
+        }
+        let regional = test.lexicon.read { view in
+            (0..<view.count).filter { i in EnglishRegion.allCases.contains { view.isElsewhere(i, $0) } }.map(view.word)
+        }
+        check(regional.count > 5000, "\(regional.count) regional spellings")
+        for word in regional {
+            let change = test.correct(taps(word), typed: word, before: "the ").replacement
+            check(change == nil, "\(region): \(word) became \(change ?? "")")
+        }
+        let (theirs, other) = region == .american ? ("color", "colour") : ("colour", "color")
+        for prefix in ["colo", "col"] {
+            let offers = test.complete(prefix, before: "").map(\.word)
+            check(offers.contains(theirs) && !offers.contains(other), "\(region): \(prefix) offered \(offers)")
+        }
+        var rng = Noise(seed: 5)
+        let swiped = test.swipe(rng.swipe(theirs, sigma: 1), before: "").map(\.word)
+        check(swiped.first == theirs && !swiped.contains(other), "\(region): swiped \(swiped)")
+        let typo = test.correct([], typed: theirs + "r", before: "").guesses.map(\.word)
+        check(typo.first == theirs && !typo.contains(other), "\(region): \(typo)")
+        let next = test.context("do me a ")
+        check(next.allSatisfy { $0 != (region == .american ? "favour" : "favor") }, "\(region): \(next)")
+        // The other spelling of the same word does not stop a slip being put right in the phone's own.
+        let slips = region == .british || region == .australian
+            ? [("realie", "realise"), ("organiation", "organisation"), ("travekling", "travelling")]
+            : [("realie", "realize"), ("organiation", "organization")]
+        for (slip, word) in slips + [("ave", "have")] {
+            let change = test.correct(taps(slip), typed: slip, before: "the ").replacement
+            check(change == word, "\(region): \(slip) became \(change ?? "nothing")")
+        }
+    }
+    // Written in America too, though the word list's American tiers leave them out.
+    let american = try WordEngine(data: data, region: .american)
+    american.setKeys(frames)
+    for word in ["cancelled", "cancelling", "theatre", "dreamt"] {
+        let offers = american.complete(String(word.dropLast()), before: "").map(\.word)
+        check(offers.contains(word), "\(word): \(offers)")
+    }
+    check(american.correct(taps("thearte"), typed: "thearte", before: "the ").replacement == "theatre", "thearte")
+    print("Region checks passed")
+}
+try regionChecks()
 
 func stress() {
     var rng = Noise(seed: 90125)

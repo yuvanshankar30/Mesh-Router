@@ -2,3 +2,10 @@ args argv auth cgi chmod chown cmd cron crontab cwd dir dirs env envs eslint fun
 init int ints kbps kubectl lang len libs md mkdir msg npx num param params pid pkg psql pwd py
 readme rm rsync sha src stderr stdin stdout str sudo symlink sys tcp tmp tmux todo todos tsx txt
 typedef udp uid ur usr utf util utils uuid var venv vm vms vps wget yml zsh
+wed tue tues thu thur thurs fri jan feb apr jun jul aug sep oct nov dec cm km kg mg lb lbs oz ft yd
+yds mph kph kmh gb tb hz mhz ghz kwh psi rpm bpm sec min mins hrs yr yrs wk wks mo mos qt pt pts tsp
+tbsp sq cu cal cals dl cl doz ea fl etc bff gm gn co op alt pre hw org com dept misc mgr asst acct
+addr admin amt appt approx assn assoc attn avg cc ceo corp ctrl esp ext govt hq ie eg inc ltd intl
+mfg mgmt mtg natl ppl prob qty reg req std tel vs fwd bldg blvd rd st jr sr phd pto ooo aka bs
+cv usd eur gbp inr ac dc rt fb yt tba tbd tbc pov fav favs convo obv obvs prolly bby comp comms tix
+meds chem calc econ sci gov edu

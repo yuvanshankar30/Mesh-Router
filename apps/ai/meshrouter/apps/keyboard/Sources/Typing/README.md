@@ -24,8 +24,9 @@ func loadWords() throws -> WordEngine {
 
 ## Rebuild and credit
 
-The included file is a **modified version of SCOWL**, from the English and American word tiers 10, 20,
-35, 40, 50, 55, 60 and 70 of [wordlist-english 1.2.1](https://www.npmjs.com/package/wordlist-english/v/1.2.1).
+The included file is a **modified version of SCOWL**, from the English, American, British, Canadian and Australian
+word tiers 10, 20, 35, 40, 50, 55, 60 and 70 of
+[wordlist-english 1.2.1](https://www.npmjs.com/package/wordlist-english/v/1.2.1).
 Credit to Kevin Atkinson and the SCOWL contributors, including Alan Beale for 12Dicts and the Supplement.
 The original distribution's `Copyright` file documents public-domain contributions including MWords and the
 UK English Wordlist With Frequency Classification. This build uses unaccented ASCII spellings, without
@@ -44,7 +45,10 @@ Tests/typing/typing-test.sh
 
 The builder combines the tiers with hand-ranked phone English, a modern supplement, and one- and
 two-word contexts. Weights estimate usefulness in messages. They are not measured corpus counts.
-`asis.txt` lists short tokens (`env`, `npx`, `tmux`) that are never changed and never offered for another word.
+A spelling that only some regions use (`colour`, `apologize`) carries their flags. It is never corrected on any phone,
+but only a phone set to one of its regions offers it. `EnglishRegion` picks the region from the phone's language.
+A word of the hand-ranked phone English is American too, whatever the tiers say (`cancelled`, `theatre`).
+`asis.txt` lists short tokens (`env`, `tmux`, `etc`, `cm`, `thurs`) that are never changed and never offered for another word.
 `fixes.txt` lists common misspellings with the words they stand for, also where that is two words (`alot`).
 A name whose small form is an everyday word (`Will`, `Mark`) is not in the list, and an everyday word is never
 replaced by a name.

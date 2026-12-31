@@ -5,8 +5,6 @@ import WebKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private enum Shown: Equatable { case nothing, loading, web, connect, offline, notRunning(tooOld: Bool) }
-
     private let site = Gate.site()
     private lazy var client = site.map { GateClient(origin: $0) }
     // Without a site the window points nowhere until this Mac's server is found.
@@ -18,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var retry: () -> Void = {}
     private var window: NSWindow!
     private var shown = Shown.nothing
+    /// Asking what to open. The words of a problem stay on screen meanwhile.
+    private var isLooking = false
     private var reopening = Reopening()
     /// Outdates the answers of checks that are still on their way.
     private var generation = 0
@@ -96,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 recheck()
             }
-        case .offline, .notRunning: retry()
+        case .offline, .notRunning: if !isLooking { retry() }
         case .nothing, .loading, .connect: break
         }
     }
@@ -108,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if window.styleMask.contains(.fullScreen), !NSApp.isActive { return false }
         guard window.attachedSheet == nil, NSApp.modalWindow == nil, !connectModel.busy
         else { return false }
-        return shown == .web ? await web.canRestart() : shown != .loading
+        return shown == .web ? await web.canRestart() : !isLooking
     }
 
     private func currentPlace() -> Resume {
@@ -415,6 +415,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @discardableResult
     private func show(_ next: Shown) -> Bool {
+        isLooking = next == .loading
+        let next = shown.changed(to: next)
         guard next != shown else { return false }
         shown = next
         let view: NSView = switch next {
@@ -505,7 +507,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func reloadPage() {
         switch shown {
         case .web: web.reload()
-        case .offline, .notRunning: retry()
+        case .offline, .notRunning: if !isLooking { retry() }
         case .nothing, .loading, .connect: break
         }
     }

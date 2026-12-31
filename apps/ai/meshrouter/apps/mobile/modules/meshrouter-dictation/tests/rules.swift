@@ -65,6 +65,13 @@ private let cleaned: [(String, String)] = [
     ("Don't delete it, no wait, delete it.", "Delete it."), ("Please don't call Sam. No wait, call him at 5.", "Call him at 5."),
     ("Call the bank tomorrow. Never mind, I did it today.", "I did it today."),
     // Said twice by mistake.
+    ("When we, when we go home, call Sam.", "When we go home, call Sam."), ("Is, is it ready?", "Is it ready?"),
+    ("Send me the report comma then the whole plan full stop", "Send me the report, then the whole plan."),
+    ("Tell the family new line see you soon", "Tell the family\nSee you soon"),
+    ("Is that clear question mark", "Is that clear?"), ("Isn't this exciting question mark", "Isn't this exciting?"),
+    ("Are these different question mark", "Are these different?"), ("Keep it that simple full stop", "Keep it that simple."),
+    ("You are the best exclamation mark", "You are the best!"),
+    ("Move it from Monday to Tuesday, no Wednesday.", "Move it from Monday to Wednesday."),
     ("the the report is late", "the report is late"), ("I, I think it's fine.", "I think it's fine."), ("Do you, do you want tea?", "Do you want tea?"),
     // Spoken marks.
     ("Hi Dana comma new line thanks for the report full stop", "Hi Dana,\nThanks for the report."),
@@ -84,6 +91,11 @@ private let cleanedElsewhere: [(String, String, String)] = [
     ("Wir treffen uns am Donnerstag, nein, Mittwoch.", "Wir treffen uns am Mittwoch.", "de"),
     ("Ich brauche ähm drei Stühle, nein, vier.", "Ich brauche vier Stühle.", "de"), ("Ich ich komme später.", "Ich komme später.", "de"),
     ("Hallo Anna Komma neue Zeile danke für den Bericht Ausrufezeichen", "Hallo Anna,\nDanke für den Bericht!", "de"),
+    // One number, and lists of numbers.
+    ("Ist das richtig Fragezeichen", "Ist das richtig?", "de"), ("Das ist mir zu einfach Ausrufezeichen", "Das ist mir zu einfach!", "de"),
+    ("Wir haben 3 Komma 5 Prozent mehr.", "Wir haben 3,5 Prozent mehr.", "de"), ("Es sind 0 Komma 05% mehr.", "Es sind 0,05% mehr.", "de"),
+    ("Il fait 37 virgule 5 degrés.", "Il fait 37,5 degrés.", "fr"), ("Nimm zwei Komma drei Komma vier.", "Nimm zwei, drei, vier.", "de"),
+    ("Prends 2 virgule 3 virgule 4.", "Prends 2, 3, 4.", "fr"), ("Ich nehme drei Komma danke.", "Ich nehme drei, danke.", "de"),
     ("Aufzählung: Milch, Eier und Brot.", "- Milch\n- Eier\n- Brot", "de"),
     ("Nous nous voyons lundi, non, mardi.", "Nous nous voyons mardi.", "fr"), ("Bonjour Anne virgule à la ligne merci.", "Bonjour Anne,\nMerci.", "fr"),
     ("Merci pour tout. À la ligne. À demain.", "Merci pour tout.\nÀ demain.", "fr"), ("Envoie-le à Anne, je veux dire Pierre.", "Envoie-le à Pierre.", "fr"),
@@ -139,6 +151,17 @@ private let staysInEnglish = [
     "There is a missing comma in the file.", "Add a comma after the name.", "Remove the last comma.", "Use a semicolon, not a comma.",
     "It came to a full stop.", "We need a new line of products.", "New line items were added.", "Use underscore instead of space.",
     "It's one big question mark.", "This period was hard. The next period is better.", "I'll send it tonight period.", "Comma.",
+    "We are launching a whole new line, and I need photos.", "It opened a brand new line, and people love it.",
+    "He started a totally new paragraph.", "The train came to a complete full stop.", "That is the biggest question mark.",
+    "We show a gorgeous new line today.", "Add a new comma here.",
+    // The end of one clause and the start of the next.
+    "If I can, I can bring the cake on Friday.", "As far as I know, I know nothing about it.",
+    "Whatever it is, it is not my fault.", "If they are, they are late.", "If you have to, you have to tell me first.",
+    "Everything I have, I have earned.", "No matter who you are, you are welcome.",
+    "What I like about it is, it is fast.", "Oh my, my phone is gone.", "The one I spoke to, to be fair, was kind.",
+    "The part I am afraid of, of course, is the end.", "So do we, we said.",
+    // "No" for what is not in the list.
+    "We are open Monday, Tuesday, no Wednesday, and Friday.", "We are open Monday, no Tuesday, and Wednesday.",
     "They launched new line this year.", "Replace comma with semicolon.", "Change comma to dot.",
     // Said twice on purpose.
     "What I do I do for you.", "What will be will be fun.", "The company the company bought is gone.", "Thank you, thank you so much.", "I love you, I love you so much.",
@@ -168,6 +191,12 @@ func rules() {
         check(got == heard, "stays: \(heard) -> \(got.debugDescription)")
     }
     for (heard, language) in germanLookAlikes.map({ ($0, "de") }) + otherLookAlikes + [
+        ("Das kostet drei Komma fünf Millionen Euro.", "de"), ("Es sind null Komma fünf Grad.", "de"),
+        ("Es sind einundzwanzig Komma null fünf Grad.", "de"), ("Le taux est de trois virgule cinq pour cent.", "fr"),
+        ("Il pèse soixante-dix virgule deux kilos.", "fr"),
+        ("Hier fehlt ein großes Komma.", "de"), ("Wir eröffnen eine ganz neue Zeile.", "de"),
+        ("C'est une toute nouvelle ligne de métro.", "fr"), ("Es una completamente nueva línea de metro.", "es"),
+        ("Ich komme mit, mit dem Auto.", "de"), ("Soweit ich weiß, ich weiß nichts.", "de"),
         ("Da fehlt ein Komma.", "de"), ("Nein danke, ich habe schon zwei.", "de"), ("Das ist nicht gut, nein, das ist schlecht.", "de"),
         ("Um acht bin ich da.", "de"), ("C'est bien, non ?", "fr"), ("Je viens lundi, enfin, si tu veux.", "fr"),
         ("Il va à la ligne suivante.", "fr"), ("On se retrouve à la ligne 5.", "fr"), ("Nous attendons à la ligne quatre.", "fr"),
@@ -270,6 +299,11 @@ func formalWords() {
         // It could be "has" too, so it stays.
         ("He's never seen it. It's rained all day.", "He's never seen it. It's rained all day."), ("She's already left and he's already told me.", "She's already left and he's already told me."),
         ("He's called twice, it's red and she's tired.", "He's called twice, it is red and she is tired."), ("What's gotten into him?", "What has gotten into him?"),
+        ("What's he done?", "What has he done?"), ("Where's he gone?", "Where has he gone?"), ("Where's the milk gone?", "Where has the milk gone?"),
+        ("How's your day been?", "How has your day been?"), ("What's that got to do with it?", "What has that got to do with it?"),
+        ("What's he told you?", "What's he told you?"), ("How's it done?", "How is it done?"), ("What's it called?", "What is it called?"),
+        ("What's the plan for Friday?", "What is the plan for Friday?"), ("How's your day?", "How is your day?"),
+        ("I shouldn't've gone.", "I should not have gone."), ("It can't've been him.", "It cannot have been him."),
         ("He's done with it. He's done his work.", "He is done with it. He has done his work."),
         ("Why don't you and Sam go?", "Why don't you and Sam go?"), ("he gotta see it", "he has to see it"),
         ("Don't go. Can't wait!", "Do not go. Cannot wait!"),

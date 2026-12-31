@@ -86,7 +86,7 @@ nonisolated enum DictationRules {
     // MARK: Spoken marks
 
     private enum Mark {
-        case sign(String), line(String), period, underscore, flag
+        case sign(String), line(String), period, underscore, flag, decimal
     }
     private static let marks: [String: [(words: [String], mark: Mark)]] = [
         "en": [
@@ -132,6 +132,29 @@ nonisolated enum DictationRules {
         es está en falta entre
         """)
 
+    /// "A whole new line", "ein großes Komma": such words may stand between the article and the thing.
+    private static let determiners = words("""
+        a an the this that these those my our your his her its their one each every another no any some
+        der die das den dem ein eine einen einer einem eines kein keine keinen mein meine dein deine sein seine ihr ihre unser unsere jede jeder jedes diese dieser dieses
+        le la les un une des du cette ce cet mon ma ton ta son sa notre votre leur chaque aucune aucun
+        el los las una este esta mi tu su nuestra nuestro cada otro otra ningún ninguna
+        """)
+    private static let describing = words("""
+        whole brand entire complete total totally completely entirely absolutely really truly very quite pretty rather fairly slightly \
+        bigger biggest smaller smallest larger largest greatest great nice perfect proper simple clear obvious certain fresh blank empty \
+        main separate different exciting new wrong unnecessary needless
+        ganz völlig komplett total absolut wirklich sehr echt richtig einfach
+        tout toute totalement complètement vraiment très grand grande gros grosse petit petite autre seul seule simple immense énorme \
+        véritable vrai vraie nouveau nouvelle belle dernier dernière premier première deuxième
+        completamente totalmente realmente muy gran grande pequeño pequeña verdadero verdadera simple nuevo nueva único única último \
+        última primer primera segundo segunda
+        """)
+    private static func describes(_ word: String) -> Bool {
+        describing.contains(word) || !DictationPattern.matches(
+            #"^(?:\w{4,}(?:ous|ful)|(?:ganz|völlig|komplett|groß|größer|größt|klein|kleiner|kleinst|einzig|einzeln|neu|riesig|dick|letzt|erst|nächst|zweit|"#
+                + #"zusätzlich|falsch|überflüssig|echt|richtig|einfach|leer|ander)(?:e[rsnm]?))$"#, in: word).isEmpty
+    }
+
     private static func withMarks(_ heard: String, language: String?) -> String {
         guard let marks = marks[language ?? ""] else { return heard }
         let speech = Speech(heard, language: language)
@@ -139,10 +162,17 @@ nonisolated enum DictationRules {
         var found: [(range: Range<Int>, mark: Mark)] = []
         var index = 0
         while index < words.count {
+            // "3 Komma 5" is one number. "Drei Komma fünf" stays as it was said.
+            if let isDigits = speech.isDecimalComma(index) {
+                if isDigits { found.append((index..<(index + 1), .decimal)) }
+                index += 1
+                continue
+            }
             let hit = marks.first { entry in
                 let end = index + entry.words.count
                 guard end <= words.count, zip(index..<end, entry.words).allSatisfy({ words[$0].text == $1 }) else { return false }
                 return (index + 1..<end).allSatisfy { !speech.pauses($0) } && speech.isSaidAsMark(index..<end, naming, named)
+                    && !speech.isDescribed(index, determiners, describes)
             }
             if let hit { found.append((index..<(index + hit.words.count), hit.mark)) }
             index += hit?.words.count ?? 1
@@ -170,6 +200,7 @@ nonisolated enum DictationRules {
             case .period: (hit.range, ".", false)
             case .underscore: (hit.range, "_", true)
             case .flag: (hit.range, "--", true)
+            case .decimal: (hit.range, ",", true)
             }
         })
     }
@@ -286,8 +317,11 @@ nonisolated enum DictationRules {
         + "begun|bought|brought|built|caught|felt|fought|heard|led|meant|sat|slept|sold|spent|stood|taught|thought|thrown|understood|"
         + "worn|flown|drawn|drunk|hurt|quit|shut|split|spread|cost|swum|sung|rung|sunk|stuck|struck|torn|born|sworn|lent|bent|dealt|dug|fed|fled|"
         + "hung|laid|lain|lit|shot|swept|won|wound"
+    private static let asking = "what|where|who|how|when|why"
+    private static let subject = #"(?:he|she|it|this|that|everyone|everybody|(?:the|my|your|his|her|our|their|this|that)\s+\w+)"#
     /// Changes in this order. The first letter keeps its size.
     private static let writtenOut: [(String, String)] = [
+        (#"\b(\w+n't)'ve\b"#, "$1 have"),
         // "Don't you think": the pronoun comes first. Not "don't you dare", nor "if you don't you will".
         (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)can't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever|and|or)\b)"#, "$1can $2 not"),
         (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)won't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever|and|or)\b)"#, "$1will $2 not"),
@@ -304,6 +338,13 @@ nonisolated enum DictationRules {
         // "He's gone home" has, "it's done" is.
         (#"\b(\#(subjects))'s(?=\s+(?:\#(adverbs)\s+)*(?:been|got|gotten|had|become)\b)"#, "$1 has"),
         (#"\b(he|she|who)'s(?=\s+(?:\#(adverbs)\s+)*(?:gone\s+\w|done\s+(?:it|this|that|a|the|his|her|my|your|our|their|all|everything|nothing|well|so)\b))"#, "$1 has"),
+        // "What's he done?", "where's the milk gone?" and "how's your day been?" have the subject first.
+        (#"\b(\#(asking))'s(?=\s+\#(subject)\s+(?:\#(adverbs)\s+)*(?:been|got|gotten|had|become)\b)"#, "$1 has"),
+        (#"\b(where)'s(?=\s+\#(subject)\s+(?:\#(adverbs)\s+)*gone\b)"#, "$1 has"),
+        (#"\b(what)'s(?=\s+(?:he|she|it)\s+(?:\#(adverbs)\s+)*done\b)"#, "$1 has"),
+        (#"\b(how|where|when|why)'s(?=\s+(?:it|this|that)\s+(?:\#(adverbs)\s+)*done\b)"#, "$1 is"),
+        // "What's he told you?" and "what's it made of?": as it was said.
+        (#"\b(\#(asking))'(?=s\s+(?:\w+\s+){1,3}(?!(?:called|named|used)\b)(?:\#(participles)|been|got|gotten|had|become|gone|done)\b)"#, "$1\u{E001}"),
         // "He's seen it" has and "it's seen as" is: with such a word it stays as it was said.
         (#"\b(\#(subjects))'s\b(?!\s+(?:\#(adverbs)\s+)*(?:\#(participles))\b)"#, "$1 is"),
         (#"\b(i|you|he|she|it|we|they|there|that|who)'d(?=\s+(?:(?:already|never|always|just|also|only|ever|really)\s+)?(?:better|been|done|gone|had)\b)"#, "$1 had"),
@@ -1049,6 +1090,13 @@ private nonisolated struct Speech {
                 index += 1
             }
         }
+        // "Monday, Tuesday, no Wednesday, and Friday" is a list, and Wednesday is not in it.
+        if mark.text == "no", !pauses(from) {
+            let next = clause.upperBound
+            let goesOn = next + 1 < words.count && !ends(next) && ["and", "or", "y", "o"].contains(words[next].text)
+                && item(next + 1, words.count)?.kind == new.kind
+            if goesOn || (olds.count > 1 && olds[olds.count - 2].upperBound == olds[olds.count - 1].lowerBound) { return nil }
+        }
         // Two of them, and the last one not right before the mark: no telling which one is meant.
         guard var old = olds.last, olds.count == 1 || withUnit(old, start).upperBound == start else { return nil }
         // Said of a person spoken to: "I can't come with Priya, sorry, Sam".
@@ -1192,6 +1240,15 @@ private nonisolated struct Speech {
 
     private static let saidTwice: Set<String> = ["thank you", "i love you", "love you", "well done", "tell me", "look at that", "come on", "good night"]
 
+    private static let clauseOpeners = conditions.union(DictationRules.words("""
+        whatever whoever whichever wherever however who whom whose which what where how why as matter whether though here there all everything anything
+        was wer wo wie wohin soweit sobald solange ob dass sofern
+        ce qui que où comme comment lorsque puisque tout quoi
+        lo quien donde como aunque mientras todo
+        """))
+    /// Words that may well end a clause.
+    private static let clauseEnds = DictationRules.words("is my to of ich wir zu mit")
+
     /// Whether the same words stand twice in a row by mistake.
     func isRepeat(_ first: Range<Int>, _ second: Range<Int>, of stutters: Set<String>) -> Bool {
         let said = words[first].map(\.text), next = second.upperBound
@@ -1211,16 +1268,24 @@ private nonisolated struct Speech {
             // "Again and again and again", "over and over and".
             if ["and", "or", "by", "after"].contains(said[said.count - 1]), !pauses(second.lowerBound) { return false }
             if first.lowerBound > 0, words[first.lowerBound - 1].text == said[said.count - 1] { return false }
+            // "If I can, I can bring it": the first one ends a clause, and the second begins the next.
+            if pauses(second.lowerBound), !pauses(first.lowerBound) {
+                let opening = (0..<first.lowerBound).last(where: pauses) ?? 0
+                if words[opening..<first.lowerBound].contains(where: { Self.clauseOpeners.contains($0.stem) }) { return false }
+            }
             return Set(said).count > 1 && !said.allSatisfy(Self.phrases.contains)
         }
         guard stutters.contains(said[0]) else { return false }
         guard first.lowerBound > 0, !pauses(first.lowerBound) else { return true }
         let before = words[first.lowerBound - 1].text
+        // "What I like about it is, it is fast", "oh my, my phone", "ich komme mit, mit dem Auto".
+        if pauses(second.lowerBound), Self.clauseEnds.contains(said[0]) { return false }
         switch said[0] {
         // "What it is is a mess", "if you like it it works", "you and I, I think".
         case "is": return !["it", "that", "this", "there", "he", "she", "what", "problem"].contains(before)
         case "it": return ["that", "and", "but", "if", "because", "when", "so", "think", "then"].contains(before)
-        case "i": return !["and", "or", "am", "do", "did", "can", "will", "should", "than", "as", "was"].contains(before)
+        case "i", "we":
+            return !["and", "or", "am", "are", "do", "did", "can", "will", "should", "than", "as", "was", "were", "have", "had"].contains(before)
         case "to": return !["go", "going", "went", "come", "listen", "talk", "used", "up"].contains(before)
         default: return true
         }
@@ -1242,6 +1307,41 @@ private nonisolated struct Speech {
         // "User underscore id" is one word.
         if words[start].text == "underscore" { return end < words.count && !pauses(end) && !pauses(start) }
         return true
+    }
+
+    /// "A brand new line": an article stands before, with only words between that describe the thing.
+    func isDescribed(_ start: Int, _ determiners: Set<String>, _ describes: (String) -> Bool) -> Bool {
+        var index = start
+        while index > 0, start - index < 3, !pauses(index), describes(words[index - 1].text) { index -= 1 }
+        guard index < start, index > 0, !pauses(index), determiners.contains(words[index - 1].text) else { return false }
+        // German gives the word right before a noun an ending: "ist das richtig Fragezeichen" asks.
+        if language == "de", !words[start].text.hasPrefix("neu"),
+           !["e", "er", "es", "en", "em"].contains(where: words[start - 1].text.hasSuffix) { return false }
+        // "Is that clear question mark" and "not that simple full stop" point at no thing.
+        return !(Self.pointing.contains(words[index - 1].text) && index > 1 && !pauses(index - 1)
+            && Self.beforePointing.contains(words[index - 2].text))
+    }
+    /// Determiners that also stand alone or say how much.
+    private static let pointing = DictationRules.words("this that these those any no")
+    private static let beforePointing = DictationRules.words("is isn't are aren't was wasn't were weren't be it it's not")
+
+    private static let decimalWords = [
+        "de": #"(?!und$)(?:null|eins?|zwei|zwo|zwan|drei|vier|fünf|sechs?|sieb(?:en)?|acht|neun|zehn|elf|zwölf|und|zig|ßig|ssig|hundert|tausend)+"#,
+        "fr": #"(?!et$)(?:(?:zéro|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|"#
+            + #"quarante|cinquante|soixante|septante|huitante|octante|nonante|cents?|mille|et)(?:-(?!$)|$))+"#,
+    ]
+    /// For the "Komma" or "virgule" inside one number: whether both sides are digits. Null for every other word.
+    func isDecimalComma(_ index: Int) -> Bool? {
+        let comma = ["de": "komma", "fr": "virgule"][language ?? ""]
+        guard let comma, words[index].text == comma, let number = Self.decimalWords[language ?? ""],
+              index > 0, index + 1 < words.count, !pauses(index), !pauses(index + 1) else { return nil }
+        // "Eins Komma zwei Komma drei" is a list.
+        if index > 1, words[index - 2].text == comma { return nil }
+        if index + 2 < words.count, words[index + 2].text == comma { return nil }
+        let (before, after) = (words[index - 1].text, words[index + 1].text)
+        let isDigits = (has(#"^[$€£]?\d[\d.]*$"#, before), has(#"^\d+[%€°]?$"#, after))
+        guard isDigits.0 || has("^\(number)$", before), isDigits.1 || has("^\(number)$", after) else { return nil }
+        return isDigits.0 && isDigits.1
     }
 
     /// The text with each range of words written as a sign. A tight one joins the words around it.

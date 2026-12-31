@@ -1,5 +1,24 @@
 import Foundation
 
+/// Whose spellings are offered. The numbers are flags in the word list.
+nonisolated enum EnglishRegion: Int, Sendable, CaseIterable {
+    case american = 8, british = 16, canadian = 32, australian = 64
+
+    /// Of a phone's language, as "en-IN". Most of the world spells the British way.
+    init(language: String) {
+        let language = Locale.Language(identifier: language)
+        let region = language.region?.identifier ?? ""
+        switch region {
+        case "CA": self = .canadian
+        case "AU", "NZ": self = .australian
+        default:
+            let british = ["GB", "001", "150"]
+            self = british.contains(region) || british.contains(language.parent?.region?.identifier ?? "")
+                ? .british : .american
+        }
+    }
+}
+
 // Offsets are relative to the mapped bytes, including when data is a slice.
 nonisolated struct Lexicon: Sendable {
     enum Failure: Error { case invalidData }
@@ -122,6 +141,11 @@ nonisolated struct Lexicon: Sendable {
         func isName(_ i: Int) -> Bool { raw[19 + i * 8] & 2 != 0 }
         /// Listed with a capital, but a word without one too, as "March".
         func isSmallToo(_ i: Int) -> Bool { raw[19 + i * 8] & 4 != 0 }
+        /// A right spelling, but of other regions: "color" on a British phone.
+        func isElsewhere(_ i: Int, _ region: EnglishRegion) -> Bool {
+            let regions = Int(raw[19 + i * 8]) & 0x78
+            return regions != 0 && regions & region.rawValue == 0
+        }
         func length(_ i: Int) -> Int { Int(raw[16 + i * 8]) }
         func bytes(_ i: Int) -> Slice<UnsafeRawBufferPointer> {
             let base = letters + number(12 + 8 * i)

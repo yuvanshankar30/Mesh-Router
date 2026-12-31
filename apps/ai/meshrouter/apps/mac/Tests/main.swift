@@ -79,6 +79,14 @@ check(
 check(launch(site: .signedIn, local: .none, usedThisMac: true) == .site, "used this Mac, the site knows the app")
 check(launch(site: nil, local: .tooOld) == .notRunning(tooOld: true), "too old")
 
+// What stays on screen while the app looks again
+for problem in [Shown.offline, .notRunning(tooOld: false), .notRunning(tooOld: true)] {
+    check(problem.changed(to: .loading) == problem, "\(problem) stays while trying again")
+    check(problem.changed(to: .web) == .web, "\(problem) goes once there is a page")
+}
+check(Shown.offline.changed(to: .notRunning(tooOld: false)) == .notRunning(tooOld: false), "another problem takes its place")
+check(Shown.web.changed(to: .loading) == .loading && Shown.nothing.changed(to: .loading) == .loading, "a page gives way at once")
+
 // The connect code
 let code = String(repeating: "aB3_-", count: 8) + "xyz"
 check(connectCode("MR-\(code)") == code, "code")

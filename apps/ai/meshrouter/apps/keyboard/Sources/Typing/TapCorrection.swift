@@ -19,6 +19,8 @@ nonisolated extension WordEngine {
             touches[$0].letter.asciiValue.map { $0 | 32 } == original[$0]
         }
         var best = Candidates()
+        // Spellings of other regions are not offered, but may be what was meant.
+        var elsewhere = Candidates()
         var exact = false
         let isSmall = typed == typed.lowercased()
         // The same letters, listed only with a capital: "monday", "i'm".
@@ -28,7 +30,7 @@ nonisolated extension WordEngine {
         let fix = lexicon.fix(lower)
         if let fix { best.add(fix, 400) }
 
-        func score(_ word: String, _ weight: Int, cost: Double, isSmallToo: Bool = false) {
+        func score(_ word: String, _ weight: Int, cost: Double, isSmallToo: Bool = false, isElsewhere: Bool = false) {
             let normalized = word.lowercased()
             // Frequency breaks ties. A clear touch or transposition should
             // still beat a much more frequent but less plausible edit.
@@ -45,7 +47,7 @@ nonisolated extension WordEngine {
                 } else { return }
             }
             if context.contains(word) { value += 50 }
-            best.add(word, value)
+            if cost > 0 && isElsewhere { elsewhere.add(word, value) } else { best.add(word, value) }
         }
 
         lexicon.read { view in
@@ -55,7 +57,8 @@ nonisolated extension WordEngine {
                     if cost == 0 || !view.isAsIs(i) {
                         let word = view.word(i)
                         if cost > 0, view.isName(i) { names.insert(word) }
-                        score(word, view.weight(i), cost: cost, isSmallToo: view.isSmallToo(i) || view.isName(i))
+                        score(word, view.weight(i), cost: cost, isSmallToo: view.isSmallToo(i) || view.isName(i),
+                              isElsewhere: view.isElsewhere(i, region))
                     }
                     i += 1
                 }
@@ -130,7 +133,8 @@ nonisolated extension WordEngine {
                 for cut in 1..<original.count {
                     let a = Array(original[..<cut]), b = Array(original[cut...])
                     let x = view.boundary(a), y = view.boundary(b)
-                    if view.matches(x, a), view.matches(y, b), !view.isAsIs(x), !view.isAsIs(y), min(view.weight(x), view.weight(y)) >= 100 {
+                    if view.matches(x, a), view.matches(y, b), !view.isAsIs(x), !view.isAsIs(y),
+                       !view.isElsewhere(x, region), !view.isElsewhere(y, region), min(view.weight(x), view.weight(y)) >= 100 {
                         let first = view.word(x), second = view.word(y)
                         let pair = lexicon.followers(first.lowercased()).contains(second)
                         let value = Double(view.weight(x) + view.weight(y)) / 2 - (pair ? 15 : 105)
@@ -157,8 +161,11 @@ nonisolated extension WordEngine {
               !isSmall || !names.contains(first.word) else { return suggest }
         let spelling = Self.key(first.word)
         if caps && (original.count <= 3 || (spelling != original && !explicitFix)) { return suggest }
+        let familiarTypo = explicitFix || lower == "teh" || lower == "adn"
+        // "5 cm", "20 pcs": after a number a short one is a unit.
+        if (2...3).contains(original.count), before.last(where: { $0 != " " })?.isNumber == true,
+           !familiarTypo, !first.word.contains("'") { return suggest }
         if spelling != original {
-            let familiarTypo = explicitFix || lower == "teh" || lower == "adn"
             let personal = snapshot.personal[Self.normalized(first.word)] != nil
             // A capital after another word is much more likely to be a name than a typo.
             if !caps && typed.first?.isUppercase == true {
@@ -169,7 +176,13 @@ nonisolated extension WordEngine {
             guard aligned || familiarTypo || personal else { return suggest }
             // The center of the next key is still a possible slip. If several edits
             // explain the taps equally well, let the person choose from the bar.
-            if !familiarTypo && !personal && guesses.count > 1 && first.score - guesses[1].score < 10 {
+            let close = guesses.count > 1 && first.score - guesses[1].score < 10
+            // Another region's word stops it only when it fits clearly better, and is not just that region's
+            // spelling, a letter apart: "traveling" must not stop "travelling".
+            let better = elsewhere.items.first.map {
+                $0.score - first.score >= 10 && !Self.oneEdit(Self.key($0.word), spelling)
+            } ?? false
+            if !familiarTypo && !personal && (close || better) {
                 return suggest
             }
             // An English spelling variant is not a mistap.

@@ -120,6 +120,7 @@ final class Model {
         answers = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         self.store = store
         self.dictation = dictation
+        dictation?.asksWebsite = { [weak self] in self.map { $0.website != .signedOut || $0.direct.isEmpty } ?? true }
         guard let data = store.data(forKey: "home"), let saved = try? JSONDecoder().decode(Home.self, from: data) else { return }
         cached = saved
     }

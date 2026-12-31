@@ -136,7 +136,7 @@ nonisolated extension WordEngine {
                     let endpoints = 2.2 * (stroke.starts[a] + stroke.ends[b])
                     for j in view.start(group)..<view.start(group + 1) {
                         let id = view.id(j)
-                        if view.isAsIs(id) { continue }
+                        if view.isAsIs(id) || view.isElsewhere(id, region) { continue }
                         consider(view.bytes(id), weight: view.weight(id), endpoints: endpoints) { view.word(id) }
                     }
                 }
