@@ -99,7 +99,7 @@ function Surface({
   draft,
   offline,
   onDelete,
-  onClose,
+  onDeleted,
   actions,
 }: {
   readonly environmentId: EnvironmentId;
@@ -115,8 +115,8 @@ function Surface({
   readonly offline: boolean;
   /** Take the file away, saying whether it went. Absent where that cannot be done. */
   readonly onDelete?: (() => Promise<boolean>) | undefined;
-  /** Leave the file for the list. */
-  readonly onClose: () => void;
+  /** Leave the deleted file for the list. */
+  readonly onDeleted: () => void;
   /** Where in the page's header the file's status and its actions go. */
   readonly actions: HTMLElement | null;
 }) {
@@ -225,7 +225,7 @@ function Surface({
     setDeleting(false);
     if (!gone || !mounted.current) return;
     released.current = true;
-    onClose();
+    onDeleted();
   };
   // Leaving with an unsaved draft, by a link in the app or by closing the tab, asks first.
   useBlocker({
@@ -364,6 +364,7 @@ export default function WorkflowDefinitionEditor({
   file,
   away,
   onOpen,
+  onDeleted,
   actions,
 }: {
   readonly environmentId: EnvironmentId;
@@ -372,6 +373,8 @@ export default function WorkflowDefinitionEditor({
   /** The environment's name while it is not connected. */
   readonly away: string | null;
   readonly onOpen: (file: string | null) => void;
+  /** The open file is gone: shows the list in its place, so that Back does not open it as a new one. */
+  readonly onDeleted: () => void;
   readonly actions: HTMLElement | null;
 }) {
   const query = useEnvironmentQuery(
@@ -494,7 +497,7 @@ export default function WorkflowDefinitionEditor({
             {...(shown === null ? { draft: newWorkflow } : {})}
             offline={away !== null}
             onDelete={single || shown === null ? undefined : () => removeFile(file)}
-            onClose={() => onOpen(null)}
+            onDeleted={onDeleted}
             actions={actions}
           />
         </DiffWorkerPoolProvider>
