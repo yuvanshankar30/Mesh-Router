@@ -157,8 +157,9 @@ Without a key, with **On this iPhone** chosen, the iPhone does the clean-up itse
 
 - **Clean** is done by fixed rules, at once, on every iPhone: it [takes words back](#taking-words-back), writes the [lists and marks](#lists-layout-and-corrections) you say, and removes repeated words and "um".
 - **Formal** is the same, and in English also writes contractions and slang out ("don't" to "do not", "gonna" to "going to").
-- **Casual**, **Short** and **My own instructions** need iOS 27.2 or later with Apple Intelligence on. The rules run first, then Apple's text model on the iPhone. A text of more than 160 words, and words taken back, are left to the rules. If Apple's model is slow or its answer can't be trusted, the text of the rules goes in with a note and **Try tone again**. The footer says: "Done on this iPhone, for the keyboard and this app."
-- Without that, those three are dimmed and write like **Clean**, and the footer says: "Casual, Short and My own instructions need a Groq key, or iOS 27.2 with Apple Intelligence. Until then they write like Clean."
+- **Casual** and **Short** need iOS 27.2 or later with Apple Intelligence on. The rules run first, then Apple's text model on the iPhone. A text of more than 160 words, or in a language Apple's model does not know, is written like **Clean**, without a note. If Apple's model is slow or its answer can't be trusted, the text of the rules goes in with a note and **Try tone again**. If iOS ends the keyboard twice in a row while Apple's model works, the keyboard uses only the rules for a day, with the same note. **Try tone again** then asks the model once more. The footer says: "Done on this iPhone, for the keyboard and this app. Long texts write like Clean. My own instructions need a Groq key."
+- **My own instructions** needs a Groq key. Until then it is dimmed and writes like **Clean**.
+- Without Apple Intelligence, **Casual** and **Short** are dimmed too and write like **Clean**, and the footer says: "Casual and Short need a Groq key, or iOS 27.2 with Apple Intelligence. My own instructions need a Groq key. Until then they write like Clean."
 
 One tone is shared by the keyboard, the app and the Watch. Pick it in **Dictation → Tone**, or tap the tone button at the top-left of the keyboard. The keyboard keeps the tone you chose there.
 
@@ -168,7 +169,7 @@ If Groq's clean-up is slow, fails, or hits a limit, the words go in as the iPhon
 
 ### Lists, layout and corrections
 
-- Say "make a bullet list" or "numbered list", then the items, and you get a list. It must have all your words in your order and nothing else, or the sentence stays as you said it. Without a key, say "first", "second", "third", or pause between the items and say "and" before the last.
+- Say "make a bullet list" or "numbered list", then the items, and you get a list. It must have all your words in your order and nothing else, or the sentence stays as you said it. Without a key, say "first", "second", "third", or pause between the items and say "and" before the last. A sentence about the list, such as "Make a bullet list, with all the bugs, and put it in the readme", stays a sentence.
 - An order stays a sentence, so you can dictate it to an AI: "Make a numbered list of bugs and fixes" or "Ask Claude to make a bullet list" is typed as you said it.
 - With Groq, a greeting or closing that you say, such as "Hi Dana" or "Best regards", gets its own line. None is added.
 - "Comma", "question mark", "new line", "new paragraph" and "dash dash fix" become marks. Without a key this works in English, and the usual words for some of them in German, French and Spanish. A word that only names a mark stays: "trial period" is not a full stop. Without a key, "period" counts only at the end of a sentence in a dictation where you also say another mark.
@@ -183,7 +184,7 @@ Change your mind while you talk, and only your last version is written. "Meet on
 - Words that only look like it stay: "I actually like it", "no, thank you", "wait for me".
 - If you take all of it back, nothing is written. You see "Nothing to write.", and **Use plain words** puts in what you said. In a long dictation, end with clear words such as "never mind" or "scratch that": "cancel that" or "go back" at the end may be part of the text, so the plain words go in.
 - It works inside one dictation. It never deletes what an earlier dictation wrote.
-- It works with any tone except **Exact words**. Without a key, with **On this iPhone**, fixed rules on the iPhone do it. They only take words out, and when they are not sure they leave your words as you said them.
+- It works with any tone except **Exact words**. Without a key, with **On this iPhone**, fixed rules on the iPhone do it. They only take words out, and when they are not sure they leave your words as you said them. That is so after a "not" ("Don't use tabs, no, use spaces"), for "never mind" after a plain statement, and for "delete that" or "ignore that", which may be meant for the reader. "Scratch that" is always clear.
 - With a key, Groq does it. When you take something back, the keyboard waits up to 6 seconds for clean-up (longer for long texts). If clean-up is slow, fails or its answer can't be trusted, the iPhone's rules do what they can, with a note and **Try tone again**.
 - Both can miss one. Read the text before you send it.
 

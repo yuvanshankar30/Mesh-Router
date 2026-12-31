@@ -49,7 +49,7 @@ export interface DictationState {
   /** "unreadable" is not "none": the iPhone can't read its Keychain now. */
   readonly key: "saved" | "none" | "unreadable";
   readonly settings: DictationSettings;
-  /** The tones that work now; any other writes like Clean. Left out: all of them. */
+  /** The tones that work now; any other writes like Clean. Left out: only those that need no model. */
   readonly tones?: readonly Tone[] | undefined;
   /** Milliseconds since 1970. Left out until the keyboard has run with Full Access. */
   readonly keyboardSeenAt?: number | undefined;

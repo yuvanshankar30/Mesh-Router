@@ -605,8 +605,9 @@ describe("Dictation tab", () => {
   const offTones = () => EVERY_TONE.filter((label) => button(label).disabled);
   const needsMore = ["Casual", "Short", "My own instructions"];
   const NEEDS_MORE =
-    "Casual, Short and My own instructions need a Groq key, or iOS 27.2 with Apple Intelligence. Until then they write like Clean.";
-  const ON_DEVICE = "Done on this iPhone, for the keyboard and this app.";
+    "Casual and Short need a Groq key, or iOS 27.2 with Apple Intelligence. My own instructions need a Groq key. Until then they write like Clean.";
+  const ON_DEVICE =
+    "Done on this iPhone, for the keyboard and this app. Long texts write like Clean. My own instructions need a Groq key.";
 
   it.each([
     {
@@ -620,16 +621,26 @@ describe("Dictation tab", () => {
       initial: {
         key: "none",
         settings: onPhone,
+        tones: ["formal", "clean", "casual", "short", "exact"],
+      },
+      off: ["My own instructions"],
+      says: ON_DEVICE,
+    },
+    {
+      name: "a key that can't be read",
+      initial: {
+        key: "unreadable",
+        settings: onPhone,
         tones: ["formal", "clean", "casual", "short", "exact", "own"],
       },
       off: [],
-      says: ON_DEVICE,
+      says: "Used by the keyboard, this app and the Watch.",
     },
     {
       name: "no key and tones left out",
       initial: { key: "none", settings: onPhone },
-      off: [],
-      says: ON_DEVICE,
+      off: needsMore,
+      says: NEEDS_MORE,
     },
     {
       name: "no key and no model of Apple's",
@@ -652,12 +663,17 @@ describe("Dictation tab", () => {
     expect(button("Formal").getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("shows the box for own instructions without a key only when that tone works", async () => {
+  it("shows the box for own instructions only with a key", async () => {
     const own = { ...onPhone, tone: "own" } as const;
     const box = () => element.querySelector('input[aria-label="My own instructions"]');
     mocks.dictation = createFakeMeshRouterDictation(
       {},
-      { key: "none", settings: own, phone: ready, tones: ["formal", "clean", "exact"] },
+      {
+        key: "none",
+        settings: own,
+        phone: ready,
+        tones: ["formal", "clean", "casual", "short", "exact"],
+      },
     );
     await draw();
     expect(box()).toBeNull();
@@ -668,7 +684,7 @@ describe("Dictation tab", () => {
     root = createRoot(element);
     mocks.dictation = createFakeMeshRouterDictation(
       {},
-      { key: "none", settings: own, phone: ready },
+      { key: "saved", settings: own, phone: ready },
     );
     await draw();
     expect(box()).not.toBeNull();
@@ -737,6 +753,12 @@ describe("Dictation tab", () => {
     expect(footer("Key")).toBe(
       "You need no key for this. With one, Groq writes the tones, and your Watch can use it.",
     );
+    await press("Exact words");
+    await settle();
+    expect(footer("Speech to text")).toContain(
+      "Nothing leaves this iPhone. You get the words as you said them.",
+    );
+    expect(footer("Speech to text")).not.toContain("takes words back");
 
     await act(async () => void mocks.dictation.saveKey("gsk_fake_test_value"));
     await settle();

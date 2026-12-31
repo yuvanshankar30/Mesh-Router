@@ -49,23 +49,26 @@ public nonisolated final class DictationEngine: DictationWriting {
     private let limitScale: Double
     private let phoneSpeech = OSAllocatedUnfairLock<PhoneSpeech?>(initialState: nil)
     /// The text model on this iPhone, for the tones the rules can't write.
-    private let phoneText: PhoneText?
+    let phoneText: PhoneText?
 
     /// The speech model on this iPhone. The app and the keyboard set it as they start; the Watch never does.
     public var phone: PhoneSpeech? {
         get { phoneSpeech.withLock { $0 } }
-        set { phoneSpeech.withLock { $0 = newValue } }
+        set {
+            newValue?.whenClosed { [phoneText] in phoneText?.closed() }
+            phoneSpeech.withLock { $0 = newValue }
+        }
     }
 
     /// Tests bring a configuration whose `protocolClasses` answer in place of Groq, and a text model of their own.
     public init(
         store: DictationStore, configuration: URLSessionConfiguration = .ephemeral, limitScale: Double = 1,
-        textModel: (any TextModel)? = nil
+        textModel: (any TextModel)? = nil, isKeyboard: Bool? = nil
     ) {
         self.store = store
         self.line = DictationLine(configuration, warmAgainAfter: 100 * limitScale)
         self.limitScale = limitScale
-        self.phoneText = textModel.map { PhoneText(store: store, model: $0, limitScale: limitScale) }
+        self.phoneText = textModel.map { PhoneText(store: store, model: $0, limitScale: limitScale, isKeyboard: isKeyboard) }
     }
 
     public func warm() {
@@ -80,6 +83,7 @@ public nonisolated final class DictationEngine: DictationWriting {
     }
 
     public func open() {
+        phoneText?.reopened()
         guard Self.needsGroq(store) else { return line.rest() }
         line.warm { [store] in Self.needsGroq(store) }
     }
@@ -223,7 +227,7 @@ public nonisolated final class DictationEngine: DictationWriting {
             // What the speech model said of the language is gone by now, so the phone guesses it.
             let language = settings.language ?? DictationLanguage.guess(heard, onPhone: onPhone)
             (result.text, result.plainBecause) = try await toned(
-                heard, language: language, named: settings.language, key: key, settings: settings, onStage: nil)
+                heard, language: language, named: settings.language, key: key, settings: settings, isAskedFor: true, onStage: nil)
             result.times.cleanUp = Self.milliseconds(clock.now - started)
         }
         try Task.checkCancellation()
@@ -388,7 +392,7 @@ public nonisolated final class DictationEngine: DictationWriting {
     /// is gone all the same: the rules on the iPhone take the place of a model that didn't answer.
     private func toned(
         _ heard: String, language: String?, named: String?, key: KeyState, settings: DictationSettings,
-        onStage: (@Sendable (DictationStage) -> Void)?
+        isAskedFor: Bool = false, onStage: (@Sendable (DictationStage) -> Void)?
     ) async throws -> (String, PlainReason?) {
         if case .key(let key) = key {
             onStage?(.cleanUp)
@@ -403,7 +407,9 @@ public nonisolated final class DictationEngine: DictationWriting {
         if settings.tone == .formal {
             return (DictationRules.formal(clean, language: language, words: WordList(settings.words).terms), nil)
         }
-        guard let phoneText, phoneText.canWrite(settings.tone, language: language) else { return (clean, nil) }
+        guard let phoneText, phoneText.couldWrite(settings.tone, language: language) else { return (clean, nil) }
+        // After iOS ended the keyboard over it, only a person starts it again, with Try tone again.
+        guard isAskedFor || phoneText.canWrite(settings.tone, language: language) else { return (clean, .cleanupFailed) }
         onStage?(.cleanUp)
         return try await phoneText.write(clean, language: language, settings: settings)
     }

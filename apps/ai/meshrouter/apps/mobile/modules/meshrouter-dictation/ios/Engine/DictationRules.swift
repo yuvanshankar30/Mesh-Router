@@ -115,7 +115,8 @@ nonisolated enum DictationRules {
         and or missing extra last first second third next previous trailing leading single double big huge giant real \
         large small little red oxford serial decimal inverted add adding added remove removing delete deleting insert \
         put type use using used write called named say said says word symbol have has had need needs want wants see is \
-        are was were not in on of for as by from start starts trial time waiting grace free
+        are was were not in on of for as by from start starts trial time waiting grace free replace replacing change \
+        changing launch launched launching
         der die das den dem ein eine einen einer einem kein keine mit ohne und oder im am zum zur dieses diese dieser \
         diesem fehlt fehlende
         le la les un une des du de cette ce sans avec et ou au aller va vais retour passe passer passez revenir pêche \
@@ -154,6 +155,13 @@ nonisolated enum DictationRules {
             let end = $0.range.upperBound
             return isDictated && (end == words.count || speech.pauses(end) || starts.contains(end))
         }
+        // "Il attend à la ligne rouge": as a mark it stands beside another one, or after a pause.
+        let ends = Set(found.map(\.range.upperBound))
+        found = found.filter {
+            let (start, end) = ($0.range.lowerBound, $0.range.upperBound)
+            guard words[start].text == "à", !ends.contains(start), !starts.contains(end) else { return true }
+            return speech.pauses(start) && end < words.count && (speech.pauses(end) || !speech.namesALine(end))
+        }
         guard !found.isEmpty else { return heard }
         return speech.writing(found.map { hit in
             switch hit.mark {
@@ -182,7 +190,9 @@ nonisolated enum DictationRules {
         let rest = String(whole.substring(from: NSMaxRange(request)).drop { !$0.isLetter && !$0.isNumber })
         let isNumbered = !DictationPattern.matches(#"number|nummer|numer|numér"#, in: asked).isEmpty
 
-        guard let (items, after) = numberedItems(rest, language: language) ?? items(rest, language: language) else { return heard }
+        let numbered = numberedItems(rest, language: language)
+        guard let (items, after) = numbered ?? items(rest, language: language) else { return heard }
+        if numbered == nil, isAboutTheList(items, asked: asked) { return heard }
         let cleaned = items.map {
             capitalized($0.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,;:"))))
         }
@@ -197,6 +207,26 @@ nonisolated enum DictationRules {
         let list = ([front] + lines + [capitalized(back)]).filter { !$0.isEmpty }.joined(separator: "\n")
         return DictationCleanup.keepsList(list, heard: heard, taken: []) ? list : heard
     }
+
+    /// An order for an AI may say what the list should be: "Make a bullet list, with all the bugs, and put it in the
+    /// readme". Then it stays a sentence, and so it does where a "no" stands between the items.
+    private static func isAboutTheList(_ items: [String], asked: String) -> Bool {
+        let items = items.map { $0.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "’" }.map(String.init) }
+        guard let first = items.first, let opening = first.first else { return true }
+        // "A bullet list of things we need, milk and eggs."
+        if first.count > 1, !DictationPattern.matches(#"\b(?:of|for|with)$"#, in: asked).isEmpty { return true }
+        return aboutLists.contains(opening) || items.contains { $0.count == 1 && ["no", "nein", "non", "nee", "não", "nu"].contains($0[0]) }
+            || items.contains { !listed.isDisjoint(with: $0) }
+    }
+    private static let aboutLists = words("""
+        with without about of for from in as to on by sorted ordered grouped one no not but if only just please then so i you we it that which \
+        where use keep include add put make sort no at up
+        mit ohne über von für aus in als nach bitte dann ich es nur kein keine wenn nutze sortiert
+        avec sans sur de des du pour en dans par qui que je s'il triée
+        con sin sobre de para en por que yo ordenada
+        """)
+    /// What an order says of the list itself: "put it in the readme".
+    private static let listed = words("it them me sie mir es")
 
     /// "First, buy milk, second, call Sam."
     private static func numberedItems(_ text: String, language: String?) -> ([String], String)? {
@@ -247,24 +277,35 @@ nonisolated enum DictationRules {
     // MARK: Formal
 
     private static let pronouns = "i|you|he|she|it|we|they|there|this|that"
+    private static let subjects = "it|that|there|he|she|what|who|where|here|how"
+    private static let adverbs = "(?:already|never|always|just|not|also|only|ever|really|recently|finally|still|now|since|once|probably|all|both)"
+    /// Words that may follow "has". Those in "-ed" and "-en" that never do, or hardly, are left out.
+    private static let participles = #"(?!(?:red|ten|\w*teen|seven|eleven|open|even|often|when|then|indeed|between|children|men|women|golden|"#
+        + #"wooden|tired|excited|interested|supposed|based|worried|scared|married|confused|located|related)\b)\w+(?:ed|en)|"#
+        + "seen|left|told|made|come|came|lost|found|won|said|sent|paid|kept|held|met|read|put|set|cut|hit|let|run|shown|grown|known|"
+        + "begun|bought|brought|built|caught|felt|fought|heard|led|meant|sat|slept|sold|spent|stood|taught|thought|thrown|understood|"
+        + "worn|flown|drawn|drunk|hurt|quit|shut|split|spread|cost|swum|sung|rung|sunk|stuck|struck|torn|born|sworn|lent|bent|dealt|dug|fed|fled|"
+        + "hung|laid|lain|lit|shot|swept|won|wound"
     /// Changes in this order. The first letter keeps its size.
     private static let writtenOut: [(String, String)] = [
         // "Don't you think": the pronoun comes first. Not "don't you dare", nor "if you don't you will".
-        (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)can't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever)\b)"#, "$1can $2 not"),
-        (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)won't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever)\b)"#, "$1will $2 not"),
-        (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)(do|does|did|is|are|was|were|have|has|had|would|could|should|must)n't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever)\b)"#, "$1$2 $3 not"),
+        (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)can't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever|and|or)\b)"#, "$1can $2 not"),
+        (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)won't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever|and|or)\b)"#, "$1will $2 not"),
+        (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?)(do|does|did|is|are|was|were|have|has|had|would|could|should|must)n't\s+(\#(pronouns))\b(?!\s+(?:dare|worry|ever|and|or)\b)"#, "$1$2 $3 not"),
         // "Isn't Sam coming?" has no pronoun to put first, so it stays.
         (#"((?:^|[.,;:!?…—–\n]\s*|\b(?:why|how|when|where|what|who|and|but|so|or)\s+)["“']?\w+n)'(?=t\b[^.!?\n]*\?)"#, "$1\u{E001}"),
         (#"\bcan't\b"#, "cannot"), (#"\bwon't\b"#, "will not"), (#"\bshan't\b"#, "shall not"),
         (#"\b(do|does|did|is|are|was|were|have|has|had|would|could|should|must|need)n't\b"#, "$1 not"),
-        (#"(?:'ve|\s+have)\s+gotta\b"#, " have to"), (#"(?:'s|\s+has)\s+gotta\b"#, " has to"), (#"\bgotta\b"#, "have to"),
+        (#"(?:'ve|\s+have)\s+gotta\b"#, " have to"), (#"(?:'s|\s+has)\s+gotta\b"#, " has to"),
+        (#"\b(he|she|it|that|this)\s+gotta\b"#, "$1 has to"), (#"\bgotta\b"#, "have to"),
         (#"\b(i|you|we|they|there)'ve\b"#, "$1 have"), (#"\b(would|could|should|might|must)'ve\b"#, "$1 have"),
         (#"\b(you|we|they|who|what|there)'re\b"#, "$1 are"), (#"\bi'm\b"#, "I am"),
         (#"\b(i|you|he|she|it|we|they|there|that|this|who|what)'ll\b"#, "$1 will"),
         // "He's gone home" has, "it's done" is.
-        (#"\b(it|that|there|he|she|what|who|where|here|how)'s(?=\s+(?:(?:already|never|always|just|not|also|only|ever|really|recently)\s+)?(?:been|got|had|become)\b)"#, "$1 has"),
-        (#"\b(he|she|who)'s(?=\s+(?:(?:already|never|always|just|not|also|only|ever|really|recently)\s+)?(?:gone|done)\s+\w)"#, "$1 has"),
-        (#"\b(it|that|there|he|she|what|who|where|here|how)'s\b"#, "$1 is"),
+        (#"\b(\#(subjects))'s(?=\s+(?:\#(adverbs)\s+)*(?:been|got|gotten|had|become)\b)"#, "$1 has"),
+        (#"\b(he|she|who)'s(?=\s+(?:\#(adverbs)\s+)*(?:gone\s+\w|done\s+(?:it|this|that|a|the|his|her|my|your|our|their|all|everything|nothing|well|so)\b))"#, "$1 has"),
+        // "He's seen it" has and "it's seen as" is: with such a word it stays as it was said.
+        (#"\b(\#(subjects))'s\b(?!\s+(?:\#(adverbs)\s+)*(?:\#(participles))\b)"#, "$1 is"),
         (#"\b(i|you|he|she|it|we|they|there|that|who)'d(?=\s+(?:(?:already|never|always|just|also|only|ever|really)\s+)?(?:better|been|done|gone|had)\b)"#, "$1 had"),
         (#"\b(i|you|he|she|it|we|they|there|that|who)'d(?=\s+(?:(?:never|always|just|also|only|really|probably|definitely)\s+)?(?:like|love|be|say|prefer|have|need|want|go|rather|suggest|recommend|appreciate|expect)\b)"#, "$1 would"),
         (#"\bgonna\b"#, "going to"), (#"\bwanna\b"#, "want to"), (#"\bkinda\b"#, "kind of"), (#"\bgimme\b"#, "give me"),
@@ -390,12 +431,25 @@ private nonisolated struct Speech {
         var start = end - 1
         while start > 0, !ends(start) { start -= 1 }
         guard language == "en", !Self.conditions.contains(words[start].text) else { return start }
-        for index in stride(from: start + 1, to: end, by: 1)
-        where gaps[index].contains(",") && index - start >= 3 && Self.unitStarters.contains(words[index].stem) {
-            start = index
+        for index in stride(from: start + 1, to: end, by: 1) where gaps[index].contains(",") {
+            // "Fix the color, check the tests, update the docs" are three orders.
+            if (index - start >= 3 && Self.unitStarters.contains(words[index].stem))
+                || (index - start >= 2 && index + 1 < end && !pauses(index + 1) && Self.orders.contains(words[index].text)) {
+                start = index
+            }
         }
         return start
     }
+
+    /// Whether so much may go at once. A long part, or one with several commas, may hold more than was taken back.
+    private func isOnePart(_ unit: Int, _ start: Int) -> Bool {
+        let inside = unit + 1..<max(unit + 1, start)
+        // "I need the report, the slides, scratch that": these are things, and no sentence of their own.
+        if words[unit].text == "the", !ends(unit), !inside.contains(where: isVerb) { return false }
+        return start - unit <= Self.longestPart && (ends(start) || inside.count { gaps[$0].contains(",") } < 2)
+            && !inside.contains { ["and", "or"].contains(words[$0 - 1].text) && Self.orders.contains(words[$0].text) }
+    }
+    private static let longestPart = 30
 
     // MARK: What is taken back
 
@@ -471,7 +525,36 @@ private nonisolated struct Speech {
     private static let orders = DictationRules.words("""
         open select click go find copy move take add put check run fix press choose pick highlight save turn set remove buy call meet
         tap scroll navigate walk drive close enter type cut paste drag drop push pull start stop install update
+        rename change use switch swap replace edit test build deploy merge commit revert undo restart refactor clean read
+        do keep leave hold pour mix plug unplug wash turn
         """)
+    /// "Delete that" and "ignore that" with nothing before them may be meant for the reader.
+    private static let plainOrder = #"^(?:please )?(?:(?:delete|erase|ignore|strike|disregard|forget(?: about)?) (?:that|it|this)|"#
+        + #"(?:lösche?|streich) das(?: wieder)?|vergiss (?:das|es)|(?:borra|elimina|tacha|olvida) eso|(?:efface|supprime|oublie) (?:ça|cela)|"#
+        + #"cancella questo|apaga isso|(?:schrap|vergeet) dat|[șş]terge asta)$"#
+    /// After "I lost my keys" these are an answer to it, and take nothing back.
+    private static let mild = #"^(?:never ?mind|egal|laisse tomber|lascia (?:stare|perdere)|laat maar|deixa (?:pra|para) lá|olvídalo|dimenticalo|las-o(?: baltă)?|lasă)$"#
+
+    private static let yeses: [String: Set<String>] = [
+        "de": ["ja"], "es": ["sí"], "fr": ["oui"], "it": ["sì"], "pt": ["sim"], "nl": ["ja"], "ro": ["da"],
+    ]
+    private func isYes(_ index: Int) -> Bool {
+        (Self.yeses[language ?? "en"] ?? ["yes", "yeah", "yep"]).contains(words[index].text)
+    }
+    private static let noes: [String: Set<String>] = [
+        "en": DictationRules.words("no not cannot never nobody nothing none nowhere neither nor without hardly dont cant wont"),
+        "de": DictationRules.words("nicht kein keine keinen keinem keiner nie niemals niemand nichts nein ohne"),
+        "es": DictationRules.words("no nunca nadie nada ningún ninguna ni sin tampoco"),
+        "fr": DictationRules.words("ne pas jamais rien aucun aucune non sans"),
+        "it": DictationRules.words("non no mai niente nessuno nessuna senza"), "pt": DictationRules.words("não nunca nem sem ninguém nada"),
+        "nl": DictationRules.words("niet geen nooit niets niemand nee zonder"), "ro": DictationRules.words("nu niciodată nimic nimeni fără"),
+    ]
+    /// "Don't use tabs, no, use spaces": with a "not" before the new words they would say the opposite.
+    private func holdsNo(_ range: Range<Int>) -> Bool {
+        range.drop { DictationCleanup.openers.contains(words[$0].text) }.contains {
+            Self.noes[language ?? "en"]?.contains(words[$0].text) == true || (isEnglish && words[$0].text.hasSuffix("n't"))
+        }
+    }
 
     /// The text without what this mark takes back, or null when that is not clear.
     func takeBack(_ mark: Mark) -> String? {
@@ -479,6 +562,13 @@ private nonisolated struct Speech {
         // Nothing before it: an order for the reader.
         guard words[..<start].contains(where: { !DictationCleanup.openers.contains($0.text) }) else { return nil }
         let before = words[start - 1].text
+        // "The buttons are Yes, No, Cancel" and "5, no, 6, yes" are lists.
+        if isYes(start - 1) { return nil }
+        if mark.range.count == 1, Self.noes[language ?? "en"]?.contains(mark.text) == true {
+            if words[start].isCapital, !ends(start) { return nil }
+            let first = (0...start).last(where: ends) ?? 0
+            if (first + 1..<max(first + 1, next(after: start, where: ends))).contains(where: isYes) { return nil }
+        }
         if !pauses(start), Self.content.contains(before) || Self.sayings.contains(before) { return nil }
         if Self.sayings.contains(before), !ends(start) { return nil }
         if core.hasPrefix("make that") || core.hasPrefix("i mean"), !pauses(start), mark.range.count < 3 { return nil }
@@ -496,14 +586,26 @@ private nonisolated struct Speech {
         if ["actually", "you know what"].contains(mark.text) , mark.isStrong {
             return startAgain(mark, unit, after) ?? (doesItInstead(unit, start, after) ? without(from: unit, mark, after) : nil)
         }
+        // "Turn it off, wait, turn it on" are three orders. "Meet at 3, wait, at 4" is a slip.
+        if mark.text == "wait", isOrder(unit, after), !(isPlace(after) && isFragment(after)) { return nil }
         if isWeak, !saysNo || has(Self.weak, mark.text) {
-            // "Go to the settings. Go back. Go to the profile." are orders for the reader.
-            if Self.orders.contains(words[unit].text), words[unit].text != "buy", words[unit].text != "call" { return nil }
+            // "Go to the settings. Go back. Go to the profile." and "if it fails, start over" are for the reader.
+            if isOrder(unit, nil), words[unit].text != "buy", words[unit].text != "call" { return nil }
+            if Self.conditions.contains(words[unit].text) { return nil }
             return startAgain(mark, unit, after, onlyWhole: true)
         }
+        // "The first test fails. Ignore that. The second one matters." is said to the reader.
+        if ends(start), core == mark.text, has(Self.plainOrder, core) { return isFragment(after) ? nil : startAgain(mark, unit, after) }
         if let text = slip(mark, unit, after) { return text }
-        guard mark.isStrong, !isWeak, takesWholeUnit(mark, core, unit, after) else { return nil }
+        guard mark.isStrong, !isWeak, isOnePart(unit, start), takesWholeUnit(mark, core, unit, after) else { return nil }
         return without(from: unit, mark, after)
+    }
+
+    /// Whether this part tells the reader to do something. A verb we don't know shows when it is said again.
+    private func isOrder(_ unit: Int, _ after: Int?) -> Bool {
+        guard let first = words[unit...].firstIndex(where: { !DictationCleanup.openers.contains($0.text) }) else { return false }
+        return Self.orders.contains(words[first].text)
+            || (after.map { words[$0].text == words[first].text && !isSmall($0) && words[$0].stem != "let" } ?? false)
     }
 
     private func has(_ pattern: String, _ text: String) -> Bool { !DictationPattern.ranges(pattern, in: text).isEmpty }
@@ -542,7 +644,9 @@ private nonisolated struct Speech {
         let letters = (written as String).filter { $0.isLetter || $0.isNumber }.count
         guard mark.isStrong || isAll, !["actually", "you know what"].contains(mark.text), takesAll || (ends(start) && letters < 60)
         else { return nil }
+        if !isAll, core(mark) == mark.text, has(Self.plainOrder, mark.text), !takesAll { return nil }
         let unit = isAll ? 0 : unit(before: start)
+        guard isAll || isOnePart(unit, start) else { return nil }
         // "If it is too much work, never mind" and "It's fine, never mind" are whole messages.
         if !ends(start), Self.conditions.contains(words[unit].text) { return nil }
         if core(mark) == "never mind", ["it's", "that's", "thanks", "thank", "sorry", "no", "okay", "ok"].contains(words[unit].text) { return nil }
@@ -559,6 +663,9 @@ private nonisolated struct Speech {
         let start = mark.range.lowerBound
         if isFragment(after) || sentence(after).count < 2 { return false }
         if !ends(start), Self.conditions.contains(words[unit].text) { return false }
+        if core == mark.text, has(Self.plainOrder, core) { return false }
+        // Only something asked for can be no longer needed.
+        if has(Self.mild, mark.text), !gaps[start].contains("?"), !isAsked(unit) { return false }
         let isLiteral = has(Self.literal, core)
         if isLiteral {
             let isPlain = core == mark.text
@@ -577,6 +684,12 @@ private nonisolated struct Speech {
         let asksForList = { (range: NSRange) in !DictationPattern.ranges(DictationCleanup.listRequest, in: line.substring(with: range)).isEmpty }
         return !asksForList(NSRange(location: words[unit].start, length: words[start - 1].end - words[unit].start))
             || asksForList(NSRange(location: words[after].start, length: line.length - words[after].start))
+    }
+
+    /// "Ask Sam to review it", "can you call me".
+    private func isAsked(_ unit: Int) -> Bool {
+        isRequest(unit) || isOrder(unit, nil)
+            || words[unit...].first { !DictationCleanup.openers.contains($0.text) }.map { DictationCleanup.askingWords.contains($0.text) } == true
     }
 
     /// "It's not": about what was said before, so that must stay.
@@ -622,7 +735,7 @@ private nonisolated struct Speech {
         let isBare = mark.range.count == 1 && alone.contains(mark.text) && !pauses(mark.range.upperBound)
         if isBare, mark.text == "wait" { return nil }
         if !isBare || mark.text == "actually" || mark.text == "rather", let text = startAgain(mark, unit, after) { return text }
-        let (from, isSwap) = withoutLeadIn(after)
+        let (from, isSwap) = withoutLeadIn(after, unit, mark.range.lowerBound)
         guard from < words.count else { return nil }
         if !isBare || mark.text == "actually" || mark.text == "rather", let text = samePlace(mark, unit, from) { return text }
         if let text = sameKind(mark, unit, from, namesToo: !isBare || mark.text == "actually" || mark.text == "rather") { return text }
@@ -641,14 +754,18 @@ private nonisolated struct Speech {
         if startsPhrase(after), isFragment(after), let text = samePlace(mark, unit, after) { return text }
         let most = min(4, sentence(after).count)
         var found: Int?
-        for length in stride(from: most, through: isSoft ? 3 : 2, by: -1) where found == nil {
+        for length in stride(from: most, through: isSoft || onlyWhole ? 3 : 2, by: -1) where found == nil {
             let again = words[after..<(after + length)].map(\.text)
             guard start - unit >= length else { continue }
             // "She is" or "das ist" alone says too little: "She is in Paris, no, she is not coming back".
             if length == 2, !mark.isStrong, !isFragment(after), (after..<(after + 2)).allSatisfy(isSmall) { continue }
             found = (unit...(start - length)).last { words[$0..<($0 + length)].map(\.text) == again }
             // "We take the train, or rather the train takes us": nothing was said another way.
-            if let cut = found, cut > unit, cut + length == start, after + length < words.count, !isPlace(after + length) { return nil }
+            if let cut = found, cut > unit, cut + length == start, after + length < words.count {
+                // Nor by "move the file to the folder, no, the folder to the file".
+                let goesOn = words[(after + length)..<max(after + length, clause(after).upperBound)].map(\.text)
+                if !isPlace(after + length) || words[unit..<cut].indices.contains(where: { !isSmall($0) && goesOn.contains(words[$0].text) }) { return nil }
+            }
         }
         // "Call Sam, no, call Priya", and "turn left at the light, no, turn right at the light".
         let part = clause(after)
@@ -657,7 +774,7 @@ private nonisolated struct Speech {
            words[start - part.count].text == words[after].text, !isSmall(after) {
             found = start - part.count
         }
-        guard let cut = found else { return nil }
+        guard let cut = found, start - cut <= Self.longestPart, !holdsNo(unit..<cut) else { return nil }
         let isFromStart = words[unit..<cut].allSatisfy { DictationCleanup.openers.contains($0.text) }
         if onlyWhole, !isFromStart { return nil }
         // "Tell Sam the report is late. Never mind, the report is here."
@@ -666,12 +783,17 @@ private nonisolated struct Speech {
         return joined(cut, after, asks: gaps[start].contains("?"))
     }
 
+    /// "To the team, no wait, just to Sam". Not "to Sam and to Tom, no wait, just to Tom": there "just" says it all.
+    private func isJust(_ index: Int, _ unit: Int, _ start: Int) -> Bool {
+        words[index].text == "just" && isPlace(index + 1) && words[unit..<start].count { $0.text == words[index + 1].text } == 1
+    }
+
     /// "Make it 5" and "it's at 4": where the new words begin.
-    private func withoutLeadIn(_ after: Int) -> (from: Int, isSwap: Bool) {
+    private func withoutLeadIn(_ after: Int, _ unit: Int, _ start: Int) -> (from: Int, isSwap: Bool) {
         var from = after
         if from + 1 < words.count, !pauses(from + 1) || words[from].text == "actually",
            ["rather", "actually", "well", "okay", "ok", "maybe", "better", "mejor", "plutôt", "lieber", "besser", "meglio", "melhor", "liever"]
-            .contains(words[from].text) {
+            .contains(words[from].text) || isJust(from, unit, start) {
             from += 1
         }
         let clause = clause(from)
@@ -705,7 +827,12 @@ private nonisolated struct Speech {
         "it": DictationRules.words("a al alla in con per su"), "pt": DictationRules.words("em no na com para ao às"),
         "nl": DictationRules.words("op aan met voor naar bij om"), "ro": DictationRules.words("cu pentru din pe la"),
     ]
-    private func isArticle(_ index: Int) -> Bool { Self.articles[language ?? "en"]?.contains(words[index].text) == true }
+    private func isArticle(_ index: Int) -> Bool {
+        guard Self.articles[language ?? "en"]?.contains(words[index].text) == true else { return false }
+        // "Le ho trovate" and "les ai vus": them, and not "the".
+        return isEnglish || index + 1 >= words.count || !Self.helpers.contains(words[index + 1].text)
+    }
+    private static let helpers = DictationRules.words("ho hai ha abbiamo avete hanno he has hemos han ai as a avons avez ont est è")
     private func isPlace(_ index: Int) -> Bool { Self.places[language ?? "en"]?.contains(words[index].text) == true }
     /// "To Priya" and "the blue one" need what was said before them.
     private func startsPhrase(_ index: Int) -> Bool { isPlace(index) || isArticle(index) }
@@ -755,6 +882,11 @@ private nonisolated struct Speech {
            !Self.links.contains(words[subject - 1].text), words[unit..<cut].contains(where: { !DictationCleanup.openers.contains($0.text) }) {
             return nil
         }
+        // Nor does "at 6 the bus comes".
+        let own = new.dropFirst(2).prefix { !Self.links.contains(words[$0].text) }
+        if isPlace(from), own.contains(where: isVerb), words[unit..<cut].contains(where: { !DictationCleanup.openers.contains($0.text) }) {
+            return nil
+        }
         // "Go to the party" and "to be honest": a thing and a deed.
         if first == "to" {
             let isThing = { (index: Int) in
@@ -800,7 +932,9 @@ private nonisolated struct Speech {
     private func isFragment(_ after: Int) -> Bool {
         let sentence = sentence(after)
         if sentence.count == 1 { return true }
-        guard let first = sentence.first(where: { !DictationCleanup.openers.contains(words[$0].text) }) else { return true }
+        guard var first = sentence.first(where: { !DictationCleanup.openers.contains(words[$0].text) }) else { return true }
+        // "Just to Sam."
+        if ["just", "only"].contains(words[first].text), first + 1 < sentence.upperBound, startsPhrase(first + 1) { first += 1 }
         if ["because", "that", "which", "who", "and", "or", "than", "weil", "dass", "und", "que", "porque", "parce", "y", "et"].contains(words[first].text) { return true }
         let hasSubject = sentence.dropFirst().contains { Self.subjects.contains(words[$0].stem) && !Self.links.contains(words[$0 - 1].text) }
         if isPlace(first) { return !hasSubject }
@@ -869,6 +1003,7 @@ private nonisolated struct Speech {
         let word = words[index]
         return word.isCapital && word.text.count > 1 && !ends(index) && word.stem != "i" && !Self.days.contains(word.text)
             && !Self.months.contains(word.text) && !isNumber(index) && !DictationCleanup.greetings.contains(word.text)
+            && !isYes(index) && !["no", "ok", "okay"].contains(word.text)
     }
     /// "3 pm" is one time.
     private func withUnit(_ item: Range<Int>, _ limit: Int) -> Range<Int> {
@@ -892,6 +1027,15 @@ private nonisolated struct Speech {
             found = (.day, from..<day.range.upperBound)
         }
         guard let new = found, new.kind != .name || namesToo else { return nil }
+        // "We won 3 to 2, no, 4 to 2": the same words with other numbers.
+        if new.kind == .number, clause.count > 1, start - clause.count >= unit {
+            let old = (start - clause.count)..<start
+            if zip(old, clause).allSatisfy({ words[$0].text == words[$1].text || (isNumber($0) && isNumber($1)) }) {
+                return replacing(old, with: clause, mark)
+            }
+        }
+        // "Set the size to 5, no 6 allowed."
+        if new.kind == .number, mark.text == "no", !pauses(from), withUnit(new.range, clause.upperBound).upperBound < clause.upperBound { return nil }
         var olds: [Range<Int>] = []
         var index = unit
         while index < start {
@@ -943,7 +1087,7 @@ private nonisolated struct Speech {
 
     /// 4. "Let's have pizza. No wait, pasta."
     private static let oneWordMarks = #"no,? wait|wait,? no|actually no|no actually|hold on|hang on|i mean|or rather|scratch that|oh no|besser gesagt|"#
-        + #"ich mein|mejor dicho|quiero decir|ou plutôt|je v(?:eux|oulais) dire|nein warte"#
+        + #"ich mein|mejor dicho|ou plutôt|nein warte"#
     private static let asides = DictationRules.words("""
         whatever obviously seriously really honestly sure maybe yeah yes no well right okay ok hello hey come look wow bye thanks thank please sir
         guys everyone man mate again anyway instead love dear now later stop wait go never always probably definitely basically literally like
@@ -952,20 +1096,23 @@ private nonisolated struct Speech {
 
     private func oneWord(_ mark: Mark, _ unit: Int, _ after: Int, _ from: Int) -> String? {
         let start = mark.range.lowerBound
-        guard has(Self.oneWordMarks, mark.text), !pauses(from) || from == after else { return nil }
+        // "Je veux dire merci" may be all it says, and needs a pause for a correction.
+        let isSaying = ["je veux dire", "je voulais dire", "quiero decir"].contains(mark.text) && pauses(after)
+        guard has(Self.oneWordMarks, mark.text) || isSaying, !pauses(from) || from == after else { return nil }
         var new = clause(from), start0 = unit
         let last = words[start - 1]
         // "It's done" in the place of "is late".
-        if new.count == 2, ["it's", "that's"].contains(words[from].text) {
+        if ["it's", "its", "that's"].contains(words[after].text) {
             guard start - unit > 2, ["is", "are", "was", "it's", "that's"].contains(words[start - 2].text) else { return nil }
-            new = (from + 1)..<new.upperBound
+            if from == after, new.count == 2 { new = (from + 1)..<new.upperBound }
         }
         guard new.count == 1, new.upperBound == words.count || ends(new.upperBound) || startsClause(new.upperBound) else { return nil }
         // The words that ask for a list don't count.
         if let colon = (unit + 1..<start).last(where: { gaps[$0].contains(":") }) { start0 = colon }
         guard (2...5).contains(start - start0) || (start0 != unit && start - start0 == 1) else { return nil }
         let word = words[new.lowerBound]
-        if item(new.lowerBound, new.upperBound) != nil || Self.asides.contains(word.text) || word.text.hasSuffix("ly") { return nil }
+        let isTurn = ["left", "right"].contains(word.text) && ["left", "right"].contains(last.text)
+        if item(new.lowerBound, new.upperBound) != nil || (Self.asides.contains(word.text) && !isTurn) || word.text.hasSuffix("ly") { return nil }
         if startsPhrase(start - 1) || isVerb(start - 1) || word.text.contains("'") { return nil }
         if Self.persons.contains(word.text) != Self.persons.contains(last.text) { return nil }
         if item(start - 1, start) != nil { return isName(start - 1) && word.isCapital ? replacing((start - 1)..<start, with: new, mark) : nil }
@@ -983,6 +1130,7 @@ private nonisolated struct Speech {
     /// `old` before the mark becomes `new` after it. What stands between them stays, and the mark goes.
     private func replacing(_ old: Range<Int>, with new: Range<Int>, _ mark: Mark) -> String? {
         let start = mark.range.lowerBound
+        if holdsNo(unit(before: start)..<old.lowerBound) || holdsNo(old.upperBound..<max(old.upperBound, start)) { return nil }
         var piece = written.substring(with: NSRange(location: words[new.lowerBound].start, length: words[new.upperBound - 1].end - words[new.lowerBound].start))
         if ends(old.lowerBound), words[old.lowerBound].isCapital {
             piece = DictationRules.capitalized(piece)
@@ -1042,6 +1190,8 @@ private nonisolated struct Speech {
 
     private static let phrases = DictationRules.words("no very that had nous vous bye so really")
 
+    private static let saidTwice: Set<String> = ["thank you", "i love you", "love you", "well done", "tell me", "look at that", "come on", "good night"]
+
     /// Whether the same words stand twice in a row by mistake.
     func isRepeat(_ first: Range<Int>, _ second: Range<Int>, of stutters: Set<String>) -> Bool {
         let said = words[first].map(\.text), next = second.upperBound
@@ -1055,6 +1205,9 @@ private nonisolated struct Speech {
             if words[index].isCapital, words[index].stem != "i", !(index == first.lowerBound && ends(index)) { return false }
         }
         if said.count > 1 {
+            // "What I do I do for you" and "the company the company bought".
+            if !pauses(second.lowerBound), !pauses(first.lowerBound) || isArticle(first.lowerBound) { return false }
+            if Self.saidTwice.contains(said.joined(separator: " ")) { return false }
             // "Again and again and again", "over and over and".
             if ["and", "or", "by", "after"].contains(said[said.count - 1]), !pauses(second.lowerBound) { return false }
             if first.lowerBound > 0, words[first.lowerBound - 1].text == said[said.count - 1] { return false }
@@ -1071,6 +1224,11 @@ private nonisolated struct Speech {
         case "to": return !["go", "going", "went", "come", "listen", "talk", "used", "up"].contains(before)
         default: return true
         }
+    }
+
+    /// "À la ligne 5", "à la ligne de départ", "à la ligne rouge".
+    func namesALine(_ index: Int) -> Bool {
+        isNumber(index) || ["de", "du", "des", "rouge", "verte", "bleue", "jaune", "noire", "blanche", "suivante"].contains(words[index].text)
     }
 
     /// Whether "comma" is meant as the mark here, and not as the word.

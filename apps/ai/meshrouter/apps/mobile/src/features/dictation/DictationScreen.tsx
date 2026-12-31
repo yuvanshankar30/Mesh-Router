@@ -315,6 +315,8 @@ function TryItSection() {
 }
 
 const MODEL_KEEP_AWAKE = "dictation-model";
+/** What the iPhone writes without a key or a text model. */
+const RULE_TONES: readonly Tone[] = ["formal", "clean", "exact"];
 
 /** Groq, or the model on this iPhone with its download. */
 function SpeechSection(props: {
@@ -322,6 +324,8 @@ function SpeechSection(props: {
   readonly onPhone: boolean;
   /** Also true for a key that can't be read now: the next dictation may use it. */
   readonly hasKey: boolean;
+  /** Word for word, without any clean-up. */
+  readonly exact: boolean;
   /** Said when the model doesn't know the chosen language. */
   readonly languageProblem: string | undefined;
   readonly onChoose: (speech: "groq" | "phone") => void;
@@ -362,7 +366,9 @@ function SpeechSection(props: {
     onPhone &&
       (hasKey
         ? gt`Your recording stays on this iPhone. For a tone, the words go to ${{ provider: "Groq" }}. Choose Exact words and nothing leaves the iPhone. Without internet, the iPhone cleans up the words itself, without the tone.`
-        : gt`Nothing leaves this iPhone. It also takes words back, writes the lists and marks you say, and removes “um”.`),
+        : props.exact
+          ? gt`Nothing leaves this iPhone. You get the words as you said them.`
+          : gt`Nothing leaves this iPhone. It also takes words back, writes the lists and marks you say, and removes “um”.`),
     downloads &&
       gt`Wi-Fi only. Needs 2 GB free. Keep ${{ product: "MeshRouter" }} open until it’s done.`,
     (shown || ready) && gt`Check numbers and names: the model sometimes gets them wrong.`,
@@ -555,7 +561,8 @@ function DictationPage({
   const onPhone = settings.speech === "phone";
   const canChooseLanguage = hasKey || onPhone;
   // Without a key the iPhone does the tones itself, and only some may work.
-  const toneWorks = (tone: Tone) => hasKey || (onPhone && (state.tones ?? TONES).includes(tone));
+  const toneWorks = (tone: Tone) =>
+    hasKey || (onPhone && (state.tones ?? RULE_TONES).includes(tone));
   const keyUnreadable = state.key === "unreadable";
   const checklist = dictationChecklist({ state, microphoneGranted: microphone === "granted" });
   const expiry = signingExpiry(state.worksUntil, now);
@@ -571,13 +578,14 @@ function DictationPage({
     wordsDraft !== null &&
     formatWordsText(parseWordsText(wordsDraft)) !== formatWordsText(settings.words);
   const privacy = gt`With your key, your recording, its words and your tone, language and word settings go straight to ${{ provider: "Groq" }}. ${{ provider: "Groq" }} may keep some for up to 30 days to fix faults or check abuse.`;
-  const toneFooter = hasKey
+  // A key that can't be read now still brings all the tones.
+  const toneFooter = toneWorks("own")
     ? gt`Used by the keyboard, this app and the Watch.`
     : !onPhone
       ? needsKey
-      : (["casual", "short", "own"] as const).some(toneWorks)
-        ? gt`Done on this iPhone, for the keyboard and this app.`
-        : gt`Casual, Short and My own instructions need a ${{ provider: "Groq" }} key, or iOS 27.2 with Apple Intelligence. Until then they write like Clean.`;
+      : toneWorks("casual") || toneWorks("short")
+        ? gt`Done on this iPhone, for the keyboard and this app. Long texts write like Clean. My own instructions need a ${{ provider: "Groq" }} key.`
+        : gt`Casual and Short need a ${{ provider: "Groq" }} key, or iOS 27.2 with Apple Intelligence. My own instructions need a ${{ provider: "Groq" }} key. Until then they write like Clean.`;
   const keyProblem = keyFailed
     ? say(dictationProblemMessage("failed"))
     : keyResult && !keyResult.saved
@@ -970,6 +978,7 @@ function DictationPage({
           phone={state.phone}
           onPhone={onPhone}
           hasKey={state.key !== "none"}
+          exact={settings.tone === "exact"}
           languageProblem={
             isLanguageOnPhone(settings.language)
               ? undefined

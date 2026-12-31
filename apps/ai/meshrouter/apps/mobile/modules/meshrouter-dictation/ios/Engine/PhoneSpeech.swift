@@ -62,6 +62,7 @@ public nonisolated final class PhoneSpeech: Sendable {
         var rest: Task<Void, Never>?
         /// The last work on the compiled copies, so the next waits for it.
         var copies: Task<Void, Never>?
+        var whenClosed: (@Sendable () -> Void)?
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -131,6 +132,9 @@ public nonisolated final class PhoneSpeech: Sendable {
     /// The person wants it once more after it was stopped.
     public func tryAgain() { PhoneWork.allCases.forEach(store.end) }
 
+    /// Runs at each `closed`. The engine tells its text model with it.
+    func whenClosed(_ action: (@Sendable () -> Void)?) { state.withLock { $0.whenClosed = action } }
+
     /// The keyboard closed, or the app went behind another. iOS may end the process now without a fault of ours.
     /// The model goes at once, or when what it is doing ends.
     public func closed() {
@@ -140,6 +144,7 @@ public nonisolated final class PhoneSpeech: Sendable {
             state.isExpected = false
             return (running, Self.letGo(&state))
         }
+        state.withLock { $0.whenClosed }?()
         // Only the notes of this process. Those iOS left by ending an earlier one still count.
         running.forEach(store.takeBack)
         finish(unloads)
