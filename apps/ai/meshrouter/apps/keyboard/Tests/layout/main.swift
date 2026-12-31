@@ -1,6 +1,7 @@
 import UIKit
 
-// Where things sit on the keyboard's screen, at the sizes of real phones, against voice-look.md.
+// The bar, dictation, tones and settings on the keyboard's screen, at the sizes of real phones. The keys are a
+// stand-in here: `Tests/keys` checks the real ones.
 
 var failures = 0
 func check(_ condition: Bool, _ name: String) {
@@ -17,36 +18,99 @@ func shown(_ view: UIView) -> Bool {
     !view.isHidden && view.alpha > 0 && (view.superview.map(shown) ?? true)
 }
 
+final class StandInKeys: UIView, KeyArea {
+    var onEvent: ((KeyEvent) -> Void)?
+    var onTouch: ((KeyKind) -> Void)?
+    var onLetters: (([KeyFrame]) -> Void)?
+    let globe: UIControl = UIButton()
+    var looks: [KeyLook] = []
+    var cancels = 0
+    func show(_ look: KeyLook) { looks.append(look) }
+    func cancelTouches() { cancels += 1 }
+    func freeMemory() {}
+}
+
+let words = [Suggestion(text: "path", kind: .typed), Suggestion(text: "paths"), Suggestion(text: "pathway")]
+
+func typing(
+    _ suggestions: [Suggestion] = words, inWord: Bool = true, atStart: Bool = false
+) -> TypingState {
+    TypingState(suggestions: suggestions, isInWord: inWord, isAtStart: atStart)
+}
+
+func card(_ text: String, _ titles: [String]) -> KeyboardNotice {
+    KeyboardNotice(
+        text: text,
+        buttons: titles.map { KeyboardButton(title: $0, action: $0 == "Discard" ? .discard : .dictate) })
+}
+
+func note(_ message: KeyboardMessage, button: String? = nil) -> KeyboardNotice {
+    KeyboardNotice(
+        text: message.text,
+        buttons: button.map { [KeyboardButton(title: $0, action: .tryToneAgain)] } ?? [], isNote: true)
+}
+
+func state(_ phase: KeyboardState.Phase = .idle, _ change: (inout KeyboardState) -> Void = { _ in }) -> KeyboardState {
+    var state = KeyboardState()
+    state.phase = phase
+    change(&state)
+    return state
+}
+
 final class Screen {
-    let keyboard = KeyboardView()
+    let keys = StandInKeys()
+    let keyboard: KeyboardView
+    let sizes: KeySizes
     let at: String
     var tapped: [KeyboardAction] = []
+    var voice: [Bool] = []
+    var picked: [Suggestion] = []
+    var saved: [TypingSettings] = []
+    var forgot = 0
+    var warmed = 0
+    var time = 100.0
 
-    init(_ width: CGFloat, _ size: UIContentSizeCategory = .large, globe: Bool = false) {
-        at = "at \(Int(width)) \(size.rawValue.dropFirst(23))\(globe ? " with globe" : "")"
-        keyboard.traitOverrides.preferredContentSizeCategory = size
+    init(_ width: CGFloat, _ category: UIContentSizeCategory = .large) {
+        at = "at \(Int(width)) \(category.rawValue.dropFirst(23))"
+        sizes = KeySizes(width: width)
+        keyboard = KeyboardView(keys: keys)
+        keyboard.traitOverrides.preferredContentSizeCategory = category
         keyboard.updateTraitsIfNeeded()
-        keyboard.globe.isHidden = !globe
-        keyboard.frame = CGRect(x: 0, y: 0, width: width, height: keyboard.height(for: width))
+        keyboard.frame = CGRect(x: 0, y: 0, width: width, height: sizes.height)
+        keyboard.now = { [unowned self] in time }
         keyboard.onAction = { [unowned self] in tapped.append($0) }
-        show(KeyboardState())
+        keyboard.onTouchDown = { [unowned self] in warmed += 1 }
+        keyboard.onVoice = { [unowned self] in voice.append($0) }
+        keyboard.onSuggestion = { [unowned self] in picked.append($0) }
+        keyboard.onSettings = { [unowned self] in saved.append($0) }
+        keyboard.onForgetWords = { [unowned self] in forgot += 1 }
+        show()
     }
 
-    func show(_ state: KeyboardState, _ notice: KeyboardNotice? = nil, last: Bool = false) {
-        keyboard.show(state, notice: notice, barOffersLast: last)
+    func layout() {
         keyboard.setNeedsLayout()
         keyboard.layoutIfNeeded()
-        for button in all(KeyButton.self, in: keyboard) { button.layoutIfNeeded() }
+        for view in all(UIView.self, in: keyboard) { view.layoutIfNeeded() }
     }
-    func show(_ phase: KeyboardState.Phase) {
-        var state = KeyboardState()
-        state.phase = phase
-        show(state)
+
+    func show(
+        _ state: KeyboardState = KeyboardState(), _ notice: KeyboardNotice? = nil, last: Bool = false,
+        open: Bool = false
+    ) {
+        // Long enough after whatever closed before, so touches count again.
+        time += 1
+        keyboard.show(state, notice: notice, barOffersLast: last, isVoiceOpen: open)
+        layout()
     }
-    func card(_ text: String, _ titles: [String]) {
-        show(KeyboardState(), KeyboardNotice(
-            text: text, buttons: titles.map { KeyboardButton(title: $0, action: $0 == "Discard" ? .discard : .dictate) }))
+    func type(_ typing: TypingState) {
+        keyboard.show(typing)
+        layout()
     }
+    func settings(_ settings: TypingSettings = TypingSettings(), access: Bool = true, learned: Bool = true) {
+        keyboard.show(settings, hasFullAccess: access, hasLearnedWords: learned)
+        layout()
+    }
+
     var buttons: [KeyButton] { all(KeyButton.self, in: keyboard).filter(shown) }
     func button(_ name: String) -> KeyButton? {
         buttons.first { $0.title == name || $0.accessibilityLabel == name }
@@ -55,151 +119,476 @@ final class Screen {
     func face(_ name: String) -> CGRect {
         button(name).map { $0.convert($0.faceFrame, to: keyboard) } ?? .null
     }
+    func frame(_ view: UIView) -> CGRect { view.convert(view.bounds, to: keyboard) }
     func label(_ text: String) -> UILabel? {
         all(UILabel.self, in: keyboard).first { shown($0) && ($0.attributedText?.string ?? $0.text) == text }
     }
-    func tap(_ name: String) { button(name)?.sendActions(for: .touchUpInside) }
-    /// What a finger at the middle of `rect` would touch.
+    func tap(_ name: String) {
+        check(button(name) != nil, "\(name) to tap \(at)")
+        button(name)?.sendActions(for: .touchUpInside)
+        layout()
+    }
+    func press(_ name: String) {
+        button(name)?.sendActions(for: .touchDown)
+        layout()
+    }
     func hit(_ rect: CGRect) -> UIView? { keyboard.hitTest(CGPoint(x: rect.midX, y: rect.midY), with: nil) }
-}
+    /// Whether a finger at the middle of `name` reaches it.
+    func reaches(_ name: String) -> Bool {
+        guard let button = button(name) else { return false }
+        return hit(face(name)) === button
+    }
+    var keyArea: CGRect { CGRect(x: 0, y: sizes.bar, width: sizes.width, height: sizes.area) }
+    var bar: CGRect { CGRect(x: 0, y: 0, width: sizes.width, height: sizes.bar) }
+    var row: SettingsRow? { all(SettingsRow.self, in: keyboard).first { shown($0) } }
+    func settingsRow(_ title: String) -> SettingsRow? {
+        all(SettingsRow.self, in: keyboard).first { shown($0) && $0.title == title }
+    }
+    var scroll: UIScrollView? { all(SettingsPanel.self, in: keyboard).first?.scroll }
 
-let phases: [KeyboardState.Phase] = [.starting, .listening, .writing(slow: false), .writing(slow: true)]
-
-// The look's own numbers.
-do {
-    let screen = Screen(393)
-    check(screen.keyboard.bounds.height == 248, "248 high")
-    check(screen.face("Dictate") == CGRect(x: 8, y: 90, width: 377, height: 64), "Dictate \(screen.face("Dictate"))")
-    check(screen.face("Tone").height == 36 && screen.button("Tone")!.bounds.height == 44, "a 36 pill, 44 to touch")
-    check(screen.face("Space").width == 99 && screen.face("Space").height == 48, "space \(screen.face("Space"))")
-    check(screen.face("Delete").width == 52 && screen.face("Return").width == 64, "delete and return")
-    screen.show(.listening)
-    check(screen.face("Cancel dictation") == CGRect(x: 8, y: 120, width: 110, height: 64), "Cancel")
-    check(screen.face("Done") == CGRect(x: 124, y: 120, width: 261, height: 64), "Done \(screen.face("Done"))")
-    let sideways = Screen(852)
-    check(sideways.keyboard.bounds.height == 176, "176 high sideways")
-    check(sideways.face("Dictate").width == 640 && sideways.face("Dictate").midX == 426, "640 in the middle")
-}
-
-for width in [320.0, 375, 393, 440, 667, 956] {
-    for size in [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge] {
-        for globe in [false, true] {
-            let screen = Screen(width, size, globe: globe)
-            let at = screen.at
-            let height = screen.keyboard.bounds.height
-            let sideways = width > 500
-            check(height <= (sideways ? 236 : 400), "not too high \(at): \(height)")
-            if size == .large, width > 320 { check(height == (sideways ? 176 : 248), "height \(at): \(height)") }
-
-            // Keys.
-            let names = ["Next keyboard", "Comma", "Full stop", "Question mark", "Space", "Delete", "Return"]
-            let row = names.compactMap { screen.button($0) }
-            check(row.count == names.count - (globe ? 0 : 1) - (globe && width == 320 ? 1 : 0), "keys \(at): \(row.count)")
-            check(screen.face("Space").width >= 63.5, "space \(at): \(screen.face("Space").width)")
-            check(row.allSatisfy { !$0.isCramped && $0.faceFrame.width >= 44 && $0.faceFrame.height >= 44 }, "keys fit \(at)")
-            check(row.last!.frame.maxX == width && row.first!.frame.minX == 0, "touches count to the edges \(at)")
-            check(zip(row, row.dropFirst()).allSatisfy { abs($0.frame.maxX - $1.frame.minX) < 0.01 }, "and between keys \(at)")
-            let keys = screen.face("Space")
-            check(screen.button("Tone")!.frame.width <= 132, "tone button \(at)")
-
-            // Nothing jumps.
-            let tone = screen.face("Tone")
-            var places: Set<String> = []
-            for phase in phases {
-                screen.show(phase)
-                places.insert("\(screen.face("Cancel dictation"))")
-                check(screen.face("Tone") == tone && screen.face("Space") == keys, "nothing jumps \(at), \(phase)")
-                check(screen.button("Dictate") == nil, "no Dictate \(at), \(phase)")
-                let isWriting = phase != .starting && phase != .listening
-                check((screen.button("Done") == nil) == isWriting, "Done \(at), \(phase)")
-                if !isWriting { check(screen.button("Done")!.isEnabled == (phase == .listening), "on \(at), \(phase)") }
-                check(screen.button("Tone")!.isEnabled != isWriting, "tone off while writing \(at)")
-                var state = KeyboardState()
-                state.phase = phase
-                check(screen.label(state.status!) != nil, "status \(at), \(phase)")
+    /// Nothing in the bar lies over anything else, is cut at an edge or is too small to hit.
+    func checkBar(_ name: String) {
+        let width = sizes.width
+        let bar = all(TopBar.self, in: keyboard)[0]
+        let things = bar.subviews.filter { shown($0) && !($0.frame.isEmpty) && ($0 is KeyButton || $0 is UILabel) }
+        let visible = things.map { view in
+            (view, (view as? KeyButton).map { $0.convert($0.faceFrame, to: keyboard) } ?? frame(view))
+        }
+        for (view, place) in visible {
+            let title = (view as? KeyButton)?.accessibilityLabel ?? (view as? UILabel)?.text ?? ""
+            check(self.bar.insetBy(dx: -0.5, dy: -0.5).contains(place), "\(title) inside the bar, \(name) \(at): \(place)")
+            check(place.minX >= sizes.side - 0.5 && place.maxX <= width - sizes.side + 0.5, "\(title) has its margin, \(name) \(at): \(place)")
+        }
+        for (index, (view, place)) in visible.enumerated() {
+            for (other, next) in visible.dropFirst(index + 1) {
+                let names = [view, other].map { ($0 as? KeyButton)?.accessibilityLabel ?? ($0 as? UILabel)?.text ?? "?" }
+                check(!place.insetBy(dx: 0.5, dy: 0.5).intersects(next), "\(names) apart, \(name) \(at): \(place) \(next)")
             }
-            check(places.count == 1, "Cancel stays put \(at): \(places)")
-
-            // Every message, with its buttons, in the place of Dictate.
-            for (message, titles) in KeyboardMessage.longest {
-                if case .plainWords = message { continue }
-                screen.card(message.text, titles)
-                check(screen.button("Dictate") == nil, "a card hides Dictate \(at), \(message)")
-                guard let label = screen.label(message.text), let scroll = label.superview as? UIScrollView else {
-                    check(false, "text shown \(at), \(message)")
-                    continue
-                }
-                let needs = label.sizeThatFits(CGSize(width: label.bounds.width, height: .infinity)).height
-                check(label.bounds.height >= needs - 1, "text not cut \(at): \(label.bounds.height) of \(needs), \(message)")
-                if size == .large {
-                    check(scroll.bounds.height >= label.bounds.height, "nor scrolled \(at), \(message)")
-                }
-                check(scroll.bounds.height >= 40, "some lines show \(at), \(message): \(scroll.bounds.height)")
-                let text = scroll.convert(scroll.bounds, to: screen.keyboard)
-                for title in titles {
-                    let button = screen.face(title)
-                    check(button.height == 44 && !screen.button(title)!.isCramped, "\(title) fits \(at)")
-                    check(!button.intersects(text) && button.maxY <= keys.minY, "\(title) has its place \(at)")
-                    check(screen.hit(button) === screen.button(title), "\(title) can be tapped \(at)")
-                }
-                check(screen.face("Tone") == tone && screen.face("Space") == keys, "a card moves nothing \(at)")
-            }
-
-            // Notes stay beside Dictate.
-            for (text, title) in [
-                (KeyboardMessage.plainWords(.cleanupLimit).text, "Try tone again"), (KeyboardNotice.waiting, "Insert last"),
-            ] {
-                screen.show(KeyboardState(), KeyboardNotice(
-                    text: text, buttons: [KeyboardButton(title: title, action: .insertLast)], isNote: true))
-                let label = screen.label(text)!
-                let needs = label.sizeThatFits(CGSize(width: label.bounds.width, height: .infinity)).height
-                check(label.bounds.height >= needs - 1, "note fits \(at): \(label.bounds.height) of \(needs)")
-                check(!screen.button(title)!.isCramped, "\(title) fits \(at)")
-                check(screen.hit(screen.face("Dictate")) === screen.button("Dictate"), "Dictate stays \(at)")
-                let scroll = label.superview!
-                if size != .accessibilityExtraExtraExtraLarge {
-                    check(scroll.bounds.height >= label.bounds.height, "note without scrolling \(at)")
-                }
-                let place = scroll.convert(scroll.bounds, to: screen.keyboard)
-                check(!screen.face("Dictate").intersects(place) && place.maxY <= keys.minY, "note has its place \(at)")
-            }
-
-            // The fullest bar.
-            var state = KeyboardState()
-            state.tone = .exact
-            state.canUndo = true
-            state.canUsePlainWords = true
-            screen.show(state)
-            let bar = ["Tone", "Use plain words", "Undo"].map(screen.face)
-            check(bar[0].maxX < bar[1].minX && bar[1].maxX < bar[2].minX, "bar \(at): \(bar)")
-
-            // Undo beside a text that waits.
-            state.canUsePlainWords = false
-            screen.show(state, last: true)
-            // On the narrowest phone with larger text "Insert last" may be shortened, but never too small to hit.
-            let pills = ["Insert last", "Undo"].map { screen.button($0)! }
-            check(pills.allSatisfy { !$0.isCramped } || (width == 320 && size != .large), "pills fit \(at)")
-            check(pills.allSatisfy { $0.bounds.width >= 60 }, "and can be hit \(at): \(pills.map(\.bounds.width))")
-            check(screen.face("Tone").maxX < screen.face("Insert last").minX, "and beside the tone \(at)")
-
-            // The tone panel.
-            screen.show(KeyboardState())
-            screen.tap("Tone")
-            screen.show(KeyboardState())
-            let choices = Tone.allCases.compactMap { screen.button($0.title) }
-            check(choices.count >= 6 && screen.button("Dictate") == nil && screen.button("Space") == nil, "panel \(at)")
-            check(choices.allSatisfy { $0.bounds.height >= 44 && !$0.isCramped }, "choices fit \(at)")
         }
     }
 }
 
-// The voice buttons are white in both looks, with dark words. Nothing is the system's blue.
+let phases: [KeyboardState.Phase] = [.starting, .listening, .writing(slow: false), .writing(slow: true)]
+let widths: [CGFloat] = [320, 375, 402, 440, 667, 874, 956]
+let categories: [UIContentSizeCategory] = [.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge]
+
+// The bar's own numbers.
+do {
+    let screen = Screen(402)
+    screen.type(typing())
+    check(screen.sizes.height == 260 && screen.keyboard.bounds.height == 260, "260 high")
+    check(screen.face("Dictate") == CGRect(x: 361.5, y: 5, width: 34, height: 34), "mic face \(screen.face("Dictate"))")
+    let mic = screen.button("Dictate")!
+    check(screen.frame(mic).maxX == 402 && screen.frame(mic).height == 44 && screen.frame(mic).width >= 44, "44 to touch, to the edge")
+    let gear = screen.button("Keyboard settings")!
+    check(screen.frame(gear) == CGRect(x: 316.5, y: 0, width: 40, height: 44), "settings \(screen.frame(gear))")
+    let places = ["“path”", "paths", "pathway"].map { screen.frame(screen.button($0)!) }
+    check(places[0].minX == 6.5 && abs(places[2].maxX - 314.5) < 0.01, "308 for the words \(places)")
+    check(places.map(\.width).allSatisfy { abs($0 - 308.0 / 3) < 0.01 }, "three equal places")
+    let lines = all(TopBar.self, in: screen.keyboard)[0].subviews.filter { !($0 is KeyButton) && $0.bounds.size == CGSize(width: 1, height: 24) && shown($0) }
+    check(lines.count == 2, "two lines between them: \(lines.count)")
+    check(screen.keyboard.subviews.last === screen.keys && !screen.keyboard.clipsToBounds, "keys last and unclipped")
+    check(screen.keys.frame == CGRect(x: 0, y: 44, width: 402, height: 216), "key area \(screen.keys.frame)")
+    let sideways = Screen(874)
+    check(sideways.keyboard.bounds.height == 196 && sideways.keys.frame.minY == 38, "sideways")
+    check(sideways.face("Dictate").maxX == 874 - 79, "clear of the corners \(sideways.face("Dictate"))")
+}
+
+// Suggestions: quotes for the typed word, a pill for the correction, empty places keep their room.
+do {
+    let screen = Screen(402)
+    screen.type(typing([Suggestion(text: "teh", kind: .typed), Suggestion(text: "the", kind: .correction), Suggestion(text: "")]))
+    check(screen.button("“teh”") != nil && screen.button("the") != nil, "quotes")
+    check(screen.button("the")!.color != .clear && screen.button("“teh”")!.color == .clear, "the correction on a pill")
+    check(screen.frame(screen.button("the")!).minX > 100, "the middle place stays")
+    screen.tap("the")
+    screen.tap("“teh”")
+    check(screen.picked.map(\.text) == ["the", "teh"] && screen.picked.map(\.kind) == [.correction, .typed], "picked \(screen.picked)")
+    let right = CGRect(x: 250, y: 10, width: 10, height: 10)
+    check(!(screen.hit(right) is KeyButton), "an empty place can't be tapped")
+    screen.type(typing([Suggestion(text: "a very long word that never fits in its place"), Suggestion(text: "b"), Suggestion(text: "c")]))
+    screen.checkBar("long word")
+}
+
+// Rule 6: between words the left place goes to a pill, the others keep their words.
+do {
+    let screen = Screen(402)
+    screen.type(typing(atStart: true))
+    check(screen.button("Tone") == nil && screen.button("“path”") != nil, "in a word only words")
+    screen.type(typing(inWord: false, atStart: true))
+    check(screen.button("Tone") != nil && screen.button("“path”") == nil, "tone takes the left place")
+    check(screen.button("paths") != nil && screen.button("pathway") != nil, "the others stay")
+    screen.type(typing(inWord: false, atStart: false))
+    check(screen.button("Tone") == nil && screen.button("“path”") != nil, "not in the middle of a line")
+    screen.type(typing([], inWord: true, atStart: false))
+    check(screen.button("Tone") != nil, "a field without suggestions")
+    screen.show(state { $0.hasTone = false })
+    check(screen.button("Tone") == nil, "no tone to choose")
+
+    screen.type(typing(inWord: false))
+    let lost = card("No internet. Your recording is kept.", ["Discard", "Retry"])
+    screen.show(KeyboardState(), lost)
+    check(screen.button("Recording kept") != nil && screen.label(lost.text) == nil, "a kept recording is a pill")
+    check(screen.reaches("Dictate"), "and the mic stays")
+    screen.checkBar("kept")
+    screen.tap("Recording kept")
+    check(screen.voice == [true], "tap opens")
+    screen.show(KeyboardState(), lost, last: true)
+    check(screen.button("Recording kept") != nil && screen.button("Insert last") != nil && screen.button("pathway") != nil, "two pills")
+    check(screen.frame(screen.button("Recording kept")!).maxX <= screen.frame(screen.button("Insert last")!).minX, "side by side")
+    screen.checkBar("two pills")
+    let shownLines = all(TopBar.self, in: screen.keyboard)[0].subviews.filter { !($0 is KeyButton) && $0.bounds.size == CGSize(width: 1, height: 24) && shown($0) }
+    check(shownLines.count == 1, "one line, none between the pills: \(shownLines.count)")
+    screen.show(KeyboardState(), last: true)
+    screen.tap("Insert last")
+    check(screen.tapped == [.insertLast], "insert last")
+}
+
+// Rules 1 to 5 and 7, at every width and text size.
+for width in widths {
+    for category in categories {
+        let screen = Screen(width, category)
+        let at = screen.at
+        screen.type(typing(inWord: false, atStart: true))
+        func same(_ name: String) {
+            check(screen.keyboard.bounds.height == screen.sizes.height && screen.keys.frame == screen.keyArea, "height stays, \(name) \(at)")
+            screen.checkBar(name)
+        }
+
+        same("start of a line")
+        check(screen.button("Tone") != nil && screen.reaches("Dictate") && screen.reaches("Keyboard settings"), "rest \(at)")
+
+        screen.type(typing())
+        same("in a word")
+        check(screen.button("“path”") != nil && screen.button("paths") != nil, "words \(at)")
+
+        for phase in phases.prefix(2) {
+            screen.show(state(phase), open: true)
+            same("\(phase)")
+            check(screen.button("Dictate") == nil && screen.button("Keyboard settings") == nil && screen.button("Show keys") == nil, "buttons away, \(phase) \(at)")
+            check(screen.button("“path”") == nil && screen.button("Tone") != nil, "tone and status, \(phase) \(at)")
+            let status = screen.label(state(phase).status!)
+            check(status != nil && abs(screen.frame(status!).maxX - (width - screen.sizes.side)) < 0.01, "status to the edge, \(phase) \(at)")
+        }
+        screen.show(state(.listening) { $0.seconds = 275 }, open: true)
+        same("long listening")
+
+        screen.show(state(.writing(slow: true)), open: true)
+        same("writing open")
+        check(screen.reaches("Show keys") && screen.button("Dictate") == nil, "keys again while writing \(at)")
+        check(!screen.button("Tone")!.isEnabled, "tone off while writing \(at)")
+
+        screen.show(state(.writing(slow: false)))
+        same("writing closed")
+        check(screen.button("Writing…") != nil && screen.button("“path”") == nil, "a pill, no words \(at)")
+        check(screen.button("Dictate")?.isEnabled == false, "mic off \(at)")
+        check(screen.keys.alpha == 1 && screen.button("Cancel dictation") == nil, "keys back \(at)")
+        screen.voice = []
+        screen.tap("Writing…")
+        check(screen.voice == [true], "the pill opens \(at)")
+
+        screen.show(KeyboardState(), card("Offline.", ["Discard", "Retry"]), last: true, open: true)
+        same("a card")
+        check(screen.button("Dictate") == nil, "the mic is never over a card \(at)")
+        check(screen.reaches("Show keys") && screen.reaches("Insert last"), "insert last beside the card \(at)")
+
+        // Rule 5: notes, plain words and Undo.
+        let undone = state { $0.canUndo = true }
+        screen.type(typing())
+        screen.show(undone, note(.plainWords(.cleanupLimit), button: "Try tone again"))
+        same("plain note")
+        check(screen.reaches("Try tone again") && screen.button("“path”") == nil, "note button \(at)")
+        check(screen.button("Try tone again")!.accessibilityLabel == "Try tone again", "whole name for VoiceOver \(at)")
+        if width >= 375 { check(screen.label(KeyboardMessage.plainWords(.cleanupLimit).text) != nil, "note text \(at)") }
+        if width >= 375 && category == .large {
+            check(screen.reaches("Undo"), "undo stays \(at) \(screen.buttons.map { "\($0.accessibilityLabel ?? "") \($0.title ?? "-") \(screen.face($0.accessibilityLabel ?? "").width)" })")
+        }
+        screen.show(undone, note(.plainWords(.cleanupOffline), button: "Try tone again"), last: true)
+        same("plain note and insert last")
+        check(screen.reaches("Insert last"), "insert last stays \(at)")
+
+        screen.show(state { $0.canUsePlainWords = true }, note(.nothingToWrite), last: true)
+        same("nothing to write")
+        check(screen.reaches("Use plain words") && screen.reaches("Insert last"), "plain words \(at)")
+
+        screen.tapped = []
+        screen.show(state { $0.canUndo = true; $0.canUsePlainWords = true })
+        same("undo and plain words")
+        check(screen.reaches("Use plain words"), "plain words \(at)")
+        screen.tap("Use plain words")
+        if screen.button("Undo") != nil { screen.tap("Undo") }
+        check(screen.tapped.first == .usePlainWords && (width < 375 || screen.tapped == [.usePlainWords, .undo]), "they act \(at): \(screen.tapped)")
+
+        screen.show(undone)
+        same("undo alone")
+        check(screen.reaches("Undo"), "undo \(at)")
+        if width >= 402 && category == .large { check(screen.button("Tone") != nil, "tone when it fits \(at)") }
+
+        // Rule 4: titles.
+        screen.show()
+        screen.tap("Keyboard settings")
+        same("settings open")
+        check(screen.label("Keyboard settings") != nil && screen.reaches("Show keys") && screen.reaches("Dictate"), "title \(at)")
+        screen.tap("Show keys")
+        check(screen.button("Keyboard settings") != nil && screen.keys.alpha == 1 && screen.keys.isUserInteractionEnabled, "and back \(at)")
+
+        // Dictation view: level 72, 12, buttons 64, in the middle. Sideways one row.
+        var places: Set<String> = []
+        for phase in phases {
+            screen.show(state(phase), open: true)
+            let cancel = screen.face("Cancel dictation")
+            places.insert("\(cancel)")
+            check(cancel.size == CGSize(width: 110, height: 64) && cancel.minX == screen.sizes.side, "Cancel \(at) \(cancel)")
+            check(screen.keyArea.contains(cancel) && screen.reaches("Cancel dictation"), "Cancel inside \(at)")
+            check(screen.keys.alpha == 0 && !screen.keys.isUserInteractionEnabled, "keys covered \(at)")
+            let isWriting = phase != .starting && phase != .listening
+            check((screen.button("Done") == nil) == isWriting, "Done \(at), \(phase)")
+            if !isWriting {
+                check(screen.button("Done")!.isEnabled == (phase == .listening), "on \(at), \(phase)")
+                check(screen.face("Done").maxX == width - screen.sizes.side && screen.face("Done").minY == cancel.minY, "Done beside \(at)")
+            }
+        }
+        check(places.count == 1, "Cancel stays put \(at): \(places)")
+        screen.show(state(.listening), open: true)
+        let level = screen.frame(all(LevelView.self, in: screen.keyboard)[0])
+        if width > 500 {
+            check(level.height == 64 && level.midY == screen.face("Done").midY, "one row sideways \(at) \(level)")
+        } else {
+            check(level.height == 72 && screen.face("Done").minY - level.maxY == 12, "level over the buttons \(at) \(level)")
+            check(level.minY - screen.keyArea.minY - screen.sizes.top == screen.keyArea.maxY - screen.sizes.bottom - screen.face("Done").maxY, "centred \(at)")
+        }
+
+        // Every message with its buttons, as a card.
+        for (message, titles) in KeyboardMessage.longest {
+            if case .plainWords = message { continue }
+            screen.show(KeyboardState(), card(message.text, titles), open: true)
+            check(screen.button("Dictate") == nil && screen.keys.alpha == 0, "a card covers the keys \(at), \(message)")
+            guard let label = screen.label(message.text), let scroll = label.superview as? UIScrollView else {
+                check(false, "text shown \(at), \(message)")
+                continue
+            }
+            let needs = label.sizeThatFits(CGSize(width: label.bounds.width, height: .infinity)).height
+            check(label.bounds.height >= needs - 1, "text not cut \(at): \(label.bounds.height) of \(needs), \(message)")
+            if category == .large { check(scroll.bounds.height >= label.bounds.height, "nor scrolled \(at), \(message)") }
+            check(scroll.bounds.height >= min(40, label.bounds.height), "some lines show \(at), \(message): \(scroll.bounds.height)")
+            check(scroll.contentSize.height >= label.bounds.height, "and the rest scrolls \(at), \(message)")
+            let words = screen.frame(scroll)
+            let box = screen.frame(scroll.superview!)
+            check(box.height >= 124 && screen.keyArea.insetBy(dx: 0, dy: 1.9).contains(box), "card inside \(at), \(message): \(box)")
+            for title in titles {
+                let button = screen.face(title)
+                check(button.height == 44 && !screen.button(title)!.isCramped, "\(title) fits \(at)")
+                check(!button.intersects(words) && box.contains(button), "\(title) has its place \(at)")
+                check(screen.reaches(title), "\(title) can be tapped \(at)")
+            }
+        }
+
+        // Tones: six choices, two columns, three sideways.
+        screen.time += 1
+        screen.show()
+        screen.type(typing(inWord: false, atStart: true))
+        screen.tap("Tone")
+        let choices = Tone.allCases.compactMap { screen.button($0.title) }
+        check(choices.count == 6 && screen.keys.alpha == 0, "tones \(at): \(choices.count)")
+        check(Set(choices.map { screen.frame($0).minX }).count == (width > 500 ? 3 : 2), "columns \(at)")
+        check(choices.allSatisfy { $0.bounds.height >= 44 && !$0.isCramped && screen.keyArea.contains(screen.frame($0)) }, "choices fit \(at)")
+        check(screen.label("Tone") != nil && screen.reaches("Show keys"), "title \(at)")
+        screen.checkBar("tones")
+        screen.tap("Show keys")
+        check(screen.keys.alpha == 1 && screen.button("Formal") == nil || screen.button("Tone") != nil, "back \(at)")
+
+        // Settings: one list that scrolls inside the same height.
+        screen.settings()
+        screen.tap("Keyboard settings")
+        let scroll = screen.scroll!
+        check(screen.frame(scroll).minY == screen.sizes.bar + screen.sizes.top, "list place \(at)")
+        check(screen.frame(scroll).maxY == screen.sizes.height - screen.sizes.bottom, "to the bottom \(at)")
+        check(scroll.contentSize.height > scroll.bounds.height, "scrolls \(at)")
+        let rows = all(SettingsRow.self, in: screen.keyboard).filter(shown)
+        check(rows.map(\.title) == ["Tone", "Auto-Correction", "Predictive Text", "Slide to Type", "Auto-Capitalization", "“.” Shortcut", "Smart Punctuation", "Haptics", "Clear Learned Words"], "rows \(rows.map(\.title))")
+        check(rows.allSatisfy { $0.bounds.height >= 44 && $0.frame.width == scroll.bounds.width }, "row sizes \(at)")
+        check(zip(rows, rows.dropFirst()).allSatisfy { $0.frame.maxY == $1.frame.minY }, "one under the other \(at)")
+        for row in rows {
+            for label in all(UILabel.self, in: row).filter({ shown($0) && !($0.text ?? "").isEmpty }) {
+                check(row.bounds.insetBy(dx: -0.5, dy: -0.5).contains(label.frame), "\(label.text!) inside its row \(at)")
+                if let toggle = row.toggle { check(!label.frame.intersects(toggle.frame), "\(label.text!) beside the switch \(at)") }
+            }
+        }
+        check(screen.label("What you type stays on this iPhone. Learned words are kept only in this keyboard.") != nil, "footer \(at)")
+    }
+}
+
+// The mic: warms and dictates as the finger lands, and closes what is open.
+do {
+    let screen = Screen(402)
+    screen.press("Dictate")
+    check(screen.warmed == 1 && screen.tapped == [.dictate], "on touch down \(screen.tapped)")
+    screen.tap("Keyboard settings")
+    screen.press("Dictate")
+    check(screen.keyboard.panel == nil && screen.tapped == [.dictate, .dictate], "from the settings too")
+}
+
+// Settings and what they call.
+do {
+    let screen = Screen(402)
+    screen.settings()
+    screen.tap("Keyboard settings")
+    func toggle(_ name: String) -> UISwitch { screen.settingsRow(name)!.toggle! }
+    check(toggle("Auto-Correction").isOn && !toggle("Haptics").isOn, "as stored")
+    toggle("Auto-Correction").isOn = false
+    toggle("Auto-Correction").sendActions(for: .valueChanged)
+    toggle("Haptics").isOn = true
+    toggle("Haptics").sendActions(for: .valueChanged)
+    var expected = TypingSettings()
+    expected.autoCorrection = false
+    check(screen.saved.first == expected, "the whole value at once")
+    expected.haptics = true
+    check(screen.saved.last == expected, "and it keeps the last one")
+
+    var on = TypingSettings()
+    on.haptics = true
+    screen.settings(on, access: false)
+    check(!toggle("Haptics").isOn && !toggle("Haptics").isEnabled && screen.label("Needs Full Access") != nil, "haptics need Full Access")
+    toggle("Slide to Type").isOn = false
+    toggle("Slide to Type").sendActions(for: .valueChanged)
+    check(screen.saved.last?.haptics == true && screen.saved.last?.slideToType == false, "the choice stays stored")
+
+    // Clear asks in place.
+    screen.settings(learned: true)
+    let row = screen.settingsRow("Clear Learned Words")!
+    check(row.isEnabled, "can clear")
+    row.sendActions(for: .touchUpInside)
+    screen.layout()
+    check(screen.settingsRow("Clear all learned words?") != nil && screen.button("Cancel") != nil && screen.forgot == 0, "asks")
+    let title = all(UILabel.self, in: screen.settingsRow("Clear all learned words?")!).first { $0.text == "Clear all learned words?" }!
+    check(screen.frame(title).maxX <= screen.face("Cancel").minX && screen.face("Cancel").maxX < screen.face("Clear").minX, "beside its buttons")
+    screen.scroll!.contentOffset.y = screen.scroll!.contentSize.height - screen.scroll!.bounds.height
+    check(screen.reaches("Cancel") && screen.reaches("Clear"), "a finger reaches them")
+    screen.tap("Cancel")
+    check(screen.settingsRow("Clear Learned Words") != nil && screen.forgot == 0, "cancelled")
+    screen.settingsRow("Clear Learned Words")!.sendActions(for: .touchUpInside)
+    screen.layout()
+    screen.tap("Clear")
+    check(screen.forgot == 1 && screen.settingsRow("Learned words cleared") != nil && screen.button("Clear") == nil, "cleared")
+    screen.settings(learned: false)
+    check(screen.settingsRow("Learned words cleared") != nil, "still said")
+    screen.tap("Show keys")
+    screen.tap("Keyboard settings")
+    let empty = screen.settingsRow("Clear Learned Words")!
+    check(!empty.isEnabled && empty.isDimmed, "nothing to clear is dimmed")
+    empty.sendActions(for: .touchUpInside)
+    screen.layout()
+    check(screen.button("Clear") == nil, "and asks nothing")
+
+    // Tone from the settings goes back to the settings.
+    screen.tapped = []
+    screen.settingsRow("Tone")!.sendActions(for: .touchUpInside)
+    screen.layout()
+    check(screen.button("Casual") != nil && screen.keyboard.panel == .tones, "tones over the settings")
+    screen.tap("Casual")
+    check(screen.tapped == [.setTone(.casual)] && screen.keyboard.panel == .settings, "back to the settings")
+    screen.show(state { $0.hasTone = false })
+    check(screen.settingsRow("Tone") == nil && screen.settingsRow("Haptics") != nil, "no tone row without tones")
+}
+
+// The tone pill: opens, chooses, goes back to where it was.
+do {
+    let screen = Screen(402)
+    screen.tap("Tone")
+    check(screen.button("My own instructions")?.bounds.height ?? 0 >= 56, "choice size")
+    screen.tap("Casual")
+    check(screen.tapped == [.setTone(.casual)] && screen.keyboard.panel == nil && screen.keys.alpha == 1, "back to the keys")
+    screen.show(state(.listening), open: true)
+    screen.tap("Tone")
+    check(screen.button("Casual") != nil && screen.button("Done") == nil, "over dictation")
+    screen.tap("Tone")
+    check(screen.button("Done") != nil && screen.keyboard.panel == nil, "a second tap goes back")
+    screen.tap("Tone")
+    screen.tap("Casual")
+    check(screen.button("Done") != nil, "chosen: back to dictation")
+}
+
+// The settings button shows `keyboard` and goes back from whatever lies over the keys.
+do {
+    let screen = Screen(402)
+    screen.show(state(.writing(slow: false)), open: true)
+    screen.tap("Show keys")
+    check(screen.voice == [false], "asks to close")
+    screen.show(state(.writing(slow: false)))
+    check(screen.keys.alpha == 1 && screen.reaches("Writing…"), "keys and Writing…")
+    // The person closed it, so the keys answer at once.
+    check(screen.hit(CGRect(x: 100, y: 100, width: 2, height: 2)) === screen.keys, "at once")
+}
+
+// Touches after closing by itself.
+do {
+    let screen = Screen(402)
+    let middle = CGRect(x: 200, y: 150, width: 2, height: 2)
+    screen.show(state(.writing(slow: false)), open: true)
+    check(screen.keys.cancels == 1, "covered keys forget their fingers")
+    screen.show(KeyboardState())
+    check(screen.hit(middle) === screen.keyboard, "the keys wait")
+    check(screen.reaches("Dictate"), "the bar does not")
+    screen.time += 0.35
+    check(screen.hit(middle) === screen.keys, "0.3 s")
+
+    // A panel that closes by itself: the whole keyboard waits half a second.
+    screen.show(state(.listening), open: true)
+    screen.tap("Tone")
+    screen.show(state(.writing(slow: false)), open: true)
+    check(screen.keyboard.panel == nil && !(screen.hit(screen.face("Cancel dictation")) is KeyButton), "not at once")
+    screen.time += 0.55
+    check(screen.reaches("Cancel dictation"), "soon after")
+
+    screen.show(state(.listening), open: true)
+    screen.tap("Tone")
+    screen.show(KeyboardState(), card("Offline.", ["Discard", "Retry"]), open: true)
+    check(screen.keyboard.panel == nil && !(screen.hit(screen.face("Discard")) is KeyButton), "a card closes the tones")
+    screen.time += 0.55
+    check(screen.reaches("Discard"), "soon after")
+
+    // Text went in while the tones were open over dictation.
+    screen.show(state(.writing(slow: false)), open: true)
+    screen.show(state(.listening), open: true)
+    screen.tap("Tone")
+    screen.show(KeyboardState())
+    check(screen.keyboard.panel == nil && screen.keys.alpha == 1, "nothing to go back to")
+
+    // Settings stay when something else changes, and close when dictation starts.
+    screen.time += 1
+    screen.tap("Keyboard settings")
+    screen.show(state { $0.canUndo = true })
+    check(screen.keyboard.panel == .settings, "stays")
+    screen.show(state(.starting), open: true)
+    check(screen.keyboard.panel == nil && screen.button("Cancel dictation") != nil, "dictation closes it")
+
+    screen.show()
+    screen.tap("Keyboard settings")
+    screen.keyboard.closePanels()
+    screen.layout()
+    check(screen.keyboard.panel == nil && screen.keys.alpha == 1, "back to the keys at each opening")
+}
+
+// The key area is told its first look, then only what changed.
+do {
+    let screen = Screen(402)
+    screen.type(TypingState())
+    check(screen.keys.looks == [KeyLook()], "told at the start")
+    var numbers = typing()
+    numbers.look.page = .numbers
+    screen.type(numbers)
+    screen.type(numbers)
+    check(screen.keys.looks == [KeyLook(), numbers.look], "look \(screen.keys.looks.count)")
+}
+
+// The mic is white in both looks with a dark sign. Nothing is the system's blue or green.
 for style in [UIUserInterfaceStyle.light, .dark] {
     for high in [false, true] {
-        let screen = Screen(393)
+        let screen = Screen(402)
         screen.keyboard.traitOverrides.userInterfaceStyle = style
         screen.keyboard.traitOverrides.accessibilityContrast = high ? .high : .normal
         screen.keyboard.updateTraitsIfNeeded()
+        screen.settings()
         let at = "\(style == .dark ? "dark" : "light")\(high ? ", high contrast" : "")"
         func face(_ button: KeyButton) -> FaceView { button.subviews.compactMap { $0 as? FaceView }.first! }
         func rgb(_ color: UIColor?) -> [Int] {
@@ -215,123 +604,62 @@ for style in [UIUserInterfaceStyle.light, .dark] {
             check(rgb(face(button).backgroundColor) == white, "\(name) white, \(at)")
             check(face(button).layer.borderWidth == (high ? 1.5 : 0.5), "\(name) edge, \(at)")
             check(face(button).layer.shadowOpacity > 0, "\(name) shadow, \(at)")
-            let label = all(UILabel.self, in: button)[0]
-            check(rgb(label.textColor) == [28, 28, 28, 255], "\(name) words, \(at)")
             button.isHighlighted = true
             check(rgb(face(button).backgroundColor) == [228, 228, 231, 255] && face(button).alpha == 1, "\(name) pressed, \(at)")
             button.isHighlighted = false
             check(rgb(face(button).backgroundColor) == white, "\(name) let go, \(at)")
         }
         isWhite("Dictate")
-        screen.show(.listening)
+        screen.show(.init(phase: .listening), open: true)
         isWhite("Done")
-        let cancel = face(screen.button("Cancel dictation")!)
-        cancel.layoutIfNeeded()
-        check(rgb(cancel.backgroundColor) != white && cancel.layer.borderWidth == (high ? 1.5 : 0), "Cancel grey, \(at)")
-        screen.show(.writing(slow: false))
+        screen.show(state(.writing(slow: false)), open: true)
         let busy = all(FaceView.self, in: screen.keyboard).first { $0.accessibilityLabel == "Writing" }!
         busy.layoutIfNeeded()
-        check(rgb(busy.backgroundColor) == white && busy.layer.shadowOpacity > 0, "writing box white, \(at)")
-        for view in all(UIView.self, in: screen.keyboard) {
-            let tint = rgb(view.tintColor)
-            check(tint[2] - tint[0] < 30, "no blue, \(at): \(type(of: view)) \(tint)")
+        check(rgb(busy.backgroundColor) == white && shown(busy), "writing box white, \(at)")
+        screen.show()
+        screen.tap("Keyboard settings")
+        let toggle = screen.settingsRow("Auto-Correction")!.toggle!
+        let thumb = rgb(toggle.thumbTintColor)
+        check(thumb != rgb(toggle.onTintColor), "thumb shows, \(at): \(thumb)")
+        var views = all(UIView.self, in: screen.keyboard)
+        views.append(screen.keyboard)
+        for view in views where !(view is UISwitch) && !(view.superview is UISwitch) {
+            for color in [view.tintColor, view.backgroundColor, (view as? UILabel)?.textColor] {
+                let parts = rgb(color)
+                check(parts[2] - parts[0] < 30 && parts[1] - parts[0] < 30, "no blue or green, \(at): \(type(of: view)) \(parts)")
+            }
+        }
+        for view in all(UISwitch.self, in: screen.keyboard) {
+            let parts = rgb(view.onTintColor)
+            check(parts[0] == parts[1] || abs(parts[0] - parts[1]) < 10, "switch without green, \(at): \(parts)")
         }
     }
 }
 
-// Nothing to write: a note without a button, and Dictate stays.
-for width in [320.0, 393, 667] {
-    for size in [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge] {
-        let screen = Screen(width, size)
-        let text = KeyboardMessage.nothingToWrite.text
-        var state = KeyboardState()
-        state.canUsePlainWords = true
-        for last in [false, true] {
-            state.canInsertLast = last
-            screen.show(state, KeyboardNotice(text: text, buttons: [], isNote: true), last: last)
-            guard let label = screen.label(text) else {
-                check(false, "note shown \(screen.at)")
-                continue
-            }
-            let needs = label.sizeThatFits(CGSize(width: label.bounds.width, height: .infinity)).height
-            check(label.bounds.height >= needs - 1, "note fits \(screen.at): \(label.bounds.height) of \(needs)")
-            check(screen.hit(screen.face("Dictate")) === screen.button("Dictate"), "Dictate stays \(screen.at)")
-            check(screen.buttons.allSatisfy { !($0.title ?? "").isEmpty || $0.accessibilityLabel != nil }, "no blank button \(screen.at)")
-            let pills = (last ? ["Use plain words", "Insert last"] : ["Use plain words"]).map {
-                screen.button($0) ?? screen.button("Plain words")
-            }
-            if !last, size == .large { check(screen.button("Use plain words") != nil, "alone it has its whole name \(screen.at)") }
-            check(pills.allSatisfy { $0 != nil && $0!.bounds.width >= 60 }, "pills can be hit \(screen.at), \(last)")
-            check(screen.face("Tone").maxX < screen.face(last ? "Insert last" : "Use plain words").minX, "beside the tone \(screen.at), \(last)")
-        }
-    }
-}
-
-// Without a tone to choose, nothing else moves and the status has more room.
-for width in [320.0, 393, 667] {
-    let screen = Screen(width)
-    let places = ["Space", "Dictate"].map(screen.face)
-    screen.tap("Tone")
-    var state = KeyboardState()
-    state.hasTone = false
-    screen.show(state)
-    check(screen.button("Tone") == nil && !screen.keyboard.isPanelOpen, "no tone at \(width)")
-    check(["Space", "Dictate"].map(screen.face) == places, "nothing moves at \(width)")
-    state.phase = .writing(slow: false)
-    state.isPreparing = true
-    screen.show(state)
-    check(screen.label("Getting ready…") != nil, "getting ready at \(width)")
-}
-
-// Large text really is larger, so the checks above mean something.
+// VoiceOver's two-finger tap: Done while listening, never over a card.
 do {
-    let sizes = [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge].map { size in
-        let screen = Screen(393, size)
-        screen.card("No internet. Your recording is kept.", ["Discard", "Retry"])
+    let screen = Screen(402)
+    screen.show(KeyboardState(), card("No internet. Your recording is kept.", ["Discard", "Retry"]), open: true)
+    _ = screen.keyboard.accessibilityPerformMagicTap()
+    check(screen.tapped.isEmpty, "nothing over a card")
+    screen.show(state(.listening), open: true)
+    _ = screen.keyboard.accessibilityPerformMagicTap()
+    screen.show()
+    _ = screen.keyboard.accessibilityPerformMagicTap()
+    check(screen.tapped == [.done, .dictate], "Done, then Dictate: \(screen.tapped)")
+}
+
+// Large text really is larger, in the same height.
+do {
+    let sizes = categories.map { size in
+        let screen = Screen(402, size)
+        screen.show(KeyboardState(), card("No internet. Your recording is kept.", ["Discard", "Retry"]), open: true)
         return screen.label("No internet. Your recording is kept.")!.font.pointSize
     }
     check(sizes[0] == 16 && sizes[1] > 21 && sizes[2] > 30, "text sizes \(sizes)")
-    check(Screen(393, .accessibilityExtraExtraExtraLarge).keyboard.bounds.height > 300, "and the keyboard grows")
-}
-
-// The panel chooses and closes; writing closes it.
-do {
-    let screen = Screen(393)
-    screen.tap("Tone")
-    check(screen.button("My own instructions")?.bounds.size == CGSize(width: 185.5, height: 56), "choice size")
-    check(screen.button("Formal") != nil && screen.tapped.isEmpty, "open")
-    screen.tap("Casual")
-    check(screen.tapped == [.setTone(.casual)] && !screen.keyboard.isPanelOpen, "chosen and closed")
-    screen.tap("Tone")
-    screen.show(.writing(slow: false))
-    check(!screen.keyboard.isPanelOpen && screen.button("Cancel dictation") != nil, "writing closes it")
-}
-
-// Closed by itself under a finger on its way to a tone: that tap must not delete the recording.
-for closes in ["writing", "a card"] {
-    let screen = Screen(393)
-    var time = 100.0
-    screen.keyboard.now = { time }
-    screen.show(.listening)
-    screen.tap("Tone")
-    if closes == "writing" { screen.show(.writing(slow: false)) } else { screen.card("Offline.", ["Discard", "Retry"]) }
-    let name = closes == "writing" ? "Cancel dictation" : "Discard"
-    check(screen.button(name) != nil && !(screen.hit(screen.face(name)) is KeyButton), "\(name) not at once")
-    time += 0.6
-    check(screen.hit(screen.face(name)) === screen.button(name), "\(name) soon after")
-}
-
-// VoiceOver's two-finger tap never starts over a kept recording.
-do {
-    let screen = Screen(393)
-    screen.card("No internet. Your recording is kept.", ["Discard", "Retry"])
-    _ = screen.keyboard.accessibilityPerformMagicTap()
-    check(screen.tapped.isEmpty, "nothing over a card")
-    screen.show(.listening)
-    _ = screen.keyboard.accessibilityPerformMagicTap()
-    screen.show(KeyboardState())
-    _ = screen.keyboard.accessibilityPerformMagicTap()
-    check(screen.tapped == [.done, .dictate], "Done, then Dictate: \(screen.tapped)")
+    let screen = Screen(402, .accessibilityExtraExtraExtraLarge)
+    screen.type(typing())
+    check(screen.button("paths")!.bounds.height == 44, "bar height stays")
 }
 
 // The level line: the loudest value of each 80 ms, the newest at the right.

@@ -859,7 +859,7 @@ function DictationPage({
                 done={checklist.keyboardDone}
                 title={gt`Keyboard`}
                 details={[
-                  gt`Open Settings, then Keyboards. Turn on ${{ product: "MeshRouter" }} and Allow Full Access. Then come back, hold the globe in the box below, pick ${{ product: "MeshRouter" }} and tap Dictate.`,
+                  gt`Open Settings, then Keyboards. Turn on ${{ product: "MeshRouter" }} and Allow Full Access. Then come back, hold the globe in the box below, pick ${{ product: "MeshRouter" }} and tap the microphone.`,
                   onPhone
                     ? gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the microphone, the model and your settings.`
                     : gt`iOS will warn you that a keyboard with Full Access can see what you type. ${{ product: "MeshRouter" }} needs it for the internet and your key.`,
@@ -868,7 +868,7 @@ function DictationPage({
                         onPhone
                           ? gt`Your recording stays on this iPhone. With a ${{ provider: "Groq" }} key and a tone, the words and your own tone, language and word settings go to ${{ provider: "Groq" }}. Nothing else is sent.`
                           : gt`It sends only your recording, its words and your own tone, language and word settings. Only to ${{ provider: "Groq" }}, and only for a dictation you started.`,
-                        gt`It does not record your keys. It looks at the text next to the cursor only to get the space and capital right. That text never leaves the phone.`,
+                        gt`What you type stays on this iPhone. The keyboard remembers only words you keep when it wants to correct them. You can clear them in its settings.`,
                       ]
                     : []),
                 ]}
