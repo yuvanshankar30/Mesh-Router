@@ -10,6 +10,8 @@ interface Saved {
   readonly gate?: boolean;
   readonly address?: string;
   readonly tag?: string;
+  /** The pairing in use, where the computer has several. */
+  readonly pairing?: string;
 }
 
 const mocks = vi.hoisted(() => ({
@@ -108,9 +110,9 @@ vi.mock("../state/session", async () => {
 
 const find = (get: DirectAtoms.AtomContext, id: string) =>
   ((get(mocks.catalog) ?? []) as Saved[]).find((one) => one.id === id);
-const target = ({ id, label, gate, tag = "BearerConnectionTarget" }: Saved) => ({
+const target = ({ id, label, gate, tag = "BearerConnectionTarget", pairing = id }: Saved) => ({
   _tag: tag,
-  connectionId: gate ? `gate:${id}` : id,
+  connectionId: gate ? `gate:${id}` : pairing,
   environmentId: id,
   label,
 });
@@ -306,6 +308,22 @@ describe("the Watch's own keys", () => {
     mocks.appState!("active");
     await settled();
     expect(mocks.minted).toHaveLength(2);
+  });
+
+  it("keeps its key while another pairing of the computer is in use", async () => {
+    await launch([studio]);
+    await vi.waitFor(() => expect(list()).toHaveLength(1));
+    // Paired by a second address too, which has a session of its own.
+    mocks.own = "phone-2";
+    app.show([{ ...studio, address: "https://studio.example.com", pairing: "a-second" }]);
+    mocks.appState!("active");
+    await settled();
+    expect(mocks.minted).toHaveLength(1);
+    // A person removing "Apple Watch" there still counts.
+    sessions.clear();
+    mocks.appState!("active");
+    await vi.waitFor(() => expect(list()[0]).toMatchObject({ removed: true }));
+    expect(mocks.minted).toHaveLength(1);
   });
 
   it("does not take a key in its last days for a removed one, nor the other way round", async () => {

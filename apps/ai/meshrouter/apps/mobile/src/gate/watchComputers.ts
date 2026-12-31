@@ -2,7 +2,11 @@
 // The list lives in this iPhone's Keychain, kept by modules/meshrouter-watch, which hands it over Apple's
 // phone link also while no JavaScript runs. Never log an entry or put one in a message.
 import { RemoteEnvironmentAuthorization } from "@t3tools/client-runtime/authorization";
-import { isGateTarget, type PreparedConnection } from "@t3tools/client-runtime/connection";
+import {
+  credentialConnectionId,
+  isGateTarget,
+  type PreparedConnection,
+} from "@t3tools/client-runtime/connection";
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { executeAuthenticatedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
 import { createRuntimeCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -38,6 +42,8 @@ interface WatchComputer {
   readonly previous?: string;
   /** This iPhone's own session there when it made the key. The key ends with it. */
   readonly madeBy?: string;
+  /** The pairing that session belongs to. Another address paired by itself has its own session. */
+  readonly madeWith?: string;
   /** Someone removed "Apple Watch" on that computer. No new key until the computer is added again. */
   readonly removed?: true;
 }
@@ -79,6 +85,11 @@ function watchAddress({ target, httpBaseUrl }: PreparedConnection): string | nul
     return null;
   return isGateTarget(target) ? null : new URL(httpBaseUrl).origin;
 }
+
+const pairingOf = ({ target }: PreparedConnection) =>
+  target._tag === "BearerConnectionTarget"
+    ? credentialConnectionId(target.connectionId)
+    : undefined;
 
 /** Ends a key over a connection that may belong to a computer no longer saved here. */
 const revokeSession = createRuntimeCommand(connectionAtomRuntime, {
@@ -182,7 +193,7 @@ async function makeKey(id: EnvironmentId, address: string, connection: PreparedC
     });
     const { sessionId, expiresAt } = await sessionOf(address, key);
     return typeof key === "string" && typeof sessionId === "string" && typeof expiresAt === "string"
-      ? { key, sessionId, ends: expiresAt, madeBy }
+      ? { key, sessionId, ends: expiresAt, madeBy, madeWith: pairingOf(connection) }
       : null;
   } catch {
     return null;
@@ -268,7 +279,11 @@ export function installWatchComputers(): () => void {
     if (saved && left > 0 && !accepted.has(id)) {
       const refused = await isRefused(address, saved.key);
       const own = refused === null ? undefined : await ownSessionId(connection);
-      outdated = own !== undefined && own !== saved.madeBy;
+      // Over another pairing a different session says nothing: the first one can still be there.
+      outdated =
+        own !== undefined &&
+        own !== saved.madeBy &&
+        (saved.madeWith === undefined || saved.madeWith === pairingOf(connection));
       if (refused === true) {
         // Before its last day only a person ends a key. Making another would undo that, unless
         // they removed this iPhone and connected it again.
