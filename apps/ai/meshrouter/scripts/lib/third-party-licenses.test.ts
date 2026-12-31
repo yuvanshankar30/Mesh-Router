@@ -161,7 +161,90 @@ describe("third-party license generation", () => {
     }
   });
 
-KEEP_O  });
+  it("ships the notices of the dictation keyboard's word list", async () => {
+    const manifest = await generateThirdPartyLicenseManifest({
+      configFile: NodePath.resolve(import.meta.dirname, "../../third-party-licenses.config.json"),
+      packageManifests: [],
+      bundleName: "mobile",
+    });
+    const words = manifest.entries.find(({ name }) => name.startsWith("SCOWL word lists"));
+    expect(words?.noticeText).toContain("Copyright 2000-2016 by Kevin Atkinson");
+    expect(words?.noticeText).toContain("WordNet 1.6 Copyright 1997 by Princeton University");
+    expect(words?.noticeText).toContain("Copyright 1993, Geoff Kuenning");
+  });
 
-KEEP_T  });
+  it("writes the notices as a page the web app can link to, when built and when served", async () => {
+    const plugin = thirdPartyLicensesPlugin({
+      configFile: NodePath.resolve(import.meta.dirname, "../../third-party-licenses.config.json"),
+      packageManifests: [],
+      bundleName: "web",
+    });
+    const emitted = new Map<string, string>();
+    await (plugin.generateBundle as (...args: unknown[]) => Promise<void>).call(
+      {
+        emitFile: (file: { fileName: string; source: string }) =>
+          emitted.set(file.fileName, file.source),
+      },
+      {},
+      {},
+    );
+    const notices = emitted.get("third-party-notices.txt");
+    expect(notices).toMatch(/^MeshRouter base code \(MIT\)$/mu);
+    expect(notices).toMatch(/Copyright \(c\) 2026 [^\n]+ Inc\./u);
+    expect(emitted.has("third-party-licenses.json")).toBe(true);
+
+    type Middleware = (request: unknown, response: unknown, next: () => void) => void;
+    let middleware: Middleware | undefined;
+    (plugin.configureServer as (server: unknown) => void)({
+      middlewares: { use: (handler: Middleware) => (middleware = handler) },
+    });
+    const headers = new Map<string, string>();
+    const body = await new Promise<string>((resolve, reject) => {
+      middleware?.(
+        { url: "/third-party-notices.txt?x" },
+        { setHeader: (name: string, value: string) => headers.set(name, value), end: resolve },
+        () => reject(new Error("not served")),
+      );
+    });
+    expect(headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(body).toBe(notices);
+  });
+
+  it("copies the notice into the Mac app", async () => {
+    const mac = NodePath.resolve(import.meta.dirname, "../../apps/mac");
+    const script = await NodeFSP.readFile(NodePath.join(mac, "build.sh"), "utf8");
+    const source = /^cp (\S+) "\$app\/Contents\/Resources\/THIRD_PARTY_NOTICES\.txt"$/mu.exec(
+      script,
+    )?.[1];
+    expect(source).toBeDefined();
+    expect(await NodeFSP.readFile(NodePath.resolve(mac, source ?? ""), "utf8")).toContain(
+      "Permission is hereby granted",
+    );
+  });
+
+  it.each(["web", "mobile", "desktop"])(
+    "ships the notice of the code we build on with the %s app",
+    async (bundleName) => {
+      const manifest = await generateThirdPartyLicenseManifest({
+        configFile: NodePath.resolve(import.meta.dirname, "../../third-party-licenses.config.json"),
+        packageManifests: [],
+        bundleName,
+      });
+      const entry = manifest.entries.find(({ name }) => name === "MeshRouter base code");
+      expect(entry?.noticeText).toMatch(/Copyright \(c\) 2026 [^\n]+ Inc\./u);
+      expect(entry?.noticeText).toContain("Permission is hereby granted");
+    },
+  );
+
+  it("states our own licence, with one copyright line, in both places", async () => {
+    const [ours, served] = await Promise.all(
+      ["../../LICENSE", "../../apps/web/public/license.txt"].map((file) =>
+        NodeFSP.readFile(NodePath.resolve(import.meta.dirname, file), "utf8"),
+      ),
+    );
+    expect(served).toBe(ours);
+    expect(ours?.match(/^Copyright \(c\) .*$/gmu)).toEqual([
+      "Copyright (c) 2026 Yuvan Shankar and MeshRouter contributors",
+    ]);
+  });
 });
