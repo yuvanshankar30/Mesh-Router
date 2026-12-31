@@ -110,10 +110,10 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
   runOpenCodeCommand: () => Effect.succeed({ stdout: "", stderr: "", code: 0 }),
   createOpenCodeSdkClient: ({ baseUrl, serverPassword }) =>
     Effect.succeed({
-      provider: {
-        list: async () => ({
+      config: {
+        providers: async () => ({
           data: {
-            all: [{ id: "openai", models: { "gpt-5": { id: "gpt-5" } } }],
+            providers: [{ id: "openai", models: { "gpt-5": { id: "gpt-5" } } }],
           },
         }),
       },

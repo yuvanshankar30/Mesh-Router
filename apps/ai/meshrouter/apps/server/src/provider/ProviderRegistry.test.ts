@@ -256,10 +256,15 @@ const makeWorkspaceRescanHarness = Effect.gen(function* () {
   const nextScan = Effect.fnUntraced(function* (cwd: string) {
     const scan = yield* Queue.take(scans);
     assert.equal(scan.cwd, cwd);
-    return (name: string, workspaceModels?: ProviderWorkspaceSnapshot["workspaceModels"]) =>
+    return (
+      name: string,
+      workspaceModels?: ProviderWorkspaceSnapshot["workspaceModels"],
+      slashCommandsPending?: boolean,
+    ) =>
       Deferred.succeed(scan.result, {
         ...snapshot(name),
         ...(workspaceModels ? { workspaceModels } : {}),
+        ...(slashCommandsPending ? { slashCommandsPending } : {}),
       });
   });
   const refresh = (cwd: string, fresh = false) =>
@@ -2732,6 +2737,30 @@ it.layer(
           assert.deepEqual(yield* h.skillsOf("/workspace"), ["added"]);
           assert.isString(yield* h.rescannedAtOf);
         }),
+    );
+
+    it.effect("answers from an incomplete scan at once and tells clients when it completes", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness;
+        yield* h.seed("/barrier");
+        const first = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
+        yield* Fiber.join(first);
+        const ask = h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        // Neither rescan has been answered when its request returns.
+        yield* ask;
+        yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
+        yield* h.drainRescans;
+        assert.isUndefined(yield* h.rescannedAtOf);
+        yield* ask;
+        yield* (yield* h.nextScan("/workspace"))("initial");
+        yield* h.drainRescans;
+        assert.isString(yield* h.rescannedAtOf);
+      }),
     );
 
     it.effect("scans scanCwd for a missing cwd, then the cwd once its folder is back", () =>

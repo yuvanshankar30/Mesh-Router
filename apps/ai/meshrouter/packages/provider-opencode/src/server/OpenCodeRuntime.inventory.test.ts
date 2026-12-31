@@ -29,8 +29,8 @@ it.layer(layerTest)("OpenCodeRuntime inventory", (it) => {
             requests.push(request);
             const route = new URL(request.url).pathname;
             return Response.json(
-              route === "/provider"
-                ? { connected: ["openai"], all: [], default: {} }
+              route === "/config/providers"
+                ? { providers: [{ id: "openai", models: {} }], default: {} }
                 : route === "/command"
                   ? [
                       {
@@ -56,6 +56,12 @@ it.layer(layerTest)("OpenCodeRuntime inventory", (it) => {
           hints: ["$ARGUMENTS"],
         },
       ]);
+      NodeAssert.deepEqual(inventory.providerList, {
+        all: [{ id: "openai", models: {} }],
+        connected: ["openai"],
+      });
+      // The full list is 9 MB; a scan of every folder must not read it.
+      NodeAssert.ok(requests.every((request) => new URL(request.url).pathname !== "/provider"));
       const commandRequest = requests.find(
         (request) => new URL(request.url).pathname === "/command",
       );

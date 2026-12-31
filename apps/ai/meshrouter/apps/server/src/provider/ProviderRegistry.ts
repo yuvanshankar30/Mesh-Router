@@ -118,8 +118,8 @@ export class ProviderRegistry extends Context.Service<
       /** Skip providers whose scan finds only skills and commands. */
       readonly modelsOnly?: boolean;
       /**
-       * Answer at once with a complete but expired scan and rescan afterwards. Clients are told
-       * to fetch again only if the rescan differs.
+       * Answer at once with an expired or incomplete scan and rescan afterwards. Clients are told
+       * to fetch again only if the rescan differs or completes it.
        */
       readonly allowStale?: boolean;
     }) => Effect.Effect<ReadonlyArray<ServerProvider>>;
@@ -1523,7 +1523,6 @@ export const layer = Layer.effect(
         !input.fresh &&
         !input.rescan &&
         scannedFrom &&
-        !isProviderWorkspaceSnapshotPending(scannedFrom) &&
         (scannedFrom.fallbackCwd === undefined || scannedFrom.fallbackCwd === fallbackCwd)
       ) {
         const rescan = scanWorkspaceSnapshot({ ...input, allowStale: false, notify: true });
@@ -1595,6 +1594,11 @@ export const layer = Layer.effect(
                   const held = heldBeforeWait ?? scanBase;
                   return (input.rescan || input.notify) &&
                     !(
+                      // One that was incomplete is asked for again until clients see it complete.
+                      (!held ||
+                        !rescanned ||
+                        !isProviderWorkspaceSnapshotPending(held) ||
+                        isProviderWorkspaceSnapshotPending(rescanned)) &&
                       Equal.equals(rescanned?.skills, held?.skills) &&
                       Equal.equals(rescanned?.models, held?.models) &&
                       Equal.equals(rescanned?.slashCommands, held?.slashCommands)

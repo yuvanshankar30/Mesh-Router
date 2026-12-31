@@ -214,7 +214,7 @@ export interface OpenCodeCommandResult {
 }
 
 export interface OpenCodeInventory {
-  readonly providerList: ProviderListResponse;
+  readonly providerList: Pick<ProviderListResponse, "all" | "connected">;
   readonly agents: ReadonlyArray<Agent>;
   readonly skills: ReadonlyArray<OpenCodeSkill>;
   readonly commands?: ReadonlyArray<OpenCodeSlashCommand>;
@@ -238,15 +238,27 @@ export const loadOpenCodeCommands = (client: OpencodeClient, requestSignal?: Abo
     ),
   );
 
+// `provider.list` adds every provider OpenCode knows to the connected ones: 9 MB, which takes it
+// seconds to write and holds this server up while it parses. Only the connected ones are used.
+const listConnectedProviders = (client: OpencodeClient, abortSignal?: AbortSignal) =>
+  runOpenCodeSdk("config.providers", (signal) =>
+    client.config.providers(undefined, {
+      signal: abortSignal ? AbortSignal.any([signal, abortSignal]) : signal,
+    }),
+  );
+
 const loadOpenCodeProviders = (client: OpencodeClient) =>
-  runOpenCodeSdk("provider.list", (signal) => client.provider.list(undefined, { signal })).pipe(
+  listConnectedProviders(client).pipe(
     Effect.filterMapOrFail(
-      (list) =>
-        list.data
-          ? Result.succeed(list.data)
+      ({ data }) =>
+        data
+          ? Result.succeed({
+              all: data.providers,
+              connected: data.providers.map((provider) => provider.id),
+            })
           : Result.fail(
               new OpenCodeRuntimeError({
-                operation: "provider.list",
+                operation: "config.providers",
                 detail: "OpenCode provider list was empty.",
               }),
             ),
@@ -293,24 +305,20 @@ export const readOpenCodeCatalogModel = Effect.fnUntraced(function* (
   const key = `${model.providerID}/${model.modelID}`;
   if (cache?.has(key)) return cache.get(key);
 
-  const response = yield* runOpenCodeSdk("provider.list", (signal) =>
-    client.provider.list(undefined, {
-      signal: abortSignal ? AbortSignal.any([signal, abortSignal]) : signal,
-    }),
-  ).pipe(
+  const response = yield* listConnectedProviders(client, abortSignal).pipe(
     Effect.timeout("10 seconds"),
     Effect.orElseSucceed(() => undefined),
   );
   if (response?.data === undefined) return undefined;
 
-  const catalogModel = response.data.all.find((provider) => provider.id === model.providerID)
+  const catalogModel = response.data.providers.find((provider) => provider.id === model.providerID)
     ?.models[model.modelID];
   const entry: OpenCodeCatalogModel | undefined = catalogModel && {
     variants: new Set(Object.keys(catalogModel.variants ?? {})),
     contextWindow: catalogModel.limit?.input ?? catalogModel.limit?.context,
     limit: catalogModel.limit,
   };
-  // Keep only what this model needs; provider.list can return several megabytes.
+  // Keep only what this model needs; an account with many models lists megabytes of them.
   cache?.set(key, entry);
   return entry;
 });
