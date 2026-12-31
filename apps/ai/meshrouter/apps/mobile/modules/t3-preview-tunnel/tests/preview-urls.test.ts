@@ -25,6 +25,11 @@ function compile(folder: string) {
     NodeChildProcess.execFileSync(program, args, { encoding: "utf8" }).trimEnd().split("\n");
 }
 
+// The stand-in for localhost, and the ways a page can write it.
+const HOST = "t3lo.test";
+const encoded = (text: string) =>
+  Array.from(text, (character) => `%${character.charCodeAt(0).toString(16)}`).join("");
+
 // The functions are Swift, so this compiles and runs them on a Mac.
 it.runIf(HostProcess.Platform.defaultValue() === "darwin")(
   "puts localhost back for a sign-in page, and sorts the preview's other links",
@@ -36,9 +41,9 @@ it.runIf(HostProcess.Platform.defaultValue() === "darwin")(
       run(
         "https://id.example.com/authorize?redirect_uri=http://t3lo.test:5173/done&state=1",
         "https://id.example.com/authorize?redirect_uri=http%3A%2F%2Ft3lo.test%3A5173%2Fdone",
-        "https://id.example.com/?redirect=http%3A%2F%2Ft3lo%2Etest%3A3000&state=%2F%3D",
-        "https://id.example.com/?next=%54%33lo%252etest%2Fdone",
-        "https://id.example.com/a?next=http%253A%252F%252FT3LO.TEST%253A3000#from=t3lo.test",
+        `https://id.example.com/?redirect=http%3A%2F%2F${HOST.replace(".", "%2E")}%3A3000&state=%2F%3D`,
+        `https://id.example.com/?next=${encoded(HOST.slice(0, 2).toUpperCase())}${HOST.slice(2).replace(".", "%252e")}%2Fdone`,
+        `https://id.example.com/a?next=http%253A%252F%252F${HOST.toUpperCase()}%253A3000#from=${HOST}`,
       ),
     ).toEqual([
       "https://id.example.com/authorize?redirect_uri=http://localhost:5173/done&state=1 web -",
