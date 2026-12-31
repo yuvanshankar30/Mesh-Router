@@ -10,7 +10,7 @@ export function isAppModalPage(pathname: string) {
 }
 
 export function isSidebarUtilityPage(pathname: string) {
-  return /^\/(pull-requests|issues|workflows)\/?$/.test(pathname);
+  return /^\/(pull-requests|issues|plugins|workflows)\/?$/.test(pathname);
 }
 
 // Pages the root route always renders without the app shell, so they are never

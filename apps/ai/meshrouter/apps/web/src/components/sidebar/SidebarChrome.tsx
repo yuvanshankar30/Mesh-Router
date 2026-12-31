@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, BlocksIcon, ChartNoAxesColumnIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import * as Schema from "effect/Schema";
@@ -288,6 +288,11 @@ export const SidebarPageRows = memo(function SidebarPageRows() {
           onClick={open(() => navigate({ to: "/issues", search: readIssueListPreferences() }))}
         />
       ) : null}
+      <SidebarPageRow
+        icon={<BlocksIcon />}
+        label={gt`Plugins`}
+        onClick={open(() => navigate({ to: "/plugins" }))}
+      />
       {!hiddenEntries.includes("usage") ? (
         <SidebarPageRow
           icon={<ChartNoAxesColumnIcon />}
