@@ -4,6 +4,7 @@ import {
   ungrouped,
   useSetThreadGroups,
 } from "../components/ThreadGroupDialog";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
@@ -326,7 +327,7 @@ export function useThreadActionMenu(input: {
             toastManager.add({
               type: "success",
               title: m(msg("Project created")),
-              description: thread.title,
+              description: shownThreadTitle(thread.title, m),
             });
           } else if (!isAtomCommandInterrupted(result)) {
             failureToast(
@@ -375,7 +376,9 @@ export function useThreadActionMenu(input: {
         case "archive": {
           if (confirmThreadArchive) {
             const confirmed = await settlePromise(() =>
-              api.dialogs.confirm(m(msg`Archive chat "${{ title: thread.title }}"?`)),
+              api.dialogs.confirm(
+                m(msg`Archive chat "${{ title: shownThreadTitle(thread.title, m) }}"?`),
+              ),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;
           }
@@ -401,7 +404,7 @@ export function useThreadActionMenu(input: {
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(
                 [
-                  m(msg`Delete chat "${{ title: thread.title }}"?`),
+                  m(msg`Delete chat "${{ title: shownThreadTitle(thread.title, m) }}"?`),
                   m(msg("This permanently clears chat history for this chat.")),
                 ].join("\n"),
                 { variant: "destructive" },

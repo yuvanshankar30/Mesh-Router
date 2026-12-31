@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 
 import { isGateApp } from "../env";
+import { checkedSession, forgetCheckedSession } from "./session";
 
 let signedInEmail: Promise<string | null> | undefined;
 // The last answer, so the next mount shows the name in its first frame.
 let lastEmail: string | null = null;
 
+const knownEmail = () => lastEmail ?? checkedSession()?.email ?? null;
+
 /** The gate knows who signed in. Fixed for the page's life: signing out reloads it. */
 function readSignedInEmail(): Promise<string | null> {
+  const known = knownEmail();
+  if (known !== null) return Promise.resolve(known);
   signedInEmail ??= globalThis
     .fetch("/gate/session")
     .then(async (response) => {
@@ -23,6 +28,7 @@ function readSignedInEmail(): Promise<string | null> {
 export function forgetAccountName(): void {
   signedInEmail = undefined;
   lastEmail = null;
+  forgetCheckedSession();
 }
 
 /** "jordan123@example.com" reads "Jordan". */
@@ -34,7 +40,7 @@ export function accountName(email: string): string {
 
 /** Who signed in on the website: null until the gate answers, and always without a website. */
 export function useAccountName(): { name: string | null; email: string | null } {
-  const [email, setEmail] = useState(lastEmail);
+  const [email, setEmail] = useState(knownEmail);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the answer comes from the gate once
   useEffect(() => {
     if (!isGateApp()) return;

@@ -1,7 +1,8 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadReference } from "@t3tools/contracts/orchestrationV2";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { use, type KeyboardEvent } from "react";
 
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
@@ -20,10 +21,12 @@ export function ThreadNameLink(props: {
   readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const canOpen = use(SideThreadsOpenContext);
   const ref = threadReferenceRef(props.reference, props.environmentId);
   const known =
-    useThreadTitle(canOpen ? ref : null, props.environmentId) ?? props.reference.title?.trim();
+    useThreadTitle(canOpen ? ref : null, props.environmentId) ??
+    shownThreadTitle(props.reference.title?.trim() ?? "", m);
   if (!canOpen) return null;
   const title = known || gt`Open chat`;
   return (

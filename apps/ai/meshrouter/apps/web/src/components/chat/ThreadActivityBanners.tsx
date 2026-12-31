@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2PendingBackgroundTask,
@@ -98,7 +99,7 @@ export function childInputNowItem(
               )
             }
           >
-            {child.title}
+            {shownThreadTitle(child.title, resolve)}
           </InlineButton>
           {index < childThreadInputs.length - 1 ? "," : null}
         </span>

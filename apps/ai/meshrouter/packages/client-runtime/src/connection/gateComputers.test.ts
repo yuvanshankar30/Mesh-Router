@@ -119,8 +119,10 @@ describe("gate computers", () => {
     pace.answered(true, 0);
     const due = [1, 2, 3, 4].map((step) => pace.due(step * GATE_POLL_MS));
     expect(due).toEqual([false, false, false, true]);
+    expect([pace.fresh(1), pace.fresh(GATE_POLL_MS)]).toEqual([true, false]);
     pace.answered(false, GATE_POLL_MS);
     expect(pace.due(GATE_POLL_MS)).toBe(true);
+    expect(pace.fresh(GATE_POLL_MS)).toBe(false);
   });
 
   it.effect("names a computer that is off and was never seen", () =>

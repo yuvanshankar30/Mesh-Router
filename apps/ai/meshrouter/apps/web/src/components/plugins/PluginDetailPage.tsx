@@ -22,6 +22,7 @@ import { PluginIcon, usePluginIcons } from "./PluginIcon";
 import { PluginOptionsDialog } from "./PluginOptionsDialog";
 import type { PluginsPageProps } from "./pluginsSearch";
 import { pluginTypeLabel } from "./pluginText";
+import { RetryInstalled } from "./RetryInstalled";
 import { UpdateDialog } from "./UpdateDialog";
 import { useInstalled, usePluginChange, useSettingsChange, useSlow } from "./usePluginChange";
 import { usePluginLook } from "./usePluginLook";
@@ -313,14 +314,7 @@ function Item({
                 installed.error ? (
                   <p role="alert" className="text-sm text-muted-foreground wrap-anywhere">
                     {gt`Couldn't load what is on ${{ computer: environmentLabel }}. ${{ message: installed.error }}`}{" "}
-                    <Button
-                      size="compact"
-                      variant="outline"
-                      className="pointer-coarse:h-11"
-                      onClick={installed.refresh}
-                    >
-                      <T>Try again</T>
-                    </Button>
+                    <RetryInstalled installed={installed} />
                   </p>
                 ) : (
                   <div className="min-h-10" />

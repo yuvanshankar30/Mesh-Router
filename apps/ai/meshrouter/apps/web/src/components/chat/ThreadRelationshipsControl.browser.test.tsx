@@ -192,6 +192,26 @@ it.each([["merge", "Could not merge back"]])(
   },
 );
 
+it("says New chat when the chat to merge into has no title", async () => {
+  setup();
+  state.relatedShells = [
+    { id: "source", environmentId, title: "New thread", lineage: {}, forkedFrom: null },
+  ];
+  await using screen = await render(
+    <ToastProvider timeout={0}>
+      <ThreadRelationshipsPanel
+        environmentId={environmentId}
+        threadId={threadId}
+        showLineage
+        showSideChats
+      />
+    </ToastProvider>,
+    { router: "/environment/fork" },
+  );
+
+  await expect.element(screen.getByRole("button", { name: "Merge back to New chat" })).toBeVisible();
+});
+
 it("waits for the title lookup before showing a transfer whose thread has no shell", async () => {
   setup();
   const deletedSideChat = "deleted-side-chat";

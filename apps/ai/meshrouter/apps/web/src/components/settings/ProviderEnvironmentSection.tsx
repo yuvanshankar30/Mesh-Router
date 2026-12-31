@@ -13,99 +13,16 @@ import {
 } from "@t3tools/client-runtime/provider-environment-variables";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts/providerInstance";
-import type { ProviderSignInKey } from "@t3tools/provider-core/client";
 import { LockIcon, LockOpenIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 import type { SecretReference } from "@t3tools/contracts/secretReference";
-import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { type SecretSource, SecretSourceInput } from "./SecretSourceInput";
-import { ClearFieldButton, WIDE_SETTINGS_CONTROL_CLASSNAME } from "./ProviderSettingsForm";
 import { SaveMark, type SaveResult, useSaveFeedback } from "./SaveFeedback";
 import { SettingsRow } from "./settingsLayout";
-
-export function readProviderEnvironmentVariable(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  name: string,
-): ProviderInstanceEnvironmentVariable | undefined {
-  return environment?.find((variable) => variable.name === name);
-}
-
-/** The key a provider can use in place of a sign-in. It takes the account's row while in use. */
-export function ProviderSignInKeyRow({
-  signInKey,
-  variable,
-  managedReason,
-  readOnly,
-  secretSources,
-  environmentId,
-  onChange,
-  onSecretChange,
-  onClose,
-}: {
-  /** From `signInKeyText`. */
-  readonly signInKey: ProviderSignInKey;
-  readonly variable: ProviderInstanceEnvironmentVariable | undefined;
-  readonly managedReason: string | undefined;
-  readonly readOnly: boolean;
-  readonly secretSources: ReadonlyArray<SecretSource>;
-  readonly environmentId: EnvironmentId | undefined;
-  readonly onChange: (value: string) => SaveResult;
-  readonly onSecretChange: (secret: SecretReference | undefined) => SaveResult;
-  /** Goes back to signing in, removing the key if one is set. */
-  readonly onClose: () => SaveResult;
-}) {
-  const inputId = useId();
-  const save = useSaveFeedback();
-  return (
-    <SettingsRow
-      title={
-        <>
-          <label htmlFor={inputId}>{signInKey.label}</label>
-          <SaveMark status={save.status} />
-        </>
-      }
-      description={signInKey.description}
-      managed={managedReason}
-      control={
-        <div
-          inert={readOnly}
-          className={cn(
-            "flex items-start gap-2",
-            WIDE_SETTINGS_CONTROL_CLASSNAME,
-            readOnly && "opacity-50 select-none",
-          )}
-        >
-          <SecretSourceInput
-            id={inputId}
-            size="sm"
-            className="min-w-0 flex-1"
-            value={variable === undefined || variable.valueRedacted ? "" : variable.value}
-            onCommit={(next) => save.track(onChange(next))}
-            placeholder={signInKey.placeholder}
-            configured={variable?.valueRedacted === true}
-            spellCheck={false}
-            autoFocus={variable === undefined}
-            aria-label={signInKey.label}
-            sources={secretSources}
-            environmentId={environmentId}
-            onSecretChange={(secret) => save.track(onSecretChange(secret))}
-          />
-          {variable === undefined ? (
-            <Button size="sm" variant="ghost" onClick={onClose}>
-              <T>Cancel</T>
-            </Button>
-          ) : (
-            <ClearFieldButton field={signInKey.label} onClick={() => save.track(onClose())} />
-          )}
-        </div>
-      }
-    />
-  );
-}
 
 function EnvironmentVariableRow({
   variable,

@@ -16,6 +16,7 @@ it.live(
       vi.useFakeTimers({ now: 0 });
       let online = true;
       let asked = 0;
+      const listeners = new Map<string, () => void>();
       vi.stubGlobal("fetch", async (input: URL) => {
         if (new URL(input).pathname === "/gate/computers") {
           asked += 1;
@@ -34,7 +35,7 @@ it.live(
         localStorage: { getItem: () => null, setItem: () => {} },
         setInterval: globalThis.setInterval,
         clearInterval: globalThis.clearInterval,
-        addEventListener: () => {},
+        addEventListener: (name: string, listener: () => void) => listeners.set(name, listener),
         removeEventListener: () => {},
       });
       vi.stubGlobal("document", {
@@ -50,6 +51,14 @@ it.live(
       yield* pass(5 * 60_000 + 5_000);
       // At the start and then each minute.
       expect(asked).toBe(6);
+
+      // The last answer is 5 s old: switching windows asks nothing, a returned network does.
+      listeners.get("focus")!();
+      yield* pass(1_000);
+      expect(asked).toBe(6);
+      listeners.get("online")!();
+      yield* pass(1_000);
+      expect(asked).toBe(7);
 
       online = false;
       asked = 0;

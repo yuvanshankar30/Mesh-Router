@@ -18,12 +18,12 @@ MeshRouter runs from source and installs no `t3` command. Where this page shows 
 
 ## Background service and updates
 
-| Command        | Description                                                                                                                                         |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update`    | Refuses to run: MeshRouter publishes no releases. See [Updating MeshRouter](./updating.md).                                                         |
-| `t3 install`   | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
-| `t3 uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
+| Command        | Description                                                                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `t3 service`   | Manage the background service (`status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). `install` refuses: use `meshrouter.sh install` or, on Windows, `meshrouter.ps1 install` from the [install scripts](../../../ops/README.md). |
+| `t3 update`    | Refuses to run: MeshRouter publishes no releases. See [Updating MeshRouter](./updating.md).                                                                                                                                                                                          |
+| `t3 install`   | Does not apply: MeshRouter installs no `t3` command. Use the same [install scripts](../../../ops/README.md).                                                                                                                                                                         |
+| `t3 uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                                                                                                                                                         |
 
 ## Chats, projects, and workflows
 

@@ -14,10 +14,12 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { authEnvironment } from "../../state/auth";
 import { usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useSlow } from "../plugins/usePluginChange";
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
@@ -107,6 +109,9 @@ function Unreachable({ platform }: { platform: ExecutionEnvironmentPlatformOs })
   );
 }
 
+// As long as the server keeps a one-time code (PairingGrantStore.ts).
+const CODE_LIFETIME_MS = 5 * 60_000;
+
 /**
  * A new one-time link each time this mounts. The link signs a device in, so it lives only here:
  * it is drawn and copied, never logged, and its token sits after the `#`, which no server is sent.
@@ -119,17 +124,22 @@ function PairingCode({
   createCredential: () => Promise<string | null>;
 }) {
   const gt = useGT();
-  const [credential, setCredential] = useState<string | null>(null);
+  const [code, setCode] = useState<{ credential: string; expiresAt: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const expired = useDeadlinePassed(code?.expiresAt ?? null);
+  const slow = useSlow(code === null && !failed);
   const [picked, setPicked] = useState<string | null>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   const asked = useRef(false);
 
   const mint = async () => {
     setFailed(false);
-    const next = await createCredential();
-    if (next === null) setFailed(true);
-    else setCredential(next);
+    setCode(null);
+    // Counted from before the request, so the code never shows for longer than it works.
+    const expiresAt = Date.now() + CODE_LIFETIME_MS;
+    const credential = await createCredential();
+    if (credential === null) setFailed(true);
+    else setCode({ credential, expiresAt });
   };
   const onMount = useEffectEvent(() => {
     if (asked.current) return;
@@ -155,9 +165,25 @@ function PairingCode({
       </div>
     );
   }
-  if (credential === null) return <Spinner className="mx-auto" />;
+  if (code === null) {
+    return (
+      <div className="flex min-h-56 items-center justify-center">{slow ? <Spinner /> : null}</div>
+    );
+  }
+  if (expired) {
+    return (
+      <div className="flex min-h-56 flex-col items-center justify-center gap-3 text-sm">
+        <p role="status">
+          <T>The code expired.</T>
+        </p>
+        <Button size="sm" variant="outline" onClick={() => void mint()}>
+          {gt`New code`}
+        </Button>
+      </div>
+    );
+  }
 
-  const url = resolveDirectPairingUrl(endpoint.httpBaseUrl, credential);
+  const url = resolveDirectPairingUrl(endpoint.httpBaseUrl, code.credential);
   const { path, size } = qrCodePath(url, "M", 2);
   return (
     <div className="flex flex-col items-center gap-3 text-center text-sm">

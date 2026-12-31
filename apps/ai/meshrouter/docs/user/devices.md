@@ -25,7 +25,7 @@ On macOS and Windows, MeshRouter requests the computer's GPU for smoother Androi
 
 ## Agents and devices
 
-Turn on the **Agents can use devices** setting so agents can drive devices through `agent-device` (restart existing agent sessions after enabling). First iOS tap builds a small test runner once per computer (~2 minutes).
+The last step of the device setup, **Allow agent control**, has the switch **Allow agents to control devices**. Turn it on so agents can drive devices through `agent-device` (restart existing agent sessions after enabling). First iOS tap builds a small test runner once per computer (~2 minutes).
 
 When an agent opens a device, it floats over chat by default (the **Auto-show floating preview** setting opens it in the right panel instead). On mobile, tap the device button above the composer to watch and interact.
 
@@ -47,8 +47,10 @@ Use simulators/emulators on another macOS or Linux computer (e.g., a Mac build h
 
 Connect to a [Simlock](https://incubator.callstack.com/simlock/) device pool (requires Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled`):
 
-1. Turn on the **Use devices** setting.
-2. Choose **Add source → Simlock pool** with an agent token (`simlock --gateway token create --role agent`) and an HTTPS gateway URL, such as one from Tailscale Serve (give each computer its own token; treat it like worker shell access). Agents' `agent-device` commands refuse to send the token over plain HTTP to another computer.
+This build has no page to add a pool. For a pool that is already in the computer's settings:
+
+1. Give each computer its own agent token (`simlock --gateway token create --role agent`) and treat it like worker shell access.
+2. Use an HTTPS gateway URL, such as one from Tailscale Serve. Agents' `agent-device` commands refuse to send the token over plain HTTP to another computer.
 3. Closing a device with **Return device to the pool** releases the lease; simulators and emulators are wiped. Toolbar tools/rotation/screenshots are unavailable in the UI (agents can still invoke them via `device_open`).
 
 ### Enrolled phones and tablets

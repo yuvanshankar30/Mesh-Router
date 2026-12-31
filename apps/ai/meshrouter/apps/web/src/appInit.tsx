@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -191,7 +192,7 @@ function startDocumentTitle(router: AppRouter): void {
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
       projectTitle: project ? (scratchProjectDefaultLabel(project, m) ?? project.title) : null,
-      threadTitle: thread?.title ?? null,
+      threadTitle: thread ? shownThreadTitle(thread.title, m) : null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
           threadStatus: thread === null ? null : resolveWindowTitleThreadStatus(thread, m),

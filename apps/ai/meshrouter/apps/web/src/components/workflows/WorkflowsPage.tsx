@@ -180,7 +180,8 @@ export function WorkflowsPage() {
   const select = (next: WorkflowsSearch) =>
     void navigate({ to: "/workflows", search: next, replace: true });
   // A level of the page, which the browser's Back should step out of again.
-  const go = (next: WorkflowsSearch) => void navigate({ to: "/workflows", search: next });
+  const go = (next: WorkflowsSearch, replace = false) =>
+    void navigate({ to: "/workflows", search: next, replace });
   // Opening a run or file pins the environment it is on, so the same address never means another.
   const pinned = environmentId ?? search.env;
   const env = pinned === undefined ? {} : { env: pinned };
@@ -276,15 +277,15 @@ export function WorkflowsPage() {
       });
   };
   // The run stays in the address, so the breadcrumb back to the runs reopens it.
-  const openDefinitions = (file: string | null, owner = pinned) => {
+  const openDefinitions = (file: string | null, owner = pinned, replace = false) => {
     if (search.definitions === "all") {
-      go({ definitions: "all", ...(file === null ? {} : { env: owner, file }) });
+      go({ definitions: "all", ...(file === null ? {} : { env: owner, file }) }, replace);
     } else {
-      go({ ...env, ...run, definitions: true, ...(file === null ? {} : { file }) });
+      go({ ...env, ...run, definitions: true, ...(file === null ? {} : { file }) }, replace);
     }
   };
   const serverLabel = allServers
-    ? gt`All servers`
+    ? gt`All computers`
     : (away ??
       environments.find((environment) => environment.environmentId === (environmentId ?? asked))
         ?.label ??
@@ -402,7 +403,7 @@ export function WorkflowsPage() {
                 </SelectTrigger>
                 <SelectPopup>
                   {editing && (allServers || connected.length > 1) ? (
-                    <SelectItem value="">{gt`All servers`}</SelectItem>
+                    <SelectItem value="">{gt`All computers`}</SelectItem>
                   ) : null}
                   {connected.map((environment) => (
                     <SelectItem key={environment.environmentId} value={environment.environmentId}>
@@ -480,6 +481,7 @@ export function WorkflowsPage() {
                         file={search.file ?? null}
                         away={away}
                         onOpen={(file) => openDefinitions(file, owner)}
+                        onDeleted={() => openDefinitions(null, owner, true)}
                         actions={fileActions}
                         grouped={allServers}
                       />

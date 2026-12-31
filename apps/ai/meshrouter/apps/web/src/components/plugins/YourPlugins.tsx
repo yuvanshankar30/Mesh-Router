@@ -41,9 +41,11 @@ import { PluginOptionsDialog } from "./PluginOptionsDialog";
 import { PLUGIN_GRID_CLASS } from "./PluginRow";
 import type { PluginsPageProps } from "./pluginsSearch";
 import { pluginTypeLabel } from "./pluginText";
+import { RetryInstalled } from "./RetryInstalled";
 import { UpdateDialog } from "./UpdateDialog";
 import {
   accountSubject,
+  type Installed,
   useInstalled,
   usePluginChange,
   useSettingsChange,
@@ -532,11 +534,11 @@ function LoadingRows({ loading }: { readonly loading: boolean }) {
 function LoadFailed({
   environmentLabel,
   message,
-  onRetry,
+  installed,
 }: {
   readonly environmentLabel: string;
   readonly message: string;
-  readonly onRetry: () => void;
+  readonly installed: Installed;
 }) {
   const gt = useGT();
   return (
@@ -547,9 +549,7 @@ function LoadFailed({
       <span className="min-w-0 wrap-anywhere">
         {gt`Couldn't load what is on ${{ computer: environmentLabel }}. ${{ message }}`}
       </span>
-      <Button size="compact" variant="outline" className="pointer-coarse:h-11" onClick={onRetry}>
-        {gt`Try again`}
-      </Button>
+      <RetryInstalled installed={installed} />
     </p>
   );
 }
@@ -560,10 +560,10 @@ const brokenAccounts = (installed: PluginsInstalled) =>
 /** Accounts whose plugins could not be read, so a missing row is not taken for "not installed". */
 function BrokenAccounts({
   broken,
-  onRetry,
+  installed,
 }: {
   readonly broken: PluginsInstalled["targets"];
-  readonly onRetry: () => void;
+  readonly installed: Installed;
 }) {
   const gt = useGT();
   return broken.map((target) => (
@@ -574,9 +574,7 @@ function BrokenAccounts({
       <span className="min-w-0 wrap-anywhere">
         {gt`Couldn't read the plugins of ${{ account: target.name }}. ${{ message: target.message ?? "" }}`}
       </span>
-      <Button size="compact" variant="outline" className="pointer-coarse:h-11" onClick={onRetry}>
-        {gt`Try again`}
-      </Button>
+      <RetryInstalled installed={installed} />
     </p>
   ));
 }
@@ -729,14 +727,14 @@ function FrontSection(props: PluginsPageProps & { readonly kind: Kind }) {
         )}
       </div>
       {installed.data === null ? null : (
-        <BrokenAccounts broken={brokenAccounts(installed.data)} onRetry={installed.refresh} />
+        <BrokenAccounts broken={brokenAccounts(installed.data)} installed={installed} />
       )}
       {installed.data === null ? (
         installed.error ? (
           <LoadFailed
             environmentLabel={environmentLabel}
             message={installed.error}
-            onRetry={installed.refresh}
+            installed={installed}
           />
         ) : (
           <LoadingRows loading={loading} />
@@ -911,7 +909,7 @@ function YourGroups(props: PluginsPageProps & { readonly kind: Kind }) {
           <LoadFailed
             environmentLabel={props.environmentLabel}
             message={installed.error}
-            onRetry={installed.refresh}
+            installed={installed}
           />
         ) : (
           <LoadingRows loading />
@@ -939,12 +937,12 @@ function YourGroups(props: PluginsPageProps & { readonly kind: Kind }) {
               )}`}
             </p>
           ) : null}
-          <BrokenAccounts broken={broken} onRetry={installed.refresh} />
+          <BrokenAccounts broken={broken} installed={installed} />
           {installed.error ? (
             <LoadFailed
               environmentLabel={props.environmentLabel}
               message={installed.error}
-              onRetry={installed.refresh}
+              installed={installed}
             />
           ) : null}
         </div>

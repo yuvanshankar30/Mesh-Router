@@ -189,24 +189,37 @@ it("holds the place of the rows it waits for, in every column", async () => {
   expect([after.top, after.height]).toEqual([before.top, before.height]);
 });
 
-it("says on the front page too which account could not be read", async () => {
+it("says on the front page too which account could not be read, and has it read again", async () => {
+  // Like the computer: the same answer until it is told to read the lists again.
+  let answer = installed({
+    targets: [{ ...installed().targets[0]!, state: "failed", message: "It did not answer." }],
+  });
+  let finish = () => {};
   let asked = 0;
   await using _app = await openPlugins("/plugins", {
-    [WS_METHODS.pluginsInstalled]: () => {
+    [WS_METHODS.pluginsInstalled]: () => Effect.sync(() => answer),
+    [WS_METHODS.pluginsRefresh]: () => {
       asked++;
-      return Effect.succeed(
-        installed({
-          targets: [{ ...installed().targets[0]!, state: "failed", message: "It did not answer." }],
-        }),
+      return Effect.promise(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = () => {
+              answer = installed({ plugins: [plugin("Alpha")] });
+              resolve();
+            };
+          }),
       );
     },
   });
   await expect
     .element(page.getByText("Couldn't read the plugins of Claude. It did not answer."))
     .toBeVisible();
-  const before = asked;
   await button("Try again").click();
-  await vi.waitFor(() => expect(asked).toBe(before + 1));
+  await expect.element(button("Refreshing…")).toBeDisabled();
+  expect(asked).toBe(1);
+  finish();
+  await expect.element(page.getByText("Alpha", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/Couldn't read the plugins/)).not.toBeInTheDocument();
 });
 
 it("asks before it updates from a row", async () => {
@@ -318,6 +331,7 @@ it("says when the list can't be loaded, and tries again", async () => {
       fail
         ? Effect.fail(new PluginsError({ reason: "failed", message: "Claude did not answer." }))
         : Effect.succeed(installed({ plugins: [plugin("Alpha")] })),
+    [WS_METHODS.pluginsRefresh]: succeed(undefined),
   });
   await expect
     .element(page.getByText("Couldn't load what is on Render scenarios. Claude did not answer."))

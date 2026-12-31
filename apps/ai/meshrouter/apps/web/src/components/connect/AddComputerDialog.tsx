@@ -7,7 +7,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { environmentCatalog } from "../../connection/catalog";
-import { usePairAskingFirst } from "../../connection/usePairAskingFirst";
+import { noComputerAnswered, usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsGroup } from "../settings/SettingsGroup";
@@ -167,7 +167,8 @@ function Computers() {
   const m = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { environments } = useEnvironments();
-  // A failure is shown in the window and not logged: it may quote the link, which signs in.
+  // A failure is shown in the window and not logged, as it may quote the link, which signs in. The
+  // exception below is an address nobody answered at, which holds no code.
   const connect = usePairAskingFirst({ reportFailure: false, reportDefect: false });
   const setEnabled = useAtomCommand(environmentCatalog.setEnabled);
   const forget = useAtomCommand(environmentCatalog.remove);
@@ -180,9 +181,11 @@ function Computers() {
       onAdd={async (pairingUrl) => {
         const result = await connect({ pairingUrl });
         if (result === null) return null;
-        return result._tag === "Success"
-          ? { environmentId: result.value }
-          : { error: errorDisplayMessage(squashAtomCommandFailure(result), m) };
+        if (result._tag === "Success") return { environmentId: result.value };
+        const error = squashAtomCommandFailure(result);
+        if (!noComputerAnswered(error)) return { error: errorDisplayMessage(error, m) };
+        console.warn("Could not add a computer.", error);
+        return { error: null };
       }}
       onEnable={(environmentId) => void setEnabled({ environmentId, enabled: true })}
       onRemove={(environmentId) => void forget(environmentId)}

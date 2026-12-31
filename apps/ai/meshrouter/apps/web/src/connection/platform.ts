@@ -129,6 +129,22 @@ const networkPathChanges = Stream.callback<"network-changed">((queue) =>
   ).pipe(Effect.asVoid),
 );
 
+const BRIEFLY_HIDDEN_MS = 30_000;
+
+/**
+ * After a short time away the probe is enough: a socket that answers it has delivered every earlier
+ * update, and one that does not is replaced, which subscribes again. Not the phone's
+ * "application-active-probe", which gives a busy computer only seconds before it reconnects.
+ */
+export function tabActiveWakeup(
+  hiddenAt: number | null,
+  now: number,
+): "application-active" | "application-active-brief" {
+  return hiddenAt !== null && now - hiddenAt < BRIEFLY_HIDDEN_MS
+    ? "application-active-brief"
+    : "application-active";
+}
+
 const layerWakeups = Layer.effect(
   Wakeups.ConnectionWakeups,
   Stream.mergeAll(
@@ -144,13 +160,17 @@ const layerWakeups = Layer.effect(
           (unsubscribe) => Effect.sync(() => unsubscribe?.()),
         ).pipe(Effect.asVoid),
       ),
-      Stream.callback<"application-active">((queue) =>
+      Stream.callback<"application-active" | "application-active-brief">((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
+            let hiddenAt: number | null = null;
             const listener = () => {
-              if (document.visibilityState === "visible") {
-                Queue.offerUnsafe(queue, "application-active");
+              if (document.visibilityState !== "visible") {
+                hiddenAt ??= Date.now();
+                return;
               }
+              Queue.offerUnsafe(queue, tabActiveWakeup(hiddenAt, Date.now()));
+              hiddenAt = null;
             };
             document.addEventListener("visibilitychange", listener);
             return listener;
@@ -592,7 +612,7 @@ const loadSecondaryConnectionRegistration = Effect.fn(
   ) {
     return yield* new ConnectionTransientError({
       reason: "endpoint-unavailable",
-      detail: m(msg`Desktop-local backend ${{ id: entry.id }} is not ready yet.`),
+      detail: m(msg`The computer ${{ id: entry.id }} is not ready yet.`),
     });
   }
   const httpBaseUrl = entry.httpBaseUrl;

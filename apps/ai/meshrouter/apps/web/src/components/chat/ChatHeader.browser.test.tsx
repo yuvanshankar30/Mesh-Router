@@ -55,7 +55,7 @@ it.each(["blur", "Enter"] as const)(
     await using screen = await render(header(persisted.title));
     await screen.getByRole("button", { name: "Chat actions for New chat" }).dblClick();
     const input = screen.getByRole("textbox", { name: "Chat title" });
-    await expect.element(input).toHaveValue("New thread");
+    await expect.element(input).toHaveValue("New chat");
 
     persisted.title = "Fix login redirect";
     await screen.rerender(header(persisted.title));

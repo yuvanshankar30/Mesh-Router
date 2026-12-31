@@ -38,7 +38,7 @@ vi.mock("../../hostedPairing", () => ({
 
 import { HostedPairingRouteSurface, PairingRouteSurface } from "./PairingRouteSurface";
 
-it("sends a link's pairing token only after the user confirms the backend", async () => {
+it("sends a link's pairing token only after the user confirms the computer", async () => {
   state.connect.mockReset();
   state.connect.mockResolvedValue(AsyncResult.success(undefined));
   await using screen = await render(<HostedPairingRouteSurface />);
@@ -46,7 +46,7 @@ it("sends a link's pairing token only after the user confirms the backend", asyn
   await expect.element(screen.getByText("https://backend.example.com")).toBeVisible();
   expect(state.connect).not.toHaveBeenCalled();
 
-  await screen.getByRole("button", { name: "Add backend" }).click();
+  await screen.getByRole("button", { name: "Add computer" }).click();
   await vi.waitFor(() =>
     expect(state.connect).toHaveBeenCalledExactlyOnceWith({
       host: "backend.example.com",
@@ -77,16 +77,16 @@ it("asks before the link takes over a computer the website lists", async () => {
     name: "Connect to it directly at https://backend.example.com instead?",
   });
 
-  await screen.getByRole("button", { name: "Add backend" }).click();
+  await screen.getByRole("button", { name: "Add computer" }).click();
   await expect
     .element(question.getByText("Desk is already connected through your website."))
     .toBeVisible();
   await question.getByRole("button", { name: "Cancel" }).click();
   // The code is not spent, so the page offers the link again.
-  await expect.element(screen.getByRole("button", { name: "Add backend" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Add computer" })).toBeVisible();
   expect(state.connect.mock.calls).toEqual([[link]]);
 
-  await screen.getByRole("button", { name: "Add backend" }).click();
+  await screen.getByRole("button", { name: "Add computer" }).click();
   state.connect.mockResolvedValue(AsyncResult.success(environmentId));
   await question.getByRole("button", { name: "Connect directly" }).click();
   await expect.element(screen.getByRole("button", { name: "Open app" })).toBeVisible();

@@ -236,6 +236,13 @@ it("resolves an unloaded thread with its icon and the correct destination", asyn
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/environment/older-thread"),
   );
+  await act(() =>
+    registry.set(
+      reply,
+      AsyncResult.success({ [threadId]: { title: "New thread", projectId: null } }),
+    ),
+  );
+  await expect.element(screen.getByRole("link", { name: "Chat, New chat" })).toBeVisible();
   await act(() => registry.set(reply, AsyncResult.success({})));
   await expect.element(screen.getByText("Chat no longer available", { exact: true })).toBeVisible();
 });
@@ -287,6 +294,35 @@ it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm
     expect(panel().surfaces).toHaveLength(1);
   },
 );
+
+it("says New chat for an untitled chat read through a link", async () => {
+  const { registry } = setup();
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  registry.set(
+    state.linkedLinksAtom!,
+    AsyncResult.success({
+      links: [{ environmentId: EnvironmentId.make("saved-vm"), label: "Saved VM (remote)" }],
+    }),
+  );
+  state.cached = {
+    environmentId: EnvironmentId.make("saved-vm"),
+    id: ThreadId.make("there"),
+    title: "New thread",
+    projectId: null,
+  };
+  await using screen = await render(
+    <RegistryContext value={registry}>
+      <MarkdownThreadLink
+        environmentId={EnvironmentId.make("environment")}
+        threadRef={HERE}
+        link={{ environmentId: EnvironmentId.make("saved-vm"), threadId: ThreadId.make("there") }}
+        label={null}
+      />
+    </RegistryContext>,
+  );
+
+  await expect.element(screen.getByRole("button", { name: "Chat, New chat" })).toBeVisible();
+});
 
 it("skips re-renders on unrelated environment changes while tracking its target environment", async () => {
   const { registry } = setup();

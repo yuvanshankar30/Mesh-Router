@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -3124,7 +3125,9 @@ export default function ChatView(props: ChatViewProps) {
     const { ref } = origin;
     const isSource = origin.kind === "fork" || origin.kind === "launched";
     const title =
-      originTitle || origin.title?.trim() || (isSource ? gt`Source chat` : gt`Parent chat`);
+      originTitle ||
+      shownThreadTitle(origin.title?.trim() ?? "", messages) ||
+      (isSource ? gt`Source chat` : gt`Parent chat`);
     // Embedded, the parent is the view around it.
     const showsOrigin =
       (embedded && origin.kind === "side-chat") ||

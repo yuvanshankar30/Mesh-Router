@@ -9,7 +9,7 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use MeshRouter in another app 
 - Cloud assistants (like ChatGPT or Claude) require MeshRouter Connect. MeshRouter does not include MeshRouter Connect.
 - To also reach other computers through the same connection, [link them](./remote-access.md#link-another-computer).
 - On a headless computer, run `t3 mcp url` to print the running server's MCP endpoint.
-- To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the computer you are on, use **MCP URL** in the phone app's **Settings → Sharing & access**: it is a `localhost` or `https://` address. For a saved remote computer, open its menu in **Settings → Computers → Copy MCP URL**. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
+- To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the computer you are on, use **MCP URL** in the phone app's **Settings → Sharing & access**: it is a `localhost` or `https://` address. For another computer, use its own address with `/mcp` at the end. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
 
 ### CLI clients and ChatGPT
 

@@ -48,7 +48,7 @@ To keep MeshRouter running in the background, use the scripts in [`apps/ai/ops`]
 
 ## Update providers
 
-Open **Settings → Providers** and click **Update** on a provider or **Update all** across connected computers. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in the phone app's **Settings → Maintenance** must be enabled to fetch model catalog updates.)
+On the web and in the Mac app, press the update button at the bottom of the sidebar: it updates every provider that has a newer version, on all connected computers. On the phone, open an account in **Settings → Providers** and tap its update. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in the phone app's **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
 Turn on **Automatically update provider CLIs** (**Automatic updates** in the phone app, under **Settings → Providers**) to install compatible updates per computer when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
 

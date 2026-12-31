@@ -59,8 +59,22 @@ export function useInstalled(
     }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [running, refresh]);
-  return query;
+
+  const refreshLists = useAtomCommand(pluginsEnvironment.refresh, { reportFailure: false });
+  const [asking, setAsking] = useState(false);
+  const retrying = asking || query.isPending;
+  const retry = async () => {
+    if (retrying) return;
+    setAsking(true);
+    // The computer keeps its last answer, a failed one too, so asking again alone brings it back.
+    const result = await refreshLists({ environmentId, input: {} });
+    if (result._tag === "Failure") refresh();
+    setAsking(false);
+  };
+  return { ...query, retry, retrying };
 }
+
+export type Installed = ReturnType<typeof useInstalled>;
 
 const REASONS: Record<string, string> = {
   "not-found": msg("This is not in the library any more."),

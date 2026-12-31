@@ -1216,6 +1216,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     signal._tag === "Wakeup" &&
     (signal.reason === "application-active-probe" || signal.reason === "application-active-long");
 
+  // The web and desktop return to a tab: a busy computer gets longer to answer than a phone does.
+  const isForegroundProbe = (next: ConnectedLeaseSignal) =>
+    next._tag === "Wakeup" &&
+    (next.reason === "application-active" || next.reason === "application-active-brief");
+
   const answersQuickly = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "loopback" || routeKind === "lan";
 
@@ -1229,7 +1234,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       case "NetworkChanged":
         return next.network === "offline" ? QUICK_CONNECTION_PROBE_TIMEOUT : undefined;
       case "Wakeup":
-        if (next.reason === "application-active") {
+        if (isForegroundProbe(next)) {
           return CONNECTION_PROBE_TIMEOUT;
         }
         // After a long suspension the data on screen is stale, so a slow
@@ -1255,9 +1260,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         return undefined;
     }
   };
-
-  const isForegroundProbe = (next: ConnectedLeaseSignal) =>
-    next._tag === "Wakeup" && next.reason === "application-active";
 
   // Ends "silent" when the host answers a fresh request while the socket
   // delivers nothing, as when iOS kills a suspended socket without a close

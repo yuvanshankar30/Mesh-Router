@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import {
   gitCommandErrorDetail,
   markedTextEnglish,
@@ -1102,7 +1103,7 @@ export function useThreadActions() {
         [
           title === undefined
             ? m(msg('Unpin chat "this chat"?'))
-            : m(msg`Unpin chat "${{ title }}"?`),
+            : m(msg`Unpin chat "${{ title: shownThreadTitle(title, m) }}"?`),
           m(msg("This will move the chat out of your pinned section.")),
         ].join("\n"),
       ));
@@ -1265,7 +1266,7 @@ export function useThreadActions() {
           [
             title === null
               ? m(msg('Delete chat "this chat"?'))
-              : m(msg`Delete chat "${{ title }}"?`),
+              : m(msg`Delete chat "${{ title: shownThreadTitle(title, m) }}"?`),
             m(msg("This permanently clears chat history for this chat.")),
           ].join("\n"),
           { variant: "destructive" },

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { textDirection } from "~/textDirection";
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   sideThreadComposer,
@@ -486,7 +487,7 @@ const LeadRowItem = memo(function LeadRowItem({ row }: { readonly row: JobLeadRo
             status={row.status}
           />
         }
-        title={nonEmptyTitle(thread.title) ?? gt`Untitled chat`}
+        title={nonEmptyTitle(shownThreadTitle(thread.title, m)) ?? gt`Untitled chat`}
         titleBadge={
           <>
             <span className="shrink-0 text-2xs text-muted-foreground">

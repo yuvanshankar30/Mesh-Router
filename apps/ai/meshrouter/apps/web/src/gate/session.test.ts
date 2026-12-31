@@ -412,6 +412,27 @@ describe("gate session", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the startup answer, so the name and the warning need no more questions", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        email: "a@example.com",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        expiresAt: "2026-01-02T00:00:00.000Z",
+        endsAt: "2026-01-01T08:00:00.000Z",
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    expect(session.checkedSession()).toBeNull();
+    await session.clearEarlierSession();
+    expect(session.checkedSession()).toEqual({
+      email: "a@example.com",
+      endsAt: "2026-01-01T08:00:00.000Z",
+    });
+    session.forgetCheckedSession();
+    expect(session.checkedSession()).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("removes the Firebase sign-in on explicit sign-out", async () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 204 }));
     await session.signOut();

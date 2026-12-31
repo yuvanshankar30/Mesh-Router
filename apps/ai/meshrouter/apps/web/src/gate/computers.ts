@@ -39,8 +39,8 @@ export function onComputerCameOnline(listener: () => void): () => void {
 const pace = gatePollPace();
 
 /**
- * A tick now, on focus, reconnect or a closed socket, and from a timer while visible, less often
- * when every computer is on.
+ * A tick now, on a return without a fresh answer, on reconnect or a closed socket, and from a timer
+ * while visible, less often when every computer is on.
  */
 const pollTicks = Stream.callback<void>(
   (queue) =>
@@ -50,19 +50,22 @@ const pollTicks = Stream.callback<void>(
         const tickIfVisible = () => {
           if (document.visibilityState === "visible") tick();
         };
+        const tickOnReturn = () => {
+          if (!pace.fresh(Date.now())) tickIfVisible();
+        };
         tick();
         const timer = window.setInterval(() => {
           if (pace.due(Date.now())) tickIfVisible();
         }, GATE_POLL_MS);
-        window.addEventListener("focus", tick);
+        window.addEventListener("focus", tickOnReturn);
         window.addEventListener("online", tick);
-        document.addEventListener("visibilitychange", tickIfVisible);
+        document.addEventListener("visibilitychange", tickOnReturn);
         const unsubscribe = onSocketClosed(tick);
         return () => {
           window.clearInterval(timer);
-          window.removeEventListener("focus", tick);
+          window.removeEventListener("focus", tickOnReturn);
           window.removeEventListener("online", tick);
-          document.removeEventListener("visibilitychange", tickIfVisible);
+          document.removeEventListener("visibilitychange", tickOnReturn);
           unsubscribe();
         };
       }),

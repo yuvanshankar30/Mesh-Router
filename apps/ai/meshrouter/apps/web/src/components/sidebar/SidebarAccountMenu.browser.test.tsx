@@ -5,6 +5,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { render, stubGlobal } from "../../../test/render";
 import { forgetAccountName, useAccountName } from "../../gate/accountName";
+import { clearEarlierSession } from "../../gate/session";
 import { THEME_APPEARANCE_MODE_STORAGE_KEY } from "../../themePalette";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ToastProvider } from "../ui/toast";
@@ -117,6 +118,24 @@ describe("account menu", () => {
       expect(page.getByText("This computer").query() !== null).toBe(hasOwnComputer);
     },
   );
+
+  it("shows the name the startup check read, without asking the gate again", async () => {
+    using _fresh = fresh();
+    using _storage = {
+      [Symbol.dispose]: () => {
+        localStorage.clear();
+        sessionStorage.clear();
+      },
+    };
+    using signedIn = website();
+    signedIn.fetch.mockImplementation(async () =>
+      Response.json({ email: "jordan.rivera@example.com", createdAt: "2026-01-01T00:00:00.000Z" }),
+    );
+    await clearEarlierSession();
+    await using _screen = await render(footer());
+    await expect.element(page.getByText("Jordan.rivera", { exact: true })).toBeVisible();
+    expect(signedIn.fetch).toHaveBeenCalledOnce();
+  });
 
   it("shows the name and full email of the person signed in on the website", async () => {
     using _fresh = fresh();

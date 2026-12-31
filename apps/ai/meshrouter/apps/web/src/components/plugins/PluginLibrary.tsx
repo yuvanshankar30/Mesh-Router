@@ -43,6 +43,7 @@ import {
 import { PluginToolbar, type PluginFilterChange } from "./PluginToolbar";
 import type { PluginsPageProps, PluginsSearch } from "./pluginsSearch";
 import { pluginAgentName } from "./pluginText";
+import { useSlow } from "./usePluginChange";
 import { YourPluginsSection } from "./YourPlugins";
 
 /** Typing reaches the list after this, and the open registry after as long again. */
@@ -160,7 +161,9 @@ export function PluginLibrary({
 
   const refresh = useAtomCommand(pluginsEnvironment.refresh, { reportFailure: false });
   const [refreshing, setRefreshing] = useState(false);
+  const refreshingSlow = useSlow(refreshing);
   const runRefresh = async () => {
+    if (refreshing) return;
     setRefreshing(true);
     const result = await refresh({ environmentId, input: {} });
     setRefreshing(false);
@@ -175,7 +178,16 @@ export function PluginLibrary({
   const loading = late && overview === null && overviewQuery.isPending;
   // The front page of another kind, still on screen past that moment.
   const old = overview !== null && overviewQuery.data === null && overviewQuery.isPending;
-  const stale = overview?.sources.filter((source) => source.state !== "fresh") ?? [];
+  // Your plugins, below, already names an agent that did not answer and offers to ask it again.
+  const named =
+    canManage && !results && shown.view === undefined
+      ? (installedQuery.data?.targets.filter((target) => target.state === "failed") ?? [])
+      : [];
+  const stale =
+    overview?.sources.filter(
+      (source) =>
+        source.state !== "fresh" && !named.some((target) => target.driver === source.driver),
+    ) ?? [];
   const bothAgents = (overview?.sources.length ?? 0) > 1;
 
   return (
@@ -230,9 +242,10 @@ export function PluginLibrary({
                     size="sm"
                     variant="ghost"
                     className="pointer-coarse:h-11"
+                    disabled={refreshingSlow}
                     onClick={() => void runRefresh()}
                   >
-                    {gt`Retry`}
+                    {refreshingSlow ? gt`Refreshing…` : gt`Retry`}
                   </Button>
                 }
               >

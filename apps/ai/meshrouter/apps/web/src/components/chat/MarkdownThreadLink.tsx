@@ -1,3 +1,4 @@
+import { shownThreadTitle } from "@t3tools/client-runtime/operations";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -112,7 +113,9 @@ export function MarkdownThreadLink(props: {
   const resolved = target ?? (remoteRef && remote ? { ref: remoteRef, metadata: remote } : null);
   if (linked && linkedLabel !== undefined) {
     const knownTitle = props.label ?? written?.title ?? null;
-    const title = knownTitle ?? gt`Chat on ${{ label: linkedLabel }}`;
+    const title = knownTitle
+      ? shownThreadTitle(knownTitle, messages)
+      : gt`Chat on ${{ label: linkedLabel }}`;
     return (
       <SharedTooltipTrigger
         render={

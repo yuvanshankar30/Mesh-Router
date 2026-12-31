@@ -5,7 +5,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { usePairAskingFirst } from "../../connection/usePairAskingFirst";
+import { noComputerAnswered, usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
@@ -183,7 +183,7 @@ export function HostedPairingRouteSurface() {
     origin ? "confirm" : "error",
   );
   const trustQuestion = m(
-    msg("This link adds a backend to this browser. Continue only if you trust it."),
+    msg("This link adds a computer to this browser. Continue only if you trust it."),
   );
   const [message, setMessage] = useState(() =>
     origin
@@ -215,7 +215,7 @@ export function HostedPairingRouteSurface() {
     }
 
     setStatus("pairing");
-    setMessage(gt`Connecting to this backend.`);
+    setMessage(gt`Connecting to this computer.`);
     setCanRetry(false);
     tokenSubmittedRef.current = true;
     stripPairingTokenFromUrl();
@@ -245,7 +245,7 @@ export function HostedPairingRouteSurface() {
     setStatus("error");
     setCanRetry(true);
     setMessage(
-      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result), m) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
+      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result), m) }} If the computer accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
 
@@ -254,12 +254,12 @@ export function HostedPairingRouteSurface() {
       <StandalonePageHeader
         title={
           status === "paired"
-            ? gt`Backend paired`
+            ? gt`Computer added`
             : status === "error"
               ? gt`Pairing failed`
               : status === "confirm"
-                ? gt`Add this backend?`
-                : gt`Pairing backend`
+                ? gt`Add this computer?`
+                : gt`Connecting…`
         }
         description={message}
       />
@@ -290,7 +290,7 @@ export function HostedPairingRouteSurface() {
         {status === "confirm" ? (
           <>
             <Button size="sm" onClick={() => void submitHostedPairingRequest()}>
-              <T>Add backend</T>
+              <T>Add computer</T>
             </Button>
             <Button
               size="sm"
@@ -325,6 +325,10 @@ export function HostedPairingRouteSurface() {
 }
 
 function errorMessageFromUnknown(error: unknown, m: M): string {
+  if (noComputerAnswered(error)) {
+    console.warn("Could not add a computer.", error);
+    return m(msg("Couldn't add that computer. Check that it is on and reachable."));
+  }
   const detail = errorDisplayMessage(error, m);
   if (detail !== null) return detail;
 

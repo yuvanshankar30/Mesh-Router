@@ -54,6 +54,18 @@ describe("startSiteUpdates", () => {
 
     await vi.advanceTimersByTimeAsync(20 * 60_000);
     expect(request).toHaveBeenCalledTimes(4);
+
+    // Switching windows back and forth right after an answer asks nothing.
+    for (let i = 0; i < 5; i++) {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(3_000);
+    }
+    expect(request).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(60_000);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(request).toHaveBeenCalledTimes(5);
   });
 
   it.each([
