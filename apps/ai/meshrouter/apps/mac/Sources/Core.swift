@@ -61,6 +61,20 @@ enum Gate {
 /// The MeshRouter server on this Mac: one that can be opened, one too old for that, or none.
 enum LocalState: Equatable, Sendable { case running, tooOld, none }
 
+/// What the window shows.
+enum Shown: Equatable {
+    case nothing, loading, web, connect, offline, notRunning(tooOld: Bool)
+
+    /// Trying again keeps the words of a problem on screen until the answer is there, so the window never goes blank.
+    func changed(to next: Shown) -> Shown {
+        guard next == .loading else { return next }
+        return switch self {
+        case .offline, .notRunning: self
+        case .nothing, .loading, .web, .connect: next
+        }
+    }
+}
+
 enum Launch: Equatable { case site, thisMac, connect, unreachable, notRunning(tooOld: Bool) }
 
 /// What to open, on launch and when the site session ends. `site` is nil without a site address.
