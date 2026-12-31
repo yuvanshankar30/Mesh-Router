@@ -4,9 +4,12 @@ import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const version = "18.0.0";
-const require = createRequire(new URL("../../../packages/client-runtime/package.json", import.meta.url));
+const require = createRequire(
+  new URL("../../../packages/client-runtime/package.json", import.meta.url),
+);
 const installed = require("emojibase-data/package.json").version;
-if (installed !== version) throw new Error(`emojibase-data ${version} expected, found ${installed}`);
+if (installed !== version)
+  throw new Error(`emojibase-data ${version} expected, found ${installed}`);
 const data = require("emojibase-data/en/data.json");
 
 // The groups of the signs under the grid, in their order, by emojibase's numbers.
@@ -54,4 +57,6 @@ ${groups.map((group) => `        ${literal(lines(group, 20))},`).join("\n")}
 }
 `;
 writeFileSync(new URL("../Sources/EmojiList.swift", import.meta.url), swift);
-console.log(`EmojiList.swift: ${emoji.length} emoji, ${tones.length} with tones, ${newer.length} newer`);
+console.log(
+  `EmojiList.swift: ${emoji.length} emoji, ${tones.length} with tones, ${newer.length} newer`,
+);
