@@ -5,14 +5,13 @@ import { expect, it, vi } from "vite-plus/test";
 const { Children, atoms, harness } = vi.hoisted(() => ({
   Children: ({ children }: { children?: import("react").ReactNode }) => <>{children}</>,
   atoms: { session: {}, catalog: {}, hasDirect: {}, account: {} },
-  harness: { website: true },
+  harness: { website: true, direct: false },
 }));
 
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: (atom: unknown, select?: (value: unknown) => unknown) => {
     if (atom === atoms.session) return select?.({ state: "signed-out" });
-    // No computer of the person's own.
-    return atom === atoms.catalog;
+    return atom === atoms.catalog || (atom === atoms.hasDirect && harness.direct);
   },
 }));
 vi.mock("react-native", () => ({
@@ -68,6 +67,14 @@ it("offers a way past the website's computers before any computer was added", ()
   expect(renderToStaticMarkup(<WelcomeRouteScreen />)).toContain("Use only my own computers");
   harness.website = false;
   expect(renderToStaticMarkup(<WelcomeRouteScreen />)).not.toContain("Use only my own computers");
+});
+
+it("says that a computer was added while the website's chats stay covered", () => {
+  harness.website = true;
+  expect(renderToStaticMarkup(<WelcomeRouteScreen />)).not.toContain("Your computer is added.");
+  harness.direct = true;
+  expect(renderToStaticMarkup(<WelcomeRouteScreen />)).toContain("Your computer is added.");
+  harness.direct = false;
 });
 
 it("says what to do on a computer that has no screen", () => {

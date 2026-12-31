@@ -60,6 +60,7 @@ import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCo
 import { useReviewDiffData } from "./useReviewDiffData";
 import { useReviewDiffPrewarming } from "./useReviewDiffPrewarming";
 import { useReviewFileVisibility } from "./reviewFileVisibility";
+import { usePulledRefresh } from "../../lib/usePulledRefresh";
 import { useReviewSections } from "./useReviewSections";
 import { useNativeReviewDiffBridge } from "./useNativeReviewDiffBridge";
 import {
@@ -497,13 +498,19 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const topContentInset = useContentTopInset();
   const bottomContentInset = useSheetContentBottomInset();
 
-  const { error, reviewSections, selectedSection, refreshSelectedSection, selectSection } =
-    useReviewSections({
-      enabled: isEnvironmentReady,
-      environmentId,
-      threadId,
-      reviewCache,
-    });
+  const {
+    error,
+    isSelectedSectionPending,
+    reviewSections,
+    selectedSection,
+    refreshSelectedSection,
+    selectSection,
+  } = useReviewSections({
+    enabled: isEnvironmentReady,
+    environmentId,
+    threadId,
+    reviewCache,
+  });
   useReviewDiffPrewarming({
     threadKey: reviewCache.threadKey,
     sections: reviewSections,
@@ -554,12 +561,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const NativeReviewDiffView = resolveNativeReviewDiffView();
   const nativeReviewDiffViewRef = useRef<NativeReviewDiffViewHandle>(null);
   const showcasedReviewDrawRef = useRef<string | null>(null);
-  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const handlePullToRefresh = async () => {
-    setIsPullRefreshing(true);
-    await refreshSelectedSection();
-    setIsPullRefreshing(false);
-  };
+  const pull = usePulledRefresh(isSelectedSectionPending, refreshSelectedSection);
   const isFallbackLoadingStatus =
     selectedSection?.isLoading === true && selectedSection.diff === null && !error;
   // A refresh that starts programmatically adds its height to the native top inset and
@@ -569,7 +571,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const [fallbackScrollViewKey, setFallbackScrollViewKey] = useState(0);
   if (fallbackInset !== topContentInset) {
     setFallbackInset(topContentInset);
-    if (isPullRefreshing) setFallbackScrollViewKey((key) => key + 1);
+    if (pull.refreshing) setFallbackScrollViewKey((key) => key + 1);
   }
   const reviewFileNavigatorRef = useRef<ReviewFileNavigatorHandle>(null);
   const initialFileId =
@@ -829,7 +831,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
         selectedRepositoryKey={selectedRepository?.key ?? null}
         onSelectRepository={handleSelectRepository}
         fileFilter={fileFilter}
-        onRefresh={handlePullToRefresh}
+        onRefresh={pull.onRefresh}
         onSelectSection={selectSection}
         onReturnToThread={handleReturnToThread}
       />
@@ -879,8 +881,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
                         <ContentStatus loading detail={gt`Loading diff…`} />
                       </Delayed>
                     }
-                    refreshing={isPullRefreshing}
-                    onPullToRefresh={() => void handlePullToRefresh()}
+                    refreshing={pull.refreshing}
+                    onPullToRefresh={pull.onRefresh}
                     style={StyleSheet.absoluteFill}
                     appearanceScheme={selectedTheme}
                     collapsedFileIdsJson={nativeBridge.collapsedFileIdsJson}
@@ -926,10 +928,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
               className="flex-1"
               refreshControl={
                 // Fallback and empty states need refresh controls; only Android has an explicit refresh menu.
-                <RefreshControl
-                  refreshing={isPullRefreshing}
-                  onRefresh={() => void handlePullToRefresh()}
-                />
+                <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />
               }
             >
               {listHeader}

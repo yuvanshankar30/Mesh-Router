@@ -10,6 +10,7 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react-native";
 
 import {
   agentRowDisplaySubagent,
@@ -117,24 +118,32 @@ describe("agentRowDisplaySubagent", () => {
   } as unknown as OrchestrationV2ThreadShell;
 
   it("omits unverified copied model for provider-created helper threads", () => {
-    const providerRow = agentRowDisplaySubagent({
-      subagent: null,
-      parentThreadId,
-      childThreadId,
-      status: "running",
-      childShell: { ...shellBase, creationSource: "provider" },
-    });
+    const providerRow = agentRowDisplaySubagent(
+      {
+        subagent: null,
+        parentThreadId,
+        childThreadId,
+        status: "running",
+        childShell: { ...shellBase, creationSource: "provider" },
+      },
+      mSource,
+    );
     expect(providerRow?.model).toBeNull();
     expect(providerRow?.modelSelection).toBeUndefined();
     expect(providerRow?.title).toBe("Helper task");
 
-    const appRow = agentRowDisplaySubagent({
-      subagent: null,
-      parentThreadId,
-      childThreadId,
-      status: "running",
-      childShell: { ...shellBase, creationSource: "mobile" },
-    });
+    const appRow = agentRowDisplaySubagent(
+      {
+        subagent: null,
+        parentThreadId,
+        childThreadId,
+        status: "running",
+        childShell: { ...shellBase, title: "New thread", creationSource: "mobile" },
+      },
+      mSource,
+    );
+    // The stored title of a chat without one.
+    expect(appRow?.title).toBe("New chat");
     expect(appRow?.model).toBe("gpt-5.4");
     expect(appRow?.modelSelection).toEqual(shellBase.modelSelection);
   });

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   fallback: null as null | { refreshing: boolean; onRefresh: () => void },
   nativeAvailable: true,
   refreshSection: vi.fn<() => Promise<void>>(),
+  pending: true,
 }));
 const none = vi.hoisted(() => () => null);
 
@@ -124,7 +125,7 @@ vi.mock("./useReviewSections", () => ({
     refreshSelectedSection: mocks.refreshSection,
     selectSection: none,
     // A background re-read of the section.
-    isSelectedSectionPending: true,
+    isSelectedSectionPending: mocks.pending,
   }),
 }));
 vi.mock("./useReviewDiffData", () => ({
@@ -165,17 +166,22 @@ it.each([
 ])("spins in the %s only for a pull", async (_name, nativeAvailable) => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   mocks.nativeAvailable = nativeAvailable;
-  const read = Promise.withResolvers<void>();
-  mocks.refreshSection.mockReturnValue(read.promise);
+  mocks.pending = true;
+  // The real one only starts the read.
+  mocks.refreshSection.mockResolvedValue();
   const refreshing = () => (nativeAvailable ? mocks.native : mocks.fallback)?.refreshing;
   const root = createRoot(document.createElement("div"));
   const params = { environmentId: "environment", threadId: "thread" };
-  act(() => root.render(<ReviewSheet route={{ params } as never} />));
+  const render = () => act(() => root.render(<ReviewSheet route={{ params } as never} />));
+  render();
 
   expect(refreshing()).toBe(false);
-  act(() => (nativeAvailable ? mocks.native?.onPullToRefresh() : mocks.fallback?.onRefresh()));
+  await act(async () =>
+    nativeAvailable ? mocks.native?.onPullToRefresh() : mocks.fallback?.onRefresh(),
+  );
   expect(refreshing()).toBe(true);
-  await act(async () => read.resolve());
+  mocks.pending = false;
+  render();
   expect(refreshing()).toBe(false);
   act(() => root.unmount());
 });

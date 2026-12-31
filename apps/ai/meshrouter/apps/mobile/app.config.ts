@@ -144,7 +144,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
           configuration: {
             title: "Subscription usage",
             description:
-              "Both shows Session and Weekly when available. The Lock Screen shows the tightest selected limit.",
+              "Both shows 5-hour and Weekly when available. The Lock Screen shows the tightest selected limit.",
             parameters: {
               codexPeriod: {
                 title: "Codex limits",
@@ -152,7 +152,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
                 default: "auto",
                 values: [
                   { name: "Both", value: "auto" },
-                  { name: "Session", value: "session" },
+                  { name: "5-hour", value: "session" },
                   { name: "Weekly", value: "weekly" },
                 ],
               },
@@ -162,7 +162,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
                 default: "auto",
                 values: [
                   { name: "Both", value: "auto" },
-                  { name: "Session", value: "session" },
+                  { name: "5-hour", value: "session" },
                   { name: "Weekly", value: "weekly" },
                 ],
               },
@@ -430,7 +430,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow MeshRouter to use your camera to scan the code from your website, and to capture photos and videos to attach.",
+          "Allow MeshRouter to use your camera to scan a connect code, and to capture photos and videos to attach.",
         microphonePermission,
         barcodeScannerEnabled: true,
         recordAudioAndroid: true,

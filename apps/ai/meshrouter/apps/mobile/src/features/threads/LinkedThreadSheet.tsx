@@ -50,6 +50,7 @@ import { ThreadInspectorHeader, type ThreadInspectorPresentation } from "./threa
 import { CommandOutputNotice } from "./thread-command-output";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { isGateApp } from "../../gate/isGateApp";
+import { shownThreadTitle } from "./shownThreadTitle";
 
 function ActivityRow(props: {
   readonly activity: ThreadFeedActivity;
@@ -444,7 +445,10 @@ export function LinkedThreadView(props: {
     <View collapsable={false} className={inInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
       <ThreadInspectorHeader
         {...presentation}
-        title={projection?.thread.title || target.title || gt`Chat on ${{ label }}`}
+        title={
+          shownThreadTitle(projection?.thread.title || target.title || "", m) ||
+          gt`Chat on ${{ label }}`
+        }
       />
       <ScreenContent>
         <ScrollView

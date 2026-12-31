@@ -207,7 +207,8 @@ const IDLE_ATOM = Atom.make(undefined);
 
 export function useRefreshLimits(
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
-  active = false,
+  /** Whether to read them now: for a person who opened the limits, or in the background. */
+  automatic: "opened" | "timer" | null = null,
 ) {
   const registry = useContext(RegistryContext);
   // A retained Usage tab stays mounted while another tab is shown; it holds still until shown.
@@ -228,7 +229,9 @@ export function useRefreshLimits(
     .map(([environmentId]) => environmentId);
   const connectedKey = environmentIdsKey(connectedIds);
   useAtomMount(
-    active && tabActive && connectedKey !== "" ? limitsAutoRefreshSetAtom(connectedKey) : IDLE_ATOM,
+    automatic !== null && tabActive && connectedKey !== ""
+      ? limitsAutoRefreshSetAtom[automatic](connectedKey)
+      : IDLE_ATOM,
   );
   const failedIds = new Set(
     useAtomValue(limitsRefreshFailuresAtom(environmentIdsKey(selected.map(([id]) => id)))),

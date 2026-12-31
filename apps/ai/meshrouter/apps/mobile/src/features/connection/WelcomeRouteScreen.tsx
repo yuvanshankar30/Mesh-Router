@@ -240,12 +240,20 @@ export function WelcomeRouteScreen() {
                     </View>
                   ) : null}
                   {isSignedOut && hasWebsiteComputers() ? (
-                    <Button
-                      fullWidth
-                      tone="text"
-                      label={gt`Use only my own computers`}
-                      onPress={confirmOwnComputersOnly}
-                    />
+                    <>
+                      {/* The website's chats stay covered, so a computer added here opens nothing. */}
+                      {hasDirectComputer ? (
+                        <Text className="mt-3 px-3 text-center text-row-detail text-foreground">
+                          {gt`Your computer is added. To open it, connect to your website again or use only your own computers.`}
+                        </Text>
+                      ) : null}
+                      <Button
+                        fullWidth
+                        tone="text"
+                        label={gt`Use only my own computers`}
+                        onPress={confirmOwnComputersOnly}
+                      />
+                    </>
                   ) : null}
                   {openedWithDirect && !hasWebsiteComputers() ? (
                     <Button

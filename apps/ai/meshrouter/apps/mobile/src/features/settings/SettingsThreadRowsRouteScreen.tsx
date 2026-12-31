@@ -91,12 +91,12 @@ function useSampleChipContent(): ThreadRowItemContent {
     titleClassName: "text-base font-t3-medium text-foreground",
     project: {
       title: "meshrouter",
-      projectIcon: { kind: "monogram", text: "T3", color: "blue" },
+      projectIcon: { kind: "monogram", text: "M", color: "blue" },
       workspaceRoot: null,
       faviconPath: null,
     },
     projectDisplayName: "meshrouter",
-    branch: "t3/mobile-workflows",
+    branch: "meshrouter/mobile-workflows",
     isWorktree: true,
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(
@@ -105,7 +105,7 @@ function useSampleChipContent(): ThreadRowItemContent {
         title,
         url: "https://example.com/pull/18642",
         baseRef: "main",
-        headRef: "t3/mobile-workflows",
+        headRef: "meshrouter/mobile-workflows",
         state: "merged",
       },
       null,

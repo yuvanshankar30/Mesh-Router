@@ -41,6 +41,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { hostPressureAgentUsage } from "./hostPressureAgentUsage";
+import { shownThreadTitle } from "../threads/shownThreadTitle";
 
 export type OpenThread = (target: {
   readonly environmentId: string;
@@ -342,6 +343,7 @@ function HostPressureAgentRow(props: {
   readonly onOpenThread: OpenThread;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const collapseWarning = use(CollapseWarning);
   const threadId = props.agent.threadId;
@@ -361,7 +363,7 @@ function HostPressureAgentRow(props: {
     thread !== null &&
     threadCanMoveNow(thread);
   const name =
-    thread?.title ??
+    (thread && shownThreadTitle(thread.title, m)) ??
     (threadId === null ? gt`${{ agent: props.agent.agent }} (shared)` : props.agent.agent);
   const usage = hostPressureAgentUsage(gt, props.agent, props.rankedBy);
   const forceStop = async (target: NonNullable<typeof threadId>, runId: RunId | null) => {

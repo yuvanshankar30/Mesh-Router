@@ -108,3 +108,13 @@ it("rejects a gate address that disagrees with the hosting settings", async () =
   vi.stubEnv("MESHROUTER_GATE_URL", "https://other.kite.example");
   await expect(loadConfig("production")).rejects.toThrow("MESHROUTER_GATE_URL differs");
 });
+
+it("asks for the camera, and names the widget's limits, as the app itself does", async () => {
+  const { plugins = [] } = await loadConfig("production");
+  const camera = plugins.find((plugin) => plugin[0] === "expo-camera")?.[1];
+  // A person without a website scans a computer's own code.
+  expect(camera.cameraPermission).not.toContain("website");
+  const widgets = JSON.stringify(plugins.find((plugin) => plugin[0] === "expo-widgets"));
+  expect(widgets).toContain('"name":"5-hour","value":"session"');
+  expect(widgets).not.toContain("Session");
+});

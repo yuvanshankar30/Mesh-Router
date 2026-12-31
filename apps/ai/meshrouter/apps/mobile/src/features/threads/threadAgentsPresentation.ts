@@ -22,6 +22,7 @@ import { resolveSelectableModel } from "@t3tools/shared/model";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
+import { shownThreadTitle } from "./shownThreadTitle";
 
 export type SubagentRowTone = "working" | "completed" | "failed" | "stopped";
 
@@ -219,6 +220,7 @@ export function agentRowDisplaySubagent(
     ThreadSubagentOverviewRow,
     "subagent" | "parentThreadId" | "childThreadId" | "status"
   > & { readonly childShell: OrchestrationV2ThreadShell | null },
+  resolve: MessageResolver,
 ) {
   if (row.subagent !== null) return row.subagent;
   if (row.childShell === null) return null;
@@ -229,7 +231,7 @@ export function agentRowDisplaySubagent(
     model: providerCreated ? null : row.childShell.modelSelection.model,
     modelSelection: providerCreated ? undefined : row.childShell.modelSelection,
     providerInstanceId: row.childShell.providerInstanceId,
-    title: row.childShell.title || null,
+    title: shownThreadTitle(row.childShell.title, resolve) || null,
     prompt: "",
     status: row.status,
     result: null,
