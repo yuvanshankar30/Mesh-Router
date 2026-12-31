@@ -125,6 +125,11 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
             },
           )}`;
   // Large text scales the code, so the row grows with it and no line is cut.
+  // Equal-width digits and spaces let the native font measure the gutter at any text scale.
+  const gutterDigits = selectedLines.reduce(
+    (width, line) => Math.max(width, String(getReviewUnifiedLineNumber(line) ?? "").length),
+    0,
+  );
   const rowHeight = codeSurface.rowHeight * fontScale;
   const previewHeight = Math.max(
     Math.min(selectedLines.length, REVIEW_COMMENT_PREVIEW_MAX_LINES) * rowHeight,
@@ -296,8 +301,15 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
                           style={{ height: rowHeight }}
                         >
                           <ReviewChangeBar change={line.change} height={rowHeight} />
-                          <Text className="w-9 pr-1 text-right text-2xs font-mono text-foreground-muted">
-                            {lineNumber ?? ""}
+                          <Text
+                            className="min-w-9 shrink-0 pr-1 text-right font-mono text-foreground-muted"
+                            style={{
+                              fontSize: codeSurface.lineNumberFontSize,
+                              lineHeight: codeSurface.rowHeight,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {String(lineNumber ?? "").padStart(gutterDigits)}
                           </Text>
                           <View className="min-w-0 flex-1 shrink-0 px-1">
                             <DiffTokenText
