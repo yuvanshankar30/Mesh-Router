@@ -20,6 +20,7 @@ func steps(_ change: [String: Any], _ base: [String: Any]) -> [String: Any] { ba
 func normal() async {
     await groq.plan(["speech": [hears], "chat": [cleans]])
     let phone = Phone(voice, key: .none)
+    phone.model.handle(.dictate)
     check(phone.model.state.message == .problem(.noKey), "says that a key is missing")
     check(try! await phone.engine.saveKey("gsk_wrong") == .refused, "a wrong key is refused")
     check(try! await phone.engine.saveKey("xai-\(testKey)") == .notGroq, "a Grok key is not sent")
