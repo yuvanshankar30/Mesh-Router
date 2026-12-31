@@ -1,6 +1,6 @@
 # Diffs and workspace files
 
-Inspect changes, browse or edit workspace files, and send line-specific feedback directly to your agent without leaving the thread.
+Inspect changes, browse or edit workspace files, and send line-specific feedback directly to your agent without leaving the chat.
 
 ## Diff pane
 
@@ -19,9 +19,9 @@ In [multi-repo projects](./multi-repo-projects.md), use the repository picker be
 
 Open files from agent file links, the file picker, or the Diff pane to read or edit them (editing over a remote connection requires `filesystem:write`).
 
-On web and Mac, a file link in the chat opens in a dialog, so the right panel keeps what it was showing. **Open in panel** moves the file beside the conversation, and folder links always open there. The **Open file links in** setting opens them in the panel every time. This build has no page for that setting.
+On web and Mac, a file link in the chat opens in a dialog, so the right panel keeps what it was showing. **Open in panel** moves the file beside the chat, and folder links always open there. The **Open file links in** setting opens them in the panel every time. This build has no page for that setting.
 
-- Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. Large files open automatically when the app and environment run on the same machine. If a remote file exceeds the preview download limit, select **Load anyway**.
+- Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. Large files open automatically when the app and computer run on the same computer. If a remote file exceeds the preview download limit, select **Load anyway**.
 - Files outside the workspace open read-only.
 - Edits save on their own. If an agent changes the same file while you edit it, MeshRouter keeps both texts and asks which one to use.
 

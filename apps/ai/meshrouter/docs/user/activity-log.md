@@ -1,6 +1,6 @@
 # Activity log
 
-The activity log shows what an agent is doing during a turn—shell commands, file edits, searches, and tool calls—as expandable summaries in the conversation.
+The activity log shows what an agent is doing during a turn—shell commands, file edits, searches, and tool calls—as expandable summaries in the chat.
 
 ## Inspect tool calls
 
@@ -10,7 +10,7 @@ The activity log shows what an agent is doing during a turn—shell commands, fi
 
 ## Hide tool calls
 
-In the phone app, set **Settings → Appearance → Tool calls in chat** to reduce noise in the conversation. The setting applies to that device only. The website has no page for it.
+In the phone app, set **Settings → Appearance → Tool calls in chat** to reduce noise in the chat. The setting applies to that device only. The website has no page for it.
 
 | Mode                   | Behavior                                                                                                                                                  |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,7 +23,7 @@ Approvals, questions, and errors are always shown. On web and Mac, opening Find 
 
 ## Screen reader announcements
 
-On web and Mac, the **Screen reader announcements** setting reads turn progress for the open thread. It is kept per browser, and this build has no page to change it:
+On web and Mac, the **Screen reader announcements** setting reads turn progress for the open chat. It is kept per browser, and this build has no page to change it:
 
 - **Status only**: Announces when a turn starts, needs approval or input, and finishes.
 - **Status and messages**: Also reads intermediate agent messages once complete (long messages are truncated). The final reply is not read automatically so you can read it yourself after hearing **Done**.
@@ -33,6 +33,6 @@ Agent reasoning text is never read. Announcements follow actual agent activity r
 
 ### Screen reader window title
 
-The **Screen reader window title** setting prefixes the window title with the open thread's status (**Working**, **Needs approval**, or **Needs your input**), thread title, and project name. The status prefix clears when the turn ends. This build has no page for that setting.
+The **Screen reader window title** setting prefixes the window title with the open chat's status (**Working**, **Needs approval**, or **Needs your input**), chat title, and project name. The status prefix clears when the turn ends. This build has no page for that setting.
 
 > Note: This title is visible in your taskbar, window switcher, and shared screens, and time trackers that group by window title will count each status separately.

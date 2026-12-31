@@ -2,7 +2,7 @@
 
 **MeshRouter collects no usage data.** Telemetry is off, and the server has no address to send it to. MeshRouter runs no analytics service, and nothing goes to MeshRouter's.
 
-Your chats, settings and logs stay on the computer that runs the server, in `~/.t3` or in the folder you set with `T3CODE_HOME`. Your prompts and files go to the AI provider you choose, under that provider's own privacy policy.
+Your chats, settings and logs stay on the computer that runs MeshRouter, in `~/.t3` or in the folder you set with `T3CODE_HOME`. Your prompts and files go to the AI provider you choose, under that provider's own privacy policy.
 
 ## What a new server contacts by itself
 
@@ -31,7 +31,7 @@ Your agent can write a report about a problem in the app. With telemetry off, re
 
 This sends traces, metrics, and logs to a receiver that you run. It is separate from MeshRouter telemetry, and Off does not stop it.
 
-Open the phone app's **Settings → Maintenance → Diagnostics** (per environment), enter OTLP HTTP endpoints (for example `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to check the connection.
+Open the phone app's **Settings → Maintenance → Diagnostics** (per computer), enter OTLP HTTP endpoints (for example `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to check the connection.
 
 `T3CODE_OTLP_*_URL` and the standard `OTEL_EXPORTER_OTLP_*` variables override saved settings. For auth and protobuf, use `T3CODE_OTLP_HEADERS` / `T3CODE_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents.
 

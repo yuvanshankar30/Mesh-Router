@@ -1,10 +1,10 @@
 # Install MeshRouter
 
-MeshRouter runs coding agents on your computer (or server) and lets you control them from the Mac app, web app, or iPhone and Watch apps. Install MeshRouter on the machine where your agents will run first.
+MeshRouter runs coding agents on your computer and lets you control them from the Mac app, web app, or iPhone and Watch apps. Install MeshRouter on the computer where your agents will run first.
 
 ## Requirements
 
-You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch MeshRouter first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+You need at least one installed, authenticated coding agent (provider) before starting a chat. You can launch MeshRouter first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
 ## Command line
 
@@ -28,7 +28,7 @@ The iPhone app, with the Watch app inside, is built from source too. It needs no
 
 ## Providers
 
-Open **Settings → Providers**, select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**. The mobile app lists each account once for all your environments: tap one, then an environment, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the environments you choose. If Codex, Claude or Antigravity is missing on an environment, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when MeshRouter can't update that installation.
+Open **Settings → Providers**, select the computer, and enable the providers you use. Installation and sign-in always happen on the **computer**. The mobile app lists each account once for all your computers: tap one, then a computer, to turn it on, sign in, or change its settings and environment variables. **Add provider** adds another account or provider to the computers you choose. If Codex, Claude or Antigravity is missing on a computer, you can install it there as you sign in. The same page updates a provider that is behind, or shows the command to run when MeshRouter can't update that installation.
 
 | Provider           | Install and authenticate                                                                                                                | Guide                                     |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -44,7 +44,7 @@ Open **Settings → Providers**, select the environment, and enable the provider
 | **GitHub Copilot** | Install the [Copilot CLI](./providers-copilot.md) (`npm install -g @github/copilot`), then sign in from the Welcome page or Settings.   | [GitHub Copilot](./providers-copilot.md)  |
 | **ACP Registry**   | Add other agents in **Settings → Providers → Add provider → More agents**.                                                              | [ACP](./providers-acp.md)                 |
 
-- **Command**: If a CLI isn't on the server's `PATH` (common with version managers), set **Command** in the provider's settings.
+- **Command**: If a CLI isn't on the computer's `PATH` (common with version managers), set **Command** in the provider's settings.
 - **Updates**: Select an outdated provider and click **Update** (supports Homebrew, mise `latest`, npm/pnpm/Yarn/Bun/Volta/Vite+, or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs manually).
 - **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret env vars as sensitive).
 
@@ -72,7 +72,7 @@ T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 pnpm st
 ## Next steps
 
 - [User guide index](./README.md): overview of how MeshRouter works.
-- [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
+- [Working with chats](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
 - [Updating MeshRouter](./updating.md): keep apps, servers, and providers up to date.

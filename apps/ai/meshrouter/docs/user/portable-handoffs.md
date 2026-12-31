@@ -1,15 +1,15 @@
 # Context in portable handoffs
 
-When you switch providers mid-thread, continue after a portable restart, or fork a thread the provider cannot resume natively, MeshRouter transfers a budgeted selection of conversation history to the new provider session.
+When you switch providers mid-thread, continue after a portable restart, or fork a chat the provider cannot resume natively, MeshRouter transfers a budgeted selection of chat history to the new provider session.
 
 ## What transfers
 
-- Short conversations transfer intact.
-- Longer conversations prioritize the original request, recent user/assistant turns (including partial work from interrupted turns), and key activity like command outcomes.
+- Short chats transfer intact.
+- Longer chats prioritize the original request, recent user/assistant turns (including partial work from interrupted turns), and key activity like command outcomes.
 - Your new prompt is never shortened to make history fit.
-- Codex receives historical messages directly when supported; other providers receive attributed conversation context.
+- Codex receives historical messages directly when supported; other providers receive attributed chat context.
 - Reasoning traces, raw tool-call state, and attachments are not copied.
-- Omitted history is referenced so the agent can retrieve saved messages on demand using MeshRouter's thread-reading tool. Still, repeat any critical constraint in your next message if you want to be sure.
+- Omitted history is referenced so the agent can retrieve saved messages on demand using MeshRouter's chat-reading tool. Still, repeat any critical constraint in your next message if you want to be sure.
 
 ## Context limits and configuration
 
