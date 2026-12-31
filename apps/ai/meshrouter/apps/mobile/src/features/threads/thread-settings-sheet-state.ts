@@ -14,7 +14,7 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { MessageResolver } from "../../i18n/messages";
-import { quotaLabel } from "../usage/usageLimitCards";
+import { quotaLabel, usableWindows } from "../usage/usageLimitCards";
 
 export function isCatalogModelVisible(model: ModelOption): boolean {
   return !model.isRetired || model.isUnavailable === true;
@@ -192,8 +192,9 @@ export function accountUsageLine(
 ): string | undefined {
   const limits = provider.usageLimits;
   if (!limits) return undefined;
+  const usable = usableWindows(provider.driver, limits, now);
   const sides = (["session", "weekly"] as const).flatMap((kind) => {
-    const windows = limits.windows.filter((window) => window.kind === kind && !window.modelIds);
+    const windows = usable.filter((window) => window.kind === kind && !window.modelIds);
     const window = tightestUsageWindow(
       { ...provider, usageLimits: { ...limits, windows } },
       model,

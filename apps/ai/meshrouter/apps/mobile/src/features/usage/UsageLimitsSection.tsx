@@ -34,7 +34,7 @@ import {
   refreshEnvironmentLimits,
 } from "./usageLimitsRefresh";
 import { UsageLine } from "./UsageBar";
-import { usageLines } from "./usageLimitCards";
+import { usableWindows, usageLines } from "./usageLimitCards";
 
 type Driver = ServerProvider["driver"];
 
@@ -99,7 +99,7 @@ export function AccountLimits(props: {
       ) : (
         <View className="gap-[12px]">
           {usageLines(
-            limits.windows.map((window) => ({ window })),
+            usableWindows(props.driver, limits, now).map((window) => ({ window })),
             { driver: props.driver, who: [name, tag], now, showUsed, resolve: m },
           ).map((line) => (
             <View key={line.key} accessible accessibilityLabel={line.spoken}>

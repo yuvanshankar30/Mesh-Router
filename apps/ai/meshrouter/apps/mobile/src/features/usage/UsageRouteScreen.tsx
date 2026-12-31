@@ -57,6 +57,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { cn } from "../../lib/cn";
 import { lineLimit } from "../../lib/lineLimit";
+import { useWaitShown } from "../../lib/useWaitShown";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { MessageResolver } from "../../i18n/messages";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -70,7 +71,6 @@ import { UsageAccessCard } from "./UsageAccessCard";
 import { UsageDailyChart } from "./UsageDailyChart";
 import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
-import { useLasted } from "./UsageBar";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import {
@@ -289,7 +289,7 @@ function UsageScreen(props: {
         setRefreshingUsage(false);
       });
   };
-  const scanningShown = useLasted(isPending && holding === null, 300);
+  const scanningShown = useWaitShown(isPending && holding === null);
 
   const chart = {
     merged,

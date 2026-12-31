@@ -18,6 +18,7 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { cn } from "../../lib/cn";
 import { useNowMinuteMs } from "../../lib/clock";
 import { lineLimit } from "../../lib/lineLimit";
+import { useWaitShown } from "../../lib/useWaitShown";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,7 +30,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { environmentPresentations } from "../../state/presentation";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
-import { UsageLine, useLasted } from "./UsageBar";
+import { UsageLine } from "./UsageBar";
 import { ManageUsageLink, ResetCredits } from "./UsageLimitsSection";
 import {
   compareProviderCards,
@@ -264,7 +265,7 @@ export function UsageLimitsSection({
     )),
   ];
   const empty = cards.length === 0 && notices.length === 0 && failedLabels.length === 0;
-  const saysEmpty = useLasted(empty, 300);
+  const saysEmpty = useWaitShown(empty);
   return (
     <View className="gap-[20px]">
       {empty ? (

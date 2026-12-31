@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { useDeadlinePassed } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import type { UsageTone } from "../../lib/usageTone";
@@ -16,7 +14,7 @@ const FILL = {
 
 const QUOTA = {
   normal: "text-foreground",
-  low: "text-status-waiting-dot",
+  low: "text-status-waiting",
   critical: "text-status-failed",
 } as const satisfies Record<UsageTone, string>;
 
@@ -79,12 +77,4 @@ export function UsageLine({ line }: { readonly line: UsageLimitLine }) {
       ) : null}
     </View>
   );
-}
-
-/** True once `active` has lasted `ms`, so that a shorter wait shows nothing. */
-export function useLasted(active: boolean, ms: number): boolean {
-  const [since, setSince] = useState<number | null>(null);
-  if (active && since === null) setSince(() => Date.now());
-  if (!active && since !== null) setSince(null);
-  return useDeadlinePassed(active && since !== null ? since + ms : null);
 }

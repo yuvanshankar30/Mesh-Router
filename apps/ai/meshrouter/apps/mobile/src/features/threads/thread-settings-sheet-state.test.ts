@@ -208,6 +208,12 @@ describe("the model sheet", () => {
     expect(line([weekly, session], true)).toBe("5-hour 20% used · Weekly 38% used");
   });
 
+  it("shows nothing left of the 5-hour allowance once the week is used up", () => {
+    expect(line([session, { ...weekly, usedPercent: 100 }])).toBe(
+      "5-hour 0% left · Weekly 0% left",
+    );
+  });
+
   it("leaves a missing side out, and falls back to the tightest allowance", () => {
     expect(line([weekly])).toBe("Weekly 62% left");
     expect(line([{ id: "monthly", kind: "monthly", label: "Monthly", usedPercent: 10 }])).toBe(

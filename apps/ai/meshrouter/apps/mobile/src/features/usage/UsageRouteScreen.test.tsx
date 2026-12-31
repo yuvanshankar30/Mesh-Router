@@ -92,7 +92,7 @@ vi.mock("./ChatGptUsageSummary", () => ({ ChatGptUsageSummary: Nothing }));
 vi.mock("./UsageAccessCard", () => ({ UsageAccessCard: Nothing }));
 vi.mock("./UsageDailyChart", () => ({ UsageDailyChart: Nothing }));
 vi.mock("./UsageLimitsPooled", () => ({ UsageLimitsSection: Nothing }));
-vi.mock("./UsageBar", () => ({ useLasted: () => mocks.scanningShown }));
+vi.mock("../../lib/useWaitShown", () => ({ useWaitShown: () => mocks.scanningShown }));
 vi.mock("./UsageLimitsSection", () => ({
   useRefreshLimits: () => ({
     now: 0,

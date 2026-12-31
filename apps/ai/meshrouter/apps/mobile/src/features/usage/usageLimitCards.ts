@@ -1,6 +1,10 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
 import {
+  collectLimitPools,
   displayLimitWindows,
   type LimitAccount,
   type LimitPool,
@@ -155,6 +159,36 @@ const spokenList = (parts: readonly (string | null | undefined)[]) =>
 /** A limit for some models only, so the account still works past it. */
 export const isModelLimit = (window: ServerProviderUsageWindow) =>
   window.modelIds !== undefined || window.id.startsWith("seven_day_");
+
+/**
+ * One account's windows as the Limits page and the widget show them: with the week used up,
+ * nothing is left of its 5-hour limit either.
+ */
+export function usableWindows(
+  driver: LimitAccount["driver"],
+  limits: ServerProviderUsageLimits,
+  now: number,
+): readonly ServerProviderUsageWindow[] {
+  const account: LimitAccount = {
+    key: "",
+    driver,
+    displayName: null,
+    email: undefined,
+    plan: undefined,
+    accentColor: undefined,
+    environments: [],
+    sourceLabel: null,
+    redeem: null,
+    limits,
+  };
+  const keyOf = (window: ServerProviderUsageWindow) => `${window.kind}:${window.id}`;
+  const usable = new Map(
+    collectLimitPools([account], now)
+      .flatMap((pool) => pool.windows.flatMap((window) => window.members))
+      .map(({ window }) => [keyOf(window), window]),
+  );
+  return limits.windows.map((window) => usable.get(keyOf(window)) ?? window);
+}
 
 /** The 5-hour line, the Weekly line, then everything else in the order it came. */
 const lineRank = (window: ServerProviderUsageWindow) =>
