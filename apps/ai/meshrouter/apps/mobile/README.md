@@ -36,51 +36,7 @@ See [Voice input](../../docs/user/voice-input.md) for setup and use.
 
 ## Development
 
-For simulator, emulator, or Android phone development, boot or connect a device, then install the
-native client that matches this checkout before starting Metro:
-
-```bash
-vp run mobile:install ios [simulator-udid]
-# Or: vp run mobile:install android [emulator-or-phone-serial]
-vp run dev:client
-```
-
-The device argument can be omitted when exactly one device is booted or connected. The helper
-compares this checkout's Expo fingerprint and the installed binary with its last install record,
-and reuses a matching client. Otherwise it installs the build for that fingerprint from
-`~/.cache/t3code/native-clients/artifacts`, then the shared task cache, and builds only when
-neither has it. A build runs in the `Mobile Dev Client` workflow (Blacksmith runners with warm
-Gradle and ccache state, and a macOS runner for iOS) when `gh` may dispatch workflows on
-`pingdotgg/t3code` and HEAD is pushed; the helper waits for the client in the shared cache.
-Otherwise, or when HEAD lacks your native edits or `T3_NATIVE_CLIENT_BUILD=local` is set, it builds
-on this machine. Main's client is built there on every native change, so most checkouts hit. One
-iOS simulator build serves every iPhone and iPad simulator, and one APK per ABI (x86_64 or
-arm64-v8a) serves every emulator and phone of that ABI. Build output goes to the log file it prints
-(`T3_NATIVE_CLIENT_VERBOSE=1` streams it instead). Builds are shared back when your task-cache login
-(`bash infra/task-cache/install.sh`) can write. `T3_NATIVE_CLIENT_CACHE=read` skips the upload and
-`off` skips the shared cache. Physical iPhones still use `vp run ios:dev`.
-
-A machine that must never build native clients (one short on memory, or shared with other work)
-can make this helper remote-only: create an empty `~/.config/t3-task-cache/remote-only` file, or set
-`T3_NATIVE_CLIENT_BUILD=remote`. The file wins over `T3_NATIVE_CLIENT_BUILD=local`, and a file the
-helper cannot check counts as present. It still uses installed clients, local and shared cache hits,
-and Blacksmith builds (which need the task-cache login and a `gh` that may dispatch the workflow).
-When those miss, it fails with the next steps instead of building here or on EAS. Running
-`vp run android:dev`, `expo run`, or `./gradlew` directly is not affected.
-
-`--session <name>` installs into an agent-device session opened elsewhere, such as a device pool
-or a cloud simulator, instead of a local device: `vp run mobile:install android --session pool-1
---metro http://<this-machine>:8081`. Android defaults to x86_64. Use `--abi arm64-v8a` for ARM.
-With a `ci-reader` login, the session host can download the client directly from the shared cache.
-If that login is missing or the download fails, the helper resolves the client as for a local
-install and sends it to the device. The writer token stays on the caller's machine.
-Use `--prepare` to resolve the client before starting a device lease.
-
-For a read-only decision, run `node ../../scripts/mobile-native-client.ts check <ios|android>
-[device]`: exit 0 means compatible, 2 means an install is needed, and 1 means an operational error.
-An externally installed client is unverified until the helper installs it once.
-
-Start Metro for an already verified dev client:
+Build and install the dev client first, with one of the commands below. Then start Metro:
 
 ```bash
 vp run dev:client
@@ -145,14 +101,6 @@ Inspect the resolved Expo config for a variant:
 vp run config:dev
 vp run config:preview
 ```
-
-Run static checks for mobile native code:
-
-```bash
-node ../../scripts/mobile-native-static-check.ts
-```
-
-The native lint task runs SwiftLint for Swift plus ktlint and detekt for Kotlin. Missing native tools are reported as warnings and skipped locally. Install the default toolset from `apps/mobile/Brewfile` first. `checks.sh` does not run this task.
 
 ## EAS Builds
 

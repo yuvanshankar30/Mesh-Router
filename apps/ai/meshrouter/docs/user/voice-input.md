@@ -360,59 +360,40 @@ This feature was built and checked with tests and a fake network. At the time of
 
 ## Mac app and website
 
-On [your own website](../../../../../docs/guides/web-app.md#voice-typing), also when you open it in the Mac app, voice typing sends the recording through your site to Groq with the site's own key. Without that key, voice typing is unavailable there. **Choose where audio goes** below is for a computer you open directly, such as `pnpm start` on this computer.
+On [your own website](../../../../../docs/guides/web-app.md#voice-typing), also when you open it in the Mac app, voice typing sends the recording through your site to Groq with the site's own key. Without that key, voice typing is unavailable there. [Where audio goes](#where-audio-goes) below is for a computer you open directly, such as `pnpm start` on this computer.
 
 Dictate into the composer, citation comments, diff/file annotations, PR comments, and browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
 
-### Send a recording
+The website and the Mac app have no page for voice settings. What you choose in the phone app counts for that phone only.
 
-Turn on the phone app's **Settings → Voice → Raw audio** on this device to record a message for a model that accepts audio. Press **Send** while recording to stop and send in one step. To review the recording first, press **Stop**. You can remove it or keep typing. When you send, your text and recording go together in one message. The recording skips transcription and transcript cleanup. Once sent, it stays in the chat for playback.
+### Dictate
 
-Dictation is the default. It still applies to other editors and models that don’t advertise audio support. You can also attach an existing `.wav` or `.m4a` file.
+- Press the microphone button or `mod+shift+d` to start. `Esc` throws the recording away. A recording can last **5 minutes** at most. You can change the shortcut in [Keybindings](./keybindings.md).
+- While you record, the microphone becomes **Stop**. Press it, or the shortcut again, to put the text in your draft without sending.
+- With the shortcut, a short press starts recording and the next one stops it. If you hold it, recording stops when you let go.
+- Pressing **Send** (or Save, Comment or Submit) while you record finishes the text and sends it.
+- You can keep typing, paste text or mention files in the composer while you dictate. Cancelling dictation keeps your edits.
 
-- With a ChatGPT sharing connection, Codex uses dictation even when **Raw audio** is on. With a Codex CLI connection, you can send recordings to models that support audio.
+### Where audio goes
+
+When MeshRouter runs on the computer you are using (a browser on `localhost`, or the Mac app showing this Mac), the first microphone press picks that computer. **Set up voice input** downloads its speech model once, and then lets you pick a microphone. The audio stays on that computer and is thrown away after it becomes text. It never moves to another computer by itself.
+
+A browser records only over **HTTPS** or on `localhost`, not at a plain HTTP address.
+
+### Send a sound file
+
+You can attach a `.wav` or `.m4a` file for a model that accepts audio. It stays in the chat for playback. The phone app can also record one: turn on **Settings → Voice → Raw audio** there.
+
+- With a ChatGPT sharing connection, Codex takes no audio. With a Codex CLI connection, you can send recordings to models that support audio.
 - [Antigravity](./providers-antigravity.md#skills-and-attachments) supports WAV and other audio formats up to 20 MiB per file.
 - [ACP Registry and local ACP agents](./providers-acp.md) that advertise audio prompts receive up to 10 MiB of WAV audio per message. If FFmpeg is available on the computer, MeshRouter can convert AAC recordings in M4A files to WAV within that limit. Other files remain available by path.
 
-### Choose where audio goes
+## Voice settings in the phone app
 
-These destinations apply to dictation. With **Raw audio**, the recording can upload to the chat’s computer as soon as it’s attached. The agent receives it when you send the message.
+**Settings → Voice** has:
 
-- When MeshRouter runs on the computer you are using (a browser on `localhost`, or the Mac app showing this Mac), the first microphone press picks that computer, downloads its speech model once, and keeps your audio there. Anywhere else, dictation waits until you choose a destination in the phone app's **Settings → Voice → Transcribe with**, which is also where you change it:
-  - **A connected computer**: Sends audio over your authenticated connection to transcribe locally on that computer and discards the audio. Never silently fails over to another computer.
-  - **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter, ElevenLabs)**: Configure an API key (or [secret reference](./secrets.md)) on a computer to forward recordings to that provider. For OpenRouter you can choose **Sign in with OpenRouter** instead of pasting a key. Dictation starts on a default OpenRouter model; each user can pick another from its live STT catalog in the phone app's **Settings → Voice**, and MeshRouter requests zero data retention.
-
-When a client sends an M4A recording for local transcription, the computer needs FFmpeg on its PATH to decode it. Cloud dictation can forward M4A without FFmpeg.
-
-### Where settings live
-
-To hide the microphone and disable the shortcut, open the phone app's **Settings → Voice**. Set **Transcribe with** to **Off** and turn off **Raw audio**. If you leave **Raw audio** on, you can still record for supported models. Read aloud stays available.
-
-The phone app's **Settings → Voice** shows what most people change: **Transcribe with**, the model in use (with a **Download** button if it isn't on disk yet), **Language**, **Your dictionary**, **Clean up transcripts**, and **Raw audio** (off by default). Everything else is under **Advanced**: Microphone, Recognition, Models, the project dictionary, and cleanup options. Settings search opens **Advanced** for you.
-
-### Set up a local transcription model
-
-The **Model** line downloads the selected model. To pick another, open **Advanced → Models**, filter by language, download a model, and select **Use model** (reuses matching files from Handy or the Hugging Face cache, or link an existing file via **Use existing**—Core ML/ONNX/MLX builds aren't supported).
-
-- **Advanced → Recognition**: Configure GPU/CPU (**Auto** falls back to CPU once on GPU error), idle unload timeout, and **Streaming transcription** (transcribes while you record so the text is ready sooner; turn it off if your computer falls behind).
-- **Unload now** in **Advanced → Recognition** frees the loaded model from memory while the engine is idle. The model stays downloaded and selected. Hovering over or focusing the microphone can load it again before you record. Choose **Immediately** to skip automatic preloading.
-
-### Dictate and shortcuts
-
-- You can keep typing, paste text, or mention files in the chat composer while you dictate. Cancelling dictation keeps your edits.
-- Press the microphone button or `mod+shift+d` to start (`Esc` discards; max recording length: **5 minutes**). While you record, the microphone becomes **Stop**: press it or the shortcut again to put the transcript in your draft without sending.
-- Configure tap vs. hold behavior in the phone app's **Settings → Voice → Advanced → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
-- Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
-
-### Improve recognition and cleanup
-
-- **Language & translation**: Pick a language or **Auto** (plus **Translate to English** where supported).
-- **Personal & project dictionaries**: Add custom terms and common misspelling aliases in the phone app's **Settings → Voice** (device-level) or scoped to a project/environment under **Advanced → Dictionary** (up to 100 combined entries; project entries take priority).
-- **Silence filtering & filler removal**: Skip silence (on by default) and strip hesitation words.
-- **Transcript cleanup** (off by default): Sends the finished transcript and surrounding draft text (never audio) to your [text generation model](./text-generation.md) (or a dedicated **Cleanup model**) to fix punctuation, numbers, and spoken self-corrections (optionally using a custom **Correction cue** like "scratch that"). Press **Skip** during cleanup to insert raw text.
-
-### Microphones and testing
-
-- **Microphone priority**: Rank built-in, wired, and Bluetooth devices—MeshRouter uses the first connected device in the list. The list is in the phone app's **Settings → Voice → Advanced → Microphone**.
-- **Test**: Use **Test microphone** (local 10-second loopback, no transcription) to verify input, and **Test model** to preview raw transcription without cleanup.
-- Browser recording requires **HTTPS** or `localhost`—it does not work on a plain-HTTP remote address.
+- **Enable dictation**: hides or shows the microphone. Read aloud stays available.
+- **Raw audio**: attaches a recording instead of turning it into text, when the model accepts audio. It is off at first.
+- **Microphone access**: shows only while iOS has not allowed the microphone.
+- **Dictation**: opens the [Dictation tab](#set-up-on-iphone) with your Groq key, tone, language, word list and history.
+- **Advanced**: the order of your **Microphones** (MeshRouter uses the first connected one) and read aloud.

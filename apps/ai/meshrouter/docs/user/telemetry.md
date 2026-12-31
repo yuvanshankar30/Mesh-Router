@@ -25,8 +25,6 @@ If you run your own service that accepts these events, set `T3CODE_TELEMETRY_HOS
 
 Your agent can write a report about a problem in the app. With telemetry off, reports stay on your computer and the card says the report was not sent. See them with the `feedback list` command. To tell us about a problem, open an [issue](https://github.com/yuvanshankar30/Mesh-Router/issues).
 
-## Agent activity for mobile notifications
-
 ## Export diagnostics to your own OpenTelemetry receiver
 
 This sends traces, metrics, and logs to a receiver that you run. It is separate from MeshRouter telemetry, and Off does not stop it.

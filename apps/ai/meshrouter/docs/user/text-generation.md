@@ -16,5 +16,5 @@ Click **Test** beside a model picker to verify the key works, or **Show models**
 
 ## Limitations
 
-- **Review guides** always require a coding agent (Codex or Claude), not a text generator—choose one under **Review guide model** in the phone app's source control settings.
+- **Review guides** always require a coding agent (Codex or Claude), not a text generator—the `reviewGuideModelSelection` setting picks which. This build has no page for it.
 - A [managed policy](./managed-policy.md) that restricts providers also disables text generators.

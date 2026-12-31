@@ -1,7 +1,22 @@
-# MCP servers and skills
+# Plugins, MCP servers and skills
+
+## Plugins
+
+On the web and in the Mac app, select **Plugins** in the sidebar. The page shows what is on one computer
+and what you can add; choose another computer at the top. Plugins need Claude Code or Codex. MCP servers work
+with every agent.
+
+- Find a plugin by name or category, open it to see what is in it, and install it for the accounts you choose.
+- **Your plugins** lists what is installed. There you update, set up, turn off or remove it.
+- **Add** has **MCP server by address**, **MCP server by command**, **Plugin marketplace**, **Skill from a folder**
+  and **Find an MCP server**, which searches the open MCP registry. Anyone can publish in that registry.
+
+A running agent session gets the change when it next starts.
+
+## Servers for every agent
 
 MeshRouter can add MCP servers to the agent sessions on a computer and hide skills from its
-agents. Add, edit and remove servers in the phone app's **Settings → Tools**, or ask an agent to add one: it asks you
+agents. Add, edit and remove servers on the **Plugins** page or in the phone app's **Settings → Tools**, or ask an agent to add one: it asks you
 for any key in a private card. Either way, a value marked **Secret** goes to MeshRouter's secret store,
 never into settings.json. You can also edit the computer's `<t3-home>/userdata/settings.json`
 (`~/.t3/userdata/settings.json` by default) yourself. MeshRouter reads the file as soon as it's saved.
@@ -52,7 +67,7 @@ and the next settings save moves them to the secret store.
 
 Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
 a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
-them yourself. In the phone app's **Settings → Tools**, edit the server and fill in **OAuth client**, or give that
+them yourself. On the **Plugins** page or in the phone app's **Settings → Tools**, edit the server and fill in **OAuth client**, or give that
 client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
 agent like any other key:
 
