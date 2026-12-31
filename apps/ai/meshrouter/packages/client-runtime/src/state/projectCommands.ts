@@ -106,11 +106,17 @@ const fileWriteRevisions = Atom.family((_key: string) => Atom.make(0).pipe(Atom.
 export const projectFileWriteRevision = (environmentId: EnvironmentId, cwd: string) =>
   fileWriteRevisions(JSON.stringify([environmentId, normalizeProjectPathForComparison(cwd)]));
 
-/** Reads a file. A project without the settings file can have it under its old name. */
+/**
+ * Reads a file. A project without the settings file can have it under its old name, which a
+ * computer that is up to date has looked for already.
+ */
 const readFileOrOlder = (input: EnvironmentRpcInput<typeof WS_METHODS.projectsReadFile>) =>
   request(WS_METHODS.projectsReadFile, input).pipe(
     Effect.filterOrElse(
-      (result) => result.exists !== false || input.relativePath !== MESH_PROJECT_FILE_NAME,
+      (result) =>
+        result.exists !== false ||
+        input.relativePath !== MESH_PROJECT_FILE_NAME ||
+        result.relativePath === OLD_PROJECT_FILE,
       () => request(WS_METHODS.projectsReadFile, { ...input, relativePath: OLD_PROJECT_FILE }),
     ),
   );

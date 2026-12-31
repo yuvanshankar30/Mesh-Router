@@ -13,6 +13,8 @@ import type {
   ProjectWriteFileInput,
   ProjectWriteFileResult,
 } from "@meshrouter/contracts/project";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
 import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@meshrouter/shared/fileContentRevision";
 import * as HostProcess from "@meshrouter/shared/HostProcess";
@@ -661,8 +663,14 @@ export const make = Effect.gen(function* () {
   const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
-    const target = yield* resolveReadTarget(input);
-    return yield* readTarget(input, target, PROJECT_READ_FILE_MAX_BYTES);
+    const read = Effect.fnUntraced(function* (file: ProjectReadFileInput) {
+      return yield* readTarget(file, yield* resolveReadTarget(file), PROJECT_READ_FILE_MAX_BYTES);
+    });
+    const result: ProjectReadFileResult = yield* read(input);
+    // The answer names the last file looked for, so a client knows not to ask for the older name.
+    return result.exists === false && input.relativePath === MESH_PROJECT_FILE_NAME
+      ? yield* read({ ...input, relativePath: OLD_PROJECT_FILE })
+      : result;
   });
 
   // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.

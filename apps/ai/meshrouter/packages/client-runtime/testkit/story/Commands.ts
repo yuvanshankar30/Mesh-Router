@@ -17,6 +17,7 @@ import {
 } from "@meshrouter/contracts/project";
 import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import { expect } from "@effect/vitest";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -60,7 +61,11 @@ const encodePeerLinksList = Schema.encodeSync(
 const encodeReadFileResult = Schema.encodeSync(ProjectReadFileResult);
 const encodeReadFileError = Schema.encodeSync(ProjectReadFileError);
 
-type ProjectFileRef = { readonly cwd: string; readonly relativePath: string };
+type ProjectFileRef = {
+  readonly cwd: string;
+  readonly relativePath: string;
+  readonly allowMissing?: true;
+};
 type SessionUpdate = FakeSessionOverride | null | { readonly httpStatus: number };
 type SessionOptions = {
   readonly defaultScopes?: ReadonlyArray<AuthEnvironmentScope>;
@@ -514,6 +519,8 @@ export const Commands = {
     hostRef: HostRef,
     options: {
       readonly files?: Readonly<Record<string, string>>;
+      /** Whether the computer itself looks for a missing project file under its old name. */
+      readonly findsOlderName?: boolean;
       readonly scratchProjectId: ProjectId;
       readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
     },
@@ -531,7 +538,10 @@ export const Commands = {
         host.setSessionOverride(exactGrant(options.scopes));
         host.setRpcHandler(WS_METHODS.projectsReadFile, ({ socket, request }) =>
           Effect.sync(() => {
-            const p = request.payload as { readonly relativePath?: unknown } | null;
+            const p = request.payload as {
+              readonly relativePath?: unknown;
+              readonly allowMissing?: unknown;
+            } | null;
             const relativePath = typeof p?.relativePath === "string" ? p.relativePath : "foo";
             if (hostState.failReads) {
               const err = new ProjectReadFileError({
@@ -543,8 +553,20 @@ export const Commands = {
               return;
             }
             hostState.reads.set(relativePath, (hostState.reads.get(relativePath) ?? 0) + 1);
-            const contents = hostState.contents.get(relativePath) ?? "";
-            const res = { relativePath, byteLength: contents.length, contents, truncated: false };
+            const found =
+              options.findsOlderName === true && !hostState.contents.has(relativePath)
+                ? OLD_PROJECT_FILE
+                : relativePath;
+            const contents = hostState.contents.get(found) ?? "";
+            const res = {
+              relativePath: found,
+              byteLength: contents.length,
+              contents,
+              truncated: false,
+              ...(p?.allowMissing === true && !hostState.contents.has(found)
+                ? { exists: false }
+                : {}),
+            };
             socket.sendExitSuccess(request.id, encodeReadFileResult(res));
           }),
         );
@@ -600,6 +622,12 @@ export const Commands = {
         if (warm._tag === "Success")
           expect(warm.value.contents).toBe(action.open.expectWarmContents);
       }
+    }),
+
+  expectFileReads: (hostRef: HostRef, file: ProjectFileRef, count: number): StoryStep =>
+    check(`'${file.relativePath}' was read ${count} times`, (_state, ctx) => {
+      const hostState = requireEntry(ctx.projectFilesHosts, hostRef.environmentId, "No host");
+      expect(hostState.reads.get(file.relativePath) ?? 0).toBe(count);
     }),
 
   expectFile: (

@@ -16,6 +16,8 @@ import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "./WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
 import { fileContentRevision } from "@meshrouter/shared/fileContentRevision";
 import * as HostProcess from "@meshrouter/shared/HostProcess";
 import { symlinksSupported } from "@meshrouter/shared/testing/symlinks";
@@ -396,6 +398,29 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           });
           expect(missing.exists).toBe(false);
         }),
+    );
+
+    it.effect("answers for the project file's old name in the same read", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        const read = () =>
+          workspaceFileSystem.readFile({
+            cwd,
+            relativePath: MESH_PROJECT_FILE_NAME,
+            allowMissing: true,
+          });
+
+        // The name says that both were looked for.
+        expect(yield* read()).toMatchObject({ relativePath: OLD_PROJECT_FILE, exists: false });
+        yield* writeTextFile(cwd, OLD_PROJECT_FILE, "old\n");
+        expect(yield* read()).toMatchObject({ relativePath: OLD_PROJECT_FILE, contents: "old\n" });
+        yield* writeTextFile(cwd, MESH_PROJECT_FILE_NAME, "new\n");
+        expect(yield* read()).toMatchObject({
+          relativePath: MESH_PROJECT_FILE_NAME,
+          contents: "new\n",
+        });
+      }),
     );
 
     it.effect("drops a multibyte character split by the read limit", () =>
