@@ -31,6 +31,25 @@ final class KeyFace: UIView {
         let sizes: KeySizes
         let isPressed: Bool
         let isBlank: Bool
+
+        /// Only what this key shows of the look: shift says nothing to a return key.
+        init(_ place: KeyPlace, _ look: KeyLook, _ sizes: KeySizes, isPressed: Bool, isBlank: Bool) {
+            var seen = KeyLook()
+            seen.rows = look.rows
+            if look.page == .emoji { seen.page = .emoji }
+            switch place.kind {
+            case .shift: seen.shift = look.shift
+            case .text(let text) where text.count == 1 && text.first?.isLetter == true:
+                seen.shift = look.shift == .off ? .off : .once
+            case .enter: seen.enter = look.enter
+            default: break
+            }
+            self.place = place
+            self.look = seen
+            self.sizes = sizes
+            self.isPressed = isPressed
+            self.isBlank = isBlank
+        }
     }
     /// Measured on a picture of Apple's keyboard: how far above the middle the small letters are centred.
     private static let lift: CGFloat = 1.3
@@ -47,7 +66,6 @@ final class KeyFace: UIView {
             text.baselineAdjustment = .alignCenters
             addSubview(text)
         }
-        under.font = .systemFont(ofSize: 10, weight: .medium)
         icon.contentMode = .center
         addSubview(icon)
         // A layer's colour does not follow the look on its own.
@@ -62,8 +80,9 @@ final class KeyFace: UIView {
     /// `isBlank` while the space bar is a trackpad: no key says anything.
     func show(_ new: KeyPlace, look: KeyLook, sizes: KeySizes, isPressed: Bool, isBlank blank: Bool) {
         // Each touch asks every key: only the one that changed does the work.
-        let next = Shown(place: new, look: look, sizes: sizes, isPressed: isPressed, isBlank: blank)
+        let next = Shown(new, look, sizes, isPressed: isPressed, isBlank: blank)
         guard next != shown else { return }
+        let look = next.look
         shown = next
         place = new
         let isPad = if case .digits = look.rows { true } else { false }
@@ -88,10 +107,10 @@ final class KeyFace: UIView {
             words = isCapital ? text.uppercased() : text
             name = isCapital ? "capital \(text.uppercased())" : text
             if isPad {
-                size = 25
+                size = sideways ? 20 : 25
                 under.text = new.under
                 // 1 stands level with the digits that have letters; 0 has the whole key.
-                if new.under != nil, text != "0", text.first?.isNumber == true { lift = 7 }
+                if new.under != nil, text != "0", text.first?.isNumber == true { lift = sideways ? 5.5 : 7 }
             } else if text.count > 1 {
                 size = 18
             } else if isLetter {
@@ -190,7 +209,12 @@ final class KeyFace: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         label.frame = bounds.insetBy(dx: 1, dy: 0).offsetBy(dx: 0, dy: -lift)
-        under.frame = CGRect(x: 0, y: bounds.midY + 5, width: bounds.width, height: 14)
+        // A key is 32 high sideways, too low for the upright place.
+        let isLow = shown?.sizes.isSideways == true
+        under.font = .systemFont(ofSize: isLow ? 8 : 10, weight: .medium)
+        under.frame = isLow
+            ? CGRect(x: 0, y: bounds.maxY - 11, width: bounds.width, height: 10)
+            : CGRect(x: 0, y: bounds.midY + 5, width: bounds.width, height: 14)
         icon.frame = bounds.offsetBy(dx: 0, dy: -lift)
     }
 

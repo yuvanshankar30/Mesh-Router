@@ -364,7 +364,16 @@ do {
     check(rig.said.isEmpty, "not before the lift")
     rig.tracker.up(1, at: rig.mid(.page(.emoji)), time: 4.1)
     check(rig.take() == ["page emoji"], "emoji page")
+    // Another finger that lands meanwhile means a key it sees, not an emoji.
     rig.look.page = .letters
+    rig.tracker.down(1, at: rig.mid(.page(.emoji)), time: 4.5)
+    let space = rig.mid(.space)
+    rig.tracker.down(2, at: space, time: 4.55)
+    rig.tracker.up(2, at: space, time: 4.6)
+    check(rig.look.page == .letters && !rig.take().contains("page emoji"), "no page under a second finger")
+    rig.tracker.cancelAll()
+    rig.look.page = .letters
+    _ = rig.take()
     rig.tracker.down(1, at: rig.mid(.page(.emoji)), time: 5)
     rig.tracker.up(1, at: rig.mid("q"), time: 5.1)
     check(rig.take().isEmpty, "not off the key")
@@ -524,6 +533,7 @@ do {
     check(rig.said.prefix(21).allSatisfy { $0 == "delete" } && rig.said[21] == "words 2", "two words: \(rig.said.suffix(5))")
     rig.tracker.up(1, at: spot, time: time + 0.01)
     check(rig.said.count == 25, "nothing more at the lift")
+    check(rig.clicks.filter { $0 == .delete }.count == 26, "a click for the tap, the hold and each repeat: \(rig.clicks.count)")
     _ = rig.take()
 
     // Cancelled before it deleted anything: nothing.

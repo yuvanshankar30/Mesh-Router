@@ -102,6 +102,11 @@ final class KeySurface: UIView, KeyArea {
         emoji = nil
     }
 
+    /// The recent emoji were cleared.
+    func reloadEmoji() {
+        if let emoji, !emoji.isHidden { emoji.open() }
+    }
+
     // MARK: Keys
 
     override func layoutSubviews() {

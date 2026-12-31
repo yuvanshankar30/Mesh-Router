@@ -24,7 +24,7 @@ final class SettingsPanel: UIView {
     private let list = UIView()
     private let toneRow = SettingsRow("Tone")
     private let switchRows = SettingsPanel.switches.map { SettingsRow($0.0) }
-    private let clearRow = SettingsRow("Clear Learned Words")
+    private let clearRow = SettingsRow("Clear Words and Emoji")
     private let footer = UILabel()
     private let keep = KeyButton("Cancel", color: Palette.inner, label: "Cancel")
     private let clear = KeyButton("Clear", color: Palette.accent, words: Palette.onAccent)
@@ -37,7 +37,7 @@ final class SettingsPanel: UIView {
         list.layer.cornerRadius = 16
         list.layer.cornerCurve = .continuous
         list.clipsToBounds = true
-        footer.text = "What you type stays on this iPhone. Learned words are kept only in this keyboard."
+        footer.text = "What you type stays on this iPhone. Learned words and recent emoji are kept only in this keyboard."
         footer.textColor = Palette.text.withAlphaComponent(0.65)
         footer.numberOfLines = 0
         scroll.addSubview(list)
@@ -86,11 +86,15 @@ final class SettingsPanel: UIView {
         hasFullAccess = access
         hasLearnedWords = learned
         if !learned, clearing == .asking { clearing = .no }
+        // iOS would not delete them, so nothing says that they are gone.
+        if learned, clearing == .done { clearing = .no }
         fill()
     }
 
     /// `tone` is nil where there is none to choose.
     func show(tone: String?, canChange: Bool) {
+        // Asked at every change of the bar.
+        guard hasTone != (tone != nil) || tone != nil && toneRow.value != tone || toneRow.isEnabled != canChange else { return }
         hasTone = tone != nil
         if let tone { toneRow.value = tone }
         toneRow.isEnabled = canChange
@@ -132,9 +136,9 @@ final class SettingsPanel: UIView {
             paint(toggle)
         }
         switch clearing {
-        case .no: clearRow.title = "Clear Learned Words"
-        case .asking: clearRow.title = "Clear all learned words?"
-        case .done: clearRow.title = "Learned words cleared"
+        case .no: clearRow.title = "Clear Words and Emoji"
+        case .asking: clearRow.title = "Clear learned words and recent emoji?"
+        case .done: clearRow.title = "Words and emoji cleared"
         }
         clearRow.isDimmed = clearing == .no && !hasLearnedWords
         // Enabled while asking: a disabled control takes no touches for the buttons in it. `ask` does nothing then.

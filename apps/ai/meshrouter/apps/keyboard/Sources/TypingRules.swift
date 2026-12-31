@@ -44,7 +44,7 @@ enum TypingRules {
 
     /// Only plain words are corrected: no accents, no digit, no capital inside, no part of an address.
     static func canCorrect(_ word: String, after before: String) -> Bool {
-        guard word.allSatisfy({ $0.isASCII && $0.isLetter || isApostrophe($0) }),
+        guard word.lowercased() != "www", word.allSatisfy({ $0.isASCII && $0.isLetter || isApostrophe($0) }),
               !word.dropFirst().contains(where: \.isUppercase) else { return false }
         guard let last = before.last else { return true }
         return !last.isNumber && !joiners.contains(last)
@@ -100,18 +100,25 @@ enum TypingRules {
         return nil
     }
 
+    /// More than this without a space is an address, or writing that has no spaces.
+    static let longestWord = 20
+
     /// How many characters the last words are, with the spaces after them. A line break is a step of its own.
     static func length(ofLastWords count: Int, in text: String) -> Int {
         if text.last?.isNewline == true { return 1 }
         var rest = Substring(text)
         for _ in 0..<count {
             while let last = rest.last, last.isWhitespace, !last.isNewline { rest.removeLast() }
-            while let last = rest.last, !last.isWhitespace { rest.removeLast() }
+            for _ in 0..<longestWord where rest.last?.isWhitespace == false { rest.removeLast() }
         }
         return text.count - rest.count
     }
 
-    static func capitalized(_ word: String) -> String { word.prefix(1).uppercased() + word.dropFirst() }
+    /// Not "IPhone": that has its capital already.
+    static func capitalized(_ word: String) -> String {
+        guard let first = word.split(separator: " ").first, !first.dropFirst().contains(where: \.isUppercase) else { return word }
+        return word.prefix(1).uppercased() + word.dropFirst()
+    }
 
     static func cased(_ word: String, _ shift: ShiftState) -> String {
         switch shift {

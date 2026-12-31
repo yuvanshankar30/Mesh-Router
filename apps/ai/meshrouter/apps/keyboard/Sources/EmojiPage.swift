@@ -4,9 +4,9 @@ import UIKit
 /// The emoji page: a grid that scrolls sideways, and under it a sign for each group. `ABC` and delete in that
 /// row are the surface's own keys, so this view lets their touches through.
 final class EmojiPage: UIView, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
-    static let recentKey = "keyboard.emoji.recent"
+    static let recentKey = TypingStore.recentEmoji
     /// The plain emoji to the tone last picked for it.
-    static let tonesKey = "keyboard.emoji.tones"
+    static let tonesKey = TypingStore.emojiTones
     static let recentLimit = 30
 
     /// The signs under the grid: an SF Symbol and what VoiceOver calls it. Recent first.
@@ -17,7 +17,7 @@ final class EmojiPage: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     ]
 
     /// The emoji of each sign after recent, without those this phone's font can't draw as one.
-    static let groups: [[String]] = {
+    nonisolated static let groups: [[String]] = {
         let newer = Set(EmojiList.newer.split(whereSeparator: \.isWhitespace).map(String.init))
         return EmojiList.groups.map { group in
             group.split(whereSeparator: \.isWhitespace).map(String.init).filter { !newer.contains($0) || draws($0) }
@@ -25,17 +25,22 @@ final class EmojiPage: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     }()
 
     /// Emoji with skin tones: the plain one to its five.
-    static let tones: [String: [String]] = Dictionary(
+    nonisolated static let tones: [String: [String]] = Dictionary(
         uniqueKeysWithValues: EmojiList.tones.split(separator: "\n").map { line in
             let all = line.split(separator: " ").map(String.init)
             return (all[0], Array(all.dropFirst()))
         })
 
     /// A toned emoji back to the plain one.
-    private static let plain: [String: String] = Dictionary(
+    nonisolated private static let plain: [String: String] = Dictionary(
         tones.flatMap { plain, toned in toned.map { ($0, plain) } }, uniquingKeysWith: { first, _ in first })
 
-    static func draws(_ emoji: String) -> Bool {
+    /// Reads the lists before the page is first opened, which would wait for them.
+    static func warm() {
+        Task.detached(priority: .utility) { _ = (groups.count, plain.count) }
+    }
+
+    nonisolated static func draws(_ emoji: String) -> Bool {
         let font = CTFontCreateWithName("AppleColorEmoji" as CFString, 30, nil)
         let line = CTLineCreateWithAttributedString(
             NSAttributedString(string: emoji, attributes: [kCTFontAttributeName as NSAttributedString.Key: font]))
@@ -148,7 +153,10 @@ final class EmojiPage: UIView, UICollectionViewDataSource, UICollectionViewDeleg
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if !toneRow.isHidden, toneRow.frame.contains(point) { return true }
-        return super.point(inside: point, with: event) && !holes.contains { $0.insetBy(dx: -3, dy: -4).contains(point) }
+        return super.point(inside: point, with: event) && !holes.contains { hole in
+            // To the keyboard's lower edge, but not up into the last row of emoji.
+            point.y >= hole.minY && point.x >= hole.minX - 3 && point.x <= hole.maxX + 3
+        }
     }
 
     // MARK: Showing

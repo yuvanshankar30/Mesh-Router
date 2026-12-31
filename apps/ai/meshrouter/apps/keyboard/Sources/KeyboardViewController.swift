@@ -15,6 +15,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardField, Typing
             startLimit: { recorder.startLimit }, phone: speech, room: { ProcessRoom.limit })
         DictationEngine.shared.phone = speech
         model.onEdit = { typing.fieldWasEdited(inserted: $0, deleted: $1) }
+        model.typedBefore = { typing.textBefore }
         return model
     }()
     private static let typing: TypingModel = {
@@ -25,7 +26,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardField, Typing
             // Mapped, so it takes next to nothing of the memory iOS allows a keyboard.
             return try WordEngine(data: Data(contentsOf: words, options: .mappedIfSafe))
         }
-        typing.onEdit = { model.typed() }
+        typing.onEdit = { model.typed(inWord: typing.isInWord) }
         return typing
     }()
     private static var knowsPhoneWords = false
@@ -91,11 +92,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardField, Typing
         }
         keyboard.onForgetWords = { [weak self] in
             self?.typing.clearLearned()
+            self?.keys.reloadEmoji()
             self?.showSettings()
         }
         keys.onEvent = { [weak self] in
             guard let self, connect() else { return }
             typing.handle($0)
+            if showsLearnedWords != typing.hasLearnedWords { showSettings() }
         }
         keys.onTouch = { [weak self] _ in self?.answerTouch() }
         keys.onLetters = { [weak self] in self?.typing.setKeys($0) }
@@ -115,6 +118,7 @@ final class KeyboardViewController: UIInputViewController, KeyboardField, Typing
         super.viewDidAppear(animated)
         // iOS waits at the screen's edges for its own gestures, which makes the outer keys late.
         for gesture in view.window?.gestureRecognizers ?? [] { gesture.delaysTouchesBegan = false }
+        EmojiPage.warm()
     }
 
     /// iOS can bring back a keyboard it never said had gone, after another one took the models over. One that has
@@ -189,9 +193,13 @@ final class KeyboardViewController: UIInputViewController, KeyboardField, Typing
         height.constant = KeySizes(width: width).height
     }
 
-    /// A field can ask for a dark keyboard in a light app.
+    /// A field can ask for a dark keyboard in a light app, or for a light one in a dark app.
     private func followAppearance() {
-        let style: UIUserInterfaceStyle = textDocumentProxy.keyboardAppearance == .dark ? .dark : .unspecified
+        let style: UIUserInterfaceStyle = switch textDocumentProxy.keyboardAppearance {
+        case .dark: .dark
+        case .light: .light
+        default: .unspecified
+        }
         if keyboard.overrideUserInterfaceStyle != style { keyboard.overrideUserInterfaceStyle = style }
     }
 

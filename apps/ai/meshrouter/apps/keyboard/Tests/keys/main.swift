@@ -143,6 +143,13 @@ for width in [320, 375, 402, 440, 667, 874, 956] as [CGFloat] {
                 check(face.title == nil || face.subviews.compactMap { $0 as? UILabel }.allSatisfy {
                     $0.isHidden || $0.intrinsicContentSize.width <= face.bounds.width + 14
                 }, "words fit at \(width) \(rows) \(page): \(face.title ?? "")")
+                if let caption = face.caption, !caption.isEmpty, let small = face.subviews.compactMap({ $0 as? UILabel }).first(where: { $0.text == caption }) {
+                    check(face.bounds.contains(small.frame) && small.font.pointSize >= 8, "letters inside their digit at \(width): \(small.frame)")
+                    let digit = face.subviews.compactMap { $0 as? UILabel }.first { $0.text == face.title }!
+                    let foot = digit.frame.midY + digit.font.capHeight / 2
+                    let top = small.frame.midY - small.font.capHeight / 2
+                    check(foot < top - 1, "and clear of it at \(width): \(foot) \(top)")
+                }
             }
         }
     }
@@ -386,6 +393,14 @@ do {
     check(page.group == 8 && page.grid.contentOffset.x > 1000, "flags: \(page.group) \(page.grid.contentOffset.x)")
     check(page.signs[8].accessibilityTraits.contains(.selected), "its sign is marked")
     check(page.section(at: page.grid.contentOffset.x + 20) == 8, "and is the group in view")
+
+    // Each point of the grid is the page's, down to the row of signs.
+    for y in stride(from: page.grid.frame.minY + 1, to: page.grid.frame.maxY - 0.5, by: 1) {
+        for x in [page.grid.frame.minX + 6, page.grid.frame.midX, page.grid.frame.maxX - 6] {
+            let hit = keys.surface.hitTest(page.convert(CGPoint(x: x, y: y), to: keys.surface), with: nil)
+            check(hit?.isDescendant(of: page) == true, "an emoji at \(x), \(y)")
+        }
+    }
 
     // Held, one with skin tones offers six.
     page.signs[1].sendActions(for: .touchUpInside)

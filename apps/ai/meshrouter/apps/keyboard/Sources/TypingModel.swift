@@ -69,6 +69,13 @@ final class TypingModel {
     private var fieldID: UUID?
     /// Our own copy of the text before the cursor, as the field's is late.
     private var text = ""
+    /// What the field said last of the text after the cursor. Typing never changes it, so another one means that
+    /// the cursor has moved.
+    private var tail = ""
+    /// When we last moved the cursor, which the field tells late.
+    private var movedAt = Date.distantPast
+    /// It has given some text since the cursor came to it. Some fields never do, and then only our copy counts.
+    private var givesText = false
     private var editedAt = Date.distantPast
     private var looksAgain = false
     private var isEdited = false
@@ -126,8 +133,6 @@ final class TypingModel {
     private var typedOnPage = false
 
     private var movesCursor = false
-    /// The text after the cursor while it moves.
-    private var tail = ""
 
     /// Numbers each question, so a late answer changes nothing.
     private var question = 0
@@ -136,6 +141,8 @@ final class TypingModel {
     private var answer: WordAnswer?
     /// They stay until the answer for the new text is there.
     private var suggestions: [Suggestion] = []
+    /// The word they are about, and what stood before it.
+    private var suggestedFor = (word: "", before: "")
     /// Its word is not in the text yet.
     private var swipePath: [TouchPoint]?
 
@@ -156,7 +163,8 @@ final class TypingModel {
         savedAt = now()
     }
 
-    var hasLearnedWords: Bool { hasUnsaved || store.hasLearned }
+    /// Or recent emoji: whether there is something to clear.
+    var hasLearnedWords: Bool { hasUnsaved || store.hasLearned || store.hasEmoji }
 
     // MARK: Opening and closing
 
@@ -178,7 +186,13 @@ final class TypingModel {
     func fieldChanged() {
         if let field, field.id == fieldID, field.traits != traits {
             let old = traits
+            let took = takesWords
             traits = field.traits
+            // What was typed before is not for a field that has become private.
+            if took, !takesWords {
+                dropSwipe()
+                arrive()
+            }
             // Only another set of keys turns the page: an app may change its return key at any letter.
             if traits.rows != old.rows || traits.opensOnNumbers != old.opensOnNumbers { goHome() }
             askAnew()
@@ -194,7 +208,18 @@ final class TypingModel {
         textChanged()
         taps = []
         origin = .given
+        // Typing goes on with a word of its own.
+        owesSpace = !inserted.isEmpty && isPlain && TypingRules.needsSpace(after: text)
         refresh()
+    }
+
+    /// A word is being typed, or a number. Dictated text waits for its end.
+    var isInWord: Bool { text.last.map { $0.isLetter || $0.isNumber || TypingRules.isApostrophe($0) } == true }
+
+    /// The text before the cursor. The field tells of the last keys only later.
+    var textBefore: String {
+        readField()
+        return text
     }
 
     private func startField() {
@@ -202,7 +227,10 @@ final class TypingModel {
         fieldID = field.id
         traits = field.traits
         text = seenText
+        tail = field.after ?? ""
+        givesText = !text.isEmpty || !tail.isEmpty
         editedAt = .distantPast
+        movedAt = .distantPast
         kept = []
         shift = .off
         isShiftSet = false
@@ -226,6 +254,20 @@ final class TypingModel {
             return true
         }
         let seen = seenText
+        let after = field.after ?? ""
+        if !seen.isEmpty || !after.isEmpty { givesText = true }
+        guard givesText else { return false }
+        if now().timeIntervalSince(movedAt) >= KeyboardModel.typingLag {
+            let isElsewhere = !Self.isSameTail(after, tail)
+            tail = after
+            if isElsewhere {
+                // Told with the new place, so the text before it is not an old one.
+                text = seen
+                dropSwipe()
+                arrive()
+                return true
+            }
+        }
         if seen == text { return false }
         // It may give less than we know, or more.
         let agrees = !seen.isEmpty && !text.isEmpty && (text.hasSuffix(seen) || seen.hasSuffix(text))
@@ -235,10 +277,16 @@ final class TypingModel {
         }
         text = seen
         if agrees { return false }
-        tail = field.after ?? ""
         dropSwipe()
         arrive()
         return true
+    }
+
+    /// iOS gives a longer or a shorter part of the same text. A line break alone comes and goes in some apps.
+    private static func isSameTail(_ one: String, _ other: String) -> Bool {
+        let (one, other) = (one == "\n" ? "" : one, other == "\n" ? "" : other)
+        if one.isEmpty || other.isEmpty { return one == other }
+        return one.hasPrefix(other) || other.hasPrefix(one)
     }
 
     private func lookAgain() {
@@ -275,8 +323,9 @@ final class TypingModel {
     // MARK: Keys
 
     func handle(_ event: KeyEvent) {
-        finishSwipe()
+        // First whether the cursor is still where the finger wrote its word.
         if readField() { updateShift() }
+        finishSwipe()
         switch event {
         case .text(let sign, let point): type(sign, at: point)
         case .variant(let sign):
@@ -310,7 +359,10 @@ final class TypingModel {
             taps.append(TypedKey(letter: letter, point: point))
             useShift()
         } else if let mark = sign.first, sign.count == 1, TypingRules.marks.contains(mark) {
+            let owed = owesSpace
             end(with: sign)
+            // "Hello" swiped, a full stop, then "how": its space is still missing.
+            owesSpace = owed
         } else {
             put(spaceIfOwed(before: sign) + sign)
         }
@@ -344,10 +396,16 @@ final class TypingModel {
         showLetters()
         end(with: "\n")
         // The text may have been sent, and nothing of it is here to put back.
-        if traits.enter != .line { correction = nil }
+        if traits.enter != .line {
+            correction = nil
+            // A search keeps its text, and then iOS tells of no change.
+            lookAgain()
+        }
     }
 
-    private var canEnter: Bool { !traits.enterNeedsText || !text.isEmpty || field?.after?.isEmpty == false }
+    private var canEnter: Bool {
+        !traits.enterNeedsText || !text.isEmpty || field?.after?.isEmpty == false || field?.hasSelection == true
+    }
 
     /// From numbers and symbols back to the letters, unless the field is about numbers.
     private func showLetters() {
@@ -364,7 +422,13 @@ final class TypingModel {
             ownSpace = true
         } else if let better = replacement() {
             let done = Correction(typed: word, put: better + mark, mark: mark, spelling: spelling, taps: taps)
-            replace(word, with: done.put)
+            // Apps send, search or go on when they get a line break and nothing else.
+            if mark == "\n" {
+                replace(word, with: better)
+                edit(insert: mark)
+            } else {
+                replace(word, with: done.put)
+            }
             correction = done
         } else {
             put(mark)
@@ -400,7 +464,13 @@ final class TypingModel {
                 edit(delete: 1)
             }
         case .words(let count):
-            edit(delete: max(1, TypingRules.length(ofLastWords: count, in: text)))
+            var length = TypingRules.length(ofLastWords: count, in: text)
+            // Our copy ends here. The text may go on: iOS gives only a part, and a held delete never waits for it.
+            if length == text.count, case let seen = seenText, seen.count > text.count {
+                text = seen
+                length = TypingRules.length(ofLastWords: count, in: text)
+            }
+            edit(delete: max(1, length))
         }
     }
 
@@ -416,7 +486,6 @@ final class TypingModel {
         switch step {
         case .began:
             movesCursor = true
-            tail = field?.after ?? ""
             arrive()
         case .moved(let count):
             field?.moveCursor(by: count)
@@ -430,6 +499,7 @@ final class TypingModel {
                 tail.removeFirst(passed.count)
             }
             editedAt = now()
+            movedAt = editedAt
         case .ended:
             movesCursor = false
             askAnew()
@@ -473,9 +543,16 @@ final class TypingModel {
 
     private func updateShift() {
         guard shift != .locked, !isShiftSet, !isShiftHeld else { return }
-        let isCapital = settings.autoCapitalization && isPlain
-            && TypingRules.wantsCapital(after: owesSpace ? text + " " : text, traits.capitals)
-        shift = isCapital ? .once : .off
+        shift = wantsCapital(after: owesSpace ? text + " " : text) ? .once : .off
+    }
+
+    private func wantsCapital(after text: String) -> Bool {
+        settings.autoCapitalization && isPlain && TypingRules.wantsCapital(after: text, traits.capitals)
+    }
+
+    /// For a whole word: where the field wants only capitals, all of it.
+    private func cased(_ word: String, _ shift: ShiftState) -> String {
+        TypingRules.cased(word, shift != .off && traits.capitals == .all ? .locked : shift)
     }
 
     // MARK: The text
@@ -574,6 +651,9 @@ final class TypingModel {
             answer = wordQuestion.answer(from: brain)
         }
         guard let better = answer?.replacement.map(styled), better != word else { return nil }
+        // A capital in the middle of a sentence is the person's: a name. Only its apostrophe may be missing.
+        if word.first?.isUppercase == true, spelling == word,
+           better.filter(\.isLetter).lowercased() != word.filter(\.isLetter).lowercased() { return nil }
         return better
     }
 
@@ -585,31 +665,44 @@ final class TypingModel {
     /// The person wants this word as it is.
     private func keep(_ word: String, spelling: String) {
         kept.insert(word.lowercased())
-        guard let brain, shortcuts[word.lowercased()] == nil else { return }
+        guard takesWords, let brain, shortcuts[word.lowercased()] == nil else { return }
         brain.learn(spelling)
         hasUnsaved = true
         if now().timeIntervalSince(savedAt) >= Self.saveEvery { saveLearned() }
     }
 
     func pick(_ suggestion: Suggestion) {
-        finishSwipe()
         let hasMoved = readField()
+        finishSwipe()
         defer { refresh() }
         guard !hasMoved, !suggestion.text.isEmpty, state.suggestions.contains(suggestion) else { return }
         if suggestion.kind == .typed, correction != nil { return putBack(withMark: true) }
+        guard isAboutTheWord else { return }
         let word = swiped?.word ?? word
+        // One that is there already is enough. Then ours is owed, for a letter.
+        let hasSpace = field?.after?.first == " "
+        let space = hasSpace ? "" : " "
         if word.isEmpty {
             // Those of the word just ended are still there until the new ones come.
             guard answer != nil else { return }
-            edit(insert: (TypingRules.needsSpace(after: text) ? " " : "") + suggestion.text + " ")
+            edit(insert: (TypingRules.needsSpace(after: text) ? " " : "") + suggestion.text + space)
         } else if suggestion.kind == .typed {
             if replacement() != nil { keep(word, spelling: spelling) }
-            edit(insert: " ")
+            edit(insert: space)
         } else {
-            replace(word, with: suggestion.text + " ")
+            replace(word, with: suggestion.text + space)
         }
-        ownSpace = true
+        ownSpace = !hasSpace
+        owesSpace = hasSpace
+        if hasSpace { origin = .given }
         useShift()
+    }
+
+    /// The suggestions on screen may be a key or two old: they still fit a word that went on, but no other.
+    private var isAboutTheWord: Bool {
+        let word = swiped?.word ?? word
+        return suggestedFor.before == String(text.dropLast(word.count))
+            && (word == suggestedFor.word || !suggestedFor.word.isEmpty && word.hasPrefix(suggestedFor.word))
     }
 
     // MARK: Swiping
@@ -619,6 +712,7 @@ final class TypingModel {
         let before = text
         swipePath = path
         ask { $0.swipe(path, before: before) } then: { [weak self] in
+            self?.readField()
             self?.finishSwipe($0)
             self?.refresh()
         }
@@ -628,9 +722,13 @@ final class TypingModel {
     private func finishSwipe(_ guesses: [WordGuess]? = nil) {
         guard let path = swipePath, let brain else { return }
         dropSwipe()
-        let words = (guesses ?? brain.swipe(path, before: text)).map { TypingRules.cased(styled($0.word), shownShift) }
+        let space = TypingRules.needsSpace(after: text) ? " " : ""
+        var shift = shownShift
+        // The capital was decided without the space that goes in first.
+        if shift == .off, !isShiftSet, wantsCapital(after: text + space) { shift = .once }
+        let words = (guesses ?? brain.swipe(path, before: text)).map { cased(styled($0.word), shift) }
         guard let word = words.first else { return }
-        let added = (TypingRules.needsSpace(after: text) ? " " : "") + word
+        let added = space + word
         let owedSpace = owesSpace
         edit(insert: added)
         swiped = Swiped(word: word, length: added.count, guesses: words, owedSpace: owedSpace)
@@ -705,7 +803,7 @@ final class TypingModel {
         updateSuggestions()
         var look = KeyLook(page: page, rows: traits.rows, shift: shownShift, enter: traits.enter, hasGlobe: hasGlobe)
         look.enter.isEnabled = canEnter
-        look.swipes = settings.slideToType && page == .letters && brain != nil && swipesHere
+        look.swipes = settings.slideToType && page == .letters && brain != nil && swipesHere && !traits.isPrivate
         state = TypingState(
             look: look, suggestions: suggestions, isInWord: !word.isEmpty, isAtStart: text.last?.isNewline ?? true)
     }
@@ -719,19 +817,26 @@ final class TypingModel {
 
     private func updateSuggestions() {
         guard settings.predictiveText, takesWords, brain != nil || isLoading else { return suggestions = [] }
-        if let swiped { return suggestions = TypingRules.places(swiped: swiped.guesses) }
+        if let swiped {
+            suggestedFor = (swiped.word, String(text.dropLast(swiped.word.count)))
+            return suggestions = TypingRules.places(swiped: swiped.guesses)
+        }
         guard let answer else { return }
         let word = word
+        suggestedFor = (word, before)
         if word.isEmpty {
             suggestions = TypingRules.places(
-                next: answer.next.map { TypingRules.cased(styled($0), shownShift) }, taken: correction?.typed)
+                next: answer.next.map { cased(styled($0), shownShift) }, taken: correction?.typed)
         } else if isInsideWord {
             suggestions = TypingRules.emptyPlaces
         } else {
             // If a space should change the word, near words come first, else longer ones.
             let others = answer.replacement == nil
                 ? answer.completions + answer.guesses : answer.guesses + answer.completions
-            suggestions = TypingRules.places(typed: word, correction: replacement(), others: others.map(styled))
+            let isLoud = traits.capitals == .all && shownShift != .off
+            suggestions = TypingRules.places(
+                typed: word, correction: replacement(),
+                others: others.map { isLoud ? TypingRules.cased(styled($0), .locked) : styled($0) })
         }
     }
 
@@ -790,11 +895,14 @@ final class TypingModel {
         savedAt = now()
     }
 
-    /// Forgets every learned word. A new engine takes over, as this one can't forget them all.
+    /// Forgets every learned word and the recent emoji. A new engine takes over, as this one can't forget them all.
     func clearLearned() {
-        store.clearLearned()
+        store.clear()
         hasUnsaved = false
         dropSwipe()
+        forgetLastKey()
+        kept = []
+        suggestions = TypingRules.emptyPlaces
         brain = nil
         isLoading = false
         loadBrain()

@@ -196,7 +196,7 @@ draw(
         tap("Keyboard settings")(keyboard)
         keyboard.layoutIfNeeded()
         for panel in every(keyboard).compactMap({ $0 as? SettingsPanel }) {
-            every(panel).compactMap { $0 as? SettingsRow }.first { $0.title == "Clear Learned Words" }?
+            every(panel).compactMap { $0 as? SettingsRow }.first { $0.title == "Clear Words and Emoji" }?
                 .sendActions(for: .touchUpInside)
             panel.layoutIfNeeded()
             panel.scroll.contentOffset.y = panel.scroll.contentSize.height - panel.scroll.bounds.height
@@ -204,6 +204,7 @@ draw(
     }))
 
 draw("sideways-letters", Shot(typing: typing(), width: 874))
+draw("sideways-digits", Shot(typing: typing([], inWord: false, atStart: true) { $0.rows = .digits(decimal: ".") }, width: 874))
 var sidewaysListening = listening
 sidewaysListening.width = 874
 draw("sideways-listening", sidewaysListening)

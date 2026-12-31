@@ -77,7 +77,9 @@ final class FakeField: TypingField {
     var after: String? { tail }
     var hasSelection: Bool { !selection.isEmpty }
     var deletes = 0
+    var inserts: [String] = []
     func insert(_ new: String) {
+        inserts.append(new)
         selection = ""
         text += new
     }
@@ -346,6 +348,14 @@ do {
     taps.model.handle(.text("i", at: CGPoint(x: 3, y: 4)))
     taps.type(" ")
     same(taps.brain.asked.last!.keys.map(\.point), [CGPoint(x: 1, y: 2), CGPoint(x: 3, y: 4)], "where the fingers landed")
+    // Apps act on a line break that comes alone.
+    for enter in [EnterKey.line, .send, .search, .go] {
+        let rig = await Rig("so ", traits: traits { $0.enter = enter })
+        rig.brain.fixes = ["teh": "the"]
+        rig.type("teh\n")
+        same(rig.field.text, "so the\n", "corrected before \(enter)")
+        same(rig.field.inserts.last, "\n", "and the line break by itself")
+    }
     let moved = await Rig("so h")
     moved.type("i ")
     same(moved.brain.asked.last!.keys.map(\.point), [middle("h"), middle("i")], "the middle of each key")
@@ -381,6 +391,18 @@ do {
     part.field.tail = "re"
     part.type("teh ")
     same(part.field.text, "so teh ", "only the first part of a word")
+    let name = await Rig("so ")
+    name.brain.fixes = ["arun": "around", "im": "I'm"]
+    name.tapShift()
+    name.type("arun ")
+    same(name.field.text, "so Arun ", "a capital that the person chose")
+    name.tapShift()
+    name.type("im ")
+    same(name.field.text, "so Arun I’m ", "though its apostrophe is put in")
+    let web = await Rig("so ")
+    web.brain.fixes = ["www": "wow"]
+    web.type("www.")
+    same(web.field.text, "so www.", "the start of an address")
     let there = await Rig("so teh")
     there.brain.fixes = fixes
     there.type(" ")
@@ -444,6 +466,14 @@ do {
     sent.field.text = ""
     sent.delete()
     same(sent.field.text, "", "not into a field that was just sent")
+    // A search keeps its text and tells nobody.
+    let search = await Rig("so ", traits: traits { $0.enter = .search })
+    search.brain.fixes = ["teh": "the"]
+    search.type("teh\n")
+    search.field.text = "so the"
+    search.pass(1)
+    await search.settle()
+    check(search.state.isInWord, "looked at again after Search")
     // At the start of a sentence the capital is not the word's own.
     let start = await Rig()
     start.brain.fixes = ["teh": "the"]
@@ -576,6 +606,36 @@ do {
     digit.pass(1)
     digit.model.pick(Suggestion(text: "you"))
     same(digit.field.text, "elsewhere", "not once the cursor has gone")
+    // In the middle of a text one space is enough, and a letter still gets one.
+    let middle = await Rig("so ")
+    middle.field.tail = " now"
+    middle.model.fieldChanged()
+    middle.type("he")
+    await middle.settle()
+    middle.model.pick(Suggestion(text: middle.words[0], kind: middle.kinds[0]))
+    same(middle.field.text + "|" + middle.field.tail, "so he| now", "no second space")
+    middle.type("a")
+    same(middle.field.text, "so he a", "one before a letter")
+    // The words on screen are a few keys old.
+    let old = await Rig("so ")
+    old.brain.longer = ["he": ["hello", "help"]]
+    old.type("he")
+    await old.settle()
+    old.brain.hold = true
+    old.type("l")
+    old.model.pick(old.state.suggestions[1])
+    same(old.field.text, "so hello ", "they fit the word that went on")
+    old.brain.hold = false
+    await old.settle()
+    old.type("he")
+    await old.settle()
+    old.brain.hold = true
+    old.delete()
+    old.delete()
+    old.type("x")
+    old.model.pick(old.state.suggestions[1])
+    same(old.field.text, "so hello x", "and not another one")
+    old.brain.hold = false
 }
 
 // 9. Swiping.
@@ -637,6 +697,76 @@ do {
     same(none.field.text, "so ", "no guess, no text")
     same(none.edits, 0, "and no edit")
 }
+// Marks after a swiped word, and capitals.
+do {
+    let rig = await Rig()
+    rig.swipe()
+    await rig.settle()
+    rig.type(".how")
+    same(rig.field.text, "Hello. How", "the space after a mark is still owed")
+    let next = await Rig("Hi.")
+    next.swipe()
+    await next.settle()
+    same(next.field.text, "Hi. Hello", "a capital for a swiped word after a mark")
+    let all = await Rig("", traits: traits { $0.capitals = .all })
+    all.swipe()
+    await all.settle()
+    same(all.field.text, "HELLO", "all of it where the field wants capitals")
+    all.type(" ")
+    await all.settle()
+    same(all.words, ["THE", "YOU", "TO"], "as the suggestions")
+    all.brain.longer = ["he": ["hello"]]
+    all.type("he")
+    await all.settle()
+    same(all.words, ["HE", "HELLO", ""], "and the longer words")
+    let once = await Rig("so ")
+    once.brain.longer = ["he": ["hello"]]
+    once.type("he")
+    await once.settle()
+    once.tapShift()
+    same(once.words, ["he", "hello", ""], "but shift inside a word changes no suggestion")
+    let secret = await Rig("", traits: traits { $0.isPrivate = true })
+    check(!secret.state.look.swipes, "no swiping in a private field")
+}
+// The cursor has gone while the finger wrote, or while the word was looked for.
+do {
+    let rig = await Rig("so ")
+    rig.brain.hold = true
+    rig.swipe()
+    rig.field.text = "Elsewhere "
+    rig.field.tail = "x"
+    rig.type("a")
+    same(rig.field.text, "Elsewhere a", "the swiped word is not for this place")
+    rig.brain.hold = false
+    await rig.settle()
+    same(rig.field.text, "Elsewhere a", "nor later")
+    let answer = await Rig("so ")
+    answer.brain.hold = true
+    answer.swipe()
+    answer.field.text = "Elsewhere "
+    answer.field.tail = "x"
+    answer.brain.hold = false
+    await answer.settle()
+    same(answer.field.text, "Elsewhere ", "nor by itself")
+}
+// The text after the cursor tells of another place at once.
+do {
+    let rig = await Rig("so ")
+    rig.brain.fixes = ["teh": "the"]
+    rig.type("teh")
+    rig.field.text = "so"
+    rig.field.tail = " teh"
+    rig.model.fieldChanged()
+    rig.type(" ")
+    same(rig.field.text, "so ", "a tap elsewhere, and then a space")
+    let line = await Rig("so ")
+    line.type("a")
+    line.field.shown = "so "
+    line.field.tail = "\n"
+    line.model.fieldChanged()
+    line.type("b")
+    check(line.state.isInWord, "a line break alone is no other place")
+}
 // A swiped word is not corrected, and one whose answer is late keeps its place.
 do {
     let rig = await Rig("so ")
@@ -673,6 +803,29 @@ do {
     empty.field.shown = ""
     empty.delete()
     same(empty.field.text, "mor", "what we can't see is deleted too")
+    // iOS shows only the last lines, and the next ones once those are gone. A held delete never waits for them.
+    let long = await Rig("three four")
+    long.field.text = "one two\nthree four"
+    long.field.shown = "three four"
+    long.delete(.words(2))
+    long.time.now += 0.354
+    long.field.shown = "one two\n"
+    long.delete(.words(2))
+    long.time.now += 0.354
+    long.field.shown = "one two"
+    long.delete(.words(2))
+    same(long.field.text, "", "a held delete goes on past what we knew")
+    let address = await Rig("so " + String(repeating: "a", count: 50))
+    address.delete(.words(2))
+    same(address.field.text.count, 13, "a long word without a space goes in steps")
+    // Some fields tell nothing, ever.
+    let silent = await Rig()
+    silent.field.shown = ""
+    silent.brain.fixes = ["teh": "the"]
+    silent.type("so teh")
+    silent.pass(1)
+    silent.type(" ")
+    same(silent.field.text, "So the ", "our copy is all there is")
     let chosen = await Rig("one two ")
     chosen.field.selection = "three four"
     chosen.delete(.words(2))
@@ -740,6 +893,10 @@ do {
     after.field.tail = "x"
     after.model.fieldChanged()
     check(after.state.look.enter.isEnabled, "text after the cursor counts")
+    let chosen = await Rig("", traits: traits { $0.enterNeedsText = true })
+    chosen.field.selection = "x"
+    chosen.model.fieldChanged()
+    check(chosen.state.look.enter.isEnabled, "and selected text")
 }
 
 // 13. Where words can be swiped.
@@ -821,13 +978,13 @@ do {
     rig.field.insert("teh")
     rig.model.fieldWasEdited(inserted: "teh")
     rig.type("x ")
-    same(rig.field.text, "so say teh tehx ", "nor with a letter more")
+    same(rig.field.text, "so say teh teh x ", "a letter after it starts a word")
     rig.type("teh ")
-    same(rig.field.text, "so say teh tehx the ", "what is typed after it is")
+    same(rig.field.text, "so say teh teh x the ", "what is typed after it is")
     for _ in 0..<4 { rig.field.deleteBackward() }
     rig.model.fieldWasEdited(deleted: 4)
     rig.delete()
-    same(rig.field.text, "so say teh tehx", "nothing is put back once it changed the text")
+    same(rig.field.text, "so say teh teh x", "nothing is put back once it changed the text")
 }
 // Both models on one field: dictation tells typing what it did, once each time.
 do {
@@ -967,8 +1124,15 @@ do {
     cleared.setPhoneWords([("Mia", "Mia")])
     cleared.opened()
     await cleared.work?.value
+    let defaults = UserDefaults(suiteName: rig.suite)!
+    defaults.set(["🙂"], forKey: TypingStore.recentEmoji)
+    defaults.set(["👋": "👋🏽"], forKey: TypingStore.emojiTones)
     cleared.clearLearned()
     check(!cleared.hasLearnedWords && !rig.store.hasLearned, "cleared")
+    check(!rig.store.hasEmoji, "with the recent emoji")
+    defaults.set(["🙂"], forKey: TypingStore.recentEmoji)
+    check(cleared.hasLearnedWords, "which are something to clear by themselves")
+    defaults.removeObject(forKey: TypingStore.recentEmoji)
     await cleared.work?.value
     check(fresh.keys.count == 26 && fresh.names.last == "Mia", "the new word engine knows the keys and the names")
     cleared.closed()

@@ -187,9 +187,9 @@ final class KeyButton: UIControl {
     private func fill() {
         label.text = title
         icon.image = symbol.flatMap { UIImage(systemName: $0) }
+        if !named { accessibilityLabel = title }
         largeContentTitle = accessibilityLabel ?? title
         largeContentImage = icon.image
-        if !named { accessibilityLabel = title }
         setNeedsLayout()
     }
 

@@ -405,7 +405,7 @@ for width in widths {
         check(screen.frame(scroll).maxY == screen.sizes.height - screen.sizes.bottom, "to the bottom \(at)")
         check(scroll.contentSize.height > scroll.bounds.height, "scrolls \(at)")
         let rows = all(SettingsRow.self, in: screen.keyboard).filter(shown)
-        check(rows.map(\.title) == ["Tone", "Auto-Correction", "Predictive Text", "Slide to Type", "Auto-Capitalization", "“.” Shortcut", "Smart Punctuation", "Haptics", "Clear Learned Words"], "rows \(rows.map(\.title))")
+        check(rows.map(\.title) == ["Tone", "Auto-Correction", "Predictive Text", "Slide to Type", "Auto-Capitalization", "“.” Shortcut", "Smart Punctuation", "Haptics", "Clear Words and Emoji"], "rows \(rows.map(\.title))")
         check(rows.allSatisfy { $0.bounds.height >= 44 && $0.frame.width == scroll.bounds.width }, "row sizes \(at)")
         check(zip(rows, rows.dropFirst()).allSatisfy { $0.frame.maxY == $1.frame.minY }, "one under the other \(at)")
         for row in rows {
@@ -414,8 +414,15 @@ for width in widths {
                 if let toggle = row.toggle { check(!label.frame.intersects(toggle.frame), "\(label.text!) beside the switch \(at)") }
             }
         }
-        check(screen.label("What you type stays on this iPhone. Learned words are kept only in this keyboard.") != nil, "footer \(at)")
+        check(screen.label("What you type stays on this iPhone. Learned words and recent emoji are kept only in this keyboard.") != nil, "footer \(at)")
     }
+}
+
+// Held with the largest text, a button that changed its words shows the new ones.
+do {
+    let pill = KeyButton("Formal")
+    pill.title = "Short"
+    check(pill.largeContentTitle == "Short" && pill.accessibilityLabel == "Short", "new words: \(pill.largeContentTitle ?? "none")")
 }
 
 // The mic: warms and dictates as the finger lands, and closes what is open.
@@ -455,26 +462,29 @@ do {
 
     // Clear asks in place.
     screen.settings(learned: true)
-    let row = screen.settingsRow("Clear Learned Words")!
+    let row = screen.settingsRow("Clear Words and Emoji")!
     check(row.isEnabled, "can clear")
     row.sendActions(for: .touchUpInside)
     screen.layout()
-    check(screen.settingsRow("Clear all learned words?") != nil && screen.button("Cancel") != nil && screen.forgot == 0, "asks")
-    let title = all(UILabel.self, in: screen.settingsRow("Clear all learned words?")!).first { $0.text == "Clear all learned words?" }!
+    check(screen.settingsRow("Clear learned words and recent emoji?") != nil && screen.button("Cancel") != nil && screen.forgot == 0, "asks")
+    let title = all(UILabel.self, in: screen.settingsRow("Clear learned words and recent emoji?")!).first { $0.text == "Clear learned words and recent emoji?" }!
     check(screen.frame(title).maxX <= screen.face("Cancel").minX && screen.face("Cancel").maxX < screen.face("Clear").minX, "beside its buttons")
     screen.scroll!.contentOffset.y = screen.scroll!.contentSize.height - screen.scroll!.bounds.height
     check(screen.reaches("Cancel") && screen.reaches("Clear"), "a finger reaches them")
     screen.tap("Cancel")
-    check(screen.settingsRow("Clear Learned Words") != nil && screen.forgot == 0, "cancelled")
-    screen.settingsRow("Clear Learned Words")!.sendActions(for: .touchUpInside)
+    check(screen.settingsRow("Clear Words and Emoji") != nil && screen.forgot == 0, "cancelled")
+    screen.settingsRow("Clear Words and Emoji")!.sendActions(for: .touchUpInside)
     screen.layout()
     screen.tap("Clear")
-    check(screen.forgot == 1 && screen.settingsRow("Learned words cleared") != nil && screen.button("Clear") == nil, "cleared")
+    check(screen.forgot == 1 && screen.settingsRow("Words and emoji cleared") != nil && screen.button("Clear") == nil, "cleared")
     screen.settings(learned: false)
-    check(screen.settingsRow("Learned words cleared") != nil, "still said")
+    check(screen.settingsRow("Words and emoji cleared") != nil, "still said")
+    screen.settings(learned: true)
+    check(screen.settingsRow("Clear Words and Emoji")?.isEnabled == true, "not once there is something again")
+    screen.settings(learned: false)
     screen.tap("Show keys")
     screen.tap("Keyboard settings")
-    let empty = screen.settingsRow("Clear Learned Words")!
+    let empty = screen.settingsRow("Clear Words and Emoji")!
     check(!empty.isEnabled && empty.isDimmed, "nothing to clear is dimmed")
     empty.sendActions(for: .touchUpInside)
     screen.layout()

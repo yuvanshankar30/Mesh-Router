@@ -401,6 +401,45 @@ do {
     }
 }
 
+// A finished text never splits the word being typed.
+do {
+    func written() async -> Rig {
+        let rig = Rig()
+        rig.listen()
+        rig.model.handle(.done)
+        rig.field.text = "so hel"
+        rig.model.typed(inWord: true)
+        await rig.reach()
+        return rig
+    }
+    let rig = await written()
+    check(rig.field.text == "so hel", "it waits: \(rig.field.text)")
+    rig.field.text = "so help "
+    rig.model.typedBefore = { "so help " }
+    rig.model.typed()
+    await rig.settle()
+    check(rig.field.text == "so help Hello there.", "for the end of the word: \(rig.field.text)")
+    let paused = await written()
+    paused.pass(1.1)
+    await paused.settle()
+    check(paused.field.text == "so hel Hello there.", "or a pause: \(paused.field.text)")
+    let left = await written()
+    left.model.disappear(left.field)
+    await left.settle()
+    check(left.field.text == "so hel" && left.state.phase == .idle, "and never keeps a closed keyboard busy")
+    let cancelled = await written()
+    cancelled.model.handle(.cancel)
+    await cancelled.settle()
+    check(cancelled.field.text == "so hel", "nor a cancelled one")
+    // The field shows an older text.
+    let late = Rig()
+    late.field.text = "so help"
+    late.field.stale = "so "
+    late.model.typedBefore = { "so help" }
+    await late.dictate()
+    check(late.field.text == "so help Hello there.", "a space after what was typed last: \(late.field.text)")
+}
+
 // Undo goes as soon as anything else happens.
 do {
     let rig = Rig()

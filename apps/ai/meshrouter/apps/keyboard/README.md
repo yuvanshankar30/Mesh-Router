@@ -18,7 +18,7 @@ and the settings lie over the keys, one at a time.
 | `Sources/KeyboardView.swift`                                    | The screen: what lies over the keys, and when touches wait             |
 | `Sources/TopBar.swift`                                          | Suggestions, pills, the settings button and the mic                    |
 | `Sources/VoiceArea.swift`, `LevelView.swift`                    | Listening, writing, the level line and the cards                       |
-| `Sources/TonePanel.swift`, `SettingsPanel.swift`                | The six tones; the switches and Clear Learned Words                    |
+| `Sources/TonePanel.swift`, `SettingsPanel.swift`                | The six tones; the switches and Clear Words and Emoji                  |
 | `Sources/KeyButton.swift`                                       | Colours and buttons of the bar and what lies over the keys             |
 | `Sources/KeyTable.swift`, `TouchTracker.swift`                  | Which keys sit where, and what fingers on them mean                    |
 | `Sources/KeySurface.swift`, `KeyFace.swift`, `KeyPaint.swift`   | The keys and their look                                                |
@@ -41,8 +41,9 @@ Typing, swiping, suggestions, emoji and the settings work without Full Access, a
 needs Full Access, and a Groq key or the speech model. Clicks and haptics may be silent without Full Access.
 
 What is typed never leaves the phone and is never logged. A word is learned only when you keep it where the
-keyboard wanted to correct it. Learned words stay in the keyboard's own storage, not shared with the app, and
-**Clear Learned Words** in the keyboard's settings removes them. Words are English only.
+keyboard wanted to correct it. Learned words, recent emoji and their skin tones stay in the keyboard's own
+storage, not shared with the app. **Clear Words and Emoji** in the keyboard's settings removes them. Words are
+English only.
 
 ## Data
 

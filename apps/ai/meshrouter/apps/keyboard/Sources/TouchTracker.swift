@@ -39,7 +39,7 @@ final class TouchTracker {
     var look = KeyLook()
     var table: KeyTable?
     var onEvent: ((KeyEvent) -> Void)?
-    /// A finger landed on a key.
+    /// A finger landed on a key, or a held delete repeats.
     var onTouch: ((KeyKind) -> Void)?
 
     private enum Role {
@@ -217,10 +217,13 @@ final class TouchTracker {
             guard let index = index(of: id) else { continue }
             var finger = fingers[index]
             var event: KeyEvent?
+            // The first one clicked as the finger landed.
+            var repeats = false
             switch finger.role {
             case .delete:
                 // Half a microsecond of slack for times that were added up.
                 guard time >= finger.due - 5e-7 else { continue }
+                repeats = finger.deleted > 0
                 if finger.deleted < Self.wordsAfter {
                     event = .delete(.character)
                     finger.deleted += 1
@@ -251,6 +254,7 @@ final class TouchTracker {
             default: continue
             }
             fingers[index] = finger
+            if repeats { onTouch?(.delete) }
             if let event { onEvent?(event) }
         }
     }
@@ -304,6 +308,8 @@ final class TouchTracker {
         var events: [KeyEvent] = []
         switch finger.role {
         case .key:
+            // The page turns when its own finger is let go: the one that lands now meant a key of this page.
+            if finger.first.kind == .page(.emoji) { return }
             events = typing(finger)
             finger.role = .spent
         case .swipe:

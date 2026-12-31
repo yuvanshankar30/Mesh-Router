@@ -1,11 +1,14 @@
 import Foundation
 
-/// What typing keeps between openings: the switches and the learned words. This is the keyboard's own place, not
+/// What typing keeps between openings: the switches, the learned words and the recent emoji. This is the keyboard's own place, not
 /// the app group, so it works without Full Access and the app can't read it.
 @MainActor
 final class TypingStore {
     private static let key = "typing.settings"
     private static let file = "learned-words"
+    /// `EmojiPage` writes these two: the newest emoji, and the skin tone last picked for one.
+    nonisolated static let recentEmoji = "keyboard.emoji.recent"
+    nonisolated static let emojiTones = "keyboard.emoji.tones"
 
     private let defaults: UserDefaults
     private let folder: URL
@@ -36,6 +39,8 @@ final class TypingStore {
         set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.key) }
     }
 
+    var hasEmoji: Bool { [Self.recentEmoji, Self.emojiTones].contains { defaults.object(forKey: $0) != nil } }
+
     /// The learned words, as the word engine writes them.
     var learnedFile: URL { folder.appending(path: Self.file) }
 
@@ -49,8 +54,10 @@ final class TypingStore {
         hasLearned = true
     }
 
-    func clearLearned() {
+    /// Learned words and emoji. `hasLearned` stays true if iOS would not delete the file.
+    func clear() {
         try? FileManager.default.removeItem(at: learnedFile)
-        hasLearned = false
+        hasLearned = FileManager.default.fileExists(atPath: learnedFile.path)
+        for key in [Self.recentEmoji, Self.emojiTones] { defaults.removeObject(forKey: key) }
     }
 }

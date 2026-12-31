@@ -26,6 +26,8 @@ final class KeyboardModel {
     static let closingGrace: TimeInterval = 0.3
     /// How long iOS may take to show us what was typed.
     static let typingLag: TimeInterval = 0.5
+    /// A word is over when no letter came for this long. Until then a finished text waits.
+    static let wordPause: TimeInterval = 1
 
     private(set) var state = KeyboardState() {
         didSet {
@@ -46,6 +48,8 @@ final class KeyboardModel {
     /// Dictation put this text in at the cursor, or took so many characters out before it.
     var onEdit: ((_ inserted: String, _ deleted: Int) -> Void)?
     weak var field: (any KeyboardField)?
+    /// What typing knows of the text before the cursor. The field tells of the last keys only later.
+    var typedBefore: (() -> String)?
     /// The write or retone under way.
     private(set) var work: Task<Void, Never>?
 
@@ -79,6 +83,10 @@ final class KeyboardModel {
     /// Where the text may go by itself. Nil means it waits under Insert last.
     private var target: Spot?
     private var typedAt = Date.distantPast
+    /// The last key left the cursor in a word.
+    private var isInWord = false
+    /// A finished text that waits for the end of the word being typed.
+    private var wordEnd: CheckedContinuation<Void, Never>?
     /// What Undo would remove, where it went, and the words as heard.
     private var inserted: (text: String, heard: String, spot: Spot)?
     /// With an empty `inserted`: the text deleted right before it, which a late field may still show.
@@ -207,6 +215,7 @@ final class KeyboardModel {
     func disappear(_ leaving: any KeyboardField) {
         guard leaving === field else { return }
         isOpen = false
+        defer { goOn() }
         phone?.closed()
         forgetUndo()
         target = nil
@@ -274,8 +283,10 @@ final class KeyboardModel {
     }
 
     /// Something was typed. Call after its text is in the field.
-    func typed() {
+    func typed(inWord: Bool = false) {
         typedAt = now()
+        isInWord = inWord
+        defer { if !isTypingWord { goOn() } }
         forgetUndo()
         dropTargetElsewhere()
         if target != nil { target = spot() }
@@ -543,6 +554,7 @@ final class KeyboardModel {
     /// Call a few times a second while `isBusy`.
     func tick() {
         let time = now()
+        if !isTypingWord { goOn() }
         switch state.phase {
         case .starting:
             if time.timeIntervalSince(since) >= startLimit() { micFailed(.noSound) }
@@ -612,6 +624,9 @@ final class KeyboardModel {
         } catch {
             outcome = .failure(error)
         }
+        if case .success(let result) = outcome, !result.text.isEmpty, mine == request, isOpen, target != nil, isTypingWord {
+            await withCheckedContinuation { wordEnd = $0 }
+        }
         guard mine == request else {
             // Cancelled just after the text was saved: that text goes, the one before it stays.
             if case .success = outcome { keepWaiting(waiting, with: nil) }
@@ -655,6 +670,14 @@ final class KeyboardModel {
         }
     }
 
+    /// Text put in now would split the word.
+    private var isTypingWord: Bool { isInWord && now().timeIntervalSince(typedAt) < Self.wordPause }
+
+    private func goOn() {
+        wordEnd?.resume()
+        wordEnd = nil
+    }
+
     // MARK: The field
 
     private func spot() -> Spot? {
@@ -669,7 +692,7 @@ final class KeyboardModel {
     private func insert(_ text: String, heard: String) {
         guard let field else { return }
         let fitted = TextFit.fit(
-            field.takesLines ? text : TextFit.oneLine(text), before: field.before, after: field.after,
+            field.takesLines ? text : TextFit.oneLine(text), before: typedBefore?() ?? field.before, after: field.after,
             exactly: WordList(store.settings.words).isCommand(text))
         field.insert(fitted)
         onEdit?(fitted, 0)
@@ -741,5 +764,6 @@ final class KeyboardModel {
         next.message = message
         state = next
         if message == nil { isVoiceOpen = false }
+        goOn()
     }
 }
