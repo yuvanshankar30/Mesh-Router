@@ -3,8 +3,8 @@
  * Backup and restore of one computer's chats.
  *
  * A backup is a folder: a manifest, the database, attachments, keyboard shortcuts, themes, and the
- * Claude and Codex chat files. What goes in is an allow-list (`isAllowedBackupPath`), applied both when writing and
- * when restoring, so sign-in files and keys beside the chats are never copied.
+ * chat files of Claude, Codex and Pi's API accounts. What goes in is an allow-list (`isAllowedBackupPath`), applied
+ * both when writing and when restoring, so sign-in files and keys beside the chats are never copied.
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -643,6 +643,8 @@ async function listSources(options: CreateBackupOptions) {
   for (const home of options.homes) {
     const roots =
       home.kind === "claude" ? ["projects"] : ["sessions", "archived_sessions", "projects"];
+    // An API account's Pi has a folder of its own.
+    if (home.kind === "api") roots.push("pi/sessions");
     for (const root of roots) {
       await addTree(`${home.kind}/${home.id}/${root}`, NodePath.join(home.path, root), approved);
     }

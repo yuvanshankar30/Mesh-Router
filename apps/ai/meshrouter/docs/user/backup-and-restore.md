@@ -38,7 +38,8 @@ ever deleted.
 - Attachments that a chat still refers to.
 - Your keyboard shortcuts and themes.
 - Claude's and Codex's own chat files, from every account, and Pi's from API accounts. These let a
-  chat continue, not only be read. Chat files of your own Pi are not included. This includes chats you had with Claude Code or Codex outside this app.
+  chat continue, not only be read. This includes chats you had with Claude Code or Codex outside
+  this app. Chat files of your own Pi are not included.
 
 Each backup is a full copy, so five backups take five times the space.
 
