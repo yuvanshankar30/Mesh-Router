@@ -235,6 +235,11 @@ function ProviderRow({
           {name}
         </span>
         <span className="block truncate text-xs text-muted-foreground">{summary.headline}</span>
+        {provider?.status === "error" && summary.detail ? (
+          <span dir="auto" className="block text-xs text-muted-foreground wrap-anywhere">
+            {summary.detail}
+          </span>
+        ) : null}
       </span>
       <Button size="sm" variant="outline" aria-label={gt`Manage ${{ name }}`} onClick={onManage}>
         {gt({ context: "verb, opens an account's settings" })`Manage`}
