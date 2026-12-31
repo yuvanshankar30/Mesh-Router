@@ -1471,6 +1471,8 @@ export const layer = Layer.effect(
       input: WorkspaceSnapshotRefresh,
     ): Effect.Effect<ReadonlyArray<ServerProvider>, ProviderDriverError> =>
       refreshWorkspaceSnapshot(input);
+    // Running scans that a stale answer's rescan joined: their clients must hear of a change too.
+    const notifyingScans = new WeakSet<Deferred.Deferred<void>>();
     const refreshWorkspaceSnapshot = Effect.fn("refreshWorkspaceSnapshot")(function* (
       input: WorkspaceSnapshotRefresh,
     ) {
@@ -1592,7 +1594,7 @@ export const layer = Layer.effect(
                   // Clients keep fetched snapshots, so a changed rescan must tell them to fetch again.
                   const rescanned = workspaceSnapshotOf(scanned);
                   const held = heldBeforeWait ?? scanBase;
-                  return (input.rescan || input.notify) &&
+                  return (input.rescan || input.notify || notifyingScans.has(token)) &&
                     !(
                       // One that was incomplete is asked for again until clients see it complete.
                       (!held ||
@@ -1630,7 +1632,10 @@ export const layer = Layer.effect(
           const inFlight = yield* Ref.modify(workspaceRefreshesRef, (refreshes) => {
             const current = refreshes.get(instance);
             const running = current?.get(input.cwd);
-            if (!input.fresh && running) return [running, refreshes] as const;
+            if (!input.fresh && running) {
+              if (input.notify) notifyingScans.add(running);
+              return [running, refreshes] as const;
+            }
             const next = new Map(refreshes);
             next.set(instance, new Map(current).set(input.cwd, token));
             return [undefined, next] as const;

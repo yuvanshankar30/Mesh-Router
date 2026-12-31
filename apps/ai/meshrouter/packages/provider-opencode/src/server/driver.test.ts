@@ -951,3 +951,44 @@ it.layer(layerUpdate)("OpenCodeDriver updates", (it) => {
       }),
   );
 });
+
+const closedServers: Array<string> = [];
+const slowCommandRuntime = {
+  ...openCode1Runtime,
+  startOpenCodeServerProcess: () =>
+    Effect.acquireRelease(
+      Effect.succeed({
+        url: "http://127.0.0.1:4096",
+        version: "1.18.18",
+        isRunning: Effect.succeed(true),
+        exitCode: Effect.never,
+      }),
+      () => Effect.sync(() => closedServers.push("closed")),
+    ),
+  createOpenCodeSdkClient: () =>
+    Effect.succeed({
+      // Both the old and the new way to list providers.
+      provider: { list: () => Promise.resolve({ data: { all: [], connected: [], default: {} } }) },
+      config: { providers: () => Promise.resolve({ data: { providers: [] } }) },
+      app: { agents: () => Promise.resolve({ data: [] }) },
+      command: { list: () => new Promise(() => {}) },
+    }),
+} as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"];
+it.layer(Layer.mergeAll(layer, Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, slowCommandRuntime)))(
+  "OpenCodeDriver replacing its server",
+  (it) => {
+    it.effect("closes the old server though a folder's commands are still being read", () =>
+      Effect.gen(function* () {
+        const instance = yield* create({}, noHttp);
+        yield* instance.snapshot.refresh;
+        const fiber = yield* Effect.forkChild(instance.snapshotForCwd!("/work/x"));
+        yield* TestClock.adjust("5 seconds");
+        yield* TestClock.adjust("7 seconds");
+        yield* Fiber.join(fiber);
+        closedServers.length = 0;
+        yield* instance.beforeUpdate!;
+        assert.deepStrictEqual(closedServers, ["closed"]);
+      }),
+    );
+  },
+);

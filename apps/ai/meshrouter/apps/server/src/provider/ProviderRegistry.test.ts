@@ -2763,6 +2763,32 @@ it.layer(
       }),
     );
 
+    it.effect("tells a client whose incomplete answer was completed by another reader's scan", () =>
+      Effect.gen(function* () {
+        const h = yield* makeWorkspaceRescanHarness;
+        yield* h.seed("/barrier");
+        const first = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        yield* (yield* h.nextScan("/workspace"))("initial", undefined, true);
+        yield* Fiber.join(first);
+        // The tools list scans without allowStale.
+        const tools = yield* h.refresh("/workspace").pipe(Effect.forkChild);
+        const complete = yield* h.nextScan("/workspace");
+        const answer = yield* h.registry.refreshWorkspaceSnapshot({
+          instanceId: h.first.instance.instanceId,
+          cwd: "/workspace",
+          allowStale: true,
+        });
+        const pending = answer[0]?.workspaceSnapshots?.find((s) => s.cwd === "/workspace");
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        yield* complete("initial");
+        yield* Fiber.join(tools);
+        yield* h.drainRescans;
+        const told = yield* h.rescannedAtOf;
+        assert.isTrue(pending?.slashCommandsPending !== true || told !== undefined);
+      }),
+    );
+
     it.effect("scans scanCwd for a missing cwd, then the cwd once its folder is back", () =>
       Effect.gen(function* () {
         const driver = ProviderDriverKind.make("codex");

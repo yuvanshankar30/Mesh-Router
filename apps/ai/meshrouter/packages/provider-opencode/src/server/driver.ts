@@ -785,6 +785,10 @@ export const OpenCodeDriver: ProviderDriver<
           return read;
         }),
       );
+    // A read left behind its scan must not keep a server that has to go.
+    const closeIdleServer = Effect.suspend(() =>
+      Fiber.interruptAll([...commandReads.values()].map((read) => read.fiber)),
+    ).pipe(Effect.andThen(serverOwner.closeIdle));
     const loadWorkspaceForCwd = (cwd: string) =>
       withWorkspaceClient(cwd, (client) =>
         Effect.gen(function* () {
@@ -970,7 +974,7 @@ export const OpenCodeDriver: ProviderDriver<
               })
               .pipe(Effect.ignore),
           // A running server has read the old sign-ins.
-          onChanged: serverOwner.closeIdle.pipe(
+          onChanged: closeIdleServer.pipe(
             Effect.andThen(openCode2Server.closeIdle),
             Effect.andThen(snapshot.refresh),
             Effect.ignoreCause({ log: true }),
@@ -1095,7 +1099,7 @@ export const OpenCodeDriver: ProviderDriver<
       workspaceRescans: Stream.merge(catalogWatch.rescans, Stream.fromQueue(skillRescans)),
       invalidateCaches: openCode2Server.forget,
       // On Windows a running server locks the executable the installer must replace.
-      beforeUpdate: Effect.all([serverOwner.closeIdle, openCode2Server.closeIdle], {
+      beforeUpdate: Effect.all([closeIdleServer, openCode2Server.closeIdle], {
         concurrency: "unbounded",
         discard: true,
       }),
