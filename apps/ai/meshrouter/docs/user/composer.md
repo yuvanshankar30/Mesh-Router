@@ -28,7 +28,6 @@ Files upload to the environment's machine as soon as you attach them, and all up
 - **Web and Mac**: Drag, paste, or pick files. Reloading before an upload finishes requires re-attaching.
 - **Mobile**: Pick files, share into MeshRouter via the system share sheet, or drag images in split screen. The share sheet is not in an install signed with a free Apple ID.
 
-
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
 ## Send while the agent is working
@@ -81,7 +80,7 @@ On web and Mac, press `ArrowUp` in an empty composer to recall earlier prompts i
 
 ## Suggested next prompt
 
-After a turn completes, the empty composer shows a predicted next message (tab complete) for providers that support it. It is on by default. Turn it off in the phone app under **Settings → Threads → Suggest next prompt**. Each environment keeps its own setting.
+After a turn completes, the empty composer shows a predicted next message (tab complete) for providers that support it. It is on by default. Turn it off in the phone app under **Settings → New chats → Suggest next prompt**. Each environment keeps its own setting.
 
 - Press `Tab` or `Right Arrow` to accept or `Escape` to dismiss. On mobile, type a space in the empty composer to accept.
 - Each suggestion uses one cached request against your plan's usage. [API accounts](./api-providers.md) don't get suggestions, because every request there costs money. Predictions never run tools.
