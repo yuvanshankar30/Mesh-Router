@@ -20,7 +20,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
 import { requestConfirmDialog } from "../../confirmDialog";
-import { connectPairing } from "../../connection/onboarding";
+import { usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -97,7 +97,7 @@ export function DesktopWebLinkCoordinator() {
     reportFailure: false,
     refresh: true,
   });
-  const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
+  const connectPairingEnvironment = usePairAskingFirst({ reportFailure: false });
   const httpBaseUrl = useEnvironmentHttpBaseUrl(primaryEnvironment?.environmentId ?? null);
   const queueRef = useRef(Promise.resolve());
   const pairedUrlsRef = useRef(new Set<string>());
@@ -141,6 +141,7 @@ export function DesktopWebLinkCoordinator() {
     const confirmed = (await requestConfirmDialog(gt`Add the backend at ${{ origin }}?`)) ?? false;
     if (!confirmed) return;
     const result = await connectPairingEnvironment({ pairingUrl });
+    if (result === null) return;
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) reportPairingFailure(squashAtomCommandFailure(result));
       return;

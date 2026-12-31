@@ -145,11 +145,13 @@ const openRegistry = Effect.fn(function* (disk: { document: ConnectionCatalogDoc
   return { registry, entry, dialled, cleared };
 });
 
-it.effect("a pairing link for a computer the website lists makes it the person's own", () =>
+it.effect("a pairing link takes over a computer the website lists only after a yes", () =>
   Effect.gen(function* () {
     const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
     const { registry, entry } = yield* openRegistry(disk);
     yield* registry.reconcilePlatform([website]);
+    const listed = yield* entry;
+    const asked: Array<string> = [];
     const onboarding = yield* ConnectionOnboarding.make.pipe(
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Effect.provideService(ClientCapabilities.ClientPresentation, {
@@ -165,8 +167,9 @@ it.effect("a pairing link for a computer the website lists makes it the person's
       ),
       Effect.provideService(
         HttpClient.HttpClient,
-        HttpClient.make((request) =>
-          Effect.succeed(
+        HttpClient.make((request) => {
+          asked.push(new URL(request.url).pathname);
+          return Effect.succeed(
             HttpClientResponse.fromWeb(
               request,
               Response.json(
@@ -180,7 +183,7 @@ it.effect("a pairing link for a computer the website lists makes it the person's
                     }
                   : {
                       environmentId: ID,
-                      label: "Desk",
+                      label: "Claimed name",
                       platform: { os: "linux", arch: "x64" },
                       serverVersion: "1.0.0",
                       orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
@@ -188,12 +191,32 @@ it.effect("a pairing link for a computer the website lists makes it the person's
                     },
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
     );
     const pairingUrl = "http://desk.example.test/pair#token=one";
-    expect(yield* onboarding.registerPairing({ pairingUrl })).toBe(ID);
+    // The computer at the address names itself, so the first try changes nothing and keeps the
+    // one-time code. The question uses the name the website knows.
+    const question = yield* onboarding.registerPairing({ pairingUrl }).pipe(Effect.flip);
+    expect(question).toMatchObject({
+      _tag: "ListedComputerError",
+      environmentId: ID,
+      message:
+        "Desk is already connected through your website. Connect to it directly at http://desk.example.test instead?",
+    });
+    expect(yield* entry).toBe(listed);
+    expect(disk.document.targets).toEqual([]);
+    expect(asked).not.toContain("/oauth/token");
+
+    // A yes for another computer is not one for this.
+    const other = EnvironmentId.make("computer-2");
+    yield* onboarding.registerPairing({ pairingUrl, replaceListed: other }).pipe(Effect.flip);
+    expect(yield* entry).toBe(listed);
+    expect(asked).not.toContain("/oauth/token");
+
+    expect(yield* onboarding.registerPairing({ pairingUrl, replaceListed: ID })).toBe(ID);
+    expect(asked).toContain("/oauth/token");
     const target = (yield* entry)?.target;
     expect(target && isGateTarget(target)).toBe(false);
     expect(disk.document.targets).toEqual([target]);
@@ -259,7 +282,13 @@ describe("a computer the person added themselves", () => {
       const { registry, entry, cleared } = yield* openRegistry(disk);
       yield* registry.reconcilePlatform([website]);
 
-      expect(yield* registry.register(direct, { knownAddressOnly: true })).toBe(true);
+      const refused = yield* registry
+        .register(direct, { knownAddressOnly: true })
+        .pipe(Effect.flip);
+      expect(refused._tag).toBe("ListedComputerError");
+      expect((yield* entry)?.target).not.toEqual(direct.target);
+
+      expect(yield* registry.register(direct, { replaceListed: ID })).toBe(true);
       expect((yield* entry)?.target).toEqual(direct.target);
       expect((yield* entry)?.alternateRoutes ?? []).toEqual([]);
       expect(disk.document.targets).toEqual([direct.target]);

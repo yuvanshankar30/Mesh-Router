@@ -1,7 +1,7 @@
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { isGateTarget } from "@t3tools/client-runtime/connection";
+import { pairAskingFirst } from "@t3tools/client-runtime/connection";
 import { Discovery } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
@@ -53,7 +53,7 @@ export function setPendingConnectionError(message: PendingConnectionError): void
 
 export interface PairingOutcome {
   readonly ok: boolean;
-  /** Shown beside the pairing form; null when the failure got its own dialog. */
+  /** Shown beside the pairing form; null when the failure or the question got its own dialog. */
   readonly error: string | null;
 }
 
@@ -63,23 +63,31 @@ export async function pairEnvironment(
   expectedEnvironmentId?: EnvironmentId,
 ): Promise<PairingOutcome> {
   const m = await getMessages();
-  const result = await runAtomCommand(
-    appAtomRegistry,
-    connectPairingUrlCommand,
-    { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
-    { reportFailure: false },
+  const result = await pairAskingFirst(
+    (replaceListed) =>
+      runAtomCommand(
+        appAtomRegistry,
+        connectPairingUrlCommand,
+        {
+          pairingUrl,
+          ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
+          ...(replaceListed === undefined ? {} : { replaceListed }),
+        },
+        { reportFailure: false },
+      ),
+    ({ i18nMessage: [told, ...asked] }) =>
+      new Promise((resolve) => {
+        void Dialog.confirm({
+          title: told === undefined ? "" : m(told),
+          message: asked.map((sentence) => m(sentence)).join(" "),
+          confirmText: m(msg("Connect directly")),
+          onConfirm: () => resolve(true),
+          onCancel: () => resolve(false),
+        });
+      }),
   );
+  if (result === null) return { ok: false, error: null };
   if (AsyncResult.isSuccess(result)) {
-    // The registry saves nothing over a computer the website lists, and still reports its id.
-    const saved = appAtomRegistry
-      .get(environmentCatalog.catalogValueAtom)
-      .entries.get(result.value);
-    if (saved !== undefined && isGateTarget(saved.target)) {
-      return {
-        ok: false,
-        error: m(msg("That computer is already connected through your website.")),
-      };
-    }
     appAtomRegistry.set(connectionPairingUrlAtom, "");
     return { ok: true, error: null };
   }

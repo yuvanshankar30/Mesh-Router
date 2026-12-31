@@ -198,6 +198,12 @@ describe("the Connect a computer button", () => {
 describe("Computers", () => {
   const here = EnvironmentId.make("environment-1");
   const studio = EnvironmentId.make("environment-2");
+  const studioRow = (enabled: boolean) => ({
+    environmentId: studio,
+    label: "Studio",
+    displayUrl: "192.168.1.30:3773",
+    entry: { enabled },
+  });
   const paste = async (link: string) => {
     await page.getByRole("textbox", { name: "Pairing link" }).fill(link);
     await userEvent.click(page.getByRole("button", { name: "Add a computer" }));
@@ -209,9 +215,10 @@ describe("Computers", () => {
     await using _screen = await render(
       <>
         <ComputersView
-          computers={[{ environmentId: studio, label: "Studio", displayUrl: "192.168.1.30:3773" }]}
+          computers={[studioRow(true)]}
           primaryEnvironmentId={here}
           onAdd={added}
+          onEnable={() => {}}
           onRemove={removed}
         />
         <ConfirmDialogHost />
@@ -233,6 +240,44 @@ describe("Computers", () => {
     await expect.poll(() => removed.mock.calls).toEqual([[studio]]);
   });
 
+  it("switches a computer on again, and shows no button for one that is on", async () => {
+    const enabled = vi.fn();
+    const view = (on: boolean) => (
+      <ComputersView
+        computers={[studioRow(on)]}
+        primaryEnvironmentId={here}
+        onAdd={async () => null}
+        onEnable={enabled}
+        onRemove={() => {}}
+      />
+    );
+    await using screen = await render(view(false));
+    await userEvent.click(page.getByRole("button", { name: "Turn on Studio" }));
+    expect(enabled).toHaveBeenCalledExactlyOnceWith(studio);
+    await screen.rerender(view(true));
+    expect(page.getByRole("button", { name: "Turn on Studio" }).query()).toBeNull();
+  });
+
+  it("keeps the link and shows no error after a no on the way", async () => {
+    const added = vi.fn(async (_link: string) => null);
+    await using _screen = await render(
+      <ComputersView
+        computers={[]}
+        primaryEnvironmentId={here}
+        onAdd={added}
+        onEnable={() => {}}
+        onRemove={() => {}}
+      />,
+    );
+    const link = "http://192.168.1.30:3773/pair#token=ABC";
+    await paste(link);
+    await vi.waitFor(() => expect(added).toHaveBeenCalled());
+    const add = page.getByRole("button", { name: "Add a computer" });
+    await expect.element(add).toBeEnabled();
+    await expect.element(page.getByRole("textbox", { name: "Pairing link" })).toHaveValue(link);
+    expect(page.getByRole("alert").query()).toBeNull();
+  });
+
   it("does not try a link that cannot work, and says when it is this computer's", async () => {
     const added = vi.fn(async (_link: string) => ({ environmentId: here }));
     await using _screen = await render(
@@ -240,6 +285,7 @@ describe("Computers", () => {
         computers={[]}
         primaryEnvironmentId={here}
         onAdd={added}
+        onEnable={() => {}}
         onRemove={() => {}}
       />,
     );

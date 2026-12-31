@@ -7,7 +7,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
 import { environmentCatalog } from "../../connection/catalog";
-import { connectPairing } from "../../connection/onboarding";
+import { usePairAskingFirst } from "../../connection/usePairAskingFirst";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsGroup } from "../settings/SettingsGroup";
@@ -34,6 +34,7 @@ export function ComputersView({
   computers,
   primaryEnvironmentId,
   onAdd,
+  onEnable,
   onRemove,
 }: {
   /** The added computers, never this one. */
@@ -41,11 +42,17 @@ export function ComputersView({
     readonly environmentId: EnvironmentId;
     readonly label: string;
     readonly displayUrl: string | null;
+    readonly entry: { readonly enabled: boolean };
   }>;
   primaryEnvironmentId: EnvironmentId | null;
+  /** Null when the person said no to a question on the way. */
   onAdd: (
     pairingUrl: string,
-  ) => Promise<{ readonly environmentId: EnvironmentId } | { readonly error: string | null }>;
+  ) => Promise<
+    { readonly environmentId: EnvironmentId } | { readonly error: string | null } | null
+  >;
+  /** Shows a computer's chats again after "Disconnect computer" hid them. */
+  onEnable: (environmentId: EnvironmentId) => void;
   onRemove: (environmentId: EnvironmentId) => void;
 }) {
   const gt = useGT();
@@ -71,6 +78,7 @@ export function ComputersView({
     setAdding(true);
     const result = await onAdd(pairingUrl);
     setAdding(false);
+    if (result === null) return;
     if ("error" in result) {
       setError(result.error ?? gt`Couldn't add that computer. Check that it is on and reachable.`);
     } else if (result.environmentId === primaryEnvironmentId) {
@@ -129,6 +137,16 @@ export function ComputersView({
                   </span>
                 ) : null}
               </div>
+              {computer.entry.enabled ? null : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={gt`Turn on ${{ name: computer.label }}`}
+                  onClick={() => onEnable(computer.environmentId)}
+                >
+                  <T>Turn on</T>
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -150,7 +168,8 @@ function Computers() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { environments } = useEnvironments();
   // A failure is shown in the window and not logged: it may quote the link, which signs in.
-  const connect = useAtomCommand(connectPairing, { reportFailure: false, reportDefect: false });
+  const connect = usePairAskingFirst({ reportFailure: false, reportDefect: false });
+  const setEnabled = useAtomCommand(environmentCatalog.setEnabled);
   const forget = useAtomCommand(environmentCatalog.remove);
   return (
     <ComputersView
@@ -160,10 +179,12 @@ function Computers() {
       primaryEnvironmentId={primaryEnvironmentId}
       onAdd={async (pairingUrl) => {
         const result = await connect({ pairingUrl });
+        if (result === null) return null;
         return result._tag === "Success"
           ? { environmentId: result.value }
           : { error: errorDisplayMessage(squashAtomCommandFailure(result), m) };
       }}
+      onEnable={(environmentId) => void setEnabled({ environmentId, enabled: true })}
       onRemove={(environmentId) => void forget(environmentId)}
     />
   );
