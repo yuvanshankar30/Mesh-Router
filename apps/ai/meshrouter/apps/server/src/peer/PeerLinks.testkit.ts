@@ -126,7 +126,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
         Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
         Layer.provide(AuthHttp.layerAuthenticatedAuth),
       ),
-      McpHttpServer.layerMcpTransport(tools).pipe(
+      McpHttpServer.layerMcpTransport(Layer.merge(tools, McpHttpServer.layerOtherToolNames)).pipe(
         Layer.provide(McpSessionRegistryTestkit.layer),
         Layer.provide(McpOAuth.layerMcpClientAuthenticator),
       ),

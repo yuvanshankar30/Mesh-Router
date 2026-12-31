@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Runs the generated runner in a real shell.
+import { NOT_OUR_RELEASES_SH } from "@t3tools/contracts/legacyNames";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
@@ -39,6 +40,8 @@ import * as SshAuth from "./auth.ts";
 import { remoteStateKey } from "./command.ts";
 import { SshCommandError, SshPasswordPromptError, SshReadinessError } from "./errors.ts";
 import * as SshTunnel from "./tunnel.ts";
+
+const [NOT_OUR_OWNER, NOT_OUR_SITE] = NOT_OUR_RELEASES_SH.replace(/[*[\]]/g, "").split(" | ");
 
 const isSshCommandError = Schema.is(SshCommandError);
 
@@ -152,7 +155,9 @@ describe("ssh tunnel scripts", () => {
         );
         NodeFS.writeFileSync(
           NodePath.join(bin, "curl"),
-          redirect ? "#!/bin/sh\necho https://releases.t3.codes/file\n" : "#!/bin/sh\nexit 22\n",
+          redirect
+            ? `#!/bin/sh\necho https://releases.${NOT_OUR_SITE}/file\n`
+            : "#!/bin/sh\nexit 22\n",
           { mode: 0o755 },
         );
         const runner = NodePath.join(root, "run-t3.sh");
@@ -178,8 +183,8 @@ describe("ssh tunnel scripts", () => {
 
   it.each([
     undefined,
-    "https://github.com/pingdotgg/t3code/releases/download",
-    "https://Releases.T3.Codes/download",
+    `https://github.com/${NOT_OUR_OWNER}/app/releases/download`,
+    `https://Releases.${NOT_OUR_SITE?.toUpperCase()}/download`,
   ])("does not download from a missing or upstream release address %s", (releaseBaseUrl) => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
     try {
