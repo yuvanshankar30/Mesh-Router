@@ -1,11 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { OLD_MCP_SERVER, OLD_THREAD_SERVER } from "@meshrouter/contracts/legacyNames";
 import { CommandId, MessageId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2Command,
   ProviderReplayEntry,
+  ProviderReplayTranscript,
 } from "@meshrouter/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
@@ -120,6 +122,23 @@ const layerReplayDeps = IdAllocator.layer.pipe(
   Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layerSecureRandom)),
 );
 
+/** The recording is from before threads also denied the servers of an earlier version. */
+const withOldServersDenied = (transcript: ProviderReplayTranscript): ProviderReplayTranscript => ({
+  ...transcript,
+  entries: transcript.entries.map((entry) => {
+    if (entry.type !== "expect_outbound" || entry.label !== "session.update") return entry;
+    const frame = entry.frame as {
+      readonly input: { readonly permissions: ReadonlyArray<{ readonly action: string }> };
+    };
+    const permissions = frame.input.permissions.flatMap((rule) => {
+      if (rule.action === "meshrouter-*") return [rule, { ...rule, action: `${OLD_MCP_SERVER}-*` }];
+      if (rule.action === "meshu-*") return [rule, { ...rule, action: `${OLD_THREAD_SERVER}*` }];
+      return [rule];
+    });
+    return { ...entry, frame: { ...frame, input: { ...frame.input, permissions } } };
+  }),
+});
+
 describe("OpenCode replay fixtures", () => {
   itRunsReplayFixtures("opencode", runOpenCodeReplayFixture);
 
@@ -215,7 +234,7 @@ describe("OpenCode replay fixtures", () => {
         new URL("../testkit/fixtures/opencode2_fork/opencode_transcript.ndjson", import.meta.url),
       );
       const transcript = yield* OpenCode2OrchestratorReplayHarness.decodeTranscript(
-        withDirectory(recorded, cwd),
+        withDirectory(withOldServersDenied(recorded), cwd),
       );
       const source = threadCommands(name, cwd);
       const target = ThreadId.make(`thread:${name}:target`);
