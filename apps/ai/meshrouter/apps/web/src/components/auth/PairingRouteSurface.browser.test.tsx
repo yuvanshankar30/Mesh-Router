@@ -5,7 +5,7 @@ import type { AuthSessionState } from "@t3tools/contracts/auth";
 
 import { render } from "../../../test/render";
 
-const state = vi.hoisted(() => ({ connect: vi.fn(), submit: vi.fn(() => Promise.resolve()) }));
+const state = vi.hoisted(() => ({ connect: vi.fn(), submit: vi.fn((_token: string) => Promise.resolve()) }));
 
 vi.mock("../../connection/onboarding", () => ({ connectPairing: {} }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.connect }));
@@ -63,4 +63,32 @@ it("pairs with a link pasted over the open page", async () => {
   await vi.waitFor(() => expect(state.submit).toHaveBeenCalledExactlyOnceWith("PASTEDTOKEN1"));
   await vi.waitFor(() => expect(onAuthenticated).toHaveBeenCalledOnce());
   expect(window.location.hash).toBe("");
+});
+
+it("keeps checking the newer link when an older one is refused", async () => {
+  let refuseOld = (_error: Error) => {};
+  let refuseNew = (_error: Error) => {};
+  state.submit.mockReset();
+  state.submit
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => (refuseOld = reject)))
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => (refuseNew = reject)));
+  await using screen = await render(
+    <PairingRouteSurface
+      auth={{ bootstrapMethods: ["one-time-token"] } as unknown as AuthSessionState["auth"]}
+      onAuthenticated={vi.fn()}
+    />,
+  );
+  window.location.hash = "token=OLDTOKEN1";
+  await vi.waitFor(() => expect(state.submit).toHaveBeenCalledTimes(1));
+  window.location.hash = "token=NEWTOKEN2";
+  await vi.waitFor(() => expect(state.submit).toHaveBeenCalledTimes(2));
+
+  refuseOld(new Error("Old link refused"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await expect.element(screen.getByRole("button", { name: "Pairing..." })).toBeVisible();
+  expect(screen.getByText("Old link refused").query()).toBeNull();
+
+  refuseNew(new Error("New link refused"));
+  await expect.element(screen.getByText("New link refused")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Continue" })).toBeVisible();
 });

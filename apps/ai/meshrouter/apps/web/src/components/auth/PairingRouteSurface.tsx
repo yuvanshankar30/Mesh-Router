@@ -48,8 +48,10 @@ export function PairingRouteSurface({
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSubmitAttemptedRef = useRef(false);
+  const latestSubmitRef = useRef(0);
 
   const submitCredential = async (nextCredential: string) => {
+    const submit = ++latestSubmitRef.current;
     setIsSubmitting(true);
     setErrorMessage("");
 
@@ -57,6 +59,9 @@ export function PairingRouteSurface({
       () => null,
       (error) => errorMessageFromUnknown(error, messages),
     );
+
+    // A link pasted meanwhile is still being checked, so an older one's refusal says nothing.
+    if (submitError && submit !== latestSubmitRef.current) return;
 
     setIsSubmitting(false);
 
