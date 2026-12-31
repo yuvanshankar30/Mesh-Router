@@ -494,6 +494,7 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
 
 function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const gt = useGT();
+  const m = useMessages();
   useAndroidWorkspaceBack();
   const connectionsReady = useConnectionsReady();
   const { selectedThread, selectedThreadListed } = useThreadSelection();

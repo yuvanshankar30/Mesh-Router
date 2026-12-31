@@ -80,10 +80,10 @@ it("tells the computer's timer apart from a person who opened the limits", async
   state.fresh = [];
   const a = EnvironmentId.make("mobile-limits-timer");
   const { registry } = setup(() => Promise.resolve(success));
-  // Home's usage button stays mounted while the limits open.
+  await refreshEnvironmentLimits(registry, a, "timer");
+  expect(state.fresh).toEqual([undefined]);
+  // Home's usage button, which stays mounted while the limits open, just read them.
   registry.mount(limitsAutoRefreshSetAtom.timer(environmentIdsKey([a])));
-  await vi.waitFor(() => expect(state.fresh).toEqual([undefined]));
-  await new Promise((resolve) => setTimeout(resolve));
   registry.mount(limitsAutoRefreshSetAtom.opened(environmentIdsKey([a])));
   await vi.waitFor(() => expect(state.fresh).toEqual([undefined, false]));
 });

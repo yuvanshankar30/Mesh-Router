@@ -25,7 +25,7 @@ export function useReviewHeaderPresentation(props: {
   readonly androidSubtitle: string;
   readonly selectedThreadCwd: string | null;
   readonly selectedSection: ReviewSectionItem | null;
-  readonly onRefresh: () => Promise<void>;
+  readonly onRefresh: () => void;
 }): ReviewHeaderPresentation {
   const { selectedThread, selectedThreadProject } = useThreadSelection();
   const gitState = useSelectedThreadGitState();
