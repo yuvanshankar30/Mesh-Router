@@ -3,7 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import type { AuthSessionState } from "@t3tools/contracts/auth";
 
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 const state = vi.hoisted(() => ({
   connect: vi.fn(),
@@ -86,8 +86,7 @@ it("keeps checking the newer link when an older one is refused", async () => {
   window.location.hash = "token=NEWTOKEN2";
   await vi.waitFor(() => expect(state.submit).toHaveBeenCalledTimes(2));
 
-  refuseOld(new Error("Old link refused"));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await act(() => refuseOld(new Error("Old link refused")));
   await expect.element(screen.getByRole("button", { name: "Pairing..." })).toBeVisible();
   expect(screen.getByText("Old link refused").query()).toBeNull();
 
