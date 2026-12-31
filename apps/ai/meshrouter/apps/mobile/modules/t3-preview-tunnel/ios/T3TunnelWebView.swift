@@ -120,6 +120,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
     guard let target = URL(string: url).map(T3Loopback.standIn), webView.url != target else {
       return
     }
+    failedUrl = nil
     requestedUrl = target
     webView.load(URLRequest(url: target))
   }
@@ -131,6 +132,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
       return
     }
     guard let target = URL(string: url).map(T3Loopback.standIn) else { return }
+    failedUrl = nil
     requestedUrl = target
     webView.load(URLRequest(url: target))
   }
@@ -164,7 +166,7 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
   private func reloadPage() {
     guard let webView else { return }
     if let target = failedUrl ?? (webView.url == nil ? requestedUrl : nil) {
-      failedUrl = nil
+      // Stopping a retry before commit still leaves the previous page current.
       webView.load(URLRequest(url: target))
     } else {
       webView.reload()
@@ -249,6 +251,9 @@ final class T3TunnelWebView: ExpoView, WKNavigationDelegate, WKUIDelegate {
     }
     guard Self.allowedSchemes.contains(scheme) else { return decisionHandler(.cancel) }
     guard navigationAction.targetFrame?.isMainFrame ?? true else { return decisionHandler(.allow) }
+    if navigationAction.navigationType == .linkActivated || navigationAction.navigationType == .backForward {
+      failedUrl = nil
+    }
     var target = T3Loopback.standIn(url)
     if target == url {
       // A form's body cannot be rewritten, so only a plain visit is.

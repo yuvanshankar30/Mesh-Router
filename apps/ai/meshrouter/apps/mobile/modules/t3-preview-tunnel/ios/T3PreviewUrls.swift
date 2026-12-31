@@ -37,6 +37,16 @@ enum T3Loopback {
 
 /// What the preview decides about pages, apart from the view so `tests/` can run it on a Mac.
 enum T3PreviewUrls {
+  // Match only the stand-in bytes, even if an outer redirect encoded the percent signs again.
+  // Decoding the whole query would also change unrelated values such as state.
+  private static let callbackHost = T3Loopback.standInHost.map { character in
+    let literal = NSRegularExpression.escapedPattern(for: String(character))
+    let bytes = [String(character), character.uppercased()].map {
+      String($0.utf8.first!, radix: 16)
+    }.joined(separator: "|")
+    return "(?:\(literal)|%(?:25)*(?:\(bytes)))"
+  }.joined()
+
   /// A page elsewhere, such as a sign-in provider, that was handed an address on the stand-in
   /// host (`redirect_uri=http://t3lo.test:5173/done`, plain or percent-encoded) knows it only as
   /// `localhost`. Returns the address to open instead, or nil to open `url` as it is.
@@ -52,7 +62,7 @@ enum T3PreviewUrls {
     else { return nil }
     let rest = String(text[start...])
     let restored = rest.replacingOccurrences(
-      of: T3Loopback.standInHost, with: "localhost", options: .caseInsensitive)
+      of: callbackHost, with: "localhost", options: [.regularExpression, .caseInsensitive])
     guard restored != rest else { return nil }
     return URL(string: String(text[..<start]) + restored)
   }
