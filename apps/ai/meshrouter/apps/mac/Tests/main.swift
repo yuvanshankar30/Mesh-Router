@@ -61,6 +61,17 @@ for local in [LocalState.tooOld, .none] {
     check(launch(site: .signedOut, local: local) == .connect, "signed out")
     check(launch(site: .unavailable, local: local) == .unreachable, "no answer")
 }
+for local in [LocalState.running, .tooOld, .none] {
+    for used in [true, false] {
+        // The site is left unasked only where its answer changes nothing.
+        let answers = [SessionState.signedIn, .signedOut, .unavailable, nil].map {
+            launch(site: $0, local: local, usedThisMac: used)
+        }
+        let same = answers.allSatisfy { $0 == answers[0] }
+        check(asksSite(local: local, usedThisMac: used) || same, "unasked site: \(local) \(used)")
+    }
+}
+check(!asksSite(local: .running, usedThisMac: true), "this Mac opens without the site")
 check(launch(site: nil, local: .none) == .notRunning(tooOld: false), "nothing running")
 check(
     launch(site: .signedOut, local: .none, usedThisMac: true) == .notRunning(tooOld: false),

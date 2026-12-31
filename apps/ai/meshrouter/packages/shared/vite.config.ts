@@ -1,6 +1,10 @@
+import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 
-// Tests borrow the root vite.config.ts; this file configures cached `vp run` tasks.
+import { testWorkerLimit } from "./src/testing/workerLimit.ts";
+
+// The cached `vp run` task borrows the root vite.config.ts. The `test` block gives a bare
+// `vp test run` in this folder the same setup files and time limits; the rest stays only there.
 export default defineConfig({
   run: {
     tasks: {
@@ -14,5 +18,17 @@ export default defineConfig({
         },
       },
     },
+  },
+  test: {
+    ...testWorkerLimit(),
+    environment: "node",
+    hookTimeout: 60_000,
+    testTimeout: 60_000,
+    setupFiles: [
+      "./src/testing/longTempDir.ts",
+      "./src/testing/providerEnv.ts",
+      "./src/testing/gitEnv.ts",
+      "./src/testing/i18n.ts",
+    ],
   },
 });

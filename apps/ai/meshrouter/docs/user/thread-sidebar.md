@@ -49,7 +49,7 @@ If a turn fails because its workspace folder is missing, MeshRouter pauses sendi
 
 - **Resize or hide** (web/Mac): Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
 - **Drop files onto a thread** (web/Mac): Drag files from your computer onto any thread row to open it and attach them to its composer.
-- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** in the thread menu (or **More → Arrange chats** above the list on iPhone) or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).
+- **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange chats** in the thread menu (or **More → Arrange chats** above the list on iPhone) or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).
 - **Undo** (web/Mac): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style with the **Thread title instructions** setting (global or per-project).
 
@@ -90,17 +90,17 @@ With the **Project order** setting on **Manual**, drag a project heading onto an
 
 ## Settle, snooze, and archive
 
-| Action      | When to use          | Effect                                                                                                                                         |
-| ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`).   |
-| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                  |
+| Action      | When to use          | Effect                                                                                                                                                         |
+| ----------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Settle**  | Task is done for now | Moves to **Settled**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnSettle: true`).                   |
+| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                                  |
 | **Archive** | Out of the way       | Leaves sidebar and search; lives in the phone app's **Settings → Archive**. Refuses new messages (including from agents and scheduled tasks) until unarchived. |
 
 > Tip: If a scheduled task targets a thread, settle it instead of archiving—archiving causes scheduled runs to fail.
 
 ### Settlement rules and hooks
 
-- **Automatic settlement** runs even while your apps are closed. By default, the server settles a thread after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes. Active work, pending questions or approvals, and background work the agent is waiting for block automatic settlement. Configure rules in the phone app's **Settings → Threads** (per environment or **All environments**), including **Keep threads with a PR**. When an agent merges a PR or is woken by its merge or close, it can keep the thread open if work or a question for you is left.
+- **Automatic settlement** runs even while your apps are closed. By default, the server settles a thread after 7 days of inactivity or when [its PR](#link-a-pull-request) merges or closes. Active work, pending questions or approvals, and background work the agent is waiting for block automatic settlement. Configure rules in the phone app's **Settings → New chats** (per computer or **All computers**), including **Keep threads with a PR**. When an agent merges a PR or is woken by its merge or close, it can keep the thread open if work or a question for you is left.
 - **Per-thread override**: Click the thread's title above the chat → **Auto-settle behavior → Never** to exempt a single thread.
 - **Drag-to-settle** (web/Mac): Press and drag down/up from a thread's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline settle/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the thread changed in the meantime.
@@ -127,7 +127,7 @@ An agent can also designate a PR for review when it launches a dedicated thread.
 
 ## Usage limits, subagents, and thread details
 
-- **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in the phone app's **Settings → Threads** (**Resume after usage limits** / **Snooze until limits reset**). If the provider refuses a scheduled resume without giving a new reset time, MeshRouter retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
+- **Usage limits**: When a provider hits a rate/usage limit (**Limited**), press **Resume** in an empty composer after reset (or send a message). If the provider reports a reset time, choose **Resume at reset** or **Snooze until reset**—or enable defaults in the phone app's **Settings → New chats** (**Resume after usage limits** / **Snooze until limits reset**). If the provider refuses a scheduled resume without giving a new reset time, MeshRouter retries after 2, 5, and 15 minutes. Choose **Cancel auto-resume** or stop the thread to cancel the next retry.
 - **Subagents**: Follow delegated work in the conversation or tap the agent count beside the collapsed work duration on mobile. A subagent shows its task, type, model, time, latest activity and, when the provider reports them, tokens. On web and Mac, you can also use **Lineage** or the right panel's **Subagents** tab. With proactive panels enabled, the tab opens automatically when a new subagent starts. After you dismiss it, it stays closed until another subagent starts or you reopen it. Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only. Message the parent thread instead.
 - **Running dev servers** (web/Mac): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
 - **Customize thread details**: Right-click the thread details card to show or hide rows.
@@ -142,7 +142,6 @@ On web and Mac, subagents, side chats, and [threads on linked machines](./remote
 - The **Open subagents and side chats in** setting changes the default.
 - From a right-panel tab, choose **Open in main view** to promote it.
 - On mobile, they open in the inspector where available, or full screen otherwise.
-
 
 ## Side chats
 

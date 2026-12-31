@@ -91,12 +91,16 @@ final class SettingsPanel: UIView {
         fill()
     }
 
-    /// `tone` is nil where there is none to choose.
-    func show(tone: String?, canChange: Bool) {
+    /// `tone` is nil where there is none to choose. `note` says why the saved one isn't used.
+    func show(tone: String?, note: String?, canChange: Bool) {
         // Asked at every change of the bar.
-        guard hasTone != (tone != nil) || tone != nil && toneRow.value != tone || toneRow.isEnabled != canChange else { return }
+        guard hasTone != (tone != nil) || tone != nil && toneRow.value != tone || toneRow.note != note
+            || toneRow.isEnabled != canChange
+        else { return }
         hasTone = tone != nil
         if let tone { toneRow.value = tone }
+        toneRow.note = note
+        toneRow.accessibilityHint = note
         toneRow.isEnabled = canChange
         toneRow.isHidden = !hasTone
         setNeedsLayout()
@@ -225,6 +229,7 @@ final class SettingsRow: UIControl {
         super.init(frame: .zero)
         label.text = title
         label.numberOfLines = 2
+        small.numberOfLines = 2
         for view in [label, small, detail] {
             view.textColor = Palette.text
             view.adjustsFontSizeToFitWidth = true

@@ -89,29 +89,31 @@ function resolveFffNativeDependencies(
   return { [`@ff-labs/fff-bin-linux-${arch}-gnu`]: version };
 }
 
-const assertStagedPathWithinStageDir = Effect.fn("assertStagedPathWithinStageDir")(
-  function* (stageDir: string, targetPath: string, operation: string) {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const resolvedStageDir = yield* fs.realPath(stageDir);
-    const resolvedPath = yield* fs.realPath(targetPath);
-    const relativePath = path.relative(resolvedStageDir, resolvedPath);
-    if (
-      relativePath === "" ||
-      relativePath === ".." ||
-      relativePath.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relativePath)
-    ) {
-      return yield* new StagePackageMutationOutsideStageError({
-        stageDir: resolvedStageDir,
-        targetPath,
-        resolvedPath,
-        operation,
-      });
-    }
-    return resolvedPath;
-  },
-);
+const assertStagedPathWithinStageDir = Effect.fn("assertStagedPathWithinStageDir")(function* (
+  stageDir: string,
+  targetPath: string,
+  operation: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const resolvedStageDir = yield* fs.realPath(stageDir);
+  const resolvedPath = yield* fs.realPath(targetPath);
+  const relativePath = path.relative(resolvedStageDir, resolvedPath);
+  if (
+    relativePath === "" ||
+    relativePath === ".." ||
+    relativePath.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativePath)
+  ) {
+    return yield* new StagePackageMutationOutsideStageError({
+      stageDir: resolvedStageDir,
+      targetPath,
+      resolvedPath,
+      operation,
+    });
+  }
+  return resolvedPath;
+});
 
 export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
   stageDir: string,
@@ -159,7 +161,7 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
 
 // The server loads the Cursor SDK with require(), which resolves to dist/cjs. The npm package
 // repeats the same code as ES modules and as a Bun bundle.
-const pruneCursorSdkBuilds = Effect.fn("pruneCursorSdkBuilds")(function* (stageDir: string) {
+export const pruneCursorSdkBuilds = Effect.fn("pruneCursorSdkBuilds")(function* (stageDir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const dist = yield* assertStagedPathWithinStageDir(

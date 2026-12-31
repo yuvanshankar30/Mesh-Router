@@ -322,6 +322,28 @@ describe("provider workspace snapshot refresh atom", () => {
     unmount();
   });
 
+  it.each([
+    ["during the cooldown", 5_000, 1],
+    ["after the last attempt", 60_000, 3],
+  ] as const)(
+    "fetches when the server says a pending scan completed %s",
+    async (_n, wait, before) => {
+      vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
+      const { registry, atom, providersAtom, responses, run, unmount } = setup(
+        withSnapshot("2026-01-01T00:00:00.000Z", true),
+      );
+      await vi.advanceTimersByTimeAsync(wait);
+      expect(run).toHaveBeenCalledTimes(before);
+      responses.push(() => withSnapshot("2026-01-01T00:01:00.000Z"));
+      // workspaceRescannedAt changed: withFetchedWorkspaceSnapshots drops the held pending snapshot.
+      registry.set(providersAtom, noSnapshot);
+      registry.get(atom);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(run).toHaveBeenCalledTimes(before + 1);
+      unmount();
+    },
+  );
+
   it("reports skills loading while a missing snapshot is scanned, until it arrives", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-01-01T00:00:00.000Z") });
     const scanned = withSnapshot("2026-01-01T00:00:00.000Z");

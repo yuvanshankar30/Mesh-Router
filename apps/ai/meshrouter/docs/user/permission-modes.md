@@ -2,7 +2,7 @@
 
 Permission modes control when an agent must ask for your approval before running commands or editing files. Set the mode per thread from the composer (`mod+shift+a` or the model picker's **Permissions** menu).
 
-Configure the default for new threads in the phone app's **Settings → Threads → New threads → Permissions** (default: **Full access**; projects can override). Administrators can cap available modes with a [managed policy](./managed-policy.md#permission-modes).
+Configure the default for new threads in the phone app's **Settings → New chats → Default permissions** (default: **Full access**; projects can override). Administrators can cap available modes with a [managed policy](./managed-policy.md#permission-modes).
 
 | Mode                  | Behavior                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------- |
@@ -17,7 +17,7 @@ Permission modes never stop an agent from asking clarifying questions. Subagent 
 
 When Codex asks to run a built-in MeshRouter tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
 
-Open the phone app's **Settings → Tools → MeshRouter tools** to revoke an approval. On mobile, open **Settings → Threads → MeshRouter tools**. **Reset all** clears the approvals shown by your current filters.
+Open the phone app's **Settings → New chats → MeshRouter tools** to revoke an approval. **Reset all** clears the approvals shown by your current filters.
 
 ## Git push hooks below Full access
 

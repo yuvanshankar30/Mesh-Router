@@ -98,6 +98,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
   return class Gate extends DurableObject<E> {
     readonly sockets = new Map<WebSocket, Live>();
     readonly busy = new Map<string, { start: number; n: number }>();
+    /** At least as many saved rows as each person has, once counted since this start. */
+    readonly savedCounts = new Map<string, number>();
     /** Connections being made, by person. */
     readonly connecting = new Map<string, number>();
     private monitorRunning = false;
@@ -147,6 +149,17 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         for (const { email } of emails.filter(moved))
           sql.exec(`DELETE FROM ${table} WHERE email = ?`, email);
       }
+      // The rest only has work to do after the settings changed, and the object starts far more
+      // often than that: every start would write each email again and read every saved row. The
+      // note lies among the emails, under no email, so that an older gate, which writes those
+      // again on each of its starts, takes it away.
+      const owners = peopleOf(this.settings).map(({ id, emails }) => [
+        id,
+        emails,
+        computersOf(this.settings, emails[0] ?? "").map((entry) => entry.id),
+      ]);
+      const settled = JSON.stringify(owners);
+      if (was.get("") === settled) return;
       sql.exec("DELETE FROM emails");
       for (const { id, emails } of peopleOf(this.settings))
         for (const email of emails)
@@ -162,6 +175,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       for (const { person, computer } of saved)
         if (!kept.has(`${person}/${computer}`))
           sql.exec("DELETE FROM saved WHERE person = ? AND computer = ?", person, computer);
+      // Last: a start that fails part way is done again in full.
+      sql.exec("INSERT INTO emails (email, person) VALUES ('', ?)", settled);
     }
 
     /** The person behind a session that still stands, and their own computers. */
@@ -570,22 +585,21 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       const { storage } = this.ctx;
       const { sql } = storage;
       storage.transactionSync(() => {
-        // Trimming reads all of the person's rows, so only a save that adds one pays for it.
-        const adds = upsert.some(
-          ({ computer, sessionId }) =>
-            sql
-              .exec(
-                "SELECT 1 FROM saved WHERE person = ? AND computer = ? AND session = ?",
-                person,
-                computer,
-                sessionId,
-              )
-              .toArray().length === 0,
-        );
-        for (const row of upsert)
+        // Not INSERT OR REPLACE: that writes the row's key again too, and writes are what a free
+        // plan has least of.
+        let added = 0;
+        for (const row of upsert) {
+          const known = sql.exec(
+            "SELECT 1 FROM saved WHERE person = ? AND computer = ? AND session = ?",
+            person,
+            row.computer,
+            row.sessionId,
+          );
+          if (known.toArray().length === 0) added += 1;
           sql.exec(
             `INSERT INTO saved (person, computer, session, updated, row) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT(person, computer, session) DO UPDATE SET updated = excluded.updated, row = excluded.row
+             ON CONFLICT (person, computer, session)
+             DO UPDATE SET updated = excluded.updated, row = excluded.row
              WHERE excluded.updated >= saved.updated`,
             person,
             row.computer,
@@ -593,6 +607,7 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
             row.updatedAt,
             JSON.stringify(row),
           );
+        }
         for (const { computer, sessionId } of remove)
           sql.exec(
             "DELETE FROM saved WHERE person = ? AND computer = ? AND session = ?",
@@ -600,15 +615,33 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
             computer,
             sessionId,
           );
-        if (adds)
-          sql.exec(
-            `DELETE FROM saved WHERE rowid IN
-             (SELECT rowid FROM saved WHERE person = ? ORDER BY updated DESC LIMIT -1 OFFSET ?)`,
-            person,
-            LIMITS.savedPerPerson,
-          );
+        if (upsert.length > 0) this.trimSaved(person, added);
       });
       return "saved";
+    }
+
+    /** Lets the oldest of a person's saved rows go once there are more than one person may keep. */
+    trimSaved(person: string, added: number): void {
+      const sql = this.ctx.storage.sql;
+      // Counting and finding the oldest both read every row the person has. So the count is kept, as
+      // the most there can be (removals are not taken off), and the look waits until it is too high.
+      const known = this.savedCounts.get(person);
+      let most =
+        known === undefined
+          ? sql
+              .exec<{ n: number }>("SELECT COUNT(*) AS n FROM saved WHERE person = ?", person)
+              .one().n
+          : known + added;
+      if (most > LIMITS.savedPerPerson) {
+        sql.exec(
+          `DELETE FROM saved WHERE rowid IN
+           (SELECT rowid FROM saved WHERE person = ? ORDER BY updated DESC LIMIT -1 OFFSET ?)`,
+          person,
+          LIMITS.savedPerPerson,
+        );
+        most = LIMITS.savedPerPerson;
+      }
+      this.savedCounts.set(person, most);
     }
 
     /** The session behind a hash, if it still stands. Ends it (and its sockets) if not. */
@@ -617,7 +650,8 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
         .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", hash)
         .toArray()[0];
       if (!session) return null;
-      if (this.times(hash).endsAt > Date.now() && personOf(this.settings, session.email) !== null) {
+      const { endsAt } = this.times(hash, session);
+      if (endsAt > Date.now() && personOf(this.settings, session.email) !== null) {
         const parent = this.parentOf(hash);
         if (parent === null || this.find(parent)) return session;
       }
@@ -645,13 +679,19 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       return this.nameOf(hash) === null ? "website" : "device";
     }
 
-    /** When any session ends. A watch has no times of its own: its phone's count. */
-    times(hash: string): { expiresAt: number; endsAt: number } {
+    /**
+     * When any session ends. A watch has no times of its own: its phone's count. `own` is the
+     * session's row, when the caller has just read it.
+     */
+    times(hash: string, own?: Session): { expiresAt: number; endsAt: number } {
       let top = hash;
       for (let up = this.parentOf(top); up !== null; up = this.parentOf(top)) top = up;
-      const session = this.ctx.storage.sql
-        .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", top)
-        .toArray()[0];
+      const session =
+        top === hash && own
+          ? own
+          : this.ctx.storage.sql
+              .exec<Session>("SELECT email, created, seen FROM sessions WHERE hash = ?", top)
+              .toArray()[0];
       if (!session) return { expiresAt: 0, endsAt: 0 };
       const device = this.nameOf(top) !== null;
       const expiresAt = session.created + (device ? LIMITS.deviceSessionMs : LIMITS.sessionMs);
@@ -752,7 +792,11 @@ export function gateClass<E extends Env>(config: GateConfig<E>) {
       for (const hash of new Set([...this.sockets.values()].map((live) => live.hash))) {
         if (this.find(hash)) next = Math.min(next, this.times(hash).endsAt);
       }
-      if (next !== Number.POSITIVE_INFINITY) await this.ctx.storage.setAlarm(next);
+      if (next === Number.POSITIVE_INFINITY) return;
+      // An alarm that rings no later does: it looks again then. Reading it costs a row read,
+      // setting one a row written, and a page opens several connections.
+      const set = await this.ctx.storage.getAlarm();
+      if (set === null || set > next) await this.ctx.storage.setAlarm(next);
     }
 
     override async alarm(): Promise<void> {

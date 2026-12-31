@@ -805,6 +805,12 @@ const openCode1Provider = (id: string, models: ReadonlyArray<string>) => ({
 });
 const openCode1Project = "/work/project-with-config";
 const openCode1UnreadableProject = "/work/unreadable-project";
+const openCode1SlowProject = "/work/slow-tool-server";
+const slowCommands = {
+  reads: 0,
+  refused: false,
+  answer: Promise.withResolvers<{ data: ReadonlyArray<object> }>(),
+};
 const openCode1Providers = (directory: string) => {
   const all = [
     openCode1Provider("opencode", ["big-pickle"]),
@@ -823,14 +829,24 @@ const openCode1Runtime = {
     }),
   createOpenCodeSdkClient: ({ directory }: { readonly directory: string }) =>
     Effect.succeed({
-      provider: {
-        list: () =>
+      config: {
+        providers: () =>
           directory === openCode1UnreadableProject
             ? Promise.reject(new Error("provider list failed"))
-            : Promise.resolve({ data: openCode1Providers(directory) }),
+            : Promise.resolve({ data: { providers: openCode1Providers(directory).all } }),
       },
       app: { agents: () => Promise.resolve({ data: [] }) },
-      command: { list: () => Promise.resolve({ data: [] }) },
+      command: {
+        list: (_input: undefined, { signal }: { readonly signal: AbortSignal }) => {
+          if (directory !== openCode1SlowProject) return Promise.resolve({ data: [] });
+          slowCommands.reads += 1;
+          // As OpenCode 1 does: a read given up on spoils every later one on that server.
+          signal.addEventListener("abort", () => (slowCommands.refused = true));
+          return slowCommands.refused
+            ? Promise.reject(new Error("499"))
+            : slowCommands.answer.promise;
+        },
+      },
     }),
   loadOpenCodeInventory: () =>
     Effect.succeed({ providerList: openCode1Providers("/machine"), agents: [], skills: [] }),
@@ -865,6 +881,35 @@ it.layer(Layer.mergeAll(layer, Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, op
         assert.deepStrictEqual(slugsOf(unreadable), ["opencode/big-pickle"]);
         assert.strictEqual(unreadable.workspaceModels, undefined);
         assert.strictEqual(unreadable.workspaceModelsPending, true);
+      }),
+    );
+
+    it.effect("answers without the commands a slow MCP server holds up, then asks to rescan", () =>
+      Effect.gen(function* () {
+        const instance = yield* create({}, noHttp);
+        const rescan = yield* instance.workspaceRescans!.pipe(Stream.runHead, Effect.forkChild);
+        const scan = Effect.gen(function* () {
+          const fiber = yield* Effect.forkChild(instance.snapshotForCwd!(openCode1SlowProject));
+          yield* TestClock.adjust("5 seconds");
+          yield* TestClock.adjust("15 seconds");
+          return yield* Fiber.join(fiber);
+        });
+
+        const first = yield* scan;
+        assert.strictEqual(first.slashCommandsPending, true);
+        const second = yield* scan;
+        assert.strictEqual(second.slashCommandsPending, true);
+        assert.strictEqual(slowCommands.reads, 1, "a second scan joins the running read");
+        assert.isFalse(slowCommands.refused);
+
+        slowCommands.answer.resolve({ data: [{ name: "review", hints: [] }] });
+        assert.deepStrictEqual(yield* Fiber.join(rescan), Option.some(openCode1SlowProject));
+        const last = yield* scan;
+        assert.strictEqual(last.slashCommandsPending, false);
+        assert.deepStrictEqual(
+          last.slashCommands.map((command) => command.name),
+          ["compact", "review"],
+        );
       }),
     );
   },
@@ -906,3 +951,44 @@ it.layer(layerUpdate)("OpenCodeDriver updates", (it) => {
       }),
   );
 });
+
+const closedServers: Array<string> = [];
+const slowCommandRuntime = {
+  ...openCode1Runtime,
+  startOpenCodeServerProcess: () =>
+    Effect.acquireRelease(
+      Effect.succeed({
+        url: "http://127.0.0.1:4096",
+        version: "1.18.18",
+        isRunning: Effect.succeed(true),
+        exitCode: Effect.never,
+      }),
+      () => Effect.sync(() => closedServers.push("closed")),
+    ),
+  createOpenCodeSdkClient: () =>
+    Effect.succeed({
+      // Both the old and the new way to list providers.
+      provider: { list: () => Promise.resolve({ data: { all: [], connected: [], default: {} } }) },
+      config: { providers: () => Promise.resolve({ data: { providers: [] } }) },
+      app: { agents: () => Promise.resolve({ data: [] }) },
+      command: { list: () => new Promise(() => {}) },
+    }),
+} as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"];
+it.layer(Layer.mergeAll(layer, Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, slowCommandRuntime)))(
+  "OpenCodeDriver replacing its server",
+  (it) => {
+    it.effect("closes the old server though a folder's commands are still being read", () =>
+      Effect.gen(function* () {
+        const instance = yield* create({}, noHttp);
+        yield* instance.snapshot.refresh;
+        const fiber = yield* Effect.forkChild(instance.snapshotForCwd!("/work/x"));
+        yield* TestClock.adjust("5 seconds");
+        yield* TestClock.adjust("7 seconds");
+        yield* Fiber.join(fiber);
+        closedServers.length = 0;
+        yield* instance.beforeUpdate!;
+        assert.deepStrictEqual(closedServers, ["closed"]);
+      }),
+    );
+  },
+);

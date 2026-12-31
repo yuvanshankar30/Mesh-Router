@@ -37,6 +37,26 @@ export const KnownComputers = Schema.fromJsonString(Schema.Array(KnownComputer))
 
 const decodeComputerList = Schema.decodeUnknownOption(ComputerList);
 
+/** How often the apps' timer asks the gate for the computer list. */
+export const GATE_POLL_MS = 15_000;
+// Under a minute, so that the timer's fourth step after an answer asks again.
+const SETTLED_MS = 55_000;
+
+/**
+ * Lets the timer rest while the last answer had every computer on and connected: each of those
+ * calls counts against the free plan's day. Anything else that asks, a closed socket or a return
+ * to the app, does so at once.
+ */
+export function gatePollPace() {
+  let restUntil = 0;
+  return {
+    due: (now: number) => now >= restUntil,
+    answered: (settled: boolean, now: number) => {
+      restUntil = settled ? now + SETTLED_MS : 0;
+    },
+  };
+}
+
 export function gateBaseUrls(origin: string, id: string) {
   const httpBaseUrl = `${origin}/env/${encodeURIComponent(id)}/`;
   return { httpBaseUrl, wsBaseUrl: httpBaseUrl.replace(/^http/, "ws") };
@@ -124,6 +144,7 @@ export interface GateComputersInput {
   /**
    * After each answered poll: ids of the computers that are off, how many are registered, and
    * the names of those off that cannot be registered because their environment is not known yet.
+   * `settled` means that all listed ones are on, accept the gate and have told who they are.
    */
   readonly onPolled: (
     offline: ReadonlyArray<string>,
@@ -131,6 +152,7 @@ export interface GateComputersInput {
     unseen: ReadonlyArray<string>,
     offlineNames: ReadonlyArray<string>,
     listed: ReadonlyArray<string>,
+    settled: boolean,
   ) => void;
   readonly onCameOnline: () => void;
 }
@@ -229,6 +251,9 @@ export const makeGateRegistrations = (input: GateComputersInput) =>
           unseen,
           offlineNames,
           computers.map(({ id }) => id),
+          computers.every(
+            ({ id, online, problem }) => online && problem === undefined && described.has(id),
+          ),
         );
         return registrations();
       });

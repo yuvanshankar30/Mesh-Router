@@ -9,6 +9,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import {
   describeGateComputer,
   gateBaseUrls,
+  GATE_POLL_MS,
+  gatePollPace,
   gateRegistration,
   makeGateRegistrations,
   nextKnownComputers,
@@ -111,6 +113,16 @@ describe("gate computers", () => {
     }),
   );
 
+  it("lets the timer rest for a minute only after an answer with everything on", () => {
+    const pace = gatePollPace();
+    expect(pace.due(0)).toBe(true);
+    pace.answered(true, 0);
+    const due = [1, 2, 3, 4].map((step) => pace.due(step * GATE_POLL_MS));
+    expect(due).toEqual([false, false, false, true]);
+    pace.answered(false, GATE_POLL_MS);
+    expect(pace.due(GATE_POLL_MS)).toBe(true);
+  });
+
   it.effect("names a computer that is off and was never seen", () =>
     Effect.gen(function* () {
       const unseen: Array<ReadonlyArray<string>> = [];
@@ -149,6 +161,7 @@ describe("gate computers", () => {
       const state = { tokenWorks: false };
       const written: string[] = [];
       const online: number[] = [];
+      const settled: boolean[] = [];
       let polls = 0;
       yield* makeGateRegistrations({
         origin: ORIGIN,
@@ -157,11 +170,16 @@ describe("gate computers", () => {
         ),
         read: () => null,
         write: (known) => written.push(known),
-        onPolled: () => void (polls += 1),
+        onPolled: (_offline, _known, _unseen, _names, _listed, all) => {
+          polls += 1;
+          settled.push(all);
+        },
         onCameOnline: () => online.push(polls),
       }).pipe(Stream.runDrain, Effect.provideService(HttpClient.HttpClient, gate(state)));
       expect(polls).toBe(3);
       expect(online).toEqual([1]);
+      // The refused key keeps the timer at its short step until it works.
+      expect(settled).toEqual([false, true, true]);
       expect(written.at(-1)).toBe('[{"id":"pc","label":"Workshop","environmentId":"env-pc"}]');
     }),
   );

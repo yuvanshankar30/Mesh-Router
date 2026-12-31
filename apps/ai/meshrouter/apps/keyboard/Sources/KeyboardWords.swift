@@ -156,6 +156,28 @@ extension KeyboardModel {
     }
 }
 
+extension KeyboardState {
+    /// What `tone` needs before it can be chosen, or nil when it works. Apple Intelligence helps only where speech
+    /// stays on the iPhone, and without a key that is where any tone works.
+    func need(of tone: Tone) -> String? {
+        if tones.contains(tone) { return nil }
+        return !tones.isEmpty && [.casual, .short].contains(tone) ? "a Groq key or Apple Intelligence" : "a Groq key"
+    }
+
+    /// Why the saved tone isn't used now.
+    var toneNote: String? { need(of: tone).map { "\(tone.title) \(tone == .own ? "need" : "needs") \($0)" } }
+
+    /// Under the six tones, when some don't work.
+    var tonesNote: String? {
+        if tones.isEmpty { return "Tones need a Groq key." }
+        if tones.contains(.own) { return nil }
+        let needs = tones.contains(.casual) ? "My own instructions need a Groq key."
+            : "Casual and Short need a Groq key or Apple Intelligence, My own instructions a Groq key."
+        if toneInUse == tone { return needs }
+        return "\(needs) Until then, \(tone.title) \(tone == .own ? "write" : "writes") like Clean."
+    }
+}
+
 extension Tone {
     var title: String {
         switch self {

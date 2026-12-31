@@ -111,6 +111,8 @@ export interface Options {
   alerts?: string[];
   /** Ids of computers that each get a stand-in of their own. The others share one. */
   apart?: string[];
+  /** The Worker under test, when not the usual test one. */
+  entry?: string;
 }
 
 export async function startGate(options: Options) {
@@ -126,6 +128,7 @@ export async function gateOptions({
   durable = true,
   alerts,
   apart = [],
+  entry = "test/worker.ts",
 }: Options) {
   const flags = ["no_websocket_standard_binary_type"];
   const standIn = await readFile(path.join(root, "test/computer.js"), "utf8");
@@ -134,7 +137,7 @@ export async function gateOptions({
       {
         name: "gate",
         modules: true,
-        script: await bundle("test/worker.ts"),
+        script: await bundle(entry),
         compatibilityDate: "2026-12-01",
         compatibilityFlags: flags,
         durableObjects: durable ? { GATE: { className: "Gate", useSQLite: true } } : {},

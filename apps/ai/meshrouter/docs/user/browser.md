@@ -56,6 +56,6 @@ The defaults are settings this build has no page for:
 
 Agents can open tabs, navigate, click, type, inspect accessibility snapshots, and take screenshots using MeshRouter's `preview_*` tools.
 
-- Turn **Agent browser access** off in the phone app under **Settings → Threads → Preview browser** (per environment or project override; takes effect when the next agent session starts). When it is off, MeshRouter also stops turning on [Claude in Chrome](./providers-claude.md#claude-in-chrome) automatically. Your own Claude in Chrome settings, such as `--chrome`, still apply.
+- Turn **Agent browser access** off in the phone app under **Settings → New chats → Preview browser** (per environment or project override; takes effect when the next agent session starts). When it is off, MeshRouter also stops turning on [Claude in Chrome](./providers-claude.md#claude-in-chrome) automatically. Your own Claude in Chrome settings, such as `--chrome`, still apply.
 - **Floating preview**: By default, agent-opened tabs float over chat, and closing the right panel floats its browser tab. The **Auto-show floating preview** setting turns this off, so agent tabs open in the right panel and closing it leaves no float. This build has no page for that setting.
 - **Take control**: Click **Take control** before interacting with an agent's tab, and release control when you want the agent to resume.

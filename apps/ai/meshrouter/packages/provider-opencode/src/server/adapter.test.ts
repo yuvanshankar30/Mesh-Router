@@ -342,9 +342,12 @@ const ev = {
 const limitCatalog = (
   limit: { context: number; output: number } | null = { context: 200_000, output: 8_000 },
 ) => ({
-  list: async () =>
+  get: async () => ok({}),
+  providers: async () =>
     ok({
-      all: [{ id: MODEL.providerID, models: { [MODEL.modelID]: { limit: limit ?? undefined } } }],
+      providers: [
+        { id: MODEL.providerID, models: { [MODEL.modelID]: { limit: limit ?? undefined } } },
+      ],
     }),
 });
 
@@ -538,8 +541,7 @@ const openBgCompaction = Effect.fn("openBgCompaction")(function* (
     sid: sourceId,
     bgCompaction: true,
     sdk: {
-      config: { get: async () => ok({}) },
-      provider: limitCatalog(
+      config: limitCatalog(
         fx.limit === undefined ? { context: 200_000, output: 32_000 } : fx.limit,
       ),
     },
@@ -752,14 +754,14 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           { id: "agent", value: "plan" },
         ],
         sdk: {
-          provider: {
-            list: async () => {
+          config: {
+            providers: async () => {
               invCalls++;
               if (kind === "failure") throw new Error("inventory unavailable");
               const variants =
                 kind === "supported" ? { medium: {} } : kind === "unsupported" ? { high: {} } : {};
               return ok({
-                all: [
+                providers: [
                   {
                     id: "opencode",
                     models:
@@ -1325,7 +1327,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
         const u = yield* openHarness({
           suffix: "usage-running",
           bgCompaction: Ref.get(enabled),
-          sdk: { provider: limitCatalog() },
+          sdk: { config: limitCatalog() },
         });
         const uTurn = yield* u.thread.startTurn("hello");
         yield* u.push(
@@ -1376,7 +1378,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       Effect.gen(function* () {
         const { harness, thread, push, promptIds } = yield* openHarness({
           suffix: `usage-${ending}`,
-          sdk: { provider: limitCatalog() },
+          sdk: { config: limitCatalog() },
         });
         const turn = yield* thread.startTurn("hello");
         const pid = promptIds[0]!;

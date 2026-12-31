@@ -1106,13 +1106,14 @@ function ProjectsSection({
     );
   }
   if (candidates.length === 0) {
-    return scan.data?.truncated ? (
+    // "Find my projects" must never leave nothing behind it.
+    return (
       <WelcomeSection title={gt`Projects`}>
-        <p className="text-xs leading-10 text-muted-foreground" role="status">
-          {m(SCAN_LIMIT_MESSAGE)}
+        <p className="text-sm leading-10 text-muted-foreground" role="status">
+          {scan.data?.truncated ? m(SCAN_LIMIT_MESSAGE) : gt`No projects found`}
         </p>
       </WelcomeSection>
-    ) : null;
+    );
   }
 
   const allKeys = candidates.map((candidate) => candidate.key);

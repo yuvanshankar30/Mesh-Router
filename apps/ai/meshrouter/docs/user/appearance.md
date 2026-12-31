@@ -9,7 +9,6 @@ Customize MeshRouter's theme, light/dark appearance, math rendering, motion, and
   - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
 - **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
 
-
 ## Composer context
 
 Git-backed projects show branch and worktree controls below the composer before the first message. The **Composer context** setting keeps those controls visible after the thread starts. This build has no page for that setting.
@@ -41,7 +40,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle MeshRouter for you (for example, "give MeshRouter a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and Mac windows to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits (in the phone app, **Settings → Thread rows**) win.
+An agent running on the same machine as the server in **Full access** mode can restyle MeshRouter for you (for example, "give MeshRouter a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and Mac windows to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits (in the phone app, **Settings → Chat rows**) win.
 
 ## Environment themes
 
