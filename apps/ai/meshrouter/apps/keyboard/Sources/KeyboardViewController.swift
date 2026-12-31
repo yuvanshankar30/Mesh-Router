@@ -24,7 +24,9 @@ final class KeyboardViewController: UIInputViewController, KeyboardField, Typing
                 throw CocoaError(.fileNoSuchFile)
             }
             // Mapped, so it takes next to nothing of the memory iOS allows a keyboard.
-            return try WordEngine(data: Data(contentsOf: words, options: .mappedIfSafe))
+            let english = Locale.preferredLanguages.first { $0.hasPrefix("en") } ?? "en"
+            return try WordEngine(
+                data: Data(contentsOf: words, options: .mappedIfSafe), region: EnglishRegion(language: english))
         }
         typing.onEdit = { model.typed(inWord: typing.isInWord) }
         return typing

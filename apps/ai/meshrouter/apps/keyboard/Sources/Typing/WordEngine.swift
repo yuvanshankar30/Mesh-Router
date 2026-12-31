@@ -111,11 +111,15 @@ nonisolated struct Vocabulary: Sendable {
 // before touching mapped data, so a swipe never blocks a layout change.
 nonisolated final class WordEngine: @unchecked Sendable {
     let lexicon: Lexicon
+    let region: EnglishRegion
     private let lock = NSLock()
     private var state = Vocabulary()
     var vocabulary: Vocabulary { lock.withLock { state } }
 
-    init(data: Data) throws { lexicon = try Lexicon(data: data) }
+    init(data: Data, region: EnglishRegion = .american) throws {
+        lexicon = try Lexicon(data: data)
+        self.region = region
+    }
 
     func setKeys(_ keys: [KeyFrame]) {
         let layout = KeyLayout(keys)
@@ -263,6 +267,16 @@ nonisolated final class WordEngine: @unchecked Sendable {
     }
 
     func context(_ text: String) -> [String] {
+        let words = followers(text)
+        return lexicon.read { view in
+            words.filter { word in
+                let key = Self.key(word), i = view.boundary(key)
+                return !view.matches(i, key) || !view.isElsewhere(i, region)
+            }
+        }
+    }
+
+    private func followers(_ text: String) -> [String] {
         let end = text.suffix(80).reversed().drop(while: { $0 == " " || $0 == "\t" })
         let word = String(end.prefix(while: { $0.isLetter || $0 == "'" || $0 == "’" }).reversed())
         guard !word.isEmpty else { return [] }
@@ -294,7 +308,7 @@ nonisolated final class WordEngine: @unchecked Sendable {
             lexicon.read { view in
                 for i in view.boundary(key)..<view.boundary(key, upper: true) {
                     let score = Double(view.weight(i))
-                    guard score > best.cutoff else { continue }
+                    guard score > best.cutoff, !view.isElsewhere(i, region) || view.length(i) == key.count else { continue }
                     let word = view.word(i)
                     if !lower.contains("'") || word.lowercased().hasPrefix(lower) { best.add(word, score) }
                 }

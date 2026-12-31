@@ -11,6 +11,8 @@ output = here.parents[1] / "Resources/Typing/English.bin"
 words = {}
 # Flags read by Lexicon.View.
 AS_IS, NAME, SMALL = 1, 2, 4
+# Where a spelling belongs, if not everywhere. The same numbers as EnglishRegion.
+REGIONS = {"american": 8, "british": 16, "canadian": 32, "australian": 64}
 # Keep these out of all indexes. Only ordinary profanity can be learned locally.
 exclusions = (here / "excluded.txt").read_text()
 filters = {}
@@ -45,6 +47,21 @@ for tier, weight in tiers.items():
     for dialect in ("english", "american"):
         for word in json.loads((source / f"{dialect}-words-{tier}.json").read_text()):
             base.setdefault(word.lower(), (word, weight))
+
+# Spellings of one region or some, "color" and "colour". Each is a word everywhere, but only its own regions offer it.
+# The source has no "maths".
+regions, regional = {"maths": 16 | 64}, {"maths": ("maths", 115)}
+everywhere = {
+    word.lower() for tier in tiers for word in json.loads((source / f"english-words-{tier}.json").read_text())
+}
+for tier, weight in tiers.items():
+    for dialect, bit in REGIONS.items():
+        for word in json.loads((source / f"{dialect}-words-{tier}.json").read_text()):
+            key = word.lower()
+            if key not in everywhere:
+                regions[key] = regions.get(key, 0) | bit
+                if key not in base:
+                    regional.setdefault(key, (word, weight))
 
 # Misspellings, one of them a rare word in SCOWL, and what they become.
 fixes = {}
@@ -81,7 +98,8 @@ for rank, word in enumerate(modern):
         continue
     add(word, max(154, 184 - rank // 18))
 for word in as_is:
-    if word in words or word in base:
+    # "wed" is a weekday more often than a wedding or "we'd".
+    if word in words or word in regional or word in base and word != "wed":
         sys.exit(f"{word} is a word already")
     add(word, 153)
 novel = len((words.keys() & {w.lower() for w in modern}) - base.keys() - {w.lower() for w in common})
@@ -110,6 +128,18 @@ for key, (word, weight) in base.items():
     if len(key) >= 2 and key not in aliases and key not in fixes and key not in {"teh", "adn", "thankyou"}:
         add(word, weight)
 
+# "colour" is as common where it is used as "color" is in the hand ranking.
+SPELLINGS = [("our", "or"), ("re", "er"), ("is", "iz"), ("ys", "yz"), ("ll", "l"), ("nce", "nse"), ("ey", "ay"),
+             ("tis", "tic"), ("ewelle", "ewel"), ("gement", "gment"), ("gh", "g"), ("ageing", "aging"), ("py", "pa")]
+for key, (word, weight) in regional.items():
+    for theirs, american in SPELLINGS:
+        for at in (found.start() for found in re.finditer(theirs, key)):
+            twin = key[:at] + american + key[at + len(theirs):]
+            if regions.get(twin, 0) & 8 and not regions[key] & 8 and twin in words:
+                weight = max(weight, words[twin][1])
+    if key not in aliases and key not in fixes:
+        add(word, weight)
+
 for key, right in fixes.items():
     if key in words or any(word.lower() not in words for word in right):
         sys.exit(f"Check fix {key}")
@@ -128,6 +158,10 @@ def flags(key, word):
     # Mostly meant with their capital, though the small word exists.
     if key in also_small or key in plain and key not in {"i", "august", "french", "china", "android", "twitter", "valentine"}:
         value |= SMALL
+    # Names are the same everywhere.
+    where = regions.get(key, 0)
+    if where != sum(REGIONS.values()) and not is_name(word):
+        value |= where
     return value
 
 
