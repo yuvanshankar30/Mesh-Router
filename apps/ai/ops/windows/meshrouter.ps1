@@ -254,7 +254,8 @@ function Build-Server([string]$Version) {
   $folder = "$Root\app\$(Get-Date -Format 'yyyyMMdd-HHmmss')"
   Push-Location $source
   try {
-    pnpm install --frozen-lockfile | Out-Host
+    # The iPhone app's packages are a third of all, and the server needs none.
+    pnpm install --frozen-lockfile --filter '!@t3tools/mobile' | Out-Host
     if ($LASTEXITCODE) { Stop-Here 'Installing the packages failed. The installed version was not changed.' }
     $env:MESHROUTER_GATE = '0'
     pnpm build | Out-Host
