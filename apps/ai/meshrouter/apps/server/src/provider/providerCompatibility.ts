@@ -1,4 +1,5 @@
 import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { OLD_VERSION_RANGE_KEY } from "@t3tools/contracts/legacyNames";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import {
@@ -66,6 +67,7 @@ export const ProviderCompatibilityPolicy = Policy.pipe(
       { expected: "a recommended version in a supported range" },
     ),
   ),
+  Schema.encodeKeys({ t3CodeRange: OLD_VERSION_RANGE_KEY }),
 );
 export type ProviderCompatibilityPolicy = typeof ProviderCompatibilityPolicy.Type;
 

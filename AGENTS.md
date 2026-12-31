@@ -1,8 +1,8 @@
 # MeshRouter: rules for agents and people
 
-Public repo: yuvanshankar30/Mesh-Router. MeshRouter is an unofficial fork of an MIT project
-(apps/ai/meshrouter/LICENSE, credit in README.md). It is not made, endorsed or supported by that
-team. Keep the credit and the MIT licence.
+Public repo: yuvanshankar30/Mesh-Router. MeshRouter is MIT (apps/ai/meshrouter/LICENSE).
+Keep apps/ai/meshrouter/third-party-licenses/base-code.txt and its entry in
+third-party-licenses.config.json: the law needs them.
 
 MeshRouter prompts coding agents from a browser, Mac, iPhone or Apple Watch. The agents run on
 your own computers. It is for Apple devices and the browser: there is no Android app and no App
@@ -71,5 +71,4 @@ In the pull request, name the parts of `./checks.sh` you ran and their result. F
 - docs/guides/meshrouter-setup.md: run it on your own computer.
 - docs/guides/install-iphone.md: put it on your own iPhone and Watch with a free Apple ID.
 - apps/ai/gate/README.md and apps/ai/ops/README.md: hosting and services.
-- apps/ai/meshrouter/LICENSE: the licence. Its copyright lines must stay.
-- apps/ai/meshrouter/SNAPSHOT.md: what this fork left out.
+- apps/ai/meshrouter/LICENSE: our licence.

@@ -156,6 +156,7 @@ import {
 } from "./features/settings/ScheduledTaskPickerScreens";
 import { SettingsKeyboardRouteScreen } from "./features/settings/SettingsKeyboardRouteScreen";
 import { SettingsLegalRouteScreen } from "./features/settings/SettingsLegalRouteScreen";
+import { LEGAL_URL } from "./features/settings/lib/legal-document-url";
 import {
   SettingsVoiceAdvancedRouteScreen,
   SettingsVoiceRouteScreen,
@@ -1214,7 +1215,8 @@ const RootStackConfig = createWorkspaceStackNavigator({
       get screen() {
         return SettingsLegalRouteScreen;
       },
-      linking: "settings/legal",
+      // With no legal page the screen is blank and has no way out, so no link may open it.
+      ...(LEGAL_URL === null ? {} : { linking: "settings/legal" }),
       options: modalRoute({ header: "solid" }),
     }),
     Wrapped: createNativeStackScreen({

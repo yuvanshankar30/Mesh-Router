@@ -3,20 +3,28 @@ param([Parameter(Mandatory)][ValidateSet('server','tunnel')][string]$Name)
 # install-service.ps1 puts this file in the bin folder of the install.
 $root = Split-Path $PSScriptRoot
 $log = "$root\logs\$Name.log"
+if (-not (Test-Path "$PSScriptRoot\old-names.env")) {
+  Add-Content "$log.err" "$PSScriptRoot\old-names.env is missing. Run install again."
+  exit 1
+}
+$old = ConvertFrom-StringData (Get-Content "$PSScriptRoot\old-names.env" -Raw)
 $env:PATH = "$root\node;$root\bin;" + (Get-Content "$root\bin\tool-path.txt" -Raw).Trim() + ";$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot\System32\OpenSSH"
 if ($Name -eq 'server') {
-  $env:T3CODE_HOME = "$root\t3"
+  # Where the chats are: an older install keeps its own folder.
+  $data = "$root\$($old.OLD_DATA_FOLDER)"
+  if (-not (Test-Path $data)) { $data = "$root\data" }
+  $settings = @{ HOME = $data; HOST = '127.0.0.1'; PORT = '47820'; NO_BROWSER = '1'; TELEMETRY_ENABLED = 'false' }
   # A file named lan in the install folder lets phones on your network in. A set host would win
-  # over T3CODE_LAN, so there is then none.
+  # over LAN, so there is then none.
   if (Test-Path "$root\lan") {
-    $env:T3CODE_LAN = 'true'
-    $env:T3CODE_HOST = $null
-  } else {
-    $env:T3CODE_HOST = '127.0.0.1'
+    $settings.LAN = 'true'
+    $settings.HOST = $null
   }
-  $env:T3CODE_PORT = '47820'
-  $env:T3CODE_NO_BROWSER = '1'
-  $env:T3CODE_TELEMETRY_ENABLED = 'false'
+  # Under the old names too: undo starts the version before with this same file.
+  foreach ($setting in $settings.GetEnumerator()) {
+    Set-Item "env:MESHROUTER_$($setting.Key)" $setting.Value
+    Set-Item "env:$($old.OLD_ENV)$($setting.Key)" $setting.Value
+  }
   $env:DO_NOT_TRACK = '1'
   # Anything started without an account (a terminal tab) keeps its sessions under C:\meshrouter.
   $env:CLAUDE_CONFIG_DIR = "$root\accounts\claude\default"

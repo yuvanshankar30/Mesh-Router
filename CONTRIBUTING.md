@@ -1,7 +1,7 @@
 # Contributing
 
-MeshRouter is an unofficial fork of an MIT project. Keep the credit in [README.md](README.md) and the
-copyright lines in `apps/ai/meshrouter/LICENSE`. Don't use the original project's name or logos anywhere else.
+MeshRouter is under the [MIT licence](apps/ai/meshrouter/LICENSE). Some of its code carries an older
+notice, kept in `apps/ai/meshrouter/third-party-licenses/base-code.txt`: never edit or remove that file.
 
 It is for the browser, Mac, iPhone and Apple Watch. There is no Android app and no App Store
 release.

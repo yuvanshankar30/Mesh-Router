@@ -1,4 +1,5 @@
 import type { VcsStatusRemoteResult, VcsStatusResult } from "@t3tools/contracts/git";
+import { OLD_BRANCH, OLD_BRANCH_PREFIX } from "@t3tools/contracts/legacyNames";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -11,6 +12,7 @@ import {
   normalizeGitRemoteUrl,
   parseGitRemoteRepository,
   parseOriginUrlFromGitConfig,
+  pullRequestBranchName,
   refSearchMatches,
   resolveAutoFeatureBranchName,
   sanitizeFeatureBranchName,
@@ -259,10 +261,25 @@ describe("isTemporaryWorktreeBranch", () => {
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/DEADBEEF`)).toBe(true);
   });
 
+  it("matches the ones made under every prefix there has been", () => {
+    for (const prefix of ["meshrouter", OLD_BRANCH_PREFIX, OLD_BRANCH.slice(0, -1)]) {
+      expect(isTemporaryWorktreeBranch(`${prefix}/deadbeef`)).toBe(true);
+      expect(isTemporaryWorktreeBranch(`${prefix}-deadbeef`)).toBe(true);
+    }
+  });
+
   it("rejects non-temporary refName names", () => {
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/feature/demo`)).toBe(false);
     expect(isTemporaryWorktreeBranch("main")).toBe(false);
     expect(isTemporaryWorktreeBranch(`${WORKTREE_BRANCH_PREFIX}/deadbeef-extra`)).toBe(false);
+  });
+});
+
+describe("pullRequestBranchName", () => {
+  it("keeps using a branch checked out under the old prefix", () => {
+    const old = `${OLD_BRANCH}pr-7/fix`;
+    expect(pullRequestBranchName(7, "fix", ["main"])).toBe("meshrouter/pr-7/fix");
+    expect(pullRequestBranchName(7, "fix", ["main", old])).toBe(old);
   });
 });
 

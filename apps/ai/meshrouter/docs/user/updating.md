@@ -26,7 +26,7 @@ The [setup guide](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/g
 
 ## Why some update commands refuse to run
 
-MeshRouter still uses the command name `t3` of the project it comes from. Every published `t3`, on GitHub, npm or a mirror, is that other project. Installing one would replace MeshRouter.
+MeshRouter has no published releases. A download, from GitHub, npm or a mirror, would be someone else's program, and installing it would replace MeshRouter.
 
 So these stop with a message and install nothing:
 
@@ -55,8 +55,8 @@ Turn on **Automatically update provider CLIs** (**Automatic updates** in the pho
 ## Troubleshooting
 
 - **Version mismatch**: Update the side (app or server) that the notice names.
-- **You also use the original `t3` app**: Both use `~/.t3` by default. Give MeshRouter its own folder: `T3CODE_HOME=~/.meshrouter pnpm start`.
+- **You also use the program MeshRouter was made from**: MeshRouter opens that program's data folder if it finds one and has none of its own yet. Give MeshRouter its own folder: `T3CODE_HOME=~/.meshrouter pnpm start`.
 
 ### Update refused: old service launcher
 
-This message comes from the background service of the original `t3` app, not from MeshRouter. Update that app with its own `t3` command, or start MeshRouter with its own folder as shown above.
+This message comes from the background service of the program MeshRouter was made from, not from MeshRouter. Update that program with its own command, or start MeshRouter with its own folder as shown above.

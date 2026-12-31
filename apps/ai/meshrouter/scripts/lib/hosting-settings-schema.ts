@@ -1,5 +1,10 @@
 // The settings of one hosted copy (apps/ai/settings.json) and the check they must pass. The scripts
-// run it before a deploy and the Worker runs it again. It has no imports, so it works in both.
+// run it before a deploy and the Worker runs it again. What it imports has no imports of its own, so it
+// works in both.
+import { OLD_TOKEN_SECRET } from "../../packages/contracts/src/legacyNames.ts";
+import { TOKEN_SECRET } from "../../packages/contracts/src/names.ts";
+
+type TokenName = `${typeof TOKEN_SECRET | typeof OLD_TOKEN_SECRET}${string}`;
 
 export interface Computer {
   /** In the address (/env/<id>/) and, in capitals, in the names of its binding and token. */
@@ -7,7 +12,7 @@ export interface Computer {
   /** What people see. */
   label: string;
   vpcServiceId: string;
-  tokenSecret?: `T3_TOKEN_${string}`;
+  tokenSecret?: TokenName;
 }
 
 export interface Monitoring {
@@ -141,8 +146,8 @@ export function checkSettings(value: unknown): Checked {
       const id = entry?.id;
       if (entry?.tokenSecret !== undefined)
         text(entry.tokenSecret, `computers[${index}].tokenSecret`, [
-          matches(/^T3_TOKEN_[A-Z0-9_]+$/),
-          "must start with T3_TOKEN_",
+          matches(new RegExp(`^(?:${TOKEN_SECRET}|${OLD_TOKEN_SECRET})[A-Z0-9_]+$`)),
+          `must start with ${TOKEN_SECRET}`,
         ]);
       if (id !== undefined && seen.has(id)) problems.push(`computers[${index}].id is used twice`);
       seen.add(id);
@@ -154,12 +159,11 @@ export function checkSettings(value: unknown): Checked {
         problems.push(`computers[${index}].vpcServiceId is used twice`);
       services.add(service);
       if (typeof id === "string") {
-        const token =
-          typeof entry?.tokenSecret === "string"
-            ? entry.tokenSecret
-            : `T3_TOKEN_${bindingName(id)}`;
-        if (tokens.has(token)) problems.push(`computers[${index}].tokenSecret is used twice`);
-        tokens.add(token);
+        const names: readonly string[] =
+          typeof entry?.tokenSecret === "string" ? [entry.tokenSecret] : defaultTokenNames(id);
+        if (names.some((name) => tokens.has(name)))
+          problems.push(`computers[${index}].tokenSecret is used twice`);
+        names.forEach((name) => tokens.add(name));
       }
     });
     if (site.voiceSecret !== undefined)
@@ -180,10 +184,15 @@ export function checkSettings(value: unknown): Checked {
   return problems.length > 0 ? { problems } : { settings: value as Settings };
 }
 
-/** How a computer's id is written in COMPUTER_<name> and T3_TOKEN_<name>. */
+/** How a computer's id is written in COMPUTER_<name> and MESH_TOKEN_<name>. */
 export const bindingName = (id: string) => id.toUpperCase().replaceAll("-", "_");
 
-export const tokenName = (computer: Computer): `T3_TOKEN_${string}` =>
-  computer.tokenSecret ?? `T3_TOKEN_${bindingName(computer.id)}`;
+const defaultTokenNames = (id: string): readonly TokenName[] => [
+  `${TOKEN_SECRET}${bindingName(id)}`,
+  `${OLD_TOKEN_SECRET}${bindingName(id)}`,
+];
+/** The secrets that can hold a computer's token, best first: an older gate has it under the old name. */
+export const tokenNames = (computer: Computer): readonly TokenName[] =>
+  computer.tokenSecret ? [computer.tokenSecret] : defaultTokenNames(computer.id);
 export const voiceName = (settings: Settings): `GROQ_API_KEY${string}` =>
   settings.voiceSecret ?? "GROQ_API_KEY";

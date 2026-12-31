@@ -2,6 +2,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeTty from "node:tty";
 
+import { deleteEnv } from "@t3tools/contracts/envNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 /**
@@ -76,7 +77,7 @@ export function attachConsoleStdin(overrides?: Partial<ConsoleStdinIo>): number 
     stdoutIsConsole: io.isatty(1),
   });
   // The launcher marker must not propagate to child shells or t3 processes.
-  delete io.env.T3CODE_DESKTOP_CLI_LAUNCHER;
+  deleteEnv(io.env, "T3CODE_DESKTOP_CLI_LAUNCHER");
   if (!needed) return undefined;
   let fd: number;
   try {

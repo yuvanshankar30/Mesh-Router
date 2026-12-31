@@ -26,17 +26,20 @@ switch_version
 # "meshrouter.sh lan on" leaves this file. Without it only this Mac can reach the server.
 lan=
 [ ! -f "$runner/lan" ] || lan=1
-RUNNER=$runner PORT=$port AGENT_PATH=$path LAN=$lan "$node" -e '
+RUNNER=$runner DATA=$data PORT=$port AGENT_PATH=$path LAN=$lan OLD_ENV=$OLD_ENV "$node" -e '
   const { readFileSync, writeFileSync } = require("node:fs");
   const xml = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
-  const { RUNNER, PORT, AGENT_PATH, LAN } = process.env;
+  const { RUNNER, DATA, PORT, AGENT_PATH, LAN, OLD_ENV } = process.env;
   const [template, plist] = process.argv.slice(1);
   let text = readFileSync(template, "utf8");
-  // A set host would win over T3CODE_LAN, so it has to go.
-  if (LAN) text = text.replace(/<key>T3CODE_HOST<\/key>(\s*)<string>127\.0\.0\.1<\/string>/,
-    "<key>T3CODE_LAN</key>$1<string>true</string>");
+  // A set host would win over MESHROUTER_LAN, so it has to go.
+  if (LAN) text = text.replace(/<key>MESHROUTER_HOST<\/key>(\s*)<string>127\.0\.0\.1<\/string>/,
+    "<key>MESHROUTER_LAN</key>$1<string>true</string>");
+  // Under the old names too: undo starts the version before with this same file.
+  text = text.replace(/<key>MESHROUTER_(\w+)<\/key>(\s*)(<string>.*<\/string>)/g,
+    `$&$2<key>${OLD_ENV}$1</key>$2$3`);
   writeFileSync(plist, text.replaceAll("__RUNNER__", xml(RUNNER))
-    .replaceAll("__PORT__", PORT).replaceAll("__PATH__", xml(AGENT_PATH)));
+    .replaceAll("__DATA__", xml(DATA)).replaceAll("__PORT__", PORT).replaceAll("__PATH__", xml(AGENT_PATH)));
 ' "$here/$label.plist.template" "$plist"
 plutil -lint -s "$plist"
 for _ in 1 2 3 4 5; do launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null && break; sleep 1; done

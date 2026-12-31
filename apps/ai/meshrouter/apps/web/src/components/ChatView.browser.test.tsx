@@ -25,6 +25,7 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts/orchestrationV2";
+import { OLD_CONTEXT_LINK } from "@t3tools/contracts/legacyNames";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ApiProviderCheckError } from "@t3tools/contracts/apiProvider";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
@@ -1196,7 +1197,9 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   }
   await vi.waitFor(() =>
     expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+      new RegExp(
+        String.raw`^check this \[note\.txt\]\(${OLD_CONTEXT_LINK}://v1/file/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(/tmp/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$`,
+      ),
     ),
   );
   await act(() => {

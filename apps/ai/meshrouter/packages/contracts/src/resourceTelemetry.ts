@@ -8,6 +8,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { HostPowerSnapshot } from "./background.ts";
+import { OLD_OWN_STORAGE_KEY, OLD_OWN_TOTAL_KEY } from "./legacyNames.ts";
 import { DesktopUpdateChannelSchema, DesktopUpdateStateSchema } from "./ipc.ts";
 
 export const RESOURCE_MONITOR_PROTOCOL_VERSION = 3 as const;
@@ -131,7 +132,7 @@ export const HostDiskSnapshot = Schema.Struct({
   isT3Storage: Schema.optionalKey(Schema.Boolean),
   /** A Windows drive mounted in WSL can also hold the distro's virtual disk. */
   isWslDrive: Schema.optionalKey(Schema.Boolean),
-});
+}).pipe(Schema.encodeKeys({ isT3Storage: OLD_OWN_STORAGE_KEY }));
 export type HostDiskSnapshot = typeof HostDiskSnapshot.Type;
 
 export const HostResourcesSnapshot = Schema.Struct({
@@ -648,7 +649,7 @@ export const ResourceTelemetryGroups = Schema.Struct({
   electron: ResourceTelemetryAggregate,
   monitor: ResourceTelemetryAggregate,
   allT3: ResourceTelemetryAggregate,
-});
+}).pipe(Schema.encodeKeys({ allT3: OLD_OWN_TOTAL_KEY }));
 export type ResourceTelemetryGroups = typeof ResourceTelemetryGroups.Type;
 
 export const ResourceTelemetrySourceHealth = Schema.Struct({

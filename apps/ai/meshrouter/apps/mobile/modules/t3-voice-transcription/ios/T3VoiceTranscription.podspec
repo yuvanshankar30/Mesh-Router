@@ -2,7 +2,7 @@ Pod::Spec.new do |s|
   s.name = 'T3VoiceTranscription'
   s.version = '1.0.0'
   s.summary = 'Local recording conversion for MeshRouter dictation.'
-  s.author = 'T3 Tools'
+  s.author = 'MeshRouter'
   s.homepage = 'https://github.com/yuvanshankar30/Mesh-Router'
   s.platform = :ios, '18.0'
   s.source = { :path => '.' }

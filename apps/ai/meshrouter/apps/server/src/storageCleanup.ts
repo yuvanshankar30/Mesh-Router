@@ -19,6 +19,8 @@ import {
   type WorktreeCleanupRules,
   type StorageCleanupReport,
 } from "@t3tools/contracts/settings";
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Schema from "effect/Schema";
@@ -28,7 +30,7 @@ import { usageLimitNoticeResetAt } from "@t3tools/shared/orchestrationV2ThreadEr
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
-import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
+import { resolveGitWorktreePath } from "@t3tools/shared/devHome";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -1684,8 +1686,12 @@ const make = Effect.gen(function* () {
     const roots: Array<string> = [];
     // A git worktree's dev home is seeded from real data, so its threads and any
     // copied settings can point at the developer's real worktrees.
+    const worktree = yield* resolveGitWorktreePath(config.baseDir);
     const isWorktreeDevHome =
-      (yield* resolveWorktreeT3Home(config.baseDir)) === path.resolve(config.baseDir);
+      worktree !== undefined &&
+      [FOLDER, OLD_FOLDER].some(
+        (folder) => path.join(worktree, folder) === path.resolve(config.baseDir),
+      );
     for (const directory of isWorktreeDevHome
       ? [config.worktreesDir]
       : managedWorktreesDirectories(

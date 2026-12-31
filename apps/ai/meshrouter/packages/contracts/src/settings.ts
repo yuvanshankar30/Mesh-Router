@@ -82,6 +82,7 @@ import {
   McpServerProjectOverrides,
   McpServers,
 } from "./agentTools.ts";
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "./legacyNames.ts";
 
 export const TimestampFormat = Schema.Literals(["locale", "12-hour", "24-hour"]);
 export type TimestampFormat = typeof TimestampFormat.Type;
@@ -1542,7 +1543,7 @@ export const CloudSpeechCredentials = Schema.Struct({
 export const CodexMcpToolApproval = Schema.Struct({
   projectId: ProjectId,
   instanceId: ProviderInstanceId,
-  server: Schema.Literals(["t3-code", "t3-code-direct"]),
+  server: Schema.Literals([OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT]),
   tool: TrimmedNonEmptyString,
 });
 export type CodexMcpToolApproval = typeof CodexMcpToolApproval.Type;

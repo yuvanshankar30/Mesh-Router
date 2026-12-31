@@ -118,7 +118,7 @@ function reportSize() {
   });
 }
 
-const sheet = document.getElementById("t3-theme");
+const sheet = document.getElementById(THEME_FRAGMENT_KEY);
 if (sheet) {
   const containScroll = new RegExp(`[#&]${CONTAIN_SCROLL_FRAGMENT_KEY}(?:&|$)`).test(location.hash);
   const inertLinks = new RegExp(`[#&]${INERT_LINKS_FRAGMENT_KEY}(?:&|$)`).test(location.hash);

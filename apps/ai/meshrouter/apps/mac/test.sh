@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 mkdir -p build/test
-sources=(Sources/Core.swift Sources/GateClient.swift Sources/LocalServer.swift Sources/WebController.swift Sources/Updater.swift)
+sources=(Sources/Core.swift Sources/GateClient.swift Sources/LocalServer.swift Sources/OldNames.swift Sources/WebController.swift Sources/Updater.swift)
 for mode in release debug; do
   flags=()
   [ $mode = debug ] && flags=(-D DEBUG)

@@ -6,6 +6,8 @@ import type {
   VcsStatusResult,
   VcsStatusStreamEvent,
 } from "@t3tools/contracts/git";
+import { OLD_BRANCH, OLD_BRANCH_PREFIX } from "@t3tools/contracts/legacyNames";
+import { BRANCH_PREFIX } from "@t3tools/contracts/names";
 import type { BranchNamingOptions } from "@t3tools/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
@@ -13,11 +15,13 @@ import * as Result from "effect/Result";
 import { foldLatinDiacritics, foldSearchText } from "./path.ts";
 
 export const WORKTREE_BRANCH_PREFIX = "t3";
+/** Every prefix a branch made here may have, old ones too, inside a regular expression. */
+export const WORKTREE_BRANCH_PREFIXES = `(?:${BRANCH_PREFIX}|${OLD_BRANCH_PREFIX}|${OLD_BRANCH.slice(0, -1)})`;
 const TEMP_WORKTREE_HEX_TOKEN = "[0-9a-f]{8}";
 const TEMP_WORKTREE_UUID_V4_TOKEN =
   "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const TEMP_WORKTREE_BRANCH_PATTERN = new RegExp(
-  `^(?:${WORKTREE_BRANCH_PREFIX}[-/]${TEMP_WORKTREE_HEX_TOKEN}|t3code(?:[-/]${TEMP_WORKTREE_HEX_TOKEN}|\\/${TEMP_WORKTREE_UUID_V4_TOKEN}))$`,
+  `^${WORKTREE_BRANCH_PREFIXES}(?:[-/]${TEMP_WORKTREE_HEX_TOKEN}|/${TEMP_WORKTREE_UUID_V4_TOKEN})$`,
 );
 
 export function sanitizeBranchFragment(raw: string): string {
@@ -140,6 +144,16 @@ export function buildTemporaryWorktreeBranchName(
     .replace(/[^0-9a-f]/g, "")
     .slice(0, 8);
   return `${WORKTREE_BRANCH_PREFIX}/${token}`;
+}
+
+/** The local branch for a fork's pull request. One checked out before the prefix changed keeps its name. */
+export function pullRequestBranchName(
+  number: number | string,
+  head: string,
+  localBranches: Iterable<string>,
+): string {
+  const old = `${OLD_BRANCH}pr-${number}/${head}`;
+  return new Set(localBranches).has(old) ? old : `${BRANCH_PREFIX}/pr-${number}/${head}`;
 }
 
 /** Flatten temporary t3/<hex> refs because an existing t3 branch blocks nested refs. */

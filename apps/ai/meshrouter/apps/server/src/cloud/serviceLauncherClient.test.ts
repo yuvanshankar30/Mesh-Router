@@ -18,10 +18,10 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as DatabaseMigrationProgress from "../persistence/DatabaseMigrationProgress.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { SERVICE_LOG_MAX_BYTES } from "../serviceLauncher.ts";
-import { BOOT_SERVICE_PLIST_FILE } from "./bootService.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
   SERVICE_LAUNCHER_PROTOCOL,
+  SERVICE_NAMES,
   SERVICE_UNIT_ENV,
   type ServiceLauncherChildMessage,
   type ServiceLauncherParentMessage,
@@ -415,7 +415,7 @@ it.layer(NodeServices.layer)("legacy launcher log", (it) => {
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-legacy-log-" });
       const log = path.join(root, "logs/boot-service.log");
-      const plist = path.join(root, "Library/LaunchAgents", BOOT_SERVICE_PLIST_FILE);
+      const plist = path.join(root, "Library/LaunchAgents", SERVICE_NAMES.plistFile);
       yield* fs.makeDirectory(path.dirname(log), { recursive: true });
       yield* fs.makeDirectory(path.dirname(plist), { recursive: true });
       yield* fs.writeFileString(
@@ -435,7 +435,7 @@ it.layer(NodeServices.layer)("legacy launcher log", (it) => {
       yield* cap({});
       assert.equal((yield* fs.stat(log)).size, BigInt(oversized.length));
 
-      yield* cap({ [SERVICE_UNIT_ENV]: BOOT_SERVICE_PLIST_FILE });
+      yield* cap({ [SERVICE_UNIT_ENV]: SERVICE_NAMES.plistFile });
       assert.equal((yield* fs.stat(log)).size, 0n);
       assert.equal(yield* fs.readFileString(`${log}.1`), oversized);
     }),

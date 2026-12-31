@@ -4,6 +4,7 @@ import * as NodeNet from "node:net";
 import * as NodeTls from "node:tls";
 
 import * as NodeStream from "@effect/platform-node/NodeStream";
+import { deleteEnv } from "@t3tools/contracts/envNames";
 import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
 import {
   DesktopHostTelemetryMessage,
@@ -280,7 +281,7 @@ export function makeApplyDesktopShellEnvironmentSnapshot(
       );
     }
     // Only the user's own login shell rules out a profile opt-out. A cache or a fallback cannot.
-    if (message.profileKnown) delete environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING;
+    if (message.profileKnown) deleteEnv(environment, "T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING");
   });
 }
 

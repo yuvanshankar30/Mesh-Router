@@ -18,6 +18,7 @@ import {
   type OrchestratorMcpImportedMessage,
   type OrchestratorMcpThreadImportInput,
 } from "@t3tools/contracts/orchestratorMcp";
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ThreadHandoffOption, ThreadHandoffProjectChoice } from "@t3tools/contracts/rpc";
@@ -55,7 +56,7 @@ import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
 import * as HandoffGit from "./HandoffGit.ts";
-import { UPLOAD_OWNER_REFUSAL } from "./HandoffImport.ts";
+import { NOT_PENDING_REFUSAL, UPLOAD_OWNER_REFUSAL } from "./HandoffImport.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
 
 /** What the thread there starts with, unless the move names its own. */
@@ -156,19 +157,20 @@ const movedBranch = (handoffId: string, index: number, from: string | null) => {
 // An older peer can omit the group or pin, but must not silently lose the branches.
 const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
   failure.code === "invalid_request" &&
-  /^Invalid parameters for tool 't3_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
+  new RegExp(
+    String.raw`^Invalid parameters for tool '${OLD_TOOL}thread_import': Unknown arguments? (.+?)\. Accepted arguments: `,
+  )
     .exec(failure.message)?.[1]
     ?.split(", ")
     .includes(`"${name}"`) === true;
 
 // Older peers returned invalid_request for conflicts that prove the thread already landed.
 const ALREADY_IMPORTED_REFUSAL = /^This handoff was already imported /;
-const NOT_PENDING = "The file must be a pending upload from t3_attachment_prepare_upload.";
 
 const isLegacyWorkspaceRefusal = (message: string) =>
   message === "Only the caller that prepared a pending upload can import it." ||
   message === "The upload was not found. Upload it again." ||
-  message === NOT_PENDING ||
+  message === NOT_PENDING_REFUSAL ||
   message === "The No project folder could not be unpacked safely." ||
   message ===
     "The destination cannot preserve all file names in this folder. Check for names that differ only by case." ||
@@ -919,7 +921,7 @@ const make = Effect.gen(function* () {
                 if (probe._tag === "Success") return probe.success;
                 if (
                   probe.failure.code !== "invalid_request" ||
-                  probe.failure.message !== NOT_PENDING
+                  probe.failure.message !== NOT_PENDING_REFUSAL
                 )
                   return yield* failure;
               }
@@ -999,8 +1001,7 @@ const make = Effect.gen(function* () {
         bundle !== undefined &&
         (reply.failure.code === "thread_not_found" || reply.failure.code === "invalid_request") &&
         (confirmOnly
-          ? reply.failure.message ===
-            "The file must be a pending upload from t3_attachment_prepare_upload."
+          ? reply.failure.message === NOT_PENDING_REFUSAL
           : reply.failure.message === UPLOAD_OWNER_REFUSAL ||
             reply.failure.message === "The upload was not found. Upload it again.")
       ) {

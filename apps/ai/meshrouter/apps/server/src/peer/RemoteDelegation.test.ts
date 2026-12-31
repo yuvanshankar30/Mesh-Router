@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- expect.poll reads the launch list from disk
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import * as NodeFSP from "node:fs/promises";
 
 import * as DocumentText from "../provider/DocumentText.ts";
@@ -1272,7 +1273,7 @@ const captureThreadReads = (
       } = JSON.parse(body);
       if (
         rpc.method === "tools/call" &&
-        rpc.params?.name === "t3_thread_read" &&
+        rpc.params?.name === `${OLD_TOOL}thread_read` &&
         rpc.params.arguments !== undefined
       ) {
         reads.push(rpc.params.arguments);
@@ -1366,12 +1367,15 @@ it.effect("refuses to launch when an older peer cannot check the project", () =>
           const body = new TextDecoder().decode(init.body);
           if (body.startsWith("{")) {
             const rpc: { id?: number; params?: { name?: string } } = JSON.parse(body);
-            if (rpc.params?.name === "t3_delegated_project_check") {
+            if (rpc.params?.name === `${OLD_TOOL}delegated_project_check`) {
               return Promise.resolve(
                 Response.json({
                   jsonrpc: "2.0",
                   id: rpc.id,
-                  error: { code: -32602, message: "Tool 't3_delegated_project_check' not found" },
+                  error: {
+                    code: -32602,
+                    message: `Tool '${OLD_TOOL}delegated_project_check' not found`,
+                  },
                 }),
               );
             }
@@ -1401,7 +1405,7 @@ it.effect("launches on a peer whose project check does not take the account yet"
       const fetch: typeof globalThis.fetch = (input, init) => {
         if (init?.body instanceof Uint8Array) {
           const body = new TextDecoder().decode(init.body);
-          if (body.includes('"t3_delegated_project_check"')) {
+          if (body.includes(`"${OLD_TOOL}delegated_project_check"`)) {
             const rpc: { id: number; params: { arguments: Record<string, unknown> } } =
               JSON.parse(body);
             checks.push(rpc.params.arguments);
@@ -1413,7 +1417,7 @@ it.effect("launches on a peer whose project check does not take the account yet"
                   error: {
                     code: -32602,
                     message:
-                      "Invalid parameters for tool 't3_delegated_project_check': Unknown argument \"providerInstanceId\". Accepted arguments: projectId, worktree.",
+                      `Invalid parameters for tool '${OLD_TOOL}delegated_project_check': Unknown argument "providerInstanceId". Accepted arguments: projectId, worktree.`,
                   },
                 }),
               );
@@ -1450,7 +1454,7 @@ it.effect("a silent peer cannot hold a status read open", () =>
         if (
           silent &&
           init?.body instanceof Uint8Array &&
-          new TextDecoder().decode(init.body).includes('"t3_thread_read"')
+          new TextDecoder().decode(init.body).includes(`"${OLD_TOOL}thread_read"`)
         ) {
           pending.resolve();
           return stalled.promise;
@@ -1515,7 +1519,7 @@ it.effect("a peer silent during the checks cannot hold the lead", () =>
       const pending = Promise.withResolvers<void>();
       const stalled = Promise.withResolvers<Response>();
       const fetch = interceptTools(nativeFetch, ({ name }) => {
-        if (name !== "t3_delegated_project_check") return undefined;
+        if (name !== `${OLD_TOOL}delegated_project_check`) return undefined;
         pending.resolve();
         return stalled.promise;
       });
@@ -1611,7 +1615,7 @@ it.effect("a launch whose reply never comes is reported as unknown, then found a
       const stalled = Promise.withResolvers<Response>();
       const launches: Array<unknown> = [];
       const fetch = interceptTools(nativeFetch, (call) => {
-        if (call.name !== "t3_thread_launch") return undefined;
+        if (call.name !== `${OLD_TOOL}thread_launch`) return undefined;
         launches.push(call.arguments.clientRequestId);
         if (launches.length > 1) return undefined;
         return call.run().then(() => {
@@ -1670,11 +1674,11 @@ it.effect("asking again after a lost launch finds the task even when the checks 
       const launches: Array<unknown> = [];
       let checks = 0;
       const fetch = interceptTools(nativeFetch, (call) => {
-        if (call.name === "t3_delegated_project_check") {
+        if (call.name === `${OLD_TOOL}delegated_project_check`) {
           checks += 1;
           return launches.length === 0 ? undefined : refusedCall(call.id, "The project is gone.");
         }
-        if (call.name !== "t3_thread_launch") return undefined;
+        if (call.name !== `${OLD_TOOL}thread_launch`) return undefined;
         launches.push(call.arguments.clientRequestId);
         // The first ask and the one in the background both lose their reply.
         if (launches.length > 2) return undefined;
@@ -1706,8 +1710,8 @@ it.effect("a launch the peer refuses is forgotten, so asking again checks and la
       let checks = 0;
       let launches = 0;
       const fetch = interceptTools(nativeFetch, (call) => {
-        if (call.name === "t3_delegated_project_check") checks += 1;
-        if (call.name !== "t3_thread_launch") return undefined;
+        if (call.name === `${OLD_TOOL}delegated_project_check`) checks += 1;
+        if (call.name !== `${OLD_TOOL}thread_launch`) return undefined;
         launches += 1;
         return launches === 1 ? refusedCall(call.id, "No new threads right now.") : undefined;
       });
@@ -1733,8 +1737,8 @@ it.effect("a status read the peer refuses says why, not that it may be offline",
       const following = Promise.withResolvers<void>();
       let revoked = false;
       const fetch = interceptTools(nativeFetch, ({ name }) => {
-        if (name === "t3_thread_wait") following.resolve();
-        return revoked && name === "t3_thread_read"
+        if (name === `${OLD_TOOL}thread_wait`) following.resolve();
+        return revoked && name === `${OLD_TOOL}thread_read`
           ? Promise.resolve(new Response(null, { status: 401 }))
           : undefined;
       });
@@ -2516,9 +2520,9 @@ it.effect.each(["tail-error", "middle-error", "reply-fallback", "cancel-refill"]
 
 const refusals = {
   "older-peer":
-    "Invalid parameters for tool 't3_thread_read': Unknown argument \"beforePosition\". Accepted arguments: threadId, afterPosition.",
+    `Invalid parameters for tool '${OLD_TOOL}thread_read': Unknown argument "beforePosition". Accepted arguments: threadId, afterPosition.`,
   "oldest-peer":
-    "Invalid parameters for tool 't3_thread_read': Expected no excess property\n  at [\"beforePosition\"]",
+    `Invalid parameters for tool '${OLD_TOOL}thread_read': Expected no excess property\n  at ["beforePosition"]`,
 };
 
 it.effect.each([

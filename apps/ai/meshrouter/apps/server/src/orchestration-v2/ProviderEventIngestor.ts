@@ -20,6 +20,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Context from "effect/Context";
@@ -47,10 +48,16 @@ import { isLaunchNoticeItem } from "./NotificationMailbox.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeProviderFailureTurnItem } from "@t3tools/provider-core/server/failure";
+import { storedToolName } from "@t3tools/shared/t3McpToolPresentation";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
 import { capToolItemForStorage } from "./toolItemStorage.ts";
 import { boundFileChangeForStorage } from "./WireProjection.ts";
+
+const withStoredToolName = (item: OrchestrationV2TurnItem): OrchestrationV2TurnItem =>
+  item.type === "dynamic_tool" && item.toolName !== null
+    ? { ...item, toolName: storedToolName(item.toolName) }
+    : item;
 
 export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
   "ProviderEventNormalizeError",
@@ -856,7 +863,7 @@ export const layer: Layer.Layer<
                   threadId: input.event.turnItem.threadId,
                   payload: capToolItemForStorage(
                     boundFileChangeForStorage(
-                      stripUnservedToolOutputImageBytes(input.event.turnItem),
+                      withStoredToolName(stripUnservedToolOutputImageBytes(input.event.turnItem)),
                     ),
                   ),
                   runId: input.event.turnItem.runId,

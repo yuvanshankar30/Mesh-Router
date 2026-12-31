@@ -2,6 +2,8 @@
 import * as NodeCrypto from "node:crypto";
 
 import type { McpStdioTransport } from "@t3tools/contracts/agentTools";
+import { envNamesOf } from "@t3tools/contracts/envNames";
+import { ENV } from "@t3tools/contracts/names";
 import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -43,12 +45,19 @@ const trivialEnvValue = /^(?:0|1|true|false|trace|debug|info|warn|error|off)$/i;
 const credentialName =
   /(?:TOKEN|KEY|PASSWORD|SECRET|AUTH|AUTHORIZATION|AUTH_CONFIG|DATABASE_URL|CONNECTION_STRING|DSN)$/i;
 const volatileName =
-  /^(?:PWD|OLDPWD|SHLVL|_|JOURNAL_STREAM|INVOCATION_ID|SYSTEMD_EXEC_PID|T3CODE_(?:THREAD_ID|CLAUDE_CLI)|CLAUDE_PROJECT_DIR|CLAUDE_CODE_(?:SESSION_ID|TASK_LIST_ID|PROMPT_CACHE_TTL|RESUME_REASON|RESUME_INTERRUPTED_TURN)|MCP_CONNECTION_NONBLOCKING)$/i;
+  /^(?:PWD|OLDPWD|SHLVL|_|JOURNAL_STREAM|INVOCATION_ID|SYSTEMD_EXEC_PID|CLAUDE_PROJECT_DIR|CLAUDE_CODE_(?:SESSION_ID|TASK_LIST_ID|PROMPT_CACHE_TTL|RESUME_REASON|RESUME_INTERRUPTED_TURN)|MCP_CONNECTION_NONBLOCKING)$/i;
+
+const ownVolatileNames = ["THREAD_ID", "CLAUDE_CLI"].flatMap((name) => envNamesOf(`${ENV}${name}`));
 
 /** The variables a server's tools can depend on, for a key that threads with equal ones share. */
 export const lastingVariables = (environment: NodeJS.ProcessEnv) =>
   Object.keys(environment)
-    .filter((key) => !volatileName.test(key) && environment[key] !== undefined)
+    .filter(
+      (key) =>
+        !volatileName.test(key) &&
+        !ownVolatileNames.includes(key.toUpperCase()) &&
+        environment[key] !== undefined,
+    )
     .sort()
     .map((key) => [key, environment[key]]);
 

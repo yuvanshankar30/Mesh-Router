@@ -14,6 +14,7 @@ import * as NetService from "@t3tools/shared/Net";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { SERVICE_NAMES } from "../cloud/serviceProtocol.ts";
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import {
@@ -47,13 +48,7 @@ it.layer(layerTest)("t3 uninstall command", (it) => {
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-cli-test-" });
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-service-home-" });
-      const unitPath = path.join(
-        home,
-        ".config",
-        "systemd",
-        "user",
-        BootService.BOOT_SERVICE_UNIT_FILE,
-      );
+      const unitPath = path.join(home, ".config", "systemd", "user", SERVICE_NAMES.unitFile);
       yield* fs.makeDirectory(path.dirname(unitPath), { recursive: true });
       yield* fs.writeFileString(
         unitPath,

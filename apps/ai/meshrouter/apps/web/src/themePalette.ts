@@ -57,6 +57,7 @@ import {
   type ThemeDefinition,
   type ThemeSyntax,
   type ThemeVariants,
+  themeAttribute,
 } from "@t3tools/shared/themePalettes";
 import {
   CONTEXT_CHIP_ACCENTS,
@@ -857,7 +858,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   applyThemeBackground(palette?.id);
 
   if (palette) {
-    root.dataset.themeId = palette.id;
+    root.dataset.themeId = themeAttribute(palette.id);
     const mode = appearance ?? legacyThemeMode(theme) ?? palette.appearance;
     const colors = getThemeColorsForMode(palette, mode) ?? palette.colors;
     for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {

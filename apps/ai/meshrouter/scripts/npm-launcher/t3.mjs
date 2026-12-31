@@ -22,9 +22,6 @@ function t3Home() {
   return path.resolve(raw);
 }
 
-const isUpstreamRelease = (url) =>
-  /pingdotgg|\bt3\.(?:codes|chat|gg|tools)\b|\bt3tools\.com\b/i.test(url);
-
 const isTransient = (status) => status === 408 || status === 429 || status >= 500;
 
 async function get(url) {
@@ -38,10 +35,6 @@ async function get(url) {
       if (attempt === 4) throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (attempt - 1)));
-  }
-  if (isUpstreamRelease(response.url)) {
-    await response.body?.cancel();
-    throw new Error("The release mirror redirected to an upstream address. Download refused.");
   }
   if (response.status === 404) {
     throw new Error(
@@ -100,11 +93,6 @@ async function install(dir, key) {
   if (!base) {
     throw new Error(
       "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md",
-    );
-  }
-  if (isUpstreamRelease(base)) {
-    throw new Error(
-      "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded.",
     );
   }
   const archive = `t3-${version}-${key}.${process.platform === "win32" ? "zip" : "tar.gz"}`;

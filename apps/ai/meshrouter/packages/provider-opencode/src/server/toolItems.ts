@@ -1,3 +1,4 @@
+import { OLD_THREAD_SERVER } from "@t3tools/contracts/legacyNames";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { parseGrepOutput } from "@t3tools/shared/grepOutput";
@@ -57,7 +58,8 @@ function openCodeToolProjectionKind(
   if (toolName.startsWith("mcp__") || resolveT3McpToolId(toolName) !== null) return "dynamic_tool";
   // OpenCode 2 registers the user's MCP servers as `t3u-<digest>-<server>`, so their tool names
   // say nothing about what the tool does.
-  if (toolName.startsWith("t3u-")) return "dynamic_tool";
+  if (["t3u-", OLD_THREAD_SERVER].some((start) => toolName.startsWith(start)))
+    return "dynamic_tool";
   const normalized = toolName.toLowerCase();
   if (normalized === "todowrite") {
     return "dynamic_tool";

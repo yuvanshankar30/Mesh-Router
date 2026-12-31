@@ -30,6 +30,8 @@ quoted() {
 }
 # A path that takes the rest of its line. Spaces and $ stay as they are.
 rest() { printf '%s' "${1//\%/%%}"; }
+# One of our settings. Under the old name too: undo starts the version before with this same file.
+setting() { printf 'Environment=%s\n' "$(quoted "MESHROUTER_$1=$2")" "$(quoted "$OLD_ENV$1=$2")"; }
 
 backup_before_switch
 stage_version cp -a
@@ -39,10 +41,11 @@ switch_version
 
 # "meshrouter.sh lan on" leaves this file. Without it only this computer can reach the server.
 if [ -f "$runner/lan" ]; then
-  # A set host would win over T3CODE_LAN, so there is none.
-  reach=$(printf 'UnsetEnvironment=T3CODE_HOST\nEnvironment="T3CODE_LAN=true"')
+  # A set host would win over MESHROUTER_LAN, so there is none.
+  reach="UnsetEnvironment=MESHROUTER_HOST ${OLD_ENV}HOST
+$(setting LAN true)"
 else
-  reach='Environment="T3CODE_HOST=127.0.0.1"'
+  reach=$(setting HOST 127.0.0.1)
 fi
 # ":" keeps systemd from reading $ in a command. The server prints a live pairing code, so its
 # output is not kept.
@@ -56,11 +59,11 @@ ExecStartPre=:-/bin/sh -c 'if [ -n "\$(find "\$0" -size +10240k 2>/dev/null)" ];
 ExecStart=:$(quoted "$runner/MeshRouter") $(quoted "$runner/app/dist/bin.mjs") serve
 WorkingDirectory=$(rest "$runner/projects")
 Environment=$(quoted "PATH=$path")
-Environment=$(quoted "T3CODE_HOME=$runner/t3")
+$(setting HOME "$data")
 $reach
-Environment="T3CODE_PORT=$port"
-Environment="T3CODE_NO_BROWSER=1"
-Environment="T3CODE_TELEMETRY_ENABLED=false"
+$(setting PORT "$port")
+$(setting NO_BROWSER 1)
+$(setting TELEMETRY_ENABLED false)
 Environment="DO_NOT_TRACK=1"
 Restart=always
 RestartSec=5
@@ -83,7 +86,7 @@ systemctl --user restart "$server_unit" || true
 cloudflared=$(command -v cloudflared || true)
 if [ -f "$app/tunnel-token" ] && [ -n "$cloudflared" ]; then
   chmod 600 "$app/tunnel-token"
-  cp "$here/../mac/meshrouter-tunnel.mjs" "$app/meshrouter-tunnel.mjs"
+  cp "$here/../mac/meshrouter-tunnel.mjs" "$here/../old-names.env" "$app/"
   "$runner/MeshRouter" -e '
     const [file, port, tokenFile, cloudflared, logFile] = process.argv.slice(1);
     const config = { port: Number(port), tokenFile, cloudflared, logFile };

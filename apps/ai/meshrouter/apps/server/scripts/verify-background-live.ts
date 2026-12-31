@@ -20,6 +20,7 @@ import {
   ORCHESTRATION_PROTOCOL_VERSION,
   ORCHESTRATION_PROTOCOL_HEADER,
 } from "@t3tools/contracts/environment";
+import { OLD_HOME_KEY } from "@t3tools/contracts/legacyNames";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { WsRpcGroup } from "@t3tools/contracts/rpc";
@@ -214,7 +215,7 @@ function startServer() {
       mode: "desktop",
       noBrowser: true,
       port,
-      t3Home: home,
+      [OLD_HOME_KEY]: home,
       host: "127.0.0.1",
       desktopBootstrapToken: bootstrap,
       tailscaleServeEnabled: false,

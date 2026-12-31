@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import * as BootService from "../cloud/bootService.ts";
+import { SERVICE_NAMES } from "../cloud/serviceProtocol.ts";
 import { doctorCommand, runDoctor } from "./doctor.ts";
 import { DatabaseMaintenance } from "../persistence/DatabaseMaintenance.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -29,13 +30,7 @@ const makeBootServiceLayer = (stateDir: string, calls: Array<string>) =>
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const homeDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-service-home-" });
-      const unitPath = path.join(
-        homeDir,
-        ".config",
-        "systemd",
-        "user",
-        BootService.BOOT_SERVICE_UNIT_FILE,
-      );
+      const unitPath = path.join(homeDir, ".config", "systemd", "user", SERVICE_NAMES.unitFile);
       yield* fs.makeDirectory(path.dirname(unitPath), { recursive: true });
       yield* fs.writeFileString(
         unitPath,

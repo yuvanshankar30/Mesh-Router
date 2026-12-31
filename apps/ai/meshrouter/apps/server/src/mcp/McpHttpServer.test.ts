@@ -4,6 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentId, EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { DeviceId } from "@t3tools/contracts/device";
+import { otherToolName } from "@t3tools/contracts/mcpNames";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { PreviewTabId } from "@t3tools/contracts/preview";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -573,6 +574,26 @@ it.effect("decodes null optional arguments the way it decodes omitted ones", () 
     expect(calls[3]).toEqual(calls[2]);
     expect(calls[4]).toStrictEqual({ projectId: "project-1", projectIcon: null });
   }).pipe(Effect.provide(layerRecordingTools(calls)));
+});
+
+it.effect("answers a tool's other name, which it lists nowhere, and names it so in errors", () => {
+  const calls: Array<unknown> = [];
+  return Effect.gen(function* () {
+    const other = otherToolName("t3_thread_read")!;
+    yield* callTool(other, { threadId: "thread-other-name" });
+    expect(calls).toEqual([{ threadId: "thread-other-name" }]);
+    const server = yield* McpServer.McpServer;
+    expect(server.tools.map(({ tool }) => tool.name)).not.toContain(other);
+    const unknown = otherToolName("t3_no_such_tool")!;
+    expect((yield* Effect.flip(callTool(unknown, {}))).message).toContain(unknown);
+    expect((yield* Effect.flip(callTool(other, { threadIds: [] }))).message).not.toContain(
+      "t3_thread_read",
+    );
+  }).pipe(
+    Effect.provide(
+      McpHttpServer.layerOtherToolNames.pipe(Layer.provideMerge(layerRecordingTools(calls))),
+    ),
+  );
 });
 
 it.effect("decodes a JSON-stringified delegate target as the same object", () => {

@@ -13,6 +13,8 @@ import type {
   WorkflowDefinitionFiles,
   WorkflowDefinitionProblem,
 } from "@t3tools/contracts/workflow";
+import { OLD_WORKFLOW_GLOBAL } from "@t3tools/contracts/legacyNames";
+import { WORKFLOW_GLOBAL } from "@t3tools/contracts/names";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -178,8 +180,10 @@ const evaluate = async (url: string, evaluation: Evaluation): Promise<ReadonlyAr
     current.registered.push(definition);
     return definition;
   }) as typeof api.workflow;
+  const own = { ...t3, workflow };
   Object.assign(globalThis, {
-    T3: { ...t3, workflow },
+    [WORKFLOW_GLOBAL]: own,
+    [OLD_WORKFLOW_GLOBAL]: own,
     Effect: effect,
     Schema: schema,
     Option: option,

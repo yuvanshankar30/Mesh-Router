@@ -7,6 +7,9 @@ import type {
   DesktopSshEnvironmentEnsureOptions,
   DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts/ipc";
+import { NOT_OUR_RELEASES_SH, OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
+import { DEFAULT_HOME_MARKER } from "@t3tools/shared/dataHome";
 import { waitForHttpReady as waitForHttpReadyShared } from "@t3tools/shared/httpReadiness";
 import { cliReleaseMirrorError } from "@t3tools/shared/cliRelease";
 import {
@@ -689,7 +692,8 @@ t3_is_meshrouter() {
   T3_IDENTITY="$("$1" --version 2>/dev/null)" && [ "$T3_IDENTITY" = "MeshRouter v$T3_ARCHIVE_VERSION" ]
 }
 # The remote user can explicitly trust a source launcher by naming its absolute path.
-T3_CONFIGURED_ENTRY="$HOME/.t3/ssh-executable"
+T3_CONFIGURED_ENTRY="$HOME/${FOLDER}/ssh-executable"
+[ -f "$T3_CONFIGURED_ENTRY" ] || T3_CONFIGURED_ENTRY="$HOME/${OLD_FOLDER}/ssh-executable"
 if [ -f "$T3_CONFIGURED_ENTRY" ]; then
   T3_ENTRY="$(cat "$T3_CONFIGURED_ENTRY")"
   if [ "\${T3_ENTRY#/}" != "$T3_ENTRY" ] && [ -f "$T3_ENTRY" ] && [ -x "$T3_ENTRY" ] &&
@@ -716,7 +720,7 @@ fi
 # Unpacked into the pinned-runtime layout so \`t3 service install\` reuses it.
 T3_RELEASE_BASE_URL=@@T3_RELEASE_BASE_URL@@
 T3_RELEASE_BASE_URL_SHOWN=@@T3_RELEASE_BASE_URL_SHOWN@@
-T3_RUNTIME_DIR="$HOME/.t3/runtime/versions/$T3_ARCHIVE_VERSION"
+T3_RUNTIME_DIR="$HOME/${OLD_FOLDER}/runtime/versions/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
   [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ] && t3_is_meshrouter "$T3_RUNTIME_DIR/t3"
 }
@@ -727,8 +731,8 @@ if [ -n "$T3_RELEASE_ERROR" ]; then
   printf 'For a source launcher, put its absolute path in %s on the remote host.\\n' "$T3_CONFIGURED_ENTRY" >&2
   exit 1
 fi
-mkdir -p "$HOME/.t3/runtime/versions"
-T3_LOCK="$HOME/.t3/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
+mkdir -p "$HOME/${OLD_FOLDER}/runtime/versions"
+T3_LOCK="$HOME/${OLD_FOLDER}/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"
 T3_STAGING=
 ${REMOTE_LOCK_SCRIPT}
 t3_cleanup_install() {
@@ -751,7 +755,7 @@ if ! t3_runtime_ready; then
     printf 'Remote host needs tar to unpack %s. Install tar on it and try again.\\n' "$T3_ARCHIVE" >&2
     exit 1
   fi
-  T3_STAGING="$(mktemp -d "$HOME/.t3/runtime/versions/.staging-XXXXXX")"
+  T3_STAGING="$(mktemp -d "$HOME/${OLD_FOLDER}/runtime/versions/.staging-XXXXXX")"
   t3_fetch() {
     T3_FETCH_STATUS=0
     if command -v curl >/dev/null 2>&1; then
@@ -765,7 +769,7 @@ if ! t3_runtime_ready; then
       exit 1
     fi
     case "$(printf '%s' "$T3_FINAL_URL" | tr '[:upper:]' '[:lower:]')" in
-      *pingdotgg* | *t3[.]codes* | *t3[.]chat* | *t3[.]gg* | *t3[.]tools* | *t3tools[.]com*)
+      ${NOT_OUR_RELEASES_SH})
         printf 'The release mirror redirected to an upstream address. Download refused.\\n' >&2
         exit 1 ;;
     esac
@@ -843,10 +847,10 @@ managed_server_running() {
   ! ps -ww -o args= -p "$$" >/dev/null 2>&1
 }`;
 
-// NFS-shared homes can link ~/.t3 to a directory that does not exist yet, and
+// NFS-shared homes can link the folder to a directory that does not exist yet, and
 // mkdir -p fails with EEXIST on a dangling symlink, so create its target first.
-const REMOTE_ENSURE_T3_HOME_SCRIPT = `if [ -L "$HOME/.t3" ] && [ ! -e "$HOME/.t3" ]; then
-  (cd "$HOME" && mkdir -p "$(readlink .t3)")
+const REMOTE_ENSURE_T3_HOME_SCRIPT = `if [ -L "$HOME/${OLD_FOLDER}" ] && [ ! -e "$HOME/${OLD_FOLDER}" ]; then
+  (cd "$HOME" && mkdir -p "$(readlink ${OLD_FOLDER})")
 fi`;
 
 // The desktop app on the host also takes .launch.lock while it takes the home back from a managed server (DesktopHomeOwner.ts).
@@ -857,8 +861,9 @@ const REMOTE_LAUNCH_SCRIPT = `set -eu
 @@T3_NODE_ENV_SCRIPT@@
 STATE_KEY="$1"
 LAUNCHER_ID="\${2:-}"
-STATE_DIR="$HOME/.t3/ssh-launch/$STATE_KEY"
-DEFAULT_SERVER_HOME="$HOME/.t3"
+STATE_DIR="$HOME/${OLD_FOLDER}/ssh-launch/$STATE_KEY"
+DEFAULT_SERVER_HOME="$HOME/${OLD_FOLDER}"
+if [ -e "$HOME/${FOLDER}/${DEFAULT_HOME_MARKER}" ]; then DEFAULT_SERVER_HOME="$HOME/${FOLDER}"; fi
 DEFAULT_RUNTIME_FILE="$DEFAULT_SERVER_HOME/userdata/server-runtime.json"
 PORT_FILE="$STATE_DIR/port"
 PID_FILE="$STATE_DIR/pid"
@@ -866,7 +871,7 @@ MANAGED_FILE="$STATE_DIR/managed"
 LOG_FILE="$STATE_DIR/server.log"
 RUNNER_FILE="$STATE_DIR/run-t3.sh"
 RUNNER_NEXT="$STATE_DIR/run-t3.next.$$"
-LAUNCH_LOCK="$DEFAULT_SERVER_HOME/ssh-launch/.launch.lock"
+LAUNCH_LOCK="$HOME/${OLD_FOLDER}/ssh-launch/.launch.lock"
 ${REMOTE_LOCK_SCRIPT}
 @@T3_ENSURE_T3_HOME_SCRIPT@@
 mkdir -p "$STATE_DIR"
@@ -1165,7 +1170,7 @@ return 1
 # Another desktop's server stays external. Only this first adoption runs
 # before the replace decision, which the previous key's runner settles.
 if adopt_default_server && [ -n "$ADOPTED_PID" ] && [ -n "$LAUNCHER_ID" ]; then
-  for SIBLING_DIR in "$DEFAULT_SERVER_HOME"/ssh-launch/*; do
+  for SIBLING_DIR in "$HOME/${OLD_FOLDER}"/ssh-launch/*; do
     [ "$SIBLING_DIR" != "$STATE_DIR" ] && [ "$(cat "$SIBLING_DIR/managed" 2>/dev/null || true)" = "managed" ] || continue
     [ "$(cat "$SIBLING_DIR/pid" 2>/dev/null || true)" = "$ADOPTED_PID" ] && managed_server_running "$ADOPTED_PID" || continue
     [ "$(cat "$SIBLING_DIR/launcher" 2>/dev/null || true)" = "$LAUNCHER_ID" ] || break
@@ -1234,7 +1239,7 @@ fi
 # publish one; another alias's launch record still names it. Only one server
 # owns the home, so the first live one decides.
 if [ -z "$REMOTE_PORT" ] && [ -z "$DEFAULT_RUNTIME_INFO" ]; then
-  for SIBLING_DIR in "$DEFAULT_SERVER_HOME"/ssh-launch/*; do
+  for SIBLING_DIR in "$HOME/${OLD_FOLDER}"/ssh-launch/*; do
     [ "$SIBLING_DIR" != "$STATE_DIR" ] && [ "$(cat "$SIBLING_DIR/managed" 2>/dev/null || true)" = "managed" ] || continue
     managed_server_running "$(cat "$SIBLING_DIR/pid" 2>/dev/null || true)" || continue
     REMOTE_PORT="$(cat "$SIBLING_DIR/port" 2>/dev/null || true)"
@@ -1373,8 +1378,9 @@ exit 0
 `;
 
 const REMOTE_PAIRING_SCRIPT = `set -eu
-STATE_DIR="$HOME/.t3/ssh-launch/@@T3_STATE_KEY@@"
-DEFAULT_SERVER_HOME="$HOME/.t3"
+STATE_DIR="$HOME/${OLD_FOLDER}/ssh-launch/@@T3_STATE_KEY@@"
+DEFAULT_SERVER_HOME="$HOME/${OLD_FOLDER}"
+if [ -e "$HOME/${FOLDER}/${DEFAULT_HOME_MARKER}" ]; then DEFAULT_SERVER_HOME="$HOME/${FOLDER}"; fi
 RUNNER_FILE="$STATE_DIR/run-t3.sh"
 @@T3_ENSURE_T3_HOME_SCRIPT@@
 mkdir -p "$STATE_DIR"
@@ -1387,7 +1393,7 @@ PAIRING_BASE_DIR="$DEFAULT_SERVER_HOME"
 `;
 
 const REMOTE_STOP_SCRIPT = `set -eu
-STATE_DIR="$HOME/.t3/ssh-launch/@@T3_STATE_KEY@@"
+STATE_DIR="$HOME/${OLD_FOLDER}/ssh-launch/@@T3_STATE_KEY@@"
 PID_FILE="$STATE_DIR/pid"
 PORT_FILE="$STATE_DIR/port"
 MANAGED_FILE="$STATE_DIR/managed"
@@ -1419,7 +1425,7 @@ printf '{"stopped":true}\\n'
 `;
 
 const REMOTE_LOG_TAIL_SCRIPT = `set -eu
-STATE_DIR="$HOME/.t3/ssh-launch/@@T3_STATE_KEY@@"
+STATE_DIR="$HOME/${OLD_FOLDER}/ssh-launch/@@T3_STATE_KEY@@"
 LOG_FILE="$STATE_DIR/server.log"
 if [ -f "$LOG_FILE" ]; then
   tail -n 80 "$LOG_FILE" 2>/dev/null || true

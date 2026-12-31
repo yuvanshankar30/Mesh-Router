@@ -1,5 +1,6 @@
 // Frame untrusted values with unpredictable per-request tags and break their mentions, preserving template mentions.
 // Whole-set placeholders redact credentials; named placeholders return raw values.
+import { OLD_CONTEXT_LINK, OLD_X_HEADER } from "@t3tools/contracts/legacyNames";
 
 export interface WebhookRequest {
   readonly method: string;
@@ -14,8 +15,10 @@ export interface RenderedWebhookPrompt {
   readonly missing: ReadonlyArray<string>;
 }
 
-const CREDENTIAL_NAME =
-  /^(authorization|proxy-authorization|cookie|set-cookie|x-t3-relay-.*)$|token|secret|signature|key|password|auth|credential|hmac|jwt|assertion/i;
+const CREDENTIAL_NAME = new RegExp(
+  `^(authorization|proxy-authorization|cookie|set-cookie|${OLD_X_HEADER}relay-.*)$|token|secret|signature|key|password|auth|credential|hmac|jwt|assertion`,
+  "i",
+);
 const REDACTED = "[redacted]";
 
 export function redactHeaders(headers: Readonly<Record<string, string>>): Record<string, string> {
@@ -49,7 +52,10 @@ const PLACEHOLDER = /\{\{([^{}]*)\}\}/g;
 
 // Break mentions before provider CLI parsing, including currency signs, embedded @, commands, context links and frame tags.
 // Checked with Claude Code 2.1.296, Codex 0.162.1, Pi 1.2.0 and dsh 0.2.0-rc.2; others may parse more.
-const MENTION = /[\p{Sc}@]|(?<=^|\s)\/(?=[^\s/]+(?:\s|$))|t3-context(?=:)|webhook(?=-data)/giu;
+const MENTION = new RegExp(
+  `[\\p{Sc}@]|(?<=^|\\s)/(?=[^\\s/]+(?:\\s|$))|${OLD_CONTEXT_LINK}(?=:)|webhook(?=-data)`,
+  "giu",
+);
 
 // The string constructor drops one leading "?", which in bare query or form text is data.
 const parseParams = (text: string) => new URLSearchParams(`?${text}`);

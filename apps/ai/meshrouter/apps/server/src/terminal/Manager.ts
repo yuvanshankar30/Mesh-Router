@@ -4,6 +4,9 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeChildProcess from "node:child_process";
 
 import { withTerminalLease } from "../workspace/workspaceLease.ts";
+import { withBothEnvNames } from "@t3tools/contracts/envNames";
+import { OLD_ENV } from "@t3tools/contracts/legacyNames";
+import { ENV } from "@t3tools/contracts/names";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ResourceMonitorProcessTableEntry } from "@t3tools/contracts/resourceTelemetry";
 import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
@@ -2103,7 +2106,7 @@ function toSessionKey(threadId: string, terminalId: string): string {
 
 function shouldExcludeTerminalEnvKey(key: string): boolean {
   const normalizedKey = key.toUpperCase();
-  if (normalizedKey.startsWith("T3CODE_")) {
+  if (normalizedKey.startsWith(ENV) || normalizedKey.startsWith(OLD_ENV)) {
     return true;
   }
   if (normalizedKey.startsWith("VITE_")) {
@@ -2165,7 +2168,7 @@ function createTerminalSpawnEnv(
   spawnEnv.TERM_PROGRAM = "t3code";
   spawnEnv.TERM_PROGRAM_VERSION = packageJson.version;
   if (runtimeEnv) {
-    for (const [key, value] of Object.entries(runtimeEnv)) {
+    for (const [key, value] of Object.entries(withBothEnvNames(runtimeEnv))) {
       const existingKey =
         platform === "win32"
           ? Object.keys(spawnEnv).find((candidate) => candidate.toLowerCase() === key.toLowerCase())
@@ -2177,7 +2180,7 @@ function createTerminalSpawnEnv(
       );
     }
   }
-  spawnEnv[PortScanner.AGENT_THREAD_ENV] = threadId;
+  Object.assign(spawnEnv, withBothEnvNames({ [PortScanner.AGENT_THREAD_ENV]: threadId }));
   // A BROWSER the user or provider set, even an empty one, wins over MeshRouter's browser,
   // and so does a provider instance that removes BROWSER.
   if (

@@ -1,11 +1,17 @@
 /**
  * Run in the isolated dev client's browser with preview_evaluate.
  * Seed only IndexedDB; authoritative server state remains unchanged.
+ * `protocolHeader` is OLD_PROTOCOL_HEADER from the contracts package.
  * Await completion, then reload before exercising Stop.
  */
-globalThis.seedStaleThreadCommand = async function ({ environmentId, threadId, itemId }) {
+globalThis.seedStaleThreadCommand = async function ({
+  environmentId,
+  threadId,
+  itemId,
+  protocolHeader,
+}) {
   const response = await fetch(`/api/orchestration/threads/${threadId}`, {
-    headers: { "x-t3-orchestration-protocol": "2" },
+    headers: { [protocolHeader]: "2" },
   });
   if (!response.ok) throw new Error(`Thread fetch failed: ${response.status}`);
   const full = await response.json();

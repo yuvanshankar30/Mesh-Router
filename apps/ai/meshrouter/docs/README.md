@@ -1,6 +1,6 @@
 # MeshRouter app docs
 
-To set MeshRouter up, start with the [MeshRouter guides](../../../../docs/README.md). These pages describe the app itself. Many come from the project MeshRouter is a fork of, so some name features that MeshRouter leaves out, such as its Connect service, Android and desktop apps for Windows and Linux. Where you see `t3`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`.
+To set MeshRouter up, start with the [MeshRouter guides](../../../../docs/README.md). These pages describe the app itself. Many are older than MeshRouter, so some name features that MeshRouter leaves out, such as T3 Connect, Android and the Windows and Linux desktop app. Where you see `t3`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`.
 
 ## Using MeshRouter
 

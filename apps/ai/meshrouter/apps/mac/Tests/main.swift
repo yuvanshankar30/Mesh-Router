@@ -637,6 +637,14 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
         LocalServer.find(in: [LocalServer.Folder(base: base, meshRouter: meshRouter)], user: user)
     }
 
+    let home = URL(filePath: "/home")
+    let runner = "/home/Library/Application Support/MeshRouter/runner"
+    check(
+        LocalServer.folders(home: home).map { $0.base.path(percentEncoded: false) } == [
+            "\(runner)/data", "\(runner)/\(OldNames.dataFolder)", "/home/.meshrouter", "/home/\(OldNames.homeFolder)",
+        ], "new and older data folders")
+    check(LocalServer.folders(home: home).map(\.meshRouter) == [true, true, true, false], "the last can be another app's")
+
     try write()
     check(find().0 == .running, "a server that runs is found")
     check(find(user: getuid() + 1) == (.none, nil), "another owner's file")
@@ -678,17 +686,17 @@ check(cookies("other=test; Path=/", gate).isEmpty, "only the session cookie")
         HTTPCookie(properties: [.name: name, .value: "test", .domain: domain, .path: "/"])!
     }
     let all = [
-        cookie("t3_session_1_a"), cookie("mr_session"), cookie("t3_session_2_b", "site.test"),
+        cookie("\(OldNames.sessionCookie)1_a"), cookie("mr_session"), cookie("\(OldNames.sessionCookie)2_b", "site.test"),
         cookie("other"),
     ]
-    check(LocalServer.cookies(all, for: local.address).map(\.name) == ["t3_session_1_a"], "only its own cookies")
+    check(LocalServer.cookies(all, for: local.address).map(\.name) == ["\(OldNames.sessionCookie)1_a"], "only its own cookies")
 
     server.answer = { _ in ("200 OK", "", #"{"authenticated":true}"#) }
     var entry = await local.entry(cookies: all)
     check(entry == local.address.url("/"), "signed in opens the app")
     let sent = server.requests.last ?? ""
     check(
-        sent.hasPrefix("GET /api/auth/session ") && sent.contains("Cookie: t3_session_1_a=test\r\n"),
+        sent.hasPrefix("GET /api/auth/session ") && sent.contains("Cookie: \(OldNames.sessionCookie)1_a=test\r\n"),
         "asks with its own cookie only")
     check(!files.fileExists(atPath: asked.path(percentEncoded: false)), "no pairing when signed in")
 

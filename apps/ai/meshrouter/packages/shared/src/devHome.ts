@@ -1,5 +1,7 @@
-/** Worktrees use isolated .t3 state; ambient T3CODE_HOME could otherwise select the live userdata database. */
+/** Worktrees use their own isolated data folder; ambient T3CODE_HOME could otherwise select the live userdata database. */
 
+import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { FOLDER } from "@t3tools/contracts/names";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -62,5 +64,9 @@ export const resolveWorktreeT3Home = Effect.fn("devHome.resolveWorktreeT3Home")(
     return undefined;
   }
   const path = yield* Path.Path;
-  return path.join(worktreePath, ".t3");
+  const fileSystem = yield* FileSystem.FileSystem;
+  const [current, before] = [path.join(worktreePath, FOLDER), path.join(worktreePath, OLD_FOLDER)];
+  const hasData = (home: string) =>
+    fileSystem.exists(path.join(home, "userdata")).pipe(Effect.orElseSucceed(() => false));
+  return (yield* hasData(before)) && !(yield* hasData(current)) ? before : current;
 });

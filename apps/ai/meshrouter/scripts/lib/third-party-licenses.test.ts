@@ -6,7 +6,10 @@ import * as NodePath from "node:path";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { generateThirdPartyLicenseManifest } from "./third-party-licenses.js";
+import {
+  generateThirdPartyLicenseManifest,
+  thirdPartyLicensesPlugin,
+} from "./third-party-licenses.js";
 
 const tempDirectories: string[] = [];
 
@@ -158,15 +161,7 @@ describe("third-party license generation", () => {
     }
   });
 
-  it("ships the notices of the dictation keyboard's word list", async () => {
-    const manifest = await generateThirdPartyLicenseManifest({
-      configFile: NodePath.resolve(import.meta.dirname, "../../third-party-licenses.config.json"),
-      packageManifests: [],
-      bundleName: "mobile",
-    });
-    const words = manifest.entries.find(({ name }) => name.startsWith("SCOWL word lists"));
-    expect(words?.noticeText).toContain("Copyright 2000-2016 by Kevin Atkinson");
-    expect(words?.noticeText).toContain("WordNet 1.6 Copyright 1997 by Princeton University");
-    expect(words?.noticeText).toContain("Copyright 1993, Geoff Kuenning");
-  });
+KEEP_O  });
+
+KEEP_T  });
 });

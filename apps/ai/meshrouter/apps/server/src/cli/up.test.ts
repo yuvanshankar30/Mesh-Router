@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { OLD_ENV } from "@t3tools/contracts/legacyNames";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Cause from "effect/Cause";
@@ -193,7 +194,7 @@ it.layer(
       args: ["--lan"],
       installs: 1,
       restarts: 0,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
     {
       label: "preserves multiline values under keys with punctuation",
@@ -203,7 +204,7 @@ it.layer(
       installs: 1,
       restarts: 0,
       envAfter:
-        'build.profile="local\nT3CODE_LAN=false\n"\napp:mode="dev\nT3CODE_LAN=false\n"\nT3CODE_LAN=true\n',
+        'build.profile="local\nT3CODE_LAN=false\n"\napp:mode="dev\nT3CODE_LAN=false\n"\nMESHROUTER_LAN=true\n',
     },
     {
       label: "a failed update keeps service.env matching the old service",
@@ -247,7 +248,7 @@ it.layer(
       args: ["--lan"],
       installs: 0,
       restarts: 0,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
     {
       label: "the old default is kept",
@@ -256,7 +257,7 @@ it.layer(
       args: ["--yes"],
       installs: 0,
       restarts: 0,
-      envAfter: "T3CODE_LAN=true\n",
+      envAfter: "MESHROUTER_LAN=true\n",
     },
   ])("keeps service changes and access settings consistent: $label", (input) =>
     Effect.gen(function* () {
@@ -395,7 +396,11 @@ it("rewrites only the named service.env keys and keeps the user's lines", () => 
   expect(upsertServiceEnv(before.join("\n"), { T3CODE_LAN: "true", T3CODE_HOST: undefined })).toBe(
     ["# my settings", "T3CODE_PORT=4000", "T3CODE_LAN=true", ""].join("\n"),
   );
-  expect(upsertServiceEnv("", { T3CODE_LAN: "false" })).toBe("T3CODE_LAN=false\n");
+  expect(upsertServiceEnv("", { T3CODE_LAN: "false" })).toBe("MESHROUTER_LAN=false\n");
+  // A line from before is the same setting. It keeps its name, so an older program still reads it.
+  expect(
+    upsertServiceEnv(`${OLD_ENV}LAN=true\nMESHROUTER_LAN=true\n`, { T3CODE_LAN: "false" }),
+  ).toBe(`${OLD_ENV}LAN=false\n`);
   expect(
     upsertServiceEnv('T3CODE_LAN="a\nb"\nCUSTOM="x\nT3CODE_LAN=y"\nT3CODE_LAN=true\n', {
       T3CODE_LAN: "false",

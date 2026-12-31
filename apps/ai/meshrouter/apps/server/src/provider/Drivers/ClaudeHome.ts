@@ -1,3 +1,4 @@
+import { OLD_CLAUDE_ENTRYPOINT } from "@t3tools/contracts/legacyNames";
 import type { ProviderInstanceEnvironment } from "@t3tools/contracts/providerInstance";
 import type { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
@@ -79,7 +80,7 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
 ) {
   const baseEnvironment: NodeJS.ProcessEnv = {
     ...hostEnvironment,
-    CLAUDE_CODE_ENTRYPOINT: "t3-code",
+    CLAUDE_CODE_ENTRYPOINT: OLD_CLAUDE_ENTRYPOINT,
     // Undocumented. Without it Claude Code does not declare MCP Apps support to MCP servers, and
     // servers that check for it leave out their app-only tools.
     CLAUDE_CODE_MCP_APPS_HOST: "1",

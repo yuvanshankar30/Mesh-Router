@@ -24,6 +24,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import { OLD_CONTEXT_LINK } from "@t3tools/contracts/legacyNames";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2ThreadShell,
@@ -936,7 +937,7 @@ describe("mobile composer drafts", () => {
     };
     expect(insertComposerDraftAnnotation(key, annotation, picture)).toBe(true);
     const draft = getComposerDraftSnapshot(key);
-    expect(draft.text).toMatch(/^Look at \[Make this bigger\]\(t3-context:/);
+    expect(draft.text).toContain(`Look at [Make this bigger](${OLD_CONTEXT_LINK}:`);
     expect(draft.attachments).toEqual([picture]);
     const [record, image] = draft.context!.records;
     expect(record).toMatchObject({

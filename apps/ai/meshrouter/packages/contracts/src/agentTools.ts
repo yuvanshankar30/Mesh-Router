@@ -7,6 +7,8 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "./legacyNames.ts";
+import { MCP_SERVER, MCP_SERVER_DIRECT } from "./names.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /**
@@ -24,19 +26,26 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
  */
 const MCP_SERVER_NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
 const MCP_SERVER_NAME_MAX_CHARS = 48;
-/** MeshRouter's own server, which every session already gets. */
-const T3_MCP_SERVER_NAME = "t3-code";
-/** Reserved for T3's own servers: Codex also gets a direct-only `t3-code-direct`. */
+/** MeshRouter's own server, which every session already gets, and the direct-only one Codex gets too. */
 const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
-  T3_MCP_SERVER_NAME,
-  "t3-code-direct",
+  OLD_MCP_SERVER,
+  OLD_MCP_SERVER_DIRECT,
+  MCP_SERVER,
+  MCP_SERVER_DIRECT,
 ]);
+
+/** Whether a new server cannot get this name. */
+export const isReservedMcpServerName = (name: string): boolean =>
+  RESERVED_MCP_SERVER_NAMES.has(name);
 
 export const McpServerName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(MCP_SERVER_NAME_MAX_CHARS),
   Schema.isPattern(MCP_SERVER_NAME_PATTERN),
+  // Not the two newer names: a server saved under one of them must not make the settings unreadable.
   Schema.makeFilter((name: string) =>
-    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for MeshRouter.` : true,
+    name === OLD_MCP_SERVER || name === OLD_MCP_SERVER_DIRECT
+      ? `"${name}" is reserved for MeshRouter.`
+      : true,
   ),
 );
 export type McpServerName = typeof McpServerName.Type;

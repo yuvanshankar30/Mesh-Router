@@ -144,15 +144,17 @@ replace_services() {
 }
 
 # Whether the service lets the network in. The file runner/lan is only the choice for the next time
-# the service is written.
-lan_open() { grep -qx 'Environment="T3CODE_LAN=true"' "$units/$server_unit" 2>/dev/null; }
+# the service is written. A service from before has only the old name.
+lan_open() {
+  grep -qx -e 'Environment="MESHROUTER_LAN=true"' -e "Environment=\"${OLD_ENV}LAN=true\"" "$units/$server_unit" 2>/dev/null
+}
 
 # Closes a service that lets the network in, whatever else went wrong.
 close_lan() {
   local file="$units/$server_unit"
   lan_open || return 0
-  if sed -e '/^UnsetEnvironment=T3CODE_HOST$/d' \
-    -e 's/^Environment="T3CODE_LAN=true"$/Environment="T3CODE_HOST=127.0.0.1"/' "$file" >"$file.new" &&
+  if sed -E -e '/^UnsetEnvironment=/d' \
+    -e "s/^Environment=\"(MESHROUTER_|$OLD_ENV)LAN=true\"\$/Environment=\"\1HOST=127.0.0.1\"/" "$file" >"$file.new" &&
     mv -f "$file.new" "$file"; then
     systemctl --user daemon-reload
     systemctl --user restart "$server_unit" || true
@@ -197,6 +199,7 @@ status() {
   local who tunnel="not installed"
   [ -d "$runner/app" ] || stop "MeshRouter is not installed."
   echo "version:    $(version "$runner/app")"
+  echo "folder:     $data"
   [ ! -d "$runner/app.old" ] || echo "undo gives: $(version "$runner/app.old")"
   [ ! -f "$note" ] || echo "A change of version stopped halfway. Run install to finish going back."
   if answers; then echo "server:     answers on port $port"; else echo "server:     NO ANSWER, see $runner/server.log"; fi
@@ -227,7 +230,7 @@ uninstall() {
   systemctl --user daemon-reload
   rm -rf "${runner:?}/app" "${runner:?}/app.new" "${runner:?}/app.old"
   rm -f "${note:?}" "${runner:?}/lan" "${runner:?}/MeshRouter" "${runner:?}/server.log" "${runner:?}/server.log.1"
-  rm -f "${app:?}/meshrouter-tunnel.mjs" "${app:?}/config.json" "${app:?}/tunnel.log" "${app:?}/tunnel.log.1" \
+  rm -f "${app:?}/meshrouter-tunnel.mjs" "${app:?}/old-names.env" "${app:?}/config.json" "${app:?}/tunnel.log" "${app:?}/tunnel.log.1" \
     "${app:?}/tunnel-error.log"
   [ "${args[0]:-}" != --remove-token ] || rm -f "${app:?}/tunnel-token"
   rmdir "$app" 2>/dev/null || echo "Kept $app (it still holds files)."

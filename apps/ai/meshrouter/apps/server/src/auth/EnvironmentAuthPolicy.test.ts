@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { OLD_SESSION_COOKIE } from "@t3tools/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -55,7 +56,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         expect(descriptor.policy).toBe("loopback-browser");
         expect(descriptor.bootstrapMethods).toEqual(["one-time-token"]);
         expect(descriptor.serverUpdateScope).toBe("environment:maintain");
-        expect(descriptor.sessionCookieName).toMatch(/^t3_session_3773_[a-f0-9]{12}$/);
+        expect(descriptor.sessionCookieName).toMatch(
+          new RegExp(`^${OLD_SESSION_COOKIE}_3773_[a-f0-9]{12}$`),
+        );
       }).pipe(
         Effect.provide(
           layerEnvironmentAuthPolicy({

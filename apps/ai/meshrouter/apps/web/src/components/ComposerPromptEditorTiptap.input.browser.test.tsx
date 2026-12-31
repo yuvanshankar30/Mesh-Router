@@ -13,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/composer-editor/draft-history-cache";
 
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OLD_CONTEXT_LINK } from "@t3tools/contracts/legacyNames";
 import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -638,7 +639,9 @@ it("keeps a pasted web link beside an imported thread chip", async () => {
     editor.view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData, cancelable: true }));
   });
   expect(serializeEditorDoc(editor.state.doc).value).toMatch(
-    /^\[Thread\]\(t3-context:\/\/v1\/thread\/[^)]+\) and \[Setup guide\]\(https:\/\/example\.com\/setup\)$/,
+    new RegExp(
+      String.raw`^\[Thread\]\(${OLD_CONTEXT_LINK}://v1/thread/[^)]+\) and \[Setup guide\]\(https://example\.com/setup\)$`,
+    ),
   );
 });
 

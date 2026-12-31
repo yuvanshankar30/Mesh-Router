@@ -1,4 +1,5 @@
 import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
 import {
   OrchestratorMcpFailure,
   type OrchestratorMcpThreadImportInput,
@@ -26,6 +27,8 @@ import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
 
+/** Senders compare this text, and older ones know the tool only by its old name. */
+export const NOT_PENDING_REFUSAL = `The file must be a pending upload from ${OLD_TOOL}attachment_prepare_upload.`;
 export const UPLOAD_OWNER_REFUSAL = "Only the caller that prepared a pending upload can import it.";
 
 /** A move spends its pending upload once, only when creating the destination thread. */
@@ -72,7 +75,7 @@ const make = Effect.gen(function* () {
     if (parseThreadSegmentFromAttachmentId(attachmentId) !== "pending") {
       return yield* new OrchestratorMcpFailure({
         code: "invalid_request",
-        message: "The file must be a pending upload from t3_attachment_prepare_upload.",
+        message: NOT_PENDING_REFUSAL,
       });
     }
     if (!uploadOwners.owns(attachmentId, uploadOwner)) {
