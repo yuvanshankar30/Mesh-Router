@@ -13,6 +13,16 @@ public nonisolated protocol TextModel: Sendable {
     func answer(_ text: String, instructions: String) async throws -> String
 }
 
+/// Why the text model on this iPhone can't write a tone now.
+public nonisolated enum ToneObstacle: Equatable, Sendable {
+    /// The model's part of iOS in this iPhone's Settings is off, missing or still loading.
+    case noModel
+    /// It doesn't know the language chosen in the settings, which is named here in English.
+    case language(String)
+    /// iOS ended the keyboard over it twice in a row, so it isn't asked for a day.
+    case stopped
+}
+
 /// The tones that need a model, written on this iPhone when no Groq key is saved. It gets the text after
 /// `DictationRules`, never what the speaker took back, and an answer that may mean something else is not used.
 nonisolated final class PhoneText: Sendable {
@@ -50,9 +60,16 @@ nonisolated final class PhoneText: Sendable {
         self.isKeyboard = isKeyboard ?? (Bundle.main.bundleIdentifier?.hasSuffix(DictationNames.keyboardSuffix) == true)
     }
 
-    /// The model's part of iOS in this iPhone's Settings can be off, missing or still loading.
     func canWrite(_ tone: Tone, language: String?) -> Bool {
-        couldWrite(tone, language: language) && !wasEnded
+        Self.tones.contains(tone) && obstacle(language: language) == nil
+    }
+    /// Why the model can't write now, or null.
+    func obstacle(language: String?) -> ToneObstacle? {
+        guard model.isUsable(for: language) else {
+            if let language, let name = DictationLanguage.names[language], model.isUsable(for: nil) { return .language(name) }
+            return .noModel
+        }
+        return wasEnded ? .stopped : nil
     }
     /// The same, but also after iOS ended the keyboard over it.
     func couldWrite(_ tone: Tone, language: String?) -> Bool {

@@ -13,6 +13,9 @@ public nonisolated protocol DictationWriting: Sendable {
     /// The tones that work now, in the order shown. Any other saved tone writes as Clean does.
     var tones: [Tone] { get }
 
+    /// Why the iPhone can't write Casual and Short itself now. Null when it can, and when Groq writes the tones.
+    var toneObstacle: ToneObstacle? { get }
+
     /// Turns a recording into text in the saved tone: `.pcm` as `DictationNames.keptSoundFile` says, or `.m4a`.
     /// Saves the text in the store before it returns, and then deletes the kept recording if that was `audio`.
     /// The text is empty, with `heard` filled and no `plainBecause`, when the speaker took all of it back or said
@@ -29,6 +32,7 @@ public nonisolated protocol DictationWriting: Sendable {
 public nonisolated extension DictationWriting {
     func open() { warm() }
     var tones: [Tone] { Tone.allCases }
+    var toneObstacle: ToneObstacle? { nil }
 }
 
 /// With speech on the iPhone the recording stays there, and only its words go to Groq, for the tone. Without a key
@@ -96,6 +100,13 @@ public nonisolated final class DictationEngine: DictationWriting {
         return Tone.allCases.filter {
             [.formal, .clean, .exact].contains($0) || phoneText?.canWrite($0, language: settings.language) == true
         }
+    }
+
+    public var toneObstacle: ToneObstacle? {
+        let settings = store.settings
+        guard store.keyState == .none, settings.speech == .phone else { return nil }
+        guard let phoneText else { return .noModel }
+        return phoneText.obstacle(language: settings.language)
     }
 
     /// False when the next dictation stays on the iPhone, words included.
