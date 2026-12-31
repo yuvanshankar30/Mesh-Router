@@ -44,15 +44,18 @@ const SETTLED_MS = 55_000;
 
 /**
  * Lets the timer rest while the last answer had every computer on and connected: each of those
- * calls counts against the free plan's day. Anything else that asks, a closed socket or a return
- * to the app, does so at once.
+ * calls counts against the free plan's day. A return to the app may skip an answer that is still
+ * fresh; anything else that asks, such as a closed socket, does so at once.
  */
 export function gatePollPace() {
   let restUntil = 0;
+  let freshUntil = 0;
   return {
     due: (now: number) => now >= restUntil,
+    fresh: (now: number) => now < freshUntil,
     answered: (settled: boolean, now: number) => {
       restUntil = settled ? now + SETTLED_MS : 0;
+      freshUntil = settled ? now + GATE_POLL_MS : 0;
     },
   };
 }

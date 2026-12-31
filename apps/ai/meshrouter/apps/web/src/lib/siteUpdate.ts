@@ -15,6 +15,8 @@ import { canReloadNow, saveBeforeReload, watchInput } from "./reloadSafety";
 // check counts twice against the gate's free day.
 const CHECK_MS = 5 * 60_000;
 const RETRY_MS = 5_000;
+// Switching windows back and forth is not a reason to ask again.
+const FRESH_MS = 60_000;
 const RELOADED_FOR_KEY = "meshrouter:reloaded-for-builds";
 
 declare global {
@@ -107,6 +109,7 @@ export function startSiteUpdates(
   const pageId = pageBuildId();
   let checking = false;
   let leaving = false;
+  let answeredAt = Number.NEGATIVE_INFINITY;
   let retry: number | undefined;
   let notice: { readonly about: string; readonly toast: string } | null = null;
 
@@ -145,6 +148,7 @@ export function startSiteUpdates(
     // A site that fails is asked again by the next ordinary check, not every few seconds.
     window.clearInterval(retry);
     if (failed || stopped || leaving) return;
+    answeredAt = Date.now();
     if (!isNew) {
       if (notice?.about !== "app") closeNotice();
       return;
@@ -164,14 +168,17 @@ export function startSiteUpdates(
   // Desktop updates itself, and a guest reads somebody else's server.
   if (pageId !== null && !isElectron && window.location.pathname !== GUEST_PAGE_PATH) {
     const onEvent = () => void check();
+    const onReturn = () => {
+      if (Date.now() - answeredAt >= FRESH_MS) void check();
+    };
     const timer = window.setInterval(onEvent, CHECK_MS);
-    document.addEventListener("visibilitychange", onEvent);
-    window.addEventListener("focus", onEvent);
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
     window.addEventListener("online", onEvent);
     stop.push(() => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onEvent);
-      window.removeEventListener("focus", onEvent);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
       window.removeEventListener("online", onEvent);
     });
   }

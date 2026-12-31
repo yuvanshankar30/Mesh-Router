@@ -28,6 +28,7 @@ import {
   provisionDesktopSshEnvironment,
   resolveDesktopPrimaryBearerToken,
   secondaryRegistrationsToRetainAfterTopologyRead,
+  tabActiveWakeup,
 } from "./platform.ts";
 import { APP_VERSION } from "../branding.ts";
 
@@ -127,6 +128,14 @@ function makeBridge(
     },
   } as unknown as DesktopBridge;
 }
+
+it.each([
+  ["a short look elsewhere only probes", 1_000, 30_999, "application-active-probe"],
+  ["a long one lists the chats again", 1_000, 31_000, "application-active"],
+  ["a tab never seen hidden lists them too", null, 1_000, "application-active"],
+] as const)("%s", (_name, hiddenAt, now, expected) => {
+  expect(tabActiveWakeup(hiddenAt, now)).toBe(expected);
+});
 
 describe("desktop SSH pairing", () => {
   it.effect(

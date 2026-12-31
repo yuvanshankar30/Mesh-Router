@@ -98,6 +98,20 @@ async function askSession(): Promise<Response> {
   }
 }
 
+let checked: { readonly email: string; readonly endsAt: string | null } | null = null;
+
+/** What the check at startup read about the session, so that the page need not ask it again. */
+export const checkedSession = () => checked;
+
+export function forgetCheckedSession(): void {
+  checked = null;
+}
+
+const sessionEnd = (answer: { readonly endsAt?: unknown; readonly expiresAt?: unknown }) => {
+  const end = answer.endsAt ?? answer.expiresAt;
+  return typeof end === "string" ? end : null;
+};
+
 /**
  * A session can end with no tab open, and then nothing above runs. The next load sees that the
  * data belongs to an earlier sign-in and clears it. A refused request takes the guard's path.
@@ -110,11 +124,13 @@ export async function clearEarlierSession(): Promise<boolean> {
     return false;
   }
   if (!response.ok) throw new Error("Could not verify the gate session.");
-  const { email, createdAt, expiresAt } = (await response.json()) as {
+  const answer = (await response.json()) as {
     email?: unknown;
     createdAt?: unknown;
+    endsAt?: unknown;
     expiresAt?: unknown;
   };
+  const { email, createdAt, expiresAt } = answer;
   if (ending) return false;
   const start = typeof createdAt === "string" ? createdAt : null;
   const end = typeof expiresAt === "string" ? expiresAt : null;
@@ -148,6 +164,7 @@ export async function clearEarlierSession(): Promise<boolean> {
   tab.setItem(OWNER_KEY, visit);
   local.setItem(start ? SESSION_KEY : LEGACY_SESSION_KEY, session);
   if (start) local.removeItem(LEGACY_SESSION_KEY);
+  checked = { email, endsAt: sessionEnd(answer) };
   return true;
 }
 
@@ -159,12 +176,7 @@ export async function readSessionEnd(): Promise<string | null> {
   try {
     const response = await globalThis.fetch("/gate/session");
     if (!response.ok) return null;
-    const { endsAt, expiresAt } = (await response.json()) as {
-      endsAt?: unknown;
-      expiresAt?: unknown;
-    };
-    const end = endsAt ?? expiresAt;
-    return typeof end === "string" ? end : null;
+    return sessionEnd((await response.json()) as { endsAt?: unknown; expiresAt?: unknown });
   } catch {
     return null;
   }

@@ -129,6 +129,21 @@ const networkPathChanges = Stream.callback<"network-changed">((queue) =>
   ).pipe(Effect.asVoid),
 );
 
+const BRIEFLY_HIDDEN_MS = 30_000;
+
+/**
+ * After a short time away the probe is enough: a socket that answers it has delivered every earlier
+ * update, and one that does not is replaced, which subscribes again.
+ */
+export function tabActiveWakeup(
+  hiddenAt: number | null,
+  now: number,
+): "application-active" | "application-active-probe" {
+  return hiddenAt !== null && now - hiddenAt < BRIEFLY_HIDDEN_MS
+    ? "application-active-probe"
+    : "application-active";
+}
+
 const layerWakeups = Layer.effect(
   Wakeups.ConnectionWakeups,
   Stream.mergeAll(
@@ -144,13 +159,17 @@ const layerWakeups = Layer.effect(
           (unsubscribe) => Effect.sync(() => unsubscribe?.()),
         ).pipe(Effect.asVoid),
       ),
-      Stream.callback<"application-active">((queue) =>
+      Stream.callback<"application-active" | "application-active-probe">((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
+            let hiddenAt = document.visibilityState === "hidden" ? Date.now() : null;
             const listener = () => {
-              if (document.visibilityState === "visible") {
-                Queue.offerUnsafe(queue, "application-active");
+              if (document.visibilityState !== "visible") {
+                hiddenAt ??= Date.now();
+                return;
               }
+              Queue.offerUnsafe(queue, tabActiveWakeup(hiddenAt, Date.now()));
+              hiddenAt = null;
             };
             document.addEventListener("visibilitychange", listener);
             return listener;
