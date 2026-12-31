@@ -65,7 +65,7 @@ export function useLimitWords() {
     if (window.remaining === null) {
       return {
         value:
-          window.kind === "session" ? gt`No session limit reported` : gt`No weekly limit reported`,
+          window.kind === "session" ? gt`No 5-hour limit reported` : gt`No weekly limit reported`,
         reset: null,
         percent: null,
       };
