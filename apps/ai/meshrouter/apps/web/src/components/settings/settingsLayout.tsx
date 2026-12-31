@@ -6,8 +6,8 @@ import type { ServerSettings } from "@t3tools/contracts/settings";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
-import { InfoIcon, Undo2Icon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { Undo2Icon } from "lucide-react";
+import { useGT } from "gt-react";
 import {
   createContext,
   type ComponentPropsWithoutRef,
@@ -22,7 +22,6 @@ import {
 } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
@@ -156,45 +155,6 @@ export function useSettingsSearchTarget<T extends HTMLElement>(id: string | unde
   return targetRef;
 }
 
-export function SettingsSearchTarget({
-  children,
-  // `searchableSetting` names the target for search; as an HTML title it shows a native tooltip.
-  title: _searchTitle,
-  ...targetProps
-}: ComponentPropsWithoutRef<"div">) {
-  const targetRef = useSettingsSearchTarget<HTMLDivElement>(targetProps.id);
-  return (
-    <div {...targetProps} ref={targetRef} tabIndex={targetProps.id ? -1 : targetProps.tabIndex}>
-      {children}
-    </div>
-  );
-}
-
-// Settings pickers reuse composer controls but match the bordered selects beside them.
-export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
-  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
-
-export function PolicyTooltip({ children }: { readonly children: string }) {
-  const gt = useGT();
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        render={
-          <Button
-            size="icon-micro"
-            variant="ghost-muted"
-            aria-label={gt`Background policy details`}
-          >
-            <InfoIcon className="size-3.5" />
-          </Button>
-        }
-      />
-      <TooltipPopup side="top">{children}</TooltipPopup>
-    </Tooltip>
-  );
-}
-
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -254,26 +214,6 @@ export function SettingsSection({
         {children}
       </SettingsGroup>
     </section>
-  );
-}
-
-export function SettingsUnavailableGroup({
-  children,
-  message,
-}: {
-  children: ReactNode;
-  message?: ReactNode;
-}) {
-  if (message === undefined) return children;
-
-  return (
-    <div className="border-border/60 bg-muted/20 py-1.5">
-      <div className="flex items-start gap-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:px-4">
-        <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <p>{message}</p>
-      </div>
-      <div className="[&_h3]:opacity-64 [&_p]:opacity-64">{children}</div>
-    </div>
   );
 }
 
@@ -715,16 +655,6 @@ export function SettingResetButton({
       />
       <TooltipPopup side="top">{tooltip ?? gt`Reset to default`}</TooltipPopup>
     </Tooltip>
-  );
-}
-
-/** Shown while the selected environment is connecting or its server config is still arriving. */
-export function SettingsLoadingNotice() {
-  return (
-    <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-      <Spinner size="sm" tone="muted" aria-hidden />
-      <T>Loading…</T>
-    </p>
   );
 }
 

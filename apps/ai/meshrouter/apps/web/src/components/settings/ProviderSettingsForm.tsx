@@ -31,11 +31,11 @@ import { Textarea } from "../ui/textarea";
 import { SettingsRow } from "./settingsLayout";
 
 /** For a single control in a settings row: a path, address or key needs the room. */
-export const WIDE_SETTINGS_CONTROL_CLASSNAME =
+const WIDE_SETTINGS_CONTROL_CLASSNAME =
   "w-full min-w-0 @min-[32rem]/settings-row:w-[min(24rem,50cqw)]";
 
 /** Empties one field. */
-export function ClearFieldButton({
+function ClearFieldButton({
   field,
   onClick,
 }: {
