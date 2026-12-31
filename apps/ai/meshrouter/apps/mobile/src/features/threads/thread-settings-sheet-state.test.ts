@@ -215,6 +215,12 @@ describe("the model sheet", () => {
   });
 
   it("leaves a missing side out, and falls back to the tightest allowance", () => {
+    expect(accountUsageLine(account([session, scoped]), "example", 0, false, mSource)).toBe(
+      "5-hour 80% left · Weekly Example 10% left",
+    );
+    expect(accountUsageLine(account([session, scoped]), "other", 0, false, mSource)).toBe(
+      "5-hour 80% left",
+    );
     expect(line([weekly])).toBe("Weekly 62% left");
     expect(line([{ id: "monthly", kind: "monthly", label: "Monthly", usedPercent: 10 }])).toBe(
       "90% left",

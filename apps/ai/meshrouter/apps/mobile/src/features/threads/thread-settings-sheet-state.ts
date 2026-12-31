@@ -194,7 +194,7 @@ export function accountUsageLine(
   if (!limits) return undefined;
   const usable = usableWindows(provider.driver, limits, now);
   const sides = (["session", "weekly"] as const).flatMap((kind) => {
-    const windows = usable.filter((window) => window.kind === kind && !window.modelIds);
+    const windows = usable.filter((window) => window.kind === kind);
     const window = tightestUsageWindow(
       { ...provider, usageLimits: { ...limits, windows } },
       model,
