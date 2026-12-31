@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { SUPPORTED_LOCALES } from "../i18n/locales";
 import { type MessageResolver } from "../i18n/messages";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -33,6 +34,7 @@ import {
 } from "@t3tools/client-runtime/operations/projects";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { connectionStatusText } from "@t3tools/client-runtime/connection";
+import { languageSearchTerms } from "@t3tools/client-runtime/locales";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
@@ -2250,7 +2252,17 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push({
     kind: "action",
     value: "action:settings",
-    searchTerms: ["settings", "preferences", "providers", "accounts", "rename", "color", "remove"],
+    searchTerms: [
+      "settings",
+      "preferences",
+      "providers",
+      "accounts",
+      "rename",
+      "color",
+      "remove",
+      "language",
+      ...languageSearchTerms(SUPPORTED_LOCALES),
+    ],
     title: gt`Open settings`,
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {

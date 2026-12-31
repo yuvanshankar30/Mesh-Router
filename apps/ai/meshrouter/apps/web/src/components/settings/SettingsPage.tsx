@@ -4,6 +4,7 @@ import {
   describeProviderInstance,
   type ProviderInstanceDescription,
 } from "@t3tools/client-runtime/provider-instance-settings";
+import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -14,7 +15,12 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
-import { useEnvironmentSettings } from "../../hooks/useSettings";
+import {
+  updateClientSettings,
+  useClientSettings,
+  useEnvironmentSettings,
+} from "../../hooks/useSettings";
+import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -109,10 +115,46 @@ export function SettingsPage() {
                 </Button>
               </div>
             ))}
+            <LanguageSettings />
           </WorkspacePageContainer>
         </ScrollArea>
       </div>
     </AppRouteModal>
+  );
+}
+
+function LanguageSettings() {
+  const gt = useGT();
+  const saved = useClientSettings((settings) => settings.language);
+  // As the app reads it: a language it does not have follows the system.
+  const language = SUPPORTED_LOCALES.includes(saved) ? saved : SYSTEM_LANGUAGE;
+  const nameOf = (value: string) =>
+    value === SYSTEM_LANGUAGE ? gt`System default` : nativeLanguageName(value);
+  return (
+    <SettingsSection title={gt`Language`} hideTitle>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+          {gt`Language`}
+        </span>
+        <Select
+          value={language}
+          onValueChange={(next) => {
+            if (next !== null) void updateClientSettings({ language: next });
+          }}
+        >
+          <SelectTrigger aria-label={gt`Language`} size="sm" className="w-auto min-w-0">
+            <SelectValue>{nameOf(language)}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {[SYSTEM_LANGUAGE, ...SUPPORTED_LOCALES].map((value) => (
+              <SelectItem key={value} value={value}>
+                {nameOf(value)}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      </div>
+    </SettingsSection>
   );
 }
 
