@@ -540,9 +540,11 @@ again() {
   read -r -p "Press Return to try again, or Control-C to stop. " _
 }
 
+# Only an archive strips by itself. Without DEPLOYMENT_POSTPROCESSING a quarter of the app is names of functions.
 build() { # settings for xcodebuild
   caffeinate -i xcodebuild -workspace ios/MeshRouter.xcworkspace -configuration Release \
-    -derivedDataPath "$built" DEBUG_INFORMATION_FORMAT=dwarf "$@" build >>"$log" 2>&1
+    -derivedDataPath "$built" DEBUG_INFORMATION_FORMAT=dwarf \
+    DEPLOYMENT_POSTPROCESSING=YES "$@" build >>"$log" 2>&1
 }
 
 # In one piece, so that bash has read all of it before a build of 20 minutes.

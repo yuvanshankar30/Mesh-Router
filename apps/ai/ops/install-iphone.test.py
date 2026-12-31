@@ -129,6 +129,8 @@ class Install(unittest.TestCase):
         self.assertEqual(self.saved.read_text(), f"site={SITE}\napp={APP}\nteam={TEAM}\n")
         builds = [line for line in self.calls.splitlines() if line.startswith("xcodebuild -workspace")]
         self.assertEqual([("MeshRouterWatch" in b, f"id={PHONE}" in b) for b in builds], [(True, False), (False, True)])
+        # Both builds leave out the names of functions, a quarter of the app.
+        self.assertTrue(all("DEPLOYMENT_POSTPROCESSING=YES" in b for b in builds), builds)
         self.assertIn(f"process launch --device {PHONE} {APP}", self.calls)
         # Seven days later: the same, without the settings.
         code, out = self.run_it(env={})
