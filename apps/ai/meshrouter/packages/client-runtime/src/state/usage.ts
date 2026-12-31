@@ -109,8 +109,9 @@ export async function refreshUsageLimits<A>(
     return await entry.done;
   } finally {
     if (limitsRefreshes.get(environmentId) === entry) limitsRefreshes.delete(environmentId);
+    // Under the five-minute timers that ask, or every second tick would be refused.
     // oxlint-disable-next-line effecttsgo/global-date -- plain async function that stamps the next allowed automatic refresh
-    limitsRefreshAfter.set(environmentId, Date.now() + 5 * 60_000);
+    limitsRefreshAfter.set(environmentId, Date.now() + (automatic ? 4 : 5) * 60_000);
   }
 }
 

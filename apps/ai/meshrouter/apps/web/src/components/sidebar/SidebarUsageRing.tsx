@@ -1,15 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
-import {
-  collectLimitAccounts,
-  collectLimitPools,
-  displayLimitWindows,
-  type UsageRing,
-  usageRing,
-  withReadableLimits,
-} from "@t3tools/shared/usageLimits";
-import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { environmentPresentations } from "../../state/presentation";
@@ -17,10 +8,15 @@ import { serverEnvironment } from "../../state/server";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { cn } from "../../lib/utils";
-import { providerClients } from "../settings/providerDriverMeta";
+import { type AccountLimitWindow, tightestAccountWindow } from "../usage/accountLimits";
+import {
+  AccountLimitCompactList,
+  useAccountLimitSections,
+  useLimitWords,
+} from "../usage/AccountLimitViews";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuButton } from "../ui/sidebar";
-import { limitsAreOld, windowUsageSummary } from "./SidebarUsageRing.logic";
+import { limitsAreOld } from "./SidebarUsageRing.logic";
 
 const REFRESH_MS = 5 * 60_000;
 /** Under the timer's period, so limits read at the last tick are old at this one. */
@@ -30,16 +26,12 @@ const SETTLE_MS = 20_000;
 const RADIUS = 8;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-/**
- * Every computer's account limits: the last known ones at once, read again when they are old while
- * the page shows.
- */
-function useLimitPools() {
+/** Reads the computers' account limits again when they are old, while the page shows. */
+function useLimitRefresh() {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
-  const [now, setNow] = useState(() => Date.now());
   const connected = [...presentations]
     .filter(
       ([, presentation]) =>
@@ -50,11 +42,10 @@ function useLimitPools() {
   const refreshLimits = useStableCallback(() => {
     if (document.visibilityState !== "visible") return;
     const at = Date.now();
-    setNow(at);
-    const old = connected.filter((environmentId) =>
-      limitsAreOld(presentations.get(environmentId)?.serverConfig?.providers ?? [], at, OLD_MS),
-    );
-    if (old.length === 0) return;
+    const old = connected.filter((environmentId) => {
+      const config = presentations.get(environmentId)?.serverConfig;
+      return limitsAreOld(config?.providers ?? [], at, OLD_MS, config?.usageLimitSources);
+    });
     void Promise.allSettled(
       old.map((environmentId) =>
         refreshUsageLimits(
@@ -63,7 +54,7 @@ function useLimitPools() {
           true,
         ),
       ),
-    ).then(() => setNow(Date.now()));
+    );
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the computers' limits on a timer
   useEffect(() => {
@@ -80,17 +71,18 @@ function useLimitPools() {
       document.removeEventListener("visibilitychange", refreshLimits);
     };
   }, [connectedKey, refreshLimits]);
-  return {
-    pools: collectLimitPools(collectLimitAccounts(withReadableLimits(presentations)), now),
-    now,
-    refreshLimits,
-  };
+  return refreshLimits;
 }
 
-const usedClassName = (usedPercent: number) =>
-  usedPercent >= 95 ? "text-error" : usedPercent >= 80 ? "text-warning" : "text-info";
+const TONE_CLASS = {
+  neutral: "text-sidebar-foreground",
+  warning: "text-warning",
+  error: "text-error",
+} as const;
 
-function Ring({ ring }: { ring: UsageRing | null }) {
+/** The ring fills as the allowance is used, so a nearly spent account is easy to see. */
+function Ring({ window }: { window: AccountLimitWindow | null }) {
+  const used = window?.remaining == null ? 0 : 100 - window.remaining;
   return (
     <svg aria-hidden viewBox="0 0 20 20" className="size-5 -rotate-90">
       <circle
@@ -101,7 +93,7 @@ function Ring({ ring }: { ring: UsageRing | null }) {
         strokeWidth="2.5"
         className="stroke-sidebar-foreground/20"
       />
-      {ring === null || ring.usedPercent <= 0 ? null : (
+      {used <= 0 ? null : (
         <circle
           cx="10"
           cy="10"
@@ -109,21 +101,27 @@ function Ring({ ring }: { ring: UsageRing | null }) {
           fill="none"
           strokeWidth="2.5"
           strokeLinecap="round"
-          strokeDasharray={`${(CIRCUMFERENCE * ring.usedPercent) / 100} ${CIRCUMFERENCE}`}
-          className={cn("stroke-current", usedClassName(ring.usedPercent))}
+          strokeDasharray={`${(CIRCUMFERENCE * used) / 100} ${CIRCUMFERENCE}`}
+          // On the arc itself: the sidebar button recolors its direct icons.
+          className={cn("stroke-current", window && TONE_CLASS[window.tone])}
         />
       )}
     </svg>
   );
 }
 
-/** How much of the account limits is used, as a ring; pressing it lists every provider. */
+/** The account closest to a limit, as a ring; pressing it lists every account. */
 export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
   const gt = useGT();
-  const m = useMessages();
-  const { pools, now, refreshLimits } = useLimitPools();
-  const ring = usageRing(pools);
+  const { sections, now } = useAccountLimitSections();
+  const words = useLimitWords();
+  const refreshLimits = useLimitRefresh();
+  const tightest = tightestAccountWindow(sections);
   const [open, setOpen] = useState(false);
+  const label =
+    tightest === null
+      ? gt`Usage`
+      : `${tightest.row.name}, ${tightest.window.label}, ${words(tightest.window, now).value}`;
   return (
     <Popover
       open={open}
@@ -133,76 +131,28 @@ export function SidebarUsageRing({ onOpenUsage }: { onOpenUsage: () => void }) {
       }}
     >
       <PopoverTrigger
-        render={
-          <SidebarMenuButton
-            size="icon"
-            aria-label={
-              ring === null ? gt`Usage` : gt`Usage, ${{ percent: ring.usedPercent }}% used`
-            }
-          />
-        }
+        render={<SidebarMenuButton size="icon" className="shrink-0" aria-label={label} />}
       >
-        <Ring ring={ring} />
+        <Ring window={tightest?.window ?? null} />
       </PopoverTrigger>
-      <PopoverPopup side="top" align="end" className="w-64">
-        <div className="flex flex-col gap-3 text-sm">
-          {ring === null ? (
-            <p className="text-muted-foreground">
-              <T>No account limits yet.</T>
-            </p>
-          ) : null}
-          {pools
-            .filter((pool) => pool.windows.length > 0)
-            .map((pool) => (
-              <div key={pool.driver} className="flex flex-col gap-1.5">
-                <span className="font-medium">
-                  {providerClients.get(pool.driver)?.label ?? pool.driver}
-                </span>
-                {displayLimitWindows(pool).map((window) => {
-                  const summary = windowUsageSummary(window);
-                  const resetsIn =
-                    summary.resetWindow === null
-                      ? null
-                      : formatResetsIn(summary.resetWindow, now, m);
-                  return (
-                    <div key={`${window.kind}:${window.id}`} className="flex flex-col gap-1">
-                      <span className="flex justify-between gap-2 text-xs text-muted-foreground">
-                        <span className="min-w-0 truncate">{window.label}</span>
-                        <span className="tabular-nums">
-                          {gt`${{ used: window.usedPercent }}% used`}
-                        </span>
-                      </span>
-                      <span className="h-1 overflow-hidden rounded-full bg-foreground/10">
-                        <span
-                          className={cn(
-                            "block h-full rounded-full bg-current",
-                            usedClassName(window.usedPercent),
-                          )}
-                          style={{ width: `${window.usedPercent}%` }}
-                        />
-                      </span>
-                      {resetsIn === null && summary.out === 0 ? null : (
-                        <span className="flex justify-between gap-2 text-2xs text-muted-foreground">
-                          {resetsIn === null ? null : <span>{resetsIn}</span>}
-                          {summary.out > 0 ? (
-                            <span>
-                              {gt`${{ out: summary.out }} of ${{ total: summary.total }} accounts out`}
-                            </span>
-                          ) : null}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+      <PopoverPopup side="top" align="end" padding="none" className="w-80">
+        <div className="flex max-h-[min(440px,var(--available-height))] flex-col">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-3 py-3">
+            {sections.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                <T>No account limits yet.</T>
+              </p>
+            ) : (
+              <AccountLimitCompactList sections={sections} now={now} />
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
               setOpen(false);
               onOpenUsage();
             }}
-            className="cursor-pointer text-start text-xs text-muted-foreground hover:text-foreground"
+            className="shrink-0 cursor-pointer border-t border-border/60 px-3 py-2 text-start text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <T>Open Usage</T>
           </button>

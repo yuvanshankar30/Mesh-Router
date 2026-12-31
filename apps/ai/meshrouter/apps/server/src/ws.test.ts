@@ -457,6 +457,7 @@ const makeLayerConfigSources = () => {
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
         refresh: Effect.void,
+        automaticRefresh: Effect.void,
         consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
       }),
     ),
@@ -2283,6 +2284,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           ? { snapshotForCwd: () => Effect.die("snapshotForCwd is not called in this test") }
           : {}),
       });
+    const hubReads: Array<string> = [];
     const configRpcServices = Layer.mergeAll(
       layerServerConfigRpcServices("config-test"),
       overrideService(ProviderRegistry.ProviderRegistry, {
@@ -2292,6 +2294,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         ),
         refresh: () => Effect.sync(() => registryProviders),
         refreshWorkspaceSnapshot: () => Effect.sync(() => registryProviders),
+        refreshUsageLimits: () => Effect.sync(() => registryProviders),
       }),
       overrideService(ProjectService.ProjectService, {
         workspaceScanDirectory: (cwd) => Effect.succeed(cwd),
@@ -2305,7 +2308,8 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         UsageLimitSources.UsageLimitSources.of({
           current: Effect.succeed([]),
           streamChanges: Stream.make([]),
-          refresh: Effect.void,
+          refresh: Effect.sync(() => void hubReads.push("fresh")),
+          automaticRefresh: Effect.sync(() => void hubReads.push("automatic")),
           consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
         }),
       ),
@@ -2519,6 +2523,19 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     assert.notEqual(redescribed.payload.providers[0]?.catalogDigest, digest);
     yield* server.write(0, { _tag: "Ack", requestId: lightRequest });
 
+    // An automatic limits ask shares the hubs' last reading; only a fresh one reads them again.
+    for (const fresh of [false, true]) {
+      yield* server.write(0, {
+        _tag: "Request",
+        id: RpcMessage.RequestId(`limits-${String(fresh)}`),
+        tag: WS_METHODS.serverRefreshProviders,
+        payload: { limitsOnly: true, fresh },
+        headers: Headers.empty,
+      });
+      assert.deepEqual(yield* Queue.take(responses), { providers: [] });
+    }
+    assert.deepEqual(hubReads, ["automatic", "fresh"]);
+
     // A caller that only waits for a machine refresh gets no provider list back.
     yield* server.write(0, {
       _tag: "Request",
@@ -2718,6 +2735,7 @@ it.effect(
               ),
             ),
             refresh: Effect.void,
+            automaticRefresh: Effect.void,
             consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
           }),
         ),

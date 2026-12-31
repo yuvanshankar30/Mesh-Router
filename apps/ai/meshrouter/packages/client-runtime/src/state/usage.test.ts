@@ -158,4 +158,21 @@ describe("limits refresh cooldown", () => {
     expect(newCheck).toHaveBeenCalledTimes(1);
     expect(otherManual).not.toHaveBeenCalled();
   });
+
+  it("asks again after 4 minutes, so the 5-minute timer is never refused", async () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      const id = EnvironmentId.make("limits-cooldown");
+      const ask = vi.fn(async () => "limits");
+      await refreshUsageLimits(id, ask, true);
+      vi.setSystemTime(4 * 60_000 - 1);
+      await refreshUsageLimits(id, ask, true);
+      expect(ask).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(4 * 60_000);
+      await refreshUsageLimits(id, ask, true);
+      expect(ask).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

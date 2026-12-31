@@ -216,7 +216,6 @@ export function UsagePage() {
   const metric = preferences.metric;
   const showingLimits = metric === "limits";
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [limitsNow, setLimitsNow] = useState(() => Date.now());
   const refreshingRef = useRef(false);
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
@@ -274,11 +273,10 @@ export function UsagePage() {
     });
   };
   const selectMetric = (nextMetric: UsageMetric) => {
-    if (nextMetric === "limits") setLimitsNow(Date.now());
     updatePreferences({ metric: nextMetric });
   };
   const refreshLimits = (automatic = false) =>
-    // Settled so the timestamp still advances when a refresh throws.
+    // Settled so one computer's failure does not hide that the others answered.
     settlePromise(() =>
       Promise.all(
         Array.from(presentations, ([environmentId, presentation]) => {
@@ -297,7 +295,6 @@ export function UsagePage() {
         }),
       ),
     ).then((result) => {
-      setLimitsNow(Date.now());
       if (!AsyncResult.isSuccess(result)) throw Cause.squash(result.cause);
     });
   const onUsageKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -550,7 +547,7 @@ export function UsagePage() {
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer width="wide">
-            {accessPrompts.length > 0 ? (
+            {accessPrompts.length > 0 && !showingLimits ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
               <div className="flex flex-col items-start gap-3">
@@ -569,7 +566,7 @@ export function UsagePage() {
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}
                 hiddenProviders={hiddenProviders}
-                now={limitsNow}
+                accessPrompts={accessPrompts}
               />
             ) : shown === null ? (
               <UsageSkeleton />
@@ -1427,7 +1424,7 @@ function UsageEnvironmentFilter({
   );
   const allSelected = selectedEnvironmentIds === null;
   const label = allSelected
-    ? gt`All environments`
+    ? gt`All computers`
     : selectedEnvironments.length === 1
       ? selectedEnvironments[0]!.label
       : gt`${plural(
@@ -1449,7 +1446,7 @@ function UsageEnvironmentFilter({
           {showUsageStatus && hasIssue ? (
             <CircleAlertIcon
               className="size-3.5 text-warning-foreground"
-              aria-label={gt`Some environments could not report usage`}
+              aria-label={gt`Some computers could not report usage`}
             />
           ) : (
             <ChevronDownIcon
@@ -1476,7 +1473,7 @@ function UsageEnvironmentFilter({
           closeOnClick={false}
           onCheckedChange={(checked) => onSelectionChange(checked ? null : new Set())}
         >
-          <T>All environments</T>
+          <T>All computers</T>
         </MenuCheckboxItem>
         <MenuSeparator />
         {orderedEnvironments.map((environment, index) => {
@@ -1550,12 +1547,12 @@ function UsageEnvironmentFilter({
         })}
         {environments.length === 0 ? (
           <p className="px-2 py-2 text-xs text-muted-foreground">
-            <T>No environments connected.</T>
+            <T>No computers connected.</T>
           </p>
         ) : null}
         {showUsageStatus && isPartial ? (
           <p className="px-2 py-2 text-xs text-muted-foreground">
-            <T>Totals are partial while selected environments scan.</T>
+            <T>Totals are partial while selected computers scan.</T>
           </p>
         ) : null}
         {showUsageStatus ? (
