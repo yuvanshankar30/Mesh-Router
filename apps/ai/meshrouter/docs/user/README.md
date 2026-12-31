@@ -69,7 +69,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 - [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, and agent browser access.
 - [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
-- [Voice input](./voice-input.md) — On-device, computer, and cloud speech-to-text dictation and transcript cleanup.
+- [Voice input](./voice-input.md) — Dictation on iPhone, Apple Watch, the web and the Mac app.
 - [Prompt links](./prompt-links.md) — Shareable prefilled draft links and chat links.
 
 ### Projects, automation & customization
@@ -78,7 +78,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 - [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
-- [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
+- [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, and PR descriptions.
 - [Plugins, MCP servers and skills](./tools.md) — The Plugins page, adding MCP servers for every agent, and hiding skills.
 - [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and computer themes.
 - [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.

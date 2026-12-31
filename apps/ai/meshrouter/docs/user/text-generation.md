@@ -1,6 +1,6 @@
 # Text generation models
 
-MeshRouter uses an LLM for lightweight background text tasks: chat titles, branch names, commit messages, PR titles/descriptions, and voice transcript cleanup. Configure the default in **Settings → Chats → Text generation model** (overridable separately in the phone app's **Settings → Source control & issues** and the phone app's **Settings → Voice**).
+MeshRouter uses an LLM for lightweight background text tasks: chat titles, branch names, commit messages, and PR titles/descriptions. Configure the default in **Settings → Chats → Text generation model** (overridable separately in the phone app's **Settings → Source control & issues** and the phone app's **Settings → Voice**).
 
 By default, a coding agent handles these tasks by starting a session per request. Adding a dedicated **text generator** API is usually much faster and cheaper.
 
