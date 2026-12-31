@@ -1,6 +1,6 @@
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
-import { envNamesOf, withBothEnvNames } from "@t3tools/contracts/envNames";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@meshrouter/contracts/desktopBootstrap";
+import { envNamesOf, withBothEnvNames } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -17,7 +17,7 @@ import * as CliError from "effect/cli/CliError";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Schema from "effect/Schema";
 
-import { CLI_RELEASE_BASE_URL_ENV, cliVersionOutput } from "@t3tools/shared/cliRelease";
+import { CLI_RELEASE_BASE_URL_ENV, cliVersionOutput } from "@meshrouter/shared/cliRelease";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -91,7 +91,7 @@ const resolveBootServiceLogPath = Effect.fn("cloud.boot_service.resolve_log_path
   const path = yield* Path.Path;
   const homeDir = yield* launchdHomeDir;
   if (homeDir === "") return path.join(logsDir, BOOT_SERVICE_LOG_FILE);
-  // launchd opens these before t3 runs and may lack access to an external MeshRouter home.
+  // launchd opens these before meshrouter runs and may lack access to an external MeshRouter home.
   return path.join(homeDir, "Library", "Logs", names.logFolder, BOOT_SERVICE_LOG_FILE);
 });
 
@@ -170,8 +170,10 @@ export function renderBootServiceUnit(
     // Under both names: after a rollback, an older program runs from this unit.
     ...Object.entries(
       withBothEnvNames({
-        T3CODE_HOME: plan.baseDir,
-        ...(plan.installBinDir === undefined ? {} : { T3CODE_INSTALL_BIN_DIR: plan.installBinDir }),
+        MESHROUTER_HOME: plan.baseDir,
+        ...(plan.installBinDir === undefined
+          ? {}
+          : { MESHROUTER_INSTALL_BIN_DIR: plan.installBinDir }),
         [SERVICE_UNIT_ENV]: names.unitFile,
       }),
     ).map(([name, value]) => `Environment=${name}=${quoteSystemdValue(value)}`),
@@ -190,7 +192,7 @@ export function renderBootServiceUnit(
     // protection of user.slice and user@.service, which only root can grant.
     "MemoryLow=1536M",
     // A user manager's own score, the lowest it may set: below its other services (200) and agents (300).
-    // `t3 service protect` lowers it further through a drop-in.
+    // `meshrouter service protect` lowers it further through a drop-in.
     "OOMScoreAdjust=100",
     `StandardOutput=append:${escapeSystemdSpecifiers(plan.logPath)}`,
     `StandardError=append:${escapeSystemdSpecifiers(plan.logPath)}`,
@@ -262,8 +264,8 @@ export function renderBootServicePlist(
     program: plan.program,
     environment: {
       PATH: options.environmentPath,
-      T3CODE_HOME: plan.baseDir,
-      T3CODE_INSTALL_BIN_DIR: plan.installBinDir,
+      MESHROUTER_HOME: plan.baseDir,
+      MESHROUTER_INSTALL_BIN_DIR: plan.installBinDir,
       [SERVICE_UNIT_ENV]: names.plistFile,
     },
     homeDir: options.homeDir,
@@ -286,7 +288,7 @@ export function renderBootServicePlist(
 const LAUNCHD_HANDOFF_SCRIPT =
   'plist=$1; target=$2; shift 2; "$@"; status=$?; rm -f "$plist"; launchctl bootout "$target" >/dev/null 2>&1 || true; exit "$status"';
 
-// Shell, not `t3 service restart`: the unit's launcher copy lacks the modules a CLI command loads.
+// Shell, not `meshrouter service restart`: the unit's launcher copy lacks the modules a CLI command loads.
 const LAUNCHD_RELOAD_SCRIPT =
   'launchctl bootout --wait "$1"; launchctl enable "$1"; launchctl bootstrap "$2" "$3" || launchctl bootstrap "$2" "$3"';
 
@@ -858,8 +860,8 @@ type BootServiceProblem = typeof BootServiceProblem.Type;
 export function formatBootServiceProblem(
   problem: BootServiceProblem,
   commands: { readonly install: string; readonly restart: string } = {
-    install: "t3 service install",
-    restart: "t3 service restart",
+    install: "meshrouter service install",
+    restart: "meshrouter service restart",
   },
 ): string {
   switch (problem) {
@@ -907,7 +909,7 @@ export class BootServiceDowngradeRefusedError extends Schema.TaggedError<BootSer
   },
 ) {
   override get message(): string {
-    return `Refusing to replace t3@${this.installedVersion} with older t3@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
+    return `Refusing to replace meshrouter@${this.installedVersion} with older meshrouter@${this.targetVersion}. Run the command again with --allow-downgrade to continue.`;
   }
 }
 
@@ -922,7 +924,7 @@ export class BootServiceOtherBaseDirError extends Schema.TaggedError<BootService
   },
 ) {
   override get message(): string {
-    return `The MeshRouter service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`t3 service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
+    return `The MeshRouter service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`meshrouter service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
   }
 
   // A refusal the user fixes by rerunning, so the CLI prints the message, not a stack trace.
@@ -994,7 +996,7 @@ export class BootService extends Context.Service<
     readonly uninstall: Effect.Effect<boolean, BootServiceError>;
     readonly status: Effect.Effect<BootServiceStatus, BootServiceError>;
   }
->()("t3/cloud/bootService") {}
+>()("meshrouter/cloud/bootService") {}
 
 export interface BootServiceHost {
   readonly execPath: string;
@@ -1020,7 +1022,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const xdgConfigHome = yield* Config.String("XDG_CONFIG_HOME").pipe(Config.withDefault(""));
   const installerPath = yield* Config.String("PATH").pipe(Config.withDefault(""));
   const installBinDir = Option.getOrUndefined(
-    yield* Config.String("T3CODE_INSTALL_BIN_DIR").pipe(Config.option),
+    yield* Config.String("MESHROUTER_INSTALL_BIN_DIR").pipe(Config.option),
   );
   const xdgRuntimeDir = yield* Config.String("XDG_RUNTIME_DIR").pipe(Config.withDefault(""));
   // Root under sudo must not reach or start a separate root service.
@@ -1386,7 +1388,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     ).pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
   const planForUnit = (unit: string): BootServicePlan => {
     const effectiveInstallBinDir =
-      installBinDir || serviceUnitEnvironmentValueOf(unit, "T3CODE_INSTALL_BIN_DIR");
+      installBinDir || serviceUnitEnvironmentValueOf(unit, "MESHROUTER_INSTALL_BIN_DIR");
     return effectiveInstallBinDir ? { ...plan, installBinDir: effectiveInstallBinDir } : plan;
   };
   // `__service-launcher` loads only Node built-ins, so the executable alone is the launcher.
@@ -1637,7 +1639,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       environment: {
         HOME: homeDir,
         PATH: environmentPath,
-        T3CODE_INSTALL_BIN_DIR: installBinDir,
+        MESHROUTER_INSTALL_BIN_DIR: installBinDir,
         // Empty, so it is filled from neither name.
         [SERVICE_UNIT_ENV]: "",
       },
@@ -1831,7 +1833,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                       // PowerShell has no inline variable assignment; the launcher takes a flag.
                       recoveryCommand: windows
                         ? `& ${launcher(installedVersion)} __service-launcher --base-dir ${quote(input.baseDir)}`
-                        : `T3CODE_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
+                        : `MESHROUTER_HOME=${quote(input.baseDir)} ${launcher(installedVersion)} __service-launcher`,
                     }
                   : {},
               );

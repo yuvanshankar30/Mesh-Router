@@ -8,11 +8,11 @@ import {
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
-} from "@t3tools/contracts/preview";
+} from "@meshrouter/contracts/preview";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -40,7 +40,7 @@ const platformLayer = NodeHttpPlatform.layer.pipe(Layer.provideMerge(NodeService
 const makeRealAuthLayer = () => {
   const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const layerConfig = ServerConfig.layerTest(process.cwd(), {
-    prefix: "t3-preview-stream-auth-",
+    prefix: "mesh-preview-stream-auth-",
   }).pipe(Layer.provide(layerNode));
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerSecretStore = ServerSecretStore.layer.pipe(
@@ -362,7 +362,7 @@ it.effect.each([
     const response = yield* Effect.promise(() =>
       handler(
         new Request(
-          `http://t3.test/api/preview-stream/ws?threadId=thread&tabId=tab${ticketParam}`,
+          `http://meshrouter.test/api/preview-stream/ws?threadId=thread&tabId=tab${ticketParam}`,
           {
             headers: { upgrade: "websocket" },
           },
@@ -377,7 +377,7 @@ it.effect.each([
 it.effect("serves a tab's download only to an authorized session", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const path = `${yield* fs.makeTempDirectoryScoped({ prefix: "t3-download-" })}/file`;
+    const path = `${yield* fs.makeTempDirectoryScoped({ prefix: "mesh-download-" })}/file`;
     yield* fs.writeFileString(path, "report contents");
     const requests: Array<unknown> = [];
     const browser = ServerBrowser.ServerBrowser.of({
@@ -399,7 +399,7 @@ it.effect("serves a tab's download only to an authorized session", () =>
         const { ticket } = yield* issueMediaTicket(auth, scopes);
         return yield* Effect.promise(() => handler(new Request(`${url}&wsTicket=${ticket}`)));
       });
-    const base = "http://t3.test/api/preview-stream/download?threadId=thread&tabId=tab";
+    const base = "http://meshrouter.test/api/preview-stream/download?threadId=thread&tabId=tab";
     const denied = yield* serve([], `${base}&id=download-1`);
     expect(denied.status).toBe(403);
     expect(requests).toEqual([]);
@@ -454,7 +454,7 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
         return yield* Effect.promise(() =>
           handler(
             new Request(
-              `http://t3.test/api/preview-stream/upload?threadId=thread&tabId=tab&chooser=${chooser}&wsTicket=${ticket}`,
+              `http://meshrouter.test/api/preview-stream/upload?threadId=thread&tabId=tab&chooser=${chooser}&wsTicket=${ticket}`,
               { method: "POST", body },
             ),
           ),
@@ -488,13 +488,13 @@ const decodeHostSetup = Schema.decodeUnknownEffect(Schema.fromJsonString(Preview
 it.effect.each([
   {
     error: new PreviewBrowserHost.PreviewBrowserSandboxError({
-      setupCommand: "sudo t3 browser setup",
+      setupCommand: "sudo meshrouter browser setup",
     }),
     need: "sandbox",
   },
   {
     error: new PreviewBrowserHost.PreviewBrowserLibrariesError({
-      setupCommand: "sudo t3 browser setup",
+      setupCommand: "sudo meshrouter browser setup",
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
@@ -502,7 +502,7 @@ it.effect.each([
   {
     error: new PreviewBrowserHost.PreviewBrowserLibrariesError({
       setupCommand:
-        "sudo /home/a-long-username/.local/share/t3code/bin/t3 browser setup --base-dir /home/a-long-username/.t3",
+        "sudo /home/a-long-username/.local/share/meshrouter/bin/meshrouter browser setup --base-dir /home/a-long-username/.meshrouter",
       libraries: ["libnss3.so"],
     }),
     need: "libraries",
@@ -549,7 +549,7 @@ it.effect.each([
     expect(code).toBe(PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE);
     expect(yield* decodeHostSetup(reason)).toEqual({
       need,
-      command: command ?? "sudo t3 browser setup",
+      command: command ?? "sudo meshrouter browser setup",
     });
     expect(messages.map((message) => JSON.parse(message))).toEqual([
       { type: "hostSetup", need, command: error.setupCommand },

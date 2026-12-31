@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 

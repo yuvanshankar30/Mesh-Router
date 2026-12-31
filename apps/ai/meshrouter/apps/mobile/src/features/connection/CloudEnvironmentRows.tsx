@@ -6,13 +6,13 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   hasSavedBearerRoute,
   type EnvironmentConnectionPhase,
-} from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   EnvironmentMachineKind,
   ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { Pressable, type TextLayoutEvent, useWindowDimensions, View } from "react-native";
@@ -23,7 +23,7 @@ import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { lineLimit } from "../../lib/lineLimit";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
-import type { MarkedText } from "@t3tools/client-runtime/errors";
+import type { MarkedText } from "@meshrouter/client-runtime/errors";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
@@ -159,7 +159,7 @@ function CloudEnvironmentRowsContent(
           collapsable={false}
           className="gap-3 rounded-[24px] border-continuous bg-grouped-card p-5"
         >
-          <Text className="text-base font-t3-medium text-foreground">
+          <Text className="text-base font-mesh-medium text-foreground">
             {gt`Could not load ${{ product: "MeshRouter Connect" }} computers`}
           </Text>
           <Text className="text-sm text-foreground-muted">{controller.relayDiscovery.error}</Text>

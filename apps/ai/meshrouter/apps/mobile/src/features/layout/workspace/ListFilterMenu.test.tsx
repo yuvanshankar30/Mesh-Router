@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real filter pill; only the native views it draws with are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real filter pill; only the native views it draws with are stood in */
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";

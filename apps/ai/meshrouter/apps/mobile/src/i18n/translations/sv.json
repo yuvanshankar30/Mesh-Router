@@ -3725,7 +3725,7 @@
   "643ce90b70e3e880": "Worktrees",
   "bc8eac5a8919c85d": "Underhåll",
   "e6535d88f90039cc": "Ärv",
-  "750644884d474a34": "Använd repots t3.json, eller den aktuella utcheckningen.",
+  "48df7f1ddc16c85c": "Använd repots meshrouter.json, eller den aktuella utcheckningen.",
   "112aa42155af0019": "Fråga före kommandon och filändringar.",
   "3f046b9e4db36b46": "Godkänn ändringar automatiskt, fråga före andra åtgärder.",
   "9fcf43f2644e7fe9": "Leverantörer som stöder det godkänner rutinåtgärder; andra frågar fortfarande.",
@@ -3734,7 +3734,7 @@
   "5289ecdc32c9f73d": "Visa svaret när agenten är klar.",
   "edb858c509e59378": "Färdiga stycken",
   "4049cded13bd35e9": "Visa varje stycke eller kodblock när det är klart.",
-  "daf7725a67ee91fe": "Använd repots t3.json, eller initiera rekursivt.",
+  "f3bc27831119e641": "Använd repots meshrouter.json, eller initiera rekursivt.",
   "4f2415e4e64f745b": "Rekursivt",
   "ce56f2b3158d3b23": "Initiera även nästlade submoduler.",
   "6da640c1bb806b85": "Bara översta nivån",
@@ -11151,8 +11151,8 @@
       "host"
     ]
   ],
-  "f3e316ff9ac84c8f": [
-    "Eller kör `t3 auth connect-device approve ",
+  "13f989aa4d730f89": [
+    "Eller kör `meshrouter auth connect-device approve ",
     [
       "code"
     ],
@@ -11595,9 +11595,9 @@
   "fb761922741fe1c4": "Tidsgränsen nåddes vid avregistrering av mobil enhet hos reläet.",
   "3f2f592f75954336": "Tidsgränsen nåddes vid registrering av liveaktivitet hos reläet.",
   "0cf612f686bb2491": "Tidsgränsen nåddes för reläets ögonblicksbild av agentaktivitet.",
-  "aac81e62cf8cd19b": "Tidsgränsen nåddes vid uppslag av T3 Chat-länk hos reläet.",
-  "fd16edb8e14be650": "Tidsgränsen nåddes för begäran om T3 Chat-länk hos reläet.",
-  "3757a7e7e6614061": "Tidsgränsen nåddes vid borttagning av T3 Chat-länk hos reläet.",
+  "d390b53fef4dca42": "Tidsgränsen nåddes vid uppslag av partner chat-länk hos reläet.",
+  "acd63ef5022ecc46": "Tidsgränsen nåddes för begäran om partner chat-länk hos reläet.",
+  "7c6b63607b34e7ef": "Tidsgränsen nåddes vid borttagning av partner chat-länk hos reläet.",
   "3972e190f347696f": "Reläets URL måste vara ett säkert, absolut HTTPS-ursprung.",
   "ea5ada135b0ccf17": "Kunde inte byta ut reläets DPoP-åtkomsttoken.",
   "737d3906ffff5cc6": "Kunde inte byta ut reläets DPoP-åtkomsttoken:",
@@ -11611,20 +11611,20 @@
   "ec24a20f52d9a3a9": "Kunde inte registrera liveaktivitet hos reläet:",
   "3b970dd08cd01ad7": "Kunde inte läsa reläets ögonblicksbild av agentaktivitet.",
   "07e22f29bc10acdc": "Kunde inte läsa reläets ögonblicksbild av agentaktivitet:",
-  "63e5559bcec057a3": "Kunde inte läsa länkat T3 Chat-konto.",
-  "023665709a4a8cce": "Kunde inte läsa länkat T3 Chat-konto:",
-  "95d4efeeb910db27": "Kunde inte starta länkning av T3 Chat.",
-  "2a84feba2a5a0f50": "Kunde inte starta länkning av T3 Chat:",
-  "2574c185a04794cc": "Kunde inte ta bort länken till T3 Chat-kontot.",
-  "9aede2e3f482a399": "Kunde inte ta bort länken till T3 Chat-kontot:",
+  "db14691353d99802": "Kunde inte läsa länkat partner chat-konto.",
+  "137e68c8d50bf259": "Kunde inte läsa länkat partner chat-konto:",
+  "b9edc40fb7158ad1": "Kunde inte starta länkning av partner chat.",
+  "347b1a7506c0feac": "Kunde inte starta länkning av partner chat:",
+  "4ea535837b5ba17f": "Kunde inte ta bort länken till partner chat-kontot.",
+  "ca5cdbe1b04cf96f": "Kunde inte ta bort länken till partner chat-kontot:",
   "732a89aba392f0e2": "Reläet beviljade oväntade omfång för DPoP-åtkomsttoken.",
   "5f452876d6f22e93": "Kunde inte skapa DPoP-bevis för relätoken.",
   "5ccb5d6ac62fb4c4": "Kunde inte skapa DPoP-bevis för relä-begäran.",
   "93dd3fd5e552cbb6": "Kunde inte hämta sessionstoken för MeshRouter Connect.",
   "e82251adffac1404": "Tidsgränsen nåddes när sessionstoken för MeshRouter Connect skulle hämtas.",
   "00bbe9c6c4e63b2c": "Sessionstoken för MeshRouter Connect är inte tillgänglig.",
-  "367d1247074399a3": "Logga in på MeshRouter Connect innan du länkar T3 Chat.",
-  "91c81dea59828927": "Logga in på MeshRouter Connect innan du tar bort länken till T3 Chat.",
+  "dafab451ddd5d539": "Logga in på MeshRouter Connect innan du länkar partner chat.",
+  "3a7ffbccf1264d1b": "Logga in på MeshRouter Connect innan du tar bort länken till partner chat.",
   "df65b02e7f02c282": "Logga in på MeshRouter Connect innan du läser in reläets data.",
   "0d35f20f8b280725": "Kunde inte läsa in data från MeshRouter Connect.",
   "3d04fa76db44a4c8": [
@@ -12180,22 +12180,22 @@
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
   "a21dc78925a16ea3": "Skrivbordsappen startade igen utan att installera den förberedda uppdateringen.",
-  "a39fc2719a7760d6": [
-    "Uppdateringen till t3@",
+  "780b264e580e382e": [
+    "Uppdateringen till meshrouter@",
     [
       "version"
     ],
     " genomfördes."
   ],
-  "94a4108f41bb9fa7": [
-    "Uppdateringen till t3@",
+  "0d191056fa8ef25c": [
+    "Uppdateringen till meshrouter@",
     [
       "version"
     ],
     " återställdes."
   ],
-  "b0e78051d0f50f7d": [
-    "Uppdateringen till t3@",
+  "d81913718a0fdff0": [
+    "Uppdateringen till meshrouter@",
     [
       "version"
     ],
@@ -16669,12 +16669,12 @@
       "environment"
     ]
   ],
-  "063bcb497a48e505": [
+  "70a47508047e685e": [
     "Skapa en parkopplingskod på ",
     [
       "environment"
     ],
-    ", i dess Inställningar → Delning och åtkomst eller med `t3 auth pairing create`, och ange den här."
+    ", i dess Inställningar → Delning och åtkomst eller med `meshrouter auth pairing create`, och ange den här."
   ],
   "7faad0b047fe4aa9": "Skanna QR-kod",
   "5aecefdf7630f733": "Tryck för att skanna",
@@ -20327,8 +20327,8 @@
     ],
     " svarade inte"
   ],
-  "223de83399806c79": [
-    "Kör `t3 connect status` på ",
+  "a37bdbf4e538e6fd": [
+    "Kör `meshrouter connect status` på ",
     [
       "host"
     ],
@@ -25927,12 +25927,12 @@
     ],
     ")."
   ],
-  "0587d40098701289": [
+  "a6c4a65176549d9e": [
     "Reläet nekade länken: kontot har redan sitt maximala antal på ",
     [
       "maxTunnels"
     ],
-    " hanterade tunnlar. Ta bort länken till en dator, eller länka ett betalt T3 Chat-konto i kontoinställningarna för MeshRouter Connect på webben eller i skrivbordsappen. Pro höjer standardgränsen till ",
+    " hanterade tunnlar. Ta bort länken till en dator, eller länka ett betalt partner chat-konto i kontoinställningarna för MeshRouter Connect på webben eller i skrivbordsappen. Pro höjer standardgränsen till ",
     [
       "pro"
     ],
@@ -26071,15 +26071,15 @@
     ],
     " är inte ansluten."
   ],
-  "1c2af7d21756e0a3": [
-    "Kunde inte bekräfta att MeshRouter startade igen på t3@",
+  "3ed727cd09670129": [
+    "Kunde inte bekräfta att MeshRouter startade igen på meshrouter@",
     [
       "version"
     ],
     ". Anslut igen för att kontrollera resultatet av uppdateringen."
   ],
-  "124b4e4cbda5cb94": [
-    "Uppdateringen till t3@",
+  "8136fcaa408ed4fd": [
+    "Uppdateringen till meshrouter@",
     [
       "version"
     ],

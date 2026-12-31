@@ -2,7 +2,7 @@ import * as NodeOS from "node:os";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { OLD_CLAUDE_ENTRYPOINT } from "@t3tools/contracts/legacyNames";
+import { OLD_CLAUDE_ENTRYPOINT } from "@meshrouter/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -85,7 +85,7 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const homePath = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-home-" });
+        const homePath = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-claude-home-" });
         const host = {
           CLAUDE_CODE_ENTRYPOINT: "claude-desktop",
           CLAUDECODE: "1",

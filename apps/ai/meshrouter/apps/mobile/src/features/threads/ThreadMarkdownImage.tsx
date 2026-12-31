@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { assetImageCacheKey } from "@t3tools/client-runtime/state/asset-image-cache-key";
-import type { AssetResource } from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { assetImageCacheKey } from "@meshrouter/client-runtime/state/asset-image-cache-key";
+import type { AssetResource } from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -149,7 +149,7 @@ export function ThreadMarkdownImageView(props: {
     readImageSize(props.sourceKey) ??
     (props.uri === null && props.pendingSizeKey ? readImageSize(props.pendingSizeKey) : null);
   // An SVG's size comes from its parsed document, which is dropped a minute after its last reader.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps a parsed SVG's size for the row's next mount
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps a parsed SVG's size for the row's next mount
   useEffect(() => {
     if (svgSize) rememberImageSize(props.sourceKey, svgSize);
   }, [props.sourceKey, svgSize]);

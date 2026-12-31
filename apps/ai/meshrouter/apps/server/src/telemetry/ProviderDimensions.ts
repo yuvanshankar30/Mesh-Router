@@ -1,7 +1,7 @@
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { scrubModelId } from "@t3tools/shared/telemetryScrub";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { OrchestrationV2ThreadShell } from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { scrubModelId } from "@meshrouter/shared/telemetryScrub";
 
 import { BUNDLED_MODEL_MANIFEST } from "../provider/ModelManifest.ts";
 
@@ -216,7 +216,7 @@ export function handoffSettings(tool: string, args: unknown, result: unknown): F
         targetChosen: threads.some((thread) => asFields(thread).target !== undefined),
       };
     }
-    case "t3_thread_launch":
+    case "mesh_thread_launch":
       return defined({
         targetChosen: input.modelSelection !== undefined,
         workspace:
@@ -228,7 +228,7 @@ export function handoffSettings(tool: string, args: unknown, result: unknown): F
                 "existing_worktree",
               ]) ?? "root"),
       });
-    case "t3_thread_send":
+    case "mesh_thread_send":
       return defined({
         delivery: oneOf(stringField(output, "delivery"), [
           "started",
@@ -237,7 +237,7 @@ export function handoffSettings(tool: string, args: unknown, result: unknown): F
           "restarted",
         ]),
       });
-    case "t3_thread_send_attachments":
+    case "mesh_thread_send_attachments":
       return { delivery: "auto" };
     case "schedule_task": {
       // Omitting the input lets the server decide, so read the saved task.

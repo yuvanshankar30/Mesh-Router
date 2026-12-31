@@ -1,6 +1,6 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { normalizePreviewUrl } from "@t3tools/shared/preview";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { normalizePreviewUrl } from "@meshrouter/shared/preview";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Platform, Pressable, Share, View } from "react-native";
@@ -321,7 +321,7 @@ export function LocalPreviewScreen(props: {
                   onPress={() => allow(askedPort)}
                   className="min-h-11 justify-center px-2 active:opacity-70"
                 >
-                  <AppText className="font-t3-medium text-sm text-primary-text">
+                  <AppText className="font-mesh-medium text-sm text-primary-text">
                     {gt({ context: "verb, confirm button" })`Allow`}
                   </AppText>
                 </Pressable>

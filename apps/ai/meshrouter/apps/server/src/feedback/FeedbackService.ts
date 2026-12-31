@@ -1,6 +1,6 @@
 import * as NodeOS from "node:os";
 
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -34,7 +34,7 @@ import {
   FEEDBACK_TRACE_ITEM_TYPES,
   feedbackTraceWindow,
 } from "./FeedbackTrace.ts";
-import { scrubFeedback } from "@t3tools/shared/telemetryScrub";
+import { scrubFeedback } from "@meshrouter/shared/telemetryScrub";
 
 /** A requested report needs a thread with an active turn to show the user its card. */
 export class FeedbackApprovalError extends Schema.TaggedError<FeedbackApprovalError>()(
@@ -70,7 +70,7 @@ export class FeedbackService extends Context.Service<
       | FeedbackStorageError
     >;
   }
->()("t3/feedback/FeedbackService") {}
+>()("meshrouter/feedback/FeedbackService") {}
 
 const storageError = (cause: unknown) => new FeedbackStorageError({ cause });
 
@@ -193,7 +193,7 @@ const make = Effect.fn("FeedbackService.make")(function* (
           turns: input.turns,
           withText,
           sensitive,
-          t3Tools: mcpToolNames(),
+          meshTools: mcpToolNames(),
           driverOf: (candidate) =>
             providerList.find((provider) => provider.instanceId === candidate.providerInstanceId)
               ?.driver,

@@ -1,9 +1,9 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
 import type {
   SidebarProjectGroupingMode,
   SidebarProjectSortOrder,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { mSource, type M } from "gt-i18n";

@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, t3code/no-global-process-runtime -- Pi runs this extension in its own Node process without Effect.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, meshrouter/no-global-process-runtime -- Pi runs this extension in its own Node process without Effect.
 import {
   stripFrontmatter,
   type AgentToolResult,
@@ -306,7 +306,7 @@ function createMcpClient(endpoint: string, token: string) {
         {
           protocolVersion: PROTOCOL,
           capabilities: {},
-          clientInfo: { name: "t3-pi-mcp", version: "1.0.0" },
+          clientInfo: { name: "mesh-pi-mcp", version: "1.0.0" },
         },
         signal,
       );
@@ -332,7 +332,7 @@ function createMcpClient(endpoint: string, token: string) {
   };
 }
 
-export default async function t3McpExtension(pi: ExtensionAPI) {
+export default async function meshMcpExtension(pi: ExtensionAPI) {
   // RPC has no trust prompt, so Pi skips an untrusted folder's protected resources. Session
   // replacement reruns this factory without project_trust, and MeshRouter drops notices outside a turn,
   // so check each session's first turn. An explicit --no-approve is deliberate and stays quiet.
@@ -413,7 +413,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       typeof sections === "object" &&
       event.systemPromptOptions?.forceSystemPrompt === undefined
     ) {
-      sections.t3_code_session_type = sessionType;
+      sections.meshrouter_session_type = sessionType;
       return undefined;
     }
     return { systemPrompt: event.systemPrompt + "\n\n" + sessionType };
@@ -670,7 +670,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   if (endpoint === undefined || token === undefined) {
     pi.on("session_start", async (_event, ctx) => {
       ctx.ui.notify(
-        "t3-code MCP unavailable: T3_MCP_URL or T3_MCP_BEARER_TOKEN is missing.",
+        "meshrouter MCP unavailable: MESH_MCP_URL or MESH_MCP_BEARER_TOKEN is missing.",
         "warning",
       );
     });
@@ -691,8 +691,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     registered: ReadonlySet<string>,
     active: ReadonlyArray<string>,
   ) =>
-    registered.has("mcp__t3-code__" + name) &&
-    (isDeferred(name) || active.includes("mcp__t3-code__" + name));
+    registered.has("mcp__meshrouter__" + name) &&
+    (isDeferred(name) || active.includes("mcp__meshrouter__" + name));
   let catalog: ReadonlyArray<McpTool> = [];
 
   const client = createMcpClient(endpoint, token);
@@ -700,9 +700,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
 
   const registerTools = () => {
     // Preserve public names for saved loadouts and tool selectors. The alias,
-    // Pi's own MCP name for T3, reserves it against Pi's configured MCP servers.
+    // Pi's own MCP name for MeshRouter, reserves it against Pi's configured MCP servers.
     // model-only keeps it out of codemode.
-    const prefixes = supportsExposure ? ["mcp__t3-code__", ALIAS_PREFIX] : ["mcp__t3-code__"];
+    const prefixes = supportsExposure ? ["mcp__meshrouter__", ALIAS_PREFIX] : ["mcp__meshrouter__"];
     readOnlyMcpTools.clear();
     for (const tool of catalog) {
       const name = tool.name;
@@ -717,7 +717,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           // Pi records active declarations in the transcript even when hidden, and
           // estimates context from them. The model sees only the public schema;
           // MeshRouter's server still validates the arguments.
-          description: isAlias ? "Same as mcp__t3-code__" + name + "." : (tool.description ?? name),
+          description: isAlias
+            ? "Same as mcp__meshrouter__" + name + "."
+            : (tool.description ?? name),
           parameters: jsonSchemaToTypebox(isAlias ? { type: "object" } : tool.inputSchema),
           ...(supportsExposure ? { outputSchema: mcpOutputSchema(tool) } : {}),
           // Pi projects the whole transcript through the active tools' hooks. The
@@ -754,13 +756,13 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
             ) {
               content.push({
                 type: "text",
-                text: "MCP tool t3-code/" + name + " returned an error",
+                text: "MCP tool meshrouter/" + name + " returned an error",
               });
             }
             return {
               content,
               ...(result === undefined ? {} : { structuredContent: mcpScriptResult(result) }),
-              details: { server: "t3-code", tool: name },
+              details: { server: "meshrouter", tool: name },
               ...(isMcpToolError(result) ? { isError: true } : {}),
             };
           },
@@ -803,7 +805,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     const eagerSchemas = ctx?.model?.api === "openai-completions";
     const required = [
       ...(hasToolSearch ? ["tool_search"] : []),
-      ...(eagerSchemas ? catalog.map((tool) => "mcp__t3-code__" + tool.name) : []),
+      ...(eagerSchemas ? catalog.map((tool) => "mcp__meshrouter__" + tool.name) : []),
     ];
     const current = pi.getActiveTools();
     const missing = required.filter((name) => !current.includes(name));
@@ -818,7 +820,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
         (tool) =>
           registered.has(ALIAS_PREFIX + tool.name) &&
           followsPublicTool(tool.name, registered, loaded) &&
-          (!loaded.includes("mcp__t3-code__" + tool.name) ||
+          (!loaded.includes("mcp__meshrouter__" + tool.name) ||
             (!eagerSchemas && isDeferred(tool.name) && loaded.includes(ALIAS_PREFIX + tool.name))),
       )
       .map((tool) => ALIAS_PREFIX + tool.name);
@@ -836,7 +838,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     let renamed = false;
     const content = message.content.map((part) => {
       if (part.type !== "toolCall" || !part.name.startsWith(ALIAS_PREFIX)) return part;
-      const publicName = "mcp__t3-code__" + part.name.slice(ALIAS_PREFIX.length);
+      const publicName = "mcp__meshrouter__" + part.name.slice(ALIAS_PREFIX.length);
       if (!active.includes(publicName)) return part;
       renamed = true;
       return { ...part, name: publicName };
@@ -855,7 +857,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       await ensureStarted();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      ctx.ui.notify(`t3-code MCP unavailable: ${message}`, "warning");
+      ctx.ui.notify(`meshrouter MCP unavailable: ${message}`, "warning");
     }
   });
 
@@ -877,7 +879,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       event.systemPromptOptions?.forceSystemPrompt === undefined
     ) {
       // A full prompt override bypasses Pi's later section rendering.
-      sections.t3_code_orchestration = instructions;
+      sections.meshrouter_orchestration = instructions;
       return undefined;
     }
     return { systemPrompt: event.systemPrompt + "\n\n" + instructions };

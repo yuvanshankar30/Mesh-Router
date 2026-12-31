@@ -1,23 +1,24 @@
-import { SERVER_EXIT_CODE_MANAGED_POLICY } from "@t3tools/contracts/desktopBootstrap";
+import { SERVER_EXIT_CODE_MANAGED_POLICY } from "@meshrouter/contracts/desktopBootstrap";
 import {
   ManagedPolicyClient,
   ManagedPolicyDocument,
   type ManagedPolicyRemote,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   OLD_FOLDER,
   OLD_POLICY_FOLDER,
   OLD_POLICY_FOLDER_UNIX,
   OLD_POLICY_PLIST,
   OLD_POLICY_REGISTRY,
-} from "@t3tools/contracts/legacyNames";
+  OLD_POLICY_TOKEN,
+} from "@meshrouter/contracts/legacyNames";
 import {
   FOLDER,
   POLICY_FOLDER,
   POLICY_FOLDER_UNIX,
   POLICY_PLIST,
   POLICY_REGISTRY,
-} from "@t3tools/contracts/names";
+} from "@meshrouter/contracts/names";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -144,7 +145,7 @@ export const readManagedPolicyFile = Effect.fn("readManagedPolicyFile")(function
   return yield* decodeDocument(path, raw);
 });
 
-const REMOTE_POLICY_TYP = "t3-managed-policy+jwt";
+const REMOTE_POLICY_TYP = OLD_POLICY_TOKEN;
 // Startup waits for this, so an unreachable host must give way to the cached copy quickly.
 const REMOTE_POLICY_TIMEOUT = Duration.seconds(5);
 const REMOTE_POLICY_MAX_CHARACTERS = 1024 * 1024;
@@ -385,7 +386,7 @@ export class WindowsRegistry extends Context.Service<
       subkey: string,
     ) => Effect.Effect<RegistryKey | undefined, WindowsRegistryError>;
   }
->()("@t3tools/shared/managedPolicyFile/WindowsRegistry") {}
+>()("@meshrouter/shared/managedPolicyFile/WindowsRegistry") {}
 
 // (HKEY)(LONG)0x80000002, sign-extended to 64 bits.
 const HKEY_LOCAL_MACHINE = -0x7ffffffen;
@@ -426,14 +427,14 @@ export const layerWindowsRegistry = (loadFfi: () => Promise<typeof import("ffi-r
               throw new Error(`no registry access on ${architecture}`);
             }
             const { DataType, load, open } = await loadFfi();
-            open({ library: "t3-advapi32", path: "advapi32.dll" });
+            open({ library: "mesh-advapi32", path: "advapi32.dll" });
             const call = (
               funcName: string,
               paramsType: Array<(typeof DataType)[keyof typeof DataType]>,
               paramsValue: Array<unknown>,
             ): number =>
               load({
-                library: "t3-advapi32",
+                library: "mesh-advapi32",
                 funcName,
                 retType: DataType.I32,
                 paramsType,

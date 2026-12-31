@@ -1,4 +1,4 @@
-import type { PluginItem } from "@t3tools/contracts/plugins";
+import type { PluginItem } from "@meshrouter/contracts/plugins";
 import { mSource } from "gt-react";
 import { TagIcon } from "lucide-react";
 import { describe, expect, it } from "vite-plus/test";

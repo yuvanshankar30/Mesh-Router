@@ -4,14 +4,14 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import { describe, expect, it } from "vite-plus/test";
 
 const isWindows = HostProcess.Platform.defaultValue() === "win32";
 
 /** Holds four worker threads on a pipe nobody writes to, then asks for one more disk read. */
 const probe = (start: string, env: Record<string, string> = {}) => {
-  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-worker-threads-test-"));
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-worker-threads-test-"));
   try {
     const pipe = NodePath.join(dir, "pipe");
     NodeChildProcess.execFileSync("mkfifo", [pipe]);

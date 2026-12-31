@@ -378,11 +378,11 @@ build_failed() { explain "$1" >&2; stop "The build failed, so nothing was instal
 
 prepare() {
   echo "Preparing the project..."
-  export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=$app_id
+  export MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID=$app_id
   [ -z "$gate" ] || export MESHROUTER_GATE_URL=$gate
   # This leaves out what a free Apple ID can't sign: push, Sign in with Apple, and with them the
   # widgets and the share sheet. The normal build keeps them.
-  export APP_VARIANT=production T3CODE_IOS_PERSONAL_TEAM=1 CI=1
+  export APP_VARIANT=production MESHROUTER_IOS_PERSONAL_TEAM=1 CI=1
   # Xcode shortens /private/tmp to /tmp, and the bundler then finds no files.
   export PROJECT_ROOT=$mobile
   cd "$mobile"

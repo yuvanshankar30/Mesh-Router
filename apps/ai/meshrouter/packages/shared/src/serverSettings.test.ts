@@ -1,13 +1,13 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
   SecretProviderKind,
   ServerSettings,
   ServerSettingsPatch,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

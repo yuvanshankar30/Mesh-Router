@@ -1,8 +1,8 @@
-import { providerClients } from "@t3tools/client-runtime/provider-clients";
+import { providerClients } from "@meshrouter/client-runtime/provider-clients";
 import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@t3tools/contracts/providerUsageLimits";
+} from "@meshrouter/contracts/providerUsageLimits";
 import {
   collectLimitPools,
   displayLimitWindows,
@@ -12,8 +12,8 @@ import {
   remainingPercent,
   resetCountdown,
   usageLimitDisplayPercent,
-} from "@t3tools/shared/usageLimits";
-import { cursorUsageWindowDetails, formatDuration } from "@t3tools/shared/usageLimitsCopy";
+} from "@meshrouter/shared/usageLimits";
+import { cursorUsageWindowDetails, formatDuration } from "@meshrouter/shared/usageLimitsCopy";
 import { msg, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

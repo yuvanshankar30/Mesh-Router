@@ -1,6 +1,6 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
-import type { PullRequestActor } from "@t3tools/contracts/pullRequest";
+import type { ChangeRequestTerminology } from "@meshrouter/client-runtime/source-control-clients";
+import type { PullRequestActor } from "@meshrouter/contracts/pullRequest";
 import IconAlertTriangle from "@tabler/icons-react-native/IconAlertTriangle";
 import { Image } from "expo-image";
 import { useGT, select } from "gt-react-native";
@@ -75,7 +75,7 @@ export function PullRequestAvatar(props: {
       className="items-center justify-center rounded-full bg-grouped-card"
       style={{ width: size, height: size }}
     >
-      <Text className="font-t3-medium text-foreground-muted" style={{ fontSize: size * 0.45 }}>
+      <Text className="font-mesh-medium text-foreground-muted" style={{ fontSize: size * 0.45 }}>
         {props.actor ? [...props.actor.login][0]?.toUpperCase() : "?"}
       </Text>
     </View>

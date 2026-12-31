@@ -1,4 +1,4 @@
-import { OLD_DESKTOP_SCHEME } from "@t3tools/contracts/legacyNames";
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import { readPairingAppLink, resolveRemotePairingTarget } from "./remote.ts";

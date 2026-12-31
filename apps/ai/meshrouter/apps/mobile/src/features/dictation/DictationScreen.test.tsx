@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- draws a native screen in node: the dictation hook, voice session and controller are the real ones */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- draws a native screen in node: the dictation hook, voice session and controller are the real ones */
 import { RegistryContext } from "@effect/atom-react";
-import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
+import { VoiceTranscriptionError } from "@meshrouter/client-runtime/voice-input";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

@@ -1,8 +1,8 @@
 import type {
   OrchestrationV2TurnItem,
   OrchestrationV2TurnItemStatus,
-} from "@t3tools/contracts/orchestrationV2";
-import { commandDescription, commandFolder } from "@t3tools/shared/toolActivity";
+} from "@meshrouter/contracts/orchestrationV2";
+import { commandDescription, commandFolder } from "@meshrouter/shared/toolActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

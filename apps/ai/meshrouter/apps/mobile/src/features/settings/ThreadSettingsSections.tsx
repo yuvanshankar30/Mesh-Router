@@ -1,10 +1,10 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import { backgroundCompactionDescription } from "@meshrouter/client-runtime/contract-labels";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { Notice } from "../../components/ui/Notice";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import { type ServerSettingsPatch, DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { usePhoneChatList } from "../layout/workspace/usePhoneChatList";
 import { resolveGroupByProject } from "../threads/use-thread-list-shelf-preferences";
@@ -16,7 +16,7 @@ import type { ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
+import { supportsSharedSettingsSync } from "@meshrouter/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";

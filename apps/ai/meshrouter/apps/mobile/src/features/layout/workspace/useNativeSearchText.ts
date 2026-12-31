@@ -52,7 +52,7 @@ export function useNativeSearchText(input: {
     if (current.searchMode !== "resting" && current.query !== nativeTextRef.current)
       write(current.query);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes a query chosen outside the field, such as a recent search, into the native UISearchBar
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- pushes a query chosen outside the field, such as a recent search, into the native UISearchBar
   useEffect(() => {
     writeOutsideChange();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The query is read live, as the rendered one trails the keyboard.
@@ -62,7 +62,7 @@ export function useNativeSearchText(input: {
     restoredAppearanceRef.current = appearance;
     restore(reappeared || tab.searchMode !== "active");
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules a frame to restore the native search bar's text and focus when it comes back or its mode changes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- schedules a frame to restore the native search bar's text and focus when it comes back or its mode changes
   useEffect(() => {
     if (!tabActive) {
       restoredAppearanceRef.current = null;

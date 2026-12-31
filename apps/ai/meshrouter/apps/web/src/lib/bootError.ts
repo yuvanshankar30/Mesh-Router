@@ -1,11 +1,12 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
+import type { DesktopBridge, DesktopUpdateState } from "@meshrouter/contracts/ipc";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-// MeshRouter publishes no packages: `npx t3` would start the upstream project instead.
+// MeshRouter publishes no packages: never run it with `npx`.
 const FALLBACK_TRIAGE_COMMAND = "node apps/server/dist/bin.mjs triage";
 // A copy of MESHROUTER_SETUP_GUIDE_URL: this screen loads before the app, so it imports nothing.
 export const SETUP_GUIDE_URL =
   "https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md";
-const LAST_FAILURE_KEY = "t3code:boot-failed-at";
+const LAST_FAILURE_KEY = `${OLD_KEY}:boot-failed-at` as const;
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
 const MAX_ERROR_CHARS = 6_000;
@@ -33,7 +34,7 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
     if (state?.launcherPath) {
       // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
       return state.onPath && state.wslDistro === undefined
-        ? "t3 triage"
+        ? "meshrouter triage"
         : `${launcherCommand(state.launcherPath)} triage`;
     }
   } catch (error) {
@@ -311,11 +312,11 @@ export function showBootError(error: unknown) {
   const copyCommand = element("button", {
     className: "boot-error-icon",
     type: "button",
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
     title: "Copy command",
     innerHTML: COPY_ICON,
   });
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+  // oxlint-disable-next-line meshrouter/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
   copyCommand.setAttribute("aria-label", "Copy command");
   copyCommand.addEventListener("click", () =>
     copyText(
@@ -323,9 +324,9 @@ export function showBootError(error: unknown) {
       () => {
         copyCommand.innerHTML = CHECK_ICON;
         copyCommand.title = "Copied";
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+        // oxlint-disable-next-line meshrouter/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
         copyCommand.setAttribute("aria-label", "Copied");
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+        // oxlint-disable-next-line meshrouter/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
         announce("Copied to clipboard.");
       },
       (hint) => {
@@ -358,7 +359,7 @@ export function showBootError(error: unknown) {
       details,
       () => {
         copyDetails.textContent = "Copied";
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
+        // oxlint-disable-next-line meshrouter/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
         announce("Copied to clipboard.");
       },
       (hint) => {

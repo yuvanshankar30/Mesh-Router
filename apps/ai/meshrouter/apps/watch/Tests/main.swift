@@ -576,7 +576,7 @@ expect(["watch/thread": .answer(200, chatJSON)])
 let seen = try await model.chat("t1", on: "mac")
 check(model.knownAccounts(on: "mac") == listed && model.knownChat("t1", on: "mac") == seen, "kept for the next look")
 check(model.knownAccounts(on: "pc") == nil && model.knownChat("t1", on: "pc") == nil, "each computer has its own")
-for id in ["t2", "t3", "t4", "t5", "t6", "t7", "t8", "t8"] {
+for id in ["t2", "meshrouter", "t4", "t5", "t6", "t7", "t8", "t8"] {
     expect(["watch/thread": .answer(200, chatJSON)])
     _ = try await model.chat(id, on: "mac")
 }
@@ -1077,7 +1077,7 @@ let idleWithAgents = Chat(
     problem: nil, run: nil, account: "a1", model: "m1", options: [], messages: []
 )
 let idleNoAgents = Chat(
-    id: "t3", title: "Done", state: .done,
+    id: "meshrouter", title: "Done", state: .done,
     agents: Chat.Agents(running: 0, stoppable: 0, unreached: nil),
     problem: nil, run: nil, account: "a1", model: "m1", options: [], messages: []
 )
@@ -1250,7 +1250,7 @@ check(mine.notes.isEmpty && mine.home.computers[0].threads.count == 1, "added ag
 
 // One slow computer does not hold the others, and its answer still counts.
 PhoneLink.shared.computersReply = [renewed, handed[1]]
-expectOwn(["\(studioHost) home": .held(200, ownHome("env-s", "Studio", chat: "t3")), "attic.test home": atticHome])
+expectOwn(["\(studioHost) home": .held(200, ownHome("env-s", "Studio", chat: "meshrouter")), "attic.test home": atticHome])
 mine.patience = .milliseconds(50)
 let slowLook = Task { await mine.syncComputers(); await mine.refresh() }
 for _ in 0..<500 where mine.home.computers.count < 2 || mine.notes.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
@@ -1259,7 +1259,7 @@ check(mine.notes == ["Studio isn't answering."] && mine.home.computers[0].online
 check(mine.home.computers[1].threads.map(\.id) == ["t1"], "with its last chats")
 FakeGate.release()
 await slowLook.value
-check(mine.notes.isEmpty && mine.home.computers[1].threads.map(\.id) == ["t3"], "a late answer still counts")
+check(mine.notes.isEmpty && mine.home.computers[1].threads.map(\.id) == ["meshrouter"], "a late answer still counts")
 mine.patience = .seconds(4)
 
 // Removed on the iPhone: it goes at once, with its key, chats and choices. An answer under way is not kept.

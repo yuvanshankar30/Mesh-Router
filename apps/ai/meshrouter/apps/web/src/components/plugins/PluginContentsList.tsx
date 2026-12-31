@@ -1,4 +1,4 @@
-import type { PluginContents, PluginMcpServer } from "@t3tools/contracts/plugins";
+import type { PluginContents, PluginMcpServer } from "@meshrouter/contracts/plugins";
 import { part, plural, useGT } from "gt-react";
 import { useState } from "react";
 

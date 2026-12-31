@@ -1,0 +1,21 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["MeshNativeControlsModule", "MeshKeyboardCommandsModule"],
+    "appDelegateSubscribers": [
+      "MeshWorkspaceOrientationSubscriber",
+      "MeshMenuDismissTouchGateSubscriber",
+      "MeshBackgroundGraceSubscriber"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.meshnativecontrols.MeshNativeControlsModule",
+      "expo.modules.meshnativecontrols.MeshWorkspaceNavigationModule",
+      "expo.modules.meshnativecontrols.MeshKeyboardCommandsModule",
+      "expo.modules.meshnativecontrols.MeshFoldPostureModule",
+      "expo.modules.meshnativecontrols.MeshSecretInputModule",
+      "expo.modules.meshnativecontrols.MeshStoreUpdateModule"
+    ]
+  }
+}

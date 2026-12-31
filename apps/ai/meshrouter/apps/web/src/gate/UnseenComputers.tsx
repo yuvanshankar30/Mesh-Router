@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import { connectionErrorText } from "@meshrouter/client-runtime/connection";
 import { useGT, useMessages } from "gt-react";
 
 import { connectionFailures } from "../components/NoProjectsHero.logic";

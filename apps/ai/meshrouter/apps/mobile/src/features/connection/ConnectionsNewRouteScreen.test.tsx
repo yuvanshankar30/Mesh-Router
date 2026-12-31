@@ -1,4 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -302,7 +303,7 @@ it("says plainly that MeshRouter did not answer and keeps the technical text one
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("__DEV__", false);
   const technical =
-    "Failed to fetch remote environment endpoint http://192.168.1.100:3773/.well-known/t3/environment (HttpClientError: Transport error).";
+    `Failed to fetch remote environment endpoint http://192.168.1.100:3773${OLD_WELL_KNOWN}environment (HttpClientError: Transport error).` as const;
   const container = document.createElement("div");
   const root = createRoot(container);
   const submit = async (error: string) => {
@@ -335,7 +336,7 @@ it("says plainly that MeshRouter did not answer and keeps the technical text one
 
     // Another web server at that address did answer.
     await submit(
-      "Remote environment endpoint http://192.168.1.100:3773/.well-known/t3/environment returned undeclared status 404.",
+      `Remote environment endpoint http://192.168.1.100:3773${OLD_WELL_KNOWN}environment returned undeclared status 404.`,
     );
     expect(container.textContent).toContain("MeshRouter did not answer at that address.");
     expect(container.textContent).not.toContain("404");

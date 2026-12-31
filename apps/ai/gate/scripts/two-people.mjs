@@ -315,7 +315,7 @@ async function locally() {
         mkdirSync(path.join(computer.base, "userdata"), { recursive: true });
         computer.writeSettings();
         const server = await computer.startServer();
-        const issued = await computer.t3(
+        const issued = await computer.meshrouter(
           "auth",
           "session",
           "issue",
@@ -340,8 +340,8 @@ async function locally() {
       bindings: {
         DEV_COMPUTER_A_MAC: `http://127.0.0.1:${servers[0].port}`,
         DEV_COMPUTER_B_MAC: `http://127.0.0.1:${servers[1].port}`,
-        T3_TOKEN_A_MAC: servers[0].token,
-        T3_TOKEN_B_MAC: servers[1].token,
+        MESH_TOKEN_A_MAC: servers[0].token,
+        MESH_TOKEN_B_MAC: servers[1].token,
       },
       onStart: (again) => (deploy = again),
     });

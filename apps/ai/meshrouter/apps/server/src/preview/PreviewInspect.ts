@@ -1,12 +1,12 @@
 // oxlint-disable effecttsgo/global-timers -- Playwright page work runs in promises, outside the Effect clock.
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 import type { CDPSession } from "playwright-core";
 
 import { rawAsset } from "../rawAsset.ts";
 
 const INSPECT_PAGE_SCRIPT = rawAsset("preview/inspectPage.raw.js");
 const INSPECT_COMPONENT_SCRIPT = rawAsset("preview/inspectComponent.raw.js");
-const INSPECT_WORLD = "t3-preview-inspect";
+const INSPECT_WORLD = "mesh-preview-inspect";
 const INSPECT_TIMEOUT_MS = 2_000;
 // The page's own script runs here, so a page can only cost the pick its component name.
 const COMPONENT_TIMEOUT_MS = 500;

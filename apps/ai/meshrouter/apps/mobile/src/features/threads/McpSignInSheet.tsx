@@ -1,19 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
 import type {
   EnvironmentId,
   ProjectId,
   ProviderThreadId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-import { isT3McpServer } from "@t3tools/shared/agentTools";
+} from "@meshrouter/contracts/baseSchemas";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { writeAgentMcpServerOff } from "@meshrouter/client-runtime/state/server";
+import { isMeshMcpServer } from "@meshrouter/shared/agentTools";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -85,7 +85,7 @@ export function McpSignInSheet(props: {
   // A server MeshRouter gives agents is switched in Settings; the agent's own one is turned off.
   // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
   const ownServer =
-    !gateway && settings != null && !isT3McpServer(settings, server) && !server.includes(".");
+    !gateway && settings != null && !isMeshMcpServer(settings, server) && !server.includes(".");
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: "stop MCP sign-in notices",
     reportFailure: false,

@@ -1,5 +1,5 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentThreadShell } from "./models.ts";

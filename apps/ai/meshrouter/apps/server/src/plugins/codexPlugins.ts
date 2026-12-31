@@ -1,5 +1,5 @@
 /** Codex's plugins, through its app server. Its settings file is only read, for where marketplaces are from. */
-import type { PluginContents } from "@t3tools/contracts/plugins";
+import type { PluginContents } from "@meshrouter/contracts/plugins";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

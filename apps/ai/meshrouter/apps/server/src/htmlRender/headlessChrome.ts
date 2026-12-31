@@ -1,7 +1,7 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { HTML_RENDER_COLUMN_WIDTH } from "@t3tools/shared/htmlRender";
-import type { ThemeAppearance } from "@t3tools/shared/themePalettes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { HTML_RENDER_COLUMN_WIDTH } from "@meshrouter/shared/htmlRender";
+import type { ThemeAppearance } from "@meshrouter/shared/themePalettes";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -51,7 +51,7 @@ const MAX_CAPTURE_HEIGHT = 4_000;
 const CAPTURE_TIMEOUT = "20 seconds";
 // Chrome blocks file access; images arrive inlined. Browser-only .localhost permits secure contexts and HTTP resources.
 // publicProxy blocks local networks; pinning the main frame and forbidding popups keeps captures on the page.
-const PAGE_ORIGIN = "http://t3-page.localhost";
+const PAGE_ORIGIN = "http://mesh-page.localhost";
 const PAGE_URL = `${PAGE_ORIGIN}/page.html`;
 const PAGE_NAME = "page.html";
 const MEASURE_CONCURRENCY = 3;
@@ -617,7 +617,7 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
 const scratchDirectory = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   return yield* Effect.acquireRelease(
-    fileSystem.makeTempDirectory({ prefix: "t3-html-preview-" }),
+    fileSystem.makeTempDirectory({ prefix: "mesh-html-preview-" }),
     (directory) => fileSystem.remove(directory, { recursive: true }).pipe(Effect.ignore),
   ).pipe(
     Effect.mapError(

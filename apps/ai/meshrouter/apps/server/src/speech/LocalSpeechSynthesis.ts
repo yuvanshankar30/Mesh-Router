@@ -5,15 +5,15 @@ import {
   type SpeechSynthesisCatalog,
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisRequest,
-} from "@t3tools/contracts/readAloud";
+} from "@meshrouter/contracts/readAloud";
 import {
   AUDIO_CPP_ESPEAK_DATA,
   AUDIO_CPP_VERSION,
   audioCppRuntime,
   type AudioCppRuntime,
-} from "@t3tools/audio-cpp";
-import { cliArchiveTarCommand } from "@t3tools/shared/cliRelease";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/audio-cpp";
+import { cliArchiveTarCommand } from "@meshrouter/shared/cliRelease";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -41,6 +41,11 @@ import {
   type LocalSynthesisModel,
 } from "./localSynthesisWorker.ts";
 import { speechSentenceSpans, supertonicText } from "./synthesisAudio.ts";
+import {
+  AUDIO_CPP_REPOSITORY,
+  AUDIO_CPP_TAG,
+  OLD_VOICE_DONE,
+} from "@meshrouter/contracts/legacyNames";
 
 /** A preset the model names itself, one it reads from its own file, or a speaker it imitates. */
 type LocalVoice = {
@@ -124,7 +129,7 @@ const gguf = (filename: string, size: number, sha256: string): SpeechModelStore.
 });
 
 // LibriTTS-R recordings (CC BY 4.0), for models that imitate a speaker instead of naming voices.
-const VOICE_CLIP_RELEASE = "t3-2026.11.17";
+const VOICE_CLIP_RELEASE = `${AUDIO_CPP_TAG}2026.11.17` as const;
 const voiceClip = (id: string, name: string, size: number, sha256: string, text: string) => {
   const filename = `audio-${VOICE_CLIP_RELEASE}-voice-${id}.wav`;
   return {
@@ -132,10 +137,10 @@ const voiceClip = (id: string, name: string, size: number, sha256: string, text:
     name,
     clip: {
       file: {
-        id: "pingdotgg/audio.cpp",
+        id: AUDIO_CPP_REPOSITORY,
         revision: VOICE_CLIP_RELEASE,
         filename,
-        url: `https://github.com/pingdotgg/audio.cpp/releases/download/${VOICE_CLIP_RELEASE}/${filename}`,
+        url: `https://github.com/${AUDIO_CPP_REPOSITORY}/releases/download/${VOICE_CLIP_RELEASE}/${filename}`,
         size,
         sha256,
       },
@@ -372,7 +377,7 @@ const KOKORO_VOICES = [
 ];
 
 const ESPEAK_DATA = {
-  id: "pingdotgg/audio.cpp",
+  id: AUDIO_CPP_REPOSITORY,
   revision: AUDIO_CPP_VERSION,
   ...AUDIO_CPP_ESPEAK_DATA,
 };
@@ -1320,7 +1325,7 @@ export class LocalSpeechSynthesis extends Context.Service<
       request: Parameters<LocalAlignmentModel["align"]>[0],
     ) => Effect.Effect<Awaited<ReturnType<LocalAlignmentModel["align"]>>, SpeechSynthesisError>;
   }
->()("t3/speech/LocalSpeechSynthesis") {}
+>()("meshrouter/speech/LocalSpeechSynthesis") {}
 
 // Meta's MMS-300M forced aligner (CC BY-NC 4.0), quantized to Q4_K by audio.cpp's converter.
 const SPEECH_ALIGNER_FILE: SpeechModelStore.ModelFile = {
@@ -1389,7 +1394,7 @@ const make = Effect.gen(function* () {
     glibc: platform === "linux" ? yield* HostProcess.GlibcVersion : undefined,
   });
   const runtimeFile = runtime && {
-    id: "pingdotgg/audio.cpp",
+    id: AUDIO_CPP_REPOSITORY,
     revision: AUDIO_CPP_VERSION,
     filename: runtime.filename,
     url: runtime.url,
@@ -1408,10 +1413,10 @@ const make = Effect.gen(function* () {
   // eSpeak 1.52 truncates the data directory at 160 bytes on Unix and 230 on Windows.
   // audio.cpp appends its own subdirectories and a fingerprint to our cache path.
   const shortCache = yield* Effect.cached(
-    fs.makeTempDirectoryScoped({ prefix: "t3-voice-" }).pipe(Scope.provide(scope)),
+    fs.makeTempDirectoryScoped({ prefix: "mesh-voice-" }).pipe(Scope.provide(scope)),
   );
   // Written last, so a directory without it is an interrupted extraction.
-  const completeMarker = path.join(runtimeDirectory, ".t3-complete");
+  const completeMarker = path.join(runtimeDirectory, OLD_VOICE_DONE);
 
   const runtimeReady = Effect.gen(function* () {
     if (!libraryPath) return false;
@@ -1442,7 +1447,7 @@ const make = Effect.gen(function* () {
         return yield* new LocalSynthesisInstallFailed({
           cause: `tar exited with ${exitCode} or the archive has no library.`,
         });
-      yield* fs.writeFileString(path.join(staging, ".t3-complete"), AUDIO_CPP_VERSION);
+      yield* fs.writeFileString(path.join(staging, OLD_VOICE_DONE), AUDIO_CPP_VERSION);
       yield* fs.remove(runtimeDirectory, { recursive: true, force: true });
       yield* fs.rename(staging, runtimeDirectory);
       // Runtimes from earlier releases for this platform; nothing loads them again.
@@ -1565,7 +1570,7 @@ const make = Effect.gen(function* () {
 
   const findModel = (modelId: string) =>
     Effect.fromNullishOr(LOCAL_SYNTHESIS_MODELS.find((model) => model.id === modelId)).pipe(
-      // oxlint-disable-next-line t3code/require-error-cause -- the NoSuchElement from fromNullishOr carries no detail
+      // oxlint-disable-next-line meshrouter/require-error-cause -- the NoSuchElement from fromNullishOr carries no detail
       Effect.mapError(() => new LocalSynthesisUnknownModel()),
     );
   const findFiles = (modelId: string) =>

@@ -1,17 +1,17 @@
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
-import { environmentIdsKey, resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
+import { environmentIdsKey, resetCreditFailureText } from "@meshrouter/client-runtime/state/usage";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ResetCreditChoice } from "@t3tools/shared/usageLimits";
-import { limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+} from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ResetCreditChoice } from "@meshrouter/shared/usageLimits";
+import { limitsNotice, resetCreditChoices } from "@meshrouter/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import * as Atom from "effect/reactivity/Atom";
@@ -46,7 +46,7 @@ export function ManageUsageLink({ url }: { readonly url: string }) {
       className="min-h-[44px] flex-row items-center gap-1.5 self-start active:opacity-60"
       onPress={() => void tryOpenExternalUrl(url)}
     >
-      <Text className="text-sm font-t3-medium text-foreground">
+      <Text className="text-sm font-mesh-medium text-foreground">
         <T>Manage usage</T>
       </Text>
       <SymbolView name="arrow.up.right" size={12} tintColorClassName="accent-icon-muted" />
@@ -81,7 +81,7 @@ export function AccountLimits(props: {
       <View className="flex-row items-center gap-2">
         <ProviderIcon provider={props.driver} size={16} />
         <View className="min-w-0 flex-1 flex-row flex-wrap items-baseline gap-x-2">
-          <Text textRole="rowTitle" className="shrink font-t3-medium">
+          <Text textRole="rowTitle" className="shrink font-mesh-medium">
             {name}
           </Text>
           {about ? (
@@ -181,8 +181,8 @@ export function ResetCredits(props: {
               <Text
                 className={
                   dense
-                    ? "text-xs font-t3-medium text-foreground"
-                    : "text-sm font-t3-medium text-foreground"
+                    ? "text-xs font-mesh-medium text-foreground"
+                    : "text-sm font-mesh-medium text-foreground"
                 }
               >
                 {busyKey === choice.key

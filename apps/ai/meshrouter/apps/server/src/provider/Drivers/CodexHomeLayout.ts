@@ -1,17 +1,17 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's symlink has no type argument, and Windows needs a junction to link without elevation.
 import * as NodeFSP from "node:fs/promises";
 
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { CodexSettings } from "@t3tools/contracts/settings";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { CodexSettings } from "@meshrouter/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as PlatformError from "effect/PlatformError";
 
-import { isProviderAccountFolder } from "@t3tools/provider-core/server/accountFolder";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isProviderAccountFolder } from "@meshrouter/provider-core/server/accountFolder";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 
 export interface CodexHomeLayout {
   readonly mode: "direct" | "authOverlay";
@@ -115,11 +115,11 @@ export function withCodexSqliteHome(
   environment: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   if (layout.mode !== "authOverlay") return environment;
-  // `T3CODE_CODEX_LAUNCH_ARGS` replaces the launch args, and with them an added account's store.
-  const replaced = environment.T3CODE_CODEX_LAUNCH_ARGS?.trim();
+  // `MESHROUTER_CODEX_LAUNCH_ARGS` replaces the launch args, and with them an added account's store.
+  const replaced = environment.MESHROUTER_CODEX_LAUNCH_ARGS?.trim();
   const next =
     replaced && isProviderAccountFolder(layout.effectiveHomePath ?? "")
-      ? { ...environment, T3CODE_CODEX_LAUNCH_ARGS: `${FILE_CREDENTIALS_ARG} ${replaced}` }
+      ? { ...environment, MESHROUTER_CODEX_LAUNCH_ARGS: `${FILE_CREDENTIALS_ARG} ${replaced}` }
       : environment;
   // A root sqlite_home in the shared config.toml still wins over this, for every instance alike.
   if (next.CODEX_SQLITE_HOME?.trim()) return next;

@@ -1,12 +1,13 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 import * as Schema from "effect/Schema";
 
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
   IssueInvolvement,
   IssueListState,
-} from "@t3tools/contracts/issue";
+} from "@meshrouter/contracts/issue";
+import { OLD_SHORT_KEY } from "@meshrouter/contracts/legacyNames";
 
 /**
  * What the issues page remembers between visits; the selection in the URL is not part of it.
@@ -32,7 +33,7 @@ const DEFAULT_ISSUE_LIST_PREFERENCES = {
   status: "open",
 } as const satisfies IssueListPreferences;
 
-const STORAGE_KEY = "t3.issues.preferences";
+const STORAGE_KEY = `${OLD_SHORT_KEY}.issues.preferences` as const;
 
 const TEXT_MAX = 200;
 const LABELS_MAX = 20;

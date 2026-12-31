@@ -1,8 +1,8 @@
 import {
   presentThreadShell,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/shell";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";

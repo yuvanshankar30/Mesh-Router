@@ -73,7 +73,7 @@ it("starts on the page color of each theme", async () => {
   });
 });
 
-it("never points at T3's updates, team or cloud", async () => {
+it("never points at MeshRouter's updates, team or cloud", async () => {
   const config = await loadConfig("production");
   expect(config.updates).toEqual({ enabled: false });
   expect(config.ios?.appleTeamId).toBeUndefined();

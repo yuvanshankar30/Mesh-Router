@@ -6,19 +6,19 @@ import {
   type AgentMcpServer,
   type AgentMcpServerSource,
   McpServerTransport,
-} from "@t3tools/contracts/agentTools";
+} from "@meshrouter/contracts/agentTools";
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   ClaudeSettings,
   CodexSettings,
   resolveProviderInstanceEnabled,
-} from "@t3tools/contracts/settings";
-import { expandHomeVariable } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/contracts/settings";
+import { expandHomeVariable } from "@meshrouter/provider-core/server/pathExpansion";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -207,7 +207,7 @@ export function parseCodexToml(text: string): ReadonlyArray<FoundMcpServer> {
     // Names Codex passes through from its own environment, skipping unset ones: an empty default
     // keeps MeshRouter from leaving the whole server out over one.
     const passedThrough = (Array.isArray(entry.env_vars) ? entry.env_vars : []).flatMap((item) => {
-      // Codex also takes `{ name, source }`; T3 starts the server on its own host either way.
+      // Codex also takes `{ name, source }`; MeshRouter starts the server on its own host either way.
       const variable = (
         typeof item === "string" ? item : isRecord(item) ? stringOf(item.name) : undefined
       )?.trim();
@@ -385,7 +385,7 @@ export class AgentMcpServers extends Context.Service<
      */
     readonly list: Effect.Effect<{ readonly servers: ReadonlyArray<AgentMcpServer> }>;
   }
->()("t3/mcp/AgentMcpServers") {}
+>()("meshrouter/mcp/AgentMcpServers") {}
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

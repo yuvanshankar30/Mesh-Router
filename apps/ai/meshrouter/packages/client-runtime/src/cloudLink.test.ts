@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { RelayWebClientId } from "@t3tools/contracts/relay";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { RelayWebClientId } from "@meshrouter/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { mSource } from "gt-i18n";

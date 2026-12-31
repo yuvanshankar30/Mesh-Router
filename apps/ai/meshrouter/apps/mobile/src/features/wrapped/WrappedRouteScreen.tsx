@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
+import { managedRelaySessionAtom } from "@meshrouter/client-runtime/relay";
 import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
   WRAPPED_START as START,
   type WrappedMachineStatus,
   wrappedWebDocument,
-} from "@t3tools/client-runtime/state/wrapped";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
-import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@t3tools/shared/wrappedReport";
+} from "@meshrouter/client-runtime/state/wrapped";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { RelayClientEnvironmentRecord } from "@meshrouter/contracts/relay";
+import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@meshrouter/shared/wrappedReport";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { T, useGT, useLocale } from "gt-react-native";
@@ -33,7 +33,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWrapped } from "../../state/wrapped";
 import { markWrappedOpened } from "../../state/wrapped-notice";
 import { UsageAccessCard } from "../usage/UsageAccessCard";
-import { T3Reflection } from "./WrappedHorizonVisuals";
+import { MeshReflection } from "./WrappedHorizonVisuals";
 import wrappedBundle from "./wrappedWebBundle.generated.json";
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
@@ -58,7 +58,7 @@ function SlideButton(props: {
       }}
     >
       <Text
-        className="font-t3-medium"
+        className="font-mesh-medium"
         style={{ color: props.primary ? "#FFFFFF" : START.ink, fontSize: 16 }}
       >
         {props.label}
@@ -109,18 +109,18 @@ function WrappedWebViewStage({
   const [fileUri, setFileUri] = useState<string | null>(null);
   const [isDarkSlide, setIsDarkSlide] = useState(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync native stack statusBarStyle with active WebView slide contrast
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- sync native stack statusBarStyle with active WebView slide contrast
   useEffect(() => {
     onStatusBarTone(isDarkSlide);
   }, [isDarkSlide, onStatusBarTone]);
 
   const bundleVersion = wrappedBundle.js.length;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- write standalone HTML bundle to cache dir so Android/iOS WebView loads via file:// without Binder IPC limits
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- write standalone HTML bundle to cache dir so Android/iOS WebView loads via file:// without Binder IPC limits
   useEffect(() => {
     let active = true;
     const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
     if (!dir) return;
-    const uri = `${dir}t3-wrapped-${report.year}-${appearance}-${locale}-${bundleVersion}.html`;
+    const uri = `${dir}mesh-wrapped-${report.year}-${appearance}-${locale}-${bundleVersion}.html`;
     const html = wrappedWebDocument({
       bundle: wrappedBundle,
       report,
@@ -208,7 +208,7 @@ function useConnectableMachines(live: ReturnType<typeof useWrapped>) {
   const refreshOnOpen = useEffectEvent(() => {
     if (!relayDiscovery.isRefreshing) void refreshRelayEnvironments();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- look for the account's machines once Wrapped opens signed in
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- look for the account's machines once Wrapped opens signed in
   useEffect(() => {
     if (signedIn) refreshOnOpen();
   }, [signedIn]);
@@ -240,12 +240,12 @@ export function WrappedRouteScreen() {
   const [playing, setPlaying] = useState<WrappedReport | null>(null);
   const [statusBarDark, setStatusBarDark] = useState(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a deep link or /wrapped opens this screen without the Usage card
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a deep link or /wrapped opens this screen without the Usage card
   useEffect(() => {
     markWrappedOpened();
   }, []);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync native stack statusBarStyle with active Wrapped screen tone on iOS
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- sync native stack statusBarStyle with active Wrapped screen tone on iOS
   useEffect(() => {
     const dark = playing !== null && statusBarDark;
     navigation.setOptions({ statusBarStyle: dark ? "light" : "dark" });
@@ -328,7 +328,7 @@ export function WrappedRouteScreen() {
       <StatusBar barStyle="dark-content" />
 
       <Text
-        className="font-t3-bold"
+        className="font-mesh-bold"
         style={{
           color: START.ink,
           fontSize: 48,
@@ -342,7 +342,7 @@ export function WrappedRouteScreen() {
       </Text>
 
       <Animated.View entering={FadeIn.duration(650).easing(EASE)}>
-        <T3Reflection width={width} />
+        <MeshReflection width={width} />
 
         <View style={{ paddingHorizontal: 24, marginTop: 16, gap: 4, alignItems: "flex-start" }}>
           {machines.map((machine) => (

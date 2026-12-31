@@ -1,7 +1,7 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real cards rendered to text; the native views they draw with are stood in */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real cards rendered to text; the native views they draw with are stood in */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";

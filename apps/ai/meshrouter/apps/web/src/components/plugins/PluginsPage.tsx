@@ -1,6 +1,6 @@
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginItem } from "@t3tools/contracts/plugins";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PluginItem } from "@meshrouter/contracts/plugins";
 import { useLocation, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -304,12 +304,12 @@ function KeptScroll({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const pressed = useRef<HTMLElement | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the scroll place of a DOM node
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the scroll place of a DOM node
   useLayoutEffect(() => {
     const viewport = root.current?.querySelector(VIEWPORT);
     if (viewport) viewport.scrollTop = places.of(listKey);
   }, [listKey, places]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the focus of a DOM node
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the focus of a DOM node
   useLayoutEffect(() => {
     // The page over this one is gone, and the focus with it: it returns to what opened that page.
     const focused = document.activeElement ?? document.body;

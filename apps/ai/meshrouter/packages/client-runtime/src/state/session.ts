@@ -3,14 +3,14 @@ import {
   type AuthEnvironmentScope,
   AuthSessionState,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { EnvironmentScopeRequiredError } from "@meshrouter/contracts/environmentConnectHttp";
 import {
   EnvironmentAuthInvalidError,
   EnvironmentOperationForbiddenError,
-} from "@t3tools/contracts/environmentHttp";
-import type { ServerConfig } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/environmentHttp";
+import type { ServerConfig } from "@meshrouter/contracts/server";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

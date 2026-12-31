@@ -1,11 +1,11 @@
-import { desktopTrackMismatchText } from "@t3tools/client-runtime/state/server";
+import { desktopTrackMismatchText } from "@meshrouter/client-runtime/state/server";
 import type {
   DesktopBridge,
   DesktopUpdateActionResult,
   DesktopUpdateState,
-} from "@t3tools/contracts/ipc";
-import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+} from "@meshrouter/contracts/ipc";
+import { MESHROUTER_REPOSITORY } from "@meshrouter/contracts/meshrouterLinks";
+import { desktopUpdateChannelOf } from "@meshrouter/shared/cliRelease";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../i18n/messages";
@@ -38,7 +38,7 @@ export function getDesktopUpdateDownloadedVersion(state: DesktopUpdateState): st
 
 export function getDesktopUpdateReleaseUrl(
   version: string | null,
-  repository: string | undefined = import.meta.env.T3CODE_DESKTOP_UPDATE_REPOSITORY,
+  repository: string | undefined = import.meta.env.MESHROUTER_DESKTOP_UPDATE_REPOSITORY,
 ): string | null {
   const normalizedVersion = version?.trim();
   if (!normalizedVersion) return null;
@@ -46,7 +46,7 @@ export function getDesktopUpdateReleaseUrl(
 }
 
 export function getDesktopUpdateReleaseHistoryUrl(
-  repository: string | undefined = import.meta.env.T3CODE_DESKTOP_UPDATE_REPOSITORY,
+  repository: string | undefined = import.meta.env.MESHROUTER_DESKTOP_UPDATE_REPOSITORY,
 ): string {
   return desktopReleaseRepositoryUrl(repository);
 }

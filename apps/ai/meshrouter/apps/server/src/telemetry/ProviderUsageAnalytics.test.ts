@@ -1,8 +1,8 @@
-import { NodeId, ProviderThreadId, ProviderTurnId, RunId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { NodeId, ProviderThreadId, ProviderTurnId, RunId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProviderTurn } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { TurnTokenUsage } from "@meshrouter/contracts/providerRuntime";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

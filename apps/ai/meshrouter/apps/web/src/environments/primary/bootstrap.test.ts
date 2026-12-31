@@ -1,3 +1,4 @@
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { resolvePrimaryEnvironmentHttpUrl } from ".";
@@ -29,8 +30,8 @@ describe("environmentBootstrap", () => {
     vi.stubEnv("VITE_HTTP_URL", "https://remote.example.com");
     vi.stubEnv("VITE_WS_URL", "wss://remote.example.com");
 
-    expect(resolvePrimaryEnvironmentHttpUrl("/.well-known/t3/environment")).toBe(
-      "https://remote.example.com/.well-known/t3/environment",
+    expect(resolvePrimaryEnvironmentHttpUrl(`${OLD_WELL_KNOWN}environment`)).toBe(
+      `https://remote.example.com${OLD_WELL_KNOWN}environment`,
     );
   });
 });

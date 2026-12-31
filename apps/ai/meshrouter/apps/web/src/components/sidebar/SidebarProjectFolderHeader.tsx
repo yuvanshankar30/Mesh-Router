@@ -1,6 +1,6 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { ContextMenuSource } from "@t3tools/contracts/ipc";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/models";
+import { scopedThreadKey, scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import type { ContextMenuSource } from "@meshrouter/contracts/ipc";
 import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";
@@ -16,7 +16,7 @@ import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
+const PROJECT_DRAG_TYPE = "application/x-mesh-project-folder";
 
 /** An open ring for a chat at work, so it never looks like the filled dot of a finished one. */
 export const WORKING_DOT_CLASS_NAME = "border-[1.5px] border-info";

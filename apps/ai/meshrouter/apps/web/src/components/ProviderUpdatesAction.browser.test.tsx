@@ -1,8 +1,9 @@
+import { OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
 import { RegistryContext } from "@effect/atom-react";
-import { AuthProvidersManageScope, type AuthSessionState } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { AuthProvidersManageScope, type AuthSessionState } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -39,7 +40,7 @@ vi.mock(import("~/state/environments"), async () => {
       ),
   };
 });
-vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
+vi.mock(import("@meshrouter/client-runtime/state/session"), async (original) => {
   const actual = await original();
   return {
     ...actual,
@@ -104,7 +105,7 @@ function session(
       policy: "remote-reachable",
       bootstrapMethods: ["one-time-token"],
       sessionMethods: ["bearer-access-token"],
-      sessionCookieName: "t3_session",
+      sessionCookieName: OLD_SESSION_COOKIE,
     },
   });
 }

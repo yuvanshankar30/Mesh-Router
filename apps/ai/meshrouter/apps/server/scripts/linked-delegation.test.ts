@@ -119,12 +119,12 @@ it("returns a linked helper's commit once and lets the lead retry after a crash"
         HOME: home,
         USERPROFILE: home,
         TMPDIR: home,
-        T3CODE_HOME: data,
-        T3CODE_HOST: "127.0.0.1",
-        T3CODE_PORT: String(port),
-        T3CODE_NO_BROWSER: "1",
-        T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
-        T3CODE_PORT_DISCOVERY: "0",
+        MESHROUTER_HOME: data,
+        MESHROUTER_HOST: "127.0.0.1",
+        MESHROUTER_PORT: String(port),
+        MESHROUTER_NO_BROWSER: "1",
+        MESHROUTER_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
+        MESHROUTER_PORT_DISCOVERY: "0",
       },
     };
     const cli = (args: string[], input = "") =>

@@ -14,9 +14,9 @@ import {
   withProviderDisplayName,
   withProviderEnabled,
   type ProviderInstanceDescription,
-} from "@t3tools/client-runtime/provider-instance-settings";
-import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/provider-instance-settings";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useGT, useMessages } from "gt-react";
 import { useId, useState, type FormEvent } from "react";
 

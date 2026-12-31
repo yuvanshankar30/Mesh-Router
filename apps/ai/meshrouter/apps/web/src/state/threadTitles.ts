@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useMessages } from "gt-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

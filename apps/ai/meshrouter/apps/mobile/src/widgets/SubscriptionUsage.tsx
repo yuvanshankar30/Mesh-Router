@@ -66,9 +66,9 @@ function SubscriptionUsage(
     moreInApp: {} as Record<string, string>,
   };
   const providers = props.providers ?? [
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- widget fallback until the app publishes translated text
     { name: "Codex", detail: "Open MeshRouter to connect", windows: [], expiresAt: 0 },
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- widget fallback until the app publishes translated text
     { name: "Claude", detail: "Open MeshRouter to connect", windows: [], expiresAt: 0 },
   ];
 

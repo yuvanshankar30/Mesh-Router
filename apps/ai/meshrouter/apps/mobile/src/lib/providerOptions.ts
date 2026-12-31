@@ -2,15 +2,15 @@ import type {
   ModelCapabilities,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-} from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
   withImplicitFastModeDefault,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 
 export function resolveProviderOptionDescriptors(input: {
   readonly capabilities: ModelCapabilities | null | undefined;

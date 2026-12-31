@@ -1,11 +1,11 @@
-import type { WorktreeSubmodules } from "@t3tools/contracts/environment";
-import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@t3tools/contracts/orchestratorMcp";
-import { T3_PROJECT_FILE_NAMES } from "@t3tools/contracts/t3ProjectFile";
-import { VcsProcessTimeoutError } from "@t3tools/contracts/vcs";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { resolveProjectFileBackedSetting } from "@t3tools/shared/projectSettings";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+import type { WorktreeSubmodules } from "@meshrouter/contracts/environment";
+import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@meshrouter/contracts/orchestratorMcp";
+import { MESH_PROJECT_FILE_NAMES } from "@meshrouter/contracts/meshProjectFile";
+import { VcsProcessTimeoutError } from "@meshrouter/contracts/vcs";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { resolveProjectFileBackedSetting } from "@meshrouter/shared/projectSettings";
+import { parseMeshProjectFile } from "@meshrouter/shared/meshProjectFile";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 
 import { branchNameFromHeadRef } from "../../vcs/gitRefs.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
+import { OLD_BRANCH, OLD_HANDOFF_REFS } from "@meshrouter/contracts/legacyNames";
 
 /** A bundle larger than one upload can carry is refused; push the branch first. */
 export const MAX_HANDOFF_BUNDLE_BYTES = 50 * 1024 * 1024;
@@ -76,7 +77,7 @@ export interface HandoffExtra {
 }
 
 /** Branches a move makes there for work that came from a subagent's own checkout. */
-export const MOVED_BRANCH_PREFIX = "t3code/moved/";
+export const MOVED_BRANCH_PREFIX = `${OLD_BRANCH}moved/` as const;
 
 /** `cwd` has no commit to hand off. */
 export class HandoffNotARepositoryError extends Schema.TaggedError<HandoffNotARepositoryError>()(
@@ -190,7 +191,7 @@ export class HandoffGit extends Context.Service<
       readonly branch: string | null;
       readonly tip: string;
       readonly snapshot: string;
-      /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:t3.json. */
+      /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:meshrouter.json. */
       readonly submodules?: WorktreeSubmodules | null | undefined;
       /** True when the move arrived over a non-full-access peer link. */
       readonly fenced?: boolean | undefined;
@@ -204,7 +205,7 @@ export class HandoffGit extends Context.Service<
       HandoffGitError
     >;
   }
->()("t3/peer/handoff/HandoffGit") {}
+>()("meshrouter/peer/handoff/HandoffGit") {}
 
 const IDENTITY = {
   GIT_AUTHOR_NAME: "MeshRouter",
@@ -361,7 +362,8 @@ const withGitConfigs = (
   return env;
 };
 
-const handoffRef = (handoffId: string, name: string) => `refs/t3code/handoff/${handoffId}/${name}`;
+const handoffRef = (handoffId: string, name: string) =>
+  `${OLD_HANDOFF_REFS}handoff/${handoffId}/${name}`;
 
 /**
  * The checkout holds what another machine sent, and a repository can keep its hooks in the
@@ -369,7 +371,7 @@ const handoffRef = (handoffId: string, name: string) => `refs/t3code/handoff/${h
  */
 const NO_HOOKS_ARGS = ["-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false"];
 
-const SUBMODULE_PROBE_BRANCH = "t3-handoff-init";
+const SUBMODULE_PROBE_BRANCH = "mesh-handoff-init";
 
 /** Git 2.55+ event-level switches that shut off hooks even from unseen conditional includes. */
 const HOOK_EVENT_DISABLES: ReadonlyArray<readonly [string, string]> = [
@@ -1374,7 +1376,7 @@ const make = Effect.gen(function* () {
     const taken = yield* snapshotWorkingTree({
       topLevel,
       tip,
-      indexPath: path.join(gitDir, `t3-handoff-index-${indexName}`),
+      indexPath: path.join(gitDir, `mesh-handoff-index-${indexName}`),
       message: "Uncommitted work when its thread moved",
       extra: true,
       env: yield* noHooksEnvFor(topLevel),
@@ -1432,7 +1434,7 @@ const make = Effect.gen(function* () {
     const branch = branchName.exitCode === 0 ? branchNameFromHeadRef(branchName.stdout) : null;
     const gitDir = yield* outPath(topLevel, ["rev-parse", "--path-format=absolute", "--git-dir"]);
     const packNoHooksEnv = yield* noHooksEnvFor(topLevel);
-    const indexPath = path.join(gitDir, `t3-handoff-index-${input.handoffId}`);
+    const indexPath = path.join(gitDir, `mesh-handoff-index-${input.handoffId}`);
     const { snapshot, staged, indexTree, tree, tipTree } = yield* snapshotWorkingTree({
       topLevel,
       tip,
@@ -1638,7 +1640,7 @@ const make = Effect.gen(function* () {
   });
 
   const showProjectFile = Effect.fn("HandoffGit.showProjectFile")(function* (repoRoot: string) {
-    const [fileName, oldFileName] = T3_PROJECT_FILE_NAMES;
+    const [fileName, oldFileName] = MESH_PROJECT_FILE_NAMES;
     const show = (name: string) =>
       git(repoRoot, ["show", `HEAD:${name}`], { allowNonZeroExit: true });
     const result = yield* show(fileName);
@@ -1654,7 +1656,7 @@ const make = Effect.gen(function* () {
             yield* showProjectFile(repoRoot).pipe(
               Effect.map((result) =>
                 result.exitCode === 0 && !result.stdoutTruncated
-                  ? parseT3ProjectFile(result.stdout)
+                  ? parseMeshProjectFile(result.stdout)
                   : null,
               ),
               Effect.orElseSucceed(() => null),

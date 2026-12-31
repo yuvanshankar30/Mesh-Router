@@ -1,11 +1,11 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
-import { limitCommandOutput } from "@t3tools/provider-core/server/handoffBudget";
-import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
+import { limitCommandOutput } from "@meshrouter/provider-core/server/handoffBudget";
+import { MCP_APP_OUTPUT_KEY } from "@meshrouter/shared/mcpApp";
 import {
   commandIndicatesFailure,
   compactDynamicToolOutput,
   readToolOutputImage,
-} from "@t3tools/shared/toolOutput";
+} from "@meshrouter/shared/toolOutput";
 import * as Predicate from "effect/Predicate";
 
 type ToolItem = Extract<

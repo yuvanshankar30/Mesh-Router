@@ -13,7 +13,7 @@ import {
   withCodexSetupMode,
   withProviderAccentColor,
   withProviderEnabled,
-} from "@t3tools/client-runtime/provider-instance-settings";
+} from "@meshrouter/client-runtime/provider-instance-settings";
 import {
   applyProviderDraft,
   clearedProviderDraft,
@@ -26,19 +26,19 @@ import {
   withoutProviderDraftText,
   withProviderDraftArguments,
   withProviderDraftText,
-} from "@t3tools/client-runtime/provider-instance-draft";
+} from "@meshrouter/client-runtime/provider-instance-draft";
 import {
   getProviderRestartNotice,
   isProviderUpdateActive,
-} from "@t3tools/client-runtime/provider-update";
-import { providerPageStatus } from "@t3tools/client-runtime/provider-page-text";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { groupIconColorLabels } from "@t3tools/client-runtime/thread-group-editor";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProjectIconColor } from "@t3tools/contracts/project";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { providerSecretSettings } from "@t3tools/client-runtime/provider-secret-forms";
-import { PROJECT_ICON_COLORS } from "@t3tools/shared/mobileTheme";
+} from "@meshrouter/client-runtime/provider-update";
+import { providerPageStatus } from "@meshrouter/client-runtime/provider-page-text";
+import { normalizeProviderAccentColor } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { groupIconColorLabels } from "@meshrouter/client-runtime/thread-group-editor";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProjectIconColor } from "@meshrouter/contracts/project";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { providerSecretSettings } from "@meshrouter/client-runtime/provider-secret-forms";
+import { PROJECT_ICON_COLORS } from "@meshrouter/shared/mobileTheme";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react-native";
 import { type ReactNode, type RefObject, useRef, useState } from "react";

@@ -1,10 +1,10 @@
-import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
+import type { EnvironmentId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@meshrouter/contracts/orchestrationV2";
 import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-} from "@t3tools/contracts/orchestratorMcp";
-import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/orchestratorMcp";
+import type { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -22,7 +22,7 @@ import {
   DispatchModeLimit,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ToolFailures from "./ToolFailures.ts";
 import {
@@ -45,7 +45,7 @@ import {
 } from "./threadAccess.ts";
 
 /** Private constructors only enforce types; the token also blocks runtime construction. */
-const builtHere: unique symbol = Symbol("t3/mcp/McpToolAccess/builtHere");
+const builtHere: unique symbol = Symbol("meshrouter/mcp/McpToolAccess/builtHere");
 
 const refuseOutsideConstruction = (token: symbol) => {
   if (token !== builtHere) {
@@ -100,7 +100,7 @@ let handlersLayer: <Tools extends Record<string, Tool.Any>, EX, RX>(
   layer: Layer.Layer<Tool.HandlersFor<Tools>, EX, RX>,
 ) => HandlersLayer<Tools, EX, RX>;
 
-/** t3code/no-raw-mcp-registration confines Effect's unchecked registration API to McpHttpServer. */
+/** meshrouter/no-raw-mcp-registration confines Effect's unchecked registration API to McpHttpServer. */
 export class Declaration<out Handler> {
   readonly #handle: Handler;
   readonly #remote: RemoteCheck<never> | undefined;

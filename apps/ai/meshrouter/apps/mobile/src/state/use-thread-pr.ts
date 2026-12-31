@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { knownLineChanges } from "@t3tools/client-runtime/state/thread-line-changes";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { knownLineChanges } from "@meshrouter/client-runtime/state/thread-line-changes";
 import {
   createLinkedPullRequestSummaryAtomFamily,
   pullRequestDetailToVcsStatus,
-} from "@t3tools/client-runtime/state/pull-requests";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/client-runtime/state/pull-requests";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react-native";

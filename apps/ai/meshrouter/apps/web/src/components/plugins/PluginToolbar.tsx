@@ -1,4 +1,4 @@
-import type { PluginKindFilter, PluginSort, PluginsOverview } from "@t3tools/contracts/plugins";
+import type { PluginKindFilter, PluginSort, PluginsOverview } from "@meshrouter/contracts/plugins";
 import { useGT, useMessages } from "gt-react";
 import { ListFilterIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRef } from "react";

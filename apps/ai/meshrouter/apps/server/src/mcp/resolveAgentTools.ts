@@ -7,21 +7,21 @@ import {
   isReservedMcpServerName,
   mcpServerTransportSummary,
   suggestMcpServerName,
-} from "@t3tools/contracts/agentTools";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/agentTools";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import {
   applyThreadToolOverrides,
   isSkillDisabled,
-  isT3McpServer,
+  isMeshMcpServer,
   mcpServerStartsEagerly,
-} from "@t3tools/shared/agentTools";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@meshrouter/shared/agentTools";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
 import * as Effect from "effect/Effect";
 
-import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+import type { McpProviderSessionTools } from "@meshrouter/provider-core/server/mcpSession";
 import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 /**
@@ -53,7 +53,7 @@ export function resolveAgentTools(
     .toSorted((left, right) => left.name.localeCompare(right.name));
   // A server MeshRouter itself gives the agent has its own switch; the list only reaches the agent's own.
   const agentServersOff = settings.disabledAgentMcpServers.filter(
-    (name) => !isT3McpServer(settings, name),
+    (name) => !isMeshMcpServer(settings, name),
   );
   return agentTools(servers, effective.disabledSkills, agentServersOff);
 }

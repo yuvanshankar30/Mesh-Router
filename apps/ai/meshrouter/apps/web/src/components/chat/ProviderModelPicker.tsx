@@ -1,7 +1,10 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
-import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@meshrouter/contracts/model";
+import type {
+  ProviderInstanceId,
+  ProviderDriverKind,
+} from "@meshrouter/contracts/providerInstance";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
 import {
@@ -170,7 +173,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     if (config?.environment.capabilities.modelCatalogRefresh !== true) return;
     void refreshProviders({ environmentId, input: { modelCatalogOnly: true } });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server for newly released models on every open; a parent, a keybinding or the palette can open the picker, so no one handler sees them all
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the server for newly released models on every open; a parent, a keybinding or the palette can open the picker, so no one handler sees them all
   useEffect(() => {
     if (isMenuOpen) refreshModelCatalog();
   }, [isMenuOpen]);

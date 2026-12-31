@@ -3,8 +3,8 @@ import type {
   PluginKindFilter,
   PluginSectionId,
   PluginSort,
-} from "@t3tools/contracts/plugins";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/plugins";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 
 /** What the page shows, kept in the address so Back, Forward and a reload return to it. */
 export interface PluginsSearch {

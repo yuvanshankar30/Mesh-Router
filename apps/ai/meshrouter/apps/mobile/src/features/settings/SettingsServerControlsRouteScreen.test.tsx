@@ -1,7 +1,7 @@
-import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "@t3tools/contracts/legacyNames";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { OLD_MCP_SERVER, OLD_MCP_SERVER_DIRECT } from "@meshrouter/contracts/legacyNames";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@meshrouter/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ReactNode } from "react";
 import { act } from "react";

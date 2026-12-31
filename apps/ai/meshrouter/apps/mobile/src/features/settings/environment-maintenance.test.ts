@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

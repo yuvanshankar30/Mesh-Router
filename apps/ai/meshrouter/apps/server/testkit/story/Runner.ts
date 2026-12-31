@@ -1,13 +1,13 @@
-import { CommandId, MessageId, ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, MessageId, ProjectId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as Quiescence from "@t3tools/shared/Quiescence";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as Quiescence from "@meshrouter/shared/Quiescence";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -519,7 +519,7 @@ const run = Effect.fn("Story.run")(function* (
       case "Restart": {
         yield* requireCheckedCalls;
         const directory = yield* FileSystem.FileSystem.use((fs) =>
-          fs.makeTempDirectoryScoped({ prefix: "t3-story-restart-" }),
+          fs.makeTempDirectoryScoped({ prefix: "mesh-story-restart-" }),
         ).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
         const file = `${directory}/state.sqlite`;
         if (step.shutdown === "clean") {

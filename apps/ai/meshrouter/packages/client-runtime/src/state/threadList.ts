@@ -1,11 +1,11 @@
-import { ProjectId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProjectId, type EnvironmentId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   foldSearchQuery,
   isMessageWordMatch,
   rankSearchItems,
   scoreThreadSearch,
   type ThreadSearchSubject,
-} from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/shared/paletteSearch";
 
 import { scopeThreadRef, scopedThreadKey } from "../environment/scoped.ts";
 import { threadKey as threadEntityKey } from "./entities.ts";

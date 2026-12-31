@@ -1,17 +1,17 @@
 import {
   managedNightlyDeniedMessage,
   managedUpdatesDenial,
-} from "@t3tools/client-runtime/contract-labels";
-import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
-import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import { compareSemverVersions } from "@t3tools/shared/semver";
-import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
+} from "@meshrouter/client-runtime/contract-labels";
+import type { ServerUpdateState } from "@meshrouter/client-runtime/state/server";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@meshrouter/contracts/environment";
+import type { DesktopUpdateChannel } from "@meshrouter/contracts/ipc";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@meshrouter/shared/cliRelease";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
+import { formatConjunctionList } from "@meshrouter/client-runtime/list-format";
 import { getLocale, type M, mSource, msg, plural, part } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";
@@ -23,7 +23,7 @@ import {
 import {
   countUpdatedProviders,
   type ProviderUpdateRunOutcome,
-} from "@t3tools/client-runtime/provider-update-all";
+} from "@meshrouter/client-runtime/provider-update-all";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
 
 export interface UpdateEverythingMachine {
@@ -406,7 +406,7 @@ export function collectChannelSwitchTargets(
     ) {
       skip(
         resolve(
-          msg`run \`${{ command: `t3 update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
+          msg`run \`${{ command: `meshrouter update --channel ${release.channel === "nightly" ? "nightly" : "stable"} --allow-downgrade` }}\` there`,
         ),
       );
       continue;

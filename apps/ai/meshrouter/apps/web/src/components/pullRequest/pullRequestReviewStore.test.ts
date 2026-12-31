@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { type PendingReviewComment, usePullRequestReviewStore } from "./pullRequestReviewStore";
@@ -68,7 +69,7 @@ describe("pull request review drafts", () => {
   });
 
   it("syncs review drafts across tabs without overwriting another tab's saves", async () => {
-    const storageKey = "t3code:pull-request-review-drafts:v1";
+    const storageKey = `${OLD_KEY}:pull-request-review-drafts:v1` as const;
     const sharedStorage = createMemoryStorage();
     vi.stubGlobal("localStorage", sharedStorage);
     vi.stubGlobal("window", new EventTarget());
@@ -109,7 +110,7 @@ describe("pull request review drafts", () => {
     }
   });
 
-  const storageKey = "t3code:pull-request-review-drafts:v1";
+  const storageKey = `${OLD_KEY}:pull-request-review-drafts:v1` as const;
   const unknownComment = { ...comment("unknown"), position: { kind: "added", newLine: null } };
   const partlyRestorable = JSON.stringify({
     state: {
@@ -216,7 +217,7 @@ describe("pull request review drafts", () => {
       saved: JSON.parse(partlyRestorable) as unknown,
     },
   ])("saving a draft $name", async ({ stored, edit = "review-b", room, restored, saved }) => {
-    const values = new Map([[storageKey, stored]]);
+    const values = new Map<string, string>([[storageKey, stored]]);
     const quota = stored.length + room;
     vi.stubGlobal("localStorage", {
       getItem: (name: string) => values.get(name) ?? null,

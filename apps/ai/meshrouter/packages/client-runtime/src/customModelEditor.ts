@@ -1,14 +1,14 @@
-import type { ModelCapabilities, ProviderOptionDescriptor } from "@t3tools/contracts/model";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@meshrouter/contracts/model";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
 import {
   type CustomModelDefinition,
   createModelCapabilities,
   normalizeCustomModelSlug,
   readCustomModelEntries,
   toCustomModelSetting,
-} from "@t3tools/shared/model";
+} from "@meshrouter/shared/model";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 export interface EditorChoice {

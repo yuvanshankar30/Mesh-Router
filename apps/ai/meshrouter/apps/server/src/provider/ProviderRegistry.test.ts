@@ -25,28 +25,28 @@ import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   ServerProvider,
   type ServerProviderSlashCommand,
   type ServerProviderUpdateState,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   ClaudeSettings,
   CodexSettings,
   DEFAULT_SERVER_SETTINGS,
   ServerSettings,
   type ServerSettings as ContractServerSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { WindowsShellEnvironment } from "@t3tools/shared/shell";
-import { deepMerge } from "@t3tools/shared/Struct";
-import { createModelCapabilities } from "@t3tools/shared/model";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { WindowsShellEnvironment } from "@meshrouter/shared/shell";
+import { deepMerge } from "@meshrouter/shared/Struct";
+import { createModelCapabilities } from "@meshrouter/shared/model";
+import { applyServerSettingsPatch } from "@meshrouter/shared/serverSettings";
 
 import {
   checkCodexProviderStatus,
@@ -61,11 +61,11 @@ import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
-import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderLatestVersions from "@meshrouter/provider-core/server/ProviderLatestVersions";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as OpenCodeRuntime from "@meshrouter/provider-opencode/server/OpenCodeRuntime";
+import * as OpenCodeServerLedger from "@meshrouter/provider-opencode/server/OpenCodeServerLedger";
+import * as ProviderEventLoggers from "@meshrouter/provider-core/server/ProviderEventLoggers";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ApiBridgeLive from "../apiProviders/bridge/ApiBridgeLive.ts";
 import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
@@ -78,20 +78,20 @@ import {
   resolveProviderStatusCachePath,
   writeProviderStatusCache,
 } from "./providerStatusCache.ts";
-import { COMPACT_SLASH_COMMAND } from "@t3tools/provider-core/server/snapshotProbe";
+import { COMPACT_SLASH_COMMAND } from "@meshrouter/provider-core/server/snapshotProbe";
 import type {
   AnyProviderDriver,
   ProviderInstance,
   ProviderWorkspaceSnapshot,
-} from "@t3tools/provider-core/server/driver";
+} from "@meshrouter/provider-core/server/driver";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ProviderUpkeep from "./ProviderUpkeep.ts";
-import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import { ProviderDriverError } from "@meshrouter/provider-core/server/errors";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@meshrouter/provider-core/server/maintenanceResolver";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as ProviderHostPathWatcher from "./ProviderHostPathWatcher.ts";
 import { runUnlessUpdating } from "./providerMaintenanceCommandCoordinator.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
@@ -117,7 +117,7 @@ const defaultClaudeSettings: ClaudeSettings = Schema.decodeSync(ClaudeSettings)(
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 const defaultCodexSettings: CodexSettings = Schema.decodeSync(CodexSettings)({});
 
-process.env.T3CODE_CURSOR_ENABLED = "1";
+process.env.MESHROUTER_CURSOR_ENABLED = "1";
 
 const encoder = new TextEncoder();
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
@@ -258,7 +258,9 @@ const makeWorkspaceRescanHarness = Effect.fnUntraced(function* (options?: {
           subscribeChanges: PubSub.subscribe(changes),
         }),
       ),
-      Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-workspace-rescan-" })),
+      Layer.provideMerge(
+        ServerConfig.layerTest(process.cwd(), { prefix: "mesh-workspace-rescan-" }),
+      ),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
   ).pipe(Scope.provide(scope));
@@ -410,7 +412,7 @@ function layerMockSpawner(
 const writeFakeCodexCli = Effect.fn("writeFakeCodexCli")(function* (script: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fake-codex-" });
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-fake-codex-" });
   const binaryPath = path.join(directory, "codex");
   yield* fs.writeFileString(binaryPath, `#!/bin/sh\n${script}\n`);
   yield* fs.chmod(binaryPath, 0o755);
@@ -586,7 +588,7 @@ const buildRegistryOverSnapshot = Effect.fn("buildRegistryOverSnapshot")(functio
       Layer.provide(layerUnusedMutator),
       Layer.provideMerge(layerInstanceRegistry),
       Layer.provideMerge(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-registry-update-state-" }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "mesh-provider-registry-update-state-" }),
       ),
       Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
       Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -602,7 +604,7 @@ const layerDefaultCodexAndSecrets = Layer.mergeAll(
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-registry-defaults-" }).pipe(
+      ServerConfig.layerTest(process.cwd(), { prefix: "mesh-provider-registry-defaults-" }).pipe(
         Layer.provide(NodeServices.layer),
       ),
       layerTestHttpClient,
@@ -750,7 +752,7 @@ it.layer(
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
         const codexHome = yield* FileSystem.FileSystem.pipe(
-          Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-codex-home-" })),
+          Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "mesh-codex-home-" })),
         );
         const { binaryPath } = yield* writeFakeCodexCli(
           [
@@ -900,7 +902,7 @@ it.layer(
               }),
             ),
             Layer.provideMerge(
-              ServerConfig.layerTest(process.cwd(), { prefix: "t3-shared-sign-in-" }),
+              ServerConfig.layerTest(process.cwd(), { prefix: "mesh-shared-sign-in-" }),
             ),
             Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -1613,7 +1615,7 @@ it.layer(
         // PATH. Installed instances may hold live sessions, so it must not be rebuilt.
         const failsEarly = mode === "installed error";
         const replay = mode === "replay" || failsEarly;
-        const host = { PATH: "/early/bin", T3CODE_CODEX_LAUNCH_ARGS: "hidden" };
+        const host = { PATH: "/early/bin", MESHROUTER_CODEX_LAUNCH_ARGS: "hidden" };
         const environment = providerHostEnvironment(
           { organization: "PATH test", lockedSettings: [] },
           host,
@@ -1769,7 +1771,7 @@ it.layer(
       }).pipe(
         Effect.scoped,
         Effect.provide(
-          ServerConfig.layerTest(process.cwd(), { prefix: "t3-late-path-" }).pipe(
+          ServerConfig.layerTest(process.cwd(), { prefix: "mesh-late-path-" }).pipe(
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
           ),
         ),
@@ -1929,7 +1931,7 @@ it.layer(
         }).pipe(
           Effect.provide(
             ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-codex-retired-model-cache-",
+              prefix: "mesh-codex-retired-model-cache-",
             }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
           ),
         ),
@@ -2007,7 +2009,7 @@ it.layer(
         }).pipe(
           Effect.provide(
             ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-codex-probed-before-boot-",
+              prefix: "mesh-codex-probed-before-boot-",
             }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
           ),
         ),
@@ -2425,7 +2427,7 @@ it.layer(
               Layer.provide(layerUnusedMutator),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-model-cache-",
+                  prefix: "mesh-provider-registry-model-cache-",
                 }),
               ),
               Layer.provideMerge(NodeServices.layer),
@@ -2504,7 +2506,7 @@ it.layer(
               Layer.provideMerge(layerInstanceRegistry),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-shared-workspace-scan-",
+                  prefix: "mesh-provider-registry-shared-workspace-scan-",
                 }),
               ),
               Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -2533,7 +2535,7 @@ it.layer(
     const withLateLoginShell = <A, E, R>(effect: (shell: string) => Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-login-shell-" });
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-login-shell-" });
         const shell = `${dir}/sh`;
         yield* fs.writeFileString(
           shell,
@@ -2627,7 +2629,7 @@ it.layer(
                 ),
                 Layer.provideMerge(
                   ServerConfig.layerTest(process.cwd(), {
-                    prefix: "t3-provider-registry-path-",
+                    prefix: "mesh-provider-registry-path-",
                   }),
                 ),
                 Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -2776,7 +2778,7 @@ it.layer(
       }),
     );
 
-    it.effect("rescans a current cwd when T3 changed its workspace", () =>
+    it.effect("rescans a current cwd when MeshRouter changed its workspace", () =>
       Effect.gen(function* () {
         const h = yield* makeWorkspaceRescanHarness();
         yield* h.seed("/barrier");
@@ -2996,7 +2998,7 @@ it.layer(
             Layer.provideMerge(layerInstanceRegistry),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-scan-cwd-",
+                prefix: "mesh-provider-registry-scan-cwd-",
               }),
             ),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3127,7 +3129,7 @@ it.layer(
             Layer.provideMerge(instanceRegistryLayer),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-shared-refresh-",
+                prefix: "mesh-provider-registry-shared-refresh-",
               }),
             ),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3324,7 +3326,7 @@ it.layer(
                   }),
                 ),
                 Layer.provideMerge(
-                  ServerConfig.layerTest(process.cwd(), { prefix: "t3-stale-snapshot-" }),
+                  ServerConfig.layerTest(process.cwd(), { prefix: "mesh-stale-snapshot-" }),
                 ),
                 Layer.provideMerge(layerSlowDisk),
                 Layer.provideMerge(NodeServices.layer),
@@ -3418,7 +3420,7 @@ it.layer(
             Layer.provideMerge(instanceRegistryLayer),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-enriched-refresh-",
+                prefix: "mesh-provider-registry-enriched-refresh-",
               }),
             ),
             Layer.provideMerge(NodeServices.layer),
@@ -3555,7 +3557,7 @@ it.layer(
               Layer.provideMerge(layerInstanceRegistry),
               Layer.provideMerge(
                 ServerConfig.layerTest(process.cwd(), {
-                  prefix: "t3-provider-registry-opencode-authoritative-persist-",
+                  prefix: "mesh-provider-registry-opencode-authoritative-persist-",
                 }),
               ),
               Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -3659,7 +3661,7 @@ it.layer(
             Layer.provideMerge(layerInstanceRegistry),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-refresh-failure-",
+                prefix: "mesh-provider-registry-refresh-failure-",
               }),
             ),
             Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
@@ -3717,8 +3719,8 @@ it.layer(
 
     it.effect("re-probes when settings change the codex binaryPath", () =>
       Effect.gen(function* () {
-        const firstMissing = `t3code_codex_first_`;
-        const secondMissing = `t3code_codex_second_`;
+        const firstMissing = `meshrouter_codex_first_`;
+        const secondMissing = `meshrouter_codex_second_`;
         const spawnedCommands: Array<string> = [];
         const secondProbeStarted = yield* Deferred.make<void>();
         const releaseSecondProbe = yield* Deferred.make<void>();
@@ -3767,7 +3769,7 @@ it.layer(
           Layer.provideMerge(ServerSecretStore.layer),
           Layer.provideMerge(
             ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-provider-registry-",
+              prefix: "mesh-provider-registry-",
             }),
           ),
           Layer.provideMerge(layerTestHttpClient),
@@ -3957,7 +3959,7 @@ it.layer(
             Layer.provideMerge(layerInstanceRegistry),
             Layer.provideMerge(
               ServerConfig.layerTest(process.cwd(), {
-                prefix: "t3-provider-registry-stale-stream-",
+                prefix: "mesh-provider-registry-stale-stream-",
               }),
             ),
             Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -4011,7 +4013,7 @@ it.layer(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fake-claude-" });
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-fake-claude-" });
         let asked = 0;
         const versionsOf = Effect.fnUntraced(function* (content: string) {
           const binaryPath = path.join(directory, `claude-${asked}`);
@@ -4155,7 +4157,7 @@ it.layer(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-home-" });
+        const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-claude-skills-home-" });
         yield* fs.makeDirectory(path.join(homePath, "skills", "review"), { recursive: true });
         yield* fs.writeFileString(
           path.join(homePath, "skills", "review", "SKILL.md"),
@@ -4257,7 +4259,7 @@ it.layer(
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const configDir = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "t3-claude-settings-",
+          prefix: "mesh-claude-settings-",
         });
         yield* fileSystem.writeFileString(
           path.join(configDir, "settings.json"),

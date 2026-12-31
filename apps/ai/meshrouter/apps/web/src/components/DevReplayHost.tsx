@@ -1,9 +1,9 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useMessages, T, useGT, Var } from "gt-react";
@@ -24,7 +24,7 @@ const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
 
 /**
  * Starts free replay threads on the primary environment in dev builds. Ctrl+Alt+Shift+R
- * opens a picker, and `window.t3dev.replay(scenario)` does the same from the console.
+ * opens a picker, and `window.meshdev.replay(scenario)` does the same from the console.
  */
 export function DevReplayHost() {
   const m = useMessages();
@@ -93,9 +93,9 @@ export function DevReplayHost() {
   const replayFromConsole = useEffectEvent(replay);
   const listScenarios = useEffectEvent(() => scenarios.map((scenario) => scenario.slug));
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes the console API on window and listens for the hidden window hotkey
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- exposes the console API on window and listens for the hidden window hotkey
   useEffect(() => {
-    window.t3dev = {
+    window.meshdev = {
       replayScenarios: () => listScenarios(),
       replay: (scenario) => replayFromConsole(scenario),
     };
@@ -108,7 +108,7 @@ export function DevReplayHost() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      delete window.t3dev;
+      delete window.meshdev;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);

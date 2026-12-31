@@ -1,6 +1,8 @@
 // Deploys and desktop server swaps can invalidate lazy chunks; one reload fetches the fresh index.
 // Keyed by build and kept across boots: a chunk loaded after boot can fail on every visit.
-const CHUNK_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
+
+const CHUNK_RELOAD_GUARD_KEY = `${OLD_KEY}:chunk-load-reloaded` as const;
 
 /** The id the build wrote into this page, which changes with its files. A dev page has none. */
 export function pageBuildId(): string | null {

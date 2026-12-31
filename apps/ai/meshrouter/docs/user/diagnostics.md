@@ -29,14 +29,14 @@ Open the phone app's **Settings → Maintenance → Diagnostics** (select a comp
 
 On mobile, startup crashes from the last 7 days are recorded on the phone app's diagnostics screen for bug reports.
 
-## Inspect local trace files (`t3 trace`)
+## Inspect local trace files (`meshrouter trace`)
 
 Summarize latency, rates, interrupts, and failures from the server's rotated trace files directly from a terminal on that computer:
 
 ```sh
-t3 trace summary                    # Top 25 busiest spans
-t3 trace summary --since 30m        # Spans ended in the last 30 minutes
-t3 trace summary --since 2h --limit 50
+meshrouter trace summary                    # Top 25 busiest spans
+meshrouter trace summary --since 30m        # Spans ended in the last 30 minutes
+meshrouter trace summary --since 2h --limit 50
 ```
 
-Pass `--base-dir <path>` (or set `T3CODE_HOME`) for a non-default data directory.
+Pass `--base-dir <path>` (or set `MESHROUTER_HOME`) for a non-default data directory.

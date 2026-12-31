@@ -35,8 +35,8 @@ These are instructions, not limits. An agent usually follows them, but they don'
 
 Write a Markdown file and put it in one of these folders:
 
-- `~/.t3/session-types/` on the computer that runs the chat, for all your projects.
-- `.t3/session-types/` in a project's main folder, for that project. Commit it to share it with your team.
+- `~/.meshrouter/session-types/` on the computer that runs the chat, for all your projects.
+- `.meshrouter/session-types/` in a project's main folder, for that project. Commit it to share it with your team.
 
 The next time you open the picker, it is in the list. There is no restart. With no files, you see only the built-in types.
 

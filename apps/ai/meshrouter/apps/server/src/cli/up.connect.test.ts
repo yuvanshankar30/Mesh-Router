@@ -1,8 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -22,20 +22,20 @@ import { resolveCliAuthConfig } from "./config.ts";
 import { UpConnectHooks, upCommand } from "./up.ts";
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))(
-  "t3 up with MeshRouter Connect",
+  "meshrouter up with MeshRouter Connect",
   (it) => {
     it.effect("a failed restart after --connect undoes it, then restarts", () =>
       Effect.gen(function* () {
         const events: Array<string> = [];
         const fs = yield* FileSystem.FileSystem;
-        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-up-connect-test-" });
-        yield* fs.writeFileString(`${baseDir}/service.env`, "T3CODE_LAN=false\n");
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-up-connect-test-" });
+        yield* fs.writeFileString(`${baseDir}/service.env`, "MESHROUTER_LAN=false\n");
         const status = {
           supported: true,
           installed: true,
           current: true,
-          unitPath: "/home/me/.config/systemd/user/t3code.service",
-          logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+          unitPath: "/home/me/.config/systemd/user/meshrouter.service",
+          logPath: "/home/me/.meshrouter/userdata/logs/boot-service.log",
         };
         const bootService = BootService.BootService.of({
           status: Effect.succeed(status),
@@ -94,7 +94,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           Effect.provide(ServerSecretStore.layer.pipe(Layer.provide(ServerConfig.layer(config)))),
         );
         expect(persistedLink).toEqual({ desired: false, mode: "managed" });
-        expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe("T3CODE_LAN=false\n");
+        expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe("MESHROUTER_LAN=false\n");
       }),
     );
   },

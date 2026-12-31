@@ -1,10 +1,10 @@
-import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
-import type { DesktopUpdateStatusReport } from "@t3tools/contracts/resourceTelemetry";
+import type { DesktopUpdateState } from "@meshrouter/contracts/ipc";
+import type { DesktopUpdateStatusReport } from "@meshrouter/contracts/resourceTelemetry";
 import {
   ServerSelfUpdateError,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
@@ -52,7 +52,7 @@ export class DesktopAppUpdate extends Context.Service<
       onHandoffAccepted?: () => Effect.Effect<void>,
     ) => Effect.Effect<never, ServerSelfUpdateError>;
   }
->()("t3/desktopUpdate/DesktopAppUpdate") {}
+>()("meshrouter/desktopUpdate/DesktopAppUpdate") {}
 
 export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* () {
   const config = yield* ServerConfig.ServerConfig;

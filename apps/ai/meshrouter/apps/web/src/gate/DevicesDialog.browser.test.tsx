@@ -178,7 +178,7 @@ it.each([
   ["1", 1],
   ["", 0],
 ])("offers Devices and Sign out only behind the gate (%j)", async (gate, count) => {
-  vi.stubEnv("VITE_T3_GATE", gate);
+  vi.stubEnv("VITE_MESH_GATE", gate);
   using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
   await page.viewport(1280, 800);
   using _fetch = stubGlobal(

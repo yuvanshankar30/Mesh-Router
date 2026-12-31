@@ -1,22 +1,22 @@
-import { TrimmedNonEmptyString, TrimmedString } from "@t3tools/contracts/baseSchemas";
-import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { TrimmedNonEmptyString, TrimmedString } from "@meshrouter/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@meshrouter/contracts/environment";
 import type {
   PullRequestAction,
   PullRequestActor,
   PullRequestReviewVerdict,
-} from "@t3tools/contracts/pullRequest";
-import { secretSetting } from "@t3tools/contracts/settings";
-import { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/pullRequest";
+import { secretSetting } from "@meshrouter/contracts/settings";
+import { SettingsSecretValue } from "@meshrouter/contracts/settingsSecretValue";
 import {
   SourceControlProviderKind,
   type SourceControlProviderInfo,
-} from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/sourceControl";
 import {
   canonicalRepositoryPath,
   normalizeGitRemoteUrl,
   parseGitRemoteRepository,
-} from "@t3tools/shared/git";
-import { userlessScpRemoteHost } from "@t3tools/shared/sourceControl";
+} from "@meshrouter/shared/git";
+import { userlessScpRemoteHost } from "@meshrouter/shared/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -762,7 +762,7 @@ export interface SourceControlDefinitionRegistry {
   readonly findByPublicHost: (hostname: string) => SourceControlDefinition | undefined;
   /**
    * The host whose `publicHost` is `hostname` or a parent domain of it, such as GitHub for
-   * `gist.github.com`: which host a link is on, not one T3 can read from.
+   * `gist.github.com`: which host a link is on, not one MeshRouter can read from.
    */
   readonly findByPublicDomain: (hostname: string) => SourceControlDefinition | undefined;
   /** The first host, in registry order, that reads `url` as one of its change requests. */

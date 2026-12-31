@@ -1,18 +1,18 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   ServerProviderUsageLimits,
   UsageLimitSourceSnapshots,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   collectLimitAccounts,
   collectProviderUsageLimits,
   hubRoutes,
   instanceHubs,
   sortUsageWindows,
-} from "@t3tools/shared/usageLimits";
-import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+} from "@meshrouter/shared/usageLimits";
+import { limitsNotice } from "@meshrouter/shared/usageLimitsCopy";
 
 import { accountLimitSections, type AccountLimitSection } from "../usage/accountLimits";
 

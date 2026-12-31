@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { OLD_TOOL } from "@meshrouter/contracts/legacyNames";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -56,7 +56,7 @@ it.effect("checks bundle ownership before looking up the upload", () =>
       Layer.merge(HandoffImport.layer, PendingUploadOwners.layer).pipe(
         Layer.provide(HandoffGit.layer.pipe(Layer.provide(VcsProcess.layer))),
         Layer.provide(ServerSettings.layerTest()),
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-handoff-import-" })),
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-handoff-import-" })),
         Layer.provide(NodeServices.layer),
       ),
     ),

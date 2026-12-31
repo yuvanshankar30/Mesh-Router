@@ -1,4 +1,4 @@
-import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
+import type { ThreadListStatus } from "@meshrouter/client-runtime/state/thread-list";
 import { msg } from "gt-react-native";
 
 export const THREAD_ROW_STATUS_WORDS = {

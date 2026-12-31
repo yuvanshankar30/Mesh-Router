@@ -15,7 +15,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 
 import * as ServerConfig from "../config.ts";
 import { UNTRUSTED_CERTIFICATE_CODES } from "../httpClientErrors.ts";
@@ -143,7 +143,7 @@ export class SpeechModelStore extends Context.Service<
     /** Removes MeshRouter's file or link; a linked file itself is left in place. */
     readonly remove: (model: ModelFile) => Effect.Effect<void, PlatformError.PlatformError>;
   }
->()("t3/speech/SpeechModelStore") {}
+>()("meshrouter/speech/SpeechModelStore") {}
 
 const DOWNLOAD_ATTEMPTS = 3;
 const PARTIAL_FILENAME =

@@ -2,8 +2,8 @@
  * The folder Pi runs an API account from: the models it may use, all of them reached through the
  * loopback bridge. The bridge's token comes from the environment, so no file holds a secret.
  */
-import type { ApiProviderModelInfo } from "@t3tools/contracts/apiProvider";
-import { apiEffortLevels, type ApiProviderEndpoint } from "@t3tools/shared/apiProviders";
+import type { ApiProviderModelInfo } from "@meshrouter/contracts/apiProvider";
+import { apiEffortLevels, type ApiProviderEndpoint } from "@meshrouter/shared/apiProviders";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

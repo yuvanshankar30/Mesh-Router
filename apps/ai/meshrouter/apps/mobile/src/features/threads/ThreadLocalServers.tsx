@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";

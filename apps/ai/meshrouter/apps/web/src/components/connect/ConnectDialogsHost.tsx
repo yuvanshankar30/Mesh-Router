@@ -12,7 +12,7 @@ import { ConnectPhoneDialog } from "./ConnectPhoneDialog";
 export function ConnectDialogsHost() {
   const [open, setOpen] = useState<"phone" | "computers" | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window events from the menu and the Mac app
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- window events from the menu and the Mac app
   useEffect(() => {
     if (isGateApp()) return;
     const phone = () => setOpen("phone");

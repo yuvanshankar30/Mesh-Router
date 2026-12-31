@@ -1,6 +1,6 @@
-import type { ProviderInstanceDescription } from "@t3tools/client-runtime/provider-instance-settings";
-import { providerModelLists, shownModelsLabel } from "@t3tools/client-runtime/provider-models";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ProviderInstanceDescription } from "@meshrouter/client-runtime/provider-instance-settings";
+import { providerModelLists, shownModelsLabel } from "@meshrouter/client-runtime/provider-models";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 

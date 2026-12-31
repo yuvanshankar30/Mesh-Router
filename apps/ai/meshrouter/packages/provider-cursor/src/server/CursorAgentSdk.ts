@@ -10,10 +10,10 @@ import type {
   SteerAckOutcome,
 } from "@cursor/sdk";
 import * as NodeAsyncHooks from "node:async_hooks";
-import { NonNegativeInt, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProviderSession } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ProviderAdapterTurnInput } from "@t3tools/provider-core/server/ProviderAdapter";
+import { NonNegativeInt, type ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProviderSession } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ProviderAdapterTurnInput } from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -24,7 +24,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as CursorSdk from "./CursorSdk.ts";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderEventLoggers from "@meshrouter/provider-core/server/ProviderEventLoggers";
 
 export const CURSOR_AGENT_SDK_PROTOCOL = "cursor-agent-sdk.local" as const;
 export const CURSOR_PROVIDER = ProviderDriverKind.make("cursor");
@@ -234,7 +234,7 @@ export class CursorAgentSdkRunner extends Context.Service<
       input: CursorAgentSdkTextGenerateInput,
     ) => Effect.Effect<RunResult, CursorAgentSdkRunnerError>;
   }
->()("@t3tools/provider-cursor/server/CursorAgentSdk/CursorAgentSdkRunner") {}
+>()("@meshrouter/provider-cursor/server/CursorAgentSdk/CursorAgentSdkRunner") {}
 
 export interface CursorAgentSdkLoggedAgentOptions {
   readonly model?: AgentOptions["model"];
@@ -555,7 +555,7 @@ function listeningForPromptReady<A>(listener: () => Promise<void>, start: () => 
   return promptReadyListener.run(listener, start);
 }
 
-// The SDK keeps shells alive between turns but only the patch exposes their handles to T3.
+// The SDK keeps shells alive between turns but only the patch exposes their handles to MeshRouter.
 const BACKGROUND_SHELL_HOOK = Symbol.for("@cursor/sdk.backgroundShell");
 const backgroundShellListeners = new Map<string, (event: CursorBackgroundShellEvent) => void>();
 

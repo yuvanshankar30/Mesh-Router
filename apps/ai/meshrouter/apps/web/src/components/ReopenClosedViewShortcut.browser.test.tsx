@@ -1,7 +1,8 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { OLD_SHORT_KEY } from "@meshrouter/contracts/legacyNames";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@meshrouter/shared/keybindings";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -228,21 +229,22 @@ describe("root reopen shortcut", () => {
 
   it("reopens a closed pull request tab from another route with saved list preferences and no foreign search params", async () => {
     setup();
-    window.localStorage.removeItem("t3.pullRequests.preferences");
+    window.localStorage.removeItem(`${OLD_SHORT_KEY}.pullRequests.preferences`);
     using _cleanup = {
-      [Symbol.dispose]: () => window.localStorage.removeItem("t3.pullRequests.preferences"),
+      [Symbol.dispose]: () =>
+        window.localStorage.removeItem(`${OLD_SHORT_KEY}.pullRequests.preferences`),
     };
     writePullRequestListPreferences({ involvement: "reviewing", state: "merged" });
     useClosedViewStore.getState().remember({
       kind: "panel-tab",
       threadRef: PULL_REQUESTS_PANEL_REF,
       surface: {
-        id: "pull-request:remote:project-1:github.com:pingdotgg/t3code#42",
+        id: "pull-request:remote:project-1:github.com:acme/meshrouter#42",
         kind: "pull-request",
         environmentId: "remote",
         projectId: "project-1",
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "acme/meshrouter",
         number: 42,
       },
     });
@@ -279,7 +281,7 @@ describe("root reopen shortcut", () => {
     expect(router.state.location.search).toEqual({
       involvement: "reviewing",
       state: "merged",
-      repository: "pingdotgg/t3code",
+      repository: "acme/meshrouter",
       number: 42,
       selectedProjectId: "project-1",
       selectedHost: "github.com",

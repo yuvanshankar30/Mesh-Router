@@ -20,7 +20,7 @@ These commands run in `apps/ai/meshrouter`, after `pnpm build`:
 | See all commands              | `node apps/server/dist/bin.mjs --help` |
 | Update                        | [Updating MeshRouter](./updating.md)   |
 
-Where these docs show a `t3` command, use `node apps/server/dist/bin.mjs` instead of `t3`. The setup guide also shows how to keep a source installation up to date.
+Where these docs show a `meshrouter` command, use `node apps/server/dist/bin.mjs` instead of `meshrouter`. The setup guide also shows how to keep a source installation up to date.
 
 ## Mobile app
 
@@ -53,21 +53,21 @@ Open **Settings → Providers**, select the computer, and enable the providers y
 If a working CLI times out during MeshRouter's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 pnpm start
+MESHROUTER_CODEX_PROBE_TIMEOUT_MS=60000 MESHROUTER_CLAUDE_PROBE_TIMEOUT_MS=60000 pnpm start
 ```
 
-| Provider     | Environment variable                   |
-| ------------ | -------------------------------------- |
-| Codex        | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude       | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Grok Build   | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity  | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Kiro         | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
-| fx           | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
-| Pi           | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider     | Environment variable                       |
+| ------------ | ------------------------------------------ |
+| Codex        | `MESHROUTER_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude       | `MESHROUTER_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Grok Build   | `MESHROUTER_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity  | `MESHROUTER_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Kiro         | `MESHROUTER_KIRO_PROBE_TIMEOUT_MS`         |
+| fx           | `MESHROUTER_FX_PROBE_TIMEOUT_MS`           |
+| Pi           | `MESHROUTER_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code    | `MESHROUTER_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode     | `MESHROUTER_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry | `MESHROUTER_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 ## Next steps
 

@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironment } from "@t3tools/contracts/providerInstance";
+import type { ProviderInstanceEnvironment } from "@meshrouter/contracts/providerInstance";
 
 /** Under the server's state folder: one private folder for each added account. */
 export const PROVIDER_ACCOUNTS_DIRECTORY = "provider-accounts";

@@ -4,8 +4,8 @@
  * third-party-licenses.config.json). Provider names and logos belong to their owners and only
  * identify the service.
  */
-import { getApiProvider } from "@t3tools/shared/apiProviders";
-import type { ProviderIcon } from "@t3tools/provider-core/client";
+import { getApiProvider } from "@meshrouter/shared/apiProviders";
+import type { ProviderIcon } from "@meshrouter/provider-core/client";
 
 import { openRouterIcon, xaiIcon } from "./providerClients.ts";
 

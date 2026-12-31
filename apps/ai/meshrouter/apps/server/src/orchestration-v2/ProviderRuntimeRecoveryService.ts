@@ -1,11 +1,11 @@
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
 import {
   CommandId,
   ThreadId,
   type ProviderThreadId,
   type RunAttemptId,
   type RunId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   isDelegatedAppThread,
   canStopNativeSubagentsForRun,
@@ -17,7 +17,7 @@ import {
   type OrchestrationV2RestartCancelledBackgroundWork,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -31,7 +31,7 @@ import * as SqlError from "effect/sql/SqlError";
 import * as DelegateLaunches from "./DelegateLaunches.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { adoptStepTurn } from "../workflows/WorkflowStore.ts";
@@ -45,7 +45,7 @@ import { queuedRunsInDeliveryOrder } from "./QueuedRunOrder.ts";
 import {
   endOrphanedNativeSubagent,
   endRunlessRootTurns,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 import {
   awaitingProviderThreadId,
   cancelledRosterTaskWork,
@@ -108,7 +108,7 @@ export class ProviderRuntimeRecoveryService extends Context.Service<
     readonly prepareForShutdown: Effect.Effect<void, ProviderRuntimeRecoveryError>;
     readonly recover: Effect.Effect<ProviderRuntimeRecoverySummary, ProviderRuntimeRecoveryError>;
   }
->()("t3/orchestration-v2/ProviderRuntimeRecoveryService") {}
+>()("meshrouter/orchestration-v2/ProviderRuntimeRecoveryService") {}
 
 interface StoppedSubagents {
   readonly nodeIds: ReadonlySet<string>;

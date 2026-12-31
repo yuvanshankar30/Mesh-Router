@@ -2,9 +2,12 @@ import type {
   ModelCapabilities,
   ProviderOptionChoice,
   ProviderOptionDescriptor,
-} from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { createModelCapabilities, getModelSelectionStringOptionValue } from "@t3tools/shared/model";
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import {
+  createModelCapabilities,
+  getModelSelectionStringOptionValue,
+} from "@meshrouter/shared/model";
 import * as Predicate from "effect/Predicate";
 import { PI_ANTHROPIC_FAST_MODE_MODELS } from "./mcpExtensionSource.ts";
 
@@ -73,7 +76,7 @@ function thinkingDescriptor(
 }
 
 // Pi has no service tier concept; provider extensions advertise `serviceTiers` on a model.
-// T3's injected extension sends the chosen id as `service_tier`, or Anthropic's Fast as `speed`.
+// MeshRouter's injected extension sends the chosen id as `service_tier`, or Anthropic's Fast as `speed`.
 function serviceTierDescriptor(model: unknown): ProviderOptionDescriptor | undefined {
   const tiers =
     recordField(model, "serviceTiers") ??

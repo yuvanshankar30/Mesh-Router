@@ -28,7 +28,7 @@ describe("workspace root navigation", () => {
   it("has an icon in the native tab bar for every tab", () => {
     const swift = NodeFS.readFileSync(
       NodeModule.createRequire(import.meta.url).resolve(
-        "../../../../modules/t3-native-controls/ios/T3SidebarTabBarView.swift",
+        "../../../../modules/mesh-native-controls/ios/MeshSidebarTabBarView.swift",
       ),
       "utf8",
     );

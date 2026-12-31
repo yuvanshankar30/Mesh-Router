@@ -1,6 +1,6 @@
 /** An API account's models in Pi: one provider, and model ids that may carry a slash. */
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 
 import { piThinkingSelection } from "./modelCapabilities.ts";
 import { findReportedPiModel, piModelSlug, resolvePiModelSlug } from "./rpc.ts";

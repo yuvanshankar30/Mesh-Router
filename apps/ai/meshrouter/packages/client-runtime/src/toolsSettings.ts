@@ -5,15 +5,18 @@ import {
   type McpServerConfig,
   type McpServerProjectOverride,
   type McpServerTransport,
-} from "@t3tools/contracts/agentTools";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
-import type { McpGatewayServer, McpGatewaySignOutInput } from "@t3tools/contracts/provider";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { McpStartupFailure, ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
-import { fileDisplayName } from "@t3tools/shared/path";
+} from "@meshrouter/contracts/agentTools";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import {
+  isManagedSettingPath,
+  type ManagedPolicySummary,
+} from "@meshrouter/contracts/managedPolicy";
+import type { McpGatewayServer, McpGatewaySignOutInput } from "@meshrouter/contracts/provider";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { McpStartupFailure, ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings, ServerSettingsPatch } from "@meshrouter/contracts/settings";
+import { isAgentMcpServerOff, isMeshMcpServer } from "@meshrouter/shared/agentTools";
+import { fileDisplayName } from "@meshrouter/shared/path";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, type Msg } from "gt-i18n";
 
@@ -170,7 +173,7 @@ export function mcpFailureSource(
       return projectId && transport ? { transport, projectId } : null;
     }
     case "agent":
-      return canDisable && !isT3McpServer(settings, name) ? "agent" : null;
+      return canDisable && !isMeshMcpServer(settings, name) ? "agent" : null;
   }
 }
 
@@ -250,7 +253,7 @@ export function projectCheckouts(
 }
 
 /**
- * The gateway being off is stated once for the section, so rows still group by whether T3
+ * The gateway being off is stated once for the section, so rows still group by whether MeshRouter
  * holds a sign-in or can sign in once the gateway is on.
  */
 export function classifyMcpServerGroup(server: McpGatewayServer): McpServerGroup {
@@ -417,7 +420,7 @@ function sameVariables(found: McpServerTransport, saved: McpServerTransport): bo
  * `-<n>` name an import picks when that one is taken; a different server sharing the name is still
  * offered.
  */
-export function isAgentMcpServerInT3(
+export function isAgentMcpServerInMesh(
   server: AgentMcpServer,
   configs: Readonly<Record<string, McpServerConfig>>,
 ): boolean {
@@ -441,7 +444,7 @@ function sortAgentMcpServers(
 ): ReadonlyArray<AgentMcpServer> {
   const rank = (server: AgentMcpServer) => {
     if (server.transport === undefined) return 2;
-    return isAgentMcpServerInT3(server, configs) ? 1 : 0;
+    return isAgentMcpServerInMesh(server, configs) ? 1 : 0;
   };
   return [...servers].sort(
     (left, right) => rank(left) - rank(right) || left.name.localeCompare(right.name),

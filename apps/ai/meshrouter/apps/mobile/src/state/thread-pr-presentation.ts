@@ -1,16 +1,16 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { knownLineChanges } from "@t3tools/client-runtime/state/thread-line-changes";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { OrchestrationV2ThreadChanges } from "@t3tools/contracts/orchestrationV2";
-import type { PullRequestSummary } from "@t3tools/contracts/pullRequest";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { knownLineChanges } from "@meshrouter/client-runtime/state/thread-line-changes";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { OrchestrationV2ThreadChanges } from "@meshrouter/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@meshrouter/contracts/pullRequest";
 import type {
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
 
 import {
@@ -18,7 +18,7 @@ import {
   resolveThreadCurrentPullRequestLink,
   resolveThreadPullRequestBadge,
   threadPullRequestKeyOf,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 import { mSource, msg, select, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";

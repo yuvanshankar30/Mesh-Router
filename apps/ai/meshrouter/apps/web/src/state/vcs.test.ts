@@ -1,4 +1,4 @@
-import type { VcsStatusResult } from "@t3tools/contracts/git";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { chatGitStatusAtom } from "./vcs";
 
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
-vi.mock("@t3tools/client-runtime/state/vcs", () => ({
+vi.mock("@meshrouter/client-runtime/state/vcs", () => ({
   createVcsActionManager: () => ({}),
   createVcsEnvironmentAtoms: () => ({}),
   createVcsStatusRevalidationAtomFamily: () => () => null,
@@ -53,7 +53,7 @@ describe("chatGitStatusAtom", () => {
     const pr = () => ({
       number: 42,
       title: "Feature PR",
-      url: "https://github.com/pingdotgg/t3code/pull/42",
+      url: "https://github.com/acme/meshrouter/pull/42",
       baseRef: "main",
       headRef: "feature",
       state: "open" as const,

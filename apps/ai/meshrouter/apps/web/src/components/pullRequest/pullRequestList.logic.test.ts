@@ -1,14 +1,14 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestAction, PullRequestListEntry } from "@t3tools/contracts/pullRequest";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestAction, PullRequestListEntry } from "@meshrouter/contracts/pullRequest";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import {
   comparePullRequestsByRecency,
   mergePullRequestLists,
   type EnvironmentPullRequestEntry,
-} from "@t3tools/client-runtime/pull-request-list-merge";
-import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { pullRequestMergeReadinessTier } from "@t3tools/client-runtime/thread-pull-requests";
-import { matchesPullRequestQuery } from "@t3tools/shared/pullRequestComposerTrigger";
+} from "@meshrouter/client-runtime/pull-request-list-merge";
+import { toSortableTimestamp } from "@meshrouter/client-runtime/state/thread-sort";
+import { pullRequestMergeReadinessTier } from "@meshrouter/client-runtime/thread-pull-requests";
+import { matchesPullRequestQuery } from "@meshrouter/shared/pullRequestComposerTrigger";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -45,10 +45,10 @@ function entry(
     provider: SourceControlProviderKind.make("github"),
     host: "github.com",
     projectId: "project-1",
-    projectTitle: "t3code",
-    repository: "pingdotgg/t3code",
+    projectTitle: "meshrouter",
+    repository: "acme/meshrouter",
     title: "Add the pull requests page",
-    url: `https://github.com/pingdotgg/t3code/pull/${overrides.number}`,
+    url: `https://github.com/acme/meshrouter/pull/${overrides.number}`,
     author: { login: "octocat", name: null, avatarUrl: null },
     headBranch: `feat/branch-${overrides.number}`,
     baseBranch: "main",
@@ -78,7 +78,7 @@ describe("visible pull request line-count targets", () => {
       {
         environmentId: ENV_1,
         projectId: "project-1",
-        repository: "pingdotgg/t3code",
+        repository: "acme/meshrouter",
         number: 1,
         additions: 1,
         deletions: 1,
@@ -93,7 +93,7 @@ describe("visible pull request line-count targets", () => {
     );
     expect([...keys]).toEqual([secondKey]);
     expect(pullRequestStatsBatches(entriesByKey, keys)[0]?.input.refs).toEqual([
-      { projectId: "project-1", host: "github.com", repository: "pingdotgg/t3code", number: 2 },
+      { projectId: "project-1", host: "github.com", repository: "acme/meshrouter", number: 2 },
     ]);
   });
 });
@@ -557,7 +557,7 @@ describe("pull request list overrides", () => {
   const entry = (number: number, state: "open" | "closed" | "merged") =>
     ({
       host: "github.com",
-      repository: "pingdotgg/t3code",
+      repository: "acme/meshrouter",
       number,
       state,
       isDraft: false,
@@ -687,18 +687,18 @@ describe("filter picker choices", () => {
 
   it("offers authors the host found that no loaded row carries, after the loaded ones", () => {
     const loaded = [
-      { actor: actor("julius", "Julius"), count: 4, mergedCount: 3 },
-      { actor: actor("theo"), count: 1, mergedCount: 0 },
+      { actor: actor("jordan", "Jordan"), count: 4, mergedCount: 3 },
+      { actor: actor("tara"), count: 1, mergedCount: 0 },
     ];
 
     const choices = pullRequestAuthorChoices(
       loaded,
-      [actor("Julius"), actor("juliana", "Juliana")],
+      [actor("Jordan"), actor("juliana", "Juliana")],
       "jul",
     );
 
     expect(choices.map((choice) => [choice.actor.login, choice.count])).toEqual([
-      ["julius", 4],
+      ["jordan", 4],
       ["juliana", 0],
     ]);
   });

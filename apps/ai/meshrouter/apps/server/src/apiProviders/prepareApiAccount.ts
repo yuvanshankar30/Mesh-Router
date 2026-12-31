@@ -7,21 +7,21 @@ import {
   API_ACCOUNT_KEY_VARIABLE,
   API_ACCOUNT_MARKER_VARIABLE,
   type ServerApiProvider,
-} from "@t3tools/contracts/apiProvider";
+} from "@meshrouter/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
   ResolvedProviderInstanceEnvironment,
-} from "@t3tools/contracts/providerInstance";
-import { envNamesOf } from "@t3tools/contracts/envNames";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/providerInstance";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
 import {
   type ApiProviderEndpoint,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { readCustomModelEntries } from "@t3tools/shared/model";
+} from "@meshrouter/shared/apiProviders";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { readCustomModelEntries } from "@meshrouter/shared/model";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -270,10 +270,10 @@ export const makePrepareApiAccount = (services: {
       no_proxy: noProxy,
     };
     // A shell that carried another program's session would otherwise reach the provider.
-    const blanked = [...Object.keys(inherited), "T3CODE_CODEX_LAUNCH_ARGS"].filter((name) => {
+    const blanked = [...Object.keys(inherited), "MESHROUTER_CODEX_LAUNCH_ARGS"].filter((name) => {
       const upper = name.toUpperCase();
       return (
-        (envNamesOf("T3CODE_CODEX_LAUNCH_ARGS").includes(upper) ||
+        (envNamesOf("MESHROUTER_CODEX_LAUNCH_ARGS").includes(upper) ||
           (harness === "pi" ? PI_INHERITED_PREFIXES : INHERITED_PREFIXES).some((prefix) =>
             upper.startsWith(prefix),
           )) &&

@@ -127,14 +127,14 @@ export function WelcomeRouteScreen() {
     });
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the screen stops the questions to the gate.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- leaving the screen stops the questions to the gate.
   useEffect(
     () => () =>
       leaveConnecting(attempt.current, appAtomRegistry.get(gateSessionAtom).state === "signed-in"),
     [],
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- React mounts Welcome before iOS presents it; hiding the launch splash before then shows what is under it.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- React mounts Welcome before iOS presents it; hiding the launch splash before then shows what is under it.
   useEffect(
     () =>
       navigation.addListener("transitionEnd", (event) => {
@@ -145,14 +145,14 @@ export function WelcomeRouteScreen() {
     [navigation],
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The gate answers outside this screen. Leave any link or subsequent sheet in control.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- The gate answers outside this screen. Leave any link or subsequent sheet in control.
   useEffect(() => {
     // Connected: leaving this screen must no longer count as Cancel.
     if (isSignedIn) attempt.current = null;
     if (focused && isSignedIn) navigation.goBack();
   }, [focused, isSignedIn, navigation]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the form over this screen saves the first computer; then there is something to show without a website.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the form over this screen saves the first computer; then there is something to show without a website.
   useEffect(() => {
     if (!focused || openedWithDirect || !hasDirectComputer) return;
     // A website's chats stay covered until its person signs in.
@@ -191,7 +191,7 @@ export function WelcomeRouteScreen() {
           <WelcomeIntro>
             <Text
               accessibilityRole="header"
-              className="text-center text-[32px] font-t3-semibold leading-[39px] text-foreground"
+              className="text-center text-[32px] font-mesh-semibold leading-[39px] text-foreground"
             >
               {gt`Welcome to ${{ product: "MeshRouter" }}`}
             </Text>
@@ -225,7 +225,7 @@ export function WelcomeRouteScreen() {
                         {gt`On your website, open Devices and choose Connect a device.`}
                       </Text>
                       {progress.step === "start" && progress.problem ? (
-                        <Text className="text-center text-row-detail font-t3-medium text-foreground">
+                        <Text className="text-center text-row-detail font-mesh-medium text-foreground">
                           {m(CONNECT_PROBLEMS[progress.problem])}
                         </Text>
                       ) : null}

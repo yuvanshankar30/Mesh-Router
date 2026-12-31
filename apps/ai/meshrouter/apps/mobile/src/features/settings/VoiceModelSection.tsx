@@ -1,5 +1,5 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { speechLanguageLabel } from "@meshrouter/client-runtime/speech-model-search";
 import { useMessages, T, useGT, useLocale, Var } from "gt-react-native";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
@@ -8,11 +8,11 @@ import {
   installEnvironmentSpeechModel,
   selectEnvironmentSpeechModel,
   unloadEnvironmentSpeechModel,
-} from "@t3tools/client-runtime/voice-input";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@t3tools/contracts/speech";
-import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@t3tools/shared/speech";
+} from "@meshrouter/client-runtime/voice-input";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@meshrouter/contracts/speech";
+import { chooseSetupSpeechModel, speechModelDownloadPercent } from "@meshrouter/shared/speech";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useEffect, useState } from "react";
 import { Platform, StyleSheet, Text as NativeText, View } from "react-native";
@@ -26,7 +26,7 @@ import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Progress } from "../../components/ui/Progress";
-import { formatBytes } from "@t3tools/shared/formatBytes";
+import { formatBytes } from "@meshrouter/shared/formatBytes";
 import { useEnvironmentScope } from "../../state/session";
 import { SettingsSection } from "./components/SettingsSection";
 import {
@@ -58,7 +58,7 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
   const models = AsyncResult.getOrElse(modelsResult, () => null)?.models ?? [];
   const downloading = requested !== null || models.some(isDownloading);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the environment's download progress while one runs
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- polls the environment's download progress while one runs
   useEffect(() => {
     if (!downloading) return;
     const timer = setInterval(refreshModels, 1_000);
@@ -153,7 +153,7 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
             "score",
             <T key="score">
               <Var>{speechLanguageLabel(code, locale)}</Var>{" "}
-              <Text className="font-t3-medium text-foreground">
+              <Text className="font-mesh-medium text-foreground">
                 <Var>{score.grade}</Var>
               </Text>{" "}
               (<Var>{decimal.format(score.errorPercent)}</Var>% error)
@@ -166,7 +166,7 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
           [
             "speed",
             <>
-              <Text className="font-t3-medium text-foreground">
+              <Text className="font-mesh-medium text-foreground">
                 {decimal.format(data.secondsPer30s.accelerated)} s
               </Text>{" "}
               / 30 s
@@ -371,7 +371,7 @@ export function ModelMemorySection(props: {
   const disabled = !voice.canManage || voice.busy || voice.downloading;
   const loadState = status?.supported ? status.modelLoadState : undefined;
   const tracked = status?.supported === true && status.modelLoadState !== undefined;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- model memory changes on the environment while this screen is open
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- model memory changes on the environment while this screen is open
   useEffect(() => {
     if (!tracked || disabled || !focused || statusWaiting) return;
     // Wait for each request to finish: refreshing cancels a pending one.

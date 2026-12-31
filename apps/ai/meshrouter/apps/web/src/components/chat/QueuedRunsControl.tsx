@@ -1,29 +1,29 @@
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   deriveThreadQueueWorkflowState,
   queuedRunMoves,
-} from "@t3tools/client-runtime/state/thread-workflows";
+} from "@meshrouter/client-runtime/state/thread-workflows";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
-} from "@t3tools/shared/assistantCitations";
-import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
-import { isSlashCommand } from "@t3tools/shared/composerTrigger";
+} from "@meshrouter/shared/assistantCitations";
+import { collectComposerModelMentions } from "@meshrouter/client-runtime/composer-model-mentions";
+import { isSlashCommand } from "@meshrouter/shared/composerTrigger";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
-import type { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment as ContractChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { KeybindingShortcut } from "@t3tools/contracts/keybindings";
-import { parseGoalCommand } from "@t3tools/contracts/orchestrationV2";
-import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
+} from "@meshrouter/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@meshrouter/shared/composerInlineTokens";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment as ContractChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import type { KeybindingShortcut } from "@meshrouter/contracts/keybindings";
+import { parseGoalCommand } from "@meshrouter/contracts/orchestrationV2";
+import { resolveUserMessagePresentation } from "@meshrouter/client-runtime/user-message";
 import {
   ArrowUpIcon,
   CalendarClockIcon,
@@ -36,26 +36,29 @@ import {
 } from "lucide-react";
 import * as DateTime from "effect/DateTime";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { useAssetUrls } from "../../assets/assetUrls";
 import { threadEnvironment } from "../../state/threads";
 import { useQuietThreadProjection } from "../../state/entities";
 import { useThreadTitle } from "../../state/threadTitles";
-import { messageSenderReference, threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
+import {
+  messageSenderReference,
+  threadReferenceRef,
+} from "@meshrouter/client-runtime/thread-origin";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { isImageAttachment, type ChatImageAttachment, type ChatMessage } from "../../types";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
-import { trimMessageText } from "@t3tools/shared/model";
+import { trimMessageText } from "@meshrouter/shared/model";
 import { formatShortcutKeyParts, formatShortcutLabel } from "../../keybindings";
 import { Button, InlineButton } from "../ui/button";
 import { Kbd, KbdGroup } from "../ui/kbd";
 import { toastManager } from "../ui/toast";
 
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+import type { TimestampFormat } from "@meshrouter/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
 import { GuestMessageName } from "./guestMessageStyle";
 import { ModelMentionChip } from "./ModelMentionChip";
@@ -651,7 +654,7 @@ function QueuedMessage(props: {
 
   return (
     <>
-      {attribution === "t3code" ? (
+      {attribution === "meshrouter" ? (
         <p className="me-1 text-2xs text-muted-foreground/70">
           <T>Sent by MeshRouter</T>
         </p>

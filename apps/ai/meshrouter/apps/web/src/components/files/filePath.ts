@@ -1,6 +1,6 @@
-import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
-import type { ProjectEntry } from "@t3tools/contracts/project";
-import { isWindowsAbsolutePath, isHostPath } from "@t3tools/shared/path";
+import { projectEntryPath, projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
+import type { ProjectEntry } from "@meshrouter/contracts/project";
+import { isWindowsAbsolutePath, isHostPath } from "@meshrouter/shared/path";
 
 export interface FileBreadcrumb {
   label: string;

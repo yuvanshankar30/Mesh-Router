@@ -1,9 +1,9 @@
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isProviderAvailable } from "@t3tools/contracts/server";
-import { providerClients } from "@t3tools/client-runtime/provider-clients";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isProviderAvailable } from "@meshrouter/contracts/server";
+import { providerClients } from "@meshrouter/client-runtime/provider-clients";
 import {
   collectAccountsWithoutLimits,
   collectHttpQuotaSources,
@@ -13,8 +13,8 @@ import {
   type LimitPresentations,
   paceRemainingPercent,
   usageLimitDisplayPercent,
-} from "@t3tools/shared/usageLimits";
-import { collectExternalUsageLinks, collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
+} from "@meshrouter/shared/usageLimits";
+import { collectExternalUsageLinks, collectLimitNotices } from "@meshrouter/shared/usageLimitsCopy";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { Fragment, type ReactNode, use, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
@@ -87,7 +87,7 @@ function AccountBlock(props: {
       >
         <Text
           textRole="rowTitle"
-          className="shrink font-t3-medium"
+          className="shrink font-mesh-medium"
           numberOfLines={lineLimit(1, fontScale)}
           ellipsizeMode="middle"
         >
@@ -145,7 +145,7 @@ function CardHeading(props: { readonly icon?: ReactNode; readonly title: string 
       <Text
         textRole="rowTitle"
         accessibilityRole="header"
-        className="min-w-0 flex-1 font-t3-medium text-foreground-muted"
+        className="min-w-0 flex-1 font-mesh-medium text-foreground-muted"
       >
         {props.title}
       </Text>
@@ -268,7 +268,7 @@ export function UsageLimitsSection({
     ...limitCards.map((card) => card.element),
     ...externalLinks.map((link) => (
       <View key={`${link.driver}:${link.url}`} className={cn("gap-2", CARD_CLASS_NAME)}>
-        <Text textRole="rowTitle" className="font-t3-medium">
+        <Text textRole="rowTitle" className="font-mesh-medium">
           {link.label}
         </Text>
         <Text textRole="label" className="text-foreground-muted">
@@ -286,7 +286,7 @@ export function UsageLimitsSection({
       <View key={key} className={cn("gap-2", CARD_CLASS_NAME)}>
         <View className="flex-row items-center gap-2">
           <ProviderIcon provider={driver} size={20} />
-          <Text textRole="rowTitle" className="min-w-0 flex-1 font-t3-medium">
+          <Text textRole="rowTitle" className="min-w-0 flex-1 font-mesh-medium">
             {providerClients.get(driver)?.label ?? driver}
           </Text>
         </View>
@@ -344,12 +344,15 @@ export function UsageLimitsSection({
           />
           <View className="min-w-0 flex-1 gap-0.5">
             {notices.map((notice) => (
-              <Text key={notice} className="text-row-detail font-t3-medium text-warning-foreground">
+              <Text
+                key={notice}
+                className="text-row-detail font-mesh-medium text-warning-foreground"
+              >
                 {notice}
               </Text>
             ))}
             {failedLabels.length > 0 ? (
-              <Text className="text-row-detail font-t3-medium text-warning-foreground">
+              <Text className="text-row-detail font-mesh-medium text-warning-foreground">
                 <T>
                   <Var>{failedLabels.join(", ")}</Var> could not refresh limits. Showing the last
                   known values.
@@ -409,7 +412,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
             <View className="gap-2 px-[8px]">
               <View className="flex-row items-center gap-2">
                 <ProviderIcon provider={account.driver} size={24} />
-                <Text textRole="pageTitle" className="min-w-0 flex-1 font-t3-semibold">
+                <Text textRole="pageTitle" className="min-w-0 flex-1 font-mesh-semibold">
                   {[row.name, row.tag].filter(Boolean).join(" · ")}
                 </Text>
               </View>
@@ -474,7 +477,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               })}
             </View>
             <View className={cn("gap-2", CARD_CLASS_NAME)}>
-              <Text className="text-sm font-t3-medium text-foreground">
+              <Text className="text-sm font-mesh-medium text-foreground">
                 {account.environments.length
                   ? gt({ context: "heading for environments signed in to the account" })`Signed in`
                   : gt({ context: "heading for where account limits come from" })`Source`}
@@ -491,7 +494,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
             </View>
             {account.redeem && account.limits.resetCredits ? (
               <View className={cn("gap-3", CARD_CLASS_NAME)}>
-                <Text className="text-sm font-t3-medium text-foreground">
+                <Text className="text-sm font-mesh-medium text-foreground">
                   <T>Reset credits</T>
                 </Text>
                 <ResetCredits

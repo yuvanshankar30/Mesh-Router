@@ -36,7 +36,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 - Use `.dark` or `:root:not(.dark)` to target one appearance.
 - Target `data-slot` and other `data-` attributes (such as `[data-chat-header]` or `[data-slot="button"]`) rather than class names, which change between releases.
 - External resource loading (`@import`, `image-set()`, and non-`data:`/`#id` `url()`) is blocked for security. Use a [background image](#background-image) for full-size images.
-- **Recovery**: If custom CSS hides something you need, run `t3 theme set t3-chat` on that computer or press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
+- **Recovery**: If custom CSS hides something you need, run `meshrouter theme set rose` on that computer or press `Cmd+Option+A` / `Ctrl+Alt+A` to switch themes.
 
 ### Ask an agent
 
@@ -51,14 +51,14 @@ Select a published theme with **Change theme** in the command palette to track u
 Manage the computer's default from the CLI:
 
 ```bash
-t3 theme set nightfall   # Set default and switch connected/reconnecting clients once
-t3 theme clear           # Remove the default without changing current client themes
-t3 theme show            # List the default and all published themes
+meshrouter theme set nightfall   # Set default and switch connected/reconnecting clients once
+meshrouter theme clear           # Remove the default without changing current client themes
+meshrouter theme show            # List the default and all published themes
 ```
 
 ### Publish a theme
 
-Save an exported theme JSON into `~/.t3/userdata/themes/` on the computer (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `t3 theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
+Save an exported theme JSON into `~/.meshrouter/userdata/themes/` on the computer (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `meshrouter theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
 
 You can also use a minimal palette format—MeshRouter generates the remaining tokens:
 

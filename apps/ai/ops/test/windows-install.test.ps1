@@ -158,7 +158,7 @@ function Set-Content($Path, $Value) { $script:steps += "version $Value" }
 $steps = @(); $trimExit = 0
 $program = Build-Server 'v1'
 $folder = $program -replace '\\dist\\bin\.mjs$'
-Check 'the iPhone app''s packages are not fetched' ($steps[0] -eq 'pnpm install --frozen-lockfile --filter !@t3tools/mobile')
+Check 'the iPhone app''s packages are not fetched' ($steps[0] -eq 'pnpm install --frozen-lockfile --filter !@meshrouter/mobile')
 Check 'the packed server is trimmed' ($steps[-3] -like "pnpm*deploy*$folder" -and $steps[-2] -eq "node scripts/trim-server-install.ts $folder")
 Check 'and then named' ($steps[-1] -eq 'version v1')
 $steps = @(); $trimExit = 1; $failed = ''

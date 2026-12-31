@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { symlinksSupported } from "@meshrouter/shared/testing/symlinks";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -12,7 +12,7 @@ import { trimServerInstall } from "./trim-server-install.ts";
 const makeDeploy = Effect.fn(function* (name: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-trim-" });
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-trim-" });
   const write = Effect.fn(function* (file: string, text = "x") {
     yield* fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true });
     yield* fs.writeFileString(path.join(root, file), text);
@@ -67,7 +67,7 @@ it.layer(NodeServices.layer)("trim server install", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* makeDeploy("t3");
+        const root = yield* makeDeploy("meshrouter");
 
         yield* trimServerInstall(root, "mac", "arm64");
         // A second run finds nothing more to do.
@@ -113,7 +113,7 @@ it.layer(NodeServices.layer)("trim server install", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* makeDeploy("@t3tools/monorepo");
+        const root = yield* makeDeploy("@meshrouter/monorepo");
 
         assert.isTrue(Exit.isFailure(yield* Effect.exit(trimServerInstall(root, "mac", "arm64"))));
         assert.isTrue(yield* fs.exists(path.join(root, "node_modules/.pnpm/effect@1")));

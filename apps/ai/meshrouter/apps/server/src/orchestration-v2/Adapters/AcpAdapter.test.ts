@@ -3,26 +3,26 @@ import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
-import { McpServerName } from "@t3tools/contracts/agentTools";
+import { McpServerName } from "@meshrouter/contracts/agentTools";
 import {
   CheckpointId,
   EnvironmentId,
   ProviderSessionId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderThread,
   OrchestrationV2TurnItem,
   OrchestrationV2UserInputQuestion,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderUserInputAnswers, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ProviderUserInputAnswers, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 import {
   ACP_EMPTY_OPTION_VALUE,
   ACP_LITERAL_EMPTY_OPTION_VALUE,
-} from "@t3tools/provider-acp/server/sessionConfig";
-import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
+} from "@meshrouter/provider-acp/server/sessionConfig";
+import type * as AcpSessionRuntime from "@meshrouter/provider-acp/server/AcpSessionRuntime";
 import {
   AcpProviderCapabilities,
   type AcpAdapterExtensionContext,
@@ -33,7 +33,7 @@ import {
   acpScopedNativeId,
   acpToolCallDiffPatch,
   makeAcpAdapter,
-} from "@t3tools/provider-acp/server/adapter";
+} from "@meshrouter/provider-acp/server/adapter";
 import {
   acpRequestError,
   acpTransportError,
@@ -42,7 +42,7 @@ import {
   type FakeAcpRuntimeAttachment,
   type FakeAcpRuntimeController,
   type FakeAcpRuntimeOptions,
-} from "@t3tools/provider-acp/testing";
+} from "@meshrouter/provider-acp/testing";
 import {
   acpRegistryPromptFailure,
   extractCopilotSubagentUpdate,
@@ -51,17 +51,17 @@ import {
   normalizeDevinSessionUpdate,
   normalizeDevinToolCall,
   registerMistralVibeAcpExtensions,
-} from "@t3tools/provider-acp-registry/testing";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { t3AcpPromptWithInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+} from "@meshrouter/provider-acp-registry/testing";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import { meshAcpPromptWithInstructions } from "@meshrouter/provider-core/server/orchestrationInstructions";
+import { buildRuntimeInstructions } from "@meshrouter/provider-core/server/runtimeInstructions";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import type * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import * as AdapterHarness from "@meshrouter/provider-testing/adapterHarness";
+import { resolveSelfInvocation } from "@meshrouter/shared/nodeRuntime";
+import { SpawnExecutableResolution } from "@meshrouter/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -732,10 +732,10 @@ describe("AcpAdapter", () => {
       assert.equal(watchedSessions.length, 2);
       assert.equal(watchedSessions[0], watchedSessions[1]);
 
-      const t3 = yield* acp.thread.turn("turn 3");
-      assert.equal(t3.terminal.status, "failed");
-      assert.deepEqual(t3.terminal.failure, poisoned);
-      assert.equal(t3.terminal.threadDisposition, "broken");
+      const third = yield* acp.thread.turn("turn 3");
+      assert.equal(third.terminal.status, "failed");
+      assert.deepEqual(third.terminal.failure, poisoned);
+      assert.equal(third.terminal.threadDisposition, "broken");
       assert.equal(acp.eventsOf("provider_thread.updated").at(-1)?.providerThread.status, "error");
       const resumed = yield* Effect.result(
         acp.harness.session.resumeThread({
@@ -827,10 +827,10 @@ describe("AcpAdapter", () => {
       ] as const) {
         const sent = promptTexts.length;
         toolUpdates = [
-          u.tcu(`t3-${toolStatus}`, {
-            title: "Run mcp_t3-code_watch_pull_request",
+          u.tcu(`mesh-${toolStatus}`, {
+            title: "Run mcp_meshrouter_watch_pull_request",
             status: toolStatus,
-            rawInput: { ServerName: "t3-code", ToolName: "watch_pull_request" },
+            rawInput: { ServerName: "meshrouter", ToolName: "watch_pull_request" },
           }),
         ];
         assert.equal((yield* acp.thread.turn(`${toolStatus} tool`)).terminal.status, status);
@@ -1035,7 +1035,7 @@ describe("AcpAdapter", () => {
 
         const cmd = yield* runTurn("/compact");
         assert.isTrue(cmd.prompt.startsWith("/compact"));
-        assert.notInclude(cmd.prompt, "<t3_code_instructions>");
+        assert.notInclude(cmd.prompt, "<meshrouter_instructions>");
         assert.equal(cmd.textBlockCount, 1);
 
         const wsCmd = yield* runTurn("  /repro-skill");
@@ -2176,7 +2176,7 @@ describe("AcpAdapter", () => {
           (i) =>
             i.threadId === task?.childThreadId &&
             i.type === "dynamic_tool" &&
-            i.toolName === "t3-code.task_status",
+            i.toolName === "meshrouter.task_status",
         ),
       );
       for (const tid of [acp.threadId, task?.childThreadId]) {
@@ -2577,8 +2577,8 @@ describe("AcpAdapter", () => {
         assert.deepEqual(
           (acp.controller().attachedInput().mcpServers ?? []).map((s) => s.name),
           includeUnbridgedHttp
-            ? ["t3-code", "linear", "local", "sentry", "notes"]
-            : ["t3-code", "local", "notes"],
+            ? ["meshrouter", "linear", "local", "sentry", "notes"]
+            : ["meshrouter", "local", "notes"],
         );
         assert.deepEqual(
           acp
@@ -2677,12 +2677,12 @@ describe("AcpAdapter", () => {
           "structured-search-single-file",
           {
             rawInput: { pattern: "name", path: "package.json" },
-            rawOutput: '2:  "name": "t3",\n3:  "version": "0.0.0",\n',
+            rawOutput: '2:  "name": "meshrouter",\n3:  "version": "0.0.0",\n',
           },
           {
             pattern: "name",
             results: [
-              { fileName: "package.json", line: 2, preview: '  "name": "t3",' },
+              { fileName: "package.json", line: 2, preview: '  "name": "meshrouter",' },
               { fileName: "package.json", line: 3, preview: '  "version": "0.0.0",' },
             ],
           },
@@ -2794,11 +2794,11 @@ describe("AcpAdapter", () => {
                 rawOutput: {
                   action: {
                     type: "search",
-                    query: "t3 code",
+                    query: "meshrouter code",
                     sources: [
-                      { type: "url", url: "https://t3.codes" },
-                      { type: "url", url: "https://t3.codes" },
-                      { type: "url", url: "https://github.com/pingdotgg/t3code" },
+                      { type: "url", url: "https://example.com" },
+                      { type: "url", url: "https://example.com" },
+                      { type: "url", url: "https://github.com/acme/meshrouter" },
                     ],
                   },
                   id: "grok-web-search",
@@ -2806,12 +2806,12 @@ describe("AcpAdapter", () => {
                 },
               }),
               u.done("grok-web-fetch", {
-                title: "Fetch: https://t3.codes",
+                title: "Fetch: https://example.com",
                 kind: "fetch",
-                rawInput: { variant: "WebFetch", url: "https://t3.codes" },
+                rawInput: { variant: "WebFetch", url: "https://example.com" },
                 rawOutput: {
                   type: "WebFetch",
-                  Content: { url: "https://t3.codes", content: "MeshRouter page" },
+                  Content: { url: "https://example.com", content: "MeshRouter page" },
                 },
                 content: [{ type: "content", content: { type: "text", text: "MeshRouter page" } }],
               }),
@@ -2973,9 +2973,9 @@ describe("AcpAdapter", () => {
         [
           "grok-web-search",
           "completed",
-          "Web search: t3 code",
-          ["t3 code"],
-          [{ url: "https://t3.codes" }, { url: "https://github.com/pingdotgg/t3code" }],
+          "Web search: meshrouter code",
+          ["meshrouter code"],
+          [{ url: "https://example.com" }, { url: "https://github.com/acme/meshrouter" }],
         ],
         [
           "antigravity-web-search",
@@ -3015,9 +3015,9 @@ describe("AcpAdapter", () => {
         (c) => c.type === "web_search" && c.nativeItemRef?.nativeId?.endsWith("grok-web-fetch"),
       );
       assert.deepEqual(fetchItem?.type === "web_search" ? fetchItem.results : null, [
-        { url: "https://t3.codes", snippet: "MeshRouter page" },
+        { url: "https://example.com", snippet: "MeshRouter page" },
       ]);
-      assert.equal(fetchItem?.title, "Fetch: https://t3.codes");
+      assert.equal(fetchItem?.title, "Fetch: https://example.com");
 
       const completedCompaction = items.find(
         (i) =>
@@ -3101,52 +3101,54 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("strips T3 instructions from a replayed long prompt before the display limit", () =>
-    Effect.gen(function* () {
-      const prompt = `Summarize this log.\n${"x".repeat(70_000)}`;
-      const acp = yield* openAcpHarness({
-        initialNativeThreadId: "persisted-session",
-        runtime: {
-          sessionId: "persisted-session",
-          // agy 1.6 replays MeshRouter's whole prompt envelope as one user_message_chunk on session/load.
-          onStart: Effect.fn("longReplay.onStart")(function* (ctrl) {
-            const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
-            const envelope = t3AcpPromptWithInstructions({
-              prompt,
-              state: {
-                interactionMode: "default",
-                hasT3Mcp: false,
-                hasDeviceTools: false,
-                hasBrowserTools: false,
-              },
-            });
-            yield* ctrl.emitSessionUpdate(u.user(envelope), target, { isReplay: true });
-            yield* ctrl.emitSessionUpdate(u.msg("three", "step-1"), target, { isReplay: true });
-            return acpStartResult(target);
-          }),
-          onResumeSession: (id) => Effect.succeed(acpStartResult(id)),
-        },
-      });
-      const loaded = yield* acp.harness.session.readThreadSnapshot({
-        providerThread: acp.thread.currentProviderThread(),
-      });
-      assert.deepEqual(
-        loaded.messages.map((m) => `${m.role}:${m.text}`),
-        [`user:${prompt.slice(0, 65_536)}`, "assistant:three"],
-      );
-    }).pipe(Effect.provide(layerTest)),
+  it.effect(
+    "strips MeshRouter instructions from a replayed long prompt before the display limit",
+    () =>
+      Effect.gen(function* () {
+        const prompt = `Summarize this log.\n${"x".repeat(70_000)}`;
+        const acp = yield* openAcpHarness({
+          initialNativeThreadId: "persisted-session",
+          runtime: {
+            sessionId: "persisted-session",
+            // agy 1.6 replays MeshRouter's whole prompt envelope as one user_message_chunk on session/load.
+            onStart: Effect.fn("longReplay.onStart")(function* (ctrl) {
+              const target = ctrl.attachedInput().resumeSessionId ?? "fresh";
+              const envelope = meshAcpPromptWithInstructions({
+                prompt,
+                state: {
+                  interactionMode: "default",
+                  hasMeshMcp: false,
+                  hasDeviceTools: false,
+                  hasBrowserTools: false,
+                },
+              });
+              yield* ctrl.emitSessionUpdate(u.user(envelope), target, { isReplay: true });
+              yield* ctrl.emitSessionUpdate(u.msg("three", "step-1"), target, { isReplay: true });
+              return acpStartResult(target);
+            }),
+            onResumeSession: (id) => Effect.succeed(acpStartResult(id)),
+          },
+        });
+        const loaded = yield* acp.harness.session.readThreadSnapshot({
+          providerThread: acp.thread.currentProviderThread(),
+        });
+        assert.deepEqual(
+          loaded.messages.map((m) => `${m.role}:${m.text}`),
+          [`user:${prompt.slice(0, 65_536)}`, "assistant:three"],
+        );
+      }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("unwraps long T3 prompts replayed in chunks and echoed live", () =>
+  it.effect("unwraps long MeshRouter prompts replayed in chunks and echoed live", () =>
     Effect.gen(function* () {
       const state = {
         interactionMode: "default",
-        hasT3Mcp: false,
+        hasMeshMcp: false,
         hasDeviceTools: false,
         hasBrowserTools: false,
       } as const;
       const prompt = `${"x".repeat(79_997)}END`;
-      const envelope = t3AcpPromptWithInstructions({ prompt, state });
+      const envelope = meshAcpPromptWithInstructions({ prompt, state });
       const runtimeBlock = `\n${buildRuntimeInstructions({ harness: "acp", model: "default" })}`;
       const replayed = (chunks: ReadonlyArray<string>) =>
         Effect.gen(function* () {
@@ -3337,57 +3339,62 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("does not resend delivered T3 instructions when the native session is reopened", () =>
-    Effect.gen(function* () {
-      const open = (initialNativeThreadId?: string) =>
-        openAcpHarness({
-          ensureThread: initialNativeThreadId === undefined,
-          ...(initialNativeThreadId === undefined ? {} : { initialNativeThreadId }),
-          runtime: { onResumeSession: (id) => Effect.succeed(acpStartResult(id)) },
+  it.effect(
+    "does not resend delivered MeshRouter instructions when the native session is reopened",
+    () =>
+      Effect.gen(function* () {
+        const open = (initialNativeThreadId?: string) =>
+          openAcpHarness({
+            ensureThread: initialNativeThreadId === undefined,
+            ...(initialNativeThreadId === undefined ? {} : { initialNativeThreadId }),
+            runtime: { onResumeSession: (id) => Effect.succeed(acpStartResult(id)) },
+          });
+        const delivered = yield* Effect.gen(function* () {
+          const acp = yield* open();
+          yield* acp.thread.turn("Say hi");
+          assert.include(
+            promptText(acp.controller().prompts().at(-1)),
+            "<meshrouter_instructions>",
+          );
+          return acp.thread.currentProviderThread();
+        }).pipe(Effect.scoped);
+
+        const reopened = yield* open(delivered.nativeThreadRef?.nativeId ?? undefined);
+        const providerThread = yield* reopened.harness.session.resumeThread({
+          providerThread: delivered,
+          modelSelection: reopened.modelSelection,
+          runtimePolicy: reopened.runtimePolicy,
         });
-      const delivered = yield* Effect.gen(function* () {
-        const acp = yield* open();
-        yield* acp.thread.turn("Say hi");
-        assert.include(promptText(acp.controller().prompts().at(-1)), "<t3_code_instructions>");
-        return acp.thread.currentProviderThread();
-      }).pipe(Effect.scoped);
+        assert.equal(providerThread.nativeThreadRef?.nativeId, delivered.nativeThreadRef?.nativeId);
+        yield* reopened.harness.session.startTurn(
+          yield* reopened.turnInputFor(providerThread, "Say bye", 2),
+        );
+        yield* reopened.harness.awaitEventOf("turn.terminal", (e) => e.runOrdinal === 2);
+        const prompt = promptText(reopened.controller().prompts().at(-1));
+        assert.include(prompt, "Say bye");
+        assert.notInclude(prompt, "<meshrouter_instructions>");
+        assert.notInclude(prompt, "<runtime_info>");
 
-      const reopened = yield* open(delivered.nativeThreadRef?.nativeId ?? undefined);
-      const providerThread = yield* reopened.harness.session.resumeThread({
-        providerThread: delivered,
-        modelSelection: reopened.modelSelection,
-        runtimePolicy: reopened.runtimePolicy,
-      });
-      assert.equal(providerThread.nativeThreadRef?.nativeId, delivered.nativeThreadRef?.nativeId);
-      yield* reopened.harness.session.startTurn(
-        yield* reopened.turnInputFor(providerThread, "Say bye", 2),
-      );
-      yield* reopened.harness.awaitEventOf("turn.terminal", (e) => e.runOrdinal === 2);
-      const prompt = promptText(reopened.controller().prompts().at(-1));
-      assert.include(prompt, "Say bye");
-      assert.notInclude(prompt, "<t3_code_instructions>");
-      assert.notInclude(prompt, "<runtime_info>");
-
-      // A compaction before the reopened session's first prompt must survive the next reopen too.
-      const idle = yield* open(delivered.nativeThreadRef?.nativeId ?? undefined);
-      yield* idle.harness.session.resumeThread({
-        providerThread: delivered,
-        modelSelection: idle.modelSelection,
-        runtimePolicy: idle.runtimePolicy,
-      });
-      yield* idle.controller().emitSessionUpdate(u.compact("compact-idle", "completed"));
-      const compacted = yield* idle.harness.awaitEventOf(
-        "provider_thread.updated",
-        (e) => e.sessionScoped === true,
-      );
-      const afterCompaction = yield* open(delivered.nativeThreadRef?.nativeId ?? undefined);
-      yield* afterCompaction.harness.session.startTurn(
-        yield* afterCompaction.turnInputFor(compacted.providerThread, "Go on", 3),
-      );
-      yield* afterCompaction.harness.awaitEventOf("turn.terminal", (e) => e.runOrdinal === 3);
-      const resent = promptText(afterCompaction.controller().prompts().at(-1));
-      assert.include(resent, "<t3_code_instructions>");
-    }).pipe(Effect.provide(layerTest)),
+        // A compaction before the reopened session's first prompt must survive the next reopen too.
+        const idle = yield* open(delivered.nativeThreadRef?.nativeId ?? undefined);
+        yield* idle.harness.session.resumeThread({
+          providerThread: delivered,
+          modelSelection: idle.modelSelection,
+          runtimePolicy: idle.runtimePolicy,
+        });
+        yield* idle.controller().emitSessionUpdate(u.compact("compact-idle", "completed"));
+        const compacted = yield* idle.harness.awaitEventOf(
+          "provider_thread.updated",
+          (e) => e.sessionScoped === true,
+        );
+        const afterCompaction = yield* open(delivered.nativeThreadRef?.nativeId ?? undefined);
+        yield* afterCompaction.harness.session.startTurn(
+          yield* afterCompaction.turnInputFor(compacted.providerThread, "Go on", 3),
+        );
+        yield* afterCompaction.harness.awaitEventOf("turn.terminal", (e) => e.runOrdinal === 3);
+        const resent = promptText(afterCompaction.controller().prompts().at(-1));
+        assert.include(resent, "<meshrouter_instructions>");
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect("[#64835] opening a required session fails instead of starting another one", () =>
@@ -3873,16 +3880,16 @@ describe("AcpAdapter", () => {
       assert.equal(forked.forkedFrom?.providerThreadId, sourceProviderThread.id);
       assert.deepEqual(forkActivation?.mcpServers, [
         {
-          name: "t3-code",
+          name: "meshrouter",
           command: process.execPath,
           args: [
-            process.argv[1] === undefined ? "t3" : NodePath.resolve(process.argv[1]),
+            process.argv[1] === undefined ? "meshrouter" : NodePath.resolve(process.argv[1]),
             "acp-mcp-bridge",
           ],
           env: [
             { name: "ELECTRON_RUN_AS_NODE", value: "1" },
-            { name: "T3_ACP_MCP_ENDPOINT", value: "http://127.0.0.1:43123/mcp" },
-            { name: "T3_ACP_MCP_AUTHORIZATION", value: "Bearer target-thread-token" },
+            { name: "MESH_ACP_MCP_ENDPOINT", value: "http://127.0.0.1:43123/mcp" },
+            { name: "MESH_ACP_MCP_AUTHORIZATION", value: "Bearer target-thread-token" },
           ],
         },
       ]);
@@ -3901,14 +3908,14 @@ describe("AcpAdapter", () => {
       assert.equal(
         yield* runEnvTerminal(
           "mock-child-session-without-credential-scope",
-          "process.stdout.write(process.env.T3_ACP_MCP_AUTHORIZATION ?? '')",
+          "process.stdout.write(process.env.MESH_ACP_MCP_AUTHORIZATION ?? '')",
         ),
         "",
       );
       assert.equal(
         yield* runEnvTerminal(
           `${SESSION_ID}-fork`,
-          "process.stdout.write(`${process.env.T3CODE_THREAD_ID ?? ''}\n${process.env.T3_ACP_MCP_AUTHORIZATION ?? ''}`)",
+          "process.stdout.write(`${process.env.MESHROUTER_THREAD_ID ?? ''}\n${process.env.MESH_ACP_MCP_AUTHORIZATION ?? ''}`)",
         ),
         "thread-acp-native-fork-target\nBearer target-thread-token",
       );
@@ -3961,7 +3968,7 @@ describe("AcpAdapter", () => {
         threadId,
         runtime: {
           onPrompt: Effect.fn("sseStop.onPrompt")(function* (_p, _o, ctrl) {
-            const conn = yield* ctrl.mcpConnect({ serverId: "t3-code" });
+            const conn = yield* ctrl.mcpConnect({ serverId: "meshrouter" });
             yield* ctrl
               .mcpMessage({
                 connectionId: conn.connectionId,
@@ -4082,8 +4089,8 @@ describe("AcpAdapter", () => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const workspace = yield* fs.makeTempDirectoryScoped({ prefix: "t3-acp-edit-cwd-" });
-        const elsewhere = yield* fs.makeTempDirectoryScoped({ prefix: "t3-acp-edit-out-" });
+        const workspace = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-acp-edit-cwd-" });
+        const elsewhere = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-acp-edit-out-" });
         const inside = path.join(workspace, "src", "a.ts");
         const outside = path.join(elsewhere, "b.ts");
         const options = [
@@ -4231,17 +4238,17 @@ describe("AcpAdapter", () => {
         yield* acp.turnInputFor(rolledBack.providerThread, "turn 2", 2, rollbackThreadId),
       );
       assert.equal(
-        acp.runtimeInputs[1]?.processEnvironment?.T3_ACP_MCP_AUTHORIZATION,
+        acp.runtimeInputs[1]?.processEnvironment?.MESH_ACP_MCP_AUTHORIZATION,
         "Bearer rollback-target-token",
       );
       assert.equal(
-        acp.runtimeInputs[1]?.processEnvironment?.T3CODE_THREAD_ID,
+        acp.runtimeInputs[1]?.processEnvironment?.MESHROUTER_THREAD_ID,
         "thread-acp-rollback-session-target",
       );
       const mcp = acp.runtimeInputs[1]?.mcpServers?.[0];
       assert.equal(
         (mcp !== undefined && "env" in mcp && Array.isArray(mcp.env) ? mcp.env : undefined)?.find(
-          (v) => v.name === "T3_ACP_MCP_AUTHORIZATION",
+          (v) => v.name === "MESH_ACP_MCP_AUTHORIZATION",
         )?.value,
         "Bearer rollback-target-token",
       );
@@ -4804,9 +4811,9 @@ describe("AcpAdapter", () => {
       assert.equal((yield* t2.awaitTerminal()).status, "completed");
       assert.isTrue(yield* pendingWork);
 
-      const t3 = yield* acp.thread.startTurn("Background task completed.", acp.continuation);
+      const third = yield* acp.thread.startTurn("Background task completed.", acp.continuation);
       yield* TestClock.adjust("3 seconds");
-      assert.equal((yield* t3.awaitTerminal()).status, "completed");
+      assert.equal((yield* third.awaitTerminal()).status, "completed");
       assert.isTrue(
         acp
           .eventsOf("message.updated")
@@ -5303,14 +5310,14 @@ describe("AcpAdapter", () => {
         yield* t2.awaitTerminal();
 
         const g3 = yield* queueGate();
-        const t3 = yield* acp.thread.startTurn("Start native turn 3", {
+        const third = yield* acp.thread.startTurn("Start native turn 3", {
           appContext: ctx("Note C"),
         });
         yield* Deferred.await(g3.started);
         assert.include(prompts.at(-1) ?? "", tag("Note C"));
         const injectedSent = yield* Deferred.make<void>();
         steerOutcomes.push({ _tag: "waitId", steerId: "steer-injected-1", sent: injectedSent });
-        const injectedFiber = yield* t3
+        const injectedFiber = yield* third
           .steer("Injected steer", { appContext: ctx("Note D") })
           .pipe(Effect.forkScoped);
         yield* Deferred.await(injectedSent);
@@ -5321,7 +5328,7 @@ describe("AcpAdapter", () => {
         yield* Fiber.join(injectedFiber);
         assert.include(steeredTexts.at(-1) ?? "", tag("Note D"));
         yield* Deferred.succeed(g3.gate, END_TURN);
-        yield* t3.awaitTerminal();
+        yield* third.awaitTerminal();
 
         yield* acp.thread.turn("Start native turn 4", { appContext: ctx("Note D") });
         assert.notInclude(prompts.at(-1) ?? "", "external_mcp_app_item-1");
@@ -5371,7 +5378,7 @@ describe("AcpAdapter", () => {
       assert.equal(lookups, 2);
       assert.deepEqual(
         opened.runtimeInputs[0]?.mcpServers?.flatMap((server) =>
-          "command" in server && server.name !== "t3-code" ? [server.command] : [],
+          "command" in server && server.name !== "meshrouter" ? [server.command] : [],
         ),
         ["/resolved/srv1-bin", "missing-bin"],
       );
@@ -5381,7 +5388,7 @@ describe("AcpAdapter", () => {
         command: process.execPath,
         args: [
           "-e",
-          "process.stdout.write(`${process.env.T3CODE_THREAD_ID}|${process.env.T3_ACP_MCP_AUTHORIZATION}`)",
+          "process.stdout.write(`${process.env.MESHROUTER_THREAD_ID}|${process.env.MESH_ACP_MCP_AUTHORIZATION}`)",
         ],
       });
       yield* controller.terminalWaitForExit({

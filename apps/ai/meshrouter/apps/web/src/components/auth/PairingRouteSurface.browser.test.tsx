@@ -1,5 +1,5 @@
-import { ListedComputerError } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ListedComputerError } from "@meshrouter/client-runtime/connection";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
@@ -7,7 +7,7 @@ import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-import type { AuthSessionState } from "@t3tools/contracts/auth";
+import type { AuthSessionState } from "@meshrouter/contracts/auth";
 
 import { act, render } from "../../../test/render";
 

@@ -11,17 +11,17 @@ import {
   createIssuePageRereader,
   type EnvironmentIssueEntry,
   type HeldIssuePage,
-} from "@t3tools/client-runtime/issue-list";
-import { issueTrackerDetailText } from "@t3tools/client-runtime/state/issue-trackers";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/issue-list";
+import { issueTrackerDetailText } from "@meshrouter/client-runtime/state/issue-trackers";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@t3tools/contracts/issue";
+} from "@meshrouter/contracts/issue";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
@@ -204,7 +204,7 @@ export function IssuesScreen(
   );
   const held = holdIssuePages(shown.value, pages, shown.key);
   const activeListKey = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tracks which listing is mounted when a continuation settles.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Tracks which listing is mounted when a continuation settles.
   useLayoutEffect(() => {
     activeListKey.current = listKey;
     return () => {
@@ -221,7 +221,7 @@ export function IssuesScreen(
     };
   };
   const [rereadPages] = useState(createIssuePageRereader);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A refreshed first page reads the pages "Load more" had reached again from the server, so they show what changed.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- A refreshed first page reads the pages "Load more" had reached again from the server, so they show what changed.
   useEffect(() => {
     rereadPages(held, readPage, (environmentId, next) =>
       setPages((current) => new Map(current).set(environmentId, next)),

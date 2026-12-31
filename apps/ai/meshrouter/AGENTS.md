@@ -22,7 +22,7 @@ MeshRouter is for Apple devices and the browser. There is no Android app and no 
   `packages/client-runtime`: connection and domain state shared by web and mobile.
 
 Desktop, `apps/mobile-nitro`, `apps/marketing`, `evals` and `.repos` are not in this repo. The
-hosted site is served by our own gate. The gate blocks T3 Connect routes and the apps turn T3
+hosted site is served by our own gate. The gate blocks MeshRouter Connect routes and the apps turn MeshRouter
 Connect off.
 
 ## Hit every surface
@@ -55,8 +55,8 @@ A change works on every surface it touches. Before calling a feature or fix done
   silently breaks every remote browser.
 - Never write to a live data folder. Chats and settings live in `~/.meshrouter`, or in the folder of
   an install from before that name (`OLD_FOLDER` in `packages/contracts/src/legacyNames.ts`), unless
-  `T3CODE_HOME` is set. For tests use a copy and its own folder, e.g.
-  `T3CODE_HOME=~/.meshrouter-test`.
+  `MESHROUTER_HOME` is set. For tests use a copy and its own folder, e.g.
+  `MESHROUTER_HOME=~/.meshrouter-test`.
 - Never kill by name or pattern (`pkill -f`, `kill` on a matched path). Kill only a PID you
   started.
 - Start dev servers and builds in your own shell, so they exit with it. Never detach them.
@@ -117,7 +117,7 @@ Read the matching doc before changing code in that area.
 | Providers & ACP                            | [03_providers.md](docs/internals/03_providers.md)                                                                                                                                                 |
 | Auth, MCP, guest links, assets, security   | [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                                       |
 | Remote routes, peer links, previews        | [05_remote.md](docs/internals/05_remote.md)                                                                                                                                                       |
-| T3 Connect & relay                         | [06_t3-connect.md](docs/internals/06_t3-connect.md)                                                                                                                                               |
+| MeshRouter Connect & relay                 | [06_meshrouter-connect.md](docs/internals/06_meshrouter-connect.md)                                                                                                                               |
 | Server updates & crash recovery            | [07_server-updates.md](docs/internals/07_server-updates.md)                                                                                                                                       |
 | Telemetry & analytics                      | [08_product-analytics.md](docs/internals/08_product-analytics.md)                                                                                                                                 |
 | Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                                                                                                               |

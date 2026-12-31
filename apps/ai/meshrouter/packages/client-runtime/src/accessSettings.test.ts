@@ -1,11 +1,12 @@
+import { OLD_CONNECT } from "@meshrouter/contracts/legacyNames";
 import {
   type AuthEnvironmentScope,
   AuthRelayConfigureScope,
   AuthRelayReadScope,
   AuthRelayWriteScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentCloudLinkStateResult } from "@meshrouter/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -236,7 +237,7 @@ describe("the managed tunnel", () => {
         label: "mini",
         httpBaseUrl: "http://192.168.1.20:3773",
         wsBaseUrl: "ws://192.168.1.20:3773",
-        ...(learned ? { learned: true, authorization: "t3-connect" as const } : {}),
+        ...(learned ? { learned: true, authorization: OLD_CONNECT as typeof OLD_CONNECT } : {}),
       }),
     ),
   });

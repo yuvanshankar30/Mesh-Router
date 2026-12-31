@@ -1,9 +1,9 @@
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
-import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@t3tools/contracts/device";
+import { API_ACCOUNT_KEY_VARIABLE } from "@meshrouter/contracts/apiProvider";
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@meshrouter/contracts/device";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   AntigravitySettings,
   ClaudeSettings,
@@ -13,19 +13,19 @@ import {
   UsageLimitSourceConfig,
   secretSettingsFields,
   type ServerSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import {
   type SettingsSecretValue,
   isSecretReference,
-} from "@t3tools/contracts/settingsSecretValue";
-import type { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+} from "@meshrouter/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
 import * as Predicate from "effect/Predicate";
-import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
-import { cursorClient } from "@t3tools/provider-cursor/client";
-import { kiroClient } from "@t3tools/provider-kiro/client";
-import { museClient } from "@t3tools/provider-muse/client";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
-import { piClient } from "@t3tools/provider-pi/client";
+import { acpRegistryClient } from "@meshrouter/provider-acp-registry/client";
+import { cursorClient } from "@meshrouter/provider-cursor/client";
+import { kiroClient } from "@meshrouter/provider-kiro/client";
+import { museClient } from "@meshrouter/provider-muse/client";
+import { openCodeClient } from "@meshrouter/provider-opencode/client";
+import { piClient } from "@meshrouter/provider-pi/client";
 import {
   readSecretFieldValues,
   SOURCE_CONTROL_HOST_SECRET_FIELDS,

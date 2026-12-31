@@ -8,9 +8,9 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as CodexReplay from "effect-codex-app-server/replay";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 
 import {
   ClaudeOrchestratorReplayHarness,
@@ -24,7 +24,7 @@ import {
   makeCursorAgentSdkReplayRunner,
 } from "../src/orchestration-v2/Adapters/CursorAdapter.testkit.ts";
 import * as CursorAdapterTestkit from "../src/orchestration-v2/Adapters/CursorAdapter.testkit.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as EffectWorker from "../src/orchestration-v2/EffectWorker.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
@@ -55,12 +55,12 @@ import {
   layerProviderReplay,
   runOrchestratorV2ProviderReplayScenario,
 } from "../testkit/ProviderReplayHarness.ts";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+import { checkpointWorkspace } from "@meshrouter/provider-testing/replayWorkspace";
 import { materializeReplayTranscriptRuntimeInstructions } from "../testkit/ReplayRuntimeInstructions.ts";
 import {
   materializeReplayTranscriptWorkspace,
   readProviderReplayTranscript,
-} from "@t3tools/provider-testing/replayTranscript";
+} from "@meshrouter/provider-testing/replayTranscript";
 
 const FIRST_FINAL = "provider thread resume fixture first turn complete";
 const SECOND_FINAL = "provider thread resume fixture second turn complete";
@@ -185,7 +185,7 @@ const runCursorRecovery = Effect.fn("runCursorRecovery")(function* (input: {
   const path = yield* Path.Path;
   const tempDir = yield* Effect.acquireRelease(
     fs.makeTempDirectory({
-      prefix: "t3-orchestration-v2-cursor-recovery-",
+      prefix: "mesh-orchestration-v2-cursor-recovery-",
     }),
     (directory) => fs.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
   );
@@ -281,7 +281,7 @@ describe("orchestrator replay recovery", () => {
         const path = yield* Path.Path;
         const tempDir = yield* Effect.acquireRelease(
           fs.makeTempDirectory({
-            prefix: "t3-orchestration-v2-recovery-",
+            prefix: "mesh-orchestration-v2-recovery-",
           }),
           (directory) => fs.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
         );
@@ -391,7 +391,7 @@ describe("orchestrator replay recovery", () => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* Effect.acquireRelease(
-        fs.makeTempDirectory({ prefix: "t3-orchestration-v2-claude-recovery-" }),
+        fs.makeTempDirectory({ prefix: "mesh-orchestration-v2-claude-recovery-" }),
         (directory) => fs.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
       );
       const materialized = yield* materializeFixtureInput({
@@ -503,7 +503,7 @@ describe("orchestrator replay recovery", () => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* Effect.acquireRelease(
-        fs.makeTempDirectory({ prefix: "t3-orchestration-v2-claude-recovery-" }),
+        fs.makeTempDirectory({ prefix: "mesh-orchestration-v2-claude-recovery-" }),
         (directory) => fs.remove(directory, { recursive: true, force: true }).pipe(Effect.orDie),
       );
       const materialized = yield* materializeFixtureInput({

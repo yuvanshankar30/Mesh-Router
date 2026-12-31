@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+import { symlinksSupported } from "@meshrouter/shared/testing/symlinks";
 import { assert, it } from "@effect/vitest";
 import * as FileSystem from "effect/FileSystem";
 import * as Cause from "effect/Cause";
@@ -38,7 +38,7 @@ it.layer(NodeServices.layer)("CLI archive staging", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-gvs-guard-" });
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-stage-gvs-guard-" });
         const externalStore = path.join(root, "global-virtual-store/onnxruntime-node");
         const stageDir = path.join(root, "stage");
 
@@ -114,7 +114,7 @@ it.layer(NodeServices.layer)("CLI archive staging", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const stageDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-onnx-dylib-" });
+        const stageDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-stage-onnx-dylib-" });
         const machineDir = path.join(
           stageDir,
           "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64",

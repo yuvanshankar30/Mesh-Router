@@ -2,12 +2,12 @@ import type {
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import type {
   OrchestratorMcpDelegatedTaskStatus,
   OrchestratorMcpTaskVerification,
-} from "@t3tools/contracts/orchestratorMcp";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+} from "@meshrouter/contracts/orchestratorMcp";
+import { runRanAfter } from "@meshrouter/shared/orchestrationV2ThreadError";
 
 type CommandItem = Extract<OrchestrationV2TurnItem, { readonly type: "command_execution" }>;
 type TaskCheck = OrchestratorMcpTaskVerification["checks"][number];
@@ -82,7 +82,7 @@ function checkOutcome(
     return {
       command,
       outcome: "not_checked",
-      reason: "T3 did not see the child run this exact command on its own.",
+      reason: "MeshRouter did not see the child run this exact command on its own.",
     };
   }
   const seen = {
@@ -111,12 +111,12 @@ function checkOutcome(
   }
   if (item.cwd === undefined) {
     return notChecked(
-      "It passed, but T3 cannot tell which folder it ran in: none was recorded for this command.",
+      "It passed, but MeshRouter cannot tell which folder it ran in: none was recorded for this command.",
     );
   }
   const folder = evidence?.folder ?? null;
   if (folder === null) {
-    return notChecked("It passed, but T3 cannot tell which folder the task works in.");
+    return notChecked("It passed, but MeshRouter cannot tell which folder the task works in.");
   }
   if (item.cwdAssumed === true && around.earlier.some((other) => mayLeave(other, folder))) {
     return notChecked(

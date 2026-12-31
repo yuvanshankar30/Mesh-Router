@@ -27,9 +27,12 @@ import {
   type PluginsSkillCheck,
   type PluginsSkillCheckInput,
   type PluginTarget,
-} from "@t3tools/contracts/plugins";
-import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
+} from "@meshrouter/contracts/plugins";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import { compareSemverVersions, parseSemver } from "@meshrouter/shared/semver";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -111,7 +114,7 @@ export class Plugins extends Context.Service<
     /** Finishes even when the client that asked goes away. */
     readonly change: (input: PluginsChange) => Effect.Effect<PluginsChangeResult, PluginsError>;
   }
->()("t3/plugins/Plugins") {}
+>()("meshrouter/plugins/Plugins") {}
 
 const notFound = () =>
   new PluginsError({

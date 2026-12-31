@@ -1,8 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { hostPressureWarningKinds } from "@t3tools/contracts/resourceTelemetry";
-import * as AgentScope from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { hostPressureWarningKinds } from "@meshrouter/contracts/resourceTelemetry";
+import * as AgentScope from "@meshrouter/shared/AgentScope";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -119,9 +119,9 @@ const layerConfig = Config.layerTest(process.cwd(), { prefix: "host-resources-" 
 
 const GiB = 1024 ** 3;
 const MiB = 1024 ** 2;
-const cgroup = "/sys/fs/cgroup/t3.slice/server.scope";
+const cgroup = "/sys/fs/cgroup/meshrouter.slice/server.scope";
 const unlimitedCgroup = {
-  "/proc/self/cgroup": ["0::/t3.slice/server.scope\n"],
+  "/proc/self/cgroup": ["0::/meshrouter.slice/server.scope\n"],
   "/proc/meminfo": [`MemTotal: ${4 * 1024 * 1024} kB\nMemAvailable: ${2 * 1024 * 1024} kB\n`],
   [`${cgroup}/cpu.max`]: ["max 100000\n"],
   [`${cgroup}/cpu.stat`]: ["usage_usec 5000000\n"],
@@ -232,7 +232,7 @@ describe("HostResources.layer", () => {
           Layer.provide(
             Layer.succeed(AgentScope.AgentScope, {
               ...AgentScope.AgentScope.defaultValue(),
-              controlGroups: Effect.succeed({ slice: "/t3-agents.slice", scopes: [] }),
+              controlGroups: Effect.succeed({ slice: "/mesh-agents.slice", scopes: [] }),
             }),
           ),
         ),
@@ -250,48 +250,50 @@ describe("HostResources.layer", () => {
     }).pipe(Effect.provide(linuxHost(unlimitedCgroup, makeHostProbes({ busy: 0.25 })))),
   );
 
-  it.effect("reports deduplicated local storage disks sorted with symlinked T3 storage first", () =>
-    Effect.gen(function* () {
-      const config = yield* Config.ServerConfig;
-      const workDisk = { bavail: 750 * 1024 * 1024, blocks: 1500 * 1024 * 1024, bsize: 1024 };
-      const probes = makeHostProbes({
-        disksByPath: {
-          "/": { bavail: 20 * 1024 * 1024, blocks: 100 * 1024 * 1024, bsize: 1024 },
-          "/work": workDisk,
-          [config.baseDir]: workDisk,
-          "/run/media/theo/Backup": {
-            bavail: 1000 * 1024 * 1024,
-            blocks: 2000 * 1024 * 1024,
-            bsize: 1024,
+  it.effect(
+    "reports deduplicated local storage disks sorted with symlinked MeshRouter storage first",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* Config.ServerConfig;
+        const workDisk = { bavail: 750 * 1024 * 1024, blocks: 1500 * 1024 * 1024, bsize: 1024 };
+        const probes = makeHostProbes({
+          disksByPath: {
+            "/": { bavail: 20 * 1024 * 1024, blocks: 100 * 1024 * 1024, bsize: 1024 },
+            "/work": workDisk,
+            [config.baseDir]: workDisk,
+            "/run/media/tara/Backup": {
+              bavail: 1000 * 1024 * 1024,
+              blocks: 2000 * 1024 * 1024,
+              bsize: 1024,
+            },
           },
-        },
-        realPaths: {
-          [config.baseDir]: "/work/.t3",
-          [config.worktreesDir]: "/work/.t3/worktrees",
-        },
-      });
-      const mountInfo = [
-        "34 48 0:30 / /run rw,nosuid,nodev - tmpfs tmpfs rw",
-        "48 1 252:0 / / rw,relatime - ext4 /dev/mapper/vg-root rw",
-        "54 48 259:2 / /boot rw,relatime - ext4 /dev/nvme0n1p2 rw",
-        "67 48 252:4 / /work rw,noatime - xfs /dev/mapper/vg-work rw",
-        "410 48 259:3 / /run/media/theo/Backup rw,noatime - exfat /dev/nvme1n1p1 rw",
-        "440 48 0:70 / /windows/c rw,noatime - 9p drvfs rw,aname=drvfs;path=C:\\;symlinkroot=/windows/",
-      ].join("\n");
+          realPaths: {
+            [config.baseDir]: "/work/.meshrouter",
+            [config.worktreesDir]: "/work/.meshrouter/worktrees",
+          },
+        });
+        const mountInfo = [
+          "34 48 0:30 / /run rw,nosuid,nodev - tmpfs tmpfs rw",
+          "48 1 252:0 / / rw,relatime - ext4 /dev/mapper/vg-root rw",
+          "54 48 259:2 / /boot rw,relatime - ext4 /dev/nvme0n1p2 rw",
+          "67 48 252:4 / /work rw,noatime - xfs /dev/mapper/vg-work rw",
+          "410 48 259:3 / /run/media/tara/Backup rw,noatime - exfat /dev/nvme1n1p1 rw",
+          "440 48 0:70 / /windows/c rw,noatime - 9p drvfs rw,aname=drvfs;path=C:\\;symlinkroot=/windows/",
+        ].join("\n");
 
-      const snapshot = yield* read.pipe(
-        Effect.provide(
-          linuxHost({ ...unlimitedCgroup, "/proc/self/mountinfo": [mountInfo] }, probes),
-        ),
-      );
+        const snapshot = yield* read.pipe(
+          Effect.provide(
+            linuxHost({ ...unlimitedCgroup, "/proc/self/mountinfo": [mountInfo] }, probes),
+          ),
+        );
 
-      expect(snapshot.disks).toEqual([
-        { mount: "/work", freeBytes: 750 * GiB, totalBytes: 1500 * GiB, isT3Storage: true },
-        { mount: "/run/media/theo/Backup", freeBytes: 1000 * GiB, totalBytes: 2000 * GiB },
-        { mount: "/windows/c", freeBytes: 256 * GiB, totalBytes: 512 * GiB, isWslDrive: true },
-        { mount: "/", freeBytes: 20 * GiB, totalBytes: 100 * GiB },
-      ]);
-    }).pipe(Effect.provide(layerConfig)),
+        expect(snapshot.disks).toEqual([
+          { mount: "/work", freeBytes: 750 * GiB, totalBytes: 1500 * GiB, isMeshStorage: true },
+          { mount: "/run/media/tara/Backup", freeBytes: 1000 * GiB, totalBytes: 2000 * GiB },
+          { mount: "/windows/c", freeBytes: 256 * GiB, totalBytes: 512 * GiB, isWslDrive: true },
+          { mount: "/", freeBytes: 20 * GiB, totalBytes: 100 * GiB },
+        ]);
+      }).pipe(Effect.provide(layerConfig)),
   );
 
   it.effect("bounds total in-flight native FS probes when realpath and statfs stall", () => {
@@ -325,55 +327,57 @@ describe("HostResources.layer", () => {
     );
   });
 
-  it.effect("keeps T3 pressure readable while discovery mounts are pending or stalled", () =>
-    Effect.gen(function* () {
-      const rootStarted = yield* Deferred.make<void>();
-      const stalledStarted = yield* Deferred.make<void>();
-      const probes = makeHostProbes({
-        worktreesDisk: { bavail: 4 * 1024 * 1024, blocks: 2048 * 1024 * 1024, bsize: 512 },
-        deferredStatfsPaths: ["/"],
-        hungStatfsPaths: ["/mnt/stalled-1", "/mnt/stalled-2"],
-        onStatfsStart: (path) => {
-          if (path === "/") Deferred.doneUnsafe(rootStarted, Exit.void);
-          if (path === "/mnt/stalled-1") Deferred.doneUnsafe(stalledStarted, Exit.void);
-        },
-      });
-      yield* Effect.gen(function* () {
-        const hostResources = yield* HostResources.HostResources;
-        const sampleFiber = yield* Effect.forkChild(hostResources.read);
-        yield* TestClock.adjust("200 millis");
-        yield* Deferred.await(rootStarted);
-        // Even while discovery is actively probing `/`, primary slots stay reserved for `readPressure`.
-        const overlappingPressure = yield* hostResources.readPressure;
-        expect(overlappingPressure).toMatchObject({ disk: "severe", diskFreeBytes: 2 * GiB });
-        probes.resolveStatfs("/");
-        yield* Deferred.await(stalledStarted);
-        yield* TestClock.adjust("2 seconds");
-        const snapshot = yield* Fiber.join(sampleFiber);
-        expect(snapshot.diskFreeBytes).toBe(2 * GiB);
-        expect(snapshot.disks).toEqual([
-          { mount: "/", freeBytes: 256 * GiB, totalBytes: 512 * GiB, isT3Storage: true },
-        ]);
-        const pressure = yield* hostResources.readPressure;
-        expect(pressure).toMatchObject({ disk: "severe", diskFreeBytes: 2 * GiB });
-      }).pipe(
-        Effect.provide(
-          linuxHost(
-            {
-              ...unlimitedCgroup,
-              "/proc/self/mountinfo": [
-                [
-                  "48 1 252:0 / / rw,relatime - ext4 /dev/mapper/vg-root rw",
-                  "50 48 259:1 / /mnt/stalled-1 rw,relatime - ext4 /dev/nvme1n1p1 rw",
-                  "51 48 259:2 / /mnt/stalled-2 rw,relatime - ext4 /dev/nvme2n1p1 rw",
-                ].join("\n"),
-              ],
-            },
-            probes,
+  it.effect(
+    "keeps MeshRouter pressure readable while discovery mounts are pending or stalled",
+    () =>
+      Effect.gen(function* () {
+        const rootStarted = yield* Deferred.make<void>();
+        const stalledStarted = yield* Deferred.make<void>();
+        const probes = makeHostProbes({
+          worktreesDisk: { bavail: 4 * 1024 * 1024, blocks: 2048 * 1024 * 1024, bsize: 512 },
+          deferredStatfsPaths: ["/"],
+          hungStatfsPaths: ["/mnt/stalled-1", "/mnt/stalled-2"],
+          onStatfsStart: (path) => {
+            if (path === "/") Deferred.doneUnsafe(rootStarted, Exit.void);
+            if (path === "/mnt/stalled-1") Deferred.doneUnsafe(stalledStarted, Exit.void);
+          },
+        });
+        yield* Effect.gen(function* () {
+          const hostResources = yield* HostResources.HostResources;
+          const sampleFiber = yield* Effect.forkChild(hostResources.read);
+          yield* TestClock.adjust("200 millis");
+          yield* Deferred.await(rootStarted);
+          // Even while discovery is actively probing `/`, primary slots stay reserved for `readPressure`.
+          const overlappingPressure = yield* hostResources.readPressure;
+          expect(overlappingPressure).toMatchObject({ disk: "severe", diskFreeBytes: 2 * GiB });
+          probes.resolveStatfs("/");
+          yield* Deferred.await(stalledStarted);
+          yield* TestClock.adjust("2 seconds");
+          const snapshot = yield* Fiber.join(sampleFiber);
+          expect(snapshot.diskFreeBytes).toBe(2 * GiB);
+          expect(snapshot.disks).toEqual([
+            { mount: "/", freeBytes: 256 * GiB, totalBytes: 512 * GiB, isMeshStorage: true },
+          ]);
+          const pressure = yield* hostResources.readPressure;
+          expect(pressure).toMatchObject({ disk: "severe", diskFreeBytes: 2 * GiB });
+        }).pipe(
+          Effect.provide(
+            linuxHost(
+              {
+                ...unlimitedCgroup,
+                "/proc/self/mountinfo": [
+                  [
+                    "48 1 252:0 / / rw,relatime - ext4 /dev/mapper/vg-root rw",
+                    "50 48 259:1 / /mnt/stalled-1 rw,relatime - ext4 /dev/nvme1n1p1 rw",
+                    "51 48 259:2 / /mnt/stalled-2 rw,relatime - ext4 /dev/nvme2n1p1 rw",
+                  ].join("\n"),
+                ],
+              },
+              probes,
+            ),
           ),
-        ),
-      );
-    }),
+        );
+      }),
   );
 
   it.effect("bounds total optional disk probing to one shared deadline across slow mounts", () =>
@@ -505,8 +509,8 @@ module.exports = {
       );
       const probes = makeHostProbes({
         realPaths: {
-          [config.baseDir]: "C:\\t3-state",
-          [config.worktreesDir]: "C:\\t3-state\\worktrees",
+          [config.baseDir]: "C:\\mesh-state",
+          [config.worktreesDir]: "C:\\mesh-state\\worktrees",
         },
         disksByPath: {
           "C:\\": { bavail: 100, blocks: 500, bsize: 1024 },
@@ -549,7 +553,7 @@ module.exports = {
           label: "System",
           freeBytes: 100 * 1024,
           totalBytes: 500 * 1024,
-          isT3Storage: true,
+          isMeshStorage: true,
         },
         { mount: "D:\\", freeBytes: 200 * 1024, totalBytes: 1000 * 1024 },
       ]);
@@ -566,8 +570,8 @@ describe("host mount parsers", () => {
       "60 48 7:0 / /snap/core/1 ro,nodev - squashfs /dev/loop0 ro",
       "62 48 8:16 / /mnt/readonly ro,relatime - ext4 /dev/sdb1 ro",
       "67 48 252:4 / /work rw,noatime - xfs /dev/mapper/ubuntu--vg-work rw",
-      "395 48 252:4 /.t3 /home/theo/.t3 rw,noatime - xfs /dev/mapper/ubuntu--vg-work rw",
-      "410 48 0:45 / /run/media/theo/My\\040Drive rw,relatime - exfat /dev/sdc1 rw",
+      "395 48 252:4 /.meshrouter /home/tara/.meshrouter rw,noatime - xfs /dev/mapper/ubuntu--vg-work rw",
+      "410 48 0:45 / /run/media/tara/My\\040Drive rw,relatime - exfat /dev/sdc1 rw",
       "420 48 0:51 /@ /mnt/btrfs rw,relatime - btrfs /dev/nvme1n1p1 rw",
       "421 48 0:52 /@home /mnt/btrfs/home rw,relatime - btrfs /dev/nvme1n1p1 rw",
       "430 48 0:60 / /tank/projects rw,noatime - zfs tank/projects rw",
@@ -576,13 +580,16 @@ describe("host mount parsers", () => {
     ].join("\n");
 
     expect(
-      HostResources.parseLinuxMounts(mountInfo, ["/home/theo/.t3", "/home/theo/.t3/worktrees"]),
+      HostResources.parseLinuxMounts(mountInfo, [
+        "/home/tara/.meshrouter",
+        "/home/tara/.meshrouter/worktrees",
+      ]),
     ).toEqual([
-      { mount: "/", isT3Storage: false },
-      { mount: "/work", isT3Storage: true },
-      { mount: "/run/media/theo/My Drive", isT3Storage: false },
-      { mount: "/mnt/btrfs", isT3Storage: false },
-      { mount: "/mnt/c", isT3Storage: false, isWslDrive: true },
+      { mount: "/", isMeshStorage: false },
+      { mount: "/work", isMeshStorage: true },
+      { mount: "/run/media/tara/My Drive", isMeshStorage: false },
+      { mount: "/mnt/btrfs", isMeshStorage: false },
+      { mount: "/mnt/c", isMeshStorage: false, isWslDrive: true },
     ]);
   });
 
@@ -599,12 +606,12 @@ describe("host mount parsers", () => {
 
     expect(
       HostResources.parseDarwinMounts(mountOutput, [
-        "/System/Volumes/Data/Users/theo/.t3",
+        "/System/Volumes/Data/Users/tara/.meshrouter",
         "/Volumes/Samsung T7/worktrees",
       ]),
     ).toEqual([
-      { mount: "/", isT3Storage: true },
-      { mount: "/Volumes/Samsung T7", label: "Samsung T7", isT3Storage: true },
+      { mount: "/", isMeshStorage: true },
+      { mount: "/Volumes/Samsung T7", label: "Samsung T7", isMeshStorage: true },
     ]);
   });
 });
@@ -701,13 +708,13 @@ describe("pressure levels", () => {
     expect(HostResources.nextPressureLevels(levels(previous), sample)).toEqual(levels(expected));
   });
 
-  it("does not say memory is slowing agents while only a job outside T3 stalls at its own limit", () => {
+  it("does not say memory is slowing agents while only a job outside MeshRouter stalls at its own limit", () => {
     // Host-wide `full` tracks one cgroup throttled at its own limit while the agents never wait.
     const sample = { ...quiet, memorySome: 35, memoryFull: 33, agentsMemoryFull: 0 };
     expect(HostResources.nextPressureLevels(levels({}), sample).memory).not.toBe("severe");
   });
 
-  it("does not call the CPU overloaded while only a job outside T3 waits on its own cpu.max", () => {
+  it("does not call the CPU overloaded while only a job outside MeshRouter waits on its own cpu.max", () => {
     // Host CPU PSI counts tasks held back by one cgroup's quota while most cores sit idle.
     const capped = { ...quiet, cpuSome: 59.5, cpuIdle: 0.78 };
     expect(HostResources.nextPressureLevels(levels({}), capped).cpu).toBe("none");
@@ -716,7 +723,7 @@ describe("pressure levels", () => {
 });
 
 describe("HostResources pressure on Linux", () => {
-  const scope = "/agents/owned/t3code-claude-0123abcd.scope";
+  const scope = "/agents/owned/meshrouter-claude-0123abcd.scope";
   const pressured = (
     overrides: Record<string, ReadonlyArray<string>>,
     probes: ReturnType<typeof makeHostProbes> = makeHostProbes(),
@@ -923,15 +930,15 @@ describe("HostResources pressure on Linux", () => {
     }).pipe(
       Effect.provide(
         linuxHost({
-          "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+          "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/meminfo": ["MemTotal: 62914560 kB\nMemAvailable: 37748736 kB\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.pressure": [
             "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
           ],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.high": ["max\n"],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.max": ["max\n"],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.high": ["max\n"],
           "/sys/fs/cgroup/system.slice/memory.max": ["max\n"],
           "/sys/fs/cgroup/system.slice/memory.high": ["max\n"],
         }),
@@ -945,14 +952,14 @@ describe("HostResources pressure on Linux", () => {
     }).pipe(
       Effect.provide(
         linuxHost({
-          "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+          "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/meminfo": ["MemTotal: 62914560 kB\nMemAvailable: 37748736 kB\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.pressure": [
             "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
           ],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.max": ["max\n"],
           "/sys/fs/cgroup/system.slice/memory.max": [`${8 * GiB}\n`],
           "/sys/fs/cgroup/system.slice/memory.current": [`${8000 * MiB}\n`],
           "/sys/fs/cgroup/system.slice/memory.stat": [`inactive_file ${100 * MiB}\n`],
@@ -967,14 +974,14 @@ describe("HostResources pressure on Linux", () => {
     }).pipe(
       Effect.provide(
         linuxHost({
-          "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+          "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/meminfo": ["MemTotal: 62914560 kB\nMemAvailable: 3145728 kB\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.pressure": [
             "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
           ],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.max": ["max\n"],
           "/sys/fs/cgroup/system.slice/memory.max": ["max\n"],
         }),
       ),
@@ -1058,11 +1065,11 @@ describe("HostResources pressure on Linux", () => {
                 "31 29 0:27 / /sys/fs/cgroup/unified rw,relatime - cgroup2 cgroup2 rw,nsdelegate",
               ].join("\n"),
             ],
-            "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+            "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
             "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
             "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
             "/proc/meminfo": ["MemTotal: 62914560 kB\nMemAvailable: 37748736 kB\n"],
-            "/sys/fs/cgroup/unified/system.slice/t3code.service/memory.pressure": [
+            "/sys/fs/cgroup/unified/system.slice/meshrouter.service/memory.pressure": [
               "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
             ],
           }),
@@ -1076,17 +1083,17 @@ describe("HostResources pressure on Linux", () => {
     }).pipe(
       Effect.provide(
         linuxHost({
-          "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+          "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/meminfo": ["MemTotal: 62914560 kB\nMemAvailable: 50331648 kB\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.pressure": [
             "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
           ],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.high": [`${4 * GiB}\n`],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.current": [`${4300 * MiB}\n`],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.stat": [`inactive_file 0\n`],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.max": ["max\n"],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.high": [`${4 * GiB}\n`],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.current": [`${4300 * MiB}\n`],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.stat": [`inactive_file 0\n`],
         }),
       ),
     ),
@@ -1098,14 +1105,14 @@ describe("HostResources pressure on Linux", () => {
     }).pipe(
       Effect.provide(
         linuxHost({
-          "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+          "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
           "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
           "/proc/meminfo": ["MemTotal: 62914560 kB\nMemAvailable: 50331648 kB\n"],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.pressure": [
             "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
           ],
-          "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["0\n"],
+          "/sys/fs/cgroup/system.slice/meshrouter.service/memory.max": ["0\n"],
         }),
       ),
     ),
@@ -1127,18 +1134,18 @@ describe("HostResources pressure on Linux", () => {
       }).pipe(
         Effect.provide(
           linuxHost({
-            "/proc/self/cgroup": ["0::/system.slice/t3code.service\n"],
+            "/proc/self/cgroup": ["0::/system.slice/meshrouter.service\n"],
             "/proc/pressure/cpu": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
             "/proc/pressure/io": ["some avg10=0.00 avg60=0.00\nfull avg10=0.00 avg60=0.00\n"],
             "/proc/meminfo": [
               "MemTotal: 62914560 kB\nMemAvailable: 3145728 kB\n",
               "MemTotal: 62914560 kB\nMemAvailable: 37748736 kB\n",
             ],
-            "/sys/fs/cgroup/system.slice/t3code.service/memory.pressure": [
+            "/sys/fs/cgroup/system.slice/meshrouter.service/memory.pressure": [
               "some avg10=14.00 avg60=6.40\nfull avg10=11.70 avg60=6.30\n",
               "some avg10=8.00 avg60=6.40\nfull avg10=6.00 avg60=6.30\n",
             ],
-            "/sys/fs/cgroup/system.slice/t3code.service/memory.max": ["max\n"],
+            "/sys/fs/cgroup/system.slice/meshrouter.service/memory.max": ["max\n"],
           }),
         ),
       ),

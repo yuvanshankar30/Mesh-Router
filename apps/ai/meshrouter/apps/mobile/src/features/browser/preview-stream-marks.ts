@@ -11,11 +11,11 @@ import {
   startLiveStroke,
   STROKE_SCREEN_WIDTH,
   type TextLabel,
-} from "@t3tools/client-runtime/preview/annotation-marks";
+} from "@meshrouter/client-runtime/preview/annotation-marks";
 import type {
   BrowserAnnotationLink,
   BrowserAnnotationMark,
-} from "@t3tools/client-runtime/preview/browser-annotation";
+} from "@meshrouter/client-runtime/preview/browser-annotation";
 import {
   createPageMarks,
   ELEMENT_COLOR,
@@ -23,8 +23,8 @@ import {
   markOffset,
   type MarksClearedReason,
   shownMark,
-} from "@t3tools/client-runtime/preview/page-marks";
-import type { PreviewAnnotationPoint } from "@t3tools/contracts/ipc";
+} from "@meshrouter/client-runtime/preview/page-marks";
+import type { PreviewAnnotationPoint } from "@meshrouter/contracts/ipc";
 
 export type AnnotateTool = "inspect" | "draw" | "box" | "arrow" | "text";
 

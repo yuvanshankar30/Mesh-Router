@@ -5,7 +5,7 @@ Chats live only on the computer that ran them. Back up each computer on its own.
 ## Make a backup
 
 ```sh
-t3 backup
+meshrouter backup
 ```
 
 It is safe to run while the server is running. The last line of a good run says where the backup
@@ -63,7 +63,7 @@ can read, such as one inside your user folder.
 ## Check a backup
 
 ```sh
-t3 restore path/to/meshrouter-backup-20260101T000000000Z --check
+meshrouter restore path/to/meshrouter-backup-20260101T000000000Z --check
 ```
 
 This compares every file with the list made at the backup, and checks the database. It restores
@@ -74,8 +74,8 @@ nothing.
 Restore into a new or empty folder. Nothing is ever replaced.
 
 ```sh
-t3 restore path/to/meshrouter-backup-20260101T000000000Z --into path/to/new-folder
-t3 --base-dir path/to/new-folder
+meshrouter restore path/to/meshrouter-backup-20260101T000000000Z --into path/to/new-folder
+meshrouter --base-dir path/to/new-folder
 ```
 
 The backup is checked first. A backup that is incomplete, changed, or made by a newer version is
@@ -110,7 +110,7 @@ Then:
 ## On a computer set up with `meshrouter.sh` or `meshrouter.ps1`
 
 These commands back up by themselves before `install`, `update` and `undo` change the version. On
-these computers `t3` is not a command. Use the installed program instead, with its data folder. An older
+these computers `meshrouter` is not a command. Use the installed program instead, with its data folder. An older
 install keeps the folder it has: `status` shows it, so use that name where these commands say `data`.
 
 Mac:

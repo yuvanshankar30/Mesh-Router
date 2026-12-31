@@ -389,17 +389,17 @@ overrides:
 
 packageExtensionsChecksum: sha256-/aTpW48kFr3+BpwP90JCGT6W9cSLEJW36slUpshdY/Y=
 
-pnpmfileChecksum: sha256-G0L7+qfid3Wo9BlLIlMyF/+fqBnAnqHKSe0HlWAtlg8=
+pnpmfileChecksum: sha256-8oJ69LuwGlCOZqP86SkvXgHLlkIi/ORYn461Wej/bOM=
 
 patchedDependencies:
   '@betteroffice/fonts@0.6.0': 7ed8fa29297959f8a15a840258945b6ac02904cd9bfffc1221e359a834814149
-  '@cursor/sdk@1.7.0': 47a9f46b03981430fe70c5ba27df1918bd979e5d93385d4e0f7898c6b46b6b12
+  '@cursor/sdk@1.7.0': 75dd6ef60d8ae85ce0d84f7d2cf247e075ffc92dbbcd0676b5e6b613a8945f84
   '@effect/platform-node-shared@4.2.2': 95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8
   '@effect/vitest@4.2.0': ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
   '@expo/ui@58.0.29': 2346ac02073363a401e85357e541055e9737bcbc1cdcb63e056cda9368fa79f6
-  '@ff-labs/fff-node@0.11.0': 93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252
-  '@legendapp/list@3.9.0': 76198dec175dc9c5ff9304e6a9eb67460f59acb7950021fe90e7469763f52616
+  '@ff-labs/fff-node@0.11.0': 11f59690d8de219ac634edb562a8830e2ddd0884864ba65218dba9e5340386eb
+  '@legendapp/list@3.9.0': 68a737990ee0b163c130e0f051da5e3f7b0a2715fae5f5ba6d0a25f441f66068
   '@microsoft/copilot-sdk@2.0.16': 574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc
   '@muse-code/sdk@1.4.6': e77dbb28105a39fad317279d9f89343903dcdd4e7048dfc6733338cdb9c234f9
   '@opencode-ai/sdk@1.15.13': 8baa895f1aa22188d41ec6b96e3cbce8d43af74e7e8f57ea497341df40bc1fe4
@@ -488,10 +488,31 @@ importers:
         version: 5.4.6
       '@legendapp/list':
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=76198dec175dc9c5ff9304e6a9eb67460f59acb7950021fe90e7469763f52616)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.9.0(patch_hash=68a737990ee0b163c130e0f051da5e3f7b0a2715fae5f5ba6d0a25f441f66068)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@material/material-color-utilities':
         specifier: 0.3.0
         version: 0.3.0
+      '@meshrouter/client-runtime':
+        specifier: workspace:*
+        version: link:../../packages/client-runtime
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@meshrouter/mobile-highlights-native':
+        specifier: file:./modules/mesh-highlights
+        version: file:apps/mobile/modules/mesh-highlights(react-native-nitro-modules@0.37.2(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))
+      '@meshrouter/mobile-review-diff-native':
+        specifier: file:./modules/mesh-review-diff
+        version: file:apps/mobile/modules/mesh-review-diff
+      '@meshrouter/mobile-source-text':
+        specifier: file:./modules/mesh-source-text
+        version: file:apps/mobile/modules/mesh-source-text(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@meshrouter/mobile-terminal-native':
+        specifier: file:./modules/mesh-terminal
+        version: file:apps/mobile/modules/mesh-terminal
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(patch_hash=dce6312bb5f59c8fab7ab754b65e206873158a9ff7c61066e853d0654c3ee080)(@shikijs/themes@4.6.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -509,28 +530,7 @@ importers:
         version: 7.5.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@react-navigation/native-stack':
         specifier: 7.21.0
-        version: 7.21.0(patch_hash=990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42)(34b9f48cc4a70922649d3cc14a7c5239)
-      '@t3tools/client-runtime':
-        specifier: workspace:*
-        version: link:../../packages/client-runtime
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@t3tools/mobile-highlights-native':
-        specifier: file:./modules/t3-highlights
-        version: file:apps/mobile/modules/t3-highlights(react-native-nitro-modules@0.37.2(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))
-      '@t3tools/mobile-review-diff-native':
-        specifier: file:./modules/t3-review-diff
-        version: file:apps/mobile/modules/t3-review-diff
-      '@t3tools/mobile-source-text':
-        specifier: file:./modules/t3-source-text
-        version: file:apps/mobile/modules/t3-source-text(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-      '@t3tools/mobile-terminal-native':
-        specifier: file:./modules/t3-terminal
-        version: file:apps/mobile/modules/t3-terminal
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
+        version: 7.21.0(patch_hash=990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42)(ecf14337608df1ef794e0916e6801c1e)
       '@tabler/icons-react-native':
         specifier: ^3.44.0
         version: 3.44.0(react-native-svg@15.16.1(patch_hash=8900226d8346450b54cf138cf5aaf18b4edfa9955bb2b1fce7cf86871f3dd990)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react@19.3.0)
@@ -673,8 +673,8 @@ importers:
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
       react-native-enriched-markdown:
-        specifier: file:deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz
-        version: file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz(katex@0.16.47)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        specifier: file:deps/react-native-enriched-markdown-1.2.0-mr.21-cc403e25.tgz
+        version: file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-mr.21-cc403e25.tgz(katex@0.16.47)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-gesture-handler:
         specifier: 3.5.0
         version: 3.5.0(patch_hash=171379dd378f8f11e9187876dec2116e5cbf5f21cef6576cdde6956518324f98)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -697,8 +697,8 @@ importers:
         specifier: ~5.11.1
         version: 5.11.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-screens:
-        specifier: file:deps/react-native-screens-5.0.0-t3.63.tgz
-        version: file:apps/mobile/deps/react-native-screens-5.0.0-t3.63.tgz(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        specifier: file:deps/react-native-screens-5.0.0-mr.63.tgz
+        version: file:apps/mobile/deps/react-native-screens-5.0.0-mr.63.tgz(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-svg:
         specifier: 15.16.1
         version: 15.16.1(patch_hash=8900226d8346450b54cf138cf5aaf18b4edfa9955bb2b1fce7cf86871f3dd990)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -783,7 +783,7 @@ importers:
         version: 1.2.7
       '@cursor/sdk':
         specifier: 1.7.0
-        version: 1.7.0(patch_hash=47a9f46b03981430fe70c5ba27df1918bd979e5d93385d4e0f7898c6b46b6b12)(zod@4.6.7)
+        version: 1.7.0(patch_hash=75dd6ef60d8ae85ce0d84f7d2cf247e075ffc92dbbcd0676b5e6b613a8945f84)(zod@4.6.7)
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(redis@6.2.1(@opentelemetry/api@1.10.0))
@@ -792,79 +792,79 @@ importers:
         version: 4.2.2(patch_hash=95fd646fc352cb31aaf9005e7d3bbd8599d9848ba6ba9cf016908ad1fc797ab8)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))
       '@ff-labs/fff-node':
         specifier: 0.11.0
-        version: 0.11.0(patch_hash=93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252)
+        version: 0.11.0(patch_hash=11f59690d8de219ac634edb562a8830e2ddd0884864ba65218dba9e5340386eb)
+      '@meshrouter/issue-tracker-jira':
+        specifier: workspace:*
+        version: link:../../packages/issue-tracker-jira
+      '@meshrouter/issue-tracker-linear':
+        specifier: workspace:*
+        version: link:../../packages/issue-tracker-linear
+      '@meshrouter/provider-acp':
+        specifier: workspace:*
+        version: link:../../packages/provider-acp
+      '@meshrouter/provider-acp-registry':
+        specifier: workspace:*
+        version: link:../../packages/provider-acp-registry
+      '@meshrouter/provider-copilot':
+        specifier: workspace:*
+        version: link:../../packages/provider-copilot
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../../packages/provider-core
+      '@meshrouter/provider-cursor':
+        specifier: workspace:*
+        version: link:../../packages/provider-cursor
+      '@meshrouter/provider-fx':
+        specifier: workspace:*
+        version: link:../../packages/provider-fx
+      '@meshrouter/provider-kiro':
+        specifier: workspace:*
+        version: link:../../packages/provider-kiro
+      '@meshrouter/provider-muse':
+        specifier: workspace:*
+        version: link:../../packages/provider-muse
+      '@meshrouter/provider-opencode':
+        specifier: workspace:*
+        version: link:../../packages/provider-opencode
+      '@meshrouter/provider-pi':
+        specifier: workspace:*
+        version: link:../../packages/provider-pi
+      '@meshrouter/source-control-azure-devops':
+        specifier: workspace:*
+        version: link:../../packages/source-control-azure-devops
+      '@meshrouter/source-control-bitbucket':
+        specifier: workspace:*
+        version: link:../../packages/source-control-bitbucket
+      '@meshrouter/source-control-bitbucket-data-center':
+        specifier: workspace:*
+        version: link:../../packages/source-control-bitbucket-data-center
+      '@meshrouter/source-control-core':
+        specifier: workspace:*
+        version: link:../../packages/source-control-core
+      '@meshrouter/source-control-cursor-origin':
+        specifier: workspace:*
+        version: link:../../packages/source-control-cursor-origin
+      '@meshrouter/source-control-definitions':
+        specifier: workspace:*
+        version: link:../../packages/source-control-definitions
+      '@meshrouter/source-control-forgejo':
+        specifier: workspace:*
+        version: link:../../packages/source-control-forgejo
+      '@meshrouter/source-control-gitcafe':
+        specifier: workspace:*
+        version: link:../../packages/source-control-gitcafe
+      '@meshrouter/source-control-github':
+        specifier: workspace:*
+        version: link:../../packages/source-control-github
+      '@meshrouter/source-control-gitlab':
+        specifier: workspace:*
+        version: link:../../packages/source-control-gitlab
+      '@meshrouter/source-control-tanstack-source':
+        specifier: workspace:*
+        version: link:../../packages/source-control-tanstack-source
       '@muse-code/sdk':
         specifier: 1.4.6
         version: 1.4.6(patch_hash=e77dbb28105a39fad317279d9f89343903dcdd4e7048dfc6733338cdb9c234f9)(@types/node@24.12.4)
-      '@t3tools/issue-tracker-jira':
-        specifier: workspace:*
-        version: link:../../packages/issue-tracker-jira
-      '@t3tools/issue-tracker-linear':
-        specifier: workspace:*
-        version: link:../../packages/issue-tracker-linear
-      '@t3tools/provider-acp':
-        specifier: workspace:*
-        version: link:../../packages/provider-acp
-      '@t3tools/provider-acp-registry':
-        specifier: workspace:*
-        version: link:../../packages/provider-acp-registry
-      '@t3tools/provider-copilot':
-        specifier: workspace:*
-        version: link:../../packages/provider-copilot
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../../packages/provider-core
-      '@t3tools/provider-cursor':
-        specifier: workspace:*
-        version: link:../../packages/provider-cursor
-      '@t3tools/provider-fx':
-        specifier: workspace:*
-        version: link:../../packages/provider-fx
-      '@t3tools/provider-kiro':
-        specifier: workspace:*
-        version: link:../../packages/provider-kiro
-      '@t3tools/provider-muse':
-        specifier: workspace:*
-        version: link:../../packages/provider-muse
-      '@t3tools/provider-opencode':
-        specifier: workspace:*
-        version: link:../../packages/provider-opencode
-      '@t3tools/provider-pi':
-        specifier: workspace:*
-        version: link:../../packages/provider-pi
-      '@t3tools/source-control-azure-devops':
-        specifier: workspace:*
-        version: link:../../packages/source-control-azure-devops
-      '@t3tools/source-control-bitbucket':
-        specifier: workspace:*
-        version: link:../../packages/source-control-bitbucket
-      '@t3tools/source-control-bitbucket-data-center':
-        specifier: workspace:*
-        version: link:../../packages/source-control-bitbucket-data-center
-      '@t3tools/source-control-core':
-        specifier: workspace:*
-        version: link:../../packages/source-control-core
-      '@t3tools/source-control-cursor-origin':
-        specifier: workspace:*
-        version: link:../../packages/source-control-cursor-origin
-      '@t3tools/source-control-definitions':
-        specifier: workspace:*
-        version: link:../../packages/source-control-definitions
-      '@t3tools/source-control-forgejo':
-        specifier: workspace:*
-        version: link:../../packages/source-control-forgejo
-      '@t3tools/source-control-gitcafe':
-        specifier: workspace:*
-        version: link:../../packages/source-control-gitcafe
-      '@t3tools/source-control-github':
-        specifier: workspace:*
-        version: link:../../packages/source-control-github
-      '@t3tools/source-control-gitlab':
-        specifier: workspace:*
-        version: link:../../packages/source-control-gitlab
-      '@t3tools/source-control-tanstack-source':
-        specifier: workspace:*
-        version: link:../../packages/source-control-tanstack-source
       character-entities:
         specifier: 2.0.2
         version: 2.0.2
@@ -944,42 +944,42 @@ importers:
       '@handy-computer/models':
         specifier: 0.5.0
         version: 0.5.0
+      '@meshrouter/audio-cpp':
+        specifier: workspace:*
+        version: link:../../packages/audio-cpp
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@meshrouter/provider-testing':
+        specifier: workspace:*
+        version: link:../../packages/provider-testing
+      '@meshrouter/secret-provider-core':
+        specifier: workspace:*
+        version: link:../../packages/secret-provider-core
+      '@meshrouter/secret-provider-definitions':
+        specifier: workspace:*
+        version: link:../../packages/secret-provider-definitions
+      '@meshrouter/secret-provider-onepassword':
+        specifier: workspace:*
+        version: link:../../packages/secret-provider-onepassword
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@meshrouter/source-control-testing':
+        specifier: workspace:*
+        version: link:../../packages/source-control-testing
+      '@meshrouter/ssh':
+        specifier: workspace:*
+        version: link:../../packages/ssh
+      '@meshrouter/tailscale':
+        specifier: workspace:*
+        version: link:../../packages/tailscale
+      '@meshrouter/web':
+        specifier: workspace:*
+        version: link:../web
       '@opencode-ai/sdk':
         specifier: 1.15.13
         version: 1.15.13(patch_hash=8baa895f1aa22188d41ec6b96e3cbce8d43af74e7e8f57ea497341df40bc1fe4)
-      '@t3tools/audio-cpp':
-        specifier: workspace:*
-        version: link:../../packages/audio-cpp
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@t3tools/provider-testing':
-        specifier: workspace:*
-        version: link:../../packages/provider-testing
-      '@t3tools/secret-provider-core':
-        specifier: workspace:*
-        version: link:../../packages/secret-provider-core
-      '@t3tools/secret-provider-definitions':
-        specifier: workspace:*
-        version: link:../../packages/secret-provider-definitions
-      '@t3tools/secret-provider-onepassword':
-        specifier: workspace:*
-        version: link:../../packages/secret-provider-onepassword
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@t3tools/source-control-testing':
-        specifier: workspace:*
-        version: link:../../packages/source-control-testing
-      '@t3tools/ssh':
-        specifier: workspace:*
-        version: link:../../packages/ssh
-      '@t3tools/tailscale':
-        specifier: workspace:*
-        version: link:../../packages/tailscale
-      '@t3tools/web':
-        specifier: workspace:*
-        version: link:../web
       '@types/node':
         specifier: 24.12.4
         version: 24.12.4
@@ -1054,7 +1054,28 @@ importers:
         version: 5.3.0
       '@legendapp/list':
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=76198dec175dc9c5ff9304e6a9eb67460f59acb7950021fe90e7469763f52616)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.9.0(patch_hash=68a737990ee0b163c130e0f051da5e3f7b0a2715fae5f5ba6d0a25f441f66068)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@meshrouter/client-runtime':
+        specifier: workspace:*
+        version: link:../../packages/client-runtime
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../../packages/provider-core
+      '@meshrouter/secret-provider-definitions':
+        specifier: workspace:*
+        version: link:../../packages/secret-provider-definitions
+      '@meshrouter/secret-provider-onepassword':
+        specifier: workspace:*
+        version: link:../../packages/secret-provider-onepassword
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@meshrouter/terminal-ghostty':
+        specifier: workspace:*
+        version: link:../../packages/terminal-ghostty
       '@noble/ciphers':
         specifier: 2.4.0
         version: 2.4.0
@@ -1068,29 +1089,8 @@ importers:
         specifier: 1.0.0
         version: 1.0.0(patch_hash=fccf9082148350770770aeeff5bea37630c15a2509a71fa1067b1255c53a2eb8)(@pierre/theme@2.0.0)(@shikijs/themes@4.6.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.6.0)
       '@pierre/words':
-        specifier: file:deps/pierre-words-0.2.2-t3.9-95a24f16.tgz
-        version: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
-      '@t3tools/client-runtime':
-        specifier: workspace:*
-        version: link:../../packages/client-runtime
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../../packages/provider-core
-      '@t3tools/secret-provider-definitions':
-        specifier: workspace:*
-        version: link:../../packages/secret-provider-definitions
-      '@t3tools/secret-provider-onepassword':
-        specifier: workspace:*
-        version: link:../../packages/secret-provider-onepassword
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@t3tools/terminal-ghostty':
-        specifier: workspace:*
-        version: link:../../packages/terminal-ghostty
+        specifier: file:deps/pierre-words-0.2.2-mr.9-95a24f16.tgz
+        version: file:apps/web/deps/pierre-words-0.2.2-mr.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
       '@tanstack/react-pacer':
         specifier: ^0.19.4
         version: 0.19.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1264,7 +1264,7 @@ importers:
         specifier: 1.9.0
         version: 1.9.0(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
 
-  oxlint-plugin-t3code:
+  oxlint-plugin-meshrouter:
     dependencies:
       '@oxlint/plugins':
         specifier: ^1.63.0
@@ -1294,54 +1294,54 @@ importers:
 
   packages/client-runtime:
     dependencies:
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@meshrouter/issue-tracker-linear':
+        specifier: workspace:*
+        version: link:../issue-tracker-linear
+      '@meshrouter/provider-acp-registry':
+        specifier: workspace:*
+        version: link:../provider-acp-registry
+      '@meshrouter/provider-copilot':
+        specifier: workspace:*
+        version: link:../provider-copilot
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@meshrouter/provider-cursor':
+        specifier: workspace:*
+        version: link:../provider-cursor
+      '@meshrouter/provider-fx':
+        specifier: workspace:*
+        version: link:../provider-fx
+      '@meshrouter/provider-kiro':
+        specifier: workspace:*
+        version: link:../provider-kiro
+      '@meshrouter/provider-muse':
+        specifier: workspace:*
+        version: link:../provider-muse
+      '@meshrouter/provider-opencode':
+        specifier: workspace:*
+        version: link:../provider-opencode
+      '@meshrouter/provider-pi':
+        specifier: workspace:*
+        version: link:../provider-pi
+      '@meshrouter/secret-provider-definitions':
+        specifier: workspace:*
+        version: link:../secret-provider-definitions
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@meshrouter/source-control-core':
+        specifier: workspace:*
+        version: link:../source-control-core
+      '@meshrouter/source-control-definitions':
+        specifier: workspace:*
+        version: link:../source-control-definitions
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(patch_hash=dce6312bb5f59c8fab7ab754b65e206873158a9ff7c61066e853d0654c3ee080)(@shikijs/themes@4.6.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@t3tools/issue-tracker-linear':
-        specifier: workspace:*
-        version: link:../issue-tracker-linear
-      '@t3tools/provider-acp-registry':
-        specifier: workspace:*
-        version: link:../provider-acp-registry
-      '@t3tools/provider-copilot':
-        specifier: workspace:*
-        version: link:../provider-copilot
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../provider-core
-      '@t3tools/provider-cursor':
-        specifier: workspace:*
-        version: link:../provider-cursor
-      '@t3tools/provider-fx':
-        specifier: workspace:*
-        version: link:../provider-fx
-      '@t3tools/provider-kiro':
-        specifier: workspace:*
-        version: link:../provider-kiro
-      '@t3tools/provider-muse':
-        specifier: workspace:*
-        version: link:../provider-muse
-      '@t3tools/provider-opencode':
-        specifier: workspace:*
-        version: link:../provider-opencode
-      '@t3tools/provider-pi':
-        specifier: workspace:*
-        version: link:../provider-pi
-      '@t3tools/secret-provider-definitions':
-        specifier: workspace:*
-        version: link:../secret-provider-definitions
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../shared
-      '@t3tools/source-control-core':
-        specifier: workspace:*
-        version: link:../source-control-core
-      '@t3tools/source-control-definitions':
-        specifier: workspace:*
-        version: link:../source-control-definitions
       '@tiptap/core':
         specifier: ^3.31.3
         version: 3.31.3(@tiptap/pm@3.31.3)
@@ -1493,10 +1493,10 @@ importers:
 
   packages/issue-tracker-jira:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -1524,10 +1524,10 @@ importers:
 
   packages/issue-tracker-linear:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -1549,13 +1549,13 @@ importers:
 
   packages/provider-acp:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       diff:
@@ -1583,21 +1583,21 @@ importers:
 
   packages/provider-acp-registry:
     dependencies:
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@meshrouter/provider-acp':
+        specifier: workspace:*
+        version: link:../provider-acp
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@noble/hashes':
         specifier: 'catalog:'
         version: 1.8.0
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@t3tools/provider-acp':
-        specifier: workspace:*
-        version: link:../provider-acp
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../provider-core
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../shared
       effect:
         specifier: 4.2.2
         version: 4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453)
@@ -1608,7 +1608,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -1623,21 +1623,21 @@ importers:
 
   packages/provider-copilot:
     dependencies:
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@meshrouter/provider-acp':
+        specifier: workspace:*
+        version: link:../provider-acp
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@microsoft/copilot-sdk':
         specifier: 2.0.16
         version: 2.0.16(patch_hash=574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc)
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@t3tools/provider-acp':
-        specifier: workspace:*
-        version: link:../provider-acp
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../provider-core
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../shared
       effect:
         specifier: 4.2.2
         version: 4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453)
@@ -1645,7 +1645,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -1657,10 +1657,10 @@ importers:
 
   packages/provider-core:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1684,14 +1684,14 @@ importers:
     dependencies:
       '@cursor/sdk':
         specifier: 1.7.0
-        version: 1.7.0(patch_hash=47a9f46b03981430fe70c5ba27df1918bd979e5d93385d4e0f7898c6b46b6b12)(zod@4.6.7)
-      '@t3tools/contracts':
+        version: 1.7.0(patch_hash=75dd6ef60d8ae85ce0d84f7d2cf247e075ffc92dbbcd0676b5e6b613a8945f84)(zod@4.6.7)
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1710,7 +1710,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -1722,16 +1722,16 @@ importers:
 
   packages/provider-fx:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-acp':
+      '@meshrouter/provider-acp':
         specifier: workspace:*
         version: link:../provider-acp
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1756,16 +1756,16 @@ importers:
 
   packages/provider-kiro:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-acp':
+      '@meshrouter/provider-acp':
         specifier: workspace:*
         version: link:../provider-acp
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1787,18 +1787,18 @@ importers:
 
   packages/provider-muse:
     dependencies:
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@muse-code/sdk':
         specifier: 1.4.6
         version: 1.4.6(patch_hash=e77dbb28105a39fad317279d9f89343903dcdd4e7048dfc6733338cdb9c234f9)(@types/node@24.12.4)
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../provider-core
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../shared
       effect:
         specifier: 4.2.2
         version: 4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453)
@@ -1809,7 +1809,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -1821,6 +1821,15 @@ importers:
 
   packages/provider-opencode:
     dependencies:
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@meshrouter/provider-core':
+        specifier: workspace:*
+        version: link:../provider-core
+      '@meshrouter/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@opencode-ai/sdk':
         specifier: 1.15.13
         version: 1.15.13(patch_hash=8baa895f1aa22188d41ec6b96e3cbce8d43af74e7e8f57ea497341df40bc1fe4)
@@ -1833,15 +1842,6 @@ importers:
       '@opencode/schema':
         specifier: 2.0.28
         version: 2.0.28
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@t3tools/provider-core':
-        specifier: workspace:*
-        version: link:../provider-core
-      '@t3tools/shared':
-        specifier: workspace:*
-        version: link:../shared
       effect:
         specifier: 4.2.2
         version: 4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453)
@@ -1852,7 +1852,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -1864,13 +1864,13 @@ importers:
 
   packages/provider-pi:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1886,7 +1886,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -1904,13 +1904,13 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(redis@6.2.1(@opentelemetry/api@1.10.0))
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1929,7 +1929,7 @@ importers:
 
   packages/secret-provider-core:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
       effect:
@@ -1951,25 +1951,25 @@ importers:
 
   packages/secret-provider-definitions:
     dependencies:
-      '@t3tools/secret-provider-core':
+      '@meshrouter/secret-provider-core':
         specifier: workspace:*
         version: link:../secret-provider-core
-      '@t3tools/secret-provider-onepassword':
+      '@meshrouter/secret-provider-onepassword':
         specifier: workspace:*
         version: link:../secret-provider-onepassword
 
   packages/secret-provider-onepassword:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/secret-provider-core':
+      '@meshrouter/secret-provider-core':
         specifier: workspace:*
         version: link:../secret-provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1991,15 +1991,15 @@ importers:
 
   packages/shared:
     dependencies:
+      '@meshrouter/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@noble/curves':
         specifier: 'catalog:'
         version: 1.9.1
       '@noble/hashes':
         specifier: 'catalog:'
         version: 1.8.0
-      '@t3tools/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       culori:
         specifier: 'catalog:'
         version: 4.0.2
@@ -2115,13 +2115,13 @@ importers:
 
   packages/source-control-azure-devops:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       diff:
@@ -2137,7 +2137,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2149,16 +2149,16 @@ importers:
 
   packages/source-control-bitbucket:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2171,7 +2171,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2183,19 +2183,19 @@ importers:
 
   packages/source-control-bitbucket-data-center:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-bitbucket':
+      '@meshrouter/source-control-bitbucket':
         specifier: workspace:*
         version: link:../source-control-bitbucket
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2208,7 +2208,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2220,10 +2220,10 @@ importers:
 
   packages/source-control-core:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -2245,16 +2245,16 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(redis@6.2.1(@opentelemetry/api@1.10.0))
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2273,49 +2273,49 @@ importers:
 
   packages/source-control-definitions:
     dependencies:
-      '@t3tools/source-control-azure-devops':
+      '@meshrouter/source-control-azure-devops':
         specifier: workspace:*
         version: link:../source-control-azure-devops
-      '@t3tools/source-control-bitbucket':
+      '@meshrouter/source-control-bitbucket':
         specifier: workspace:*
         version: link:../source-control-bitbucket
-      '@t3tools/source-control-bitbucket-data-center':
+      '@meshrouter/source-control-bitbucket-data-center':
         specifier: workspace:*
         version: link:../source-control-bitbucket-data-center
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
-      '@t3tools/source-control-cursor-origin':
+      '@meshrouter/source-control-cursor-origin':
         specifier: workspace:*
         version: link:../source-control-cursor-origin
-      '@t3tools/source-control-forgejo':
+      '@meshrouter/source-control-forgejo':
         specifier: workspace:*
         version: link:../source-control-forgejo
-      '@t3tools/source-control-gitcafe':
+      '@meshrouter/source-control-gitcafe':
         specifier: workspace:*
         version: link:../source-control-gitcafe
-      '@t3tools/source-control-github':
+      '@meshrouter/source-control-github':
         specifier: workspace:*
         version: link:../source-control-github
-      '@t3tools/source-control-gitlab':
+      '@meshrouter/source-control-gitlab':
         specifier: workspace:*
         version: link:../source-control-gitlab
-      '@t3tools/source-control-tanstack-source':
+      '@meshrouter/source-control-tanstack-source':
         specifier: workspace:*
         version: link:../source-control-tanstack-source
 
   packages/source-control-forgejo:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2328,7 +2328,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2340,16 +2340,16 @@ importers:
 
   packages/source-control-gitcafe:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2359,7 +2359,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2374,16 +2374,16 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(redis@6.2.1(@opentelemetry/api@1.10.0))
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@meshrouter/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2399,7 +2399,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2411,13 +2411,13 @@ importers:
 
   packages/source-control-gitlab:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2430,7 +2430,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2442,13 +2442,13 @@ importers:
 
   packages/source-control-tanstack-source:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2458,7 +2458,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@opentelemetry/api@1.10.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@meshrouter/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -2473,13 +2473,13 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(redis@6.2.1(@opentelemetry/api@1.10.0))
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@meshrouter/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -2492,10 +2492,10 @@ importers:
 
   packages/ssh:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -2517,10 +2517,10 @@ importers:
 
   packages/tailscale:
     dependencies:
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -2539,7 +2539,7 @@ importers:
 
   packages/terminal-ghostty:
     dependencies:
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../shared
 
@@ -2548,16 +2548,16 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.2(patch_hash=e1da98d4a21fddb18e560660e7d9cfb450961e1d793f208221c610750111f453))(redis@6.2.1(@opentelemetry/api@1.10.0))
-      '@t3tools/contracts':
+      '@meshrouter/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
-      '@t3tools/provider-testing':
+      '@meshrouter/provider-testing':
         specifier: workspace:*
         version: link:../packages/provider-testing
-      '@t3tools/shared':
+      '@meshrouter/shared':
         specifier: workspace:*
         version: link:../packages/shared
-      '@t3tools/tailscale':
+      '@meshrouter/tailscale':
         specifier: workspace:*
         version: link:../packages/tailscale
       effect:
@@ -4779,6 +4779,23 @@ packages:
   '@material/material-color-utilities@0.3.0':
     resolution: {integrity: sha512-ztmtTd6xwnuh2/xu+Vb01btgV8SQWYCaK56CkRK8gEkWe5TuDyBcYJ0wgkMRn+2VcE9KUmhvkz+N9GHrqw/C0g==}
 
+  '@meshrouter/mobile-highlights-native@file:apps/mobile/modules/mesh-highlights':
+    resolution: {directory: apps/mobile/modules/mesh-highlights, type: directory}
+    peerDependencies:
+      react-native-nitro-modules: '*'
+
+  '@meshrouter/mobile-review-diff-native@file:apps/mobile/modules/mesh-review-diff':
+    resolution: {directory: apps/mobile/modules/mesh-review-diff, type: directory}
+
+  '@meshrouter/mobile-source-text@file:apps/mobile/modules/mesh-source-text':
+    resolution: {directory: apps/mobile/modules/mesh-source-text, type: directory}
+    peerDependencies:
+      react: '*'
+      react-native: '*'
+
+  '@meshrouter/mobile-terminal-native@file:apps/mobile/modules/mesh-terminal':
+    resolution: {directory: apps/mobile/modules/mesh-terminal, type: directory}
+
   '@microsoft/copilot-sdk@2.0.16':
     resolution: {integrity: sha512-VykrSWFI4f9QJ+u8zR5MD5s4KRxMSz9VQvV9Hs6kBZu1GP+wFXbWEOC5h3qgp8pK6NGFlPHMGUYzeA7oTonxeQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -5890,9 +5907,9 @@ packages:
       react-dom:
         optional: true
 
-  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz':
-    resolution: {integrity: sha512-97/OQao25nKhsWDp2W25giyeK3mdyJj4icRFchYF9BkXg8oHKe3h9kS2C4NJz0fNxQmyfaTf99GhfFeIE4dbxQ==, tarball: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz}
-    version: 0.2.2-t3.9
+  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-mr.9-95a24f16.tgz':
+    resolution: {integrity: sha512-HMRYGhw2Vu6A/F9aNtOCQps/XnNAkIMuAKjUXg/X2DJvGxEVBziDchAyuHarpJs1EbqkUXIYWQWOoaNAo3oLwQ==, tarball: file:apps/web/deps/pierre-words-0.2.2-mr.9-95a24f16.tgz}
+    version: 0.2.2-mr.9
     peerDependencies:
       '@pierre/highlights': '>=0.5.1'
       react: ^18.3.1 || ^19.0.0
@@ -6186,23 +6203,6 @@ packages:
 
   '@swc/helpers@0.5.21':
     resolution: {integrity: sha512-jI/VAmtdjB/RnI8GTnokyX7Ug8c+g+ffD6QRLa6XQewtnGyukKkKSk3wLTM3b5cjt1jNh9x0jfVlagdN2gDKQg==}
-
-  '@t3tools/mobile-highlights-native@file:apps/mobile/modules/t3-highlights':
-    resolution: {directory: apps/mobile/modules/t3-highlights, type: directory}
-    peerDependencies:
-      react-native-nitro-modules: '*'
-
-  '@t3tools/mobile-review-diff-native@file:apps/mobile/modules/t3-review-diff':
-    resolution: {directory: apps/mobile/modules/t3-review-diff, type: directory}
-
-  '@t3tools/mobile-source-text@file:apps/mobile/modules/t3-source-text':
-    resolution: {directory: apps/mobile/modules/t3-source-text, type: directory}
-    peerDependencies:
-      react: '*'
-      react-native: '*'
-
-  '@t3tools/mobile-terminal-native@file:apps/mobile/modules/t3-terminal':
-    resolution: {directory: apps/mobile/modules/t3-terminal, type: directory}
 
   '@tabler/icons-react-native@3.44.0':
     resolution: {integrity: sha512-/Ppp68bpl9vQQsI/c+YiDC9dnLq4JUo0YI5qP72OQMC1WmCaRzdYn3CU79q01M2L3MfXO9a8WctWN8ay1Odkow==}
@@ -10022,9 +10022,9 @@ packages:
   react-is@19.2.7:
     resolution: {integrity: sha512-kZFnouyVv7eP/Phmrlo9FK+zcAdriZJvzxXHF1Sl1P377WSGe2G/JxVolhTrB/jeV47lKImhNUsijjHAAbcl/A==}
 
-  react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz:
-    resolution: {integrity: sha512-DfLFzQmHF7z1cQkEqvc9eWGsPDkjb/DCPLFFAADKsct3sb+aMSTf8B9UgtDyvLJh/nr1cXRqmf1Jy2YSpjLZRA==, tarball: file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz}
-    version: 1.2.0-t3.21
+  react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-mr.21-cc403e25.tgz:
+    resolution: {integrity: sha512-pgeDdtDAx8BapZ6i3FGjZTV6ZqipsrEvfcQQUAGGmJI03xDi1Y9Bj6thVX58BtPjtzOvOdc5xJAsZ9DEjH+7cw==, tarball: file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-mr.21-cc403e25.tgz}
+    version: 1.2.0-mr.21
     peerDependencies:
       katex: '>=0.16.0'
       react: '*'
@@ -10091,9 +10091,9 @@ packages:
       react: '*'
       react-native: '*'
 
-  react-native-screens@file:apps/mobile/deps/react-native-screens-5.0.0-t3.63.tgz:
-    resolution: {integrity: sha512-ysQvdpLFkq/RVZROperMyTiJD6n1b5JmMh0SrABXUHPpnpaXGmo++0B30it7NJk8Fcn2AL8RyZCA+3FDPIhWzw==, tarball: file:apps/mobile/deps/react-native-screens-5.0.0-t3.63.tgz}
-    version: 5.0.0-t3.63
+  react-native-screens@file:apps/mobile/deps/react-native-screens-5.0.0-mr.63.tgz:
+    resolution: {integrity: sha512-0MQGX1udgTAcWBryhvYx79eQbXYyjyQchD6IbcuwHOV0S0tLvPK0jEhZkGyeX9Uqz0CU5xIN/wlMvwMxrBZdOw==, tarball: file:apps/mobile/deps/react-native-screens-5.0.0-mr.63.tgz}
+    version: 5.0.0-mr.63
     peerDependencies:
       react: '*'
       react-native: '*'
@@ -12144,7 +12144,7 @@ snapshots:
   '@cursor/sdk-win32-x64@1.7.0':
     optional: true
 
-  '@cursor/sdk@1.7.0(patch_hash=47a9f46b03981430fe70c5ba27df1918bd979e5d93385d4e0f7898c6b46b6b12)(zod@4.6.7)':
+  '@cursor/sdk@1.7.0(patch_hash=75dd6ef60d8ae85ce0d84f7d2cf247e075ffc92dbbcd0676b5e6b613a8945f84)(zod@4.6.7)':
     dependencies:
       '@statsig/js-client': 3.31.0
       zod: 4.6.7
@@ -12977,7 +12977,7 @@ snapshots:
   '@ff-labs/fff-bin-win32-x64@0.11.0':
     optional: true
 
-  '@ff-labs/fff-node@0.11.0(patch_hash=93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252)':
+  '@ff-labs/fff-node@0.11.0(patch_hash=11f59690d8de219ac634edb562a8830e2ddd0884864ba65218dba9e5340386eb)':
     dependencies:
       ffi-rs: 1.3.7
     optionalDependencies:
@@ -13849,7 +13849,7 @@ snapshots:
   '@koromix/koffi-win32-x64@3.3.8':
     optional: true
 
-  '@legendapp/list@3.9.0(patch_hash=76198dec175dc9c5ff9304e6a9eb67460f59acb7950021fe90e7469763f52616)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@legendapp/list@3.9.0(patch_hash=68a737990ee0b163c130e0f051da5e3f7b0a2715fae5f5ba6d0a25f441f66068)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       use-sync-external-store: 1.7.0(react@19.3.0)
@@ -13858,6 +13858,19 @@ snapshots:
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
 
   '@material/material-color-utilities@0.3.0': {}
+
+  '@meshrouter/mobile-highlights-native@file:apps/mobile/modules/mesh-highlights(react-native-nitro-modules@0.37.2(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))':
+    dependencies:
+      react-native-nitro-modules: 0.37.2(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+
+  '@meshrouter/mobile-review-diff-native@file:apps/mobile/modules/mesh-review-diff': {}
+
+  '@meshrouter/mobile-source-text@file:apps/mobile/modules/mesh-source-text(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+      react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
+
+  '@meshrouter/mobile-terminal-native@file:apps/mobile/modules/mesh-terminal': {}
 
   '@microsoft/copilot-sdk@2.0.16(patch_hash=574004af7bf5ac3f41b5f6fec93d45c670e6415c02dcbbb0e31fb6a80e8288bc)':
     dependencies:
@@ -14555,7 +14568,7 @@ snapshots:
       - '@shikijs/themes'
       - shiki
 
-  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)':
+  '@pierre/words@file:apps/web/deps/pierre-words-0.2.2-mr.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)':
     optionalDependencies:
       '@pierre/highlights': 0.5.1
       react: 19.3.0
@@ -14746,7 +14759,7 @@ snapshots:
       use-latest-callback: 0.2.6(react@19.3.0)
       use-sync-external-store: 1.7.0(react@19.3.0)
 
-  '@react-navigation/native-stack@7.21.0(patch_hash=990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42)(34b9f48cc4a70922649d3cc14a7c5239)':
+  '@react-navigation/native-stack@7.21.0(patch_hash=990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42)(ecf14337608df1ef794e0916e6801c1e)':
     dependencies:
       '@react-navigation/elements': 2.9.45(@react-navigation/native@7.5.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-safe-area-context@5.11.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@react-navigation/native': 7.5.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -14754,7 +14767,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
       react-native-safe-area-context: 5.11.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-      react-native-screens: file:apps/mobile/deps/react-native-screens-5.0.0-t3.63.tgz(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      react-native-screens: file:apps/mobile/deps/react-native-screens-5.0.0-mr.63.tgz(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       sf-symbols-typescript: 2.2.0
       warn-once: 0.1.1
     transitivePeerDependencies:
@@ -14904,19 +14917,6 @@ snapshots:
   '@swc/helpers@0.5.21':
     dependencies:
       tslib: 2.8.1
-
-  '@t3tools/mobile-highlights-native@file:apps/mobile/modules/t3-highlights(react-native-nitro-modules@0.37.2(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))':
-    dependencies:
-      react-native-nitro-modules: 0.37.2(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-
-  '@t3tools/mobile-review-diff-native@file:apps/mobile/modules/t3-review-diff': {}
-
-  '@t3tools/mobile-source-text@file:apps/mobile/modules/t3-source-text(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-      react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
-
-  '@t3tools/mobile-terminal-native@file:apps/mobile/modules/t3-terminal': {}
 
   '@tabler/icons-react-native@3.44.0(react-native-svg@15.16.1(patch_hash=8900226d8346450b54cf138cf5aaf18b4edfa9955bb2b1fce7cf86871f3dd990)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -19454,7 +19454,7 @@ snapshots:
 
   react-is@19.2.7: {}
 
-  react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz(katex@0.16.47)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-mr.21-cc403e25.tgz(katex@0.16.47)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       react: 19.3.0
     optionalDependencies:
@@ -19513,7 +19513,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
 
-  react-native-screens@file:apps/mobile/deps/react-native-screens-5.0.0-t3.63.tgz(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  react-native-screens@file:apps/mobile/deps/react-native-screens-5.0.0-mr.63.tgz(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-freeze: 1.0.4(react@19.3.0)

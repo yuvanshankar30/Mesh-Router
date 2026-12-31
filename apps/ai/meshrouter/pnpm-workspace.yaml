@@ -2,7 +2,7 @@ packages:
   - apps/web
   - apps/server
   - apps/mobile
-  - oxlint-plugin-t3code
+  - oxlint-plugin-meshrouter
   - packages/*
   - scripts
 
@@ -10,7 +10,7 @@ packages:
 # true = allowed to run build scripts; false mirrors the pnpm 10 behavior
 # where anything outside onlyBuiltDependencies was silently not built.
 allowBuilds:
-  '@firebase/util': false
+  "@firebase/util": false
   browser-tabs-lock: false
   bufferutil: false
   core-js: false
@@ -26,7 +26,7 @@ allowBuilds:
   objc-js: false
   # Ships CPU prebuilds; its postinstall downloads CUDA providers on linux x64.
   onnxruntime-node: false
-  "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-t3.21-cc403e25.tgz": true
+  "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-mr.21-cc403e25.tgz": true
   protobufjs: false
   sharp: true
   utf-8-validate: false

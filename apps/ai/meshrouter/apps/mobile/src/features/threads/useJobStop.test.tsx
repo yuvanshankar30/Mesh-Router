@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the hook in node: its commands and dialogs are native, the hook is the real one */
-import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { JobStopTarget } from "@t3tools/client-runtime/state/job-tree";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the hook in node: its commands and dialogs are native, the hook is the real one */
+import { EnvironmentId, NodeId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { JobStopTarget } from "@meshrouter/client-runtime/state/job-tree";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

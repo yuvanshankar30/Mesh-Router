@@ -1,9 +1,9 @@
-import type { BackgroundScope } from "@t3tools/contracts/background";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings, ServerSettingsError } from "@t3tools/contracts/settings";
+import type { BackgroundScope } from "@meshrouter/contracts/background";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import { OLD_OWNER } from "@meshrouter/contracts/legacyNames";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings, ServerSettingsError } from "@meshrouter/contracts/settings";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
@@ -64,7 +64,7 @@ export class ProviderHost extends Context.Service<
     readonly resolveExtractedTextPath?: (path: string) => Effect.Effect<string | undefined>;
     /**
      * Counts a running agent for local server discovery, so listeners carrying its
-     * T3CODE_THREAD_ID show under its thread. Call the returned function when it stops.
+     * MESHROUTER_THREAD_ID show under its thread. Call the returned function when it stops.
      */
     readonly trackAgent?: () => () => void;
     readonly credentials: (
@@ -74,4 +74,4 @@ export class ProviderHost extends Context.Service<
     /** A driver declares its minimum version in the policy and asks here, not in a constant. */
     readonly compatibility: ProviderCompatibilityLookup;
   }
->()("@t3tools/provider-core/server/ProviderHost") {}
+>()("@meshrouter/provider-core/server/ProviderHost") {}

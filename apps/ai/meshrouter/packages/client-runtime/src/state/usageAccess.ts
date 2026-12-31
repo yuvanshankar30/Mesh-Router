@@ -2,16 +2,16 @@ import {
   AuthDiagnosticsReadScope,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
   withProviderUsageAccess,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
-import type { UsageAccessRequest, UsageSummary } from "@t3tools/contracts/usage";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@meshrouter/contracts/server";
+import type { UsageAccessRequest, UsageSummary } from "@meshrouter/contracts/usage";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { mSource, msg } from "gt-i18n";

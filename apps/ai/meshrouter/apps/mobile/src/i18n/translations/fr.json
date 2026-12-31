@@ -3722,7 +3722,7 @@
   "643ce90b70e3e880": "Worktrees",
   "bc8eac5a8919c85d": "Maintenance",
   "e6535d88f90039cc": "Hériter",
-  "750644884d474a34": "Utilise le t3.json du dépôt, ou le checkout actuel.",
+  "48df7f1ddc16c85c": "Utilise le meshrouter.json du dépôt, ou le checkout actuel.",
   "112aa42155af0019": "Demander avant les commandes et les modifications de fichiers.",
   "3f046b9e4db36b46": "Approuver automatiquement les modifications, demander avant les autres actions.",
   "9fcf43f2644e7fe9": "Les fournisseurs compatibles approuvent les actions courantes ; les autres demandent toujours.",
@@ -3731,7 +3731,7 @@
   "5289ecdc32c9f73d": "Affiche la réponse quand l’agent a terminé.",
   "edb858c509e59378": "Paragraphes terminés",
   "4049cded13bd35e9": "Affiche chaque paragraphe ou bloc de code dès qu’il est complet.",
-  "daf7725a67ee91fe": "Utilise le t3.json du dépôt, ou initialise de façon récursive.",
+  "f3bc27831119e641": "Utilise le meshrouter.json du dépôt, ou initialise de façon récursive.",
   "4f2415e4e64f745b": "Récursif",
   "ce56f2b3158d3b23": "Initialise aussi les sous-modules imbriqués.",
   "6da640c1bb806b85": "Niveau supérieur uniquement",
@@ -11079,8 +11079,8 @@
       "host"
     ]
   ],
-  "f3e316ff9ac84c8f": [
-    "Ou exécutez `t3 auth connect-device approve ",
+  "13f989aa4d730f89": [
+    "Ou exécutez `meshrouter auth connect-device approve ",
     [
       "code"
     ],
@@ -11523,9 +11523,9 @@
   "fb761922741fe1c4": "Délai dépassé pour la désinscription de l’appareil mobile du relais.",
   "3f2f592f75954336": "Délai dépassé pour l’inscription de la Live Activity auprès du relais.",
   "0cf612f686bb2491": "Délai dépassé pour l’instantané d’activité des agents du relais.",
-  "aac81e62cf8cd19b": "Délai dépassé pour la recherche de l’association T3 Chat du relais.",
-  "fd16edb8e14be650": "Délai dépassé pour la demande d’association T3 Chat du relais.",
-  "3757a7e7e6614061": "Délai dépassé pour la dissociation de T3 Chat du relais.",
+  "d390b53fef4dca42": "Délai dépassé pour la recherche de l’association partner chat du relais.",
+  "acd63ef5022ecc46": "Délai dépassé pour la demande d’association partner chat du relais.",
+  "7c6b63607b34e7ef": "Délai dépassé pour la dissociation de partner chat du relais.",
   "3972e190f347696f": "L’URL du relais doit être une origine HTTPS absolue et sécurisée.",
   "ea5ada135b0ccf17": "Impossible d’échanger le jeton d’accès DPoP du relais.",
   "737d3906ffff5cc6": "Impossible d’échanger le jeton d’accès DPoP du relais :",
@@ -11539,20 +11539,20 @@
   "ec24a20f52d9a3a9": "Impossible d’inscrire la Live Activity auprès du relais :",
   "3b970dd08cd01ad7": "Impossible de lire l’instantané d’activité des agents du relais.",
   "07e22f29bc10acdc": "Impossible de lire l’instantané d’activité des agents du relais :",
-  "63e5559bcec057a3": "Impossible de lire le compte T3 Chat associé.",
-  "023665709a4a8cce": "Impossible de lire le compte T3 Chat associé :",
-  "95d4efeeb910db27": "Impossible de lancer l’association à T3 Chat.",
-  "2a84feba2a5a0f50": "Impossible de lancer l’association à T3 Chat :",
-  "2574c185a04794cc": "Impossible de dissocier le compte T3 Chat.",
-  "9aede2e3f482a399": "Impossible de dissocier le compte T3 Chat :",
+  "db14691353d99802": "Impossible de lire le compte partner chat associé.",
+  "137e68c8d50bf259": "Impossible de lire le compte partner chat associé :",
+  "b9edc40fb7158ad1": "Impossible de lancer l’association à partner chat.",
+  "347b1a7506c0feac": "Impossible de lancer l’association à partner chat :",
+  "4ea535837b5ba17f": "Impossible de dissocier le compte partner chat.",
+  "ca5cdbe1b04cf96f": "Impossible de dissocier le compte partner chat :",
   "732a89aba392f0e2": "Le relais a accordé des portées inattendues au jeton d’accès DPoP.",
   "5f452876d6f22e93": "Impossible de créer la preuve DPoP du jeton du relais.",
   "5ccb5d6ac62fb4c4": "Impossible de créer la preuve DPoP de la requête au relais.",
   "93dd3fd5e552cbb6": "Impossible d’obtenir le jeton de session MeshRouter Connect.",
   "e82251adffac1404": "Délai dépassé pour l’obtention du jeton de session MeshRouter Connect.",
   "00bbe9c6c4e63b2c": "Le jeton de session MeshRouter Connect n’est pas disponible.",
-  "367d1247074399a3": "Connectez-vous à MeshRouter Connect avant d’associer T3 Chat.",
-  "91c81dea59828927": "Connectez-vous à MeshRouter Connect avant de dissocier T3 Chat.",
+  "dafab451ddd5d539": "Connectez-vous à MeshRouter Connect avant d’associer partner chat.",
+  "3a7ffbccf1264d1b": "Connectez-vous à MeshRouter Connect avant de dissocier partner chat.",
   "df65b02e7f02c282": "Connectez-vous à MeshRouter Connect avant de charger les données du relais.",
   "0d35f20f8b280725": "Impossible de charger les données MeshRouter Connect.",
   "3d04fa76db44a4c8": [
@@ -12108,22 +12108,22 @@
   "35dbd4fa0d95b57e": "Les autres entrées de ce projet regroupé ne sont pas affectées.",
   "0e54bead1984a4c7": "Cette action est irréversible.",
   "a21dc78925a16ea3": "L’app de bureau a repris sans installer la mise à jour préparée.",
-  "a39fc2719a7760d6": [
-    "La mise à jour t3@",
+  "780b264e580e382e": [
+    "La mise à jour meshrouter@",
     [
       "version"
     ],
     " a été validée."
   ],
-  "94a4108f41bb9fa7": [
-    "La mise à jour t3@",
+  "0d191056fa8ef25c": [
+    "La mise à jour meshrouter@",
     [
       "version"
     ],
     " a été annulée."
   ],
-  "b0e78051d0f50f7d": [
-    "La mise à jour t3@",
+  "d81913718a0fdff0": [
+    "La mise à jour meshrouter@",
     [
       "version"
     ],
@@ -16584,12 +16584,12 @@
       "environment"
     ]
   ],
-  "063bcb497a48e505": [
+  "70a47508047e685e": [
     "Créez un code d’appairage sur ",
     [
       "environment"
     ],
-    ", dans ses Paramètres → Partage et accès ou avec `t3 auth pairing create`, puis saisissez-le ici."
+    ", dans ses Paramètres → Partage et accès ou avec `meshrouter auth pairing create`, puis saisissez-le ici."
   ],
   "7faad0b047fe4aa9": "Scanner un code QR",
   "5aecefdf7630f733": "Touchez pour scanner",
@@ -20283,12 +20283,12 @@
     ],
     " n’a pas répondu"
   ],
-  "223de83399806c79": [
+  "a37bdbf4e538e6fd": [
     "Sur ",
     [
       "host"
     ],
-    ", exécutez `t3 connect status`."
+    ", exécutez `meshrouter connect status`."
   ],
   "a00e4fd5791e0731": "Connectez cet appareil à Internet. MeshRouter se reconnecte tout seul.",
   "807d8ef42718c456": "Patientez un instant. MeshRouter réessaie tout seul.",
@@ -25861,12 +25861,12 @@
     ],
     ")."
   ],
-  "0587d40098701289": [
+  "a6c4a65176549d9e": [
     "Le relais a refusé l’association : ce compte a déjà atteint son maximum de ",
     [
       "maxTunnels"
     ],
-    " tunnels gérés. Dissociez un ordinateur, ou associez un compte T3 Chat payant dans les paramètres de votre compte MeshRouter Connect sur le web ou sur desktop. Pro relève la limite par défaut à ",
+    " tunnels gérés. Dissociez un ordinateur, ou associez un compte partner chat payant dans les paramètres de votre compte MeshRouter Connect sur le web ou sur desktop. Pro relève la limite par défaut à ",
     [
       "pro"
     ],
@@ -26005,15 +26005,15 @@
     ],
     " n’est pas connecté."
   ],
-  "1c2af7d21756e0a3": [
-    "Impossible de confirmer que MeshRouter a redémarré sur t3@",
+  "3ed727cd09670129": [
+    "Impossible de confirmer que MeshRouter a redémarré sur meshrouter@",
     [
       "version"
     ],
     ". Reconnectez-vous pour vérifier le résultat de la mise à jour."
   ],
-  "124b4e4cbda5cb94": [
-    "La mise à jour t3@",
+  "8136fcaa408ed4fd": [
+    "La mise à jour meshrouter@",
     [
       "version"
     ],

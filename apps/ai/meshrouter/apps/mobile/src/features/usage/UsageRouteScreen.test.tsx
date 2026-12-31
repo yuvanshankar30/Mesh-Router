@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real page rendered in a test DOM; what it reads and draws with is stood in */
-import { USAGE_CONTRACT_VERSION } from "@t3tools/contracts/usage";
-import { type MergedUsage, mergeUsage } from "@t3tools/shared/usageMerge";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real page rendered in a test DOM; what it reads and draws with is stood in */
+import { USAGE_CONTRACT_VERSION } from "@meshrouter/contracts/usage";
+import { type MergedUsage, mergeUsage } from "@meshrouter/shared/usageMerge";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

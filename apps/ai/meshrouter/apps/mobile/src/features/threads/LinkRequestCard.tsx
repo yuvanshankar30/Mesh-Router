@@ -16,15 +16,15 @@ import {
   type LinkRequestItem,
   linkRequestTarget,
   rankMachinesByHint,
-} from "@t3tools/client-runtime/link-request";
+} from "@meshrouter/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
-import { textDirection, withTextDirectionMark } from "@t3tools/shared/textDirection";
+} from "@meshrouter/client-runtime/state/runtime";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
+import { textDirection, withTextDirectionMark } from "@meshrouter/shared/textDirection";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
@@ -354,7 +354,7 @@ function LinkRequestSheet(props: {
         </View>
         {needsAddress && !useExisting && address.trim() ? (
           <View accessibilityRole="alert" className="gap-1 rounded-[12px] bg-warning p-3">
-            <Text className="font-t3-medium text-sm text-warning-foreground">
+            <Text className="font-mesh-medium text-sm text-warning-foreground">
               <T>Check this address</T>
             </Text>
             <Text className="font-sans text-xs leading-snug text-warning-foreground">
@@ -550,8 +550,8 @@ function LinkPairingWait(props: {
         <Text
           className={
             props.pairing.kind === "unavailable"
-              ? "font-t3-medium text-sm text-warning-foreground"
-              : "font-t3-medium text-sm text-foreground"
+              ? "font-mesh-medium text-sm text-warning-foreground"
+              : "font-mesh-medium text-sm text-foreground"
           }
         >
           {notice.title}

@@ -1,20 +1,20 @@
 // MeshRouter ingest retains events and deduplicates retries by UUID.
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveTelemetryStatus } from "@t3tools/shared/otelEnvironment";
-import { hashTelemetryId } from "@t3tools/shared/telemetryId";
-import { scrubErrorTag, scrubModelId } from "@t3tools/shared/telemetryScrub";
-import type { ClientOs } from "@t3tools/contracts/baseSchemas";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { resolveTelemetryStatus } from "@meshrouter/shared/otelEnvironment";
+import { hashTelemetryId } from "@meshrouter/shared/telemetryId";
+import { scrubErrorTag, scrubModelId } from "@meshrouter/shared/telemetryScrub";
+import type { ClientOs } from "@meshrouter/contracts/baseSchemas";
 import {
   sendingTelemetryTier,
   TelemetryLockedError,
   type ServerSetTelemetryTierInput,
   type ServerTelemetryStatus,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   isTelemetryTierBelow,
   type ServerSettingsError,
   type TelemetryTier,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -113,7 +113,7 @@ function retryDelayMs(failures: number, random: number): number {
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
 
-const telemetryIngestHost = Config.String("T3CODE_TELEMETRY_HOST").pipe(Config.withDefault(""));
+const telemetryIngestHost = Config.String("MESHROUTER_TELEMETRY_HOST").pipe(Config.withDefault(""));
 export const hasFeedbackReceiver = telemetryIngestHost.pipe(
   Effect.map((host) => host.trim() !== ""),
   Effect.orElseSucceed(() => false),
@@ -122,8 +122,10 @@ export const hasFeedbackReceiver = telemetryIngestHost.pipe(
 const TelemetryEnvConfig = Config.all({
   // No default host: without one, `resolveTelemetryStatus` keeps the tier off.
   ingestHost: telemetryIngestHost,
-  flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
-  maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
+  flushBatchSize: Config.Number("MESHROUTER_TELEMETRY_FLUSH_BATCH_SIZE").pipe(
+    Config.withDefault(20),
+  ),
+  maxBufferedEvents: Config.Number("MESHROUTER_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),
   ),
   wslDistroName: Config.String("WSL_DISTRO_NAME").pipe(Config.option),
@@ -204,7 +206,7 @@ export class AnalyticsService extends Context.Service<
       observedBy: "server" | "client",
     ) => Effect.Effect<void, never, Scope.Scope>;
   }
->()("t3/telemetry/AnalyticsService") {}
+>()("meshrouter/telemetry/AnalyticsService") {}
 
 function serverOsFromNodePlatform(platform: string): ClientOs {
   switch (platform) {
@@ -241,7 +243,7 @@ export const make = Effect.gen(function* () {
   const resolveStatus = (configuredTier: TelemetryTier | undefined): ServerTelemetryStatus => {
     const status = resolveTelemetryStatus({ env: hostEnvironment, configuredTier, deniedByPolicy });
     // A cached PATH does not establish consent from the current login shell.
-    return hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1" &&
+    return hostEnvironment.MESHROUTER_DESKTOP_SHELL_DISCOVERY_PENDING === "1" &&
       status.effectiveTier !== "off"
       ? { ...status, paused: true }
       : status;

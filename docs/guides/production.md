@@ -102,7 +102,7 @@ An agent can do this part.
     ```
 
   - the commit the site was built from, and the commit each computer's server was built from.
-  - from now on, the name of every site secret you replace, such as `T3_TOKEN_MAC`. Never write down the value.
+  - from now on, the name of every site secret you replace, such as `MESH_TOKEN_MAC`. Never write down the value.
 - [ ] Back up the chats on **each** computer, and check that the backup is there: see
   [Back up and restore chats](../../apps/ai/meshrouter/docs/user/backup-and-restore.md) ([#31]). Don't copy the data folder while the server runs: the copy can be broken.
 - [ ] Know how long a backup stays. A computer keeps its newest 5, counting the new one, unless you give `--keep`.
@@ -136,13 +136,13 @@ Use a browser first, then each app you have.
   a Mac install and `47820` on a Windows install):
 
   ```bash
-  curl -s http://127.0.0.1:47821/.well-known/t3/environment
+  curl -s "http://127.0.0.1:47821$(sed -n 's/^OLD_WELL_KNOWN=//p' apps/ai/ops/old-names.env)environment"
   ```
 
   In PowerShell on Windows, `curl` can be a different command, so use `curl.exe`:
 
   ```powershell
-  curl.exe -s http://127.0.0.1:47820/.well-known/t3/environment
+  curl.exe -s ("http://127.0.0.1:47820" + ((Get-Content apps/ai/ops/old-names.env) -match '^OLD_WELL_KNOWN=' -replace '^OLD_WELL_KNOWN=') + "environment")
   ```
 
 - [ ] A chat shows no "Version mismatch" warning.

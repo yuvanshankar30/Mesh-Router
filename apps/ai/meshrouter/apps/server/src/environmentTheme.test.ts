@@ -1,5 +1,6 @@
-import { EnvironmentThemeFile } from "@t3tools/contracts/server";
-import { ServerSettingsError } from "@t3tools/contracts/settings";
+import { OLD_THEME_DEFAULT } from "@meshrouter/contracts/legacyNames";
+import { EnvironmentThemeFile } from "@meshrouter/contracts/server";
+import { ServerSettingsError } from "@meshrouter/contracts/settings";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -52,7 +53,7 @@ const withEnvironmentThemes = <A, E>(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-environment-theme-" });
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "meshrouter-environment-theme-" });
     const themesDir = path.join(baseDir, "userdata", "themes");
     yield* fs.makeDirectory(themesDir, { recursive: true });
     for (const [filename, contents] of Object.entries(seeds)) {
@@ -243,7 +244,7 @@ describe("environment theme", () => {
       Effect.gen(function* () {
         const themes = yield* EnvironmentTheme.EnvironmentThemeService;
         yield* themes.apply({ themeId: "agent-look", theme: NIGHTFALL_THEME });
-        yield* themes.apply({ themeId: "t3-code" });
+        yield* themes.apply({ themeId: OLD_THEME_DEFAULT });
         assert.deepEqual(selected, [{ theme: "agent-look" }, { theme: "" }]);
       }),
       { selected },

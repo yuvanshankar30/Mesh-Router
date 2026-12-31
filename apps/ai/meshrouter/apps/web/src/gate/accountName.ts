@@ -41,7 +41,7 @@ export function accountName(email: string): string {
 /** Who signed in on the website: null until the gate answers, and always without a website. */
 export function useAccountName(): { name: string | null; email: string | null } {
   const [email, setEmail] = useState(knownEmail);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the answer comes from the gate once
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the answer comes from the gate once
   useEffect(() => {
     if (!isGateApp()) return;
     let current = true;

@@ -2,19 +2,22 @@
  * Skills a person adds from a folder: checked, then copied to where agents look for skills. Only
  * folders copied from here are ever deleted.
  */
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
 import {
   type InstalledSkill,
   type PluginsChangeResult,
   PluginsError,
   type PluginsSkillCheck,
   type SkillPlace,
-} from "@t3tools/contracts/plugins";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { resolveProviderInstanceEnabled, type ServerSettings } from "@t3tools/contracts/settings";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/contracts/plugins";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import {
+  resolveProviderInstanceEnabled,
+  type ServerSettings,
+} from "@meshrouter/contracts/settings";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

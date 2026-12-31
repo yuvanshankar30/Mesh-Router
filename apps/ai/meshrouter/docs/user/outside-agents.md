@@ -8,7 +8,7 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Use MeshRouter in another app 
 
 - Cloud assistants (like ChatGPT or Claude) require MeshRouter Connect. MeshRouter does not include MeshRouter Connect.
 - To also reach other computers through the same connection, [link them](./remote-access.md#link-another-computer).
-- On a headless computer, run `t3 mcp url` to print the running server's MCP endpoint.
+- On a headless computer, run `meshrouter mcp url` to print the running server's MCP endpoint.
 - To copy the raw MCP endpoint (`https://<environment-address>/mcp`) of the computer you are on, use **MCP URL** in the phone app's **Settings → Sharing & access**: it is a `localhost` or `https://` address. For another computer, use its own address with `/mcp` at the end. OAuth requires `https://` or `localhost` (plain `http://` LAN/Tailscale addresses cannot complete OAuth).
 
 ### CLI clients and ChatGPT
@@ -30,7 +30,7 @@ Don't name it plain `meshrouter`: agents that run inside MeshRouter already have
 
 ## Approve access and permissions
 
-The first time an outside agent connects, approve its sign-in page (via an already-authorized browser or a one-time pairing code from the phone app's **Settings → Sharing & access** / `t3 auth pairing create`).
+The first time an outside agent connects, approve its sign-in page (via an already-authorized browser or a one-time pairing code from the phone app's **Settings → Sharing & access** / `meshrouter auth pairing create`).
 
 - **Read only**: Inspect projects, chats, providers, and models.
 - **Supervised → Full access**: Also launch, message, and stop chats up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
@@ -38,32 +38,32 @@ The first time an outside agent connects, approve its sign-in page (via an alrea
 
 ## Available tools and limits
 
-Tools that act as a running MeshRouter chat (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `t3_worktree_handoff`) only work for agents running **inside** MeshRouter.
+Tools that act as a running MeshRouter chat (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `mesh_worktree_handoff`) only work for agents running **inside** MeshRouter.
 
-- Use `t3_thread_launch` + `t3_thread_wait` / `t3_thread_read` to run and follow work.
-- If a launch reply is lost, call `t3_thread_list` from the same session with the original `clientRequestId`, project and computer. Use `allProjects: true` for Scratch. An empty list can mean the launch is still in flight. Retrying `t3_thread_launch` can start work if the first request never arrived.
-- Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `t3_thread_list`).
-- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, guest, PR watch, and workflow events. For local webhook testing, set `T3CODE_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
+- Use `mesh_thread_launch` + `mesh_thread_wait` / `mesh_thread_read` to run and follow work.
+- If a launch reply is lost, call `mesh_thread_list` from the same session with the original `clientRequestId`, project and computer. Use `allProjects: true` for Scratch. An empty list can mean the launch is still in flight. Retrying `mesh_thread_launch` can start work if the first request never arrived.
+- Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `mesh_thread_list`).
+- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, guest, PR watch, and workflow events. For local webhook testing, set `MESHROUTER_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
-## Scripts (`t3 thread`)
+## Scripts (`meshrouter thread`)
 
 On that computer itself, drive chats directly without OAuth:
 
 ```sh
-id=$(t3 thread start . "Find why the tests are slow")
-t3 thread send "$id" "Now fix it" --wait
-t3 thread send "$id" "Start over: review the diff" --fresh
-t3 thread show "$id"
-t3 thread configure "$id" --provider codex --model gpt-5.5
-t3 thread settle "$id"
-t3 thread list
+id=$(meshrouter thread start . "Find why the tests are slow")
+meshrouter thread send "$id" "Now fix it" --wait
+meshrouter thread send "$id" "Start over: review the diff" --fresh
+meshrouter thread show "$id"
+meshrouter thread configure "$id" --provider codex --model gpt-5.5
+meshrouter thread settle "$id"
+meshrouter thread list
 ```
 
 - Pass `--worktree <base-branch>`, `--title` / `--generate-title`, `--provider <id> --model <slug>`, `--option id=value` (e.g. `reasoningEffort=high` for Codex, `effort=high` for Claude), or `-` to read the prompt from stdin.
 - Without `--worktree`, a chat starts where the project's new chats do by default. Pass `--local` to start it in the project folder even when that default is a new worktree.
 - `--wait` prints the reply and exits `1` on failure/stop or `2` when waiting for user input. Add `--json` for structured output including the chat ID.
-- `t3 thread configure` prints a chat's provider and model. With `--provider` and `--model` (and `--option`), it saves them right away, as the `t3_thread_configure` tool does. A running turn keeps its model, and the next turn uses the new one. A running turn blocks a provider change.
-- To start a fresh provider session in the same chat, pass `--fresh` to `t3 thread send`. The composer's `/clear` does not work here: `t3 thread send` passes it to the provider as ordinary message text.
-- `t3 thread list` shows a chat that asked a question as `needs input`. `t3 thread send` answers that question instead of queuing a new turn. With `--fresh` it exits with an error until the question is answered.
-- `t3 thread settle` moves a finished chat out of the active list, as Settle does in the app. A new message brings it back, or run `t3 thread unsettle`.
-- `t3 thread show --json` gives each message `createdBy` (`user`, `agent`, or `system`), `creationSource`, and `senderThreadId`. `creationSource` records how the message reached the chat (`web`, `mobile`, `mcp`, `provider`, or `server`). For messages sent from the composer, the web and Mac apps use `web` and the mobile app uses `mobile`. The Nitro mobile trial uses `mobile` for new chats and `web` for follow-ups. `mcp` covers sends from another chat, an outside agent, or a `t3 thread` command. A person's answer to an agent's question can have `creationSource` set to `server`. A `null` `createdBy` or `creationSource` means that detail is unknown. A `null` `senderThreadId` means no chat on this computer is recorded as the sender. A sender on a linked computer is not shown.
+- `meshrouter thread configure` prints a chat's provider and model. With `--provider` and `--model` (and `--option`), it saves them right away, as the `mesh_thread_configure` tool does. A running turn keeps its model, and the next turn uses the new one. A running turn blocks a provider change.
+- To start a fresh provider session in the same chat, pass `--fresh` to `meshrouter thread send`. The composer's `/clear` does not work here: `meshrouter thread send` passes it to the provider as ordinary message text.
+- `meshrouter thread list` shows a chat that asked a question as `needs input`. `meshrouter thread send` answers that question instead of queuing a new turn. With `--fresh` it exits with an error until the question is answered.
+- `meshrouter thread settle` moves a finished chat out of the active list, as Settle does in the app. A new message brings it back, or run `meshrouter thread unsettle`.
+- `meshrouter thread show --json` gives each message `createdBy` (`user`, `agent`, or `system`), `creationSource`, and `senderThreadId`. `creationSource` records how the message reached the chat (`web`, `mobile`, `mcp`, `provider`, or `server`). For messages sent from the composer, the web and Mac apps use `web` and the mobile app uses `mobile`. The Nitro mobile trial uses `mobile` for new chats and `web` for follow-ups. `mcp` covers sends from another chat, an outside agent, or a `meshrouter thread` command. A person's answer to an agent's question can have `creationSource` set to `server`. A `null` `createdBy` or `creationSource` means that detail is unknown. A `null` `senderThreadId` means no chat on this computer is recorded as the sender. A sender on a linked computer is not shown.

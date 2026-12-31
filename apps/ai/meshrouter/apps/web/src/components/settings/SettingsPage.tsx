@@ -3,13 +3,13 @@ import {
   deriveProviderInstanceRows,
   describeProviderInstance,
   type ProviderInstanceDescription,
-} from "@t3tools/client-runtime/provider-instance-settings";
-import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { getApiProvider } from "@t3tools/shared/apiProviders";
+} from "@meshrouter/client-runtime/provider-instance-settings";
+import { nativeLanguageName, SYSTEM_LANGUAGE } from "@meshrouter/client-runtime/locales";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { getApiProvider } from "@meshrouter/shared/apiProviders";
 import { useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";

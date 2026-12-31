@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 
-import type { ProviderOptionSelection } from "@t3tools/contracts/model";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { getProviderOptionDescriptors } from "@t3tools/shared/model";
+import type { ProviderOptionSelection } from "@meshrouter/contracts/model";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { getProviderOptionDescriptors } from "@meshrouter/shared/model";
 
-import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+import type { ServerConfig, ServerProvider } from "@meshrouter/contracts/server";
 import { mSource } from "gt-react-native";
 import { pickerAccounts, type ModelOption } from "../../lib/modelOptions";
 import { appAtomRegistry } from "../../state/atom-registry";

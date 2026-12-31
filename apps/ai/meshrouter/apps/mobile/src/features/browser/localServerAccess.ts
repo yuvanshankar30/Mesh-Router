@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { previewEnvironment } from "../../state/preview";

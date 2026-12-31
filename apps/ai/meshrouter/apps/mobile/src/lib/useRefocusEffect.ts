@@ -9,7 +9,7 @@ export function useRefocusEffect(effect: () => void) {
   const focusedBefore = useRef(false);
   // A ref, not an effect event: React Compiler keeps this callback only without one.
   const latest = useRef(effect);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the navigator's focus listener calls the newest one
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the navigator's focus listener calls the newest one
   useLayoutEffect(() => {
     latest.current = effect;
   });

@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { McpServerFormMode } from "@t3tools/client-runtime/mcp-server-form";
+import type { McpServerFormMode } from "@meshrouter/client-runtime/mcp-server-form";
 import {
   formatAgentSourcesCompact,
-  isAgentMcpServerInT3,
+  isAgentMcpServerInMesh,
   mcpServerNote,
   mcpServerNoteCopy,
   removeMcpServer,
   removeMcpServerCopy,
-} from "@t3tools/client-runtime/tools-settings";
-import { suggestMcpServerName, type AgentMcpServer } from "@t3tools/contracts/agentTools";
-import type { InstalledPlugin, PluginsInstalled } from "@t3tools/contracts/plugins";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/client-runtime/tools-settings";
+import { suggestMcpServerName, type AgentMcpServer } from "@meshrouter/contracts/agentTools";
+import type { InstalledPlugin, PluginsInstalled } from "@meshrouter/contracts/plugins";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { ArrowRightIcon, ChevronDownIcon, EllipsisIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -1048,7 +1048,7 @@ function YourGroups(props: PluginsPageProps & { readonly kind: Kind }) {
 function FoundRow({ server, yours }: { readonly server: AgentMcpServer; readonly yours: Yours }) {
   const gt = useGT();
   const off = yours.settings?.disabledAgentMcpServers.includes(server.name) === true;
-  const added = isAgentMcpServerInT3(server, yours.servers);
+  const added = isAgentMcpServerInMesh(server, yours.servers);
   const canAdd = server.transport !== undefined && !added;
   const meta = [
     formatAgentSourcesCompact(server.sources) || server.sources.map((s) => agentName(s.driver))[0],

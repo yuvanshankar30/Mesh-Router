@@ -1,4 +1,7 @@
-import { type PullRequestRef, PullRequestReviewCommentDraft } from "@t3tools/contracts/pullRequest";
+import {
+  type PullRequestRef,
+  PullRequestReviewCommentDraft,
+} from "@meshrouter/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
@@ -6,6 +9,7 @@ import { persist, type PersistStorage } from "zustand/middleware";
 import { subscribeLocalStorageKey } from "../../hooks/useLocalStorage";
 import { resolveStorage } from "../../lib/storage";
 import { randomUUID } from "../../lib/utils";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export type PendingReviewComment = PullRequestReviewCommentDraft & { readonly id: string };
 
@@ -217,7 +221,7 @@ export const usePullRequestReviewStore = create<PullRequestReviewStoreState>()(
         }),
     }),
     {
-      name: "t3code:pull-request-review-drafts:v1",
+      name: `${OLD_KEY}:pull-request-review-drafts:v1`,
       storage: reviewDraftStorage,
       partialize: ({ drafts, summaries, commentBodies }) => ({ drafts, summaries, commentBodies }),
       merge: (persisted, current) => ({ ...current, ...restoreReviewDrafts(persisted).restored }),

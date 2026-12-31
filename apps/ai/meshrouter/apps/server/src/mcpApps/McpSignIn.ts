@@ -5,9 +5,9 @@ import {
   type ResolvedMcpServer,
   mcpServerTransportSummary,
   mcpServerVariableRecord,
-} from "@t3tools/contracts/agentTools";
-import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/agentTools";
+import type { ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@meshrouter/contracts/managedPolicy";
 import {
   type McpGatewayServerInput,
   type McpGatewaySignOutInput,
@@ -21,13 +21,13 @@ import {
   type ProviderMcpSignInStartInput,
   type ProviderMcpSignInStartResult,
   ProviderMcpSignInError,
-} from "@t3tools/contracts/provider";
+} from "@meshrouter/contracts/provider";
 import type {
   ServerSettings as ServerSettingsValue,
   ServerSettingsError,
-} from "@t3tools/contracts/settings";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
+} from "@meshrouter/contracts/settings";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -46,7 +46,7 @@ import {
 } from "../mcp/mcpEnvironmentReferences.ts";
 import { gatewayCandidate, gatewayStillAllows } from "../mcp/mcpGatewayPolicy.ts";
 import { readLoginShellVariables } from "../os-jank.ts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
 import * as McpSignInNotices from "../mcp/McpSignInNotices.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -103,7 +103,7 @@ export class McpSignIn extends Context.Service<
       readonly eager?: boolean | undefined;
     }) => Effect.Effect<ServerSettingsValue, ServerSettingsError | ProviderMcpSignInError>;
   }
->()("t3/mcpApps/McpSignIn") {}
+>()("meshrouter/mcpApps/McpSignIn") {}
 
 /** How long a server may take to say whether it takes a sign-in before the page shows none. */
 const GATEWAY_STATUS_WAIT = "10 seconds";
@@ -123,7 +123,7 @@ const make = Effect.gen(function* () {
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
   /**
-   * Servers with `${NAME}` references expanded as agents' sessions expand them, so T3 signs in to
+   * Servers with `${NAME}` references expanded as agents' sessions expand them, so MeshRouter signs in to
    * the address agents reach. One whose variable isn't set keeps its references.
    */
   const expanded = Effect.fn("McpSignIn.expanded")(function* (
@@ -178,7 +178,7 @@ const make = Effect.gen(function* () {
    * Who runs each sign-in, fixed when it starts, so completion can't switch owners. Each start
    * stores a new entry, so a completion clears only its own, never a newer attempt's.
    */
-  const owners = new Map<string, { readonly owner: "t3" | "agent" }>();
+  const owners = new Map<string, { readonly owner: "meshrouter" | "agent" }>();
   const startLocks = yield* KeyedLock.make<string>();
   const ownerKey = (input: ProviderMcpSignInStartInput) =>
     `${input.threadId}\u0000${input.providerThreadId}\u0000${input.server}`;
@@ -335,7 +335,7 @@ const make = Effect.gen(function* () {
       if (target !== undefined) {
         const started = yield* target.oauth.start(target.server).pipe(Effect.result);
         if (started._tag === "Success") {
-          owners.set(key, { owner: "t3" });
+          owners.set(key, { owner: "meshrouter" });
           return { authorizationUrl: started.success.authorizationUrl, signedInAt: null };
         }
         // MeshRouter refused where the server sends its sign-in: nothing else may sign it in either.
@@ -421,8 +421,8 @@ const make = Effect.gen(function* () {
       const forget = () => {
         if (owners.get(key) === attempt) owners.delete(key);
       };
-      if (attempt.owner === "t3") {
-        // The provider instance and the server must all still route through T3.
+      if (attempt.owner === "meshrouter") {
+        // The provider instance and the server must all still route through MeshRouter.
         const target = yield* gatewayTarget(input);
         if (target === undefined) {
           forget();

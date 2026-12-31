@@ -1,4 +1,4 @@
-import type { PluginCategory } from "@t3tools/contracts/plugins";
+import type { PluginCategory } from "@meshrouter/contracts/plugins";
 import { msg } from "gt-react";
 import {
   ActivityIcon,

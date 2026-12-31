@@ -1,5 +1,5 @@
 /* oxlint-disable effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/global-timers -- plain callbacks both mobile clients run outside an Effect runtime */
-import { MESHROUTER_SETUP_GUIDE_URL } from "@t3tools/contracts/meshrouterLinks";
+import { MESHROUTER_SETUP_GUIDE_URL } from "@meshrouter/contracts/meshrouterLinks";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

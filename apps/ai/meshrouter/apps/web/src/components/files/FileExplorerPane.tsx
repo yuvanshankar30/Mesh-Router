@@ -5,6 +5,7 @@ import { RightPanelResizeHandle } from "~/components/preview/RightPanelResizeHan
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizableWidth";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 const MIN_WIDTH = 160;
 const MAX_WIDTH = 560;
@@ -17,7 +18,7 @@ const FILE_CONTENT_MIN_WIDTH = 256;
 export function FileExplorerPane({
   resizable,
   children,
-  storageKey = "t3code.fileExplorerWidth",
+  storageKey = `${OLD_KEY}.fileExplorerWidth`,
   defaultWidth = 256,
   defaultWidthFraction,
   minWidth = MIN_WIDTH,

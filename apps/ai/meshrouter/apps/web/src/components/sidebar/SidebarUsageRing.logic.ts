@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 
 const CLOCK_DRIFT_MS = 60_000;
 

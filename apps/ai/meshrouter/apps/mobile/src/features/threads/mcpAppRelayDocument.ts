@@ -1,10 +1,10 @@
-import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
-import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@t3tools/shared/mcpApp";
+import { OLD_FRAME_FIELD } from "@meshrouter/contracts/legacyNames";
+import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@meshrouter/shared/mcpApp";
 
 // Android exposes ReactNativeWebView to every frame. Only the relay knows the secret and can attest activation.
 export function mcpAppRelayDocument(src: string, allow: string, secret: string, proof: string) {
   const scriptValue = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- The relay contains only HTML and JavaScript.
+  // oxlint-disable-next-line meshrouter/no-untranslated-copy -- The relay contains only HTML and JavaScript.
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body{margin:0;height:100%;background:transparent}iframe{border:0;display:block;width:100%;height:100%}</style></head>
 <body><script>(function(){
@@ -50,7 +50,7 @@ window.addEventListener("message",function(e){
   unconfirmed.set(probe,e.data);
   port.postMessage({alive:probe++});
 });
-window.__t3McpAppReceive=function(m){if(live&&port)port.postMessage({message:m,origin:location.origin});};
+window.__meshMcpAppReceive=function(m){if(live&&port)port.postMessage({message:m,origin:location.origin});};
 frame.setAttribute("sandbox","allow-scripts allow-forms");
 frame.setAttribute("allow",${scriptValue(allow)});
 frame.setAttribute("referrerpolicy","no-referrer");

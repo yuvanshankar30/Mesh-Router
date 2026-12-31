@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- draws the native bar in jsdom: its views are stubbed, the bar is real */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- draws the native bar in jsdom: its views are stubbed, the bar is real */
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

@@ -2,8 +2,8 @@ import {
   resolveThreadConnectionStatus,
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/models";
-import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
+} from "@meshrouter/client-runtime/state/models";
+import type { ThreadListStatus } from "@meshrouter/client-runtime/state/thread-list";
 import { msg } from "gt-react-native";
 
 /** Stopping a chat also stops the helpers it started, so the confirm box says so. */

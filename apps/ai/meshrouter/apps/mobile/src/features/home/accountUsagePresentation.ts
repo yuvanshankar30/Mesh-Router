@@ -1,4 +1,4 @@
-import { type LimitPool, remainingPercent } from "@t3tools/shared/usageLimits";
+import { type LimitPool, remainingPercent } from "@meshrouter/shared/usageLimits";
 import { msg, mSource } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

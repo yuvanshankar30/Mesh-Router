@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   saveUsageAccess,
   type UsageAccessAgent,
@@ -6,7 +6,7 @@ import {
   usageAccessAgents,
   type UsageAccessPrompt,
   usageAccessReadsLabel,
-} from "@t3tools/client-runtime/state/usage-access";
+} from "@meshrouter/client-runtime/state/usage-access";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

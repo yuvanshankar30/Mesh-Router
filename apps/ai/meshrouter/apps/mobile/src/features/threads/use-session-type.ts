@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
 import {
   NORMAL_SESSION_TYPE,
   sessionTypeChoices,
   sessionTypeFromChoice,
-} from "@t3tools/client-runtime/session-types";
-import { atomCommandFailureMessage } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/session-types";
+import { atomCommandFailureMessage } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 

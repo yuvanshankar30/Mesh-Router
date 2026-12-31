@@ -1,9 +1,9 @@
 import { makeThreadShellFixture } from "../../test-fixtures";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ThreadTitleRegenerationOutcome } from "@t3tools/contracts/threadTitle";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ThreadTitleRegenerationOutcome } from "@meshrouter/contracts/threadTitle";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

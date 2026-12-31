@@ -2,7 +2,7 @@
  * What a plugin would put on this computer for each agent, with the plugins that come along, and a
  * digest that stands for exactly those files. A look runs nothing of it.
  */
-import type { PluginContents } from "@t3tools/contracts/plugins";
+import type { PluginContents } from "@meshrouter/contracts/plugins";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 

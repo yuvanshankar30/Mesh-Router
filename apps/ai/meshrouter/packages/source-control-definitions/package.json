@@ -1,20 +1,20 @@
 {
-  "name": "@t3tools/source-control-definitions",
+  "name": "@meshrouter/source-control-definitions",
   "private": true,
   "type": "module",
   "exports": {
     "./registry": "./src/registry.ts"
   },
   "dependencies": {
-    "@t3tools/source-control-azure-devops": "workspace:*",
-    "@t3tools/source-control-bitbucket": "workspace:*",
-    "@t3tools/source-control-bitbucket-data-center": "workspace:*",
-    "@t3tools/source-control-core": "workspace:*",
-    "@t3tools/source-control-cursor-origin": "workspace:*",
-    "@t3tools/source-control-forgejo": "workspace:*",
-    "@t3tools/source-control-gitcafe": "workspace:*",
-    "@t3tools/source-control-github": "workspace:*",
-    "@t3tools/source-control-gitlab": "workspace:*",
-    "@t3tools/source-control-tanstack-source": "workspace:*"
+    "@meshrouter/source-control-azure-devops": "workspace:*",
+    "@meshrouter/source-control-bitbucket": "workspace:*",
+    "@meshrouter/source-control-bitbucket-data-center": "workspace:*",
+    "@meshrouter/source-control-core": "workspace:*",
+    "@meshrouter/source-control-cursor-origin": "workspace:*",
+    "@meshrouter/source-control-forgejo": "workspace:*",
+    "@meshrouter/source-control-gitcafe": "workspace:*",
+    "@meshrouter/source-control-github": "workspace:*",
+    "@meshrouter/source-control-gitlab": "workspace:*",
+    "@meshrouter/source-control-tanstack-source": "workspace:*"
   }
 }

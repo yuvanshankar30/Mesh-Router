@@ -64,7 +64,7 @@ export function Button(props: ButtonProps) {
       ) : null}
       <Label
         className={cn(
-          "min-w-0 shrink text-center font-t3-medium",
+          "min-w-0 shrink text-center font-mesh-medium",
           disabled ? "text-foreground-muted" : labelClassName,
         )}
       >

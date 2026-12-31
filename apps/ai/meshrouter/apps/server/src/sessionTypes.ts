@@ -3,10 +3,10 @@ import {
   type BuiltInSessionType,
   type CustomSessionType,
   type SessionTypesListResult,
-} from "@t3tools/contracts/sessionType";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
-import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS } from "@t3tools/provider-core/server/sessionTypes";
+} from "@meshrouter/contracts/sessionType";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
+import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS } from "@meshrouter/provider-core/server/sessionTypes";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -15,7 +15,7 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "./config.ts";
 import { quoteColonPlainScalars } from "./provider/Drivers/skillFrontmatter.ts";
 
-/** Under the T3 home for the whole computer, and under `.t3` in a project's folder. */
+/** Under the MeshRouter home for the whole computer, and under `.meshrouter` in a project's folder. */
 export const SESSION_TYPES_FOLDER = "session-types";
 const MAX_FILES = 100;
 const MAX_FILE_NAME = 100;

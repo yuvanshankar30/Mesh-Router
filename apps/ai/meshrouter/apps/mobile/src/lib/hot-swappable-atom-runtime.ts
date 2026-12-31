@@ -2,6 +2,7 @@ import * as Layer from "effect/Layer";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Reactivity from "effect/reactivity/Reactivity";
+import { OLD_SHORT_KEY } from "@meshrouter/contracts/legacyNames";
 
 export interface AcceptingHotModule {
   readonly accept: (callback?: () => void) => void;
@@ -14,7 +15,7 @@ interface HotAtomRuntimeEntry {
   readonly runtime: Atom.AtomRuntime<unknown, unknown>;
 }
 
-const hotAtomRuntimesKey = Symbol.for("t3.mobile.hot-atom-runtimes");
+const hotAtomRuntimesKey = Symbol.for(`${OLD_SHORT_KEY}.mobile.hot-atom-runtimes`);
 
 type HotAtomRuntimeGlobal = typeof globalThis & {
   [hotAtomRuntimesKey]?: Map<string, HotAtomRuntimeEntry>;

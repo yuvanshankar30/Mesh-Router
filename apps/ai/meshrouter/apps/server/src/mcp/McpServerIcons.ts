@@ -1,10 +1,10 @@
 /**
  * MCP server icons for Settings → Tools, sent as data URLs so clients load no arbitrary hosts. A
- * server T3 is signed in to is asked for the icon it advertises (`serverInfo.icons`, over
+ * server MeshRouter is signed in to is asked for the icon it advertises (`serverInfo.icons`, over
  * `effect/ai`'s McpClient); otherwise, or failing that, the configured address's favicon.
  */
-import { readImageDimensions } from "@t3tools/shared/imageDimensions";
-import { extractPng } from "@t3tools/shared/png";
+import { readImageDimensions } from "@meshrouter/shared/imageDimensions";
+import { extractPng } from "@meshrouter/shared/png";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -111,7 +111,7 @@ export class McpServerIcons extends Context.Service<
       headers?: Readonly<Record<string, string>>,
     ) => Effect.Effect<string | undefined>;
   }
->()("t3/mcp/McpServerIcons") {}
+>()("meshrouter/mcp/McpServerIcons") {}
 
 const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
@@ -173,7 +173,7 @@ const make = Effect.gen(function* () {
   /** The first icon `initialize` advertises, from a session that closes as soon as it's read. */
   const advertised = Effect.fn("McpServerIcons.advertised")(
     function* (url: URL, headers: Readonly<Record<string, string>>) {
-      const client = yield* McpClient.make({ name: "t3-code", version: "1.0.0" }).pipe(
+      const client = yield* McpClient.make({ name: "meshrouter", version: "1.0.0" }).pipe(
         Effect.provideServiceEffect(
           McpClient.Transport,
           McpClient.http({ url, protocol: McpProtocol.v2025_11_25, headers }),

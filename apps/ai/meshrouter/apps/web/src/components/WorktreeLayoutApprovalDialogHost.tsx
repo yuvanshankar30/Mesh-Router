@@ -1,4 +1,4 @@
-import type { WorktreeLayoutCommandKind } from "@t3tools/contracts/workspaceFolders";
+import type { WorktreeLayoutCommandKind } from "@meshrouter/contracts/workspaceFolders";
 import { msg, T, useMessages, Var } from "gt-react";
 import { useSyncExternalStore } from "react";
 
@@ -53,8 +53,9 @@ export function WorktreeLayoutApprovalDialogHost() {
             <AlertDialogDescription>
               <T>
                 <Var>{request?.projectTitle ?? ""}</Var> sets up worktree chats with its own
-                commands from <code>t3.json</code>. They run on this computer with your permissions,
-                outside any agent sandbox. You are asked again whenever their text changes.
+                commands from <code>meshrouter.json</code>. They run on this computer with your
+                permissions, outside any agent sandbox. You are asked again whenever their text
+                changes.
               </T>
             </AlertDialogDescription>
             <div className="flex flex-col gap-3 pt-2 text-left">

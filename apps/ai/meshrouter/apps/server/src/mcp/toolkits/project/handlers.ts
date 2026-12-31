@@ -6,16 +6,16 @@ import {
   ProjectId,
   type EnvironmentId,
   type RunId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   linkOriginIsFenced,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
-} from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import type { Project as ProjectRecord } from "@t3tools/contracts/project";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { TaskFolderError } from "@t3tools/contracts/workspaceFolders";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
+import type { Project as ProjectRecord } from "@meshrouter/contracts/project";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { TaskFolderError } from "@meshrouter/contracts/workspaceFolders";
 import type * as Tool from "effect/ai/Tool";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -45,13 +45,13 @@ import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as DateTime from "effect/DateTime";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import { resolveNewThreadModelSelection } from "@meshrouter/shared/usageLimits";
 import {
   resolveProjectFileBackedSetting,
   resolveProjectSettings,
-} from "@t3tools/shared/projectSettings";
-import { resolveProjectScripts } from "@t3tools/shared/projectScripts";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
+} from "@meshrouter/shared/projectSettings";
+import { resolveProjectScripts } from "@meshrouter/shared/projectScripts";
+import { parseMeshProjectFile } from "@meshrouter/shared/meshProjectFile";
 import {
   providerOptionDescriptors,
   refuseAgentModePick,
@@ -74,7 +74,7 @@ import {
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { type ProjectListRow, ProjectToolkit, MAX_DELEGATED_BUNDLE_BYTES } from "./tools.ts";
-import { readProjectFile } from "../../../project/T3ProjectFileLoader.ts";
+import { readProjectFile } from "../../../project/MeshProjectFileLoader.ts";
 
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
@@ -139,11 +139,11 @@ const projectWorktreePath = Effect.fn("mcp.assertProjectWorktree")(function* (
   return yield* new OrchestratorMcpFailure({
     code: "invalid_request",
     message:
-      "worktreePath must be one of the project's git worktrees. t3_worktree_list shows them.",
+      "worktreePath must be one of the project's git worktrees. mesh_worktree_list shows them.",
   });
 });
 
-/** The composer falls back to the project's t3.json when no setting picks the mode. */
+/** The composer falls back to the project's meshrouter.json when no setting picks the mode. */
 const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(function* (
   workspaceRoot: string,
 ) {
@@ -154,7 +154,7 @@ const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(funct
   return resolveProjectFileBackedSetting(
     "defaultThreadEnvMode",
     null,
-    contents === null ? null : parseT3ProjectFile(contents),
+    contents === null ? null : parseMeshProjectFile(contents),
   ).value;
 });
 
@@ -353,7 +353,7 @@ const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
       commandId: CommandId.make(`server:launch-notice:${key}`),
       threadId: launched.callerId,
       messageId: MessageId.make(`message:launch-notice:${key}`),
-      text: `The thread you launched, ${launched.link ?? launched.threadId}, ended: ${status}. Read it with t3_thread_read threadId ${launched.threadId}${where}.`,
+      text: `The thread you launched, ${launched.link ?? launched.threadId}, ended: ${status}. Read it with mesh_thread_read threadId ${launched.threadId}${where}.`,
       notification: {
         source: { kind: "system", launchedThreadId: launched.threadId },
         threads: [
@@ -380,7 +380,7 @@ const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
 );
 
 const launchesThread = McpToolAccess.startsThreads(
-  (input: Tool.Parameters<typeof ProjectToolkit.tools.t3_thread_launch>) => input,
+  (input: Tool.Parameters<typeof ProjectToolkit.tools.mesh_thread_launch>) => input,
   (input, { runtimeMode, interactionMode, linkOrigin }) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
@@ -618,7 +618,7 @@ const launchesThread = McpToolAccess.startsThreads(
           ? yield* defaultWorktreeStrategy(project.workspaceRoot)
           : workspaceStrategy;
       // An omitted startFromOrigin follows the new-worktree setting, as the composer and
-      // t3_worktree_handoff do. Otherwise a stale local branch silently becomes the base.
+      // mesh_worktree_handoff do. Otherwise a stale local branch silently becomes the base.
       const strategy =
         projectSettings !== undefined &&
         requestedStrategy?.type === "worktree" &&
@@ -812,7 +812,7 @@ const launchesThread = McpToolAccess.startsThreads(
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {
-  t3_thread_launch: McpToolAccess.afterForwarding(
+  mesh_thread_launch: McpToolAccess.afterForwarding(
     launchesThread,
     (input, environmentId, launched) =>
       Effect.gen(function* () {
@@ -843,7 +843,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           threads,
           caller.id,
           (group) =>
-            forwarding.value.call(scope, ThreadToolkit.tools.t3_thread_group, environmentId, {
+            forwarding.value.call(scope, ThreadToolkit.tools.mesh_thread_group, environmentId, {
               threadId: launched.threadId,
               action: "group",
               group,
@@ -853,7 +853,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         return launched;
       }).pipe(Effect.orElseSucceed(() => launched)),
   ),
-  t3_thread_import: McpToolAccess.startsThreads(
+  mesh_thread_import: McpToolAccess.startsThreads(
     (input) => input,
     (input, { runtimeMode, interactionMode, linkOrigin }) =>
       Effect.gen(function* () {
@@ -965,7 +965,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     // A moved thread carries the link that moved it, like a launch.
     "stamped",
   ),
-  t3_delegated_project_check: McpToolAccess.reads((input) =>
+  mesh_delegated_project_check: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       if (scope.client?.linked !== true) return yield* delegatedAccessDenied;
@@ -1063,7 +1063,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         : { ...repository, baseCommit, problems: [] };
     }),
   ),
-  t3_delegated_worktree_export: McpToolAccess.reads((input) =>
+  mesh_delegated_worktree_export: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -1113,7 +1113,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       Effect.scoped,
     ),
   ),
-  t3_project_list: McpToolAccess.afterForwarding(
+  mesh_project_list: McpToolAccess.afterForwarding(
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
         const projects = yield* access;
@@ -1134,7 +1134,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           : { ...listed, projects: listed.projects.map(agentProjectRow) },
       ),
   ),
-  t3_project_read: McpToolAccess.reads((input) =>
+  mesh_project_read: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const projects = yield* access;
       const result = yield* projects.getById(input.projectId).pipe(Effect.mapError(unavailable));
@@ -1146,7 +1146,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       return (yield* withSavedProjectSettings)(result.value);
     }),
   ),
-  t3_project_create: McpToolAccess.writesEnvironment(
+  mesh_project_create: McpToolAccess.writesEnvironment(
     ({ workspaceRoot, ...input }) =>
       Effect.gen(function* () {
         const projects = yield* Project.ProjectService;
@@ -1161,7 +1161,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             return yield* new OrchestratorMcpFailure({
               code: "invalid_request",
               message:
-                "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with t3_project_update.",
+                "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with mesh_project_update.",
             });
           const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
           const created = yield* folders
@@ -1195,7 +1195,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "Creating a project does not set its default model; set defaultModelSelection afterwards with t3_project_update.",
+              "Creating a project does not set its default model; set defaultModelSelection afterwards with mesh_project_update.",
           });
         const commandId = yield* newCommandId();
         const created = yield* projects
@@ -1207,7 +1207,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     // registered workspace is still refused.
     { linkedCallers: "allowed" },
   ),
-  t3_project_update: McpToolAccess.writesEnvironment((input) =>
+  mesh_project_update: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
       const projects = yield* Project.ProjectService;
       const updated = yield* projects
@@ -1216,7 +1216,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       return (yield* withSavedProjectSettings)(updated);
     }),
   ),
-  t3_project_delete: McpToolAccess.writesEnvironment((input) =>
+  mesh_project_delete: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
       const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
       if (yield* folders.isScratchProject(input.projectId))
@@ -1234,7 +1234,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       }).pipe(Effect.mapError(projectFailure));
     }),
   ),
-  t3_project_clone: McpToolAccess.writesEnvironment(
+  mesh_project_clone: McpToolAccess.writesEnvironment(
     (input) =>
       Effect.gen(function* () {
         const repositories = yield* Repositories.SourceControlRepositoryService;

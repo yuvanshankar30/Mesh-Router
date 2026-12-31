@@ -6,10 +6,10 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { OLD_VCS_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
-import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@t3tools/contracts/vcs";
-import { fromLenientJson } from "@t3tools/shared/schemaJson";
+import { OLD_VCS_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
+import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@meshrouter/contracts/vcs";
+import { fromLenientJson } from "@meshrouter/shared/schemaJson";
 
 const ProjectVcsConfig = Schema.Struct({
   vcs: Schema.optional(
@@ -50,7 +50,7 @@ export class VcsProjectConfig extends Context.Service<
       input: VcsProjectConfigResolveInput,
     ) => Effect.Effect<VcsDriverKindType | "auto">;
   }
->()("t3/vcs/VcsProjectConfig") {}
+>()("meshrouter/vcs/VcsProjectConfig") {}
 
 function configuredKind(config: ProjectVcsConfigFile): VcsDriverKindType | "auto" {
   return config.vcs?.kind ?? config.vcsKind ?? "auto";

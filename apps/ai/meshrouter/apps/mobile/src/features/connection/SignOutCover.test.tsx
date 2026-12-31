@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real cover over atoms the test sets; the phone, the artwork and the gate are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real cover over atoms the test sets; the phone, the artwork and the gate are stood in */
 import { RegistryContext } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

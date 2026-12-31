@@ -1,12 +1,12 @@
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import type { ServerProviderUsageWindow } from "@meshrouter/contracts/providerUsageLimits";
 import {
   collectLimitPools,
   displayLimitWindows,
   type LimitAccount,
   remainingPercent,
   windowLimitsModel,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 
 export type LimitTone = "neutral" | "warning" | "error";
 

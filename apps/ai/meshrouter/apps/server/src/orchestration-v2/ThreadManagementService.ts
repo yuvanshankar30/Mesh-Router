@@ -9,13 +9,13 @@ import {
   type ProviderSessionId,
   type ScheduledTaskId,
   type TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
+} from "@meshrouter/contracts/baseSchemas";
+import { canonicalJsonDigest } from "@meshrouter/contracts/canonicalDigest";
 import {
   type ChatAttachment,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/chatAttachment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2SearchThreadResult,
@@ -42,9 +42,9 @@ import {
   isOrchestrationV2WorkActive,
   OrchestrationV2StopWorkflowError,
   OrchestrationV2ForceStopThreadError,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { resolveProjectProviderInstanceEnabled } from "@meshrouter/contracts/settings";
 import type {
   ActiveThreadListEntry,
   ProjectionRecordField,
@@ -55,15 +55,15 @@ import type {
 import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
-} from "@t3tools/provider-core/server/subagentProjection";
-import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/provider-core/server/subagentProjection";
+import { derivePendingBackgroundWork } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import {
   latestExecutedRun,
   latestUnheldRun,
   runRanAfter,
-} from "@t3tools/shared/orchestrationV2ThreadError";
-import { threadTranscriptHeader } from "@t3tools/shared/threadTranscript";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+} from "@meshrouter/shared/orchestrationV2ThreadError";
+import { threadTranscriptHeader } from "@meshrouter/shared/threadTranscript";
+import { AgentScope } from "@meshrouter/shared/AgentScope";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -103,7 +103,7 @@ import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { checkOutput, outputRequestProblem } from "./runOutput.ts";
-import { routineSpan } from "@t3tools/shared/observability";
+import { routineSpan } from "@meshrouter/shared/observability";
 
 /** The run without lost work of runs the wait is not for, which is only recorded on it. */
 function withOwnLostWork(
@@ -713,7 +713,7 @@ export interface ThreadManagementServiceShape {
 export class ThreadManagementService extends Context.Service<
   ThreadManagementService,
   ThreadManagementServiceShape
->()("t3/orchestration-v2/ThreadManagementService") {}
+>()("meshrouter/orchestration-v2/ThreadManagementService") {}
 
 export const ACTIVE_RUN_STATUSES = [
   "preparing",

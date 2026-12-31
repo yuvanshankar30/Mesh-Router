@@ -1,15 +1,15 @@
-import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
+import { refreshUsageLimits } from "@meshrouter/client-runtime/state/usage";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@meshrouter/contracts/providerUsageLimits";
 import {
   applyServerProviderCheckStamps,
   applyUsageLimitSourceCheckStamps,
   serverProviderCheckStamps,
   usageLimitSourceCheckStamps,
   type ServerProvider,
-} from "@t3tools/contracts/server";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+} from "@meshrouter/contracts/server";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
 import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -29,7 +29,7 @@ const window = {
   resetsAt: "2026-09-05T12:10:00.000Z",
 } as const;
 const limits = { checkedAt, windows: [window] };
-const deepLink = "t3code-dev://settings/usage?tab=limits";
+const deepLink = "meshrouter-dev://settings/usage?tab=limits";
 function provider(overrides: Partial<ServerProvider> = {}): ServerProvider {
   return {
     instanceId: ProviderInstanceId.make("codex"),

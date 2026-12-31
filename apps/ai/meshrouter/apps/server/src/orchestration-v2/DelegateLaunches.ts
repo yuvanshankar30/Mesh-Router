@@ -1,17 +1,17 @@
-import type { RunAttemptId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import type { RunAttemptId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { OLD_OWNER } from "@meshrouter/contracts/legacyNames";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ProviderInstance } from "@meshrouter/provider-core/server/driver";
 import {
   type UsageReport,
   usageProbeTime,
   usageReports,
   workspaceUsage,
-} from "@t3tools/provider-core/server/usageLimits";
-import { exhaustedUsageWindow, windowLimitsModel } from "@t3tools/shared/usageLimits";
+} from "@meshrouter/provider-core/server/usageLimits";
+import { exhaustedUsageWindow, windowLimitsModel } from "@meshrouter/shared/usageLimits";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -387,7 +387,7 @@ export class DelegateLaunches extends Context.Service<
     ) => Effect.Effect<void>;
     readonly finish: (attemptId: RunAttemptId, succeeded: boolean) => Effect.Effect<void>;
   }
->()("t3/orchestration-v2/DelegateLaunches") {}
+>()("meshrouter/orchestration-v2/DelegateLaunches") {}
 
 const make = Effect.gen(function* () {
   const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;

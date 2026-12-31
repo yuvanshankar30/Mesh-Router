@@ -31,7 +31,7 @@ export function LocalServerButton(props: {
       className="h-11 min-w-0 shrink flex-row items-center justify-center gap-2 rounded-full px-3 active:bg-subtle"
     >
       <SymbolView name="server.rack" size={18} tintColorClassName="accent-icon" type="monochrome" />
-      <AppText numberOfLines={1} className="shrink font-t3-medium text-xs text-foreground">
+      <AppText numberOfLines={1} className="shrink font-mesh-medium text-xs text-foreground">
         {props.compact ? (count === 1 ? `:${port}` : String(count)) : label}
       </AppText>
     </Pressable>

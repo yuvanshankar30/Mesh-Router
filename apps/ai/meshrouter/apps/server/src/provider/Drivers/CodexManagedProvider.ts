@@ -1,14 +1,14 @@
-import { TextGenerationError } from "@t3tools/contracts/git";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { ProviderSetupError, type ProviderInstallState } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { CodexSettings } from "@t3tools/contracts/settings";
+import { TextGenerationError } from "@meshrouter/contracts/git";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import { ProviderSetupError, type ProviderInstallState } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { CodexSettings } from "@meshrouter/contracts/settings";
 import {
   createProviderVersionAdvisory,
   makeManualOnlyProviderMaintenanceCapabilities,
   type ProviderMaintenanceCapabilities,
-} from "@t3tools/provider-core/server/maintenanceResolver";
-import type { ProviderMaintenanceManagedAction } from "@t3tools/provider-core/server/maintenance";
+} from "@meshrouter/provider-core/server/maintenanceResolver";
+import type { ProviderMaintenanceManagedAction } from "@meshrouter/provider-core/server/maintenance";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -17,14 +17,14 @@ import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneration.ts";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
 import { chatGptModels } from "../CodexChatGptModels.ts";
 import { makeCodexManagedRuntime } from "../CodexManagedRuntime.ts";
 import { CodexInstallationError, type CodexExecutable } from "../CodexInstallation.ts";
 import { codexSignInEnd, makeSignInEndWatch } from "../signInEnd.ts";
 import { ProviderDriverError } from "../Errors.ts";
-import { makeLazyProviderAdapter } from "@t3tools/provider-core/server/lazyAdapter";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { makeLazyProviderAdapter } from "@meshrouter/provider-core/server/lazyAdapter";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
 import {
   codexViewedIdlePolicy,
   CodexProviderCapabilities,
@@ -35,14 +35,14 @@ import {
   makePendingCodexProvider,
   probeCodexSkillsForCwd,
 } from "../CodexProvider.ts";
-import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+import { makeManagedServerProvider } from "@meshrouter/provider-core/server/managedProvider";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
 import {
   type ProviderDriverCreateInput,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
+} from "@meshrouter/provider-core/server/driver";
 import { codexContinuationIdentity } from "./CodexHomeLayout.ts";
-import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
+import { withInstanceIdentity } from "@meshrouter/provider-core/server/instanceIdentity";
 import * as HttpClient from "effect/http/HttpClient";
 const DRIVER = ProviderDriverKind.make("codex");
 const INSTALLING_PHASES: ReadonlySet<ProviderInstallState["phase"]> = new Set([

@@ -1,11 +1,11 @@
-import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
-import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/capabilities";
+import type { ProviderOptionDescriptor } from "@meshrouter/contracts/model";
+import type { OrchestrationV2ProviderCapabilities } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import { AcpProviderCapabilities } from "@meshrouter/provider-acp/server/capabilities";
 
 export const FX_DRIVER_KIND = ProviderDriverKind.make("fx");
-/** T3's slug for "Default": the model `fx status` reports, never an fx model id. */
+/** MeshRouter's slug for "Default": the model `fx status` reports, never an fx model id. */
 export const FX_DEFAULT_MODEL_SLUG = "default";
 export const FX_MODE_CONFIG_ID = "mode";
 export const FX_EFFORT_CONFIG_ID = "effort";

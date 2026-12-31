@@ -13,8 +13,8 @@ import {
   type PluginsOverview,
   type PluginsSearchInput,
   type PluginsSearchResult,
-} from "@t3tools/contracts/plugins";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/plugins";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
 

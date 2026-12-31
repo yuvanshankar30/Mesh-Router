@@ -1,23 +1,23 @@
 // Gives the Apple Watch app its own key for each computer added by address, so that it needs no website.
 // The list lives in this iPhone's Keychain, kept by modules/meshrouter-watch, which hands it over Apple's
 // phone link also while no JavaScript runs. Never log an entry or put one in a message.
-import { RemoteEnvironmentAuthorization } from "@t3tools/client-runtime/authorization";
+import { RemoteEnvironmentAuthorization } from "@meshrouter/client-runtime/authorization";
 import {
   credentialConnectionId,
   isGateTarget,
   type PreparedConnection,
-} from "@t3tools/client-runtime/connection";
-import { ManagedRelay } from "@t3tools/client-runtime/relay";
-import { executeAuthenticatedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
-import { createRuntimeCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/connection";
+import { ManagedRelay } from "@meshrouter/client-runtime/relay";
+import { executeAuthenticatedEnvironmentHttpRequest } from "@meshrouter/client-runtime/state/environmentHttpAuth";
+import { createRuntimeCommand, runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
 import {
   AuthAccessTokenType,
   AuthEnvironmentBootstrapTokenType,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthTokenExchangeGrantType,
-} from "@t3tools/contracts/auth";
-import { AuthSessionId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/auth";
+import { AuthSessionId, type EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { requireOptionalNativeModule } from "expo";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

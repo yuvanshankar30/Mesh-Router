@@ -18,20 +18,24 @@ import {
 } from "@opencode/client/effect";
 import * as Shell from "@opencode/schema/shell";
 import { Mcp } from "@opencode/schema/mcp";
-import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
+import { mcpServerVariableRecord } from "@meshrouter/contracts/agentTools";
 import {
   type MessageId,
   type PlanId,
   type RunId,
   type RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   type ChatAttachment,
-} from "@t3tools/contracts/chatAttachment";
-import { OLD_MCP_SERVER, OLD_THREAD_SERVER } from "@t3tools/contracts/legacyNames";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/chatAttachment";
+import {
+  OLD_MCP_SERVER,
+  OLD_THREAD_SERVER,
+  OLD_OPENCODE_MESSAGE,
+} from "@meshrouter/contracts/legacyNames";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
   parseGoalCommand,
@@ -48,9 +52,9 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserInputQuestion,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ProviderApprovalDecision } from "@meshrouter/contracts/providerPolicy";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -70,52 +74,52 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
 import * as OpenCode2Client from "./OpenCode2Client.ts";
 import * as OpenCode2Server from "./OpenCode2Server.ts";
 import * as OpenCodeRuntime from "../OpenCodeRuntime.ts";
 import { readableProviderErrorMessage } from "../providerErrorMessage.ts";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
-import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import * as McpProviderSession from "@meshrouter/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import { buildRuntimeInstructions } from "@meshrouter/provider-core/server/runtimeInstructions";
+import { meshOrchestrationSystemPrompt } from "@meshrouter/provider-core/server/orchestrationInstructions";
+import { splitsSurrogatePair } from "@meshrouter/shared/assistantCitations";
+import { SKILL_MENTION_PATTERN } from "@meshrouter/shared/composerInlineTokens";
+import { HTML_RENDER_TOOL_NAME } from "@meshrouter/shared/htmlRender";
 import {
   htmlRenderFromToolItem,
   SEND_TO_USER_TOOL_NAME,
   sentMessageFromToolItem,
-} from "@t3tools/shared/toolOutput";
-import { compareSemverVersions } from "@t3tools/shared/semver";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { modelSelectionsEqual, trimMessageText } from "@t3tools/shared/model";
-import { causeErrorTag } from "@t3tools/shared/observability";
+} from "@meshrouter/shared/toolOutput";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { modelSelectionsEqual, trimMessageText } from "@meshrouter/shared/model";
+import { causeErrorTag } from "@meshrouter/shared/observability";
 
 import {
   isProviderNativeImageAttachment,
   providerMessageTextWithAttachmentPaths,
-} from "@t3tools/provider-core/server/attachmentPrompt";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@meshrouter/provider-core/server/attachmentPrompt";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import {
   backgroundWorkNotification,
   type BackgroundWorkReport,
-} from "@t3tools/provider-core/server/notification";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+} from "@meshrouter/provider-core/server/notification";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import {
   makeProviderFailure,
   makeProviderFailureTurnItem,
   makeProviderRetryTurnItem,
   PROVIDER_RETRY_BUDGET_MS,
-} from "@t3tools/provider-core/server/failure";
+} from "@meshrouter/provider-core/server/failure";
 import {
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+} from "@meshrouter/provider-core/server/subagentProjection";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
 import { OPENCODE_PROVIDER, openCodePermissionRequestKind } from "../adapter.ts";
 import {
   appNotesText,
@@ -355,7 +359,7 @@ interface ThreadState {
   >;
   readonly stoppedChildren: Set<string>;
   readonly strandedSteers: Set<string>;
-  /** Prompts other clients queued while no T3 turn ran, shown once delivered; `leads` the next wake if no report preceded it. */
+  /** Prompts other clients queued while no MeshRouter turn ran, shown once delivered; `leads` the next wake if no report preceded it. */
   readonly externalPrompts: Map<string, { readonly text: string; leads: boolean }>;
   mcp:
     | {
@@ -433,17 +437,17 @@ const rule = (action: string, effect: Rule["effect"]): Rule => ({ action, resour
 
 /** OpenCode names tools `<server>_<tool>` and models reject names over 64 chars; a short hashed
  * server name leaves room for the longest MeshRouter tool name. */
-export const t3McpServerName = Effect.fn("t3McpServerName")(function* (threadId: string) {
+export const meshMcpServerName = Effect.fn("meshMcpServerName")(function* (threadId: string) {
   const crypto = yield* Digest.Digest;
   const digest = yield* crypto
     .digest(Digest.sha256, new TextEncoder().encode(threadId))
     .pipe(Effect.orDie);
-  return `t3-code-${Hex.encode(digest).slice(0, 16)}`;
+  return `meshrouter-${Hex.encode(digest).slice(0, 16)}`;
 });
 
 /**
  * The user's servers are registered per directory like MeshRouter's own, so each
- * thread registers its own copies under `t3u-<thread digest>-<name>` (at most
+ * thread registers its own copies under `meshu-<thread digest>-<name>` (at most
  * 61 characters, under OpenCode's 64) and its rules allow only those.
  */
 const userMcpServerPrefix = Effect.fn("userMcpServerPrefix")(function* (threadId: string) {
@@ -451,7 +455,7 @@ const userMcpServerPrefix = Effect.fn("userMcpServerPrefix")(function* (threadId
   const digest = yield* crypto
     .digest(Digest.sha256, new TextEncoder().encode(threadId))
     .pipe(Effect.orDie);
-  return `t3u-${Hex.encode(digest).slice(0, 8)}`;
+  return `meshu-${Hex.encode(digest).slice(0, 8)}`;
 });
 
 /**
@@ -469,14 +473,16 @@ const mcpRules = (
     ? []
     : [
         // A thread started by an earlier version may still have its server in this folder.
-        ...[...new Set(["t3-code-*", `${OLD_MCP_SERVER}-*`])].map((action) => rule(action, "deny")),
+        ...[...new Set(["meshrouter-*", `${OLD_MCP_SERVER}-*`])].map((action) =>
+          rule(action, "deny"),
+        ),
         rule(`${mcpServerName}_*`, "allow"),
       ]),
   // Registrations are shared per directory, so another thread's user servers
   // are denied even when this thread has none of its own.
   ...(mcpServerName === null && userMcpServers.length === 0 && staleUserMcpServers.length === 0
     ? []
-    : [...new Set(["t3u-*", `${OLD_THREAD_SERVER}*`])].map((action) => rule(action, "deny"))),
+    : [...new Set(["meshu-*", `${OLD_THREAD_SERVER}*`])].map((action) => rule(action, "deny"))),
   // Only the servers settings give the thread, so one MeshRouter failed to remove stays denied. Names may
   // hold "_", so `docs_*` also matches `docs_wiki`'s tools: the longer pattern goes last and wins.
   ...[
@@ -491,7 +497,7 @@ const nativeSchedulerDenials = ["create", "update", "pause", "resume", "delete"]
 );
 
 interface UserToolRules {
-  /** OpenCode's `browser` tools need its desktop app, which a server T3 started never has. */
+  /** OpenCode's `browser` tools need its desktop app, which a server MeshRouter started never has. */
   readonly denyNativeBrowser: boolean;
   readonly denyNativeScheduler: boolean;
   /** Registered names of the thread's MCP servers. */
@@ -742,7 +748,7 @@ const usageLimitResetAt = (body: string | undefined) =>
   );
 
 const INTERRUPT_TIMEOUT = 10_000;
-const INSTRUCTIONS_KEY = "t3-code";
+const INSTRUCTIONS_KEY = "meshrouter";
 const RECONNECT_ATTEMPTS = 5;
 const RECONNECT_DELAY = "2 seconds";
 const RECONCILE_TIMEOUT = "15 seconds";
@@ -789,7 +795,7 @@ const whileAlive = <A, E, R>(
   processExit === undefined
     ? effect
     : effect.pipe(
-        // oxlint-disable-next-line t3code/no-unbounded-retry -- the race with processExit below ends it
+        // oxlint-disable-next-line meshrouter/no-unbounded-retry -- the race with processExit below ends it
         Effect.retry(OWNED_RECOVERY_RETRY),
         Effect.raceFirst(
           processExit.pipe(Effect.andThen(Effect.fail(new OpenCode2ServerExitedError()))),
@@ -832,10 +838,12 @@ type ModelRef = ReturnType<typeof Model.Ref.make>;
 // A restored MeshRouter database repeats attempt IDs, and OpenCode runs nothing for an ID it already holds,
 // so the ID also carries the time the turn was sent.
 const turnPromptId = (sessionId: string, attemptId: string, sentAt: DateTime.Utc) =>
-  SessionMessage.ID.make(`msg_t3_turn_${sessionId}:${attemptId}:${DateTime.toEpochMillis(sentAt)}`);
+  SessionMessage.ID.make(
+    `${OLD_OPENCODE_MESSAGE}turn_${sessionId}:${attemptId}:${DateTime.toEpochMillis(sentAt)}`,
+  );
 const steerPromptId = (sessionId: string, messageId: string) =>
-  SessionMessage.ID.make(`msg_t3_steer_${sessionId}:${messageId}`);
-const isOwnPrompt = (inboxId: string) => inboxId.startsWith("msg_t3_");
+  SessionMessage.ID.make(`${OLD_OPENCODE_MESSAGE}steer_${sessionId}:${messageId}`);
+const isOwnPrompt = (inboxId: string) => inboxId.startsWith(OLD_OPENCODE_MESSAGE);
 
 const promptOf = (turn: OrchestrationV2ProviderTurn) => {
   const nativeId = turn.nativeTurnRef?.nativeId;
@@ -844,7 +852,8 @@ const promptOf = (turn: OrchestrationV2ProviderTurn) => {
 
 // A dropped prompt left nothing in history, but its turn may have joined a wake or a steer.
 const isAbsentFromHistory = (turn: OrchestrationV2ProviderTurn) =>
-  turn.promptDropped === true && promptOf(turn)?.startsWith("msg_t3_turn_") !== false;
+  turn.promptDropped === true &&
+  promptOf(turn)?.startsWith(`${OLD_OPENCODE_MESSAGE}turn_`) !== false;
 
 const COMMAND_CURSOR = "command-cursor:";
 
@@ -951,7 +960,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
   /** Approvals of left-behind children that have had their decline note, so a repeat sends none. */
   const declineNotes = new Set<string>();
   const mcpServerNameFor = (threadId: string) =>
-    t3McpServerName(threadId).pipe(Effect.provideService(Digest.Digest, crypto));
+    meshMcpServerName(threadId).pipe(Effect.provideService(Digest.Digest, crypto));
   const userMcpPrefixFor = (threadId: string) =>
     userMcpServerPrefix(threadId).pipe(Effect.provideService(Digest.Digest, crypto));
 
@@ -1811,7 +1820,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }> = nestedSentMessages.map(({ index, messageId, sentMessage }) => ({
         index,
         id: messageId,
-        toolName: `t3-code.${SEND_TO_USER_TOOL_NAME}`,
+        toolName: `meshrouter.${SEND_TO_USER_TOOL_NAME}`,
         input: { message: sentMessage },
         output: { sentMessage },
       }));
@@ -1824,7 +1833,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         recoveredItems.push({
           index,
           id: pageId,
-          toolName: `t3-code.${HTML_RENDER_TOOL_NAME}`,
+          toolName: `meshrouter.${HTML_RENDER_TOOL_NAME}`,
           input: { title: page.title, height: page.height },
           output: { htmlRender: page },
         });
@@ -2169,7 +2178,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     const syncRoster = Effect.fnUntraced(function* (state: ThreadState) {
       const sessions = sessionsOf(state);
       const roster: Array<
-        import("@t3tools/contracts/orchestrationV2").OrchestrationV2PendingBackgroundTask
+        import("@meshrouter/contracts/orchestrationV2").OrchestrationV2PendingBackgroundTask
       > = runningCalls(state)
         .filter((call) => call.background)
         .map((call) => ({
@@ -3104,7 +3113,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       return true;
     });
 
-    // The orchestrator already recorded T3-owned answers; only forget them here.
+    // The orchestrator already recorded MeshRouter-owned answers; only forget them here.
     const settleRequest = Effect.fnUntraced(function* (
       entry: PendingRequest,
       status: "resolved" | "cancelled",
@@ -4186,7 +4195,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             Effect.annotateLogs({ errorTag: error._tag }),
           );
         }),
-        // oxlint-disable-next-line t3code/no-unbounded-retry -- a new execution, Stop, or the turn's end interrupts this fiber
+        // oxlint-disable-next-line meshrouter/no-unbounded-retry -- a new execution, Stop, or the turn's end interrupts this fiber
         Effect.retry({
           schedule: RECOVERY_BACKOFF,
           while: (error) =>
@@ -4881,7 +4890,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       const reportLost = Effect.fnUntraced(function* (
         state: ThreadState,
         tasks: ReadonlyArray<
-          import("@t3tools/contracts/orchestrationV2").OrchestrationV2PendingBackgroundTask
+          import("@meshrouter/contracts/orchestrationV2").OrchestrationV2PendingBackgroundTask
         >,
       ) {
         // A server that only dropped its stream still reports a finished subagent to the agent.
@@ -5174,7 +5183,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       );
     }).pipe(Effect.repeat(Schedule.spaced("2 seconds")), Effect.forkScoped);
 
-    // External servers outlive T3; stop their turns before losing observation.
+    // External servers outlive MeshRouter; stop their turns before losing observation.
     if (connection.external) {
       yield* Effect.addFinalizer(() =>
         Effect.forEach(
@@ -5663,7 +5672,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       mcpSession: McpProviderSession.McpProviderSessionConfig | undefined,
     ) {
       // Unlike MeshRouter's own endpoint, the user's servers do not depend on reaching
-      // T3, so an external OpenCode server gets them too.
+      // MeshRouter, so an external OpenCode server gets them too.
       const servers = mcpSession?.tools?.servers ?? [];
       if (servers.length === 0 && state.userMcp.length === 0) return;
       const prefix = yield* userMcpPrefixFor(threadId);
@@ -5767,7 +5776,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
     });
 
     /** Adds MeshRouter's own server and reconnects it if OpenCode left it failed. True once connected. */
-    const startT3Mcp = Effect.fnUntraced(function* (
+    const startMeshMcp = Effect.fnUntraced(function* (
       mcp: NonNullable<ThreadState["mcp"]>,
       endpoint: string,
     ) {
@@ -5846,7 +5855,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         const mcp: NonNullable<ThreadState["mcp"]> = (state.mcp ??= wanted);
         if (mcp.start === undefined || mcp.start.fiber.pollUnsafe() !== undefined) {
           mcp.start = {
-            fiber: yield* startT3Mcp(mcp, mcpSession!.endpoint).pipe(
+            fiber: yield* startMeshMcp(mcp, mcpSession!.endpoint).pipe(
               // Longer than OpenCode tries, so that it is not cut short.
               Effect.timeout("1 minute"),
               Effect.catchCause((cause) =>
@@ -5889,13 +5898,13 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           reasoningEffort: variant,
           runtimePolicy: turnInput.runtimePolicy,
         }),
-        t3OrchestrationSystemPrompt(
+        meshOrchestrationSystemPrompt(
           mcpAvailable,
           mcpSession?.capabilities?.has("device") === true,
           mcpSession?.capabilities?.has("preview") === true,
         ),
         mcpAvailable
-          ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
+          ? 'To wait for a background shell you started (tests, a build), call `mesh_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
           : undefined,
       ]
         .filter((part) => part !== undefined && part.length > 0)

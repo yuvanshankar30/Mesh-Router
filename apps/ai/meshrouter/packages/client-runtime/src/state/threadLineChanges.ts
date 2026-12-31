@@ -1,7 +1,7 @@
 import type {
   OrchestrationV2ThreadChanges,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 
 export interface ThreadLineChanges extends OrchestrationV2ThreadChanges {
   /** `pull-request`: against its base. `chat`: summed over the chat's turns. */

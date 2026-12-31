@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/secret-provider-onepassword",
+  "name": "@meshrouter/secret-provider-onepassword",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,10 +10,10 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/secret-provider-core": "workspace:*",
-    "@t3tools/shared": "workspace:*",
+    "@meshrouter/contracts": "workspace:*",
+    "@meshrouter/provider-core": "workspace:*",
+    "@meshrouter/secret-provider-core": "workspace:*",
+    "@meshrouter/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

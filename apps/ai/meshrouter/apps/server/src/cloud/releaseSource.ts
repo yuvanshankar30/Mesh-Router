@@ -1,5 +1,5 @@
-import { CLI_RELEASES_PUBLISHED, NO_CLI_RELEASES_MESSAGE } from "@t3tools/shared/cliRelease";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { CLI_RELEASES_PUBLISHED, NO_CLI_RELEASES_MESSAGE } from "@meshrouter/shared/cliRelease";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -30,11 +30,11 @@ export class NoReleaseSourceError extends Schema.TaggedError<NoReleaseSourceErro
 }
 
 /**
- * Whether a t3 release may be downloaded or reused at all. A mirror only changes where from:
+ * Whether a meshrouter release may be downloaded or reused at all. A mirror only changes where from:
  * it can hold the original project's releases, which would replace MeshRouter. Only tests override this.
  */
 export const ReleasesPublished = Context.Reference<boolean>(
-  "t3/cloud/releaseSource/ReleasesPublished",
+  "meshrouter/cloud/releaseSource/ReleasesPublished",
   { defaultValue: () => CLI_RELEASES_PUBLISHED },
 );
 

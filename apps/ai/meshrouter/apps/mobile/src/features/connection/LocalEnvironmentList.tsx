@@ -1,5 +1,5 @@
 import { T } from "gt-react-native";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 
@@ -54,7 +54,7 @@ export function LocalEnvironmentList({
             noComputers
           ) : (
             <T>
-              Tap <Text className="font-t3-medium text-foreground">+</Text> to add one.
+              Tap <Text className="font-mesh-medium text-foreground">+</Text> to add one.
             </T>
           )}
         </Text>

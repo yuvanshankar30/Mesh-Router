@@ -3,8 +3,8 @@ import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { type ApiHarness, resolveApiProviderEndpoint } from "@t3tools/shared/apiProviders";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { type ApiHarness, resolveApiProviderEndpoint } from "@meshrouter/shared/apiProviders";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Logger from "effect/Logger";

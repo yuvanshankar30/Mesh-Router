@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import {
   hostRequestObservedLabel,
   verifiedHostRequestCode,
   type HostRequestDecision,
   managedRelaySessionAtom,
-} from "@t3tools/client-runtime/relay";
+} from "@meshrouter/client-runtime/relay";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { RelayHostRequest } from "@t3tools/contracts/relay";
+} from "@meshrouter/client-runtime/state/runtime";
+import type { RelayHostRequest } from "@meshrouter/contracts/relay";
 import { MonitorSmartphoneIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -20,11 +20,11 @@ import {
   useManagedRelayHostRequests,
   useHostRequestNotice,
 } from "../../cloud/managedRelayState";
-import { relayFailureReason } from "@t3tools/client-runtime/relay";
+import { relayFailureReason } from "@meshrouter/client-runtime/relay";
 import { useClientSettings, useClientSettingsHydrated } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatRelativeTimeLabel } from "@meshrouter/client-runtime/relative-time";
 import { ClerkUserProfileRow } from "../clerk/ClerkUserProfilePage";
 import { DialogWindow } from "../DialogWindow";
 import {
@@ -108,7 +108,7 @@ function HostRequestWatcher({ accountId }: { readonly accountId: string }) {
   })`Review`;
   const nameLabel = gt`Reported name`;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep one toast until the request is reviewed, dismissed or withdrawn
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keep one toast until the request is reviewed, dismissed or withdrawn
   useEffect(() => {
     if (!requestId) return;
     let active = true;
@@ -195,8 +195,8 @@ function HostRequestWatcher({ accountId }: { readonly accountId: string }) {
   );
 }
 
-/** Machines asking to join this account through `t3 connect --for`. Hidden when there are none. */
-export function T3ConnectHostRequests() {
+/** Machines asking to join this account through `meshrouter connect --for`. Hidden when there are none. */
+export function MeshConnectHostRequests() {
   const m = useMessages();
   const now = Date.parse(`${useNowMinute()}:00.000Z`);
   const requests = useManagedRelayHostRequests();
@@ -204,8 +204,8 @@ export function T3ConnectHostRequests() {
   const list = requests.data ?? [];
   if (list.length === 0 && !requests.error) return null;
   return (
-    <section className="border-t py-4" aria-labelledby="t3-connect-host-requests">
-      <h3 id="t3-connect-host-requests" className="text-sm font-medium text-foreground">
+    <section className="border-t py-4" aria-labelledby="mesh-connect-host-requests">
+      <h3 id="mesh-connect-host-requests" className="text-sm font-medium text-foreground">
         <T>Computers waiting to join</T>
       </h3>
       {requests.error ? (

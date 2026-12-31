@@ -1,9 +1,9 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

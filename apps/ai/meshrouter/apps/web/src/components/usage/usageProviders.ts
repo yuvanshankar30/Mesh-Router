@@ -1,6 +1,6 @@
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { UsageProviderKind } from "@t3tools/contracts/usage";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { UsageProviderKind } from "@meshrouter/contracts/usage";
 
 import type { UsageMetric } from "./usageShortcuts";
 

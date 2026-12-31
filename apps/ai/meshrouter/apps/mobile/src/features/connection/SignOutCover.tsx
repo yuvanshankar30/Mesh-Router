@@ -42,7 +42,7 @@ export function SignOutCover() {
   const covers = removing || (!staysOpen && (covering || wasSignedIn));
   if (covering !== covers) setCovering(covers);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the cover until Welcome reports its native presentation has finished.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keep the cover until Welcome reports its native presentation has finished.
   useEffect(() => {
     if (!covering || removing) return;
     let cancelled = false;

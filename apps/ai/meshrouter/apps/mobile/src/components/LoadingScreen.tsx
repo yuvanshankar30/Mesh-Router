@@ -21,7 +21,7 @@ export function LoadingScreen(props: {
   // A page that opens at once shows only its background first, not a flash of the mark.
   const shown = useWaitShown();
   const [opacity] = useState(() => new Animated.Value(0));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the Animated opacity fade and stops it on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- runs the Animated opacity fade and stops it on cleanup
   useEffect(() => {
     if (!shown) return;
     const fade = Animated.timing(opacity, {
@@ -47,11 +47,11 @@ export function LoadingScreen(props: {
       >
         <BrandMark compact />
         {messagePlacement === "above-spinner" ? (
-          <Text className="font-t3-medium text-lg text-foreground">{props.message}</Text>
+          <Text className="font-mesh-medium text-lg text-foreground">{props.message}</Text>
         ) : null}
         <AppActivityIndicator size="large" />
         {messagePlacement === "below-spinner" ? (
-          <Text className="font-t3-medium text-lg text-foreground">{props.message}</Text>
+          <Text className="font-mesh-medium text-lg text-foreground">{props.message}</Text>
         ) : null}
       </Animated.View>
     </View>

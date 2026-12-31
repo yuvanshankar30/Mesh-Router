@@ -32,13 +32,13 @@ export interface RelayClientTracingResource {
 }
 
 export class RelayClientTracer extends Context.Reference(
-  "@t3tools/shared/relayTracing/RelayClientTracer",
+  "@meshrouter/shared/relayTracing/RelayClientTracer",
   {
     defaultValue: () => Option.none<Tracer.Tracer>(),
   },
 ) {}
 
-class LocalTracer extends Context.Reference("@t3tools/shared/relayTracing/LocalTracer", {
+class LocalTracer extends Context.Reference("@meshrouter/shared/relayTracing/LocalTracer", {
   defaultValue: () => Option.none<Tracer.Tracer>(),
 }) {}
 
@@ -157,7 +157,8 @@ export function nonInterferingTracer(
           if (safeEnd < startTime || safeEnd > finished) {
             safeEnd = finished < startTime ? startTime : finished;
           }
-          if (shift !== 0n || safeEnd !== endTime) attribute("t3code.timestamp_corrected", true);
+          if (shift !== 0n || safeEnd !== endTime)
+            attribute("meshrouter.timestamp_corrected", true);
           end(safeEnd, traceSafeExit(exit));
         } catch {}
       };
@@ -260,11 +261,11 @@ export function layer(
       serviceName: resource.serviceName,
       serviceVersion: resource.serviceVersion,
       attributes: {
-        "service.namespace": "t3code",
+        "service.namespace": "meshrouter",
         "service.instance.id": resource.serviceInstanceId,
         "service.runtime": resource.runtime,
-        "t3code.component": resource.component ?? "relay-client",
-        "t3code.client.surface": resource.client,
+        "meshrouter.component": resource.component ?? "relay-client",
+        "meshrouter.client.surface": resource.client,
         ...resource.attributes,
       },
     },

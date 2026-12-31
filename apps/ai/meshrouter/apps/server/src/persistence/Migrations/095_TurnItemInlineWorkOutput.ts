@@ -1,4 +1,4 @@
-import { OLD_MCP_APP_KEY } from "@t3tools/contracts/legacyNames";
+import { OLD_MCP_APP_KEY } from "@meshrouter/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 

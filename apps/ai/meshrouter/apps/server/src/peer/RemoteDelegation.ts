@@ -7,12 +7,12 @@ import {
   type ProjectId,
   type RunId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
+} from "@meshrouter/contracts/baseSchemas";
+import { canonicalJsonDigest } from "@meshrouter/contracts/canonicalDigest";
 import type {
   OrchestrationV2RemoteTaskChild,
   OrchestrationV2Subagent,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
@@ -25,9 +25,12 @@ import {
   type OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadTimelineItem,
   type OrchestratorMcpUnreachedComputer,
-} from "@t3tools/contracts/orchestratorMcp";
-import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
-import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestratorMcp";
+import { OLD_TOOL } from "@meshrouter/contracts/legacyNames";
+import {
+  type ProviderInstanceId,
+  ProviderDriverKind,
+} from "@meshrouter/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -45,9 +48,9 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tool from "effect/ai/Tool";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentProjection";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import { withExecutedModelNote } from "@meshrouter/provider-core/server/subagentProjection";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
 
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { MAX_DELEGATED_BUNDLE_BYTES, ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
@@ -89,7 +92,7 @@ const FOLLOW_MAX_BACKOFF = Duration.minutes(5);
 const FOLLOW_MAX_DEFECTS = 3;
 /** How a follower retries; tests step it by hand. */
 export const FollowRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>(
-  "t3/peer/RemoteDelegation/FollowRetrySchedule",
+  "meshrouter/peer/RemoteDelegation/FollowRetrySchedule",
   {
     defaultValue: () =>
       Schedule.exponential(Duration.seconds(2)).pipe(
@@ -158,7 +161,7 @@ export class RemoteDelegation extends Context.Service<
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
     /**
-     * Runs a `t3_thread_send` to `threadId` there. When that thread is an idle helper of the
+     * Runs a `mesh_thread_send` to `threadId` there. When that thread is an idle helper of the
      * calling thread, the send starts it again, so it needs a place in the job here too.
      */
     readonly sending: <A, E, R>(
@@ -168,7 +171,7 @@ export class RemoteDelegation extends Context.Service<
       send: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | OrchestratorMcpFailure, R>;
     /**
-     * A `t3_thread_send` there that started or queued a run on the thread of
+     * A `mesh_thread_send` there that started or queued a run on the thread of
      * one of this thread's tasks that has its result: like a follow-up to a
      * finished child here, that run is a new task, whose id the send returns.
      * Any other send is returned as it came.
@@ -217,7 +220,7 @@ export class RemoteDelegation extends Context.Service<
      */
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
   }
->()("t3/peer/RemoteDelegation") {}
+>()("meshrouter/peer/RemoteDelegation") {}
 
 /** The other side refused because the thread there runs above this caller's modes. */
 const isModeRefusal = (error: OrchestratorMcpFailure) =>
@@ -314,7 +317,7 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => undefined),
     );
     // The project's own identity is a one-minute cache that reads blank when
-    // cold, so resolve it here, as the other side's t3_project_list does.
+    // cold, so resolve it here, as the other side's mesh_project_list does.
     const key =
       here === undefined
         ? undefined
@@ -330,8 +333,8 @@ const make = Effect.gen(function* () {
     const matches: Array<{ readonly id: ProjectId; readonly title: string }> = [];
     let cursor: number | null = 0;
     while (cursor !== null) {
-      const listed: Tool.Success<typeof ProjectToolkit.tools.t3_project_list> =
-        yield* forwarding.call(scope, ProjectToolkit.tools.t3_project_list, environmentId, {
+      const listed: Tool.Success<typeof ProjectToolkit.tools.mesh_project_list> =
+        yield* forwarding.call(scope, ProjectToolkit.tools.mesh_project_list, environmentId, {
           cursor,
           limit: 100,
         });
@@ -345,7 +348,7 @@ const make = Effect.gen(function* () {
       code: "invalid_request",
       message:
         matches.length === 0
-          ? `No project there has this repository (${key}). Pass target.projectId; t3_project_list with this environmentId lists them. To bring the repository there, use t3_project_clone and then t3_project_create with this environmentId.`
+          ? `No project there has this repository (${key}). Pass target.projectId; mesh_project_list with this environmentId lists them. To bring the repository there, use mesh_project_clone and then mesh_project_create with this environmentId.`
           : `Several projects there have this repository: ${matches.map((project) => `${project.title} (${project.id})`).join(", ")}. Pass target.projectId.`,
     });
   });
@@ -425,9 +428,9 @@ const make = Effect.gen(function* () {
     forwarding
       .call(
         scope,
-        ProjectToolkit.tools.t3_thread_launch,
+        ProjectToolkit.tools.mesh_thread_launch,
         intent.environmentId,
-        intent.launch as Tool.Parameters<typeof ProjectToolkit.tools.t3_thread_launch>,
+        intent.launch as Tool.Parameters<typeof ProjectToolkit.tools.mesh_thread_launch>,
       )
       .pipe(
         Effect.provideService(HelperPlaceHeld, true),
@@ -448,7 +451,7 @@ const make = Effect.gen(function* () {
 
   const remoteChildOf = Effect.fnUntraced(function* (
     intent: LaunchIntent,
-    launched: Tool.Success<typeof ProjectToolkit.tools.t3_thread_launch>,
+    launched: Tool.Success<typeof ProjectToolkit.tools.mesh_thread_launch>,
   ) {
     const link = yield* links.get(intent.environmentId).pipe(
       Effect.map(Option.getOrUndefined),
@@ -469,7 +472,7 @@ const make = Effect.gen(function* () {
   const recordTask = (
     intent: LaunchIntent,
     parentRun: { readonly id: RunId; readonly rootNodeId: NodeId },
-    launched: Tool.Success<typeof ProjectToolkit.tools.t3_thread_launch>,
+    launched: Tool.Success<typeof ProjectToolkit.tools.mesh_thread_launch>,
     remoteChild: OrchestrationV2RemoteTaskChild,
     recovered: boolean,
   ) =>
@@ -524,7 +527,7 @@ const make = Effect.gen(function* () {
           new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              'This linked environment does not yet support isolation "worktree" on delegate_task. Update the peer, omit isolation, or use t3_thread_launch with environmentId and an explicit workspaceStrategy.baseRef.',
+              'This linked environment does not yet support isolation "worktree" on delegate_task. Update the peer, omit isolation, or use mesh_thread_launch with environmentId and an explicit workspaceStrategy.baseRef.',
           }),
       ),
     );
@@ -591,7 +594,7 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.mapError(
           () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; any failed read is reported as thread not found
+            // oxlint-disable-next-line meshrouter/require-error-cause -- MCP wire failure with no cause field; any failed read is reported as thread not found
             new OrchestratorMcpFailure({
               code: "thread_not_found",
               message: "The calling thread was not found.",
@@ -676,7 +679,7 @@ const make = Effect.gen(function* () {
       const checkProject = (named: { readonly providerInstanceId?: ProviderInstanceId }) =>
         forwarding.call(
           scope,
-          ProjectToolkit.tools.t3_delegated_project_check,
+          ProjectToolkit.tools.mesh_delegated_project_check,
           target.environmentId,
           { projectId: project, ...named, worktree: input.isolation === "worktree" },
         );
@@ -863,7 +866,7 @@ const make = Effect.gen(function* () {
     yield* launchIntents.save(intent).pipe(
       Effect.mapError(
         () =>
-          // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field
+          // oxlint-disable-next-line meshrouter/require-error-cause -- MCP wire failure with no cause field
           new OrchestratorMcpFailure({
             code: "orchestration_error",
             message: "Nothing was started: the task could not be saved.",
@@ -1473,7 +1476,7 @@ const make = Effect.gen(function* () {
   ) {
     const packed = yield* forwarding.call(
       scope,
-      ProjectToolkit.tools.t3_delegated_worktree_export,
+      ProjectToolkit.tools.mesh_delegated_worktree_export,
       remote.environmentId,
       {
         threadId: remote.threadId,

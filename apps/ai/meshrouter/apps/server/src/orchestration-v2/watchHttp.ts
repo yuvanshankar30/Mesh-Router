@@ -1,6 +1,6 @@
 /**
  * What the Apple Watch asks this computer itself. The answers are those of the website's gate
- * (apps/ai/gate/src/watch.ts): both shape them with `@t3tools/shared/watchAnswers`. Sending and
+ * (apps/ai/gate/src/watch.ts): both shape them with `@meshrouter/shared/watchAnswers`. Sending and
  * stopping go through the same services, checks and queue as the WebSocket's commands (ws.ts).
  */
 import {
@@ -9,21 +9,21 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
-import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/auth";
+import { CommandId, MessageId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentAuthInvalidError,
   EnvironmentHttpApi,
   EnvironmentWatchKeyRefusal,
-} from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/environmentHttp";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2Command,
   OrchestrationV2ThreadLaunchInput,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import { isRunning, jobAgents } from "@t3tools/shared/jobAgents";
+} from "@meshrouter/contracts/orchestrationV2";
+import { isRunning, jobAgents } from "@meshrouter/shared/jobAgents";
 import {
   WATCH_ID,
   WATCH_KEY_REFUSED,
@@ -37,7 +37,7 @@ import {
   WatchRefusal,
   watchRuntimeMode,
   watchStop,
-} from "@t3tools/shared/watchAnswers";
+} from "@meshrouter/shared/watchAnswers";
 import * as ByteSize from "effect/ByteSize";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

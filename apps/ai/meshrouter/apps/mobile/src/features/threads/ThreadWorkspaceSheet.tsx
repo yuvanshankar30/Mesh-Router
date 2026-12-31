@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
-import { isMoveThreadTarget } from "@t3tools/client-runtime/state/project-grouping";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import { threadCanStartHandoff } from "@meshrouter/client-runtime/state/peerLinks";
+import { isMoveThreadTarget } from "@meshrouter/client-runtime/state/project-grouping";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
@@ -57,7 +57,7 @@ export function MissingWorkspaceCard({
 
   return (
     <View className="mb-2 gap-2 rounded-[20px] border-continuous bg-warning p-4">
-      <Text accessibilityRole="alert" className="font-t3-medium text-warning-foreground">
+      <Text accessibilityRole="alert" className="font-mesh-medium text-warning-foreground">
         <T>Workspace folder missing</T>
       </Text>
       <Text className="font-mono text-xs text-warning-foreground">{workspace.path}</Text>
@@ -150,7 +150,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
       </Text>
       {mode === "project" && source ? (
         <View className="gap-1">
-          <Text className="font-t3-medium">
+          <Text className="font-mesh-medium">
             <T>Current folder</T>
           </Text>
           <Text className="font-mono text-xs text-foreground-secondary">{source}</Text>
@@ -180,7 +180,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
                   size={18}
                   workspaceRoot={project.workspaceRoot}
                 />
-                <Text className="flex-1 font-t3-medium">{project.title}</Text>
+                <Text className="flex-1 font-mesh-medium">{project.title}</Text>
               </View>
               <Text className="font-mono text-xs text-foreground-secondary">
                 {project.workspaceRoot}
@@ -205,7 +205,7 @@ export function ThreadWorkspaceSheet({ route }: StaticScreenProps<WorkspaceTarge
                 tintColorClassName="accent-icon-muted"
                 type="monochrome"
               />
-              <Text className="flex-1 font-t3-medium">
+              <Text className="flex-1 font-mesh-medium">
                 <T>No project</T>
               </Text>
             </Pressable>

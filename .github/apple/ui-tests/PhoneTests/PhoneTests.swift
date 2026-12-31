@@ -54,7 +54,7 @@ final class PhoneTests: XCTestCase {
     // The menu changes when the computer answers, and a tap at that moment opens nothing.
     tap(app.buttons["Terminal"], until: text(containing: "Open new terminal"))
     tap(text(containing: "Open new terminal"))
-    see(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 't3-terminal-'")).firstMatch)
+    see(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'mesh-terminal-'")).firstMatch)
     // The terminal has no text field that a test can find, so press the keys.
     for key in "uname" { tap(app.keyboards.keys[String(key)]) }
     tap(app.keyboards.buttons["Send"])

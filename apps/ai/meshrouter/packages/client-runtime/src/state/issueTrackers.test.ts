@@ -1,4 +1,4 @@
-import { IssueTrackerAccountId, IssueTrackerKind } from "@t3tools/contracts/issue";
+import { IssueTrackerAccountId, IssueTrackerKind } from "@meshrouter/contracts/issue";
 import { describe, expect, it } from "vite-plus/test";
 
 import { boundIssueTrackerScopes, issueTrackerBindingFor } from "./issueTrackers.ts";

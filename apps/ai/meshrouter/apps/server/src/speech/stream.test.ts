@@ -11,9 +11,12 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import { SpeechStreamEvent, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts/speech";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import {
+  SpeechStreamEvent,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+} from "@meshrouter/contracts/speech";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { AuthSessionId } from "@meshrouter/contracts/baseSchemas";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import { SpeechService, type SpeechStream } from "./SpeechService.ts";

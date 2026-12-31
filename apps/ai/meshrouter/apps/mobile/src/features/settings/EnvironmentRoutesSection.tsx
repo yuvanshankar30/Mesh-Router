@@ -18,13 +18,13 @@ import {
   isRelayLearnedRoute,
   pendingRouteOrder,
   signsInThroughConnect,
-} from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";

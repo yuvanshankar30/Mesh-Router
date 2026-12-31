@@ -1,5 +1,5 @@
-import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
-import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+import type { AuthEnvironmentScope } from "@meshrouter/contracts/auth";
+import { EnvironmentHttpApi } from "@meshrouter/contracts/environmentHttp";
 import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -51,7 +51,12 @@ export const serverClient = Effect.fn("RunningServer.serverClient")(function* (
 ) {
   const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
   const session = yield* Effect.acquireRelease(
-    environmentAuth.issueSession({ scopes, subject: "cli", label: "t3 cli", ttl: SESSION_TTL }),
+    environmentAuth.issueSession({
+      scopes,
+      subject: "cli",
+      label: "meshrouter cli",
+      ttl: SESSION_TTL,
+    }),
     ({ sessionId }) => environmentAuth.revokeSession(sessionId).pipe(Effect.ignore({ log: true })),
   );
   return yield* HttpApiClient.make(EnvironmentHttpApi, {

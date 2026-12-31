@@ -3,9 +3,9 @@ import type {
   PluginDetail,
   PluginItem,
   PluginTarget,
-} from "@t3tools/contracts/plugins";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { offersMcpSignIn } from "@t3tools/client-runtime/tools-settings";
+} from "@meshrouter/contracts/plugins";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { offersMcpSignIn } from "@meshrouter/client-runtime/tools-settings";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 

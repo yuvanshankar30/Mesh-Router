@@ -1,4 +1,7 @@
-import type { HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
+import type {
+  HostDiskSnapshot,
+  HostResourcesSnapshot,
+} from "@meshrouter/contracts/resourceTelemetry";
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
@@ -25,12 +28,12 @@ interface DiskUsage {
 interface HostDiskEntry extends DiskUsage {
   readonly mount: string;
   readonly displayName: string;
-  readonly isT3Storage: boolean;
+  readonly isMeshStorage: boolean;
 }
 
 export interface HostStorageSummary {
   readonly primary: DiskUsage;
-  readonly primarySource: "t3" | "disks";
+  readonly primarySource: "meshrouter" | "disks";
   /** All mounted local disks reported by the server, sorted with MeshRouter storage first. */
   readonly disks: ReadonlyArray<HostDiskEntry>;
   readonly combined: DiskUsage | null;
@@ -57,7 +60,7 @@ export function summarizeHostStorage(
       usedBytes,
       totalBytes: entry.totalBytes,
       usedPercent: percentUsed(usedBytes, entry.totalBytes),
-      isT3Storage: entry.isT3Storage === true,
+      isMeshStorage: entry.isMeshStorage === true,
     });
   }
   const usedAllBytes = Math.max(0, totalAllBytes - freeAllBytes);
@@ -84,7 +87,7 @@ export function summarizeHostStorage(
         totalBytes: diskTotal,
         usedPercent: percentUsed(primaryUsed, diskTotal),
       },
-      primarySource: "t3",
+      primarySource: "meshrouter",
       disks,
       combined,
     };

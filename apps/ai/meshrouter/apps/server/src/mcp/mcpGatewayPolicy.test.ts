@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { McpServerName } from "@t3tools/contracts/agentTools";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { McpServerName } from "@meshrouter/contracts/agentTools";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 
 import { gatewayStillAllows } from "./mcpGatewayPolicy.ts";
 

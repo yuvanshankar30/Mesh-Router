@@ -1,6 +1,6 @@
-import type { ServerProviderSkill } from "@t3tools/contracts/server";
-import { userTextOfExpandedCitations } from "@t3tools/shared/assistantCitations";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import type { ServerProviderSkill } from "@meshrouter/contracts/server";
+import { userTextOfExpandedCitations } from "@meshrouter/shared/assistantCitations";
+import { SKILL_MENTION_PATTERN } from "@meshrouter/shared/composerInlineTokens";
 
 /**
  * Claude expands one skill per message only when `/name` starts the text block.

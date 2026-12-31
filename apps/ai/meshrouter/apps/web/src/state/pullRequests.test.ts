@@ -1,15 +1,15 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import type {
   PullRequestDetail,
   PullRequestListEntry,
   PullRequestListInput,
   PullRequestListResult,
   PullRequestSummary,
-} from "@t3tools/contracts/pullRequest";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/pullRequest";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import { it as effectIt } from "@effect/vitest";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { PullRequestAnswerHandlers } from "@t3tools/client-runtime/state/pull-requests";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
+import type { PullRequestAnswerHandlers } from "@meshrouter/client-runtime/state/pull-requests";
 import * as Cause from "effect/Cause";
 import * as TestClock from "effect/testing/TestClock";
 import * as Effect from "effect/Effect";
@@ -37,9 +37,9 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   },
 }));
 vi.mock("../rpc/atomRegistry", () => ({ appAtomRegistry: registry }));
-vi.mock("@t3tools/client-runtime/state/pull-requests", async (importOriginal) => {
+vi.mock("@meshrouter/client-runtime/state/pull-requests", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@t3tools/client-runtime/state/pull-requests")>();
+    await importOriginal<typeof import("@meshrouter/client-runtime/state/pull-requests")>();
   return {
     ...actual,
     createPullRequestEnvironmentAtoms: (
@@ -192,11 +192,11 @@ describe("pull request list answers across a reload", () => {
       provider: SourceControlProviderKind.make("github"),
       host: "github.com",
       projectId: ProjectId.make("project-1"),
-      projectTitle: "t3code",
-      repository: "pingdotgg/t3code",
+      projectTitle: "meshrouter",
+      repository: "acme/meshrouter",
       number,
       title: `Pull request ${number}`,
-      url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+      url: `https://github.com/acme/meshrouter/pull/${number}`,
       author: { login: "octocat", name: null, avatarUrl: null },
       headBranch: `feat/branch-${number}`,
       baseBranch: "main",
@@ -224,9 +224,11 @@ describe("pull request list answers across a reload", () => {
           detail: null,
         },
       ],
-      errors: [{ projectId: ProjectId.make("project-1"), projectTitle: "t3code", message: "boom" }],
+      errors: [
+        { projectId: ProjectId.make("project-1"), projectTitle: "meshrouter", message: "boom" },
+      ],
       truncated: true,
-      nextCursors: { "pingdotgg/t3code": "cursor-1" },
+      nextCursors: { "acme/meshrouter": "cursor-1" },
     }) as PullRequestListResult;
   const local = EnvironmentId.make("env-local");
   const remote = EnvironmentId.make("env-remote");
@@ -237,7 +239,7 @@ describe("pull request list answers across a reload", () => {
     ...listEntry(7),
     provider: SourceControlProviderKind.make("gitlab"),
     host: "gitlab.com",
-    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7",
+    url: "https://gitlab.com/acme/meshrouter/-/merge_requests/7",
     workspaceRoot: "/repo",
     body: "",
     changedFiles: 1,
@@ -280,14 +282,14 @@ describe("pull request list answers across a reload", () => {
   const project: EnvironmentProject = {
     id: checkout.projectId,
     environmentId: gitlabEnvironment,
-    title: "t3code",
+    title: "meshrouter",
     workspaceRoot: "/repo",
     repositoryIdentity: {
-      canonicalKey: "gitlab.com/pingdotgg/t3code",
+      canonicalKey: "gitlab.com/acme/meshrouter",
       locator: {
         source: "git-remote",
         remoteName: "origin",
-        remoteUrl: "https://gitlab.com/pingdotgg/t3code.git",
+        remoteUrl: "https://gitlab.com/acme/meshrouter.git",
       },
       provider: openMergeRequest.provider,
     },

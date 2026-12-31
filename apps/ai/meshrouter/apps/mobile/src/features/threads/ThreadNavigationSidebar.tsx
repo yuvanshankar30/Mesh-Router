@@ -1,19 +1,19 @@
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
 import {
   createListedThreadGroupsCache,
   createThreadGroupDestinationsCache,
-} from "@t3tools/client-runtime/state/thread-groups";
+} from "@meshrouter/client-runtime/state/thread-groups";
 import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
   threadGroupHeadingPermissions,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@meshrouter/client-runtime/state/thread-list";
 import { useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
 import {
   useAppearancePreferences,
   useAndroidFloatingTabs,
@@ -21,13 +21,13 @@ import {
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+} from "@meshrouter/client-runtime/state/shell";
+import { threadSearchMatchKey } from "@meshrouter/client-runtime/state/thread-search";
 import {
   exitThreadSelection,
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
-} from "@t3tools/client-runtime/state/thread-selection";
+} from "@meshrouter/client-runtime/state/thread-selection";
 import type { OpenThread } from "../home/HostPressurePill";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -74,7 +74,7 @@ import {
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
-import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
+import { requestThreadMessageJump } from "@meshrouter/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
 import { useHomeListOptions } from "../home/home-list-options";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
@@ -988,7 +988,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         ) : (
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
             <GestureDetector gesture={sidebarScrollGesture}>
-              {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
+              {/* oxlint-disable-next-line meshrouter/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
               <AnimatedLegendList
                 ref={listRef}
                 onLayout={shelfAnchor.sync}

@@ -1,4 +1,4 @@
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
 import { View } from "react-native";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";

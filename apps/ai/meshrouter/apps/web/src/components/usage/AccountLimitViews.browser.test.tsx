@@ -1,8 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { DEFAULT_CLIENT_SETTINGS } from "@meshrouter/contracts/settings";
 import type * as Atom from "effect/reactivity/Atom";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -21,7 +21,7 @@ import { SidebarProvider } from "../ui/sidebar";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- only the list of connected computers is replaced
+// oxlint-disable-next-line meshrouter/no-mock-soup-in-tests -- only the list of connected computers is replaced
 vi.mock("../../state/presentation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../state/presentation")>();
   const Atom = await import("effect/reactivity/Atom");

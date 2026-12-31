@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createLocalStorageStub(): Storage {
@@ -41,24 +42,24 @@ describe("clientPersistenceStorage", () => {
     "does not treat invalid saved settings as absent: %s",
     async (value) => {
       const testWindow = getTestWindow();
-      testWindow.localStorage.setItem("t3code:client-settings:v1", value);
+      testWindow.localStorage.setItem(`${OLD_KEY}:client-settings:v1`, value);
       const { readBrowserClientSettings } = await import("./clientPersistenceStorage");
 
       expect(() => readBrowserClientSettings()).toThrow(
         expect.objectContaining({
           _tag: "LocalStorageOperationError",
           operation: "decode",
-          storageKey: "t3code:client-settings:v1",
+          storageKey: `${OLD_KEY}:client-settings:v1`,
         }),
       );
-      expect(testWindow.localStorage.getItem("t3code:client-settings:v1")).toBe(value);
+      expect(testWindow.localStorage.getItem(`${OLD_KEY}:client-settings:v1`)).toBe(value);
     },
   );
 
   it("turns project folders on once for a browser that saved the old default", async () => {
     const testWindow = getTestWindow();
     testWindow.localStorage.setItem(
-      "t3code:client-settings:v1",
+      `${OLD_KEY}:client-settings:v1`,
       '{"wordWrap":true,"boringSidebarEnabled":false}',
     );
     const { readBrowserClientSettings, writeBrowserClientSettings } =

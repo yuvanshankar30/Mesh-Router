@@ -3,10 +3,10 @@ import {
   beginAttachmentAddition,
   endAttachmentAddition,
   insertInAddedOrder,
-} from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/client-runtime/state/attachments";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { TextInputWrapper } from "expo-paste-input";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, useWindowDimensions } from "react-native";
@@ -69,7 +69,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
     attachmentsRef.current = next;
     setAttachments(next);
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases owned image files when the sheet unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- releases owned image files when the sheet unmounts
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
@@ -253,7 +253,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
       >
         {!target ? (
           <View className="rounded-xl bg-grouped-card px-4 py-5">
-            <Text className="text-base font-t3-medium text-foreground">
+            <Text className="text-base font-mesh-medium text-foreground">
               <T>No selection</T>
             </Text>
             <Text className="mt-1 text-sm leading-normal text-foreground-muted">
@@ -329,7 +329,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
             </View>
 
             <View className="min-h-0 flex-1 gap-2">
-              <Text className="text-sm font-t3-medium text-foreground">
+              <Text className="text-sm font-mesh-medium text-foreground">
                 <T context="noun, field label">Comment</T>
               </Text>
               <View className="min-h-[132px] flex-1 overflow-hidden rounded-xl bg-grouped-card">

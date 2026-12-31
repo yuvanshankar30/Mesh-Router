@@ -1,7 +1,7 @@
 // The rules for opening a computer's local servers on this device, apart from the app's state so
 // they can be tested on their own.
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { DiscoveredLocalServer } from "@t3tools/contracts/preview";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@meshrouter/contracts/preview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";

@@ -1,13 +1,13 @@
 import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
-} from "@t3tools/client-runtime/providerSkills";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
-import type { ComposerTriggerKind } from "@t3tools/shared/composerTrigger";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
+} from "@meshrouter/client-runtime/providerSkills";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@meshrouter/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@meshrouter/contracts/server";
+import type { ComposerTriggerKind } from "@meshrouter/shared/composerTrigger";
+import { formatProviderSkillDisplayName } from "@meshrouter/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";
 import { memo } from "react";
 import { Pressable, ScrollView, View, type ViewStyle } from "react-native";
@@ -229,7 +229,7 @@ const CommandRow = memo(function CommandRow(props: {
       ) : null}
       <Text
         className={cn(
-          "shrink-0 text-base font-t3-medium text-foreground",
+          "shrink-0 text-base font-mesh-medium text-foreground",
           props.item.type === "thread" && "max-w-[45%]",
         )}
         numberOfLines={1}

@@ -1,6 +1,6 @@
-import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/capabilities";
+import type { OrchestrationV2ProviderCapabilities } from "@meshrouter/contracts/orchestrationV2";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import { AcpProviderCapabilities } from "@meshrouter/provider-acp/server/capabilities";
 
 /**
  * Kiro's agent session option. Kiro V3 offers its agents (the bundled ones,

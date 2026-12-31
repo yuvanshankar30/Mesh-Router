@@ -4,7 +4,7 @@ import {
   type UsageResolution,
   type UsageSource,
   type UsageSummaryInput,
-} from "@t3tools/contracts/usage";
+} from "@meshrouter/contracts/usage";
 
 import { formatModelSlugName } from "./model.ts";
 import { fileBasename } from "./path.ts";

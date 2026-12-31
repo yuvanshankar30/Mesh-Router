@@ -1,8 +1,8 @@
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/runtime";
+import { presentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import { useGT, useMessages } from "gt-react";
 import { ArchiveIcon } from "lucide-react";
 

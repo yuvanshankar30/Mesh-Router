@@ -1,7 +1,7 @@
-import { OLD_CONTEXT_LINK } from "@t3tools/contracts/legacyNames";
+import { OLD_CONTEXT_LINK, OLD_X_HEADER } from "@meshrouter/contracts/legacyNames";
 import { assert, describe, it } from "@effect/vitest";
-import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import { collectComposerContextReferences } from "@meshrouter/shared/composerContextReferences";
+import { SKILL_MENTION_PATTERN } from "@meshrouter/shared/composerInlineTokens";
 
 import { renderWebhookPrompt, type WebhookRequest } from "./webhookTemplate.ts";
 
@@ -210,7 +210,7 @@ describe("renderWebhookPrompt", () => {
         authorization: "Bearer h-secret",
         "x-hub-signature-256": "sha256=abc",
         "x-shopify-hmac-sha256": "shop-hmac",
-        "x-t3-relay-delivery": "relay-jwt",
+        [`${OLD_X_HEADER}relay-delivery` as const]: "relay-jwt",
         "cf-access-jwt-assertion": "cf-jwt",
       },
     };

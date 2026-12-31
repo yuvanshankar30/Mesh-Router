@@ -8,12 +8,12 @@ import {
   type ApiProviderModel,
   type CheckApiProviderInput,
   type CheckApiProviderResult,
-} from "@t3tools/contracts/apiProvider";
+} from "@meshrouter/contracts/apiProvider";
 import {
   type ApiProviderEndpoint,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -33,7 +33,7 @@ export class ApiProviderCheck extends Context.Service<
       input: CheckApiProviderInput,
     ) => Effect.Effect<CheckApiProviderResult, ApiProviderCheckError>;
   }
->()("t3/apiProviders/ApiProviderCheck") {}
+>()("meshrouter/apiProviders/ApiProviderCheck") {}
 
 const TOTAL_TIMEOUT = "20 seconds";
 const MAX_BODY_BYTES = 8 * 1024 * 1024;

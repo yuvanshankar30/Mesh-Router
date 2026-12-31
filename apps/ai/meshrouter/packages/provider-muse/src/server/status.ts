@@ -1,7 +1,7 @@
-import { ServerProviderModel } from "@t3tools/contracts/server";
+import { ServerProviderModel } from "@meshrouter/contracts/server";
 import { MuseSettings } from "../settings.ts";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { resolveSpawnCommand } from "@meshrouter/shared/shell";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -26,7 +26,7 @@ import {
   providerProbeEnvironment,
   spawnAndCollect,
   type ProviderProbeResult,
-} from "@t3tools/provider-core/server/snapshotProbe";
+} from "@meshrouter/provider-core/server/snapshotProbe";
 
 const MUSE_PRESENTATION = {
   displayName: "Muse Code",

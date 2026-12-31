@@ -24,7 +24,7 @@ The **Chats** tab lists pinned chats, then **Recent**. Each row says what the ch
 
 ### Start without a project
 
-Chats don't require a project. Pick **No project** (or press `mod+alt+n` on web/Mac) to start a scratch chat in `~/.t3/scratch/<date>-<slug>-<id>`.
+Chats don't require a project. Pick **No project** (or press `mod+alt+n` on web/Mac) to start a scratch chat in `~/.meshrouter/scratch/<date>-<slug>-<id>`.
 
 - Deleting a scratch chat leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden (and scratch chats are unavailable if your MeshRouter data directory itself is inside a Git repo).
@@ -104,7 +104,7 @@ With the **Project order** setting on **Manual**, drag a project heading onto an
 - **Per-thread override**: Click the chat's title above the chat → **Auto-settle behavior → Never** to exempt a single chat.
 - **Drag-to-settle** (web/Mac): Press and drag down/up from a chat's **Settle**, **Un-settle**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline settle/snooze**: Queues locally (**Pending** / **Waiting to sync**) and syncs on reconnect; remote changes take precedence if the chat changed in the meantime.
-- **Worktree cleanup on settle**: Enable **Run in the chat's worktree when the chat settles** on a project action (or `"runOnSettle": true` in `t3.json`), e.g. `cargo clean`, to reclaim disk space automatically in worktree chats.
+- **Worktree cleanup on settle**: Enable **Run in the chat's worktree when the chat settles** on a project action (or `"runOnSettle": true` in `meshrouter.json`), e.g. `cargo clean`, to reclaim disk space automatically in worktree chats.
 
 ![Dragging down from one chat's Settle button selects the chats below it; releasing settles all of them and the Settled count goes up](./images/drag-to-settle.webp)
 
@@ -123,7 +123,7 @@ An agent can also designate a PR for review when it launches a dedicated chat. T
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches chats across connected computers by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the chat list search (or `Cmd+K` on iPad with a keyboard).
-- **Copy reference**: Copies the linked PR URL if one exists, otherwise a chat link that pastes into any composer as a chat chip. Use **Copy link** in the chat menu (or **Copy chat** on mobile) to force a chat link, or **Copy other → Chat ID** for scripts and the `t3` CLI.
+- **Copy reference**: Copies the linked PR URL if one exists, otherwise a chat link that pastes into any composer as a chat chip. Use **Copy link** in the chat menu (or **Copy chat** on mobile) to force a chat link, or **Copy other → Chat ID** for scripts and the `meshrouter` CLI.
 
 ## Usage limits, subagents, and chat details
 

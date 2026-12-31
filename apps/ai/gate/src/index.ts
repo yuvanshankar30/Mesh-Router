@@ -26,7 +26,7 @@ const config: GateConfig = {
   computer(env, id) {
     const service = env[`COMPUTER_${bindingName(id)}`];
     // The VPC service decides where this goes; the host name is only a label.
-    return service ? (path, init) => service.fetch(`http://t3.internal${path}`, init) : null;
+    return service ? (path, init) => service.fetch(`http://meshrouter.internal${path}`, init) : null;
   },
 };
 

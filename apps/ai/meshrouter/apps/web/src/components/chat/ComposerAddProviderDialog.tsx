@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { useEnvironmentLabel } from "../../state/environments";
 import type { ApiAccountSaveAttempt } from "../settings/ApiAccountForm";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";

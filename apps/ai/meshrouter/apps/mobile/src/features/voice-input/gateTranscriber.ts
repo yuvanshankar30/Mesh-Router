@@ -1,4 +1,4 @@
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@meshrouter/client-runtime/errors";
 import {
   checkGateVoice,
   throwIfVoiceTranscriptionAborted,
@@ -6,7 +6,7 @@ import {
   VoiceTranscriptionError,
   type VoiceTranscriber,
   type VoiceTranscriptionOptions,
-} from "@t3tools/client-runtime/voice-input";
+} from "@meshrouter/client-runtime/voice-input";
 import { File } from "expo-file-system";
 import { msg } from "gt-react-native";
 

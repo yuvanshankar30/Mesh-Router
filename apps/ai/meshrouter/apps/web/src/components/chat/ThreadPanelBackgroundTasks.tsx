@@ -4,23 +4,23 @@ import {
   rowTokens,
   type JobNode,
   type JobStopTarget,
-} from "@t3tools/client-runtime/state/job-tree";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+} from "@meshrouter/client-runtime/state/job-tree";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
 import {
   THREAD_PANEL_ROWS_VISIBLE,
   threadBackgroundWork,
   type ThreadBackgroundRow,
-} from "@t3tools/client-runtime/state/thread-panel";
+} from "@meshrouter/client-runtime/state/thread-panel";
 import {
   deriveThreadSubagentsOverview,
   type ThreadSubagentOverviewRow,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import { threadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/state/thread-subagents";
+import { threadFamilyRead } from "@meshrouter/client-runtime/state/threads";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { OrchestrationV2PendingBackgroundTask } from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import {

@@ -4,6 +4,7 @@ import {
   themeColorToNativeColor,
   type MobileThemeId,
 } from "../../lib/mobileTheme";
+import { OLD_THEME_DEFAULT } from "@meshrouter/contracts/legacyNames";
 
 export type TerminalAppearanceScheme = "light" | "dark";
 
@@ -80,7 +81,7 @@ export function getMobileTerminalTheme(
   themeId: MobileThemeId,
   scheme: TerminalAppearanceScheme,
 ): TerminalTheme {
-  const paletteId = themeId === "material-you" ? "t3-code" : themeId;
+  const paletteId = themeId === "material-you" ? OLD_THEME_DEFAULT : themeId;
   const palette = getMobileThemeColors(paletteId, scheme);
   const colors = getMobileThemeVariables(paletteId, scheme);
   const background = themeColorToNativeColor(palette.terminalBackground);

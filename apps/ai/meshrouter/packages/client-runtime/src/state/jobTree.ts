@@ -1,6 +1,6 @@
 /** The agents of a chat's whole job: its helpers, their helpers, and so on. No React. */
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { NodeId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { NodeId, RunId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import {
   canStopNativeSubagentsForRun,
   helperLink,
@@ -12,11 +12,11 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { deriveSubagentElapsedMs } from "@meshrouter/shared/orchestrationTiming";
+import { backgroundWorkHoldsCompletion } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import { mSource, type M } from "gt-i18n";
 

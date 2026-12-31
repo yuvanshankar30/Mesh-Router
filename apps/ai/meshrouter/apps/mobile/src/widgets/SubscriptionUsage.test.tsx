@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real widget rendered to text; its native views cannot load in node */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real widget rendered to text; its native views cannot load in node */
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { WidgetEnvironment } from "expo-widgets";
@@ -149,7 +149,7 @@ it("says which limit an account does not report, and shows a free plan its own",
 it("names the app before it has published anything", () => {
   const shown = texts({} as SubscriptionUsageSnapshot, "systemMedium").join("\n");
   expect(shown).toContain("Open MeshRouter to connect");
-  expect(shown).not.toMatch(/\bT3\b/);
+  expect(shown).not.toMatch(/\bMesh\b/);
 });
 
 it("still reads a snapshot stored without accounts", () => {

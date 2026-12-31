@@ -1,10 +1,10 @@
 import { msg } from "gt-react-native";
 
-import { translatableError } from "@t3tools/client-runtime/errors";
+import { translatableError } from "@meshrouter/client-runtime/errors";
 import {
   throwIfVoiceTranscriptionAborted,
   type VoiceRecorder,
-} from "@t3tools/client-runtime/voice-input";
+} from "@meshrouter/client-runtime/voice-input";
 
 type Subscription = { remove(): void };
 /** "attachment" is a recording sent as audio, which keeps full quality. */

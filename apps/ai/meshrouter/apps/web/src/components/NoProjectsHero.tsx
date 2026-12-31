@@ -1,7 +1,7 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { connectionErrorText } from "@t3tools/client-runtime/connection";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import { connectionErrorText } from "@meshrouter/client-runtime/connection";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";

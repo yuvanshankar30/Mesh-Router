@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
 import { describe, expect, it } from "vite-plus/test";
 
 import { settingsEnvironment } from "./SettingsPage.logic";

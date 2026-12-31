@@ -4,12 +4,12 @@ import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
   toolOutputImages,
-} from "@t3tools/shared/toolOutput";
+} from "@meshrouter/shared/toolOutput";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import {
   canSuggestPrompt,
   offerablePromptSuggestion,
-} from "@t3tools/provider-core/server/promptSuggestion";
+} from "@meshrouter/provider-core/server/promptSuggestion";
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
 import {
   commandDescription,
@@ -17,7 +17,7 @@ import {
   dynamicToolTitle,
   formatReadToolLabel,
   formatSearchToolLabel,
-} from "@t3tools/shared/toolActivity";
+} from "@meshrouter/shared/toolActivity";
 import { field, text } from "../unknownField.ts";
 import { shouldPrepareBackgroundCompaction } from "../BackgroundCompaction.ts";
 import { mergeWorkflowAgentMetadata, type WorkflowAgentMetadata } from "../workflowAgentAnswers.ts";
@@ -50,11 +50,11 @@ import {
   isUnusedClaudeCompaction,
 } from "./claudePreparedCompaction.ts";
 
-import { withBothEnvNames } from "@t3tools/contracts/envNames";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
-import { pastedUrl } from "@t3tools/shared/oauthCallback";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { expandAssistantCitationsForProvider } from "@meshrouter/shared/assistantCitations";
+import { imageMimeTypeFromBytes } from "@meshrouter/shared/image";
+import { viewedImagePreviewPath } from "@meshrouter/shared/mediaPreview";
+import { pastedUrl } from "@meshrouter/shared/oauthCallback";
 import {
   addClaudeLedgerUsage,
   claudeLedgerDelta,
@@ -104,42 +104,42 @@ import type {
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the SDK takes a Node ChildProcess for the CLI.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
-import { parseCliArgs } from "@t3tools/shared/cliArgs";
-import { fromLenientJson } from "@t3tools/shared/schemaJson";
+import { parseCliArgs } from "@meshrouter/shared/cliArgs";
+import { fromLenientJson } from "@meshrouter/shared/schemaJson";
 import {
   claudeMcpToolName,
   claudeMcpToolNamePart,
   claudeMcpToolPrefix,
   MCP_APP_OUTPUT_KEY,
   mcpAppToolResourceUri,
-} from "@t3tools/shared/mcpApp";
-import { AgentScope, createScopeStopper } from "@t3tools/shared/AgentScope";
+} from "@meshrouter/shared/mcpApp";
+import { AgentScope, createScopeStopper } from "@meshrouter/shared/AgentScope";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
 import * as SpawnWorker from "../../process/SpawnWorker.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { routineSpan } from "@t3tools/shared/observability";
-import { applyClaudePromptEffortPrefix, SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
-import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { routineSpan } from "@meshrouter/shared/observability";
+import { applyClaudePromptEffortPrefix, SLASH_COMMAND_PATTERN } from "@meshrouter/shared/model";
+import { quoteGitPatchPath } from "@meshrouter/shared/gitPatchPath";
+import { compareSemverVersions, parseSemver } from "@meshrouter/shared/semver";
 import {
   CLAUDE_RESUME_COMPACTION_COMPACT_ANSWER,
   CLAUDE_RESUME_COMPACTION_NEVER_ANSWER,
   formatClaudeResumeCompactionQuestion,
-} from "@t3tools/shared/claudeCompaction";
-import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
+} from "@meshrouter/shared/claudeCompaction";
+import { mcpServerVariableRecord, type ResolvedMcpServer } from "@meshrouter/contracts/agentTools";
 import {
   TrimmedNonEmptyString,
   type MessageId,
   type ProviderThreadId,
   type RunId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   type ChatAttachment,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/chatAttachment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   isCompactionCommandMessage,
   parseGoalCommand,
@@ -164,9 +164,9 @@ import {
   type OrchestrationV2TurnItem,
   type OrchestrationV2WebSearchResult,
   subagentStopRunId,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderMcpSignInError } from "@meshrouter/contracts/provider";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   ProviderApprovalDecision,
   ProviderApprovalFullAccessOverride,
@@ -174,13 +174,13 @@ import type {
   ProviderApprovalPushHooks,
   ProviderRequestKind,
   ProviderUserInputAnswers,
-} from "@t3tools/contracts/providerPolicy";
-import type { ProviderRuntimeModeLimitReason } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimitReason } from "@meshrouter/contracts/server";
 import {
   type AgentFeedbackMode,
   ClaudeSettings,
   resolveIdleCompaction,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure note filter.
@@ -192,7 +192,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
-import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
+import { directoryCandidateNames } from "@meshrouter/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
@@ -201,7 +201,7 @@ import * as Scope from "effect/Scope";
 import * as Schedule from "effect/Schedule";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as FeatureFlags from "@meshrouter/shared/FeatureFlags";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -250,9 +250,9 @@ import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryCl
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
-import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { spawnAndCollect } from "@meshrouter/provider-core/server/snapshotProbe";
+import { signalProcessGroup } from "@meshrouter/provider-core/server/processGroup";
 import {
   claudeLocalSettingsDirectory,
   claudeSignedOutMessage,
@@ -273,51 +273,54 @@ import {
   boundProviderEventForLogging,
   shouldPersistProviderEvent,
 } from "../../provider/EventNdjsonLogger.ts";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderEventLoggers from "@meshrouter/provider-core/server/ProviderEventLoggers";
 import {
   claudeRateLimitEventToUpdate,
   type ClaudeScopedLimitNames,
 } from "../../provider/claudeUsageLimits.ts";
-import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
+import type { ManagedServerProvider } from "@meshrouter/provider-core/server/snapshot";
 import {
-  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
-  T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
-  t3CodeOrchestrationInstructions,
-} from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import { SESSION_TYPE_UNSURE, sessionTypeUpdate } from "@t3tools/provider-core/server/sessionTypes";
+  MESHROUTER_BROWSER_TOOL_INSTRUCTIONS,
+  MESHROUTER_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
+  meshRouterOrchestrationInstructions,
+} from "@meshrouter/provider-core/server/orchestrationInstructions";
+import { buildRuntimeInstructions } from "@meshrouter/provider-core/server/runtimeInstructions";
+import {
+  SESSION_TYPE_UNSURE,
+  sessionTypeUpdate,
+} from "@meshrouter/provider-core/server/sessionTypes";
 import {
   extractStreamedToolField,
   mcpToolPresentation,
   normalizeMcpText,
   STREAMED_TOOL_JSON_SCAN_LIMIT,
-} from "@t3tools/provider-core/server/mcpToolPresentation";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@meshrouter/provider-core/server/mcpToolPresentation";
+import * as McpProviderSession from "@meshrouter/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import {
   makeProviderFailure,
   makeProviderRetryTurnItem,
   PROVIDER_RETRY_BUDGET_MS,
   providerProcessExitGuidance,
-} from "@t3tools/provider-core/server/failure";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
-import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@meshrouter/provider-core/server/failure";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
+import { providerMessageTextWithAttachmentPaths } from "@meshrouter/provider-core/server/attachmentPrompt";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriverCreateInput,
-} from "@t3tools/provider-core/server/adapterDriver";
+} from "@meshrouter/provider-core/server/adapterDriver";
 import {
   type BackgroundWorkReport,
   backgroundWorkNotification,
-} from "@t3tools/provider-core/server/notification";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+} from "@meshrouter/provider-core/server/notification";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import {
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 
 import {
   CLAUDE_DEFAULT_INSTANCE_ID,
@@ -515,7 +518,7 @@ const CLAUDE_STDERR_DRAIN_TIMEOUT = Duration.seconds(1);
 // How often a working CLI's process tree is recorded when no agent scope will stop what it leaves.
 const CLAUDE_DESCENDANT_POLL = "1 second";
 // Names one CLI in the environment of every process it starts, so a detached job is found by it.
-const CLAUDE_CLI_MARKER_ENV = "T3CODE_CLAUDE_CLI";
+const CLAUDE_CLI_MARKER_ENV = "MESHROUTER_CLAUDE_CLI";
 // Claude Code's refusal of bypassPermissions as root, which it explains only on stderr.
 const CLAUDE_ROOT_REFUSAL =
   "--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons";
@@ -566,7 +569,7 @@ export function spawnClaudeProcessGroup(
     [
       "-c",
       CLAUDE_GROUP_WATCH_SCRIPT,
-      "t3-claude",
+      "mesh-claude",
       cwd.startsWith("/") ? cwd : `./${cwd}`,
       options.command,
       ...options.args,
@@ -1213,7 +1216,7 @@ function claudeRuleToolPatterns(
 
 /**
  * Whether the rules may cover a tool of this server. Claude matches a tool's full name, then again under
- * server aliases T3 can't list. An alias has no `__` and keeps the tool part, so a rule is ruled out only
+ * server aliases MeshRouter can't list. An alias has no `__` and keeps the tool part, so a rule is ruled out only
  * by its tool part or by naming another listed server. A false match only refuses a card's call, or asks first.
  */
 function claudeRulesMayCoverMcpTool(input: {
@@ -1253,7 +1256,7 @@ function claudeRulesMayCoverMcpTool(input: {
 
 /**
  * Claude reports `annotations` as `readOnly`/`destructive`/`openWorld`; apps expect MCP's `*Hint` names.
- * Card calls skip Claude's permission check, so `readOnlyHint`, which skips T3's prompt, needs readable
+ * Card calls skip Claude's permission check, so `readOnlyHint`, which skips MeshRouter's prompt, needs readable
  * rules with no ask or deny rule that may cover the tool.
  */
 function claudeMcpToolForApps(
@@ -2175,7 +2178,7 @@ export const makeClaudeQueryRunner = (
         !Object.hasOwn(options.extraArgs ?? {}, "sdk-url") &&
         !options.executableArgs?.some((arg) => arg.startsWith("--sdk-url"))
           ? Object.entries(mcpServers ?? {}).filter(
-              ([name]) => name !== CLAUDE_T3_MCP_SERVER && input.retryMcpInBackground?.(name),
+              ([name]) => name !== CLAUDE_MESH_MCP_SERVER && input.retryMcpInBackground?.(name),
             )
           : [];
       const closeStdio = Effect.sync(() => stdio?.close());
@@ -2743,7 +2746,7 @@ export const makeClaudeQueryRunner = (
           return yield* openQuery({ ...retry, options: { ...options, sessionId } });
         });
         const servers = input.options.mcpServers ?? {};
-        const userServers = Object.keys(servers).filter((name) => name !== CLAUDE_T3_MCP_SERVER);
+        const userServers = Object.keys(servers).filter((name) => name !== CLAUDE_MESH_MCP_SERVER);
         // Claude answers no request while it retries one server's connect, so which server
         // held registration twice is unknown; the last reopen keeps only MeshRouter's own server.
         const withoutUserServers = reopen({
@@ -2752,7 +2755,7 @@ export const makeClaudeQueryRunner = (
           options: {
             ...input.options,
             mcpServers: Object.fromEntries(
-              Object.entries(servers).filter(([name]) => name === CLAUDE_T3_MCP_SERVER),
+              Object.entries(servers).filter(([name]) => name === CLAUDE_MESH_MCP_SERVER),
             ),
           },
         }).pipe(
@@ -3015,14 +3018,14 @@ function splitClaudeSleepTimerSteps(tail: string): string[] | undefined {
 const LISTED_BACKGROUND_TASK_IDS_MAX = 256;
 
 // Claude Code defers most MCP tools behind ToolSearch, and the system prompt tells it when
-// to reach for t3_background_wait.
+// to reach for mesh_background_wait.
 const CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS = `
 ### Waiting
 
-To wait for background work (not dev servers), call \`t3_background_wait\` before your turn ends. If only the user can end it (sign-in), add \`needsUserAction: true\`.
+To wait for background work (not dev servers), call \`mesh_background_wait\` before your turn ends. If only the user can end it (sign-in), add \`needsUserAction: true\`.
 `;
 
-// Claude Code words every `Query.backgroundTasks` move as the user's, and only T3 calls it.
+// Claude Code words every `Query.backgroundTasks` move as the user's, and only MeshRouter calls it.
 const CLAUDE_BACKGROUND_MOVE_INSTRUCTIONS = `
 
 "Manually backgrounded by user" means MeshRouter moved it to deliver a message, not the user.`;
@@ -3036,7 +3039,7 @@ Text you write before a tool call may reach the user only as a one-line summary.
 `;
 
 // Claude reads a CLAUDE.md that names a missing browser CLI as the user asking for it, and installs it.
-const CLAUDE_BROWSER_INSTRUCTIONS = `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.`;
+const CLAUDE_BROWSER_INSTRUCTIONS = `${MESHROUTER_BROWSER_TOOL_INSTRUCTIONS.trim()} A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.`;
 
 // Native subagents start from their task, not this session's system prompt.
 const subagentInstructions =
@@ -3067,9 +3070,9 @@ export function makeClaudeQueryOptions(input: {
   readonly environment?: NodeJS.ProcessEnv;
   readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
   readonly agentFeedback?: AgentFeedbackMode;
-  /** The thread's T3 MCP session holds the `preview` capability. */
+  /** The thread's MeshRouter MCP session holds the `preview` capability. */
   readonly browserToolsAvailable?: boolean;
-  /** The thread's T3 MCP session holds the `device` capability. */
+  /** The thread's MeshRouter MCP session holds the `device` capability. */
   readonly deviceToolsAvailable?: boolean;
   readonly homeWidgetsAvailable?: boolean;
   readonly tools?: ClaudeAgentSdkQueryTools;
@@ -3255,16 +3258,16 @@ export function makeClaudeQueryOptions(input: {
           },
         }) +
           CLAUDE_BACKGROUND_MOVE_INSTRUCTIONS +
-          (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
+          (input.mcpServers?.[CLAUDE_MESH_MCP_SERVER] === undefined
             ? ""
-            : t3CodeOrchestrationInstructions({
+            : meshRouterOrchestrationInstructions({
                 widgetRouting: input.homeWidgetsAvailable === true,
               }) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
               (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +
               (deviceInstructions
-                ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
+                ? `\n${MESHROUTER_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
@@ -3281,7 +3284,7 @@ export function makeClaudeQueryOptions(input: {
                           [
                             ...(browserInstructions ? [CLAUDE_BROWSER_INSTRUCTIONS] : []),
                             ...(deviceInstructions
-                              ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH]
+                              ? [MESHROUTER_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH]
                               : []),
                           ].join("\n\n"),
                         ),
@@ -3350,37 +3353,37 @@ const readClaudeAppendSystemPromptFile = Effect.fnUntraced(function* (input: {
     );
 });
 
-export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__t3-code__*";
+export const CLAUDE_MESH_MCP_TOOL_WILDCARD = "mcp__meshrouter__*";
 
 // Keep in sync with OrchestratorToolkit Tool.Readonly annotations; ClaudeAdapter.test.ts checks this.
-export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
-  "mcp__t3-code__orchestrator_capabilities",
-  "mcp__t3-code__list_scheduled_tasks",
-  "mcp__t3-code__t3_background_wait",
-  "mcp__t3-code__t3_thread_list",
-  "mcp__t3-code__t3_thread_wait",
-  "mcp__t3-code__t3_worktree_status",
-  "mcp__t3-code__t3_worktree_list",
-  "mcp__t3-code__t3_project_list",
-  "mcp__t3-code__t3_project_read",
-  "mcp__t3-code__t3_thread_search",
-  "mcp__t3-code__t3_preview_list",
-  "mcp__t3-code__t3_environment_read",
-  "mcp__t3-code__t3_environment_links",
-  "mcp__t3-code__t3_mcp_servers_read",
-  "mcp__t3-code__t3_theme_read",
-  "mcp__t3-code__t3_widget_list",
-  "mcp__t3-code__html_preview",
-  "mcp__t3-code__html_render",
-  "mcp__t3-code__send_to_user",
-  "mcp__t3-code__t3_submit_output",
+export const CLAUDE_READ_ONLY_MESH_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
+  "mcp__meshrouter__orchestrator_capabilities",
+  "mcp__meshrouter__list_scheduled_tasks",
+  "mcp__meshrouter__mesh_background_wait",
+  "mcp__meshrouter__mesh_thread_list",
+  "mcp__meshrouter__mesh_thread_wait",
+  "mcp__meshrouter__mesh_worktree_status",
+  "mcp__meshrouter__mesh_worktree_list",
+  "mcp__meshrouter__mesh_project_list",
+  "mcp__meshrouter__mesh_project_read",
+  "mcp__meshrouter__mesh_thread_search",
+  "mcp__meshrouter__mesh_preview_list",
+  "mcp__meshrouter__mesh_environment_read",
+  "mcp__meshrouter__mesh_environment_links",
+  "mcp__meshrouter__mesh_mcp_servers_read",
+  "mcp__meshrouter__mesh_theme_read",
+  "mcp__meshrouter__mesh_widget_list",
+  "mcp__meshrouter__html_preview",
+  "mcp__meshrouter__html_render",
+  "mcp__meshrouter__send_to_user",
+  "mcp__meshrouter__mesh_submit_output",
 ];
 
 // The name this adapter registers MeshRouter's MCP server under, and so the one Claude gives for it.
-const CLAUDE_T3_MCP_SERVER = "t3-code";
+const CLAUDE_MESH_MCP_SERVER = "meshrouter";
 
 // request_secret can wait an hour; exceed Claude's default 60 s timeout.
-export const CLAUDE_T3_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
+export const CLAUDE_MESH_MCP_TOOL_TIMEOUT_MS = 65 * 60 * 1_000;
 
 // allowedTools pre-approves calls; tools controls availability. Pre-approve MeshRouter tools for headless modes,
 // limited to annotated read-only tools in read-only sandboxes.
@@ -3400,21 +3403,21 @@ export function claudeMcpQueryOverrides(input: {
   }
   const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
   const mcpAllowedTools = input.readOnlySandbox
-    ? CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS
-    : [CLAUDE_T3_MCP_TOOL_WILDCARD];
+    ? CLAUDE_READ_ONLY_MESH_MCP_ALLOWED_TOOLS
+    : [CLAUDE_MESH_MCP_TOOL_WILDCARD];
   // The user's servers are not pre-approved: full access already skips the
   // prompt, so an allow rule would only bypass the modes that ask to approve.
   return {
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
       ...claudeUserMcpServers(tools.servers),
-      [CLAUDE_T3_MCP_SERVER]: {
+      [CLAUDE_MESH_MCP_SERVER]: {
         type: "http",
         url: session.endpoint,
         headers: {
           Authorization: session.authorizationHeader,
         },
-        timeout: CLAUDE_T3_MCP_TOOL_TIMEOUT_MS,
+        timeout: CLAUDE_MESH_MCP_TOOL_TIMEOUT_MS,
       },
     },
     ...claudeToolSwitchSettings(tools),
@@ -4125,7 +4128,7 @@ const claudeAppContextDigests = (appContext: ClaudeAppContext): ReadonlyMap<stri
 
 // Recorded beside the app notes: both live in the conversation, so whatever drops or moves one
 // does the same to the other.
-const CLAUDE_SESSION_TYPE_KEY = "t3_session_type";
+const CLAUDE_SESSION_TYPE_KEY = "mesh_session_type";
 
 /** `notes` with the session type that `from` records, which app notes alone never replace. */
 const keepingClaudeSessionType = (
@@ -7856,7 +7859,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         );
         const goalsByNativeThread = new Map<string, OrchestrationV2ProviderGoal | null>();
         // The title MeshRouter last applied to each native session, so a turn renames it only when the
-        // thread title changed. A native `/rename` T3 never applied survives later turns.
+        // thread title changed. A native `/rename` MeshRouter never applied survives later turns.
         const appliedSessionTitles = new Map<string, string>();
         // Claude's compaction point for sessions with no window configured, read from the live
         // session once per turn. Only background compaction uses it: token usage leaves it out.
@@ -11307,7 +11310,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             );
             liveQuery.checkMcpStartup = statuses.some((status) => status.status === "pending");
             for (const status of statuses) {
-              if (status.scope === "claudeai" || status.name === CLAUDE_T3_MCP_SERVER) continue;
+              if (status.scope === "claudeai" || status.name === CLAUDE_MESH_MCP_SERVER) continue;
               if (liveQuery.options.mcpServers?.[status.name]) {
                 const key = startupKey(liveQuery.options, liveQuery.program, status.name);
                 const version = liveQuery.claudeCodeVersion;
@@ -11397,7 +11400,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const { liveQuery, toolCall } = input;
             if (
               !toolCall.toolName.startsWith("mcp__") ||
-              toolCall.toolName.startsWith("mcp__t3-code__") ||
+              toolCall.toolName.startsWith("mcp__meshrouter__") ||
               !claudeSupportsMcpApps(liveQuery.capabilities)
             ) {
               return undefined;
@@ -16633,7 +16636,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           // MeshRouter's own tools leave what they ask with the thread's MCP session while they wait.
           // A request is MeshRouter's when it is one of those, whatever a server calls itself.
           const ownRequest =
-            request.serverName === CLAUDE_T3_MCP_SERVER
+            request.serverName === CLAUDE_MESH_MCP_SERVER
               ? yield* mcpSessions.findApprovalRequest(context.input.threadId, request.message)
               : undefined;
           const grantKey = `${request.serverName}\u0000${request.message}`;
@@ -19222,7 +19225,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               // The SDK reports a copy's id only once it is written, too late for a worker that is
               // stopped. In a Claude home of its own, whatever the worker wrote can be found.
               // Windows refuses makeTempDirectory in a long project folder.
-              const home = path.join(projectDir, `t3-copy-${yield* random.uuidV4()}`);
+              const home = path.join(projectDir, `mesh-copy-${yield* random.uuidV4()}`);
               yield* Effect.acquireRelease(fileSystem.makeDirectory(home, { mode: 0o700 }), () =>
                 fileSystem.remove(home, { recursive: true, force: true }).pipe(
                   // Windows refuses while another program holds a file.
@@ -19579,7 +19582,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     detail: `Claude session ${nativeThreadId} has no conversation to resume.`,
                   });
                 }
-                // A session imported from the terminal has history but no T3
+                // A session imported from the terminal has history but no MeshRouter
                 // provider turns; opening it with sessionId fails "already in use".
                 if (transcript === "conversation") {
                   yield* Ref.update(openedNativeThreads, (current) =>
@@ -19795,7 +19798,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               const authorizationUrl = yield* liveQuery.query.mcpAuthenticate(server).pipe(
                 Effect.mapError(
                   () =>
-                    // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error with no cause field; clients show only this detail
+                    // oxlint-disable-next-line meshrouter/require-error-cause -- RPC wire error with no cause field; clients show only this detail
                     new ProviderMcpSignInError({
                       server,
                       detail: `Claude couldn't start the sign-in to ${server}.`,
@@ -19812,7 +19815,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               yield* liveQuery.query.reconnectMcpServer(server).pipe(
                 Effect.mapError(
                   () =>
-                    // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error with no cause field; clients show only this detail
+                    // oxlint-disable-next-line meshrouter/require-error-cause -- RPC wire error with no cause field; clients show only this detail
                     new ProviderMcpSignInError({
                       server,
                       detail: `Signed in, but ${server} didn't reconnect. Restart the agent session to use it.`,

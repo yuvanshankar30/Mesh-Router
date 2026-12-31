@@ -7,15 +7,15 @@ import {
   ProviderThreadId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   DeviceHostUnavailableError,
   DeviceId,
   DeviceOperationError,
-} from "@t3tools/contracts/device";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+} from "@meshrouter/contracts/device";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -210,7 +210,7 @@ const makeToolkitLayer = <SeedError = never>(
   seedExtraThreads: Effect.Effect<void, SeedError, ProjectionStore.ProjectionStoreV2> = Effect.void,
 ) => {
   const layerSupport = McpToolkitSupport.makeMcpTestBaseLayer({
-    prefix: "t3-mcp-device-toolkit-test-",
+    prefix: "mesh-mcp-device-toolkit-test-",
     name: "mcp-device-toolkit",
     environmentDescriptor: descriptorOf(environmentId, "Device Test"),
   });
@@ -271,7 +271,7 @@ const defaultDeviceOverrides: Partial<DeviceService.DeviceService["Service"]> = 
     ),
   screenshot: () => Effect.succeed({ device, png }),
   close: () => Effect.void,
-  // As for an Expo device, agent-device knows the device by a different id than T3.
+  // As for an Expo device, agent-device knows the device by a different id than MeshRouter.
   agentTarget: () =>
     Effect.succeed({
       agentDeviceId: "SIM-UDID",
@@ -302,7 +302,7 @@ it.effect("registers the device tools and returns the screenshot as image conten
         agentDevice: { command: string; targetArgs: ReadonlyArray<string>; session: string };
         quickStart: string;
       };
-      // Callers that pass the target flags, like test-t3-mobile's pair-client.sh, keep working.
+      // Callers that pass the target flags, like test-mesh-mobile's pair-client.sh, keep working.
       expect(openedContent.agentDevice).toMatchObject({
         targetArgs: [
           "--platform",

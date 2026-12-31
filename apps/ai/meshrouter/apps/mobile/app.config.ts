@@ -26,17 +26,17 @@ if (hosting) {
   repoEnv.MESHROUTER_GATE_URL = hosting.origin;
   if (hosting.appBundleId) {
     repoEnv.MESHROUTER_APP_ID = hosting.appBundleId;
-    repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID = hosting.appBundleId;
+    repoEnv.MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID = hosting.appBundleId;
   }
 }
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
-const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
+const isIosPersonalTeamBuild = repoEnv.MESHROUTER_IOS_PERSONAL_TEAM === "1";
 const runtimeVersionPolicy =
   process.env.MOBILE_VERSION_POLICY ??
   (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
 
-const personalTeamBundleIdentifier = repoEnv.T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
+const personalTeamBundleIdentifier = repoEnv.MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 // Compiled into the native project. Observe's native side could dispatch to Expo's own ingest
@@ -49,7 +49,7 @@ if (
     !IOS_BUNDLE_IDENTIFIER_PATTERN.test(personalTeamBundleIdentifier))
 ) {
   throw new Error(
-    "T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID must be a reverse-DNS identifier such as com.example.t3code when T3CODE_IOS_PERSONAL_TEAM=1.",
+    "MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID must be a reverse-DNS identifier such as com.example.meshrouter when MESHROUTER_IOS_PERSONAL_TEAM=1.",
   );
 }
 
@@ -255,7 +255,7 @@ const config: ExpoConfig = {
   ios: {
     icon: ASSETS.appIcon,
     supportsTablet: true,
-    requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
+    requireFullScreen: process.env.MESH_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     buildNumber: iosBuildNumber,
     // The app target's own required-reason APIs. CocoaPods adds what the libraries declare, and
@@ -301,7 +301,7 @@ const config: ExpoConfig = {
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
       // Capture builds disable multitasking because iPadOS otherwise ignores orientation requests.
-      ...(process.env.T3_SHOWCASE_CAPTURE_BUILD === "1"
+      ...(process.env.MESH_SHOWCASE_CAPTURE_BUILD === "1"
         ? {
             "UISupportedInterfaceOrientations~ipad": [
               "UIInterfaceOrientationPortrait",
@@ -316,8 +316,8 @@ const config: ExpoConfig = {
   android: {
     icon: ASSETS.appIcon,
     package: variant.androidPackage,
-    ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
-      ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
+    ...(repoEnv.MESHROUTER_ANDROID_GOOGLE_SERVICES_FILE
+      ? { googleServicesFile: repoEnv.MESHROUTER_ANDROID_GOOGLE_SERVICES_FILE }
       : {}),
     adaptiveIcon: {
       backgroundColor: ASSETS.androidAdaptiveBackgroundColor,

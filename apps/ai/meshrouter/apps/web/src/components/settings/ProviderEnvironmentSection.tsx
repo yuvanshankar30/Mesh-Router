@@ -10,13 +10,13 @@ import {
   reconcileEnvironmentDraft,
   seedEnvironmentDraft,
   withEnvironmentRowSecret,
-} from "@t3tools/client-runtime/provider-environment-variables";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceEnvironmentVariable } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/client-runtime/provider-environment-variables";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceEnvironmentVariable } from "@meshrouter/contracts/providerInstance";
 import { LockIcon, LockOpenIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
-import type { SecretReference } from "@t3tools/contracts/secretReference";
+import type { SecretReference } from "@meshrouter/contracts/secretReference";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";

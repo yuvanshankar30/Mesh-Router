@@ -1,10 +1,13 @@
-import { ThreadSwipePreferences } from "@t3tools/client-runtime/state/thread-list";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { IssueInvolvement, IssueListSort, IssueListState } from "@t3tools/contracts/issue";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
-import { ReadAloudSettings } from "@t3tools/contracts/readAloud";
-import { type SidebarProjectGroupingMode, ToolCallVisibility } from "@t3tools/contracts/settings";
+import { ThreadSwipePreferences } from "@meshrouter/client-runtime/state/thread-list";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { IssueInvolvement, IssueListSort, IssueListState } from "@meshrouter/contracts/issue";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { PullRequestMergeMethod } from "@meshrouter/contracts/pullRequest";
+import { ReadAloudSettings } from "@meshrouter/contracts/readAloud";
+import {
+  type SidebarProjectGroupingMode,
+  ToolCallVisibility,
+} from "@meshrouter/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -12,17 +15,17 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
-import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
+import { SavedViewIdentity } from "@meshrouter/client-runtime/saved-views";
+import { readSearchQueryHistory } from "@meshrouter/client-runtime/search-query-history";
 import {
   PullRequestListControls,
   PullRequestSavedView,
-} from "@t3tools/client-runtime/pull-request-list";
-import { ReviewPromptHistory } from "@t3tools/client-runtime/app-store";
+} from "@meshrouter/client-runtime/pull-request-list";
+import { ReviewPromptHistory } from "@meshrouter/client-runtime/app-store";
 import {
   HostPressureDismissal,
   type HostPressureDismissals,
-} from "@t3tools/client-runtime/host-pressure-dismissals";
+} from "@meshrouter/client-runtime/host-pressure-dismissals";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
@@ -33,9 +36,10 @@ import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../l
 import * as MobileDatabase from "./mobile-database";
 import * as MobileSecureStorage from "./mobile-secure-storage";
 import { MobileStorageDecodeError, MobileStorageEncodeError } from "./mobile-storage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const PREFERENCES_KEY = "t3code.preferences";
-const PREFERENCES_FALLBACK_KEY = "t3code.preferences.fallback";
+const PREFERENCES_KEY = `${OLD_KEY}.preferences` as const;
+const PREFERENCES_FALLBACK_KEY = `${OLD_KEY}.preferences.fallback` as const;
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
 export { PullRequestListControls, PullRequestSavedView };
@@ -257,7 +261,7 @@ export class MobilePreferencesStore extends Context.Service<
       transform: (current: Preferences) => Partial<Preferences>,
     ) => Effect.Effect<Preferences, MobilePreferencesSaveError>;
   }
->()("@t3tools/mobile/persistence/mobile-preferences/MobilePreferencesStore") {}
+>()("@meshrouter/mobile/persistence/mobile-preferences/MobilePreferencesStore") {}
 
 const isReadAloudSettings = Schema.is(ReadAloudSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);

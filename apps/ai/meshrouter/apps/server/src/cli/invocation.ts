@@ -4,11 +4,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@t3tools/contracts/environment";
-import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
-import { COMMAND } from "@t3tools/contracts/names";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath } from "@t3tools/shared/shell";
+import type { ServerInstallation } from "@meshrouter/contracts/environment";
+import { OLD_COMMAND, OLD_LAUNCHER } from "@meshrouter/contracts/legacyNames";
+import { COMMAND } from "@meshrouter/contracts/names";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { resolveCommandPath } from "@meshrouter/shared/shell";
 
 import packageJson from "../../package.json" with { type: "json" };
 import {
@@ -59,7 +59,7 @@ const findLauncherScript = Effect.fn("invocation.findLauncherScript")(function* 
 
 export type CliRunner = "npx" | "pnpm dlx" | "bunx";
 
-/** Detection is best-effort; callers must fail closed to a plain `t3` command. */
+/** Detection is best-effort; callers must fail closed to a plain `meshrouter` command. */
 export function detectCliRunner(entryPath: string): CliRunner | null {
   const path = entryPath.replaceAll("\\", "/");
   if (path.includes("/_npx/")) {
@@ -86,14 +86,14 @@ const InstallManifest = Schema.Struct({
 const decodeInstallManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(InstallManifest));
 
 /** Whether an installed npm package is this program, an earlier version of it too. */
-const isOwnPackage = (name: unknown) => name === "t3" || name === OLD_COMMAND;
+const isOwnPackage = (name: unknown) => name === "meshrouter" || name === OLD_COMMAND;
 
 /**
- * `T3CODE_NPM_LAUNCHER_PATH` is inherited by child shells, so accept it only for this package
- * version to avoid claiming another `t3` invocation is the npm install.
+ * `MESHROUTER_NPM_LAUNCHER_PATH` is inherited by child shells, so accept it only for this package
+ * version to avoid claiming another `meshrouter` invocation is the npm install.
  */
 export const resolveEntryPath = Effect.gen(function* () {
-  const npmLauncher = (yield* HostProcess.Environment).T3CODE_NPM_LAUNCHER_PATH?.trim();
+  const npmLauncher = (yield* HostProcess.Environment).MESHROUTER_NPM_LAUNCHER_PATH?.trim();
   if (npmLauncher) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -113,7 +113,7 @@ export const resolveEntryPath = Effect.gen(function* () {
 });
 
 const NPM_ENTRY = new RegExp(
-  `^(.*)/lib/node_modules/(t3|${OLD_COMMAND})/(?:dist/bin\\.mjs|bin/\\2\\.mjs)$`,
+  `^(.*)/lib/node_modules/(meshrouter|${OLD_COMMAND})/(?:dist/bin\\.mjs|bin/\\2\\.mjs)$`,
 );
 
 export const resolveServerInstallation = Effect.gen(function* () {
@@ -131,11 +131,11 @@ export const resolveServerInstallation = Effect.gen(function* () {
       : yield* findLauncherScript(launchedAs, path.join(runtime[1] || "/", "runtime/versions"));
     if (found === undefined) return null;
     const { launcher, target } = found;
-    // Keep the home as the launcher spells it; `t3 update` only repoints launchers into that spelling.
+    // Keep the home as the launcher spells it; `meshrouter update` only repoints launchers into that spelling.
     const linked = PINNED_RUNTIME_ENTRY.exec(target);
     if (!linked || (yield* fs.realPath(linked[1] || "/")) !== (runtime[1] || "/")) return null;
     return {
-      kind: "t3-launcher",
+      kind: OLD_LAUNCHER,
       launcher,
       baseDir: linked[1] || "/",
     } satisfies ServerInstallation;
@@ -172,7 +172,7 @@ export const resolveServerInstallation = Effect.gen(function* () {
 /** The original package spec is unavailable at startup; infer its channel from the version. */
 function suggestedPackageSpec(version: string): string {
   const channel = /^[^-+]+-(nightly|preview)\./.exec(version)?.[1];
-  return channel === undefined ? "t3" : `t3@${channel}`;
+  return channel === undefined ? "meshrouter" : `meshrouter@${channel}`;
 }
 
 function formatCliCommand(input: {
@@ -182,7 +182,7 @@ function formatCliCommand(input: {
 }): string {
   const runner = detectCliRunner(input.entryPath);
   if (runner === null) {
-    return `t3 ${input.subcommand}`;
+    return `meshrouter ${input.subcommand}`;
   }
   return `${runner} ${suggestedPackageSpec(input.version)} ${input.subcommand}`;
 }
@@ -208,7 +208,7 @@ export const hostShellWord = (platform: NodeJS.Platform, value: string) =>
 /** Script installs have no single launcher; desktop shims and standalone binaries do. */
 const resolveInstallLauncher = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const shim = (yield* HostProcess.Environment).T3CODE_CLI_PATH?.trim();
+  const shim = (yield* HostProcess.Environment).MESHROUTER_CLI_PATH?.trim();
   if (shim && (yield* fs.exists(shim).pipe(Effect.orElseSucceed(() => false)))) {
     return Option.some(shim);
   }
@@ -224,7 +224,7 @@ const programWord = (platform: NodeJS.Platform, path: string) => {
 };
 
 /**
- * A MeshRouter built from source has no command of its own, and a `t3` on PATH would be some other
+ * A MeshRouter built from source has no command of its own, and a `meshrouter` on PATH would be some other
  * install. It is named by the program that runs it and the file it runs.
  */
 const resolveSourceCommand = Effect.gen(function* () {
@@ -246,7 +246,7 @@ const resolveSourceCommand = Effect.gen(function* () {
 });
 
 /**
- * Uses this install's `t3` on PATH, the originating runner, or its absolute launcher path; a
+ * Uses this install's `meshrouter` on PATH, the originating runner, or its absolute launcher path; a
  * source build is named by the file it runs. Arguments are quoted for POSIX shells or PowerShell
  * on Windows.
  */
@@ -257,10 +257,11 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
 ) {
   const platform = yield* HostProcess.Platform;
   const withArgs = (prefix: string) =>
-    // An empty subcommand names the root `t3` command.
+    // An empty subcommand names the root `meshrouter` command.
     [prefix.trimEnd(), ...args.map((arg) => hostShellWord(platform, arg))].join(" ");
   const command = yield* resolveCliCommand(subcommand);
-  if (command !== `t3 ${subcommand}`) return { command: withArgs(command), launcher: false };
+  if (command !== `meshrouter ${subcommand}`)
+    return { command: withArgs(command), launcher: false };
   const source = yield* resolveSourceCommand;
   if (Option.isSome(source)) {
     return {
@@ -268,13 +269,13 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
       launcher: source.value.launcher,
     };
   }
-  const onPath = yield* resolveCommandPath("t3");
+  const onPath = yield* resolveCommandPath("meshrouter");
   if (onPath !== null) {
     const path = yield* Path.Path;
-    const shim = (yield* HostProcess.Environment).T3CODE_CLI_PATH?.trim();
+    const shim = (yield* HostProcess.Environment).MESHROUTER_CLI_PATH?.trim();
     const fs = yield* FileSystem.FileSystem;
     const real = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => null));
-    // Windows `t3.cmd` shims are text files that never realpath to the executable they run.
+    // Windows `meshrouter.cmd` shims are text files that never realpath to the executable they run.
     const own = shim
       ? yield* real(shim)
       : platform !== "win32" && (yield* HostProcess.IsExecutable)
@@ -295,7 +296,7 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
       (yield* real(launcherTarget)) === own;
     if (own === null || realOnPath === own || matchesLauncher) {
       const searchPath = (yield* HostProcess.Environment).PATH ?? "";
-      // With an empty or relative PATH entry, plain `t3` depends on the directory it runs from.
+      // With an empty or relative PATH entry, plain `meshrouter` depends on the directory it runs from.
       const cwdDependent =
         platform !== "win32" &&
         searchPath.length > 0 &&
@@ -329,7 +330,7 @@ export const resolveHostCliHint = (
 
 /**
  * `sudo` resets PATH on most distributions, which drops a user-installed Node
- * (nvm, fnm, a tarball) and with it `npx` or a global `t3`, so the command
+ * (nvm, fnm, a tarball) and with it `npx` or a global `meshrouter`, so the command
  * carries PATH through unless Node is on root's PATH too. An absolute launcher
  * needs neither.
  */

@@ -1,6 +1,7 @@
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -239,7 +240,7 @@ it.effect("never follows a peer's redirect with the pairing code", () =>
       );
       // Answers as B, then sends every linking request on to another address.
       const front = yield* serveRaw((request) =>
-        request.url.startsWith("/.well-known/t3/environment")
+        request.url.startsWith(`${OLD_WELL_KNOWN}environment`)
           ? HttpClient.get(`${b.url}${request.url}`).pipe(
               Effect.flatMap((response) => response.text),
               Effect.map((body) =>
@@ -432,7 +433,7 @@ it.effect("lists a peer as reachable at another address while its first one slee
   Effect.scoped(
     Effect.gen(function* () {
       const b = yield* serveB(box);
-      const described = yield* HttpClient.get(`${b.url}/.well-known/t3/environment`).pipe(
+      const described = yield* HttpClient.get(`${b.url}${OLD_WELL_KNOWN}environment`).pipe(
         Effect.flatMap((response) => response.text),
         Effect.provide(FetchHttpClient.layer),
       );
@@ -459,7 +460,7 @@ it.effect("resolves a link at its answering address without waiting out a sleepi
   Effect.scoped(
     Effect.gen(function* () {
       const b = yield* serveB(box);
-      const described = yield* HttpClient.get(`${b.url}/.well-known/t3/environment`).pipe(
+      const described = yield* HttpClient.get(`${b.url}${OLD_WELL_KNOWN}environment`).pipe(
         Effect.flatMap((response) => response.text),
         Effect.provide(FetchHttpClient.layer),
       );

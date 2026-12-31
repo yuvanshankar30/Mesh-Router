@@ -1,32 +1,32 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Unbundled Node loads the extension as text in dev and tests.
 import * as NodeFS from "node:fs";
 import {
-  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
-  T3_CODE_ORCHESTRATION_INSTRUCTIONS,
-  t3CodeOrchestrationSections,
-} from "@t3tools/provider-core/server/orchestrationInstructions";
-import { OLD_PI_TOOL } from "@t3tools/contracts/legacyNames";
-import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
-import { SKILL_TRAILING_PUNCTUATION } from "@t3tools/shared/composerInlineTokens";
-import { SCRIPT_PUNCTUATION } from "@t3tools/shared/markdownLinks";
+  MESHROUTER_BROWSER_TOOL_INSTRUCTIONS,
+  MESHROUTER_ORCHESTRATION_INSTRUCTIONS,
+  meshRouterOrchestrationSections,
+} from "@meshrouter/provider-core/server/orchestrationInstructions";
+import { OLD_PI_TOOL } from "@meshrouter/contracts/legacyNames";
+import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@meshrouter/provider-core/server/runtimeInstructions";
+import { SKILL_TRAILING_PUNCTUATION } from "@meshrouter/shared/composerInlineTokens";
+import { SCRIPT_PUNCTUATION } from "@meshrouter/shared/markdownLinks";
 
-export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
+export const PI_MESH_MCP_EXTENSION_FILENAME = "pi-mesh-mcp-extension.ts";
 
-export const T3_MCP_BROWSER_TOOLS_ENV = "T3_MCP_BROWSER_TOOLS";
+export const MESH_MCP_BROWSER_TOOLS_ENV = "MESH_MCP_BROWSER_TOOLS";
 
-export const T3_MCP_URL_ENV = "T3_MCP_URL";
-export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
-export const T3_PI_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
-export const T3_PI_MCP_EXTENSION_PATH_ENV = "T3_PI_MCP_EXTENSION_PATH";
-export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
+export const MESH_MCP_URL_ENV = "MESH_MCP_URL";
+export const MESH_MCP_BEARER_ENV = "MESH_MCP_BEARER_TOKEN";
+export const MESH_PI_RUNTIME_MODE_ENV = "MESH_PI_RUNTIME_MODE";
+export const MESH_PI_MCP_EXTENSION_PATH_ENV = "MESH_PI_MCP_EXTENSION_PATH";
+export const PI_MESH_SERVICE_TIER_COMMAND = "mesh-service-tier";
 /** Sets the thread's session type instructions, base64 encoded, for the turns that follow. */
-export const PI_T3_SESSION_TYPE_COMMAND = "t3-session-type";
-export const PI_T3_PREPARED_COMPACTION_COMMAND = "t3-prepared-compaction";
+export const PI_MESH_SESSION_TYPE_COMMAND = "mesh-session-type";
+export const PI_MESH_PREPARED_COMPACTION_COMMAND = "mesh-prepared-compaction";
 // Pi reports no compaction settings over RPC, so the extension reports its model's compaction
 // point as this status whenever a turn starts or the model changes.
-export const PI_T3_COMPACTION_POINT_STATUS = "t3-compaction-point";
+export const PI_MESH_COMPACTION_POINT_STATUS = "mesh-compaction-point";
 // Turns that status on; MeshRouter sends it before each turn while background compaction is on.
-export const PI_T3_COMPACTION_POINT_COMMAND = "t3-compaction-point";
+export const PI_MESH_COMPACTION_POINT_COMMAND = "mesh-compaction-point";
 // Pi's built-in compaction.reserveTokens.
 const PI_DEFAULT_COMPACTION_RESERVE_TOKENS = 16_384;
 // Anthropic models with fast mode (the \`speed\` field, no beta header); Pi's catalog lists no tiers for them.
@@ -41,16 +41,16 @@ export const PI_FILE_CHANGE_TOOLS = ["edit", "write"] as const;
 
 // Pi serializes the first 2,000 characters of a tool result. Keep that prefix intact
 // and show a bounded continuation only to the summarizer on the copy.
-export const T3_PI_CACHE_SESSION_ID_ENV = "T3_PI_CACHE_SESSION_ID";
+export const MESH_PI_CACHE_SESSION_ID_ENV = "MESH_PI_CACHE_SESSION_ID";
 
 /**
  * Loaded into a prompt-suggestion copy of a session: nothing the prediction asks for may run,
  * and requests carry the live session's id, which providers like OpenAI key their cache on.
  */
-export const PI_T3_SUGGESTION_GUARD_EXTENSION_SOURCE = `\
-const LIVE_SESSION_ID = process.env[${JSON.stringify("T3_PI_CACHE_SESSION_ID")}];
+export const PI_MESH_SUGGESTION_GUARD_EXTENSION_SOURCE = `\
+const LIVE_SESSION_ID = process.env[${JSON.stringify("MESH_PI_CACHE_SESSION_ID")}];
 
-export default function t3SuggestionGuard(pi) {
+export default function meshSuggestionGuard(pi) {
   pi.on("tool_call", () => ({
     block: true,
     reason: "Tools are unavailable while predicting the next prompt.",
@@ -70,7 +70,7 @@ export default function t3SuggestionGuard(pi) {
 }
 `;
 
-export const PI_T3_COMPACTION_EXTENSION_SOURCE = `\
+export const PI_MESH_COMPACTION_EXTENSION_SOURCE = `\
 import * as Pi from "@earendil-works/pi-coding-agent";
 
 function preserveToolOutput(preparation) {
@@ -87,7 +87,7 @@ function preserveToolOutput(preparation) {
   preparation.turnPrefixMessages = preparation.turnPrefixMessages.flatMap(withTail);
 }
 
-export default function t3Compaction(pi: Pi.ExtensionAPI) {
+export default function meshCompaction(pi: Pi.ExtensionAPI) {
   pi.on("session_before_compact", ({ preparation }) => {
     const { messagesToSummarize, turnPrefixMessages, settings, tokensBefore } = preparation;
     const messages = [...messagesToSummarize, ...turnPrefixMessages];
@@ -103,20 +103,20 @@ export default function t3Compaction(pi: Pi.ExtensionAPI) {
 `;
 
 export const piMcpConfig = {
-  URL_ENV: T3_MCP_URL_ENV,
-  TOKEN_ENV: T3_MCP_BEARER_ENV,
-  RUNTIME_MODE_ENV: T3_PI_RUNTIME_MODE_ENV,
-  EXTENSION_PATH_ENV: T3_PI_MCP_EXTENSION_PATH_ENV,
-  BROWSER_TOOLS_ENV: T3_MCP_BROWSER_TOOLS_ENV,
-  BROWSER_INSTRUCTIONS: T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
-  ORCHESTRATION_INSTRUCTIONS: T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
-  DELEGATE_ONLY_INSTRUCTIONS: t3CodeOrchestrationSections(false).join("\n\n"),
+  URL_ENV: MESH_MCP_URL_ENV,
+  TOKEN_ENV: MESH_MCP_BEARER_ENV,
+  RUNTIME_MODE_ENV: MESH_PI_RUNTIME_MODE_ENV,
+  EXTENSION_PATH_ENV: MESH_PI_MCP_EXTENSION_PATH_ENV,
+  BROWSER_TOOLS_ENV: MESH_MCP_BROWSER_TOOLS_ENV,
+  BROWSER_INSTRUCTIONS: MESHROUTER_BROWSER_TOOL_INSTRUCTIONS.trim(),
+  ORCHESTRATION_INSTRUCTIONS: MESHROUTER_ORCHESTRATION_INSTRUCTIONS.trim(),
+  DELEGATE_ONLY_INSTRUCTIONS: meshRouterOrchestrationSections(false).join("\n\n"),
   PULL_REQUEST_LINKING_INSTRUCTIONS,
-  SERVICE_TIER_COMMAND: PI_T3_SERVICE_TIER_COMMAND,
-  SESSION_TYPE_COMMAND: PI_T3_SESSION_TYPE_COMMAND,
-  PREPARED_COMPACTION_COMMAND: PI_T3_PREPARED_COMPACTION_COMMAND,
-  COMPACTION_POINT_STATUS: PI_T3_COMPACTION_POINT_STATUS,
-  COMPACTION_POINT_COMMAND: PI_T3_COMPACTION_POINT_COMMAND,
+  SERVICE_TIER_COMMAND: PI_MESH_SERVICE_TIER_COMMAND,
+  SESSION_TYPE_COMMAND: PI_MESH_SESSION_TYPE_COMMAND,
+  PREPARED_COMPACTION_COMMAND: PI_MESH_PREPARED_COMPACTION_COMMAND,
+  COMPACTION_POINT_STATUS: PI_MESH_COMPACTION_POINT_STATUS,
+  COMPACTION_POINT_COMMAND: PI_MESH_COMPACTION_POINT_COMMAND,
   DEFAULT_COMPACTION_RESERVE_TOKENS: PI_DEFAULT_COMPACTION_RESERVE_TOKENS,
   ANTHROPIC_FAST_MODE_MODELS: PI_ANTHROPIC_FAST_MODE_MODELS,
   SKILL_MENTION_PATTERN: String.raw`(?<=(?:^|\s|${SCRIPT_PUNCTUATION.source})[*~]*)\p{Sc}((?:(?!${SCRIPT_PUNCTUATION.source})\S)+)`,
@@ -126,15 +126,15 @@ export const piMcpConfig = {
   ALIAS_PREFIX: OLD_PI_TOOL,
 };
 
-declare const __T3CODE_PI_MCP_EXTENSION__: string;
+declare const __MESHROUTER_PI_MCP_EXTENSION__: string;
 
 const extension =
-  typeof __T3CODE_PI_MCP_EXTENSION__ === "string"
-    ? __T3CODE_PI_MCP_EXTENSION__
+  typeof __MESHROUTER_PI_MCP_EXTENSION__ === "string"
+    ? __MESHROUTER_PI_MCP_EXTENSION__
     : NodeFS.readFileSync(new URL("./mcpExtension.ts", import.meta.url), "utf8");
 
 // Pi loads this file from its cache and resolves its own dependencies.
-export const PI_T3_MCP_EXTENSION_SOURCE = extension.replace(
+export const PI_MESH_MCP_EXTENSION_SOURCE = extension.replace(
   'import { piMcpConfig } from "./mcpExtensionSource.ts";',
   () => `const piMcpConfig = ${JSON.stringify(piMcpConfig)};`,
 );

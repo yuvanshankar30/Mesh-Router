@@ -1,6 +1,6 @@
-import { apiHarnessLabel } from "@t3tools/client-runtime/api-accounts";
-import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
-import { tightestUsageWindow } from "@t3tools/client-runtime/model-picker-accounts";
+import { apiHarnessLabel } from "@meshrouter/client-runtime/api-accounts";
+import { providerInstanceInitials } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { tightestUsageWindow } from "@meshrouter/client-runtime/model-picker-accounts";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { PlusIcon, Settings2Icon } from "lucide-react";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";

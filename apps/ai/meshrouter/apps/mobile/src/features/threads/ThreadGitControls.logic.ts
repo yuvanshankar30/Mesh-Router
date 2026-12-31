@@ -1,11 +1,11 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import {
   linkedPullRequestMenuIcon as resolveLinkedPullRequestMenuIcon,
   MAX_LINKED_PR_SUBTITLE_LENGTH,
   truncateEnd,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/client-runtime/thread-pull-requests";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import { mSource, msg, part, plural } from "gt-react-native";
 
 import type { AppSymbolName, SFSymbol } from "../../components/ui/AppSymbol";

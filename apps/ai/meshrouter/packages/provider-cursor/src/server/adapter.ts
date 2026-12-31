@@ -8,19 +8,19 @@ import type {
   SettingSource,
   ToolCall,
 } from "@cursor/sdk";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { splitsSurrogatePair } from "@meshrouter/shared/assistantCitations";
+import { imageMimeTypeFromBytes } from "@meshrouter/shared/image";
 import {
   commandFolder,
   formatReadToolLabel,
   formatSearchToolLabel,
-} from "@t3tools/shared/toolActivity";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { mcpServerVariableRecord } from "@t3tools/contracts/agentTools";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import { MESHROUTER_USER_DOCS_URL } from "@t3tools/contracts/meshrouterLinks";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/shared/toolActivity";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { mcpServerVariableRecord } from "@meshrouter/contracts/agentTools";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import { MESHROUTER_USER_DOCS_URL } from "@meshrouter/contracts/meshrouterLinks";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2ConversationMessage,
@@ -33,12 +33,12 @@ import {
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   defaultInstanceIdForDriver,
   type ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
 import * as Cache from "effect/Cache";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -54,12 +54,12 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { backgroundWorkNotification } from "@t3tools/provider-core/server/notification";
-import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import { backgroundWorkNotification } from "@meshrouter/provider-core/server/notification";
+import { mcpToolPresentation } from "@meshrouter/provider-core/server/mcpToolPresentation";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as McpProviderSession from "@meshrouter/provider-core/server/mcpSession";
 import type { CursorEnabledPlugin } from "./enabledPlugins.ts";
 import { CursorTransportFailure } from "./transportFailure.ts";
 import {
@@ -75,21 +75,21 @@ import {
   rewriteCursorSkillMentions,
 } from "./skills.ts";
 import { cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
-import { t3OrchestrationPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+import { meshOrchestrationPrompt } from "@meshrouter/provider-core/server/orchestrationInstructions";
+import { buildRuntimeInstructions } from "@meshrouter/provider-core/server/runtimeInstructions";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import { makeProviderFailure } from "@meshrouter/provider-core/server/failure";
+import { turnScopedSelectionTransition } from "@meshrouter/provider-core/server/selectionTransition";
 import {
   isProviderNativeImageAttachment,
   providerMessageTextWithAttachmentPaths,
-} from "@t3tools/provider-core/server/attachmentPrompt";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@meshrouter/provider-core/server/attachmentPrompt";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import {
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import { isCursorSdkError } from "./sdk.ts";
 export { cursorSdkModelSelection } from "./sdkModel.ts";
@@ -131,7 +131,7 @@ export function cursorRuntimeAgentPolicy(
   };
 }
 
-const T3_MCP_SERVER = "t3-code";
+const MESH_MCP_SERVER = "meshrouter";
 
 export function cursorMcpServers(
   session: McpProviderSession.McpProviderSessionConfig | undefined,
@@ -158,7 +158,7 @@ export function cursorMcpServers(
             },
       ]),
     ),
-    [T3_MCP_SERVER]: {
+    [MESH_MCP_SERVER]: {
       type: "http",
       url: session.endpoint,
       headers: {
@@ -303,11 +303,11 @@ class CursorModelUnavailableError extends Schema.TaggedError<CursorModelUnavaila
 }
 
 function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
-  const others = servers.filter((server) => server !== T3_MCP_SERVER);
+  const others = servers.filter((server) => server !== MESH_MCP_SERVER);
   return [
-    ...(servers.includes(T3_MCP_SERVER)
+    ...(servers.includes(MESH_MCP_SERVER)
       ? [
-          "Your Grok Build team's MCP policy blocks MeshRouter's MCP server, so Grok Build runs in this thread without MeshRouter tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the t3-code server.",
+          "Your Grok Build team's MCP policy blocks MeshRouter's MCP server, so Grok Build runs in this thread without MeshRouter tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the meshrouter server.",
         ]
       : []),
     ...(others.length === 0
@@ -1063,7 +1063,7 @@ function startsRepeatedCursorAnswer(context: ActiveCursorTurn, update: Interacti
 type CursorTurnUsage = NonNullable<Extract<InteractionUpdate, { type: "turn-ended" }>["usage"]>;
 
 const CURSOR_BACKGROUND_WAIT_INSTRUCTIONS =
-  'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId or pid>"]` (as strings) before you end your turn. It returns at once, and MeshRouter wakes you when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
+  'To wait for a background shell you started (tests, a build), call `mesh_background_wait` with `taskIds: ["<shellId or pid>"]` (as strings) before you end your turn. It returns at once, and MeshRouter wakes you when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
 
 const BACKGROUND_SHELL_DETAIL_COMMAND_MAX_LENGTH = 200;
 
@@ -3116,7 +3116,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           if (rawText.trim() === "/compress" && turnInput.message.attachments.length === 0) {
             return { message: "/compress", prompt: undefined, runtimeInstructions: undefined };
           }
-          const newText = t3OrchestrationPrompt({
+          const newText = meshOrchestrationPrompt({
             prompt: yield* providerMessageTextWithAttachmentPaths({
               text: yield* resolveCursorSkillText(
                 rawText,
@@ -3126,7 +3126,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               resolveAttachmentPath: host.resolveAttachmentPath,
               resolveExtractedTextPath: host.resolveExtractedTextPath,
             }),
-            hasT3Mcp: mcpServers !== undefined,
+            hasMeshMcp: mcpServers !== undefined,
             hasDeviceTools,
             hasBrowserTools,
             orchestrationDelivered: delivered.orchestration,
@@ -3270,7 +3270,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             let starting = true;
             // The message depends on which servers run, so a retry without blocked servers rebuilds it.
             const sendWithout = Effect.fnUntraced(function* (blocked: ReadonlySet<string>) {
-              const mcpServers = blocked.has(T3_MCP_SERVER)
+              const mcpServers = blocked.has(MESH_MCP_SERVER)
                 ? undefined
                 : cursorMcpServers(mcpSession);
               const hasDeviceTools =

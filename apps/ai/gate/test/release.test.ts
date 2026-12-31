@@ -33,7 +33,7 @@ const test = {
   },
   voiceSecret: "GROQ_API_KEY_TEST",
   computers: [
-    { id: "pc", label: "Test", vpcServiceId: "test-service", tokenSecret: "T3_TOKEN_TEST_PC" },
+    { id: "pc", label: "Test", vpcServiceId: "test-service", tokenSecret: "MESH_TOKEN_TEST_PC" },
   ],
 };
 
@@ -55,6 +55,8 @@ function fixture() {
     "meshrouter/apps/mac/release.sh",
     "meshrouter/scripts/lib/hosting-settings-schema.ts",
     "meshrouter/scripts/lib/hosting-people.ts",
+    "meshrouter/packages/contracts/src/legacyNames.ts",
+    "meshrouter/packages/contracts/src/names.ts",
   ]) {
     mkdirSync(path.dirname(path.join(ai, f)), { recursive: true });
     cpSync(path.join(source, f), path.join(ai, f));

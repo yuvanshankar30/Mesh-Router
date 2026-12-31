@@ -55,29 +55,29 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(root) {
   animation: none;
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-group(t3-mobile-composer) {
+html[data-mobile-composer-route-transition="true"]::view-transition-group(mesh-mobile-composer) {
   animation-duration: var(--mobile-composer-transition-duration);
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-image-pair(t3-mobile-composer) {
+html[data-mobile-composer-route-transition="true"]::view-transition-image-pair(mesh-mobile-composer) {
   isolation: isolate;
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobile-composer) {
-  animation: t3-mobile-composer-old var(--mobile-composer-transition-duration) linear both;
+html[data-mobile-composer-route-transition="true"]::view-transition-old(mesh-mobile-composer) {
+  animation: mesh-mobile-composer-old var(--mobile-composer-transition-duration) linear both;
   mix-blend-mode: normal;
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobile-composer) {
-  animation: t3-mobile-composer-new var(--mobile-composer-transition-duration) linear both;
+html[data-mobile-composer-route-transition="true"]::view-transition-new(mesh-mobile-composer) {
+  animation: mesh-mobile-composer-new var(--mobile-composer-transition-duration) linear both;
   mix-blend-mode: normal;
 }
 
 /* The expanded and compact composers have different internal layouts. Use a
    brief crossfade while their shared wrapper moves so the layout change does
    not read as a single-frame cut. */
-@keyframes t3-mobile-composer-old {
+@keyframes mesh-mobile-composer-old {
   0%,
   35% {
     opacity: 1;
@@ -88,7 +88,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobil
   }
 }
 
-@keyframes t3-mobile-composer-new {
+@keyframes mesh-mobile-composer-new {
   0%,
   35% {
     opacity: 0;
@@ -99,17 +99,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(t3-mobil
   }
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-group(t3-mobile-draft-headline) {
+html[data-mobile-composer-route-transition="true"]::view-transition-group(mesh-mobile-draft-headline) {
   animation-duration: var(--mobile-composer-transition-duration);
 }
 
-html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobile-draft-headline) {
-  animation: t3-mobile-draft-headline-exit var(--mobile-composer-transition-duration)
+html[data-mobile-composer-route-transition="true"]::view-transition-old(mesh-mobile-draft-headline) {
+  animation: mesh-mobile-draft-headline-exit var(--mobile-composer-transition-duration)
     cubic-bezier(0.4, 0, 1, 1) both;
   mix-blend-mode: normal;
 }
 
-@keyframes t3-mobile-draft-headline-exit {
+@keyframes mesh-mobile-draft-headline-exit {
   from {
     opacity: 1;
     transform: translateY(0);
@@ -494,10 +494,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Paint find results without changing rendered markdown or copied text. File find has its own
    names and marker, so it and thread find can be open at the same time. */
-[data-thread-find-highlights]::highlight(t3-thread-find),
-[data-thread-find-highlights] ::highlight(t3-thread-find),
-[data-file-find-highlights]::highlight(t3-file-find),
-[data-file-find-highlights] ::highlight(t3-file-find) {
+[data-thread-find-highlights]::highlight(mesh-thread-find),
+[data-thread-find-highlights] ::highlight(mesh-thread-find),
+[data-file-find-highlights]::highlight(mesh-file-find),
+[data-file-find-highlights] ::highlight(mesh-file-find) {
   color: var(--app-theme-search-match-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(--app-theme-search-match-background, oklch(0.915 0.11 85));
 
@@ -507,10 +507,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-[data-thread-find-highlights]::highlight(t3-thread-find-active),
-[data-thread-find-highlights] ::highlight(t3-thread-find-active),
-[data-file-find-highlights]::highlight(t3-file-find-active),
-[data-file-find-highlights] ::highlight(t3-file-find-active) {
+[data-thread-find-highlights]::highlight(mesh-thread-find-active),
+[data-thread-find-highlights] ::highlight(mesh-thread-find-active),
+[data-file-find-highlights]::highlight(mesh-file-find-active),
+[data-file-find-highlights] ::highlight(mesh-file-find-active) {
   color: var(--app-theme-search-match-active-foreground, oklch(0.216164 0.028283 77.423));
   background-color: var(
     --app-theme-search-match-active-background,
@@ -539,11 +539,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 /* Read aloud keeps the text's own colour, so it stays legible under find matches on either theme.
    The tokens carry the theme because a highlight selector cannot take the dark variant. */
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-block) {
+:root[data-read-aloud-highlights] ::highlight(mesh-read-aloud-block) {
   background-color: var(--read-aloud-block);
 }
 
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-word) {
+:root[data-read-aloud-highlights] ::highlight(mesh-read-aloud-word) {
   background-color: var(--read-aloud-word);
 }
 
@@ -556,7 +556,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 /* The word a click reads from while a reply is read aloud. */
-:root[data-read-aloud-highlights] ::highlight(t3-read-aloud-hover) {
+:root[data-read-aloud-highlights] ::highlight(mesh-read-aloud-hover) {
   text-decoration-line: underline;
   text-decoration-thickness: 2px;
   text-decoration-color: var(--read-aloud-word);
@@ -732,8 +732,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @layer base {
   /* The cited reply carries the marker and the animated opacity. */
-  [data-citation-highlighted]::highlight(t3-assistant-citation),
-  [data-citation-highlighted] ::highlight(t3-assistant-citation) {
+  [data-citation-highlighted]::highlight(mesh-assistant-citation),
+  [data-citation-highlighted] ::highlight(mesh-assistant-citation) {
     background-color: color-mix(
       in oklab,
       var(--assistant-citation-highlight-color)
@@ -741,7 +741,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
       transparent
     );
   }
-  body[data-citation-comment-highlights] ::highlight(t3-assistant-citation-comment) {
+  body[data-citation-comment-highlights] ::highlight(mesh-assistant-citation-comment) {
     background-color: color-mix(
       in oklab,
       var(--assistant-citation-highlight-color) var(--assistant-citation-highlight-peak),
@@ -1645,7 +1645,7 @@ html[data-theme-id] :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblo
   color: color-mix(in srgb, var(--code-foreground) 72%, transparent);
 }
 
-/* T3 Chat renders inline code with its translucent
+/* Rose renders inline code with its translucent
    secondary surface flattened over the light chat canvas. The raw muted and
    secondary tokens are substantially darker than those visible pixels. */
 html[data-theme-id="rose"] {
@@ -1686,7 +1686,7 @@ html[data-theme-id] [data-app-sidebar] {
   }
 }
 
-/* T3 Chat's panel divider is deliberately pink, and its resize affordance
+/* Rose's panel divider is deliberately pink, and its resize affordance
    keeps that color while hovered. Do not neutralize this branded edge. */
 html[data-theme-id="rose"] [data-app-sidebar] {
   @variant dark {
@@ -1922,7 +1922,7 @@ body {
   --surface-grain-size: 256px 256px;
 }
 
-/* The live T3 Chat texture is a 128px grayscale tile with a constant 7/255
+/* The live Rose texture is a 128px grayscale tile with a constant 7/255
    alpha. Keep our procedural texture cheap while matching that scale and
    strength for the branded preset. */
 html[data-theme-id="rose"] {

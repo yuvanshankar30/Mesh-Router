@@ -33,7 +33,7 @@ export function ContentStatus(props: ContentStatusProps) {
   return (
     <View className="px-4 py-5">
       {props.title ? (
-        <Text className="text-sm font-t3-medium text-foreground">{props.title}</Text>
+        <Text className="text-sm font-mesh-medium text-foreground">{props.title}</Text>
       ) : null}
       <Text className="text-xs leading-normal text-foreground-muted">{props.detail}</Text>
     </View>

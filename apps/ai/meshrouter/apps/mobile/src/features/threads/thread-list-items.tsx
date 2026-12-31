@@ -2,7 +2,7 @@ import {
   threadGroupRowLayout,
   type ThreadGroupDestination,
   type ThreadGroupRow,
-} from "@t3tools/client-runtime/state/thread-groups";
+} from "@meshrouter/client-runtime/state/thread-groups";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -30,28 +30,28 @@ import type { ThreadMoveDestination } from "./threadOrder";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+} from "@meshrouter/client-runtime/state/shell";
+import type { EnvironmentThreadSearchMatch } from "@meshrouter/client-runtime/state/thread-search";
 import {
   formatWorkingDurationLabel,
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
-} from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { ThreadIssueLink } from "@t3tools/contracts/issue";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import { toServerClock } from "@t3tools/client-runtime/clock";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
-import { canSnooze, type SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
-import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+} from "@meshrouter/client-runtime/state/models";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { ThreadIssueLink } from "@meshrouter/contracts/issue";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
+import { toServerClock } from "@meshrouter/client-runtime/clock";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { issueChoiceLabels } from "@meshrouter/client-runtime/issue-presentation";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import type { SnoozePresetSetting } from "@meshrouter/contracts/settings";
+import { canMarkThreadUnread } from "@meshrouter/client-runtime/state/thread-selection";
+import { canSnooze, type SnoozePreset } from "@meshrouter/client-runtime/state/thread-settled";
+import { shouldRecedeThreadListRow } from "@meshrouter/client-runtime/state/thread-status";
+import { threadChipCopyTarget } from "@meshrouter/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
-import { formatTokens } from "@t3tools/shared/usageFormat";
+import { formatTokens } from "@meshrouter/shared/usageFormat";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
@@ -94,14 +94,14 @@ import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
-import { sameProjects } from "@t3tools/client-runtime/state/project-grouping";
+import { sameProjects } from "@meshrouter/client-runtime/state/project-grouping";
 import type {
   ProjectFolderDot,
   ThreadListGroupHeading,
   ThreadListProjectFolderListItem,
   ThreadListProjectFolderMoreListItem,
   ThreadListVariant,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@meshrouter/client-runtime/state/thread-list";
 import type { HomeProjectScope } from "../home/homeThreadList";
 import {
   ProviderIcon,
@@ -158,14 +158,14 @@ import {
   threadListMinute,
   type ThreadListStatus,
   type ThreadSwipePreferences,
-} from "@t3tools/client-runtime/state/thread-list";
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
-import { threadGroupPinnable } from "@t3tools/client-runtime/state/thread-groups";
+} from "@meshrouter/client-runtime/state/thread-list";
+import { scopedProjectKey } from "@meshrouter/client-runtime/environment";
+import { threadGroupPinnable } from "@meshrouter/client-runtime/state/thread-groups";
 import { threadCanArchive } from "../home/threadArchive";
 import {
   threadCanChangeProject,
   threadCanStartHandoff,
-} from "@t3tools/client-runtime/state/peerLinks";
+} from "@meshrouter/client-runtime/state/peerLinks";
 import {
   threadListRowAccessibilityLabel,
   threadListShowMoreAccessibilityLabel,
@@ -201,7 +201,7 @@ import {
   resolveSidebarRowLines,
   type SidebarRowLayout,
   type SidebarRowToken,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@meshrouter/client-runtime/thread-row-layout";
 
 /** Where a list draws its rows and headings: a phone, another screen, or beside a chat. */
 export type ThreadListPane = "screen" | "sidebar" | "phone";
@@ -382,7 +382,7 @@ export function ThreadRowStatus(props: {
         />
         <Text
           className={cn(
-            "text-xs font-t3-medium",
+            "text-xs font-mesh-medium",
             selected ? selectedThreadRowColors.foregroundClassName : "text-foreground-muted",
           )}
         >
@@ -406,7 +406,7 @@ export function ThreadRowStatus(props: {
       />
       <Text
         className={cn(
-          "text-xs font-t3-medium",
+          "text-xs font-mesh-medium",
           selected ? selectedThreadRowColors.foregroundClassName : label.className,
         )}
       >
@@ -1508,7 +1508,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
     environmentId: pendingTask.environmentId,
     title: pendingTask.title,
     titleClassName: cn(
-      "text-base font-t3-medium",
+      "text-base font-mesh-medium",
       selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
     ),
     project: props.project,
@@ -1551,7 +1551,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       />
       <Text
         className={cn(
-          "text-xs font-t3-medium",
+          "text-xs font-mesh-medium",
           selected ? selectedThreadRowColors.foregroundClassName : "text-foreground-muted",
         )}
       >
@@ -2695,7 +2695,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     title,
     titleClassName: cn(
       "text-base",
-      !recede && "font-t3-medium",
+      !recede && "font-mesh-medium",
       titleColor,
       isRegeneratingTitle && "opacity-55",
     ),

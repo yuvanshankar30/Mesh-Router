@@ -1,4 +1,4 @@
-import { MARK_COLORS } from "@t3tools/client-runtime/preview/annotation-marks";
+import { MARK_COLORS } from "@meshrouter/client-runtime/preview/annotation-marks";
 import * as Clipboard from "expo-clipboard";
 import { useGT } from "gt-react-native";
 import { type ReactNode } from "react";

@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginOption } from "@t3tools/contracts/plugins";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PluginOption } from "@meshrouter/contracts/plugins";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { T, useGT } from "gt-react";
 import { useId, useState } from "react";
 

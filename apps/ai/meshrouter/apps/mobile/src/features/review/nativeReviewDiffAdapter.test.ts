@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { diffWordsWithSpace } from "diff";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestDiffResult } from "@t3tools/contracts/pullRequest";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestDiffResult } from "@meshrouter/contracts/pullRequest";
 
 import { MOBILE_THEME_IDS, getMobileThemeVariables } from "../../lib/mobileTheme";
-import { themeColorContrastRatio } from "@t3tools/shared/mobileTheme";
+import { themeColorContrastRatio } from "@meshrouter/shared/mobileTheme";
 import { combinePullRequestDiffPages } from "../pull-requests/pullRequestDiffPages";
 import { createPullRequestDiffHighlightFiles } from "../pull-requests/pullRequestDiffHighlightFiles";
 import {

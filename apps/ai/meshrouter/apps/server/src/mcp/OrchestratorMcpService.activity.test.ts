@@ -1,3 +1,4 @@
+import { OLD_CITATION_LINK } from "@meshrouter/contracts/legacyNames";
 import { expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -10,7 +11,7 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2Run,
   OrchestrationV2ServerCommand,
@@ -18,15 +19,15 @@ import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadShell,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { OrchestratorMcpThreadReadPage } from "@t3tools/contracts/orchestratorMcp";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { SECRET_REQUEST_UNSAVED_NOTE } from "@t3tools/contracts/secretRequest";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OrchestratorMcpThreadReadPage } from "@meshrouter/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { SECRET_REQUEST_UNSAVED_NOTE } from "@meshrouter/contracts/secretRequest";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   expandAssistantCitationsForProvider,
   serializeAssistantCitation,
-} from "@t3tools/shared/assistantCitations";
+} from "@meshrouter/shared/assistantCitations";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -85,7 +86,7 @@ const emptyDispatchResult: Orchestrator.OrchestratorV2DispatchResult = {
 };
 
 const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
-  prefix: "t3-mcp-activity-test-",
+  prefix: "mesh-mcp-activity-test-",
   name: "mcp-activity-test",
   environmentDescriptor,
 });
@@ -795,7 +796,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
         const read = { threadId: parentThreadId, itemId: replyId, maxCharsPerItem: 1_500 };
         const page = (yield* service.readThread(makeScope(), read)).items[0]!;
         expect(page.text).toContain("冬も追加してください。\n\n<assistant_citations>");
-        expect(page.text).not.toContain("t3-citation://");
+        expect(page.text).not.toContain(`${OLD_CITATION_LINK}://`);
         expect(page.textTruncated).toBe(true);
         const rest = yield* service.readThread(makeScope(), {
           ...read,
@@ -911,7 +912,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
         expect(outside.items.at(-1)?.position).toBe(99);
         expect(outside.earlierPosition).toBe(outside.items[0]?.position);
         expect(outside.hasMore).toBe(false);
-        // The t3 thread CLI pages forward from here, following only hasMore.
+        // The meshrouter thread CLI pages forward from here, following only hasMore.
         expect(fromStart.items[0]?.position).toBe(0);
         expect(fromStart.hasMore).toBe(true);
         expect(fromStart.nextPosition).toBe(fromStart.items.at(-1)?.position);

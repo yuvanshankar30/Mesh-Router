@@ -1,6 +1,6 @@
-import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { DiscoveredLocalServer } from "@t3tools/contracts/preview";
+import { AuthTerminalOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@meshrouter/contracts/preview";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
@@ -33,7 +33,7 @@ export function useThreadLocalServers(
   const servers = threadLocalServers(query.data?.servers ?? [], threadId);
   // A port that was listed for the person opens without asking the computer for the list again,
   // which a busy one answers too late.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the port rule's allowed ports in step with what is listed here
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the port rule's allowed ports in step with what is listed here
   useEffect(() => {
     for (const { port } of servers) allowLocalPort(environmentId, port);
   }, [environmentId, servers]);

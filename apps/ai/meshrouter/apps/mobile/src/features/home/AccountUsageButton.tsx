@@ -3,7 +3,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   withReadableLimits,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 import { useMessages } from "gt-react-native";
 import { use } from "react";
 import { Pressable } from "react-native";

@@ -1,7 +1,7 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
-import { providerGroupKey } from "@t3tools/client-runtime/model-picker-accounts";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
+import { providerGroupKey } from "@meshrouter/client-runtime/model-picker-accounts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyProviderInstanceSettings,

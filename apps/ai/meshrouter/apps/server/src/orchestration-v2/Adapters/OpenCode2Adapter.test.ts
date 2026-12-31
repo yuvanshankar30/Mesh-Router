@@ -11,39 +11,43 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   ChatAttachmentId,
   ChatFileAttachment,
   ChatImageAttachment,
-} from "@t3tools/contracts/chatAttachment";
-import { OLD_MCP_SERVER, OLD_THREAD_SERVER } from "@t3tools/contracts/legacyNames";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/chatAttachment";
+import {
+  OLD_MCP_SERVER,
+  OLD_THREAD_SERVER,
+  OLD_OPENCODE_MESSAGE,
+} from "@meshrouter/contracts/legacyNames";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderFailure,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderTurn,
   ProviderReplayEntry,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { PROVIDER_RETRY_BUDGET_MS } from "@t3tools/provider-core/server/failure";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import { PROVIDER_RETRY_BUDGET_MS } from "@meshrouter/provider-core/server/failure";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import { buildRuntimeInstructions } from "@meshrouter/provider-core/server/runtimeInstructions";
 import {
   OPENCODE_2_STILL_STOPPING,
   OPENCODE_PROVIDER,
-  t3McpServerName,
-} from "@t3tools/provider-opencode/testing";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { makeProviderReplayGate } from "@t3tools/provider-testing/replayGate";
-import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+  meshMcpServerName,
+} from "@meshrouter/provider-opencode/testing";
+import * as AdapterHarness from "@meshrouter/provider-testing/adapterHarness";
+import { makeProviderReplayGate } from "@meshrouter/provider-testing/replayGate";
+import { MESH_MCP_TOOL_NAMES } from "@meshrouter/shared/meshMcpToolPresentation";
 import {
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
   toolOutputImages,
-} from "@t3tools/shared/toolOutput";
+} from "@meshrouter/shared/toolOutput";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -70,9 +74,9 @@ const instanceId = ProviderInstanceId.make("opencode");
 const threadId = ThreadId.make("thread:opencode2-adapter");
 const providerSessionId = ProviderSessionId.make("provider-session:opencode2-adapter");
 const STEER_MSG_ID = MessageId.make(`message:${threadId}:steer:1`);
-const STEER_ID = `msg_t3_steer_${SESSION}:${STEER_MSG_ID}`;
+const STEER_ID = `${OLD_OPENCODE_MESSAGE}steer_${SESSION}:${STEER_MSG_ID}`;
 const turnNativeId = (n: number, sentAt: DateTime.Utc) =>
-  `msg_t3_turn_${SESSION}:attempt:${threadId}:${n}:${DateTime.toEpochMillis(sentAt)}`;
+  `${OLD_OPENCODE_MESSAGE}turn_${SESSION}:attempt:${threadId}:${n}:${DateTime.toEpochMillis(sentAt)}`;
 const bigPickle: ModelSelection = { instanceId, model: "opencode/big-pickle" };
 const defaultModel = { id: "big-pickle", providerID: "opencode", variant: "default" };
 const testLayer = AdapterHarness.testLayer();
@@ -128,9 +132,11 @@ const ev = (
 });
 
 const externalMcpRules = [
-  ...[...new Set(["t3-code-*", `${OLD_MCP_SERVER}-*`])].map((action) => rule(action, "*", "deny")),
-  rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
-  ...[...new Set(["t3u-*", `${OLD_THREAD_SERVER}*`])].map((action) => rule(action, "*", "deny")),
+  ...[...new Set(["meshrouter-*", `${OLD_MCP_SERVER}-*`])].map((action) =>
+    rule(action, "*", "deny"),
+  ),
+  rule("meshrouter-c26f2f1fb6fbbcc2_*", "*", "allow"),
+  ...[...new Set(["meshu-*", `${OLD_THREAD_SERVER}*`])].map((action) => rule(action, "*", "deny")),
 ];
 const automationRules = [
   rule("automation_create", "*", "deny"),
@@ -142,8 +148,8 @@ const automationRules = [
 // Only a server MeshRouter started lacks the desktop window OpenCode's browser tools need.
 const browserRule = rule("browser", "*", "deny");
 const mcpRules = [...externalMcpRules, browserRule, ...automationRules];
-const externalT3Rules = [rule("*", "*", "allow"), ...externalMcpRules];
-const t3Rules = [rule("*", "*", "allow"), ...mcpRules];
+const externalMeshRules = [rule("*", "*", "allow"), ...externalMcpRules];
+const meshRules = [rule("*", "*", "allow"), ...mcpRules];
 const buildPaths = [
   rule("external_directory", "/home/.local/share/opencode/tool-output/*", "allow"),
 ];
@@ -157,7 +163,7 @@ const supervisedRules = [
 const sessionInfo = (ov: Record<string, unknown> = {}) => ({
   id: SESSION,
   title: TITLE,
-  permissions: t3Rules,
+  permissions: meshRules,
   projectID: "global",
   model: defaultModel,
   cost: 0,
@@ -408,7 +414,7 @@ const withInstructions = (
         ...entries.slice(0, at),
         ...req("session.instructions.entry.put", {
           sessionID: SESSION,
-          key: "t3-code",
+          key: "meshrouter",
           value: "<any>",
         }),
         ...entries.slice(at),
@@ -529,7 +535,7 @@ const openResumed = Effect.fn("openResumed")(function* (
       ...reqData(
         "session.get",
         { sessionID: SESSION },
-        sessionInfo({ permissions: opts?.external ? externalT3Rules : t3Rules }),
+        sessionInfo({ permissions: opts?.external ? externalMeshRules : meshRules }),
       ),
       ...openRequests(),
       ...(opts?.external ? [] : activeSeq()),
@@ -866,7 +872,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             { sessionID: SESSION },
             sessionInfo({ permissions: planRules }),
           ),
-          ...req("session.update", { sessionID: SESSION, permissions: t3Rules }),
+          ...req("session.update", { sessionID: SESSION, permissions: meshRules }),
           ...req("session.switchAgent", { sessionID: SESSION, agent: "build" }),
           ...promptSeq(),
           execOk(),
@@ -2011,54 +2017,56 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("moves session on worktree change and forgets thread when deleted outside T3", () =>
-    Effect.gen(function* () {
-      const target = "/work/opencode2-feature";
-      const h = yield* openHarness(
-        withInstructions([
-          ...opening,
-          ...dirModels(target),
-          ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
-          ...openRequests(),
-          ...activeSeq(),
-          ...req("session.move", { sessionID: SESSION, directory: target }),
-          ...launchedAndRunning,
-          ev("form.created", { form: { ...colorForm, sessionID: CHILD } }),
-          execOk(),
-          ...req("session.update", { sessionID: CHILD, permissions: "<any>" }),
-          ...req(
-            "session.prompt",
-            { sessionID: SESSION, text: "<any>" },
-            {
-              status: 404,
-              body: {
-                _tag: "SessionNotFoundError",
-                sessionID: SESSION,
-                message: `Session not found: ${SESSION}`,
+  it.effect(
+    "moves session on worktree change and forgets thread when deleted outside MeshRouter",
+    () =>
+      Effect.gen(function* () {
+        const target = "/work/opencode2-feature";
+        const h = yield* openHarness(
+          withInstructions([
+            ...opening,
+            ...dirModels(target),
+            ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+            ...openRequests(),
+            ...activeSeq(),
+            ...req("session.move", { sessionID: SESSION, directory: target }),
+            ...launchedAndRunning,
+            ev("form.created", { form: { ...colorForm, sessionID: CHILD } }),
+            execOk(),
+            ...req("session.update", { sessionID: CHILD, permissions: "<any>" }),
+            ...req(
+              "session.prompt",
+              { sessionID: SESSION, text: "<any>" },
+              {
+                status: 404,
+                body: {
+                  _tag: "SessionNotFoundError",
+                  sessionID: SESSION,
+                  message: `Session not found: ${SESSION}`,
+                },
               },
-            },
-          ),
-        ]),
-      );
-      const thread = yield* h.ensureThread({
-        existingProviderThread: baseProviderThread(yield* DateTime.now),
-        runtimePolicy: policy("full-access", target),
-      });
-      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
-      assert.equal(h.subagents()[0]?.status, "running");
-      yield* thread.startTurn("hi").pipe(Effect.ignore);
-      assert.deepInclude(yield* h.awaitEventOf("turn.terminal", (e) => e.status === "failed"), {
-        threadDisposition: "broken",
-      });
-      assert.equal(h.subagents()[0]?.status, "failed");
-      assert.deepEqual(
-        h.requests().map((request) => request.status),
-        ["cancelled"],
-      );
-      const again = yield* thread.startTurn("hi").pipe(Effect.flip);
-      assert.equal(again._tag, "ProviderAdapterProtocolError");
-      assert.include(again.message, "not registered");
-    }),
+            ),
+          ]),
+        );
+        const thread = yield* h.ensureThread({
+          existingProviderThread: baseProviderThread(yield* DateTime.now),
+          runtimePolicy: policy("full-access", target),
+        });
+        assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+        assert.equal(h.subagents()[0]?.status, "running");
+        yield* thread.startTurn("hi").pipe(Effect.ignore);
+        assert.deepInclude(yield* h.awaitEventOf("turn.terminal", (e) => e.status === "failed"), {
+          threadDisposition: "broken",
+        });
+        assert.equal(h.subagents()[0]?.status, "failed");
+        assert.deepEqual(
+          h.requests().map((request) => request.status),
+          ["cancelled"],
+        );
+        const again = yield* thread.startTurn("hi").pipe(Effect.flip);
+        assert.equal(again._tag, "ProviderAdapterProtocolError");
+        assert.include(again.message, "not registered");
+      }),
   );
 
   it.effect.each([
@@ -2166,7 +2174,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   it.effect("reads own attachments without asking and keeps asking for another thread's", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-oc2-own-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-oc2-own-" });
       const attachmentsDir = `${root}/attachments`;
       yield* fs.makeDirectory(attachmentsDir);
       yield* fs.symlink(attachmentsDir, `${root}/link`);
@@ -2560,7 +2568,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     (delivery) =>
       Effect.gen(function* () {
         const nextId = MessageId.make(`message:${threadId}:steer:2`);
-        const nextInbox = `msg_t3_steer_${SESSION}:${nextId}`;
+        const nextInbox = `${OLD_OPENCODE_MESSAGE}steer_${SESSION}:${nextId}`;
         const reconnect = reconnected(
           {},
           "succeeded",
@@ -2813,10 +2821,10 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         [
           ...promptSeq("<any>", PROMPT_ID),
           execStart(),
-          ...steerSeq(`msg_t3_steer_${SESSION}:${firstMessage}`, "steered"),
+          ...steerSeq(`${OLD_OPENCODE_MESSAGE}steer_${SESSION}:${firstMessage}`, "steered"),
           execOk(),
           ...inbox,
-          ...steerSeq(`msg_t3_steer_${SESSION}:${secondMessage}`, "steered"),
+          ...steerSeq(`${OLD_OPENCODE_MESSAGE}steer_${SESSION}:${secondMessage}`, "steered"),
           ...history,
           ...inbox,
           ...history,
@@ -3556,48 +3564,50 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect.each(["html_preview", "mcp__acme__edit_document", "t3u-1a2b3c4d-github_search_issues"])(
-    "keeps MCP %s as a dynamic tool through its lifecycle",
-    (toolName) =>
-      Effect.gen(function* () {
-        const name = toolName === "html_preview" ? `t3-code-web_${toolName}` : toolName;
-        const input = { html: "<p>Preview</p>" };
-        const { harness, thread } = yield* openResumed([
-          ...promptSeq(),
-          ...toolOk(
-            "call-wait",
-            name,
-            input,
-            [
-              { type: "text", text: "Reviewed" },
-              { type: "file", uri: "data:image/png;base64,iVBORw0KGgo=", mime: "image/png" },
-            ],
-            {},
-            true,
-          ),
-          execOk(),
-        ]);
-        yield* thread.turn("hi");
-        const items = harness
-          .eventsOf("turn_item.updated")
-          .flatMap((e) =>
-            e.turnItem.nativeItemRef?.nativeId?.endsWith("call-wait") ? [e.turnItem] : [],
-          );
-        assert.deepEqual(
-          items.map((i) => [i.type, i.status]),
+  it.effect.each([
+    "html_preview",
+    "mcp__acme__edit_document",
+    "meshu-1a2b3c4d-github_search_issues",
+  ])("keeps MCP %s as a dynamic tool through its lifecycle", (toolName) =>
+    Effect.gen(function* () {
+      const name = toolName === "html_preview" ? `meshrouter-web_${toolName}` : toolName;
+      const input = { html: "<p>Preview</p>" };
+      const { harness, thread } = yield* openResumed([
+        ...promptSeq(),
+        ...toolOk(
+          "call-wait",
+          name,
+          input,
           [
-            ["dynamic_tool", "running"],
-            ["dynamic_tool", "running"],
-            ["dynamic_tool", "completed"],
+            { type: "text", text: "Reviewed" },
+            { type: "file", uri: "data:image/png;base64,iVBORw0KGgo=", mime: "image/png" },
           ],
+          {},
+          true,
+        ),
+        execOk(),
+      ]);
+      yield* thread.turn("hi");
+      const items = harness
+        .eventsOf("turn_item.updated")
+        .flatMap((e) =>
+          e.turnItem.nativeItemRef?.nativeId?.endsWith("call-wait") ? [e.turnItem] : [],
         );
-        const last = items.at(-1);
-        assert.equal(last?.type === "dynamic_tool" ? last.toolName : null, name);
-        assert.deepEqual(last?.type === "dynamic_tool" ? last.input : null, input);
-        assert.deepEqual(toolOutputImages(last?.type === "dynamic_tool" ? last.output : null), [
-          { mimeType: "image/png", data: "iVBORw0KGgo=" },
-        ]);
-      }),
+      assert.deepEqual(
+        items.map((i) => [i.type, i.status]),
+        [
+          ["dynamic_tool", "running"],
+          ["dynamic_tool", "running"],
+          ["dynamic_tool", "completed"],
+        ],
+      );
+      const last = items.at(-1);
+      assert.equal(last?.type === "dynamic_tool" ? last.toolName : null, name);
+      assert.deepEqual(last?.type === "dynamic_tool" ? last.input : null, input);
+      assert.deepEqual(toolOutputImages(last?.type === "dynamic_tool" ? last.output : null), [
+        { mimeType: "image/png", data: "iVBORw0KGgo=" },
+      ]);
+    }),
   );
 
   it.effect.each(["completed", "error", "cancelled"] as const)(
@@ -3696,7 +3706,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
-        const server = "t3-code-c26f2f1fb6fbbcc2";
+        const server = "meshrouter-c26f2f1fb6fbbcc2";
         const pages = [
           { html: "<p>orbits</p>", title: "Orbits", height: 480 },
           { html: "<p>scale</p>", title: "Scale", height: 1490 },
@@ -3773,7 +3783,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
                 tc("search", { query: "html" }),
                 tc(`${server}.html_preview`, { html: pages[0]!.html, width: 728 }),
                 tc(`${server}.html_render`, pages[0]!),
-                tc("t3-code-thread_other.html_render", pages[1]!),
+                tc("meshrouter-thread_other.html_render", pages[1]!),
                 tc(`${server}.html_render`, pages[1]!),
               ],
               truncated: false,
@@ -3907,14 +3917,14 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   );
 
   it.effect(
-    "re-registers T3 MCP each turn, drops instructions on failure, and names servers within limits",
+    "re-registers MeshRouter MCP each turn, drops instructions on failure, and names servers within limits",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
         yield* setMcpSession(mcp);
-        const server = "t3-code-c26f2f1fb6fbbcc2";
-        const addT3 = out("mcp.add", {
+        const server = "meshrouter-c26f2f1fb6fbbcc2";
+        const addMesh = out("mcp.add", {
           server,
           "location[directory]": WORK,
           config: {
@@ -3927,16 +3937,16 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         const prompts: Array<unknown> = [];
         const { thread } = yield* openResumed(
           [
-            addT3,
+            addMesh,
             reply("mcp.add", null),
             ...listMcp(server, "connected"),
             ...promptSeq(),
             execOk(),
-            addT3,
+            addMesh,
             reply("mcp.add", { status: 500, body: { message: "MCP unavailable" } }),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: "t3-code",
+              key: "meshrouter",
               value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
             }),
             ...promptSeq(),
@@ -3959,23 +3969,23 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           "thread:project:ce04e4e2-6c29-4ff0-a1d7-b089dd63e258:d3b2d715-c4a1-4b63-bb65-1634c3a3a8c5",
           "d4ecfe87-382d-47a5-80cc-e86859fc985e",
         ];
-        const names = yield* Effect.forEach(ids, t3McpServerName);
+        const names = yield* Effect.forEach(ids, meshMcpServerName);
         for (const name of names) {
-          assert.match(name, /^t3-code-[0-9a-f]{16}$/);
-          for (const tool of T3_MCP_TOOL_NAMES) assert.isAtMost(`${name}_${tool}`.length, 64);
+          assert.match(name, /^meshrouter-[0-9a-f]{16}$/);
+          for (const tool of MESH_MCP_TOOL_NAMES) assert.isAtMost(`${name}_${tool}`.length, 64);
         }
         assert.equal(new Set(names).size, ids.length);
-        assert.equal(names[0], "t3-code-63abb5df2b188bdd");
-        assert.equal(yield* t3McpServerName(threadId), server);
+        assert.equal(names[0], "meshrouter-63abb5df2b188bdd");
+        assert.equal(yield* meshMcpServerName(threadId), server);
       }),
   );
 
-  it.effect("reconnects T3 MCP that OpenCode left failed before prompting", () =>
+  it.effect("reconnects MeshRouter MCP that OpenCode left failed before prompting", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const target = { server: "t3-code-c26f2f1fb6fbbcc2", "location[directory]": WORK };
+      const target = { server: "meshrouter-c26f2f1fb6fbbcc2", "location[directory]": WORK };
       const { thread } = yield* openResumed(
         [
           // OpenCode ignores an unchanged config, so the add succeeds and the server stays failed.
@@ -3993,7 +4003,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...listMcp(target.server, "failed"),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: "t3-code",
+            key: "meshrouter",
             value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
           }),
           ...promptSeq(),
@@ -4007,20 +4017,20 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("registers T3 MCP where the agent moved its session", () =>
+  it.effect("registers MeshRouter MCP where the agent moved its session", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
       yield* setMcpSession(mcp);
-      const server = "t3-code-c26f2f1fb6fbbcc2";
+      const server = "meshrouter-c26f2f1fb6fbbcc2";
       const moved = "/work/opencode2-moved";
-      const addT3 = (directory: string) => [
+      const addMesh = (directory: string) => [
         ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),
         ...listMcp(server, "connected", directory),
       ];
       const { thread } = yield* openResumed(
         [
-          ...addT3(WORK),
+          ...addMesh(WORK),
           ...promptSeq(),
           ev("session.moved", {
             sessionID: SESSION,
@@ -4029,7 +4039,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           }),
           execOk(),
           ...req("mcp.remove", { server, "location[directory]": WORK }),
-          ...addT3(moved),
+          ...addMesh(moved),
           ...promptSeq(),
           execOk(),
           ...req("mcp.remove", { server, "location[directory]": moved }),
@@ -4041,65 +4051,67 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("registers T3 MCP where the session moved while the event stream was down", () =>
-    Effect.gen(function* () {
-      const mcp = yield* McpProviderSessions.McpProviderSessions;
-      yield* Effect.addFinalizer(() => mcp.clear(threadId));
-      yield* setMcpSession(mcp);
-      const server = "t3-code-c26f2f1fb6fbbcc2";
-      const moved = "/work/opencode2-moved";
-      const addT3 = (directory: string) => [
-        ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),
-        ...listMcp(server, "connected", directory),
-      ];
-      const inventory = [
-        ...req("rpc.call", "<any>", { output: null }),
-        ...reqData("job.list", { kind: "shell" }, []),
-      ];
-      const reconnectedAgain = yield* Deferred.make<void>();
-      let refreshing = false;
-      const { thread } = yield* openResumed(
-        [
-          ...addT3(WORK),
-          ...promptSeq("<any>", PROMPT_ID),
-          ...reconnected({}, "succeeded", {}, [], inventory),
-          // A second gap hides the move while the first directory read is in flight.
-          ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
-          { type: "runtime_exit", status: "success" },
-          out("event.subscribe"),
-          ...inventory,
-          ...reqData(
-            "session.get",
-            { sessionID: SESSION },
-            sessionInfo({ location: { directory: moved } }),
-          ),
-          ...addT3(moved),
-          ...promptSeq(),
-          execOk(),
-          ...req("mcp.remove", { server, "location[directory]": moved }),
-        ],
-        {
-          version: "2.2.6",
-          processExit: Effect.never,
-          beforeResponse: (path) => {
-            if (!refreshing) return Effect.void;
-            if (path.endsWith("/job"))
-              return Deferred.succeed(reconnectedAgain, undefined).pipe(Effect.asVoid);
-            return path.endsWith(SESSION) ? Deferred.await(reconnectedAgain) : Effect.void;
+  it.effect(
+    "registers MeshRouter MCP where the session moved while the event stream was down",
+    () =>
+      Effect.gen(function* () {
+        const mcp = yield* McpProviderSessions.McpProviderSessions;
+        yield* Effect.addFinalizer(() => mcp.clear(threadId));
+        yield* setMcpSession(mcp);
+        const server = "meshrouter-c26f2f1fb6fbbcc2";
+        const moved = "/work/opencode2-moved";
+        const addMesh = (directory: string) => [
+          ...req("mcp.add", { server, "location[directory]": directory, config: "<any>" }),
+          ...listMcp(server, "connected", directory),
+        ];
+        const inventory = [
+          ...req("rpc.call", "<any>", { output: null }),
+          ...reqData("job.list", { kind: "shell" }, []),
+        ];
+        const reconnectedAgain = yield* Deferred.make<void>();
+        let refreshing = false;
+        const { thread } = yield* openResumed(
+          [
+            ...addMesh(WORK),
+            ...promptSeq("<any>", PROMPT_ID),
+            ...reconnected({}, "succeeded", {}, [], inventory),
+            // A second gap hides the move while the first directory read is in flight.
+            ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+            { type: "runtime_exit", status: "success" },
+            out("event.subscribe"),
+            ...inventory,
+            ...reqData(
+              "session.get",
+              { sessionID: SESSION },
+              sessionInfo({ location: { directory: moved } }),
+            ),
+            ...addMesh(moved),
+            ...promptSeq(),
+            execOk(),
+            ...req("mcp.remove", { server, "location[directory]": moved }),
+          ],
+          {
+            version: "2.2.6",
+            processExit: Effect.never,
+            beforeResponse: (path) => {
+              if (!refreshing) return Effect.void;
+              if (path.endsWith("/job"))
+                return Deferred.succeed(reconnectedAgain, undefined).pipe(Effect.asVoid);
+              return path.endsWith(SESSION) ? Deferred.await(reconnectedAgain) : Effect.void;
+            },
           },
-        },
-      );
-      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
-      refreshing = true;
-      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
-    }),
+        );
+        assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+        refreshing = true;
+        assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+      }),
   );
 
   it.effect("keeps a thread's own MCP servers and skill switches in step with settings", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
-      const uMcp = (s: string) => `t3u-c26f2f1f-${s}`;
+      const uMcp = (s: string) => `meshu-c26f2f1f-${s}`;
       const setTools = (servers: ReadonlyArray<string>, disabledSkills: ReadonlyArray<string>) =>
         setMcpSession(mcp, {
           servers: servers.map((name) => ({
@@ -4117,7 +4129,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         req("session.update", {
           sessionID: SESSION,
           permissions: [
-            ...externalT3Rules,
+            ...externalMeshRules,
             ...[
               ...servers.map((s) => rule(`${uMcp(s)}_*`, "*", "allow")),
               ...stale.map((s) => rule(`${uMcp(s)}_*`, "*", "deny")),
@@ -4144,7 +4156,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...reqData(
             "session.get",
             { sessionID: SESSION },
-            sessionInfo({ permissions: externalT3Rules }),
+            sessionInfo({ permissions: externalMeshRules }),
           ),
           ...openRequests(),
           ...rulesOut(["docs", "docs_wiki"], ["grill-me"]),
@@ -4156,7 +4168,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...req("mcp.connect", { server: uMcp("docs"), "location[directory]": WORK }),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: "t3-code",
+            key: "meshrouter",
             value: "<any>",
           }),
           ...promptSeq(),
@@ -4203,7 +4215,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
-        const uMcp = (s: string) => `t3u-c26f2f1f-${s}`;
+        const uMcp = (s: string) => `meshu-c26f2f1f-${s}`;
         const servers = ["alpha", "beta", "gamma"];
         yield* setMcpSession(mcp, {
           servers: servers.map((name) => ({
@@ -4226,13 +4238,13 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...reqData(
               "session.get",
               { sessionID: SESSION },
-              sessionInfo({ permissions: externalT3Rules }),
+              sessionInfo({ permissions: externalMeshRules }),
             ),
             ...openRequests(),
             ...req("session.update", {
               sessionID: SESSION,
               permissions: [
-                ...externalT3Rules,
+                ...externalMeshRules,
                 ...servers
                   .map((s) => rule(`${uMcp(s)}_*`, "*", "allow"))
                   .toSorted((x, y) => x.action.length - y.action.length),
@@ -4246,7 +4258,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...req("mcp.connect", target("gamma")),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: "t3-code",
+              key: "meshrouter",
               value: "<any>",
             }),
             ...promptSeq(),
@@ -4262,7 +4274,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           {
             external: true,
             beforeResponse: (path) =>
-              path.endsWith("/t3u-c26f2f1f-alpha") ? Deferred.await(addAlpha) : Effect.void,
+              path.endsWith("/meshu-c26f2f1f-alpha") ? Deferred.await(addAlpha) : Effect.void,
           },
         );
         const thread = yield* harness.ensureThread({
@@ -4286,7 +4298,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     (external) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3 oc2 #images-" });
+        const attachmentsDir = yield* fs.makeTempDirectoryScoped({
+          prefix: "meshrouter oc2 #images-",
+        });
         const [screenshot, chart, missing, unsupported] = [
           imgAttach("12345678", "screen shot.png"),
           imgAttach("abcdefab", "chart.webp", "image/webp"),
@@ -4368,7 +4382,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const attachmentsDir = yield* fs.makeTempDirectoryScoped({
-          prefix: "t3-oc2-stopped-image-",
+          prefix: "mesh-oc2-stopped-image-",
         });
         const image = imgAttach("12345678", "screen.png");
         const path = resolveAttachmentPath({ attachmentsDir, attachment: image })!;
@@ -4474,7 +4488,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   it.effect("does not prompt after Stop when a steer waits on the adapter lock", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-oc2-stop-lock-" });
+      const attachmentsDir = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-oc2-stop-lock-" });
       const image = imgAttach("12345678", "screen.png");
       const path = resolveAttachmentPath({ attachmentsDir, attachment: image })!;
       yield* fs.writeFileString(path, "data");
@@ -4960,7 +4974,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     () =>
       Effect.gen(function* () {
         const now = yield* DateTime.now;
-        const dropped = "msg_t3_turn_run-attempt:dropped:1";
+        const dropped = `${OLD_OPENCODE_MESSAGE}turn_run-attempt:dropped:1` as const;
         const rollbackHeld = yield* Deferred.make<void>();
         const releaseRollback = yield* Deferred.make<void>();
         let listCount = 0;
@@ -5067,8 +5081,8 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     Effect.gen(function* () {
       const now = yield* DateTime.now;
       const [tFirst, tSecond] = [
-        `msg_t3_turn_${SESSION}:attempt:first`,
-        `msg_t3_turn_${SESSION}:attempt:second`,
+        `${OLD_OPENCODE_MESSAGE}turn_${SESSION}:attempt:first`,
+        `${OLD_OPENCODE_MESSAGE}turn_${SESSION}:attempt:second`,
       ];
       const harness = yield* openHarness([
         ...opening,
@@ -5184,7 +5198,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         ...promptSeq("<any>", "msg_recorded_turn_a", SESSION),
         ...req("session.instructions.entry.put", {
           sessionID: OTHER,
-          key: "t3-code",
+          key: "meshrouter",
           value: "<any>",
         }),
         ...promptSeq("<any>", "msg_recorded_turn_b", OTHER),
@@ -5225,11 +5239,11 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             sessionID: FORK,
             permissions: [
               rule("*", "*", "allow"),
-              ...[...new Set(["t3-code-*", `${OLD_MCP_SERVER}-*`])].map((action) =>
+              ...[...new Set(["meshrouter-*", `${OLD_MCP_SERVER}-*`])].map((action) =>
                 rule(action, "*", "deny"),
               ),
-              rule("t3-code-7c81f4ba96860743_*", "*", "allow"),
-              ...[...new Set(["t3u-*", `${OLD_THREAD_SERVER}*`])].map((action) =>
+              rule("meshrouter-7c81f4ba96860743_*", "*", "allow"),
+              ...[...new Set(["meshu-*", `${OLD_THREAD_SERVER}*`])].map((action) =>
                 rule(action, "*", "deny"),
               ),
               browserRule,
@@ -5303,7 +5317,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           sessionID: SESSION,
           item: { type: "user", payload: { text, files: [] }, delivery: "steer" },
         });
-      const late = `msg_t3_turn_${SESSION}:attempt:late`;
+      const late = `${OLD_OPENCODE_MESSAGE}turn_${SESSION}:attempt:late`;
       const { harness, thread } = yield* openResumed([
         inboxPrompt(late, "mine"),
         inboxPrompt("msg_external_a", "first?"),

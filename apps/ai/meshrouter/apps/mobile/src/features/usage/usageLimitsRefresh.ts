@@ -1,6 +1,6 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
+import { refreshUsageLimits } from "@meshrouter/client-runtime/state/usage";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 

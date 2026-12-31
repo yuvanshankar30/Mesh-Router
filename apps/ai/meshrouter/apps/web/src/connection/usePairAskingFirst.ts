@@ -3,7 +3,7 @@ import {
   ConnectionTransientError,
   type ListedComputerError,
   pairAskingFirst,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
 

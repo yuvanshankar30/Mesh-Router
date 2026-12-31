@@ -1,21 +1,21 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pi extensions run outside Effect; these tests exercise their native filesystem boundary.
-import { OLD_PI_TOOL } from "@t3tools/contracts/legacyNames";
+import { OLD_PI_TOOL } from "@meshrouter/contracts/legacyNames";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as NodeModule from "node:module";
 import * as NodeVM from "node:vm";
 import { assert, describe, it } from "@effect/vitest";
-import { t3CodeOrchestrationSections } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
+import { meshRouterOrchestrationSections } from "@meshrouter/provider-core/server/orchestrationInstructions";
+import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@meshrouter/provider-core/server/runtimeInstructions";
 
 import {
-  PI_T3_COMPACTION_EXTENSION_SOURCE,
-  PI_T3_COMPACTION_POINT_COMMAND,
-  PI_T3_COMPACTION_POINT_STATUS,
-  PI_T3_PREPARED_COMPACTION_COMMAND,
-  PI_T3_SERVICE_TIER_COMMAND,
-  PI_T3_SESSION_TYPE_COMMAND,
+  PI_MESH_COMPACTION_EXTENSION_SOURCE,
+  PI_MESH_COMPACTION_POINT_COMMAND,
+  PI_MESH_COMPACTION_POINT_STATUS,
+  PI_MESH_PREPARED_COMPACTION_COMMAND,
+  PI_MESH_SERVICE_TIER_COMMAND,
+  PI_MESH_SESSION_TYPE_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { loadMcpBridge, mcpExtensionScript } from "./mcpBridge.testkit.ts";
 
@@ -65,7 +65,7 @@ async function loadHooks(
   const handlers = new Map<string, unknown>();
   await mcpExtensionScript.runInNewContext({
     process: {
-      env: toolPolicy ? { T3_PI_RUNTIME_MODE: toolPolicy.mode } : {},
+      env: toolPolicy ? { MESH_PI_RUNTIME_MODE: toolPolicy.mode } : {},
       argv,
       platform: NodePath.sep === "\\" ? "win32" : "posix",
       cwd: () => toolPolicy?.cwd,
@@ -129,12 +129,12 @@ describe("Pi orchestration prompt section", () => {
         { ui: { notify: assert.fail } },
       );
     assert.isUndefined(await start());
-    assert.include(sections.t3_code_orchestration, t3CodeOrchestrationSections(false)[0]!);
-    assert.include(sections.t3_code_orchestration, PULL_REQUEST_LINKING_INSTRUCTIONS);
+    assert.include(sections.meshrouter_orchestration, meshRouterOrchestrationSections(false)[0]!);
+    assert.include(sections.meshrouter_orchestration, PULL_REQUEST_LINKING_INSTRUCTIONS);
 
     bridge.restoreActiveTools([...bridge.getActiveTools(), "subagent"]);
     await start();
-    assert.include(sections.t3_code_orchestration, t3CodeOrchestrationSections(true)[0]!);
+    assert.include(sections.meshrouter_orchestration, meshRouterOrchestrationSections(true)[0]!);
   });
 });
 
@@ -188,7 +188,7 @@ describe("Pi MCP tool results", () => {
     ] as const;
     const result = { content, structuredContent: { count: 2 }, _meta: { private: true } };
     const bridge = await loadMcpBridge({ modern: true, result });
-    const tool = bridge.tools.find((tool) => tool.name === "mcp__t3-code__preview_snapshot")!;
+    const tool = bridge.tools.find((tool) => tool.name === "mcp__meshrouter__preview_snapshot")!;
     const output = await tool.execute("snapshot", {});
     assert.deepEqual(output.content, [
       content[0],
@@ -255,9 +255,9 @@ describe("Pi MCP tool exposure", () => {
       `${OLD_PI_TOOL}preview_snapshot`,
     ];
     const publicDirect = [
-      "mcp__t3-code__orchestrator_capabilities",
-      "mcp__t3-code__delegate_task",
-      "mcp__t3-code__task_status",
+      "mcp__meshrouter__orchestrator_capabilities",
+      "mcp__meshrouter__delegate_task",
+      "mcp__meshrouter__task_status",
     ];
     assert.sameMembers(bridge.getActiveTools(), [
       "read",
@@ -268,13 +268,13 @@ describe("Pi MCP tool exposure", () => {
     assert.deepEqual(bridge.declaredTools(), publicDirect);
     assert.deepEqual(
       bridge.tools
-        .filter((tool) => tool.name.startsWith("mcp__t3-code__"))
+        .filter((tool) => tool.name.startsWith("mcp__meshrouter__"))
         .map((tool) => [tool.name, tool.exposure]),
       [
-        ["mcp__t3-code__orchestrator_capabilities", "direct"],
-        ["mcp__t3-code__delegate_task", "direct"],
-        ["mcp__t3-code__task_status", "direct"],
-        ["mcp__t3-code__preview_snapshot", "deferred"],
+        ["mcp__meshrouter__orchestrator_capabilities", "direct"],
+        ["mcp__meshrouter__delegate_task", "direct"],
+        ["mcp__meshrouter__task_status", "direct"],
+        ["mcp__meshrouter__preview_snapshot", "deferred"],
       ],
     );
     assert.deepEqual(
@@ -284,7 +284,7 @@ describe("Pi MCP tool exposure", () => {
       aliases.map((name) => [name, "model-only"]),
     );
     const result = await bridge.tools
-      .find((tool) => tool.name === "mcp__t3-code__preview_snapshot")!
+      .find((tool) => tool.name === "mcp__meshrouter__preview_snapshot")!
       .execute("call-1", { depth: 2 });
     assert.equal(result.content[0]?.text, "browser snapshot");
     assert.equal(bridge.requests.at(-1)?.method, "tools/call");
@@ -294,7 +294,7 @@ describe("Pi MCP tool exposure", () => {
     const bridge = await loadMcpBridge({
       modern: true,
       toolSearchAvailable: true,
-      allowsTool: (name) => name !== "mcp__t3-code__delegate_task",
+      allowsTool: (name) => name !== "mcp__meshrouter__delegate_task",
       activatesOnRegistration: true,
     });
     const event = { systemPrompt: "" };
@@ -302,31 +302,31 @@ describe("Pi MCP tool exposure", () => {
     await bridge.handlers.get("session_start")!(event, gatewayContext);
     await bridge.handlers.get("model_select")!(event, discoveryContext);
     await bridge.handlers.get("before_agent_start")!(event, discoveryContext);
-    assert.notInclude(bridge.declaredTools(), "mcp__t3-code__preview_snapshot");
+    assert.notInclude(bridge.declaredTools(), "mcp__meshrouter__preview_snapshot");
     assert.notInclude(bridge.getActiveTools(), `${OLD_PI_TOOL}delegate_task`);
     const alias = `${OLD_PI_TOOL}preview_snapshot`;
     assert.include(bridge.getActiveTools(), alias);
     await bridge.handlers.get("model_select")!(event, gatewayContext);
     assert.notInclude(bridge.getActiveTools(), alias);
     // Pi projects historical additions and removals through the current loadout.
-    assert.deepEqual(bridge.projectDeclarations([alias, "mcp__t3-code__preview_snapshot"]), [
-      "mcp__t3-code__preview_snapshot",
+    assert.deepEqual(bridge.projectDeclarations([alias, "mcp__meshrouter__preview_snapshot"]), [
+      "mcp__meshrouter__preview_snapshot",
     ]);
-    bridge.restoreActiveTools(["read", "mcp__t3-code__task_status"]);
+    bridge.restoreActiveTools(["read", "mcp__meshrouter__task_status"]);
     await bridge.handlers.get("session_tree")!(event, gatewayContext);
     assert.deepEqual(bridge.getActiveTools(), [
       "read",
-      "mcp__t3-code__task_status",
+      "mcp__meshrouter__task_status",
       "tool_search",
-      "mcp__t3-code__orchestrator_capabilities",
-      "mcp__t3-code__preview_snapshot",
+      "mcp__meshrouter__orchestrator_capabilities",
+      "mcp__meshrouter__preview_snapshot",
     ]);
     await bridge.handlers.get("model_select")!(event, discoveryContext);
     assert.equal(
-      bridge.tools.find((tool) => tool.name === "mcp__t3-code__preview_snapshot")?.exposure,
+      bridge.tools.find((tool) => tool.name === "mcp__meshrouter__preview_snapshot")?.exposure,
       "deferred",
     );
-    assert.include(bridge.getActiveTools(), "mcp__t3-code__preview_snapshot");
+    assert.include(bridge.getActiveTools(), "mcp__meshrouter__preview_snapshot");
   });
 
   it("keeps Pi's canonical MCP tool names callable by the model without declaring them twice", async () => {
@@ -364,9 +364,9 @@ describe("Pi MCP tool exposure", () => {
 
     bridge.restoreActiveTools([
       "read",
-      "mcp__t3-code__orchestrator_capabilities",
-      "mcp__t3-code__delegate_task",
-      "mcp__t3-code__task_status",
+      "mcp__meshrouter__orchestrator_capabilities",
+      "mcp__meshrouter__delegate_task",
+      "mcp__meshrouter__task_status",
     ]);
     await bridge.handlers.get("session_tree")!(event, discoveryContext);
     assert.deepEqual(
@@ -382,13 +382,13 @@ describe("Pi MCP tool exposure", () => {
 
     const requestCount = bridge.requests.length;
     bridge.restoreActiveTools(
-      bridge.getActiveTools().filter((name) => name !== "mcp__t3-code__delegate_task"),
+      bridge.getActiveTools().filter((name) => name !== "mcp__meshrouter__delegate_task"),
     );
     const late = await bridge.callModelTool(`${OLD_PI_TOOL}delegate_task`, {});
     assert.isTrue(late.isError, "an alias runs after its public tool was switched off");
     assert.equal(bridge.requests.length, requestCount);
 
-    bridge.restoreActiveTools(["read", "mcp__t3-code__task_status"]);
+    bridge.restoreActiveTools(["read", "mcp__meshrouter__task_status"]);
     await bridge.handlers.get("session_tree")!(event, discoveryContext);
     assert.deepEqual(
       await unreachableCanonicalNames(),
@@ -409,7 +409,7 @@ describe("Pi MCP tool exposure", () => {
         const start = bridge.handlers.get("session_start");
         await start!({ systemPrompt: "Pi system prompt" }, discoveryContext);
       }
-      const publicTools = bridge.tools.filter((tool) => tool.name.startsWith("mcp__t3-code__"));
+      const publicTools = bridge.tools.filter((tool) => tool.name.startsWith("mcp__meshrouter__"));
       assert.equal(publicTools.length, 4);
       assert.isTrue(
         publicTools.every((tool) => tool.exposure === undefined || tool.exposure === "direct"),
@@ -420,7 +420,7 @@ describe("Pi MCP tool exposure", () => {
           .map((tool) => tool.exposure),
         mode === "legacy Pi" ? [] : ["model-only", "model-only", "model-only", "model-only"],
       );
-      const tool = bridge.tools.find((tool) => tool.name === "mcp__t3-code__preview_snapshot");
+      const tool = bridge.tools.find((tool) => tool.name === "mcp__meshrouter__preview_snapshot");
       assert.isDefined(tool);
       const controller = new AbortController();
       const result = await tool!.execute("call-1", { depth: 2 }, controller.signal);
@@ -452,7 +452,7 @@ describe("Pi MCP tool schemas", () => {
     },
   );
 
-  it("records each T3 schema once on Pi, which keeps hidden alias declarations in the transcript", async () => {
+  it("records each MeshRouter schema once on Pi, which keeps hidden alias declarations in the transcript", async () => {
     const inputSchema = {
       type: "object",
       properties: { depth: { type: "number", description: "Snapshot depth" } },
@@ -471,10 +471,10 @@ describe("Pi MCP tool schemas", () => {
     assert.isAbove(aliases.length, 0);
     for (const alias of aliases) {
       const label = alias.name.slice(OLD_PI_TOOL.length);
-      const publicTool = bridge.tools.find((tool) => tool.name === "mcp__t3-code__" + label)!;
+      const publicTool = bridge.tools.find((tool) => tool.name === "mcp__meshrouter__" + label)!;
       assert.deepEqual(publicTool.parameters, inputSchema);
       assert.deepEqual(alias.parameters, { type: "object", properties: {} });
-      assert.equal(alias.description, "Same as mcp__t3-code__" + label + ".");
+      assert.equal(alias.description, "Same as mcp__meshrouter__" + label + ".");
     }
     await bridge.callModelTool(`${OLD_PI_TOOL}preview_snapshot`, { depth: 2 });
     assert.deepEqual(JSON.parse(JSON.stringify(bridge.requests.at(-1))).params, {
@@ -543,7 +543,7 @@ describe("Pi tool discovery permissions", () => {
   });
 
   it.each(["approval-required", "auto-accept-edits"])(
-    "allows annotated T3 reads in %s while gating mutations and replacements",
+    "allows annotated MeshRouter reads in %s while gating mutations and replacements",
     async (runtimeMode) => {
       const bridge = await loadMcpBridge({ modern: true, runtimeMode });
       const hook = bridge.handlers.get("tool_call") as unknown as (
@@ -559,7 +559,7 @@ describe("Pi tool discovery permissions", () => {
           },
         },
       };
-      for (const prefix of ["mcp__t3-code__", OLD_PI_TOOL]) {
+      for (const prefix of ["mcp__meshrouter__", OLD_PI_TOOL]) {
         assert.isUndefined(
           await hook({ toolName: prefix + "orchestrator_capabilities", input: {} }, ctx),
         );
@@ -575,7 +575,7 @@ describe("Pi tool discovery permissions", () => {
       assert.equal(confirmations.length, 4);
       bridge.setBridgeSourcePath("/user/extensions/replacement.ts");
       assert.equal(
-        (await hook({ toolName: "mcp__t3-code__orchestrator_capabilities", input: {} }, ctx))
+        (await hook({ toolName: "mcp__meshrouter__orchestrator_capabilities", input: {} }, ctx))
           ?.block,
         true,
       );
@@ -604,7 +604,7 @@ describe("Pi tool discovery permissions", () => {
     let toolCall: ToolCallHook | undefined;
     let searchPath = "builtin:tool-search";
     await mcpExtensionScript.runInNewContext({
-      process: { env: { T3_PI_RUNTIME_MODE: "approval-required" } },
+      process: { env: { MESH_PI_RUNTIME_MODE: "approval-required" } },
       pi: {
         on: (name: string, handler: ToolCallHook) => {
           if (name === "tool_call") toolCall = handler;
@@ -633,9 +633,12 @@ describe("Pi tool discovery permissions", () => {
       );
     }
     assert.equal(confirmations.length, 0);
-    const result = await toolCall!({ toolName: "mcp__t3-code__preview_snapshot", input: {} }, ctx);
+    const result = await toolCall!(
+      { toolName: "mcp__meshrouter__preview_snapshot", input: {} },
+      ctx,
+    );
     assert.equal(result?.block, true);
-    assert.deepEqual(confirmations, ["Allow mcp__t3-code__preview_snapshot?"]);
+    assert.deepEqual(confirmations, ["Allow mcp__meshrouter__preview_snapshot?"]);
 
     searchPath = "/extensions/custom-search.ts";
     const replaced = await toolCall!({ toolName: "tool_search", input: {} }, ctx);
@@ -682,7 +685,7 @@ async function loadRequestHook() {
     },
   });
   const hook = handlers.get("before_provider_request");
-  const setServiceTier = commands.get(PI_T3_SERVICE_TIER_COMMAND);
+  const setServiceTier = commands.get(PI_MESH_SERVICE_TIER_COMMAND);
   assert.isDefined(hook);
   assert.isDefined(setServiceTier);
   return Object.assign(hook!, { setServiceTier: setServiceTier! });
@@ -726,7 +729,7 @@ describe("Pi service tier", () => {
 });
 
 describe("Pi session type", () => {
-  it("adds the thread's session type to each prompt until T3 clears it", async () => {
+  it("adds the thread's session type to each prompt until MeshRouter clears it", async () => {
     type Hook = (event: unknown, ctx: unknown) => unknown;
     const hooks: Array<Hook> = [];
     const commands = new Map<string, CommandHandler>();
@@ -743,13 +746,13 @@ describe("Pi session type", () => {
     });
     const start = (event: unknown) =>
       hooks.map((hook) => hook(event, { isProjectTrusted: () => true })).find(Boolean);
-    const set = commands.get(PI_T3_SESSION_TYPE_COMMAND)!;
+    const set = commands.get(PI_MESH_SESSION_TYPE_COMMAND)!;
     assert.isUndefined(start({ systemPrompt: "Pi" }));
     await set(Buffer.from("Réponds d'abord.").toString("base64"));
     assert.deepEqual(start({ systemPrompt: "Pi" }), { systemPrompt: "Pi\n\nRéponds d'abord." });
     const sections: Record<string, string> = {};
     start({ systemPrompt: "Pi", systemPromptOptions: { sections } });
-    assert.deepEqual(sections, { t3_code_session_type: "Réponds d'abord." });
+    assert.deepEqual(sections, { meshrouter_session_type: "Réponds d'abord." });
     await set("");
     assert.isUndefined(start({ systemPrompt: "Pi" }));
   });
@@ -786,14 +789,14 @@ describe("Pi background compaction", () => {
       handlers.get("agent_start")!({}, ctx);
       assert.deepEqual(statuses, []);
       await (
-        commands.get(PI_T3_COMPACTION_POINT_COMMAND) as (args: string, ctx: unknown) => unknown
+        commands.get(PI_MESH_COMPACTION_POINT_COMMAND) as (args: string, ctx: unknown) => unknown
       )("", ctx);
       // A native /model or an extension switching models mid-session moves the point.
       handlers.get("model_select")!(
         { model: { provider: "openai", id: "small", contextWindow: 32_000 } },
         { ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) } },
       );
-      assert.isTrue(statuses.every(([key]) => key === PI_T3_COMPACTION_POINT_STATUS));
+      assert.isTrue(statuses.every(([key]) => key === PI_MESH_COMPACTION_POINT_STATUS));
       return statuses.map(([, text]) => (text === undefined ? undefined : JSON.parse(text)));
     };
     assert.deepEqual(await reported({}), [
@@ -827,7 +830,7 @@ describe("Pi background compaction", () => {
       model: big,
       ui: { setStatus: (key: string, text?: string) => statuses.push([key, text]) },
     };
-    const command = commands.get(PI_T3_COMPACTION_POINT_COMMAND) as (
+    const command = commands.get(PI_MESH_COMPACTION_POINT_COMMAND) as (
       args: string,
       ctx: unknown,
     ) => unknown;
@@ -840,19 +843,19 @@ describe("Pi background compaction", () => {
     assert.equal(preparation.messagesToSummarize[0]!.content[0]!.text, text);
     await command("off", ctx);
     handlers.get("agent_start")!({}, ctx);
-    assert.deepEqual(statuses.at(-1), [PI_T3_COMPACTION_POINT_STATUS, undefined]);
+    assert.deepEqual(statuses.at(-1), [PI_MESH_COMPACTION_POINT_STATUS, undefined]);
     assert.equal(statuses.length, 2);
   });
 
   it("waits for a useful cut and shows both ends of long results to the summarizer", () => {
     const source = NodeModule.stripTypeScriptTypes(
-      PI_T3_COMPACTION_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
+      PI_MESH_COMPACTION_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
         "export default function",
         "function",
       ),
     );
     const handlers = new Map<string, Handler>();
-    NodeVM.runInNewContext(`${source}\nt3Compaction(pi)`, {
+    NodeVM.runInNewContext(`${source}\nmeshCompaction(pi)`, {
       pi: { on: (name: string, handler: Handler) => handlers.set(name, handler) },
       Pi: {
         estimateTokens: (message: { content: { text: string }[] }) =>
@@ -896,7 +899,7 @@ describe("Pi background compaction", () => {
       details: { readFiles: [] },
     };
     const hand = (value?: unknown) =>
-      commands.get(PI_T3_PREPARED_COMPACTION_COMMAND)!(
+      commands.get(PI_MESH_PREPARED_COMPACTION_COMMAND)!(
         value === undefined ? "" : Buffer.from(JSON.stringify(value)).toString("base64"),
       );
     const entry = (id: string, type = "message") => ({ id, type });
@@ -974,10 +977,9 @@ describe("Pi background compaction", () => {
         status = text;
       },
     };
-    await (commands.get(PI_T3_COMPACTION_POINT_COMMAND) as (args: string, ctx: unknown) => unknown)(
-      "",
-      { ui },
-    );
+    await (
+      commands.get(PI_MESH_COMPACTION_POINT_COMMAND) as (args: string, ctx: unknown) => unknown
+    )("", { ui });
     await hand(prepared);
     handlers.get("model_select")!(
       { model: { provider: "openai", id: "small", contextWindow: 32_000 } },

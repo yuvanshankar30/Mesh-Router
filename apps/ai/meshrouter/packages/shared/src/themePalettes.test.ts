@@ -1,12 +1,12 @@
-import { OLD_THEME_DEFAULT, OLD_THEME_ROSE } from "@t3tools/contracts/legacyNames";
+import { OLD_THEME_DEFAULT, OLD_THEME_ROSE } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   BUILT_IN_THEME_IDS,
   savedThemeId,
   shownThemeId,
-  T3_CODE_DARK_THEME_COLORS,
-  T3_CODE_LIGHT_THEME_COLORS,
+  DEFAULT_DARK_THEME_COLORS,
+  DEFAULT_LIGHT_THEME_COLORS,
   themeAttribute,
 } from "./themePalettes.ts";
 import { STANDARD_THEME_PREVIEW_COLORS } from "./themePreview.ts";
@@ -34,8 +34,8 @@ function spread(hex: string) {
 }
 
 describe.each([
-  ["light", T3_CODE_LIGHT_THEME_COLORS],
-  ["dark", T3_CODE_DARK_THEME_COLORS],
+  ["light", DEFAULT_LIGHT_THEME_COLORS],
+  ["dark", DEFAULT_DARK_THEME_COLORS],
 ] as const)("default palette, %s", (appearance, colors) => {
   it.each([
     "focus",

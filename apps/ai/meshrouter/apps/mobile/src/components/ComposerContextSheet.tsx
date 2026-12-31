@@ -4,18 +4,18 @@ import { Button } from "./ui/Button";
 import * as Dialog from "./ui/Dialog";
 import { useOpenPullRequest } from "../native/useOpenPullRequest";
 import { SourceFileSurface } from "../features/files/SourceFileSurface";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { filePreviewKind } from "@meshrouter/shared/filePreview";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
   ElementContextSource,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/contracts/composerContext";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { formatAttachmentSize } from "@meshrouter/client-runtime/state/attachments";
 import { useFormattingLocale } from "../i18n/formattingLocale";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
-import { videoMimeType } from "@t3tools/shared/video";
+import { videoMimeType } from "@meshrouter/shared/video";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

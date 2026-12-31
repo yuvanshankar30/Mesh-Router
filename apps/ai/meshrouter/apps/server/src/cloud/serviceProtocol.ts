@@ -1,7 +1,7 @@
-import { envNamesOf } from "@t3tools/contracts/envNames";
-import { OLD_LOG_FOLDER, OLD_SERVICE, OLD_SERVICE_LABEL } from "@t3tools/contracts/legacyNames";
-import { LOG_FOLDER, SERVICE, SERVICE_LABEL } from "@t3tools/contracts/names";
-import type { ServerSelfUpdateOutcome } from "@t3tools/contracts/server";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import { OLD_LOG_FOLDER, OLD_SERVICE, OLD_SERVICE_LABEL } from "@meshrouter/contracts/legacyNames";
+import { LOG_FOLDER, SERVICE, SERVICE_LABEL } from "@meshrouter/contracts/names";
+import type { ServerSelfUpdateOutcome } from "@meshrouter/contracts/server";
 
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
 // replaces only the child, so an installed protocol-3 launcher stays until a local update or
@@ -14,12 +14,12 @@ export const isSupportedLauncherProtocol = (
   protocol: unknown,
 ): protocol is SupportedLauncherProtocol =>
   protocol === 3 || protocol === SERVICE_LAUNCHER_PROTOCOL;
-export const SERVICE_LAUNCHER_CONTEXT_ENV = "T3_SERVICE_LAUNCHER_CONTEXT";
+export const SERVICE_LAUNCHER_CONTEXT_ENV = "MESH_SERVICE_LAUNCHER_CONTEXT";
 export const SERVICE_ENV_FILE = "service.env";
 export const SERVICE_STATE_FILE = "service-state.json";
 /** Set by the unit or launch agent to its own file name, so the launcher can
     find the definition that started it. */
-export const SERVICE_UNIT_ENV = "T3_BOOT_SERVICE_UNIT";
+export const SERVICE_UNIT_ENV = "MESH_BOOT_SERVICE_UNIT";
 /**
  * What the service and its files are called on this computer. A service that an earlier version installed keeps its
  * names, so there are never two of them on one data folder.
@@ -98,7 +98,7 @@ export const disabledServiceTask = (taskXml: string): string =>
 
 export function serviceUnitEnvironmentValueOf(
   contents: string,
-  name: "T3CODE_HOME" | "T3CODE_INSTALL_BIN_DIR",
+  name: "MESHROUTER_HOME" | "MESHROUTER_INSTALL_BIN_DIR",
 ): string | undefined {
   for (const spelling of envNamesOf(name)) {
     const systemd = new RegExp(`^Environment=${spelling}=(.*)$`, "m").exec(contents)?.[1];
@@ -112,7 +112,7 @@ export function serviceUnitEnvironmentValueOf(
 }
 
 export function serviceUnitBaseDirOf(contents: string): string | undefined {
-  const unix = serviceUnitEnvironmentValueOf(contents, "T3CODE_HOME");
+  const unix = serviceUnitEnvironmentValueOf(contents, "MESHROUTER_HOME");
   if (unix !== undefined) return unix;
   const task = /<Arguments>[^<]* "--base-dir" "([^"]*)"/.exec(contents)?.[1];
   return task === undefined ? undefined : unquoteWindowsArgument(task);

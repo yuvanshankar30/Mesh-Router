@@ -1,7 +1,7 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { AuthSessionState } from "@t3tools/contracts/auth";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { RelayEnvironmentEndpointFailure } from "@t3tools/contracts/relay";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { AuthSessionState } from "@meshrouter/contracts/auth";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
+import { RelayEnvironmentEndpointFailure } from "@meshrouter/contracts/relay";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

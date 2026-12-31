@@ -1,6 +1,6 @@
 import { RegistryProvider } from "@effect/atom-react";
-import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { formatComposerModelMention } from "@meshrouter/client-runtime/composer-model-mentions";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "vite-plus/test";
-import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
+import { parseKeybindingShortcut } from "@meshrouter/shared/keybindings";
 import { resolveShortcutCommand } from "../../keybindings";
 
 import { keybindingFromKeyboardEvent } from "./KeybindingsSettings.logic";

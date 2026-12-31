@@ -1,5 +1,5 @@
-import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
-import { Quiescence } from "@t3tools/shared/Quiescence";
+import { projectComposerContextForProvider } from "@meshrouter/shared/composerContextReferences";
+import { Quiescence } from "@meshrouter/shared/Quiescence";
 import {
   EventId,
   MessageId,
@@ -10,9 +10,9 @@ import {
   ThreadId,
   type NodeId,
   type RunId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { withMessageSenderNote } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { withMessageSenderNote } from "@meshrouter/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -21,7 +21,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import { isSlashCommandMessage, withInlineContext } from "./ContextHandoffDelivery.ts";
 import * as EventSink from "./EventSink.ts";
@@ -107,7 +107,7 @@ export interface ProviderTurnControlServiceV2Shape {
 export class ProviderTurnControlServiceV2 extends Context.Service<
   ProviderTurnControlServiceV2,
   ProviderTurnControlServiceV2Shape
->()("t3/orchestration-v2/ProviderTurnControlService/ProviderTurnControlServiceV2") {}
+>()("meshrouter/orchestration-v2/ProviderTurnControlService/ProviderTurnControlServiceV2") {}
 
 export const layer: Layer.Layer<
   ProviderTurnControlServiceV2,

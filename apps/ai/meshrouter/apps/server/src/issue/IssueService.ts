@@ -10,7 +10,7 @@ import * as Exit from "effect/Exit";
 import * as Hash from "effect/Hash";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   IssueOperationError,
   IssueTrackerKind,
@@ -41,10 +41,10 @@ import {
   type IssueTrackerSummary,
   type IssueTrackerProjectBinding,
   type IssueUpdateInput,
-} from "@t3tools/contracts/issue";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+} from "@meshrouter/contracts/issue";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
+import * as SourceControlRateLimit from "@meshrouter/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerError,
   isStandaloneIssueTracker,
@@ -53,9 +53,9 @@ import {
   type StandaloneIssueTrackerApi,
   type TrackerIssueDetail,
   type TrackerIssueLink,
-} from "@t3tools/source-control-core/server/IssueTracker";
-import { asIssueTrackerAccount } from "@t3tools/source-control-core/server/IssueTrackerHost";
-import { parseUrl } from "@t3tools/shared/url";
+} from "@meshrouter/source-control-core/server/IssueTracker";
+import { asIssueTrackerAccount } from "@meshrouter/source-control-core/server/IssueTrackerHost";
+import { parseUrl } from "@meshrouter/shared/url";
 
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import {
@@ -269,7 +269,7 @@ export class IssueService extends Context.Service<
       IssueError
     >;
   }
->()("t3/issue/IssueService") {}
+>()("meshrouter/issue/IssueService") {}
 
 const make = Effect.gen(function* () {
   const registry = yield* IssueTrackerRegistry.IssueTrackerRegistry;

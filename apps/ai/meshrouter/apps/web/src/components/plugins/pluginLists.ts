@@ -1,13 +1,13 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type InstalledPlugin,
   PLUGINS_PAGE_SIZE,
   type PluginItem,
   type PluginSectionId,
   type PluginsSearchInput,
-} from "@t3tools/contracts/plugins";
-import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/plugins";
+import { isProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

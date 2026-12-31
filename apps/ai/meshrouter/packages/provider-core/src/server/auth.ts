@@ -4,8 +4,8 @@ import type {
   ProviderAuthRespondInput,
   ProviderAuthState,
   ProviderSetupError,
-} from "@t3tools/contracts/providerSetup";
-import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
+} from "@meshrouter/contracts/providerSetup";
+import { OLD_OWNER } from "@meshrouter/contracts/legacyNames";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
 import type * as Stream from "effect/Stream";

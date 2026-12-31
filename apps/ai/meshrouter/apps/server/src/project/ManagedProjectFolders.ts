@@ -1,8 +1,8 @@
-import { CommandId, ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
-import { GitCommandError, type GitManagerServiceError } from "@t3tools/contracts/git";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import { VcsProcessSpawnError } from "@t3tools/contracts/vcs";
-import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
+import { CommandId, ProjectId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { GitCommandError, type GitManagerServiceError } from "@meshrouter/contracts/git";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import { VcsProcessSpawnError } from "@meshrouter/contracts/vcs";
+import { foldLatinDiacritics, newProjectFolderName } from "@meshrouter/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -37,7 +37,7 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
     if (this.repositoryRoot === undefined) {
       return "Threads without a project are not available on this environment.";
     }
-    return `Threads without a project are off because the MeshRouter home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point T3CODE_HOME (or --base-dir) at a folder outside it. Then restart MeshRouter.`;
+    return `Threads without a project are off because the MeshRouter home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point MESHROUTER_HOME (or --base-dir) at a folder outside it. Then restart MeshRouter.`;
   }
 }
 
@@ -149,7 +149,7 @@ export class ManagedProjectFolders extends Context.Service<
       NamedProjectError
     >;
   }
->()("t3/project/ManagedProjectFolders") {}
+>()("meshrouter/project/ManagedProjectFolders") {}
 
 const folderWords = (text: string) =>
   foldLatinDiacritics(text)
@@ -348,7 +348,7 @@ const make = Effect.gen(function* () {
         ),
   );
   const settledScratchRoot = probe.pipe(
-    // oxlint-disable-next-line t3code/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
+    // oxlint-disable-next-line meshrouter/no-unbounded-retry -- the scratch folder can appear at any time; backs off to a minute until the scope closes
     Effect.retry({ schedule: settledProbeRetry }),
     Effect.orElseSucceed(() =>
       Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir })),

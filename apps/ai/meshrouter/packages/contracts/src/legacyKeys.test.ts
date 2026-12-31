@@ -40,7 +40,7 @@ describe("fields with a name from before", () => {
         freeBytes: 1,
         totalBytes: 2,
         [OLD_OWN_STORAGE_KEY]: true,
-      }).isT3Storage,
+      }).isMeshStorage,
     ).toBe(true);
     roundTrips(ResourceTelemetryGroups, {
       backend: aggregate,
@@ -67,7 +67,7 @@ describe("fields with a name from before", () => {
         records: 1,
         unpricedRecords: 0,
         sessions: 1,
-      }).t3CostUsd,
+      }).meshCostUsd,
     ).toBe(1);
   });
 
@@ -82,7 +82,7 @@ describe("fields with a name from before", () => {
         desktopBootstrapToken: "test",
         tailscaleServeEnabled: false,
         tailscaleServePort: 443,
-      }).t3Home,
+      }).meshHome,
     ).toBe("/home/me/data");
   });
 });

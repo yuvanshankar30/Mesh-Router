@@ -1,7 +1,7 @@
-import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@t3tools/contracts/auth";
-import type { AuthSessionId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
-import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@meshrouter/contracts/auth";
+import type { AuthSessionId } from "@meshrouter/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@meshrouter/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@meshrouter/contracts/managedPolicy";
 import {
   type PeerLinkClientPairingCredential,
   type PeerLinkClientPairingInput,
@@ -9,7 +9,7 @@ import {
   type PeerLinkClientPairingResult,
   type PeerLinkLinkPairingInput,
   PeerLinkError,
-} from "@t3tools/contracts/peerLink";
+} from "@meshrouter/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -59,7 +59,7 @@ export class PeerClientPairingIssuer extends Context.Service<
       | EnvironmentAuth.ServerAuthInternalError
     >;
   }
->()("t3/peer/PeerClientPairing/PeerClientPairingIssuer") {}
+>()("meshrouter/peer/PeerClientPairing/PeerClientPairingIssuer") {}
 
 /**
  * The linking side: gets a client of this environment a pairing credential for an environment
@@ -84,7 +84,7 @@ export class PeerClientPairing extends Context.Service<
       client: { readonly sessionId: AuthSessionId },
     ) => Effect.Effect<PeerLinkClientPairingResult, PeerLinkError>;
   }
->()("t3/peer/PeerClientPairing") {}
+>()("meshrouter/peer/PeerClientPairing") {}
 
 const makeIssuer = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -99,7 +99,7 @@ const makeIssuer = Effect.gen(function* () {
       return yield* new PeerClientPairingRefused({ reason: "disabled", message: disabled });
     }
     // A full-access link's agents already run as this machine's user and could run
-    // `t3 auth pairing create` themselves, so minting here adds no power. Any lower link would
+    // `meshrouter auth pairing create` themselves, so minting here adds no power. Any lower link would
     // gain more than it holds, and so would one an administrator's ceiling holds below full access.
     if (
       !caller.peerLink ||

@@ -2,13 +2,13 @@ import {
   AuthProvidersManageScope,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import {
   isManagedDriverAllowed,
   isManagedSettingPath,
   type ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -16,8 +16,8 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceMutation,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@meshrouter/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
   disallowedProviderMessage,
@@ -27,12 +27,12 @@ import {
   type ProjectSettingsOverrides,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts/settings";
-import type { ProviderSignInKey } from "@t3tools/provider-core/client";
+} from "@meshrouter/contracts/settings";
+import type { ProviderSignInKey } from "@meshrouter/provider-core/client";
 import {
   isProviderAccountFolder,
   openCodeAccountFolder,
-} from "@t3tools/provider-core/server/accountFolder";
+} from "@meshrouter/provider-core/server/accountFolder";
 import { mSource, msg, type M } from "gt-i18n";
 
 import {

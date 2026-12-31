@@ -130,7 +130,7 @@ jobs:
       # Each package starts its own test workers, so only two packages run at once.
       - run: >-
           pnpm exec vp run --no-cache --fail-if-no-match --parallel --concurrency-limit 2
-          --filter './packages/*' --filter ./oxlint-plugin-t3code test
+          --filter './packages/*' --filter ./oxlint-plugin-meshrouter test
         working-directory: apps/ai/meshrouter
 
   phone:

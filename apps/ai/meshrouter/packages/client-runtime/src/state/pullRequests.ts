@@ -1,7 +1,7 @@
 import { msg } from "gt-i18n";
 import { MarkedText, translatableMessage } from "../errors/translatable.ts";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
 import {
   PullRequestActivity,
   PullRequestDetail as PullRequestDetailSchema,
@@ -33,10 +33,10 @@ import {
   type PullRequestRefreshScope,
   type PullRequestState,
   type PullRequestSubscribeRefreshesInput,
-} from "@t3tools/contracts/pullRequest";
-import { PullRequestReviewGuideResult } from "@t3tools/contracts/pullRequestReviewGuide";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/pullRequest";
+import { PullRequestReviewGuideResult } from "@meshrouter/contracts/pullRequestReviewGuide";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";

@@ -1,9 +1,9 @@
 import { shownThreadTitle } from "./operations/threadTitle.ts";
-import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
-import { hostedThreadLink } from "@t3tools/shared/threadLinks";
+import type { ComposerContextClipboardFragment } from "@meshrouter/contracts/composerContextClipboard";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
+import { threadContextRecord } from "@meshrouter/shared/composerContextReferences";
+import { hostedThreadLink } from "@meshrouter/shared/threadLinks";
 
 import { resolveThreadCurrentPullRequestLink } from "./threadPullRequests.ts";
 import { mSource, msg } from "gt-i18n";

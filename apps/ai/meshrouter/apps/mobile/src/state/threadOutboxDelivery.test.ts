@@ -1,3 +1,4 @@
+import { OLD_PHONE_ATTACHMENTS } from "@meshrouter/contracts/legacyNames";
 import {
   acknowledgedThreadMessagesAtom,
   pruneCaughtUpAcknowledgedThreadMessages,
@@ -9,8 +10,8 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 
@@ -230,7 +231,7 @@ describe("thread outbox attachment preparation", () => {
       const message = queuedMessage({
         messageId: "message-new-upload-revision",
         text: "upload this file",
-        fileUri: "file:///documents/t3-composer-attachments/new.pdf",
+        fileUri: `file:///documents/${OLD_PHONE_ATTACHMENTS}/new.pdf`,
       });
       const uploadedAttachments = message.attachments.map((attachment) =>
         attachment.type === "file"
@@ -344,7 +345,7 @@ describe("thread outbox drain delivery cleanup", () => {
         const message = queuedMessage({
           messageId: "message-edited",
           text: "original",
-          fileUri: "file:///documents/t3-composer-attachments/report.pdf",
+          fileUri: `file:///documents/${OLD_PHONE_ATTACHMENTS}/report.pdf`,
         });
         yield* Effect.promise(() => harness.manager.enqueue(message));
         const deliveryRevision = harness.manager.revisionOf(message.messageId);

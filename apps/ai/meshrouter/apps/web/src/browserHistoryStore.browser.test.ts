@@ -1,9 +1,10 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { expect, it, vi } from "vite-plus/test";
 
 import { resetBrowserHistoryForTests, useBrowserHistoryStore } from "./browserHistoryStore";
 import { randomUUID } from "./lib/utils";
 
-const storageKey = "t3code:browser-history:v1";
+const storageKey = `${OLD_KEY}:browser-history:v1` as const;
 const oldEntry = { url: "http://example.test/removed", lastVisitedAt: 1 };
 const otherEntry = { url: "http://example.test/other", lastVisitedAt: 2 };
 const page = { url: "http://localhost:3000/page", lastVisitedAt: 3, title: "Page" };

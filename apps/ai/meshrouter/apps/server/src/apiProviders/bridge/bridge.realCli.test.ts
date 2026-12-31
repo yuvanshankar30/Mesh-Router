@@ -15,14 +15,14 @@ import * as NodeURL from "node:url";
 import { createSdkMcpServer, type Options, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
+import { API_ACCOUNT_KEY_VARIABLE } from "@meshrouter/contracts/apiProvider";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ResolvedProviderInstanceEnvironment,
-} from "@t3tools/contracts/providerInstance";
-import type { ApiHarness } from "@t3tools/shared/apiProviders";
-import { parseCliArgs } from "@t3tools/shared/cliArgs";
+} from "@meshrouter/contracts/providerInstance";
+import type { ApiHarness } from "@meshrouter/shared/apiProviders";
+import { parseCliArgs } from "@meshrouter/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

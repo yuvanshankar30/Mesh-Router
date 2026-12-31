@@ -1,5 +1,5 @@
-import { apiModelRows } from "@t3tools/client-runtime/api-accounts";
-import type { ApiProviderModel } from "@t3tools/contracts/apiProvider";
+import { apiModelRows } from "@meshrouter/client-runtime/api-accounts";
+import type { ApiProviderModel } from "@meshrouter/contracts/apiProvider";
 import { useGT } from "gt-react";
 import { useId, useState } from "react";
 

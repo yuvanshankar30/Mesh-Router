@@ -1,16 +1,16 @@
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
-} from "@t3tools/contracts/providerUsageLimits";
-import { ServerProvider } from "@t3tools/contracts/server";
-import { UsageProviderKind } from "@t3tools/contracts/usage";
+} from "@meshrouter/contracts/providerUsageLimits";
+import { ServerProvider } from "@meshrouter/contracts/server";
+import { UsageProviderKind } from "@meshrouter/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
-import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
-import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
-import type { LimitPace, ResetCreditChoice } from "@t3tools/shared/usageLimits";
+import { resetCreditFailureText } from "@meshrouter/client-runtime/state/usage";
+import type { UsageAccessPrompt } from "@meshrouter/client-runtime/state/usage-access";
+import type { LimitPace, ResetCreditChoice } from "@meshrouter/shared/usageLimits";
 import { GaugeIcon, TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
@@ -32,7 +32,7 @@ import { Button } from "../ui/button";
 import { useLimitClock } from "./AccountLimitViews";
 import { UsageAccessQuestion } from "./UsageAccessDialog";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
-import { resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import { resetCreditChoices } from "@meshrouter/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 

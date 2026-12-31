@@ -1,9 +1,9 @@
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
-import type { TextGenerationError } from "@t3tools/contracts/git";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { PullRequestReviewGuide } from "@t3tools/contracts/pullRequestReviewGuide";
-import type { BranchNamingOptions } from "@t3tools/contracts/settings";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatAttachment } from "@meshrouter/contracts/chatAttachment";
+import type { TextGenerationError } from "@meshrouter/contracts/git";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { PullRequestReviewGuide } from "@meshrouter/contracts/pullRequestReviewGuide";
+import type { BranchNamingOptions } from "@meshrouter/contracts/settings";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 

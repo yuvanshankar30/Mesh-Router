@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { EnvironmentId, NodeId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
+import { EnvironmentId, NodeId, ScheduledTaskId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { projectThreadAwarenessV2 } from "@meshrouter/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -371,7 +371,7 @@ describe("Spec: Thread Lifecycle (Settle and Archive)", () => {
       Story.shell(t1, (shell) => {
         assert.deepEqual(shell.pendingBackgroundTasks, [
           {
-            taskId: "pull-request-watch:github.com/pingdotgg/t3code#7",
+            taskId: "pull-request-watch:github.com/acme/meshrouter#7",
             description: "Watching pull request #7",
             kind: "monitor",
             awaited: true,

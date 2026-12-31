@@ -5,11 +5,11 @@ import {
   type IssueCandidatesTarget,
   type IssueListTarget,
   type MergedIssueList,
-} from "@t3tools/client-runtime/state/issues";
+} from "@meshrouter/client-runtime/state/issues";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { IssueState, ThreadIssueLink } from "@t3tools/contracts/issue";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { IssueState, ThreadIssueLink } from "@meshrouter/contracts/issue";
 import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";

@@ -1,17 +1,17 @@
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { T, msg, useGT, useMessages } from "gt-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { type EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { type EnvironmentConnectionPresentation } from "@meshrouter/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { WifiOffIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
@@ -28,7 +28,7 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { canSwitchEnvironmentOff, ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
-import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
+import { serverUpdateFailureText } from "@meshrouter/client-runtime/state/server";
 import {
   ServerUpdateAction,
   ServerUpdateErrorText,

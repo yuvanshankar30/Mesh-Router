@@ -2,7 +2,7 @@
  * Claude Code's plugins, through its own commands. Its marketplace files and caches are only read;
  * the caches are not documented, so anything missing or odd in them is left out.
  */
-import type { PluginPart } from "@t3tools/contracts/plugins";
+import type { PluginPart } from "@meshrouter/contracts/plugins";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

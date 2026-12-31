@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { ScopedTheme, ScopedVariables } from "uniwind";
 
-import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@t3tools/shared/themePreview";
+import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@meshrouter/shared/themePreview";
 
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
@@ -190,7 +190,7 @@ function ThemeCard(props: {
         {choice("dark", props.darkSelected)}
       </View>
       <Text
-        className="min-w-0 flex-1 px-1 text-lg font-t3-medium"
+        className="min-w-0 flex-1 px-1 text-lg font-mesh-medium"
         adjustsFontSizeToFit
         minimumFontScale={0.6}
         numberOfLines={1}
@@ -292,7 +292,7 @@ function ModeCard(props: {
       <Text
         className={
           props.selected
-            ? "text-center text-base font-t3-medium text-foreground"
+            ? "text-center text-base font-mesh-medium text-foreground"
             : "text-center text-base text-foreground-muted"
         }
         adjustsFontSizeToFit

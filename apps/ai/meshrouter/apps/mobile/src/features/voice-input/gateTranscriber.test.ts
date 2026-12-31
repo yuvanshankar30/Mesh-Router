@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real transcriber in node; the website and the recording are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real transcriber in node; the website and the recording are stood in */
 import { expect, it, vi } from "vite-plus/test";
 
 import { appAtomRegistry } from "../../state/atom-registry";

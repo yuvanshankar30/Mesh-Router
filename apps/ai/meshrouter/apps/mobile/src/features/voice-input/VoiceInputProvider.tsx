@@ -1,5 +1,5 @@
 import { useMessages } from "gt-react-native";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
@@ -27,7 +27,7 @@ import {
   resolveVoiceInputState,
   voiceInputBlocksSubmission,
   type VoiceTranscriber,
-} from "@t3tools/client-runtime/voice-input";
+} from "@meshrouter/client-runtime/voice-input";
 import { micWriterAtom } from "./dictationState";
 import { reachedDictationLimit } from "./dictationTranscriber";
 import { createLazyVoiceRecorder } from "./lazyVoiceRecorder";

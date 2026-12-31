@@ -301,5 +301,5 @@ Removing the device is not enough: a connected device can use a terminal on your
    account's refresh tokens in Firebase Authentication, so it cannot keep reading that list.
 
 If you cannot sign in to the website at all, remove the tokens from Cloudflare first: run
-`pnpm exec wrangler secret delete NAME` for each of `T3_TOKEN_PC`, `T3_TOKEN_MAC` and `T3_TOKEN_LINUX` that
+`pnpm exec wrangler secret delete NAME` for each of `MESH_TOKEN_PC`, `MESH_TOKEN_MAC` and `MESH_TOKEN_LINUX` that
 you have, then revoke those sessions on the computers.

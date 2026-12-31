@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
   ThreadSyncError,
-} from "@t3tools/client-runtime/state/threads";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/threads";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { makeThreadProjectionFixture } from "./test-fixtures";

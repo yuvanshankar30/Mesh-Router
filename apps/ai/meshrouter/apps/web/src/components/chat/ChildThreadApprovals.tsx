@@ -1,17 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ChildThreadApproval } from "@meshrouter/client-runtime/state/thread-requests";
 import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
-} from "@t3tools/client-runtime/state/thread-requests";
+} from "@meshrouter/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 import { useEnvironmentScope } from "../../state/session";

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   BUILT_IN_THEMES,
-  T3_CHAT_THEME,
+  ROSE_THEME,
   MOBILE_THEME_IDS,
   getThemeColorsForAppearance,
   shownThemeId,
-} from "@t3tools/shared/themePalettes";
+} from "@meshrouter/shared/themePalettes";
 import {
   readDefaultMobileThemeVariables,
   readGeneratedMobileThemeVariables,
@@ -60,7 +60,7 @@ function hueAndSaturation(hex: string): readonly [hue: number, saturation: numbe
 
 describe("mobile themes", () => {
   it("declares every runtime theme variable in the static stylesheet", () => {
-    const generatedVariables = createMobileThemeVariables(T3_CHAT_THEME.colors, "light");
+    const generatedVariables = createMobileThemeVariables(ROSE_THEME.colors, "light");
     expect(Object.keys(readDefaultMobileThemeVariables("light")).sort()).toEqual(
       Object.keys(generatedVariables).sort(),
     );

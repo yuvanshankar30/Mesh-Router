@@ -2,24 +2,24 @@ import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useRightPanelStore } from "../rightPanelStore";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
+import { scopeProjectRef, scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { resolveCheckoutBranch } from "@meshrouter/client-runtime/checkout-branch";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   trimAsciiWhitespace,
   type EnvironmentId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { VcsRef } from "@t3tools/contracts/git";
-import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/baseSchemas";
+import type { VcsRef } from "@meshrouter/contracts/git";
+import type { ContextMenuItem } from "@meshrouter/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";
 import {
@@ -48,7 +48,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
-import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
+import { parsePullRequestReference } from "@meshrouter/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "../sourceControlPresentation";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -723,7 +723,7 @@ export function BranchToolbarBranchSelector({
       input: { cwd: branchCwd },
     });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refs listed while the project was cloning are empty; reload them past the server's snapshot when the clone finishes
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- refs listed while the project was cloning are empty; reload them past the server's snapshot when the clone finishes
   useEffect(() => {
     if (projectCloneDone) refreshStaleRefs();
   }, [projectCloneDone]);
@@ -741,12 +741,12 @@ export function BranchToolbarBranchSelector({
     if (!shouldLoadBranches || isInitialBranchesLoadPending) return;
     if (branchByName.get(branch)?.current !== true) refreshStaleRefs();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reloads refs from the server once per branch live status reports that they do not list as checked out
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- reloads refs from the server once per branch live status reports that they do not list as checked out
   useEffect(() => {
     refreshRefsMissingStatusBranch(statusBranch);
   }, [statusBranch]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a default base branch to the server thread or draft once branches load for a new worktree thread
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- writes a default base branch to the server thread or draft once branches load for a new worktree thread
   useEffect(() => {
     if (
       threadStarted ||

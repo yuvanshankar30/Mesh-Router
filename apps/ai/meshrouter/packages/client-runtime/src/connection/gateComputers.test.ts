@@ -1,4 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -43,7 +44,7 @@ const gate = (state: { tokenWorks: boolean }) =>
                   policy: "remote-reachable",
                   bootstrapMethods: [],
                   sessionMethods: ["bearer-access-token"],
-                  sessionCookieName: "t3_session",
+                  sessionCookieName: OLD_SESSION_COOKIE,
                 },
               }
             : {

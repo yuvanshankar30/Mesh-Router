@@ -102,7 +102,7 @@ function Devices() {
   const onShown = useEffectEvent(reload);
 
   // Asks on opening, and on the way back from the tab that connects a device.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the window's focus and the gate
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- follows the window's focus and the gate
   useEffect(() => {
     const show = () => onShown();
     show();

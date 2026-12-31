@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginMarketplace, PluginTarget } from "@t3tools/contracts/plugins";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PluginMarketplace, PluginTarget } from "@meshrouter/contracts/plugins";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { part, plural, T, useGT } from "gt-react";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -45,7 +45,7 @@ export function MarketplaceDialog({
   const [failure, setFailure] = useState<string | null>(null);
   // Adding can take minutes. Closing the dialog leaves it running, and must not move the page.
   const open = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a ref that says the dialog is mounted
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a ref that says the dialog is mounted
   useEffect(() => {
     open.current = true;
     return () => {

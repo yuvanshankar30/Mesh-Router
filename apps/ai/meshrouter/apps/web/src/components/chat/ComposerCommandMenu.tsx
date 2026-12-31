@@ -1,15 +1,18 @@
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
+import { formatProviderSkillDisplayName } from "@meshrouter/shared/inlineSkills";
+import type { ComposerPathSearchTarget } from "@meshrouter/client-runtime/state/threads";
 import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
-} from "@t3tools/client-runtime/providerSkills";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { ProjectEntry } from "@t3tools/contracts/project";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/providerSkills";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@meshrouter/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { ProjectEntry } from "@meshrouter/contracts/project";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@meshrouter/contracts/server";
 import {
   BlocksIcon,
   FolderIcon,
@@ -153,7 +156,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     onHighlightedItemChange(itemId);
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the highlighted menu item's DOM node into view
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- scrolls the highlighted menu item's DOM node into view
   useLayoutEffect(() => {
     const pointerHighlightedItemId = pointerHighlightedItemIdRef.current;
     pointerHighlightedItemIdRef.current = null;
@@ -169,7 +172,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   }, [props.activeItemId]);
 
   // Passive so the editor has published aria-controls for the new highlight in its own layout effect.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a highlight that arrives while focus is elsewhere keeps its tooltip closed
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a highlight that arrives while focus is elsewhere keeps its tooltip closed
   useEffect(() => {
     const list = listRef.current;
     const arrived =
@@ -190,7 +193,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     props.onDismiss();
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the portaled tooltip on modal/focus loss and dismisses the drawer on outside pointer down
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- closes the portaled tooltip on modal/focus loss and dismisses the drawer on outside pointer down
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -321,7 +324,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     props.item.type === "pull-request" ? resolvePullRequestState(props.item.pullRequest, m) : null;
   const descriptionRef = useRef<HTMLSpanElement>(null);
   const [descriptionTruncated, setDescriptionTruncated] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
   useLayoutEffect(() => {
     const description = descriptionRef.current;
     if (!props.isActive || !description) {

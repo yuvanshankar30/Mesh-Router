@@ -6,8 +6,8 @@ import type * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { ServerDirectEndpoint } from "@meshrouter/contracts/server";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -161,7 +161,7 @@ describe("headlessServeOutput", () => {
     ).pipe(
       Layer.provide(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3code-startup-access-test-",
+          prefix: "meshrouter-startup-access-test-",
         }).pipe(Layer.provide(NodeServices.layer)),
       ),
     );
@@ -364,12 +364,14 @@ describe("headlessServeOutput", () => {
     }).pipe(Effect.provide(NodeServices.layer), asSourceBuild),
   );
 
-  it.effect("names the service's T3 home in the pair command when it is not the default", () =>
-    Effect.gen(function* () {
-      const { text } = yield* output(true, { baseDir: "/srv/t3 home" });
-      expect(text).toContain(
-        "Run `node /src/server/dist/bin.mjs pair --base-dir '/srv/t3 home'` on this computer",
-      );
-    }).pipe(asSourceBuild),
+  it.effect(
+    "names the service's MeshRouter home in the pair command when it is not the default",
+    () =>
+      Effect.gen(function* () {
+        const { text } = yield* output(true, { baseDir: "/srv/meshrouter home" });
+        expect(text).toContain(
+          "Run `node /src/server/dist/bin.mjs pair --base-dir '/srv/meshrouter home'` on this computer",
+        );
+      }).pipe(asSourceBuild),
   );
 });

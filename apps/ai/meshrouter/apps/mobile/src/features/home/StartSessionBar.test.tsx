@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real field and fade rendered to text; the native views and the microphone they read are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real field and fade rendered to text; the native views and the microphone they read are stood in */
 import { RegistryProvider } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import type { ReactElement, ReactNode } from "react";

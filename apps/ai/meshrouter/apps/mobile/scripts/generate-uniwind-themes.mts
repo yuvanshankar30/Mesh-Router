@@ -7,7 +7,7 @@ import {
   BUILT_IN_THEME_IDS,
   shownThemeId,
   type BuiltInThemeId,
-} from "@t3tools/shared/themePalettes";
+} from "@meshrouter/shared/themePalettes";
 
 import {
   getMobileThemeVariables,
@@ -234,7 +234,7 @@ if (import.meta.main) {
       const current = NodeFS.existsSync(filename) ? NodeFS.readFileSync(filename, "utf8") : null;
       if (current !== contents) {
         console.error(
-          `${NodePath.relative(process.cwd(), filename)} is stale. Run vp run --filter @t3tools/mobile generate.`,
+          `${NodePath.relative(process.cwd(), filename)} is stale. Run vp run --filter @meshrouter/mobile generate.`,
         );
         process.exitCode = 1;
       }

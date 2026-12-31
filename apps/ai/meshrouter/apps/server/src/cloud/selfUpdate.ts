@@ -1,13 +1,13 @@
-import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
-import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
+import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@meshrouter/contracts/desktopBootstrap";
+import type { ServerSelfUpdateCapability } from "@meshrouter/contracts/environment";
 import {
   ServerSelfUpdateError,
   type ServerSelfUpdateInput,
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
-} from "@t3tools/contracts/server";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/contracts/server";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -27,7 +27,7 @@ import {
   NO_CLI_RELEASES_MESSAGE,
   cliReleaseChannelOf,
   crossesReleaseTrack,
-} from "@t3tools/shared/cliRelease";
+} from "@meshrouter/shared/cliRelease";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -83,12 +83,12 @@ export class ServerSelfUpdate extends Context.Service<
       onHandoffAccepted?: () => Effect.Effect<void>,
     ) => Effect.Effect<never, ServerSelfUpdateError>;
   }
->()("t3/cloud/selfUpdate/ServerSelfUpdate") {}
+>()("meshrouter/cloud/selfUpdate/ServerSelfUpdate") {}
 
 /**
  * A server starting from the runtime its launcher settled on means runtimes left by earlier
  * updates can go. The boot service says so through its IPC context. The SSH launcher and the
- * install script's `t3` start this home's pinned runtime directly, without one.
+ * install script's `meshrouter` start this home's pinned runtime directly, without one.
  */
 export const pruneRuntimes = Effect.fn("cloud.server_self_update.prune")(function* (input: {
   readonly baseDir: string;
@@ -128,7 +128,7 @@ export const pruneRuntimes = Effect.fn("cloud.server_self_update.prune")(functio
     references,
   });
   if (removed.length > 0) {
-    yield* Effect.logInfo("Removed unused t3 runtimes.", { versions: removed });
+    yield* Effect.logInfo("Removed unused meshrouter runtimes.", { versions: removed });
   }
   return removed;
 });
@@ -146,10 +146,10 @@ export function trackSwitchBlockReason(input: {
   if (!crossesReleaseTrack(input.serverVersion, input.targetVersion)) return null;
   const databaseMigration = input.databaseMigration();
   if (input.targetDatabaseMigration === undefined || databaseMigration === undefined) {
-    return `Cannot confirm this database works with t3@${input.targetVersion}. Rebuild MeshRouter from the repo instead: see apps/ai/ops/README.md.`;
+    return `Cannot confirm this database works with meshrouter@${input.targetVersion}. Rebuild MeshRouter from the repo instead: see apps/ai/ops/README.md.`;
   }
   return input.targetDatabaseMigration < databaseMigration
-    ? `This database has changes t3@${input.targetVersion} does not support yet; it stays on this release.`
+    ? `This database has changes meshrouter@${input.targetVersion} does not support yet; it stays on this release.`
     : null;
 }
 
@@ -219,7 +219,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     const launcherProtocol = launcher.protocol;
     if (capability === null || launcherProtocol === undefined) {
       return yield* failWith(
-        "Remote updates require the MeshRouter background service. Run `t3 service install` on the server machine.",
+        "Remote updates require the MeshRouter background service. Run `meshrouter service install` on the server machine.",
       );
     }
 
@@ -227,7 +227,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     if (unsafeCrossing !== null) return yield* failWith(unsafeCrossing);
     const targetVersion = input.targetVersion.trim();
     if (!isExactServiceVersion(targetVersion)) {
-      return yield* failWith(`'${targetVersion}' is not an exact t3 version.`);
+      return yield* failWith(`'${targetVersion}' is not an exact meshrouter version.`);
     }
     // The pinned runtime lock serializes preparation. A click can wait for staging, but only
     // one request may hand off to the launcher.
@@ -264,7 +264,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
           }
           if (mirror !== undefined && isUnpublishedRelease(error)) {
             return failWith(
-              `${mirror.organization}'s update mirror has no t3@${targetVersion} for this machine.`,
+              `${mirror.organization}'s update mirror has no meshrouter@${targetVersion} for this machine.`,
               error,
             );
           }
@@ -275,7 +275,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
             .filter((part) => part !== undefined)
             .join(" ");
           return failWith(
-            `Could not prepare t3@${targetVersion} while ${error.step}${downloadFailure ? ` (${downloadFailure})` : ""}.`,
+            `Could not prepare meshrouter@${targetVersion} while ${error.step}${downloadFailure ? ` (${downloadFailure})` : ""}.`,
             error,
           );
         }),

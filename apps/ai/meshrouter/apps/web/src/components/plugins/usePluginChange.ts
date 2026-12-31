@@ -1,13 +1,13 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AtomCommandResult } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   InstalledPlugin,
   PluginsChange,
   PluginsChangeResult,
-} from "@t3tools/contracts/plugins";
-import type { McpGatewaySignOutInput } from "@t3tools/contracts/provider";
-import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/plugins";
+import type { McpGatewaySignOutInput } from "@meshrouter/contracts/provider";
+import type { ServerSettingsPatch } from "@meshrouter/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { msg, useMessages } from "gt-react";
@@ -25,7 +25,7 @@ const POLL_MS = 2000;
 /** True once `active` has lasted long enough to be worth saying. */
 export function useSlow(active: boolean, delayMs = 300): boolean {
   const [slow, setSlow] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the mark in step with a timer
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the mark in step with a timer
   useEffect(() => {
     if (!active) return;
     const timer = window.setTimeout(() => setSlow(true), delayMs);
@@ -51,7 +51,7 @@ export function useInstalled(
   );
   const running = poll && (query.data?.running.length ?? 0) > 0;
   const { refresh } = query;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an interval that asks the computer
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- an interval that asks the computer
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => {

@@ -1,7 +1,7 @@
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import type { LimitPresentations } from "./usageLimits.ts";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   USAGE_MERGE_COMPATIBLE_SINCE,
   type UsageBucket,
@@ -10,7 +10,7 @@ import {
   type UsageSourceFingerprint,
   type UsageSummary,
   type UsageTokenTotals,
-} from "@t3tools/contracts/usage";
+} from "@meshrouter/contracts/usage";
 
 const isUsageProvider = Schema.is(UsageProviderKind);
 
@@ -481,7 +481,7 @@ export function isCompatibleUsageContractVersion(version: number, expected: numb
 
 interface ProviderSpend {
   readonly usd: number;
-  readonly t3Usd: number;
+  readonly meshUsd: number;
 }
 
 /** What one computer's own history adds up to. Environments that read the same folder are one. */
@@ -514,8 +514,8 @@ export function usageByComputer(
     provider: UsageProviderKind,
     more: ProviderSpend,
   ) => {
-    const known = spend.get(provider) ?? { usd: 0, t3Usd: 0 };
-    spend.set(provider, { usd: known.usd + more.usd, t3Usd: known.t3Usd + more.t3Usd });
+    const known = spend.get(provider) ?? { usd: 0, meshUsd: 0 };
+    spend.set(provider, { usd: known.usd + more.usd, meshUsd: known.meshUsd + more.meshUsd });
   };
   for (const environment of current) {
     const read = environment.summary.sources.filter(({ status }) => status !== "failed");
@@ -528,7 +528,7 @@ export function usageByComputer(
         ),
       ),
       spend: new Map<UsageProviderKind, ProviderSpend>(
-        read.map(({ fingerprint }) => [fingerprint.provider, { usd: 0, t3Usd: 0 }]),
+        read.map(({ fingerprint }) => [fingerprint.provider, { usd: 0, meshUsd: 0 }]),
       ),
     };
     const { buckets } = ownedContribution(
@@ -538,8 +538,8 @@ export function usageByComputer(
       sessionsByFingerprint,
       sourceKey,
     );
-    for (const { provider, costUsd, t3CostUsd = 0 } of buckets) {
-      add(computer.spend, provider, { usd: costUsd, t3Usd: t3CostUsd });
+    for (const { provider, costUsd, meshCostUsd = 0 } of buckets) {
+      add(computer.spend, provider, { usd: costUsd, meshUsd: meshCostUsd });
     }
     const shared = computers.filter(({ folders }) =>
       [...folders].some((folder) => computer.folders.has(folder)),

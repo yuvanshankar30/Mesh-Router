@@ -5,26 +5,26 @@ import {
   type ApiProviderCheckError,
   type ApiProviderModel,
   type CheckApiProviderInput,
-} from "@t3tools/contracts/apiProvider";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/apiProvider";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   type ApiProviderDefinition,
   type ApiProviderEndpointProblem,
   apiProviderHarnesses,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
-import { readCustomModelEntries } from "@t3tools/shared/model";
+} from "@meshrouter/shared/apiProviders";
+import { readCustomModelEntries } from "@meshrouter/shared/model";
 import {
   isProviderAvailable,
   type ServerConfig,
   type ServerProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import { type M, mSource, msg, type Msg, part, plural } from "gt-i18n";
 
 import { providerNeedsInstall } from "./providerInstall.ts";

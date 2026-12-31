@@ -1,11 +1,11 @@
 import { act, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { OlderSettledShelfEnvironment } from "@t3tools/client-runtime/state/threads";
-import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { OlderSettledShelfEnvironment } from "@meshrouter/client-runtime/state/threads";
+import { presentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import * as DateTime from "effect/DateTime";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ServerConfig } from "@t3tools/contracts/server";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerConfig } from "@meshrouter/contracts/server";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
@@ -14,7 +14,7 @@ import { createThreadListEnvironmentsAtom } from "../../state/thread-list-enviro
 import { olderSettledThreads } from "../../state/threads";
 import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
-import { buildThreadListRowItems } from "@t3tools/client-runtime/state/thread-list";
+import { buildThreadListRowItems } from "@meshrouter/client-runtime/state/thread-list";
 import { isSimpleActiveInsertion } from "./thread-list-scroll-anchor";
 import { nestThreadListRows, threadListItemsAreEqual } from "./threadListNesting";
 import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";

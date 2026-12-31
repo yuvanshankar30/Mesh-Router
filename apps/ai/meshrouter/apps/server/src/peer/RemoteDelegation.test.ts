@@ -1,12 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- expect.poll reads the launch list from disk
-import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
+import { OLD_TOOL, OLD_ACP_META, OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
 import * as NodeFSP from "node:fs/promises";
 
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
 import {
   CommandId,
   EventId,
@@ -21,18 +21,18 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { RepositoryIdentity } from "@t3tools/contracts/environment";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@meshrouter/contracts/environment";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderTurn,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import type { OrchestratorMcpThreadReadInput } from "@t3tools/contracts/orchestratorMcp";
-import type { Project } from "@t3tools/contracts/project";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { OrchestratorMcpThreadReadInput } from "@meshrouter/contracts/orchestratorMcp";
+import type { Project } from "@meshrouter/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -71,9 +71,9 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import { OrchestratorHelperLimitError } from "../orchestration-v2/HelperPlaces.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -684,7 +684,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
       },
     );
     const layerConfig = ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-remote-delegation-box-",
+      prefix: "mesh-remote-delegation-box-",
     }).pipe(Layer.provide(NodeServices.layer));
     const layerBoxSecrets = ServerSecretStore.layer.pipe(
       Layer.provideMerge(layerConfig),
@@ -1059,7 +1059,7 @@ const makeLaptop = (
       Layer.provide(
         ServerConfig.layerTest(
           process.cwd(),
-          standIn?.home ?? { prefix: "t3-remote-delegation-laptop-" },
+          standIn?.home ?? { prefix: "mesh-remote-delegation-laptop-" },
         ).pipe(Layer.provide(NodeServices.layer)),
       ),
       Layer.provide(NodeServices.layer),
@@ -1414,8 +1414,7 @@ it.effect("launches on a peer whose project check does not take the account yet"
                   id: rpc.id,
                   error: {
                     code: -32602,
-                    message:
-                      `Invalid parameters for tool '${OLD_TOOL}delegated_project_check': Unknown argument "providerInstanceId". Accepted arguments: projectId, worktree.`,
+                    message: `Invalid parameters for tool '${OLD_TOOL}delegated_project_check': Unknown argument "providerInstanceId". Accepted arguments: projectId, worktree.`,
                   },
                 }),
               );
@@ -1563,14 +1562,14 @@ it.effect("one request cannot launch on two computers during a project check", (
               ],
             });
           }
-          if (tool.name === "t3_delegated_project_check") {
+          if (tool.name === "mesh_delegated_project_check") {
             return Deferred.succeed(checking, undefined).pipe(
               Effect.andThen(Deferred.await(resume)),
               Effect.as({ problems: [] }),
             );
           }
           return Effect.sync(() => {
-            expect(tool.name).toBe("t3_thread_launch");
+            expect(tool.name).toBe("mesh_thread_launch");
             launches.push(destination);
             return { threadId: ThreadId.make("thread:helper"), runId: null, modelSelection };
           });
@@ -1774,7 +1773,7 @@ it.effect("a task delegated to the box wakes the laptop's parent when it ends th
       expect(yield* Ref.get(thread.launched)).toBe(delegated.remoteChild.threadId);
       // Its link opens the thread there, so the parent can mention it like any other.
       expect(delegated.link).toBe(
-        `[Laptop parent](t3-thread://v2/${box.environmentId}/${delegated.remoteChild.threadId})`,
+        `[Laptop parent](${OLD_THREAD_LINK}://v2/${box.environmentId}/${delegated.remoteChild.threadId})`,
       );
       // ...naming the parent here, so the thread there links back to it.
       expect(yield* Ref.get(thread.delegatedFrom)).toEqual({
@@ -2004,7 +2003,7 @@ it.effect.each([
     Effect.scoped(
       Effect.gen(function* () {
         const effort = { id: "reasoningEffort", value: "high" };
-        const mode = { id: "_t3/session-mode", value: "yolo" };
+        const mode = { id: `${OLD_ACP_META}session-mode`, value: "yolo" };
         const { thread, a } = yield* setupDelegation({
           access,
           parentModelSelection: { ...modelSelection, options: [effort, mode] },
@@ -2135,7 +2134,7 @@ it.effect.each([
                 ],
               });
             }
-            if (tool.name === "t3_delegated_project_check") {
+            if (tool.name === "mesh_delegated_project_check") {
               return Effect.succeed({
                 problems: [],
                 repositoryKey: "github.com/acme/app",
@@ -2519,10 +2518,8 @@ it.effect.each(["tail-error", "middle-error", "reply-fallback", "cancel-refill"]
 );
 
 const refusals = {
-  "older-peer":
-    `Invalid parameters for tool '${OLD_TOOL}thread_read': Unknown argument "beforePosition". Accepted arguments: threadId, afterPosition.`,
-  "oldest-peer":
-    `Invalid parameters for tool '${OLD_TOOL}thread_read': Expected no excess property\n  at ["beforePosition"]`,
+  "older-peer": `Invalid parameters for tool '${OLD_TOOL}thread_read': Unknown argument "beforePosition". Accepted arguments: threadId, afterPosition.`,
+  "oldest-peer": `Invalid parameters for tool '${OLD_TOOL}thread_read': Expected no excess property\n  at ["beforePosition"]`,
 };
 
 it.effect.each([
@@ -2853,7 +2850,7 @@ it.effect("stopping the parent stops follow-up work on a task there that has its
       });
 
       // The parent sends the thread there a follow-up, which starts a run there as a new task.
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -2934,7 +2931,7 @@ it.effect("a follow-up sent after the parent's own run ended is still a task", (
         ],
       });
 
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -3006,7 +3003,7 @@ it.effect("a follow-up is still a task when an old run of its parent cannot be r
       yield* sql`UPDATE orchestration_v2_projection_runs SET payload_json = '{}'
         WHERE run_id = ${oldRunId}`;
 
-      const sent = yield* a.call("t3_thread_send", {
+      const sent = yield* a.call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: delegated.remoteChild.threadId,
         message: "Now run the slow suite too.",
@@ -3048,7 +3045,7 @@ const followUpsBehindEachOther = Effect.fnUntraced(function* (
   }
   const send = (message: string, mode?: "queue") =>
     a
-      .call("t3_thread_send", {
+      .call("mesh_thread_send", {
         environmentId: box.environmentId,
         threadId: remoteThreadId,
         message,
@@ -3613,7 +3610,7 @@ it.effect("delegations stay in the peer project root unless worktree isolation i
       const fileSystem = yield* FileSystem.FileSystem;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const repo = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-repo-",
+        prefix: "mesh-remote-delegation-repo-",
       });
       const runGit = (args: ReadonlyArray<string>) =>
         spawner
@@ -3682,7 +3679,7 @@ it.effect("a task may name a project there with another repository unless its br
       const fileSystem = yield* FileSystem.FileSystem;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const other = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-other-",
+        prefix: "mesh-remote-delegation-other-",
       });
       for (const args of [
         ["init", "-b", "main"],
@@ -3732,7 +3729,7 @@ it.effect("asking again finds the task even when its project's folder there is g
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const folder = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-remote-delegation-gone-",
+        prefix: "mesh-remote-delegation-gone-",
       });
       const { a } = yield* setupDelegation({ box: { workspaceRoot: folder } });
       const first = yield* delegateToBox(a);

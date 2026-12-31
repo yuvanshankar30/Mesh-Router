@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
 import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

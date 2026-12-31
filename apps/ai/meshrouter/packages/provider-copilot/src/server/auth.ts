@@ -1,7 +1,7 @@
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ProviderSetupError, type ProviderAuthMethod } from "@t3tools/contracts/providerSetup";
-import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@meshrouter/contracts/providerSetup";
+import * as ProviderAuthFlow from "@meshrouter/provider-core/server/providerAuthFlow";
+import { AgentScope } from "@meshrouter/shared/AgentScope";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

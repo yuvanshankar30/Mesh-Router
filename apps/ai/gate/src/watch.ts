@@ -1,5 +1,5 @@
 /**
- * The Apple Watch app's calls. watchOS allows apps plain HTTPS but no WebSocket, and T3 takes
+ * The Apple Watch app's calls. watchOS allows apps plain HTTPS but no WebSocket, and MeshRouter takes
  * messages only over one, so these answer in a few small lists and send in one request.
  */
 import { type Env, type GateConfig, LIMITS } from "./config.ts";
@@ -25,6 +25,7 @@ import {
   watchStop,
   type WatchThread,
 } from "../../meshrouter/packages/shared/src/watchAnswers.ts";
+import { OLD_PROTOCOL_HEADER } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 
 export type { WatchInput };
 export type WatchReply = { status: number; body: unknown };
@@ -98,7 +99,7 @@ async function read(
   { startMs, timeout = TIMEOUT_MS }: { startMs?: number; timeout?: number } = {},
 ): Promise<unknown> {
   const headers = requestHeaders(new Headers(), upstream.token);
-  headers.set("x-t3-orchestration-protocol", PROTOCOL);
+  headers.set(OLD_PROTOCOL_HEADER, PROTOCOL);
   const whole = AbortSignal.timeout(timeout);
   const send = (signal: AbortSignal) =>
     upstream.send(path, { headers, redirect: "manual", signal });

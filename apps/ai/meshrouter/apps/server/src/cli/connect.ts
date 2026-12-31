@@ -1,17 +1,17 @@
-import { AuthRelayReadScope, AuthRelayWriteScope } from "@t3tools/contracts/auth";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@meshrouter/contracts/auth";
 import {
   type EnvironmentConnectReachability,
   EnvironmentHttpApi,
   formatConnectReachable,
-} from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/environmentHttp";
 import type {
   RelayClientInstallProgressEvent,
   RelayClientInstallProgressStage,
-} from "@t3tools/contracts/relayClient";
-import { RelayOkResponse } from "@t3tools/contracts/relay";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
-import * as RelayClient from "@t3tools/shared/relayClient";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
+} from "@meshrouter/contracts/relayClient";
+import { RelayOkResponse } from "@meshrouter/contracts/relay";
+import { isLocalLoopbackHost } from "@meshrouter/shared/hostClassification";
+import * as RelayClient from "@meshrouter/shared/relayClient";
+import { withRelayClientTracing } from "@meshrouter/shared/relayTracing";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
@@ -375,7 +375,7 @@ function formatAlertBox(text: string): string {
 }
 
 /**
- * Waits for the server that `t3 connect` just started to prove other devices
+ * Waits for the server that `meshrouter connect` just started to prove other devices
  * can reach it, so a broken tunnel fails setup instead of looking green.
  */
 export const waitForReachability = Effect.fn("cloud.cli.wait_for_reachability")(function* () {
@@ -395,7 +395,7 @@ export const waitForReachability = Effect.fn("cloud.cli.wait_for_reachability")(
   yield* Console.error(
     formatAlertBox(
       last === null
-        ? "✕ Could not check MeshRouter Connect\n  The MeshRouter server on this machine did not answer.\n  Fix: run `t3 service status`, then `t3 connect status`."
+        ? "✕ Could not check MeshRouter Connect\n  The MeshRouter server on this machine did not answer.\n  Fix: run `meshrouter service status`, then `meshrouter connect status`."
         : formatReachabilityFailure(last),
     ),
   );
@@ -531,7 +531,7 @@ export const disconnectCloud = Effect.fn("cloud.cli.disconnect")(function* (opti
 
   if (options.clearAuthorization) {
     yield* Console.log(
-      "Signed out of MeshRouter Connect locally.\nThe background service is managed separately with `t3 service`.",
+      "Signed out of MeshRouter Connect locally.\nThe background service is managed separately with `meshrouter service`.",
     );
   }
   return liveResult;
@@ -598,7 +598,7 @@ function formatRelayClientReady(version: string): string {
 const linkEnvironmentForConnect = Effect.fn("cloud.cli.link_environment")(function* (options: {
   readonly headless: boolean;
   readonly publishOnly?: boolean;
-  /** For `t3 up`, where the user already chose MeshRouter Connect: install it quietly, without asking. */
+  /** For `meshrouter up`, where the user already chose MeshRouter Connect: install it quietly, without asking. */
   readonly installRelayClient?: boolean;
 }) {
   const publishOnly = options.publishOnly ?? false;
@@ -927,7 +927,7 @@ const connectLogoutCommand = Command.make("logout", {
   ),
 );
 
-// `t3 connect` itself is `t3 up --connect`, in up.ts.
+// `meshrouter connect` itself is `meshrouter up --connect`, in up.ts.
 export const connectSubcommands = [
   connectLoginCommand,
   connectLinkCommand,

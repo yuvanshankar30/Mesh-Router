@@ -4,12 +4,12 @@ import {
   DevicePlatformAvailability,
   DeviceToolVersions,
   deviceToolInstallMessage,
-} from "@t3tools/contracts/device";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { runSshCommand, baseSshArgs, resolveSshCommand } from "@t3tools/ssh/command";
-import { SshCommandError } from "@t3tools/ssh/errors";
-import * as NetService from "@t3tools/shared/Net";
-import { waitForHttpReady } from "@t3tools/shared/httpReadiness";
+} from "@meshrouter/contracts/device";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { runSshCommand, baseSshArgs, resolveSshCommand } from "@meshrouter/ssh/command";
+import { SshCommandError } from "@meshrouter/ssh/errors";
+import * as NetService from "@meshrouter/shared/Net";
+import { waitForHttpReady } from "@meshrouter/shared/httpReadiness";
 import * as Digest from "effect/crypto/Digest";
 import * as Exit from "effect/Exit";
 import * as Effect from "effect/Effect";
@@ -31,7 +31,7 @@ import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { quoteRemoteArg, remoteDeviceEnvironment, remoteDeviceScript } from "./sshDeviceScript.ts";
 
 const UNHEALTHY_PROBE_LIMIT = 3;
-const FORWARDS_HELD = "t3-device-forwards-held";
+const FORWARDS_HELD = "mesh-device-forwards-held";
 // A silently lost link delivers no EOF to the host, and sshd keeps a connection whose command has
 // exited until the client closes it. So the host counts 10-second ticks since the last heartbeat
 // line and, after ssh here has given up (ServerAlive*), ends its own sshd connection ($PPID).

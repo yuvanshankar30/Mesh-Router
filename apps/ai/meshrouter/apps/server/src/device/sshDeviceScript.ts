@@ -1,4 +1,4 @@
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
 import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
 import { AGENT_DEVICE_VERSION, DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
 import { rawAsset } from "../rawAsset.ts";

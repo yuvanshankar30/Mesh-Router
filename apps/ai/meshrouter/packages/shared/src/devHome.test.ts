@@ -1,14 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import -- builds real worktree layouts on disk.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as Effect from "effect/Effect";
 
-import { resolveGitWorktreePath, resolveWorktreeT3Home } from "./devHome.ts";
+import { resolveGitWorktreePath, resolveWorktreeMeshHome } from "./devHome.ts";
 
 const makeRepo = (
   kind:
@@ -22,7 +22,7 @@ const makeRepo = (
 ) =>
   Effect.acquireRelease(
     Effect.sync(() => {
-      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-devhome-"));
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-devhome-"));
       if (kind === "worktree") {
         NodeFS.writeFileSync(NodePath.join(root, ".git"), "gitdir: /elsewhere/.git/worktrees/x\n");
       } else if (kind === "bare-repo-worktree") {
@@ -59,11 +59,11 @@ describe("resolveGitWorktreePath", () => {
   );
 });
 
-describe("resolveWorktreeT3Home", () => {
+describe("resolveWorktreeMeshHome", () => {
   it.effect("answers with the new folder before the dev runner creates it", () =>
     Effect.gen(function* () {
       const { root, nested } = yield* makeRepo("worktree");
-      const home = yield* resolveWorktreeT3Home(nested);
+      const home = yield* resolveWorktreeMeshHome(nested);
       assert.equal(home, NodePath.join(NodePath.resolve(root), FOLDER));
       assert.isFalse(NodeFS.existsSync(home ?? ""));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -74,10 +74,10 @@ describe("resolveWorktreeT3Home", () => {
       const { root, nested } = yield* makeRepo("worktree");
       const before = NodePath.join(NodePath.resolve(root), OLD_FOLDER);
       NodeFS.mkdirSync(NodePath.join(before, "userdata"), { recursive: true });
-      assert.equal(yield* resolveWorktreeT3Home(nested), before);
+      assert.equal(yield* resolveWorktreeMeshHome(nested), before);
       const current = NodePath.join(NodePath.resolve(root), FOLDER);
       NodeFS.mkdirSync(NodePath.join(current, "userdata"), { recursive: true });
-      assert.equal(yield* resolveWorktreeT3Home(nested), current);
+      assert.equal(yield* resolveWorktreeMeshHome(nested), current);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

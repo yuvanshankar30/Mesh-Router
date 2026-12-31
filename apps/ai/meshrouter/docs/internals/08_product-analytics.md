@@ -1,6 +1,6 @@
 # Product analytics
 
-**MeshRouter sends none.** The tier defaults to `off`, and `resolveTelemetryStatus` locks it to `off` while `T3CODE_TELEMETRY_HOST` is unset. There is no default host. The rest of this page describes the pipeline that a configured host would use.
+**MeshRouter sends none.** The tier defaults to `off`, and `resolveTelemetryStatus` locks it to `off` while `MESHROUTER_TELEMETRY_HOST` is unset. There is no default host. The rest of this page describes the pipeline that a configured host would use.
 
 The server owns delivery and tier enforcement for usage events. The web and desktop clients also enforce their own tier before sending analytics fields to a host. The mobile apps have no tier on purpose: a phone can connect to several computers and each computer sends the events, so each computer's level decides. Clients never load an analytics browser SDK, and visiting hosted web without an authenticated connection does not count as product use.
 
@@ -48,7 +48,7 @@ The server owns delivery and tier enforcement for usage events. The web and desk
 - **Feedback rides analytics.** `agent.feedback` ([`FeedbackService.ts`](../../apps/server/src/feedback/FeedbackService.ts)) scrubs paths, private values, URL queries, and secret-shaped strings with the [shared scrubber](../../packages/shared/src/telemetryScrub.ts), and attaches bounded conversation text only when the user previews and sends it. The default mode sends a report only after the user approves it; Automatic sends short reports without a card. Reports go out without `installId` or host context. At `off` an approved report stays local and its card settles as not sent. Rate limits and daily dedupe live in [`FeedbackStore.ts`](../../apps/server/src/feedback/FeedbackStore.ts).
 - A declared tool failure reaches the MCP result as its message alone. Its code is only known where the handler fails, so [`ToolFailures.ts`](../../apps/server/src/mcp/ToolFailures.ts) carries it to `mcp.tool.invoked` and to feedback; reading it from the result reports `unknown`.
 - Delivery backs off on failure and drops batches after bounded retries.
-- Dev-runner servers and servers on CI runners turn telemetry and relay tracing off by default so they do not inflate install counts. An explicit `T3CODE_TELEMETRY_ENABLED=true` or `T3CODE_TELEMETRY_TIER` overrides both defaults; a managed policy that denies telemetry overrides everything.
+- Dev-runner servers and servers on CI runners turn telemetry and relay tracing off by default so they do not inflate install counts. An explicit `MESHROUTER_TELEMETRY_ENABLED=true` or `MESHROUTER_TELEMETRY_TIER` overrides both defaults; a managed policy that denies telemetry overrides everything.
 
 ## Relay traces
 
@@ -57,4 +57,4 @@ The server owns delivery and tier enforcement for usage events. The web and desk
 ## Rollout and rollback
 
 - **Ingest first.** Ingest serves `/v2/events` with the field lists and owner keying before any sender uses them. It drops unknown events and fields, and a missing endpoint makes senders retry and then drop batches.
-- **Legacy builds ignore saved consent.** Server and desktop builds before the three tiers do not read `telemetryTier`, and fleet sync treats them as unsupported. Before downgrading a host to such a build, set an opt-out that version supports (`T3CODE_TELEMETRY_ENABLED=false` is the oldest; `DO_NOT_TRACK` is newer), confirm the process starts with it, then restart.
+- **Legacy builds ignore saved consent.** Server and desktop builds before the three tiers do not read `telemetryTier`, and fleet sync treats them as unsupported. Before downgrading a host to such a build, set an opt-out that version supports (`MESHROUTER_TELEMETRY_ENABLED=false` is the oldest; `DO_NOT_TRACK` is newer), confirm the process starts with it, then restart.

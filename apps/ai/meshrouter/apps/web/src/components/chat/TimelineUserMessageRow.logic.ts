@@ -2,12 +2,13 @@ import { type ChatFileAttachment, type ChatImageAttachment } from "../../types";
 import type {
   ComposerContextRecord,
   KnownComposerContextRecord,
-} from "@t3tools/contracts/composerContext";
+} from "@meshrouter/contracts/composerContext";
 import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem } from "~/hooks/useLocalStorage";
 import type { MessageResolver } from "~/i18n/messages";
 import { asKnownContextRecord } from "~/lib/composerContextRecords";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export function userMessageFileLabel(
   file: Pick<ChatFileAttachment, "name" | "source">,
@@ -33,7 +34,7 @@ export function loneImageFrameSize(natural: { width: number; height: number }) {
 /** The minimum matches the 32px play button so thin clips keep an unclipped tap target. */
 export const LONE_VIDEO_LIMITS = { maxWidth: 320, maxHeight: 240, minSide: 32 };
 
-const VIDEO_SIZES_STORAGE_KEY = "t3code.messageVideoSizes";
+const VIDEO_SIZES_STORAGE_KEY = `${OLD_KEY}.messageVideoSizes` as const;
 const MAX_STORED_VIDEO_SIZES = 200;
 const VideoSide = Schema.Finite.check(Schema.isGreaterThan(0));
 const StoredVideoSizes = Schema.Array(

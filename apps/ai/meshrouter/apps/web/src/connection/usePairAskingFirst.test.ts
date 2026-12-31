@@ -1,16 +1,17 @@
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 import {
   ConnectionBlockedError,
   ConnectionTransientError,
   mapRemoteEnvironmentError,
-} from "@t3tools/client-runtime/connection";
-import { RemoteEnvironmentAuthTimeoutError } from "@t3tools/client-runtime/rpc";
+} from "@meshrouter/client-runtime/connection";
+import { RemoteEnvironmentAuthTimeoutError } from "@meshrouter/client-runtime/rpc";
 import { expect, it } from "vite-plus/test";
 
 import { noComputerAnswered } from "./usePairAskingFirst";
 
 it("knows an address where no computer answers from one that said no", () => {
   const timedOut = new RemoteEnvironmentAuthTimeoutError({
-    requestUrl: "http://192.168.1.30:3773/.well-known/t3/environment",
+    requestUrl: `http://192.168.1.30:3773${OLD_WELL_KNOWN}environment`,
     timeoutMs: 10_000,
   });
   expect(noComputerAnswered(mapRemoteEnvironmentError(timedOut))).toBe(true);

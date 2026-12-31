@@ -2,8 +2,8 @@
 // connection per WebSocket. Raw bytes, so pages keep their own origin, HMR sockets and TLS.
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
-import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import { allowsPreviewTunnel } from "@t3tools/contracts/managedPolicy";
+import { AuthTerminalOperateScope } from "@meshrouter/contracts/auth";
+import { allowsPreviewTunnel } from "@meshrouter/contracts/managedPolicy";
 import type * as NodeNet from "node:net";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -21,15 +21,16 @@ import { authenticateMediaRequest } from "../auth/http.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
+import { OLD_X_HEADER } from "@meshrouter/contracts/legacyNames";
 
 const PREVIEW_TUNNEL_ROUTE = "/api/preview/tunnel";
 /**
  * Marks a refusal about the port itself, so a client can tell "nothing listens there" from a proxy
  * in front of the environment answering 502 because the environment is down.
  */
-export const PREVIEW_TUNNEL_PORT_REFUSED_HEADER = "x-t3-tunnel-port-refused";
+export const PREVIEW_TUNNEL_PORT_REFUSED_HEADER = `${OLD_X_HEADER}tunnel-port-refused` as const;
 /** Marks a refusal because the tunnel is switched off here, by the setting or by policy. */
-export const PREVIEW_TUNNEL_DISABLED_HEADER = "x-t3-tunnel-disabled";
+export const PREVIEW_TUNNEL_DISABLED_HEADER = `${OLD_X_HEADER}tunnel-disabled` as const;
 
 const CONNECT_TIMEOUT = "5 seconds";
 
@@ -78,7 +79,7 @@ export class PreviewTunnel extends Context.Service<
      */
     readonly watchTurnedOff: Effect.Effect<Effect.Effect<void>, never, Scope.Scope>;
   }
->()("t3/preview/PreviewTunnel") {}
+>()("meshrouter/preview/PreviewTunnel") {}
 
 const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettingsService;

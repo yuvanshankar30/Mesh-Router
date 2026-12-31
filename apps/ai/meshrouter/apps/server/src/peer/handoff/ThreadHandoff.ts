@@ -5,23 +5,23 @@ import {
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   isMovedThreadId,
   linkOriginIsFenced,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadHandoff,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   OrchestratorMcpFailure,
   type OrchestratorMcpImportedMessage,
   type OrchestratorMcpThreadImportInput,
-} from "@t3tools/contracts/orchestratorMcp";
-import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
-import { ThreadHandoffError } from "@t3tools/contracts/peerLink";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
-import type { ThreadHandoffOption, ThreadHandoffProjectChoice } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/orchestratorMcp";
+import { OLD_TOOL, OLD_BRANCH } from "@meshrouter/contracts/legacyNames";
+import { ThreadHandoffError } from "@meshrouter/contracts/peerLink";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
+import type { ThreadHandoffOption, ThreadHandoffProjectChoice } from "@meshrouter/contracts/rpc";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -130,7 +130,7 @@ export class ThreadHandoff extends Context.Service<
     /** Settles one thread's move now: what the follower does when its turn ends. */
     readonly settle: (threadId: ThreadId) => Effect.Effect<void>;
   }
->()("t3/peer/handoff/ThreadHandoff") {}
+>()("meshrouter/peer/handoff/ThreadHandoff") {}
 
 const stillFenced = (threadId: ThreadId) =>
   isMovedThreadId(threadId)
@@ -385,7 +385,7 @@ const make = Effect.gen(function* () {
         >;
         readonly nextCursor: number | null;
       } = yield* forwarding
-        .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
+        .call(scope, ProjectToolkit.tools.mesh_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
         if (repositoryIdentity?.canonicalKey === key) {
@@ -514,7 +514,7 @@ const make = Effect.gen(function* () {
         ? [
             names.length <= 4_000
               ? `Branches carried by this move: ${names}.`
-              : `This move carried ${branches.length} branches. List them with git branch --list 't3code/moved/*'.`,
+              : `This move carried ${branches.length} branches. List them with git branch --list '${OLD_BRANCH}moved/*'.`,
           ]
         : []),
       ...(missing.length
@@ -596,7 +596,7 @@ const make = Effect.gen(function* () {
     const mimeType =
       packed.snapshot === undefined ? "application/x-tar" : "application/x-git-bundle";
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, {
+      .call(scope, AttachmentToolkit.tools.mesh_attachment_prepare_upload, environmentId, {
         upload: {
           type: "file",
           name:
@@ -635,7 +635,7 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.mapError(
           () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- the request error names the signed upload URL
+            // oxlint-disable-next-line meshrouter/require-error-cause -- the request error names the signed upload URL
             new ThreadHandoffError({
               reason: "failed",
               message: "The linked environment stopped answering mid-upload.",
@@ -723,7 +723,7 @@ const make = Effect.gen(function* () {
                   Effect.provideService(Path.Path, path),
                 )
               : [];
-      const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
+      const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-handoff-" }).pipe(
         Effect.mapError(
           (cause) =>
             new ThreadHandoffError({
@@ -878,7 +878,7 @@ const make = Effect.gen(function* () {
         Effect.suspend(() =>
           forwarding.call(
             scope,
-            ProjectToolkit.tools.t3_thread_import,
+            ProjectToolkit.tools.mesh_thread_import,
             handoff.environmentId,
             scratch === undefined ? args : { ...args, scratch },
           ),
@@ -1055,7 +1055,7 @@ const make = Effect.gen(function* () {
     if (original && rebuilt && original !== rebuilt) {
       for (const attachmentId of result.success.created ? [original] : [original, rebuilt]) {
         yield* forwarding
-          .call(scope, AttachmentToolkit.tools.t3_attachment_discard, handoff.environmentId, {
+          .call(scope, AttachmentToolkit.tools.mesh_attachment_discard, handoff.environmentId, {
             attachmentId,
           })
           .pipe(Effect.ignore, Effect.forkIn(handoffs));

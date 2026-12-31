@@ -1,22 +1,22 @@
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { CheckpointScopeId, RunId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadTurnRepositoryDiff } from "@t3tools/contracts/checkpointDiff";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
+import type { CheckpointScopeId, RunId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadTurnRepositoryDiff } from "@meshrouter/contracts/checkpointDiff";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
 import {
   repositoryRewindCheckpoint,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointFileTotals,
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   type TaskFolder,
   type WorkspaceFolder,
-} from "@t3tools/contracts/workspaceFolders";
-import { quoteGitPatchPath, unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { fileBasename, isAbsolutePath } from "@t3tools/shared/path";
+} from "@meshrouter/contracts/workspaceFolders";
+import { quoteGitPatchPath, unquoteGitPatchPath } from "@meshrouter/shared/gitPatchPath";
+import { fileBasename, isAbsolutePath } from "@meshrouter/shared/path";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
 
@@ -814,7 +814,7 @@ function patchInFolder(patch: string, folder: string): string {
       }
       const binary = BINARY_FILES.exec(line);
       return binary
-        ? // oxlint-disable-next-line t3code/no-untranslated-copy -- a line of Git patch text, parsed as a diff
+        ? // oxlint-disable-next-line meshrouter/no-untranslated-copy -- a line of Git patch text, parsed as a diff
           `Binary files ${pathInFolder(binary[1]!, folder, "a/")} and ${pathInFolder(binary[2]!, folder, "b/")} differ`
         : line;
     })

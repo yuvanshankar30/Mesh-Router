@@ -1,7 +1,7 @@
-/** Worktrees use their own isolated data folder; ambient T3CODE_HOME could otherwise select the live userdata database. */
+/** Worktrees use their own isolated data folder; ambient MESHROUTER_HOME could otherwise select the live userdata database. */
 
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -56,7 +56,7 @@ export const resolveGitWorktreePath = Effect.fn("devHome.resolveGitWorktreePath"
  * Deliberately does not require the directory to exist yet: falling back
  * because it is missing would send callers at the shared home.
  */
-export const resolveWorktreeT3Home = Effect.fn("devHome.resolveWorktreeT3Home")(function* (
+export const resolveWorktreeMeshHome = Effect.fn("devHome.resolveWorktreeMeshHome")(function* (
   cwd: string,
 ): Effect.fn.Return<string | undefined, never, FileSystem.FileSystem | Path.Path> {
   const worktreePath = yield* resolveGitWorktreePath(cwd);

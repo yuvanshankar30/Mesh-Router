@@ -1,10 +1,10 @@
-import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { managedRuntimeModeCeilingMessage } from "@t3tools/contracts/managedPolicy";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { isRuntimeModeAbove, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { managedRuntimeModeCeilingMessage } from "@meshrouter/contracts/managedPolicy";
+import { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { OrchestrationV2AppThread } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { isRuntimeModeAbove, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -14,9 +14,9 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS } from "@t3tools/provider-core/server/sessionTypes";
-import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { BUILT_IN_SESSION_TYPE_INSTRUCTIONS } from "@meshrouter/provider-core/server/sessionTypes";
+import { getModelSelectionStringOptionValue } from "@meshrouter/shared/model";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { resolveSessionType, type SessionTypeInstructions } from "../sessionTypes.ts";
@@ -81,7 +81,7 @@ export interface RuntimePolicyV2Shape {
 }
 
 export class RuntimePolicyV2 extends Context.Service<RuntimePolicyV2, RuntimePolicyV2Shape>()(
-  "t3/orchestration-v2/RuntimePolicy/RuntimePolicyV2",
+  "meshrouter/orchestration-v2/RuntimePolicy/RuntimePolicyV2",
 ) {}
 
 export function providerRuntimeMode(

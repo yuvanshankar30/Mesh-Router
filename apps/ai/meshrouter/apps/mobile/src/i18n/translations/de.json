@@ -3696,7 +3696,7 @@
   "643ce90b70e3e880": "Worktrees",
   "bc8eac5a8919c85d": "Wartung",
   "e6535d88f90039cc": "Übernehmen",
-  "750644884d474a34": "Die t3.json des Repositorys oder den aktuellen Checkout verwenden.",
+  "48df7f1ddc16c85c": "Die meshrouter.json des Repositorys oder den aktuellen Checkout verwenden.",
   "112aa42155af0019": "Vor Befehlen und Dateiänderungen nachfragen.",
   "3f046b9e4db36b46": "Änderungen automatisch genehmigen, vor anderen Aktionen nachfragen.",
   "9fcf43f2644e7fe9": "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach.",
@@ -3705,7 +3705,7 @@
   "5289ecdc32c9f73d": "Die Antwort anzeigen, wenn der Agent fertig ist.",
   "edb858c509e59378": "Fertige Absätze",
   "4049cded13bd35e9": "Jeden Absatz oder Codeblock anzeigen, sobald er vollständig ist.",
-  "daf7725a67ee91fe": "Die t3.json des Repositorys verwenden oder rekursiv initialisieren.",
+  "f3bc27831119e641": "Die meshrouter.json des Repositorys verwenden oder rekursiv initialisieren.",
   "4f2415e4e64f745b": "Rekursiv",
   "ce56f2b3158d3b23": "Auch verschachtelte Submodule initialisieren.",
   "6da640c1bb806b85": "Nur oberste Ebene",
@@ -11040,8 +11040,8 @@
     ],
     " nicht erreichen"
   ],
-  "f3e316ff9ac84c8f": [
-    "Oder führe `t3 auth connect-device approve ",
+  "13f989aa4d730f89": [
+    "Oder führe `meshrouter auth connect-device approve ",
     [
       "code"
     ],
@@ -11484,9 +11484,9 @@
   "fb761922741fe1c4": "Zeitüberschreitung beim Abmelden des Mobilgeräts vom Relay.",
   "3f2f592f75954336": "Zeitüberschreitung bei der Registrierung der Live-Aktivität beim Relay.",
   "0cf612f686bb2491": "Zeitüberschreitung beim Abruf des Agentenaktivitäts-Snapshots vom Relay.",
-  "aac81e62cf8cd19b": "Zeitüberschreitung bei der Suche nach der T3-Chat-Verknüpfung über das Relay.",
-  "fd16edb8e14be650": "Zeitüberschreitung bei der T3-Chat-Verknüpfungsanfrage über das Relay.",
-  "3757a7e7e6614061": "Zeitüberschreitung beim Trennen von T3 Chat über das Relay.",
+  "d390b53fef4dca42": "Zeitüberschreitung bei der Suche nach der partner chat-Verknüpfung über das Relay.",
+  "acd63ef5022ecc46": "Zeitüberschreitung bei der partner chat-Verknüpfungsanfrage über das Relay.",
+  "7c6b63607b34e7ef": "Zeitüberschreitung beim Trennen von partner chat über das Relay.",
   "3972e190f347696f": "Die Relay-URL muss ein sicherer, absoluter HTTPS-Origin sein.",
   "ea5ada135b0ccf17": "Das DPoP-Zugriffstoken des Relays konnte nicht ausgetauscht werden.",
   "737d3906ffff5cc6": "Das DPoP-Zugriffstoken des Relays konnte nicht ausgetauscht werden:",
@@ -11500,20 +11500,20 @@
   "ec24a20f52d9a3a9": "Die Live-Aktivität konnte nicht beim Relay registriert werden:",
   "3b970dd08cd01ad7": "Der Agentenaktivitäts-Snapshot des Relays konnte nicht gelesen werden.",
   "07e22f29bc10acdc": "Der Agentenaktivitäts-Snapshot des Relays konnte nicht gelesen werden:",
-  "63e5559bcec057a3": "Das verknüpfte T3-Chat-Konto konnte nicht gelesen werden.",
-  "023665709a4a8cce": "Das verknüpfte T3-Chat-Konto konnte nicht gelesen werden:",
-  "95d4efeeb910db27": "Die Verknüpfung mit T3 Chat konnte nicht gestartet werden.",
-  "2a84feba2a5a0f50": "Die Verknüpfung mit T3 Chat konnte nicht gestartet werden:",
-  "2574c185a04794cc": "Das T3-Chat-Konto konnte nicht getrennt werden.",
-  "9aede2e3f482a399": "Das T3-Chat-Konto konnte nicht getrennt werden:",
+  "db14691353d99802": "Das verknüpfte partner chat-Konto konnte nicht gelesen werden.",
+  "137e68c8d50bf259": "Das verknüpfte partner chat-Konto konnte nicht gelesen werden:",
+  "b9edc40fb7158ad1": "Die Verknüpfung mit partner chat konnte nicht gestartet werden.",
+  "347b1a7506c0feac": "Die Verknüpfung mit partner chat konnte nicht gestartet werden:",
+  "4ea535837b5ba17f": "Das partner chat-Konto konnte nicht getrennt werden.",
+  "ca5cdbe1b04cf96f": "Das partner chat-Konto konnte nicht getrennt werden:",
   "732a89aba392f0e2": "Das Relay hat unerwartete Berechtigungen für das DPoP-Zugriffstoken gewährt.",
   "5f452876d6f22e93": "Der DPoP-Nachweis für das Relay-Token konnte nicht erstellt werden.",
   "5ccb5d6ac62fb4c4": "Der DPoP-Nachweis für die Relay-Anfrage konnte nicht erstellt werden.",
   "93dd3fd5e552cbb6": "Das Sitzungstoken für MeshRouter Connect konnte nicht abgerufen werden.",
   "e82251adffac1404": "Zeitüberschreitung beim Abrufen des Sitzungstokens für MeshRouter Connect.",
   "00bbe9c6c4e63b2c": "Das Sitzungstoken für MeshRouter Connect ist nicht verfügbar.",
-  "367d1247074399a3": "Melde dich bei MeshRouter Connect an, bevor du T3 Chat verknüpfst.",
-  "91c81dea59828927": "Melde dich bei MeshRouter Connect an, bevor du T3 Chat trennst.",
+  "dafab451ddd5d539": "Melde dich bei MeshRouter Connect an, bevor du partner chat verknüpfst.",
+  "3a7ffbccf1264d1b": "Melde dich bei MeshRouter Connect an, bevor du partner chat trennst.",
   "df65b02e7f02c282": "Melde dich bei MeshRouter Connect an, bevor du Relay-Daten lädst.",
   "0d35f20f8b280725": "MeshRouter-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": [
@@ -12071,22 +12071,22 @@
   "35dbd4fa0d95b57e": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "0e54bead1984a4c7": "Diese Aktion kann nicht rückgängig gemacht werden.",
   "a21dc78925a16ea3": "Die Desktop-App wurde fortgesetzt, ohne das vorbereitete Update zu installieren.",
-  "a39fc2719a7760d6": [
-    "Das Update auf t3@",
+  "780b264e580e382e": [
+    "Das Update auf meshrouter@",
     [
       "version"
     ],
     " wurde übernommen."
   ],
-  "94a4108f41bb9fa7": [
-    "Das Update auf t3@",
+  "0d191056fa8ef25c": [
+    "Das Update auf meshrouter@",
     [
       "version"
     ],
     " wurde zurückgerollt."
   ],
-  "b0e78051d0f50f7d": [
-    "Das Update auf t3@",
+  "d81913718a0fdff0": [
+    "Das Update auf meshrouter@",
     [
       "version"
     ],
@@ -16558,12 +16558,12 @@
     ],
     " verbinden"
   ],
-  "063bcb497a48e505": [
+  "70a47508047e685e": [
     "Erstelle auf ",
     [
       "environment"
     ],
-    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `t3 auth pairing create`, und gib ihn hier ein."
+    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `meshrouter auth pairing create`, und gib ihn hier ein."
   ],
   "7faad0b047fe4aa9": "QR-Code scannen",
   "5aecefdf7630f733": "Zum Scannen tippen",
@@ -20302,12 +20302,12 @@
     ],
     " hat nicht geantwortet"
   ],
-  "223de83399806c79": [
+  "a37bdbf4e538e6fd": [
     "Führe auf ",
     [
       "host"
     ],
-    " `t3 connect status` aus."
+    " `meshrouter connect status` aus."
   ],
   "a00e4fd5791e0731": "Verbinde dieses Gerät mit dem Internet. MeshRouter verbindet sich von selbst neu.",
   "807d8ef42718c456": "Warte einen Moment. MeshRouter versucht es von selbst erneut.",
@@ -25873,12 +25873,12 @@
     ],
     ")."
   ],
-  "0587d40098701289": [
+  "a6c4a65176549d9e": [
     "Das Relay hat die Verknüpfung abgelehnt: Dieses Konto hat bereits das Maximum von ",
     [
       "maxTunnels"
     ],
-    " verwalteten Tunneln. Löse einen Computer oder verknüpfe ein kostenpflichtiges T3-Chat-Konto in deinen MeshRouter-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
+    " verwalteten Tunneln. Löse einen Computer oder verknüpfe ein kostenpflichtiges partner chat-Konto in deinen MeshRouter-Connect-Kontoeinstellungen im Web oder auf dem Desktop. Pro hebt das Standardlimit auf ",
     [
       "pro"
     ],
@@ -26017,15 +26017,15 @@
     ],
     " ist nicht verbunden."
   ],
-  "1c2af7d21756e0a3": [
-    "Es konnte nicht bestätigt werden, dass MeshRouter mit t3@",
+  "3ed727cd09670129": [
+    "Es konnte nicht bestätigt werden, dass MeshRouter mit meshrouter@",
     [
       "version"
     ],
     " weiterläuft. Verbinde dich erneut, um das Ergebnis des Updates zu prüfen."
   ],
-  "124b4e4cbda5cb94": [
-    "Das Update auf t3@",
+  "8136fcaa408ed4fd": [
+    "Das Update auf meshrouter@",
     [
       "version"
     ],

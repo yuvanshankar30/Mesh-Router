@@ -1,5 +1,5 @@
-import type { InstalledPlugin } from "@t3tools/contracts/plugins";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { InstalledPlugin } from "@meshrouter/contracts/plugins";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { useEffect, useEffectEvent } from "react";
 
 import { pluginsEnvironment } from "../../state/plugins";
@@ -53,7 +53,7 @@ export function UpdateDialog({
     if (detail.data !== null && detail.data.commit === undefined && !look.pending) look.refresh();
     if (before.data !== null && !before.isPending) before.refresh();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the computer once, on opening
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the computer once, on opening
   useEffect(() => askAgain(), []);
   return (
     <InstallDialog

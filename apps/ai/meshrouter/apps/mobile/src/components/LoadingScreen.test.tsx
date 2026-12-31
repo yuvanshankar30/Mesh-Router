@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real loading screen and spinner; only the native views they draw with are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real loading screen and spinner; only the native views they draw with are stood in */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

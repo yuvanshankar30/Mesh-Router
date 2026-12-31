@@ -4,16 +4,16 @@ One benchmark per surface, a gate on wire size, and a startup profiler. The two 
 project's workflows, which are not in this repo. `checks.sh server` still runs the payload budget tests; nothing
 here runs the startup chunk check:
 
-| Checks                     | Run                               | Source                                                                                                                               |
-| :------------------------- | :-------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-| Server process             | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                                                                             |
-| Web client                 | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                                                                                   |
-| Mobile client              | `vp run mobile:metrics`           | [`scripts/metrics/mobile`](https://github.com/pingdotgg/t3code/tree/cc5d6e613c2d91f64993571bc1a32c112c942278/scripts/metrics/mobile) |
-| Wire transfer (RX+TX)      | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                                                                                 |
-| Phone connect through gate | `vp run report:connect`           | [`connect-metrics.ts`](../../scripts/metrics/gate/connect-metrics.ts)                                                                |
-| Thread payload budgets     | CI (`thread-transfer-report.yml`) | [`apps/server/benchmarks`](../../apps/server/benchmarks) `TransferBudget*`                                                           |
-| Web startup chunks         | CI (`ci.yml` Build job)           | [`apps/web/scripts/verify-eager-chunks.ts`](../../apps/web/scripts/verify-eager-chunks.ts)                                           |
-| Cold start                 | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)                                                                   |
+| Checks                     | Run                               | Source                                                                                     |
+| :------------------------- | :-------------------------------- | :----------------------------------------------------------------------------------------- |
+| Server process             | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                                   |
+| Web client                 | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                                         |
+| Mobile client              | `vp run mobile:metrics`           | `scripts/metrics/mobile`                                                                   |
+| Wire transfer (RX+TX)      | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                                       |
+| Phone connect through gate | `vp run report:connect`           | [`connect-metrics.ts`](../../scripts/metrics/gate/connect-metrics.ts)                      |
+| Thread payload budgets     | CI (`thread-transfer-report.yml`) | [`apps/server/benchmarks`](../../apps/server/benchmarks) `TransferBudget*`                 |
+| Web startup chunks         | CI (`ci.yml` Build job)           | [`apps/web/scripts/verify-eager-chunks.ts`](../../apps/web/scripts/verify-eager-chunks.ts) |
+| Cold start                 | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)                         |
 
 The phone connect check takes none of these: it prints its table and fails over a limit
 ([speed check](../operations/06_speed-check.md)). Every other benchmark takes `run`,
@@ -135,7 +135,7 @@ spread and writes a floor per metric, and which are too noisy to gate on; pass i
 
 ## Mobile switch metrics
 
-`mobile:metrics` is the mobile counterpart of `report:client`, built on [mobile:behavior](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/scripts/mobile-behavior/README.md)'s stack: a
+`mobile:metrics` is the mobile counterpart of `report:client`, built on mobile:behavior's stack: a
 Simlock iOS simulator, a server whose only provider is the scripted `evalbot`, a Metro serving the
 checkout with the behavior probe, and the shared 40-file branch with its pull request on the
 fake GitHub. Every step is a real tap, swipe or typed string through agent-device inside a
@@ -145,7 +145,7 @@ thread's rows, composer keys, and JS and UI frames.
 - The pool installs only the dev client. `--build dev` (default) runs the development bundle:
   commit and render counts (`--renders`) and A/B differences are representative, absolute times
   are not. `--build release` runs the production bundle as `hermesc -O` bytecode on that same
-  client ([release-bytecode.ts](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/scripts/mobile-behavior/release-bytecode.ts)), with the
+  client (release-bytecode.ts), with the
   probe kept by its env flag rather than `__DEV__`. It has no commit ms (React's profiling
   fields), no `--renders`, and minified component names in soak retention.
 - `--device-target` accepts the `command` and `targetArgs` returned by `device_open` for an iOS
@@ -186,7 +186,7 @@ after the first commit, a `setState` from a promise) waits 40 to 75 ms before it
 - Anything the first screen shows goes into the first commit: read it with
   `useSyncExternalStore` or an atom and hand it to native in a layout effect. The list applies a
   snapshot in a microtask, so rows submitted in a layout effect draw in the frame that mounts it.
-- Mount the atoms that screen reads from [`index.tsx`](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/apps/mobile-nitro/src/index.tsx)
+- Mount the atoms that screen reads from `index.tsx`
   before the app module loads. An atom first mounted by the render starts loading then, and the
   screen is built twice.
 - Rows are on screen at the first `com.apple.coreanimation` `Commit` signpost after UIKit's first

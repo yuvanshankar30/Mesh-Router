@@ -1,15 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { jobOutcomeCounts, rowThreadId } from "@t3tools/client-runtime/state/job-tree";
-import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
-import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { jobOutcomeCounts, rowThreadId } from "@meshrouter/client-runtime/state/job-tree";
+import { presentPendingBackgroundWork } from "@meshrouter/client-runtime/state/thread-execution";
+import type { ThreadSubagentOverviewRow } from "@meshrouter/client-runtime/state/thread-subagents";
+import { commandDisplayText } from "@meshrouter/client-runtime/work-log/command-label";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScheduledTask } from "@meshrouter/contracts/scheduledTask";
 import {
   isPullRequestWatchTask,
   pullRequestWatchTaskId,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactElement } from "react";
 import { View } from "react-native";

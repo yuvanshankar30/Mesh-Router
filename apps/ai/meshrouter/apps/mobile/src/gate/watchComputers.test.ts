@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real module in node; only the phone's native parts, its connections and the computers are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real module in node; only the phone's native parts, its connections and the computers are stood in */
 import * as Option from "effect/Option";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -57,7 +57,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: "runtime" }));
 vi.mock("../state/auth", () => ({ authEnvironment: { createPairingCredential: "mint" } }));
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+vi.mock("@meshrouter/client-runtime/state/runtime", () => ({
   createRuntimeCommand: (_runtime: unknown, { label }: { label: string }) =>
     label.endsWith("own-session") ? "own" : "revoke",
   runAtomCommand: async (_registry: unknown, command: unknown, input: any) => {
@@ -143,7 +143,7 @@ async function launch(saved: Saved[] | null) {
 }
 /** Lets everything that waits on the stand-ins finish. */
 const settled = async () => {
-  // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- no clock: only turns of the event loop, to see that nothing happens
+  // oxlint-disable-next-line meshrouter/no-real-time-wait-in-tests -- no clock: only turns of the event loop, to see that nothing happens
   for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve));
 };
 

@@ -1,12 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ProviderApprovalPushHooks } from "@t3tools/contracts/providerPolicy";
-import type { McpStartupFailure } from "@t3tools/contracts/server";
-import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
-import { stableStringify } from "@t3tools/shared/relaySigning";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ProviderApprovalPushHooks } from "@meshrouter/contracts/providerPolicy";
+import type { McpStartupFailure } from "@meshrouter/contracts/server";
+import type { HtmlRenderReference } from "@meshrouter/shared/htmlRender";
+import { stableStringify } from "@meshrouter/shared/relaySigning";
+import { resolveMeshMcpToolId } from "@meshrouter/shared/meshMcpToolPresentation";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -49,7 +49,7 @@ interface KeptToolResult {
 }
 
 /** What one of MeshRouter's own MCP tools is asking the person behind a thread to approve. */
-export interface T3ApprovalRequest {
+export interface MeshApprovalRequest {
   /** The whole question, as the provider's client hands it on. */
   readonly message: string;
   readonly pushHooks?: ProviderApprovalPushHooks | undefined;
@@ -58,7 +58,7 @@ export interface T3ApprovalRequest {
 }
 
 /** A request MeshRouter is waiting on, and what the person answered once an adapter has shown it. */
-export interface KeptApprovalRequest extends T3ApprovalRequest {
+export interface KeptApprovalRequest extends MeshApprovalRequest {
   readonly id: string;
   readonly approved?: boolean | undefined;
 }
@@ -151,7 +151,7 @@ export class McpProviderSessions extends Context.Service<
     // forgets it: two calls may ask the same thing at once, and one may outlive its session.
     readonly recordApprovalRequest: (
       threadId: ThreadId,
-      request: T3ApprovalRequest,
+      request: MeshApprovalRequest,
     ) => Effect.Effect<string>;
     readonly findApprovalRequest: (
       threadId: ThreadId,
@@ -185,7 +185,7 @@ export class McpProviderSessions extends Context.Service<
       id: string,
     ) => Effect.Effect<KeptApprovalRequest | undefined>;
   }
->()("@t3tools/provider-core/server/McpProviderSessions") {}
+>()("@meshrouter/provider-core/server/McpProviderSessions") {}
 
 interface PageInput {
   readonly html?: unknown;
@@ -515,7 +515,7 @@ const make = Effect.gen(function* () {
     recordToolResult: Effect.fn("McpProviderSessions.recordToolResult")(
       function (threadId, toolName, input, output, options) {
         const providerSessionId = options?.providerSessionId;
-        const canonicalTool = resolveT3McpToolId(toolName) ?? toolName;
+        const canonicalTool = resolveMeshMcpToolId(toolName) ?? toolName;
         const entry: KeptToolResult = {
           toolName: canonicalTool,
           inputHash: hashToolInput(input),
@@ -547,7 +547,7 @@ const make = Effect.gen(function* () {
     ),
     takeToolResult: Effect.fn("McpProviderSessions.takeToolResult")(
       function (threadId, toolName, input, reported) {
-        const canonicalTool = resolveT3McpToolId(toolName) ?? toolName;
+        const canonicalTool = resolveMeshMcpToolId(toolName) ?? toolName;
         return Ref.modify(store, (current) => {
           const state = current.toolResultState;
           const kept = state.entries.get(threadId) ?? [];

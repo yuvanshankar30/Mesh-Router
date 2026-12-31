@@ -1,5 +1,5 @@
-import { OLD_THEME_ROSE } from "@t3tools/contracts/legacyNames";
-import { themeAttribute } from "@t3tools/shared/themePalettes";
+import { OLD_THEME_ROSE, OLD_KEY } from "@meshrouter/contracts/legacyNames";
+import { themeAttribute } from "@meshrouter/shared/themePalettes";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import indexHtml from "../index.html?raw";
@@ -10,7 +10,7 @@ import {
   invalidateCustomThemes,
   isKnownThemePreference,
   resolveThemeAppearance,
-  T3_CHAT_THEME,
+  ROSE_THEME,
   EMBER_THEME,
   GROVE_THEME,
   IRIS_THEME,
@@ -20,7 +20,7 @@ import {
   toCanonicalThemeColor,
 } from "./themePalette";
 
-const THEME_STORAGE_KEY = "t3code:theme";
+const THEME_STORAGE_KEY = `${OLD_KEY}:theme` as const;
 
 const bootScript = (() => {
   const match = fillIndexHtmlNames(indexHtml).match(/<script>([\s\S]*?)<\/script>/);
@@ -154,12 +154,12 @@ describe("index.html boot script", () => {
   }> = [
     { name: "no stored preference on a dark OS", storage: {}, prefersDark: true },
     {
-      name: "T3 Chat follows a dark OS",
+      name: "Partner chat follows a dark OS",
       storage: { [THEME_STORAGE_KEY]: OLD_THEME_ROSE, [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
       prefersDark: true,
     },
     {
-      name: "an explicit global dark mode applies to T3 Chat",
+      name: "an explicit global dark mode applies to partner chat",
       storage: {
         [THEME_STORAGE_KEY]: OLD_THEME_ROSE,
         [THEME_APPEARANCE_MODE_STORAGE_KEY]: "dark",
@@ -203,7 +203,7 @@ describe("index.html boot script", () => {
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {
-    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
+    for (const theme of [ROSE_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
       expect(theme.appearance).toBe("light");
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);

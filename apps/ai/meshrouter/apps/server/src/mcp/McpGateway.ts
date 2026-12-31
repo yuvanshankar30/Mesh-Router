@@ -1,11 +1,11 @@
 // Agents reach the HTTP MCP servers MeshRouter signed in to through MeshRouter's own endpoint,
 // /mcp/up/<name>. Provider config holds only that URL and the session's MeshRouter bearer; MeshRouter adds
 // the upstream's token on the last hop (McpGatewayHttp).
-import type { McpHttpTransport, ResolvedMcpServer } from "@t3tools/contracts/agentTools";
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+import type { McpHttpTransport, ResolvedMcpServer } from "@meshrouter/contracts/agentTools";
+import type { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import type { McpProviderSessionTools } from "@meshrouter/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -49,7 +49,7 @@ export interface McpGatewayRouteInput {
   readonly providerInstanceId: ProviderInstanceId;
   readonly threadId: ThreadId;
   readonly credentialId: string;
-  /** T3's own MCP endpoint, `…/mcp`, as the session reaches it. */
+  /** MeshRouter's own MCP endpoint, `…/mcp`, as the session reaches it. */
   readonly endpoint: string;
   readonly authorizationHeader: string;
   readonly tools: McpProviderSessionTools;
@@ -107,7 +107,7 @@ export class McpGateway extends Context.Service<
     /** Threads whose current route offers this server, routed through MeshRouter or not yet. */
     readonly threadsOffering: (name: string) => Effect.Effect<ReadonlyArray<ThreadId>>;
   }
->()("t3/mcp/McpGateway") {}
+>()("meshrouter/mcp/McpGateway") {}
 
 const asUpstream = (server: ResolvedMcpServer): McpGatewayUpstream | undefined =>
   server.transport.type === "http" && parseCredentialDestination(server.transport.url) !== undefined

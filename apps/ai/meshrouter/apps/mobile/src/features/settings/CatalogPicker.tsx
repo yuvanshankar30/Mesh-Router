@@ -1,4 +1,4 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@meshrouter/shared/path";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";

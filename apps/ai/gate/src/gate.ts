@@ -16,6 +16,7 @@ import { computer, offline, requestHeaders, startsWithin } from "./proxy.ts";
 import type { SavedChange, SavedRow } from "./saved.ts";
 import { computersOf, peopleOf, personOf, type Settings } from "./settings.ts";
 import { type WatchInput, type WatchReply, watchCall } from "./watch.ts";
+import { OLD_X_HEADER } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 
 /** `device` was connected with a code, `watch` was vouched for by a phone, `website` is the rest. */
 type Kind = "website" | "device" | "watch";
@@ -54,7 +55,7 @@ type Connect = {
 type Live = { hash: string; person: string; upstream: WebSocket };
 
 const SIGNED_OUT_CODE = 4401;
-const PORT_REFUSED = "x-t3-tunnel-port-refused";
+const PORT_REFUSED = `${OLD_X_HEADER}tunnel-port-refused` as const;
 
 export async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));

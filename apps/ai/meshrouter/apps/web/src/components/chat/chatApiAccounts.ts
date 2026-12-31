@@ -1,4 +1,7 @@
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
 import { useGT, useMessages } from "gt-react";
 import { create } from "zustand";
 import type { AppModelOption } from "../../modelSelection";

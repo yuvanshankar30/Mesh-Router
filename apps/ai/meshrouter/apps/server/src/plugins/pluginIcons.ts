@@ -1,5 +1,5 @@
 /** Pictures for library rows, as small data URLs: no client loads an address a publisher names. */
-import type { PluginsIcons } from "@t3tools/contracts/plugins";
+import type { PluginsIcons } from "@meshrouter/contracts/plugins";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";

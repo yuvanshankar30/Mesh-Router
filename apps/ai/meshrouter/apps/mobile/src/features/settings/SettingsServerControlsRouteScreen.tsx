@@ -1,12 +1,12 @@
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadEnvMode, WorktreeSubmodules } from "@t3tools/contracts/environment";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadEnvMode, WorktreeSubmodules } from "@meshrouter/contracts/environment";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
 import {
   codexMcpToolApprovalKey,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
@@ -15,7 +15,7 @@ import {
   type ServerSettings,
   type ServerSettingsPatch,
   type ProjectScopedServerSettingKey,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -53,12 +53,12 @@ import {
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import {
-  T3_TOOLS_TITLE,
+  MESH_TOOLS_TITLE,
   alwaysAllowedCount,
   projectToolApprovals,
   revokeToolApprovalWrites,
   supportsSharedSettingsSync,
-} from "@t3tools/client-runtime/state/shared-settings";
+} from "@meshrouter/client-runtime/state/shared-settings";
 import { isGateApp } from "../../gate/isGateApp";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
@@ -98,7 +98,7 @@ const SUBMODULE_CHOICES: ReadonlyArray<{
   {
     mode: null,
     label: msg({ context: "use the inherited value" })`Inherit`,
-    description: msg("Use the repository's t3.json, or initialize recursively."),
+    description: msg("Use the repository's meshrouter.json, or initialize recursively."),
   },
   {
     mode: "recursive",
@@ -125,7 +125,7 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   {
     mode: null,
     label: msg({ context: "use the inherited value" })`Inherit`,
-    description: msg("Use the repository's t3.json, or the current checkout."),
+    description: msg("Use the repository's meshrouter.json, or the current checkout."),
   },
   {
     mode: "local",
@@ -465,7 +465,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       accessibilityRole="button"
                       accessibilityState={{ expanded: approvalsOpen }}
                       accessibilityLabel={[
-                        m(T3_TOOLS_TITLE),
+                        m(MESH_TOOLS_TITLE),
                         m(alwaysAllowedCount(rememberedApprovals.length)),
                       ].join(", ")}
                       className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-60"
@@ -477,7 +477,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                         tintColorClassName="accent-icon"
                       />
                       <Text textRole="body" className="flex-1 text-foreground">
-                        {m(T3_TOOLS_TITLE)}
+                        {m(MESH_TOOLS_TITLE)}
                       </Text>
                       <Text
                         textRole="footnote"
@@ -521,7 +521,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                                   void writeSettings(targets, revokeToolApprovalWrites([entry]))
                                 }
                               >
-                                <Text className="text-sm font-t3-medium text-primary-text">{gt`Revoke`}</Text>
+                                <Text className="text-sm font-mesh-medium text-primary-text">{gt`Revoke`}</Text>
                               </Pressable>
                             </View>
                           );

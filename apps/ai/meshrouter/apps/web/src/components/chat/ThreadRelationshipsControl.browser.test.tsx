@@ -1,7 +1,7 @@
 import "~/index.css";
-import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadFamily } from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { EnvironmentId, NodeId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadFamily } from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -109,7 +109,7 @@ vi.mock(import("../../state/use-atom-command"), () => ({
       : AsyncResult.failure(Cause.fail(new Error("Connection lost")))) as never,
 }));
 
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 
 import { render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";
@@ -209,7 +209,9 @@ it("says New chat when the chat to merge into has no title", async () => {
     { router: "/environment/fork" },
   );
 
-  await expect.element(screen.getByRole("button", { name: "Merge back to New chat" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Merge back to New chat" }))
+    .toBeVisible();
 });
 
 it("waits for the title lookup before showing a transfer whose thread has no shell", async () => {

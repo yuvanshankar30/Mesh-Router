@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real section rendered to text; what it reads and draws with is stood in */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real section rendered to text; what it reads and draws with is stood in */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -15,7 +15,7 @@ vi.mock("@effect/atom-react", () => ({
       ? { entries: new Map([["env", { target: { gate: harness.gate } }]]) }
       : undefined,
 }));
-vi.mock("@t3tools/client-runtime/connection", () => ({
+vi.mock("@meshrouter/client-runtime/connection", () => ({
   isGateTarget: (target: { gate: boolean }) => target.gate,
   connectionRoutes: () => [],
   connectionRouteId: () => "",

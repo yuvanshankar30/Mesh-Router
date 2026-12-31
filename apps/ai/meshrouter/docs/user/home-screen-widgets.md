@@ -1,6 +1,6 @@
 # Home Screen widgets
 
-> Home Screen widgets are in preview. Start the MeshRouter server with `T3CODE_FEATURE_FLAGS=home_widgets` to give agents the widget tools. Placing a widget also needs the iPhone app built from this source and signed with a paid Apple developer account: an install signed with a free Apple ID has no widgets.
+> Home Screen widgets are in preview. Start the MeshRouter server with `MESHROUTER_FEATURE_FLAGS=home_widgets` to give agents the widget tools. Placing a widget also needs the iPhone app built from this source and signed with a paid Apple developer account: an install signed with a free Apple ID has no widgets.
 
 Ask any agent to make a widget for your phone, such as "a widget with my open PRs and which ones fail CI" or "a scoreboard for tonight's game". The agent gathers the data and lays it out as text, gauges and checklists. You then place it on your iPhone Home Screen with the MeshRouter app.
 

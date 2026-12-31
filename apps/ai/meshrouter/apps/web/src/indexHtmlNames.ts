@@ -1,4 +1,4 @@
-import * as LegacyNames from "@t3tools/contracts/legacyNames";
+import * as LegacyNames from "@meshrouter/contracts/legacyNames";
 
 /** Fills `__OLD_KEY__` and the like in index.html, whose first script runs before it could import them. */
 export const fillIndexHtmlNames = (html: string): string =>

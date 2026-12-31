@@ -23,7 +23,7 @@ Repository and package scripts are written in TypeScript with Effect and `effect
 ## Exceptions
 
 Bootstrap scripts that run before dependencies exist (`scripts/install.sh`, `scripts/install.ps1`
-and `scripts/npm-launcher/t3.mjs`) do not use `effect/cli`.
+and `scripts/npm-launcher/meshrouter.mjs`) do not use `effect/cli`.
 
 ## Checks
 

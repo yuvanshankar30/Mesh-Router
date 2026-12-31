@@ -113,11 +113,11 @@ the gate works and how to run it locally. `meshrouter.example.com` stands for yo
 ### Blocked computer routes (`src/proxy.ts`)
 
 `/oauth/*`, `/mcp` (and `/mcp/up/*`), `/api/auth/browser-session`, `/api/auth/pairing-token`,
-`/api/auth/connect-devices/approve`, `/api/peer-link/*`, `/api/t3-connect/*`,
+`/api/auth/connect-devices/approve`, `/api/peer-link/*`, the MeshRouter Connect linking routes,
 `/api/connect/link-proof`, `/api/connect/relay-config`, `/api/guest/*` (guest links),
 `/api/links/*` (linked environments), `/api/hooks/*` (webhooks),
 `/.well-known/oauth-protected-resource*`, `/.well-known/oauth-authorization-server`.
-`/api/auth/websocket-ticket*` passes. Check this list again after updating the T3 fork.
+`/api/auth/websocket-ticket*` passes. Check this list again after updating the MeshRouter fork.
 
 Only HTTP routes are filtered. What a signed-in user can do over the app's own RPC WebSocket
 (including creating pairing links, if the computer's token allows it) is up to that token's scopes.
@@ -131,11 +131,11 @@ Only HTTP routes are filtered. What a signed-in user can do over the app's own R
 
 ## Secrets
 
-One Worker secret per computer, its T3 bearer token. There are no defaults: without the secret
+One Worker secret per computer, its MeshRouter bearer token. There are no defaults: without the secret
 (or the binding) that computer is offline. The Watch leaves it out unless neither is set up.
 
 The [website guide](../../../docs/guides/web-app.md#5-build-deploy-and-sign-in) shows how to make and save
-them, such as `T3_TOKEN_PC` and `T3_TOKEN_MAC`. `pnpm settings` lists the names your settings need, and
+them, such as `MESH_TOKEN_PC` and `MESH_TOKEN_MAC`. `pnpm settings` lists the names your settings need, and
 `apps/ai/ops` makes and saves one with one command: see [`renew`](../ops/README.md#the-two-tokens). The
 tokens have the standard client scopes; narrow them with `--scopes`.
 
@@ -154,7 +154,7 @@ Copy `apps/ai/settings.example.json` to the ignored `apps/ai/settings.json`. Fil
 HTTPS origin, Worker name, [people](#people), public Firebase project/web app configuration, each
 computer's ID, display label, owner and VPC service ID, and the Apple app bundle ID if building apps.
 Use your existing computer IDs, Worker name and origin when migrating an existing site. The default
-secret name stays `T3_TOKEN_<ID>` (uppercase, dashes become underscores); override it with
+secret name stays `MESH_TOKEN_<ID>` (uppercase, dashes become underscores); override it with
 `tokenSecret` if necessary. The optional `voiceSecret` defaults to `GROQ_API_KEY`.
 Existing Worker secrets and sessions can stay in place. An email removed from the list loses access.
 The gate shows a setup page with HTTP 503 when the `GATE_SETTINGS` binding is missing or invalid.
@@ -197,20 +197,20 @@ To add someone:
 2. They install the server on their computer, make a gate token there with the command below and send it to you
    privately. The command copies the token and does not show it. `renew` is only for your own computers: it saves the
    token with your Cloudflare sign-in.
-3. Save that token as the Worker secret that `pnpm settings` names (`pnpm exec wrangler secret put T3_TOKEN_...` asks
+3. Save that token as the Worker secret that `pnpm settings` names (`pnpm exec wrangler secret put MESH_TOKEN_...` asks
    for it), then run `pnpm release`. They sign in with Google.
 
 On their Mac, in Terminal:
 
 ```sh
 R="$HOME/Library/Application Support/MeshRouter/runner"
-T3CODE_HOME="$R/data" "$R/MeshRouter" "$R/app/dist/bin.mjs" auth session issue --label gate --ttl 90d --token-only | pbcopy
+MESHROUTER_HOME="$R/data" "$R/MeshRouter" "$R/app/dist/bin.mjs" auth session issue --label gate --ttl 90d --token-only | pbcopy
 ```
 
 On their Windows PC, in PowerShell opened with "Run as administrator":
 
 ```powershell
-$env:T3CODE_HOME = 'C:\meshrouter\data'
+$env:MESHROUTER_HOME = 'C:\meshrouter\data'
 & C:\meshrouter\node\node.exe (Get-Content C:\meshrouter\bin\server-path.txt -Raw).Trim() auth session issue --label gate --ttl 90d --token-only | Set-Clipboard
 ```
 
@@ -224,7 +224,7 @@ To remove someone:
 1. Take them and their computers out of the settings and run `pnpm release`. When the gate starts with the new settings
    it ends their sign-ins, unused codes and live connections, and deletes their saved chat list. A download that is
    already running can still finish.
-2. Delete their computers' Worker secrets (`pnpm exec wrangler secret delete T3_TOKEN_...`), private links and tunnels,
+2. Delete their computers' Worker secrets (`pnpm exec wrangler secret delete MESH_TOKEN_...`), private links and tunnels,
    and their account in Firebase Authentication.
 3. They end the gate's session on their own computer. Their chats and files stay there.
 
@@ -275,7 +275,7 @@ From `apps/ai/gate`:
 
 - `pnpm settings check test` checks the test settings against the live settings.
 - `pnpm settings generate test` generates the ignored `wrangler.test.jsonc`. Provision the test
-  secrets using `pnpm exec wrangler secret put T3_TOKEN_TEST_PC -c wrangler.test.jsonc` and the
+  secrets using `pnpm exec wrangler secret put MESH_TOKEN_TEST_PC -c wrangler.test.jsonc` and the
   configured voice secret if needed. Use separate credentials.
 - `pnpm release:test` builds, tests and deploys the test site. Record the source commit of each
   successful release.
@@ -312,7 +312,7 @@ has its own lockfile, so install it here as well as the app. Needs Node 26.15.1 
 
 ```sh
 pnpm install --frozen-lockfile
-cp .dev.vars.example .dev.vars   # set DEV_COMPUTER_PC to that server and T3_TOKEN_PC to its token
+cp .dev.vars.example .dev.vars   # set DEV_COMPUTER_PC to that server and MESH_TOKEN_PC to its token
 pnpm assets                      # copies the built app and makes the sign-in page
 pnpm emulators                   # Google sign-in stand-in; leave it running
 ```

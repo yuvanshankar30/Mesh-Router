@@ -4183,7 +4183,7 @@
   "643ce90b70e3e880": "Worktree'y",
   "bc8eac5a8919c85d": "Konserwacja",
   "e6535d88f90039cc": "Dziedzicz",
-  "750644884d474a34": "Użyj t3.json repozytorium albo bieżącego checkoutu.",
+  "48df7f1ddc16c85c": "Użyj meshrouter.json repozytorium albo bieżącego checkoutu.",
   "112aa42155af0019": "Pytaj przed poleceniami i zmianami plików.",
   "3f046b9e4db36b46": "Automatycznie zatwierdzaj edycje, pytaj przed innymi działaniami.",
   "9fcf43f2644e7fe9": "Obsługiwani dostawcy zatwierdzają rutynowe działania; pozostali nadal pytają.",
@@ -4192,7 +4192,7 @@
   "5289ecdc32c9f73d": "Pokaż odpowiedź, gdy agent skończy.",
   "edb858c509e59378": "Dokończone akapity",
   "4049cded13bd35e9": "Pokazuj każdy akapit lub blok kodu, gdy zostaje dokończony.",
-  "daf7725a67ee91fe": "Użyj t3.json repozytorium albo zainicjuj rekurencyjnie.",
+  "f3bc27831119e641": "Użyj meshrouter.json repozytorium albo zainicjuj rekurencyjnie.",
   "4f2415e4e64f745b": "Rekurencyjnie",
   "ce56f2b3158d3b23": "Zainicjuj też zagnieżdżone podmoduły.",
   "6da640c1bb806b85": "Tylko najwyższy poziom",
@@ -14199,8 +14199,8 @@
       "host"
     ]
   ],
-  "f3e316ff9ac84c8f": [
-    "Albo uruchom `t3 auth connect-device approve ",
+  "13f989aa4d730f89": [
+    "Albo uruchom `meshrouter auth connect-device approve ",
     [
       "code"
     ],
@@ -14655,9 +14655,9 @@
   "fb761922741fe1c4": "Przekroczono limit czasu wyrejestrowania urządzenia mobilnego z relaya.",
   "3f2f592f75954336": "Przekroczono limit czasu rejestracji Live Activity w relayu.",
   "0cf612f686bb2491": "Przekroczono limit czasu snapshotu aktywności agenta relaya.",
-  "aac81e62cf8cd19b": "Przekroczono limit czasu wyszukiwania linku T3 Chat relaya.",
-  "fd16edb8e14be650": "Przekroczono limit czasu żądania linku T3 Chat relaya.",
-  "3757a7e7e6614061": "Przekroczono limit czasu odłączania T3 Chat od relaya.",
+  "d390b53fef4dca42": "Przekroczono limit czasu wyszukiwania linku partner chat relaya.",
+  "acd63ef5022ecc46": "Przekroczono limit czasu żądania linku partner chat relaya.",
+  "7c6b63607b34e7ef": "Przekroczono limit czasu odłączania partner chat od relaya.",
   "3972e190f347696f": "URL relaya musi być bezpiecznym bezwzględnym originem HTTPS.",
   "ea5ada135b0ccf17": "Nie udało się wymienić tokena dostępu DPoP relaya.",
   "737d3906ffff5cc6": "Nie udało się wymienić tokena dostępu DPoP relaya:",
@@ -14671,20 +14671,20 @@
   "ec24a20f52d9a3a9": "Nie udało się zarejestrować Live Activity w relayu:",
   "3b970dd08cd01ad7": "Nie udało się odczytać snapshotu aktywności agenta relaya.",
   "07e22f29bc10acdc": "Nie udało się odczytać snapshotu aktywności agenta relaya:",
-  "63e5559bcec057a3": "Nie udało się odczytać połączonego konta T3 Chat.",
-  "023665709a4a8cce": "Nie udało się odczytać połączonego konta T3 Chat:",
-  "95d4efeeb910db27": "Nie udało się rozpocząć łączenia T3 Chat.",
-  "2a84feba2a5a0f50": "Nie udało się rozpocząć łączenia T3 Chat:",
-  "2574c185a04794cc": "Nie udało się odłączyć konta T3 Chat.",
-  "9aede2e3f482a399": "Nie udało się odłączyć konta T3 Chat:",
+  "db14691353d99802": "Nie udało się odczytać połączonego konta partner chat.",
+  "137e68c8d50bf259": "Nie udało się odczytać połączonego konta partner chat:",
+  "b9edc40fb7158ad1": "Nie udało się rozpocząć łączenia partner chat.",
+  "347b1a7506c0feac": "Nie udało się rozpocząć łączenia partner chat:",
+  "4ea535837b5ba17f": "Nie udało się odłączyć konta partner chat.",
+  "ca5cdbe1b04cf96f": "Nie udało się odłączyć konta partner chat:",
   "732a89aba392f0e2": "Relay nadał nieoczekiwane zakresy tokena dostępu DPoP.",
   "5f452876d6f22e93": "Nie udało się utworzyć dowodu DPoP tokena relaya.",
   "5ccb5d6ac62fb4c4": "Nie udało się utworzyć dowodu DPoP żądania relaya.",
   "93dd3fd5e552cbb6": "Nie udało się uzyskać tokena sesji MeshRouter Connect.",
   "e82251adffac1404": "Przekroczono limit czasu uzyskiwania tokena sesji MeshRouter Connect.",
   "00bbe9c6c4e63b2c": "Token sesji MeshRouter Connect jest niedostępny.",
-  "367d1247074399a3": "Zaloguj się do MeshRouter Connect przed połączeniem T3 Chat.",
-  "91c81dea59828927": "Zaloguj się do MeshRouter Connect przed odłączeniem T3 Chat.",
+  "dafab451ddd5d539": "Zaloguj się do MeshRouter Connect przed połączeniem partner chat.",
+  "3a7ffbccf1264d1b": "Zaloguj się do MeshRouter Connect przed odłączeniem partner chat.",
   "df65b02e7f02c282": "Zaloguj się do MeshRouter Connect przed wczytaniem danych relaya.",
   "0d35f20f8b280725": "Nie udało się wczytać danych MeshRouter Connect.",
   "3d04fa76db44a4c8": [
@@ -15274,22 +15274,22 @@
   "35dbd4fa0d95b57e": "Inne wpisy w tym zgrupowanym projekcie pozostają bez zmian.",
   "0e54bead1984a4c7": "Tej akcji nie można cofnąć.",
   "a21dc78925a16ea3": "Aplikacja desktopowa wznowiła działanie bez zainstalowania przygotowanej aktualizacji.",
-  "a39fc2719a7760d6": [
-    "Aktualizacja t3@",
+  "780b264e580e382e": [
+    "Aktualizacja meshrouter@",
     [
       "version"
     ],
     " została zacommitowana."
   ],
-  "94a4108f41bb9fa7": [
-    "Aktualizacja t3@",
+  "0d191056fa8ef25c": [
+    "Aktualizacja meshrouter@",
     [
       "version"
     ],
     " została wycofana."
   ],
-  "b0e78051d0f50f7d": [
-    "Aktualizacja t3@",
+  "d81913718a0fdff0": [
+    "Aktualizacja meshrouter@",
     [
       "version"
     ],
@@ -20395,12 +20395,12 @@
       "environment"
     ]
   ],
-  "063bcb497a48e505": [
+  "70a47508047e685e": [
     "Utwórz kod parowania na ",
     [
       "environment"
     ],
-    ", w jego Ustawieniach → Udostępnianie i dostęp albo poleceniem `t3 auth pairing create`, i wpisz go tutaj."
+    ", w jego Ustawieniach → Udostępnianie i dostęp albo poleceniem `meshrouter auth pairing create`, i wpisz go tutaj."
   ],
   "7faad0b047fe4aa9": "Zeskanuj kod QR",
   "5aecefdf7630f733": "Dotknij, aby zeskanować",
@@ -24399,12 +24399,12 @@
     ],
     " nie odpowiedział"
   ],
-  "223de83399806c79": [
+  "a37bdbf4e538e6fd": [
     "Na ",
     [
       "host"
     ],
-    " uruchom `t3 connect status`."
+    " uruchom `meshrouter connect status`."
   ],
   "a00e4fd5791e0731": "Połącz to urządzenie z internetem. MeshRouter połączy się ponownie sam.",
   "807d8ef42718c456": "Odczekaj chwilę. MeshRouter ponowi próbę sam.",
@@ -31686,12 +31686,12 @@
     ],
     ")."
   ],
-  "0587d40098701289": [
+  "a6c4a65176549d9e": [
     "Relay odmówił połączenia: to konto ma już swoje maksimum ",
     [
       "maxTunnels"
     ],
-    " zarządzanych tuneli. Odłącz komputer albo podepnij płatne konto T3 Chat w ustawieniach konta MeshRouter Connect na webie lub desktopie. Pro podnosi domyślny limit do ",
+    " zarządzanych tuneli. Odłącz komputer albo podepnij płatne konto partner chat w ustawieniach konta MeshRouter Connect na webie lub desktopie. Pro podnosi domyślny limit do ",
     [
       "pro"
     ],
@@ -31830,15 +31830,15 @@
     ],
     " nie jest połączony."
   ],
-  "1c2af7d21756e0a3": [
-    "Nie udało się potwierdzić, że MeshRouter wznowił działanie na t3@",
+  "3ed727cd09670129": [
+    "Nie udało się potwierdzić, że MeshRouter wznowił działanie na meshrouter@",
     [
       "version"
     ],
     ". Połącz się ponownie, aby sprawdzić wynik aktualizacji."
   ],
-  "124b4e4cbda5cb94": [
-    "Aktualizacja t3@",
+  "8136fcaa408ed4fd": [
+    "Aktualizacja meshrouter@",
     [
       "version"
     ],

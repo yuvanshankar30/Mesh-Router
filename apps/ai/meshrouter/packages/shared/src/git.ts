@@ -1,20 +1,20 @@
-import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import { trimAsciiWhitespace } from "@meshrouter/contracts/baseSchemas";
 import type {
   VcsRef,
   VcsStatusLocalResult,
   VcsStatusRemoteResult,
   VcsStatusResult,
   VcsStatusStreamEvent,
-} from "@t3tools/contracts/git";
-import { OLD_BRANCH, OLD_BRANCH_PREFIX } from "@t3tools/contracts/legacyNames";
-import { BRANCH_PREFIX } from "@t3tools/contracts/names";
-import type { BranchNamingOptions } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/git";
+import { OLD_BRANCH, OLD_BRANCH_PREFIX } from "@meshrouter/contracts/legacyNames";
+import { BRANCH_PREFIX } from "@meshrouter/contracts/names";
+import type { BranchNamingOptions } from "@meshrouter/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 
 import { foldLatinDiacritics, foldSearchText } from "./path.ts";
 
-export const WORKTREE_BRANCH_PREFIX = "t3";
+export const WORKTREE_BRANCH_PREFIX = "meshrouter";
 /** Every prefix a branch made here may have, old ones too, inside a regular expression. */
 export const WORKTREE_BRANCH_PREFIXES = `(?:${BRANCH_PREFIX}|${OLD_BRANCH_PREFIX}|${OLD_BRANCH.slice(0, -1)})`;
 const TEMP_WORKTREE_HEX_TOKEN = "[0-9a-f]{8}";
@@ -156,7 +156,7 @@ export function pullRequestBranchName(
   return new Set(localBranches).has(old) ? old : `${BRANCH_PREFIX}/pr-${number}/${head}`;
 }
 
-/** Flatten temporary t3/<hex> refs because an existing t3 branch blocks nested refs. */
+/** Flatten temporary meshrouter/<hex> refs because an existing meshrouter branch blocks nested refs. */
 export function flattenTemporaryWorktreeBranchName(refName: string): string {
   const normalized = refName.trim().toLowerCase();
   const tokenStart = normalized.search(/[-/]/) + 1;

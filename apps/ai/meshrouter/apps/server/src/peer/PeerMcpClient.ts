@@ -1,12 +1,12 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2HelperJob,
   OrchestrationV2LinkedSender,
-} from "@t3tools/contracts/orchestrationV2";
-import { oldToolName } from "@t3tools/contracts/mcpNames";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import type { PeerLinkError } from "@t3tools/contracts/peerLink";
-import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/orchestrationV2";
+import { oldToolName } from "@meshrouter/contracts/mcpNames";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
+import type { PeerLinkError } from "@meshrouter/contracts/peerLink";
+import type { ProviderInteractionMode, RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -37,7 +37,7 @@ export interface PeerCallLimits {
 
 /**
  * Calls a linked environment's MeshRouter MCP tools as this environment's outside
- * agent. Each call carries the calling agent's limits in `T3-Mode-Limit`, so
+ * agent. Each call carries the calling agent's limits in `MeshRouter-Mode-Limit`, so
  * the peer enforces the narrower of those and the link's own access.
  */
 export class PeerMcpClient extends Context.Service<
@@ -50,14 +50,14 @@ export class PeerMcpClient extends Context.Service<
       readonly arguments: Record<string, unknown>;
       readonly limits: PeerCallLimits;
       readonly questionCursor?: string | undefined;
-      /** The thread here the call is made for, sent as `T3-Sender-Thread`. */
+      /** The thread here the call is made for, sent as `MeshRouter-Sender-Thread`. */
       readonly sender?: OrchestrationV2LinkedSender;
-      /** That thread's place in its job, sent as `T3-Sender-Job`. */
+      /** That thread's place in its job, sent as `MeshRouter-Sender-Job`. */
       readonly job?: OrchestrationV2HelperJob & { readonly environmentId: EnvironmentId };
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
->()("t3/peer/PeerMcpClient") {}
+>()("meshrouter/peer/PeerMcpClient") {}
 
 const ToolCallResponse = Schema.Struct({
   result: Schema.optional(
@@ -228,7 +228,7 @@ const make = Effect.gen(function* () {
           params: {
             protocolVersion: PROTOCOL_VERSION,
             capabilities: {},
-            clientInfo: { name: "t3code-peer", version: "1" },
+            clientInfo: { name: "meshrouter-peer", version: "1" },
           },
         },
         limitHeader,
@@ -364,7 +364,7 @@ const make = Effect.gen(function* () {
       ).pipe(
         Effect.mapError(
           () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
+            // oxlint-disable-next-line meshrouter/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
               message: UNREADABLE_ANSWER.shape,
@@ -403,7 +403,7 @@ const make = Effect.gen(function* () {
         Effect.map(Result.succeed),
         Effect.mapError(
           () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
+            // oxlint-disable-next-line meshrouter/require-error-cause -- MCP wire failure with no cause field; the peer's malformed answer is not relayed to the agent
             new OrchestratorMcpFailure({
               code: "orchestration_error",
               message: UNREADABLE_ANSWER.mismatch,

@@ -70,7 +70,7 @@ build() {
     (
       cd "$source" &&
         # The iPhone app's packages are a third of all, and the server needs none.
-        pnpm install --frozen-lockfile --filter '!@t3tools/mobile' &&
+        pnpm install --frozen-lockfile --filter '!@meshrouter/mobile' &&
         MESHROUTER_GATE=0 pnpm build &&
         pnpm --filter ./apps/server deploy --prod --legacy --ignore-scripts "$work/app" &&
         node scripts/trim-server-install.ts "$work/app"

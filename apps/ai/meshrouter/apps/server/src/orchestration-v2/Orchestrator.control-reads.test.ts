@@ -21,12 +21,12 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2Run,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -42,7 +42,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
-import * as Quiescence from "@t3tools/shared/Quiescence";
+import * as Quiescence from "@meshrouter/shared/Quiescence";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
@@ -54,7 +54,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 declare module "node:sqlite" {
@@ -3727,7 +3727,7 @@ it.effect(
           type: "thread.metadata.update",
           commandId,
           threadId,
-          worktreePath: "/repo-worktrees/t3-bind-active",
+          worktreePath: "/repo-worktrees/mesh-bind-active",
         })
         .pipe(Effect.result);
 
@@ -3788,13 +3788,13 @@ it.effect("a message waits for the worktree a launch is still preparing", () =>
       type: "thread.metadata.update",
       commandId: CommandId.make("send-before-bind:workspace"),
       threadId,
-      worktreePath: "/repo-worktrees/t3-send-before-bind",
+      worktreePath: "/repo-worktrees/mesh-send-before-bind",
     });
     yield* release;
     yield* Fiber.join(sent);
 
     const projection = yield* projections.getThreadProjection(threadId);
-    assert.equal(projection.thread.worktreePath, "/repo-worktrees/t3-send-before-bind");
+    assert.equal(projection.thread.worktreePath, "/repo-worktrees/mesh-send-before-bind");
     assert.lengthOf(projection.runs, 1);
   }).pipe(Effect.provide(Layer.mergeAll(layerTest, WorktreeSetupTracker.layer))),
 );
@@ -4603,7 +4603,7 @@ const forkSourceThread = Effect.fn(function* () {
       parentCheckpointId: null,
       ordinalWithinScope: 1,
       appRunOrdinal: run.ordinal,
-      ref: CheckpointRef.make("refs/t3/fork-source"),
+      ref: CheckpointRef.make("refs/meshrouter/fork-source"),
       status: "ready",
       files: [],
       capturedAt: now,
@@ -4780,10 +4780,10 @@ it.effect("starts an agent pull request watch without reading runs Stop cannot h
         commandId: CommandId.make("agent-watch-history"),
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "acme/meshrouter",
         number: 15,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/15", source: "agent" },
+        link: { url: "https://github.com/acme/meshrouter/pull/15", source: "agent" },
       }),
     );
     assert.isTrue(Exit.isSuccess(exit), String(exit));

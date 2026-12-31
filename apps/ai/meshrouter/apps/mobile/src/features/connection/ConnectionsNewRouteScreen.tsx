@@ -1,4 +1,4 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { useMessages, T, useGT } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -11,7 +11,7 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
@@ -38,6 +38,7 @@ import {
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -96,11 +97,11 @@ function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
   const pairingConnectionError = submitError ?? autoConnect.error;
   // Only the first request to an address names this path, so its failure means MeshRouter did
   // not answer there, though something else may have. The path stays the same in every language.
-  const noMeshRouter = pairingConnectionError?.includes("/.well-known/t3/environment") === true;
+  const noMeshRouter = pairingConnectionError?.includes(`${OLD_WELL_KNOWN}environment`) === true;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const screenFocused = useIsFocused();
   const mountedRef = useRef(true);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records unmount so a pairing that settles after this form is gone does not update or navigate
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- records unmount so a pairing that settles after this form is gone does not update or navigate
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -289,7 +290,7 @@ function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
                 ? gt`${{ product: "MeshRouter" }} did not answer at that address. Check the address, that it is running on the computer, and that both are on the same network or tailnet.`
                 : (pairingConnectionError ??
                   (linked
-                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`t3 auth pairing create\`, and enter it here.`
+                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`meshrouter auth pairing create\`, and enter it here.`
                     : gt`For computers on your local network or tailnet. The computer keeps its own provider credentials.`))}
             </Text>
             {noMeshRouter ? (

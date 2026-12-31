@@ -1,6 +1,6 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { ProviderCredentialError } from "@t3tools/provider-core/server/errors";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import { ProviderCredentialError } from "@meshrouter/provider-core/server/errors";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

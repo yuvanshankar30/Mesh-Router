@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { type M, mSource, msg } from "gt-i18n";
 
 import { apiProgramMissingText, apiProgramName, isApiProgramMissing } from "./apiAccounts.ts";

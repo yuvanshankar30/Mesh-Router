@@ -4,7 +4,7 @@ import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 // These register something the whole app relies on, so they run at launch and not when first used
 // (`inlineRequires` in metro.config.js). Import no name from them here: Metro then drops these.
 import "./state/use-selected-thread-requests";
-import "@t3tools/client-runtime/highlighting-extensions";
+import "@meshrouter/client-runtime/highlighting-extensions";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -24,14 +24,14 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import * as Function from "effect/Function";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { DEFAULT_HOSTED_APP_URL } from "@meshrouter/shared/connectAuth";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import { subscribeMovedThreadDrafts } from "@meshrouter/client-runtime/state/peerLinks";
 import { environmentCatalog } from "./connection/catalog";
 import { setAgentAwarenessRelayTokenProvider } from "./features/agent-awareness/remoteRegistration";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
@@ -340,7 +340,7 @@ function GateLaunch() {
   const decided = useRef(false);
   const { colorScheme } = useControlTheme();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Choose the first route once, even when the gate's answer outlasts the native splash.
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- Choose the first route once, even when the gate's answer outlasts the native splash.
   useLayoutEffect(() => {
     if (decided.current || pending) return;
     decided.current = true;
@@ -378,13 +378,13 @@ function SplashScreenCoordinator({
   const welcomeHeld = useLaunchSplashWelcomeHeld();
   const hidden = useRef(false);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
   useEffect(() => {
     const timer = setTimeout(() => setWaitEnded(true), SPLASH_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
   useEffect(() => {
     const canHide = splashCanHide({
       preferencesReady: isReady,
@@ -411,7 +411,7 @@ function SplashScreenCoordinator({
 function QuickActionsLanguage() {
   const locale = useLocale();
   const publishedLocale = useRef<string | undefined>(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
   useEffect(() => {
     if (Platform.OS !== "android" || publishedLocale.current === locale) return;
     publishedLocale.current = locale;
@@ -437,7 +437,7 @@ function GateContent() {
   const removal = useAtomValue(removalAtom);
   const hasDirectComputer = useAtomValue(hasDirectComputerAtom);
   const [waited, setWaited] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a gate that stays unwell must not keep the splash up: Welcome opens a little after the chats would have
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a gate that stays unwell must not keep the splash up: Welcome opens a little after the chats would have
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), LAUNCH_WAIT_MS + 500);
     return () => clearTimeout(timer);
@@ -465,11 +465,11 @@ function AppContent({ hidePrevious }: { readonly hidePrevious: boolean }) {
   const { themeAppearance } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
   useEffect(() => {
     if (Platform.OS !== "android") return;
     void requireNativeModule<{ setNavigationBarStyle(light: boolean): Promise<void> }>(
-      "T3NativeControls",
+      "MeshNativeControls",
     ).setNavigationBarStyle(themeAppearance === "light");
   }, [themeAppearance]);
 

@@ -1,7 +1,7 @@
-import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
-import { Persistence } from "@t3tools/client-runtime/platform";
-import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { safeErrorLogAttributes } from "@meshrouter/client-runtime/errors";
+import { Persistence } from "@meshrouter/client-runtime/platform";
+import { clearIssueCommentDraftsEnvironment } from "@meshrouter/client-runtime/state/issues";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

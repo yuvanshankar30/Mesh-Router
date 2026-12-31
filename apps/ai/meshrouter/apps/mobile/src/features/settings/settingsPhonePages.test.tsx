@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- real pages rendered to text; what they read and draw with is stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- real pages rendered to text; what they read and draw with is stood in */
 import { mSource } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

@@ -152,7 +152,7 @@ ${await readFile(path.join(root, "test/computer.js"), "utf8")}`;
           Object.entries(
             bindings ?? {
               GATE_SETTINGS: SETTINGS,
-              T3_TOKEN_PC: "token-pc",
+              MESH_TOKEN_PC: "token-pc",
               GROQ_API_KEY: "groq-key",
             },
           ).map(([name, value]) => [

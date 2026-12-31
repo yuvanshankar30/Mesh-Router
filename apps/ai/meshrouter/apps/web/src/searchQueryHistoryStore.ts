@@ -2,11 +2,12 @@ import { create } from "zustand";
 import {
   readSearchQueryHistory,
   rememberSearchQuery,
-} from "@t3tools/client-runtime/search-query-history";
+} from "@meshrouter/client-runtime/search-query-history";
 
 import { subscribeLocalStorageKey } from "./hooks/useLocalStorage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const STORAGE_KEY = "t3code:thread-search-history:v1";
+const STORAGE_KEY = `${OLD_KEY}:thread-search-history:v1` as const;
 let lastStoredValue: string | null | undefined;
 
 function readQueries(fallback: ReadonlyArray<string>): ReadonlyArray<string> {

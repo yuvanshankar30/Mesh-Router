@@ -1,8 +1,8 @@
-import { TurnItemId, type EventId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TurnItemId, type EventId, type ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

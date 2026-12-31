@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 
 import { field } from "../unknownField.ts";
+import { OLD_COMPACTION_TITLE } from "@meshrouter/contracts/legacyNames";
 
 // Reads Claude Code's undocumented session transcript. Anything this does not recognize makes
 // the callers give up, so a format change falls back to a blocking /compact instead of losing turns.
@@ -15,7 +16,7 @@ export const CLAUDE_COMPACTION_TITLE = "MeshRouter (background compaction)";
 
 /** Sessions written before the rename keep the old title, and must stay hidden and removable. */
 export const isClaudeCompactionTitle = (title: unknown) =>
-  title === CLAUDE_COMPACTION_TITLE || title === "T3 Code (background compaction)";
+  title === CLAUDE_COMPACTION_TITLE || title === OLD_COMPACTION_TITLE;
 
 const queuedCommand = (entry: Entry) =>
   field(field(entry, "attachment"), "type") === "queued_command";

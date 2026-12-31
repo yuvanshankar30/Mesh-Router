@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- pure menus under test; only the symbol names' file draws natively */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- pure menus under test; only the symbol names' file draws natively */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";

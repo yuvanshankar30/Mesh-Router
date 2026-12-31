@@ -1,7 +1,7 @@
-import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@t3tools/contracts/assets";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
-import { videoMimeType } from "@t3tools/shared/video";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@meshrouter/contracts/assets";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@meshrouter/contracts/chatAttachment";
+import { videoMimeType } from "@meshrouter/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";
 import type { MediaActionsSource } from "./mediaActionsSource";

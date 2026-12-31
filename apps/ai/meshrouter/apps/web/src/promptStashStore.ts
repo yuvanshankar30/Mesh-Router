@@ -1,9 +1,9 @@
-import { EnvironmentId, ForwardCompatibleArray } from "@t3tools/contracts/baseSchemas";
-import { ComposerContextRecord } from "@t3tools/contracts/composerContext";
+import { EnvironmentId, ForwardCompatibleArray } from "@meshrouter/contracts/baseSchemas";
+import { ComposerContextRecord } from "@meshrouter/contracts/composerContext";
 import {
   collectComposerContextReferences,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 
@@ -11,11 +11,12 @@ import {
   PersistedComposerFileAttachment,
   PersistedComposerImageAttachment,
 } from "./composerDraftStore";
-import { removeInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { removeInlineContextReference } from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-export const PROMPT_STASH_STORAGE_KEY = "t3code:prompt-stash:v2";
-const LEGACY_PROMPT_STASH_STORAGE_KEY = "t3code:prompt-stash:v1";
+export const PROMPT_STASH_STORAGE_KEY = `${OLD_KEY}:prompt-stash:v2` as const;
+const LEGACY_PROMPT_STASH_STORAGE_KEY = `${OLD_KEY}:prompt-stash:v1` as const;
 const PROMPT_STASH_STORAGE_VERSION = 2;
 
 // A sanity bound; storage quota is the real limit and reports its own failure.

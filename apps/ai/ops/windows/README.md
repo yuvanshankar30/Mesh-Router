@@ -53,7 +53,7 @@ git clone https://github.com/yuvanshankar30/Mesh-Router.git C:\src\Mesh-Router
    $env:PATH = "C:\meshrouter\node;$env:PATH"
    node C:\meshrouter\node\node_modules\npm\bin\npm-cli.js install -g pnpm@12.26.0
    cd C:\meshrouter\app\src
-   pnpm install --frozen-lockfile --filter '!@t3tools/mobile'
+   pnpm install --frozen-lockfile --filter '!@meshrouter/mobile'
    pnpm build
    ```
 

@@ -1,10 +1,10 @@
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { pastedSecretReferenceFiles } from "@meshrouter/client-runtime/secret-request";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/project-grouping";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 
 import { hasPendingKeys } from "../components/chat/pendingKeys";
 import { countPreparingComposerImages } from "../components/chat/preparingComposerImages";

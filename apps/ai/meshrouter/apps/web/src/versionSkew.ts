@@ -1,14 +1,15 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import type { ServerUpdateState } from "@t3tools/client-runtime/state/server";
-import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@meshrouter/contracts/environment";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import type { ServerUpdateState } from "@meshrouter/client-runtime/state/server";
+import { compareSemverVersions, parseSemver } from "@meshrouter/shared/semver";
 import * as Schema from "effect/Schema";
 import { mSource, msg } from "gt-react";
 
 import { APP_VERSION } from "./branding";
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 import type { MessageResolver } from "./i18n/messages";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export interface VersionMismatch {
   readonly clientVersion: string;
@@ -16,7 +17,8 @@ export interface VersionMismatch {
   readonly hint: string;
 }
 
-const VERSION_MISMATCH_DISMISSALS_STORAGE_KEY = "t3code:version-mismatch-dismissals:v1";
+const VERSION_MISMATCH_DISMISSALS_STORAGE_KEY =
+  `${OLD_KEY}:version-mismatch-dismissals:v1` as const;
 
 const dismissedServerUpdateFailures = new WeakSet<ServerUpdateState>();
 

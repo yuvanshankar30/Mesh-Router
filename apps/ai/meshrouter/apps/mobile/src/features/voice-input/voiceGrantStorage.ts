@@ -1,10 +1,11 @@
-import { VoiceTranscriptionDestination } from "@t3tools/contracts/settings";
+import { VoiceTranscriptionDestination } from "@meshrouter/contracts/settings";
 import * as Schema from "effect/Schema";
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const key = "t3code.voice.audio-grant.v1";
+const key = `${OLD_KEY}.voice.audio-grant.v1` as const;
 const deviceOnly = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 // Both stores must name the same grant; clearing either one revokes it on the next launch.
 const markerFile = () => new File(Paths.document, "voice-audio-grant-id");

@@ -4,9 +4,9 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts/providerInstance";
-import { type ApiHarness, resolveApiProviderEndpoint } from "@t3tools/shared/apiProviders";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/providerInstance";
+import { type ApiHarness, resolveApiProviderEndpoint } from "@meshrouter/shared/apiProviders";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 

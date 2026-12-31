@@ -1,0 +1,7 @@
+<!-- The MeshRouter M, full bleed, so it renders as large as other apps' status bar icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="120" android:viewportHeight="120">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12.876,96.96V23.04H31.356L60,63.96L88.644,23.04H107.124V96.96H89.964V49.44L66.996,82.44H53.004L30.036,49.44V96.96Z" />
+</vector>

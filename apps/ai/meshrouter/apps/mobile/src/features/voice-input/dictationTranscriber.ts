@@ -4,8 +4,8 @@ import {
   type PreparedVoiceTranscription,
   type VoiceTranscriber,
   type VoiceTranscriptionOptions,
-} from "@t3tools/client-runtime/voice-input";
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/client-runtime/voice-input";
+import { translatableMessage } from "@meshrouter/client-runtime/errors";
 import { msg } from "gt-react-native";
 
 import type {

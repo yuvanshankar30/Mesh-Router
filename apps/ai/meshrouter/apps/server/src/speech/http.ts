@@ -3,18 +3,18 @@ import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
   EnvironmentVoiceBodyLimit,
-} from "@t3tools/contracts/environmentHttp";
-import { TextGenerationError } from "@t3tools/contracts/git";
-import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@t3tools/contracts/readAloud";
-import { requiredScopesForServerSettingsPatch } from "@t3tools/contracts/settings";
-import type { EnvironmentSpeechModels } from "@t3tools/contracts/speech";
-import { hasM4aHeader } from "@t3tools/shared/m4a";
-import { decodeSpeechUpload } from "@t3tools/shared/speech";
+} from "@meshrouter/contracts/environmentHttp";
+import { TextGenerationError } from "@meshrouter/contracts/git";
+import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@meshrouter/contracts/readAloud";
+import { requiredScopesForServerSettingsPatch } from "@meshrouter/contracts/settings";
+import type { EnvironmentSpeechModels } from "@meshrouter/contracts/speech";
+import { hasM4aHeader } from "@meshrouter/shared/m4a";
+import { decodeSpeechUpload } from "@meshrouter/shared/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

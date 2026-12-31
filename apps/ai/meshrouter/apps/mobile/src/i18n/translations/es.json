@@ -3726,7 +3726,7 @@
   "643ce90b70e3e880": "Worktrees",
   "bc8eac5a8919c85d": "Mantenimiento",
   "e6535d88f90039cc": "Heredar",
-  "750644884d474a34": "Usa el t3.json del repositorio o el checkout actual.",
+  "48df7f1ddc16c85c": "Usa el meshrouter.json del repositorio o el checkout actual.",
   "112aa42155af0019": "Pregunta antes de comandos y cambios en archivos.",
   "3f046b9e4db36b46": "Aprueba las ediciones automáticamente y pregunta antes de otras acciones.",
   "9fcf43f2644e7fe9": "Los proveedores compatibles aprueban las acciones rutinarias; los demás siguen preguntando.",
@@ -3735,7 +3735,7 @@
   "5289ecdc32c9f73d": "Muestra la respuesta cuando el agente termina.",
   "edb858c509e59378": "Párrafos terminados",
   "4049cded13bd35e9": "Muestra cada párrafo o bloque de código cuando está completo.",
-  "daf7725a67ee91fe": "Usa el t3.json del repositorio o inicializa de forma recursiva.",
+  "f3bc27831119e641": "Usa el meshrouter.json del repositorio o inicializa de forma recursiva.",
   "4f2415e4e64f745b": "Recursivo",
   "ce56f2b3158d3b23": "Inicializa también los submódulos anidados.",
   "6da640c1bb806b85": "Solo el nivel superior",
@@ -11177,8 +11177,8 @@
       "host"
     ]
   ],
-  "f3e316ff9ac84c8f": [
-    "O ejecuta `t3 auth connect-device approve ",
+  "13f989aa4d730f89": [
+    "O ejecuta `meshrouter auth connect-device approve ",
     [
       "code"
     ],
@@ -11621,9 +11621,9 @@
   "fb761922741fe1c4": "Se agotó el tiempo de la baja del dispositivo móvil en el relay.",
   "3f2f592f75954336": "Se agotó el tiempo del registro de la Actividad en directo en el relay.",
   "0cf612f686bb2491": "Se agotó el tiempo de la instantánea de actividad de agentes del relay.",
-  "aac81e62cf8cd19b": "Se agotó el tiempo de la consulta del vínculo de T3 Chat en el relay.",
-  "fd16edb8e14be650": "Se agotó el tiempo de la solicitud de vínculo de T3 Chat en el relay.",
-  "3757a7e7e6614061": "Se agotó el tiempo al desvincular T3 Chat en el relay.",
+  "d390b53fef4dca42": "Se agotó el tiempo de la consulta del vínculo de partner chat en el relay.",
+  "acd63ef5022ecc46": "Se agotó el tiempo de la solicitud de vínculo de partner chat en el relay.",
+  "7c6b63607b34e7ef": "Se agotó el tiempo al desvincular partner chat en el relay.",
   "3972e190f347696f": "La URL del relay debe ser un origen HTTPS seguro y absoluto.",
   "ea5ada135b0ccf17": "No se pudo intercambiar el token de acceso DPoP del relay.",
   "737d3906ffff5cc6": "No se pudo intercambiar el token de acceso DPoP del relay:",
@@ -11637,20 +11637,20 @@
   "ec24a20f52d9a3a9": "No se pudo registrar la Actividad en directo en el relay:",
   "3b970dd08cd01ad7": "No se pudo leer la instantánea de actividad de agentes del relay.",
   "07e22f29bc10acdc": "No se pudo leer la instantánea de actividad de agentes del relay:",
-  "63e5559bcec057a3": "No se pudo leer la cuenta de T3 Chat vinculada.",
-  "023665709a4a8cce": "No se pudo leer la cuenta de T3 Chat vinculada:",
-  "95d4efeeb910db27": "No se pudo iniciar la vinculación de T3 Chat.",
-  "2a84feba2a5a0f50": "No se pudo iniciar la vinculación de T3 Chat:",
-  "2574c185a04794cc": "No se pudo desvincular la cuenta de T3 Chat.",
-  "9aede2e3f482a399": "No se pudo desvincular la cuenta de T3 Chat:",
+  "db14691353d99802": "No se pudo leer la cuenta de partner chat vinculada.",
+  "137e68c8d50bf259": "No se pudo leer la cuenta de partner chat vinculada:",
+  "b9edc40fb7158ad1": "No se pudo iniciar la vinculación de partner chat.",
+  "347b1a7506c0feac": "No se pudo iniciar la vinculación de partner chat:",
+  "4ea535837b5ba17f": "No se pudo desvincular la cuenta de partner chat.",
+  "ca5cdbe1b04cf96f": "No se pudo desvincular la cuenta de partner chat:",
   "732a89aba392f0e2": "El relay concedió ámbitos inesperados al token de acceso DPoP.",
   "5f452876d6f22e93": "No se pudo crear la prueba DPoP del token del relay.",
   "5ccb5d6ac62fb4c4": "No se pudo crear la prueba DPoP de la solicitud al relay.",
   "93dd3fd5e552cbb6": "No se pudo obtener el token de sesión de MeshRouter Connect.",
   "e82251adffac1404": "Se agotó el tiempo al obtener el token de sesión de MeshRouter Connect.",
   "00bbe9c6c4e63b2c": "El token de sesión de MeshRouter Connect no está disponible.",
-  "367d1247074399a3": "Inicia sesión en MeshRouter Connect antes de vincular T3 Chat.",
-  "91c81dea59828927": "Inicia sesión en MeshRouter Connect antes de desvincular T3 Chat.",
+  "dafab451ddd5d539": "Inicia sesión en MeshRouter Connect antes de vincular partner chat.",
+  "3a7ffbccf1264d1b": "Inicia sesión en MeshRouter Connect antes de desvincular partner chat.",
   "df65b02e7f02c282": "Inicia sesión en MeshRouter Connect antes de cargar los datos del relay.",
   "0d35f20f8b280725": "No se pudieron cargar los datos de MeshRouter Connect.",
   "3d04fa76db44a4c8": [
@@ -12206,22 +12206,22 @@
   "35dbd4fa0d95b57e": "Las demás entradas de este proyecto agrupado no se ven afectadas.",
   "0e54bead1984a4c7": "Esta acción no se puede deshacer.",
   "a21dc78925a16ea3": "La app de escritorio se reanudó sin instalar la actualización preparada.",
-  "a39fc2719a7760d6": [
-    "La actualización a t3@",
+  "780b264e580e382e": [
+    "La actualización a meshrouter@",
     [
       "version"
     ],
     " se aplicó."
   ],
-  "94a4108f41bb9fa7": [
-    "La actualización a t3@",
+  "0d191056fa8ef25c": [
+    "La actualización a meshrouter@",
     [
       "version"
     ],
     " se revirtió."
   ],
-  "b0e78051d0f50f7d": [
-    "La actualización a t3@",
+  "d81913718a0fdff0": [
+    "La actualización a meshrouter@",
     [
       "version"
     ],
@@ -16698,12 +16698,12 @@
       "environment"
     ]
   ],
-  "063bcb497a48e505": [
+  "70a47508047e685e": [
     "Crea un código de emparejamiento en ",
     [
       "environment"
     ],
-    ", en sus Ajustes → Compartir y acceso o con `t3 auth pairing create`, e introdúcelo aquí."
+    ", en sus Ajustes → Compartir y acceso o con `meshrouter auth pairing create`, e introdúcelo aquí."
   ],
   "7faad0b047fe4aa9": "Escanear código QR",
   "5aecefdf7630f733": "Toca para escanear",
@@ -20401,12 +20401,12 @@
     ],
     " no respondió"
   ],
-  "223de83399806c79": [
+  "a37bdbf4e538e6fd": [
     "En ",
     [
       "host"
     ],
-    ", ejecuta `t3 connect status`."
+    ", ejecuta `meshrouter connect status`."
   ],
   "a00e4fd5791e0731": "Conecta este dispositivo a internet. MeshRouter se vuelve a conectar solo.",
   "807d8ef42718c456": "Espera un momento. MeshRouter lo reintenta solo.",
@@ -26007,12 +26007,12 @@
     ],
     ")."
   ],
-  "0587d40098701289": [
+  "a6c4a65176549d9e": [
     "El relay rechazó el vínculo: esta cuenta ya tiene el máximo de ",
     [
       "maxTunnels"
     ],
-    " túneles gestionados. Desvincula un ordenador o vincula una cuenta de pago de T3 Chat en los ajustes de tu cuenta de MeshRouter Connect en la web o en el escritorio. Pro sube el límite predeterminado a ",
+    " túneles gestionados. Desvincula un ordenador o vincula una cuenta de pago de partner chat en los ajustes de tu cuenta de MeshRouter Connect en la web o en el escritorio. Pro sube el límite predeterminado a ",
     [
       "pro"
     ],
@@ -26151,15 +26151,15 @@
     ],
     " no está conectado."
   ],
-  "1c2af7d21756e0a3": [
-    "No se pudo confirmar que MeshRouter se reanudara en t3@",
+  "3ed727cd09670129": [
+    "No se pudo confirmar que MeshRouter se reanudara en meshrouter@",
     [
       "version"
     ],
     ". Vuelve a conectar para comprobar el resultado de la actualización."
   ],
-  "124b4e4cbda5cb94": [
-    "La actualización a t3@",
+  "8136fcaa408ed4fd": [
+    "La actualización a meshrouter@",
     [
       "version"
     ],

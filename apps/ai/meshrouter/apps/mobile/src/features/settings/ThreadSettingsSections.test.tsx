@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real Labs screen; its native rows and the computers it reads are stood in */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real Labs screen; its native rows and the computers it reads are stood in */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";

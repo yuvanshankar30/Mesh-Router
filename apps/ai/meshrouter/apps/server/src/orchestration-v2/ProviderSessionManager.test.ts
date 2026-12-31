@@ -2,31 +2,34 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { ThreadToolOverrides, McpServerProjectOverrides } from "@t3tools/contracts/agentTools";
+import type {
+  ThreadToolOverrides,
+  McpServerProjectOverrides,
+} from "@meshrouter/contracts/agentTools";
 import {
   EnvironmentId,
   EventId,
   ProjectId,
   ThreadId,
   type ProviderSessionId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   type OrchestrationV2AppThread,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   missingWorkspaceMessage,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   ServerSettingsError,
   type ServerSettings as ServerSettingsType,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import type {
   ThreadPullRequestLink,
   ThreadPullRequestWatch,
-} from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -43,7 +46,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpServer from "effect/http/HttpServer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { CALM_HOST_PRESSURE } from "@t3tools/contracts/resourceTelemetry";
+import { CALM_HOST_PRESSURE } from "@meshrouter/contracts/resourceTelemetry";
 
 import { applyOrchestrationV2ProjectionEvent } from "../../../../packages/client-runtime/src/state/orchestrationV2Projection.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
@@ -52,11 +55,11 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as MeshProjectFileLoader from "../project/MeshProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as McpProviderSession from "@meshrouter/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@meshrouter/provider-core/server/McpProviderSessions";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -68,7 +71,7 @@ import { normalizeCodexThreadLoadModelSelection } from "./Adapters/CodexAdapter.
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -84,7 +87,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 
 const layerTestDatabase = SqlitePersistence.layerMemory;
 const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
@@ -852,7 +855,7 @@ function layerTest(input: {
       : layerPausingMcpRegistry(input.pauseResolve);
   const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
     Layer.provide(RepositoryIdentityResolver.layer),
-    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(T3ProjectFileLoader.layer))),
+    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(MeshProjectFileLoader.layer))),
     Layer.provideMerge(WorkspacePaths.layer),
   );
   const layerTestProjectService = RuntimeLayer.layerProjectService.pipe(
@@ -2518,9 +2521,9 @@ it.effect("a pull request watch started by the current run counts as a pending w
                 pullRequests: [
                   {
                     host: "github.com",
-                    repository: "pingdotgg/t3code",
+                    repository: "acme/meshrouter",
                     number: 1,
-                    url: "https://github.com/pingdotgg/t3code/pull/1",
+                    url: "https://github.com/acme/meshrouter/pull/1",
                     source: "agent",
                     linkedAt: later,
                     snapshot: null,
@@ -3789,7 +3792,7 @@ it.effect("ProviderSessionManagerV2 sends the feedback mode with every turn it s
           Layer.provide(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({
-                T3CODE_TELEMETRY_HOST: "https://feedback.example",
+                MESHROUTER_TELEMETRY_HOST: "https://feedback.example",
               }),
             ),
           ),

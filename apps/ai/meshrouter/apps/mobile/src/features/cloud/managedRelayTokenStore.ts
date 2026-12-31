@@ -1,14 +1,15 @@
-import { ManagedRelay } from "@t3tools/client-runtime/relay";
+import { ManagedRelay } from "@meshrouter/client-runtime/relay";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SecureStore from "expo-secure-store";
+import { OLD_KEY, OLD_PHONE_CLIENT, OLD_WEB_CLIENT } from "@meshrouter/contracts/legacyNames";
 
-const MANAGED_RELAY_TOKEN_CACHE_KEY = "t3code.cloud.relay-access-tokens";
+const MANAGED_RELAY_TOKEN_CACHE_KEY = `${OLD_KEY}.cloud.relay-access-tokens` as const;
 const MANAGED_RELAY_TOKEN_CACHE_VERSION = 1;
 
 const ManagedRelayAccessTokenCacheEntrySchema = Schema.Struct({
   accountId: Schema.String,
-  clientId: Schema.Literals(["t3-mobile", "t3-web"]),
+  clientId: Schema.Literals([OLD_PHONE_CLIENT, OLD_WEB_CLIENT]),
   relayUrl: Schema.String,
   thumbprint: Schema.String,
   scopes: Schema.Array(

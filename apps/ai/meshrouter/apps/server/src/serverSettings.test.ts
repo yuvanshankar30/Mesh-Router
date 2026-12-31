@@ -1,23 +1,23 @@
-import { OLD_MCP_SERVER_DIRECT } from "@t3tools/contracts/legacyNames";
+import { OLD_MCP_SERVER_DIRECT } from "@meshrouter/contracts/legacyNames";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { SimlockDeviceHostConfig } from "@t3tools/contracts/device";
-import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ProjectScript } from "@t3tools/contracts/project";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { SimlockDeviceHostConfig } from "@meshrouter/contracts/device";
+import type { ManagedPolicyDocument } from "@meshrouter/contracts/managedPolicy";
+import { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { ProjectScript } from "@meshrouter/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
 import {
   DEFAULT_SERVER_SETTINGS,
   ServerSettings,
   ServerSettingsPatch,
   UsageLimitSourceConfig,
-} from "@t3tools/contracts/settings";
-import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import { mcpServerStartsEagerly } from "@t3tools/shared/agentTools";
-import { createModelSelection } from "@t3tools/shared/model";
+} from "@meshrouter/contracts/settings";
+import type { SettingsSecretValue } from "@meshrouter/contracts/settingsSecretValue";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
+import { mcpServerStartsEagerly } from "@meshrouter/shared/agentTools";
+import { createModelSelection } from "@meshrouter/shared/model";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -30,15 +30,15 @@ import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SchemaAST from "effect/SchemaAST";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import { sourceControlHostSecretName } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { redactConfiguredUrl } from "@t3tools/shared/httpObservability";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import { redactConfiguredUrl } from "@meshrouter/shared/httpObservability";
 import * as ServerSettingsModule from "./serverSettings.ts";
 import { SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -64,7 +64,7 @@ const layerServerSettings = (policy?: ManagedPolicyDocument) =>
     Layer.provideMerge(
       Layer.fresh(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3code-server-settings-test-",
+          prefix: "meshrouter-server-settings-test-",
         }),
       ),
     ),
@@ -78,7 +78,7 @@ const layerServerSettingsWithSecrets = () =>
     Layer.provideMerge(
       Layer.fresh(
         ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3code-server-settings-test-",
+          prefix: "meshrouter-server-settings-test-",
         }),
       ),
     ),
@@ -136,7 +136,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       );
       const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
       assert.sameDeepMembers([...saved.codexMcpToolApprovals], [approval, other]);
-      const secondTool = { ...approval, tool: "t3_thread_wait" };
+      const secondTool = { ...approval, tool: "mesh_thread_wait" };
       yield* service.updateSettings({ rememberCodexMcpToolApproval: secondTool });
       yield* service.updateSettings({ revokeCodexMcpToolApprovals: [approval, secondTool] });
       const revoked = yield* decodeServerSettingsJson(
@@ -201,7 +201,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const service = yield* ServerSettingsModule.ServerSettingsService;
       const fs = yield* FileSystem.FileSystem;
       const { stateDir } = yield* ServerConfig.ServerConfig;
-      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-account-home-" });
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-account-home-" });
       const claude = ProviderDriverKind.make("claudeAgent");
       const first = ProviderInstanceId.make("claudeAgent");
       const second = ProviderInstanceId.make("claude_work");
@@ -240,7 +240,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const { stateDir } = yield* ServerConfig.ServerConfig;
-      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-account-home-" });
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-account-home-" });
       const skill = path.join(home, ".claude", "skills", "one.md");
       yield* fs.makeDirectory(path.dirname(skill), { recursive: true });
       yield* fs.writeFileString(skill, "mine");
@@ -359,7 +359,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-settings-disk-" }),
+          ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "mesh-settings-disk-" }),
           ManagedPolicy.layerTest(),
         ),
       ),
@@ -427,7 +427,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const service = yield* ServerSettingsModule.ServerSettingsService;
-      const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
+      const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-settings-dotfiles-" });
       const linkedSettingsPath = path.join(dotfiles, "settings.json");
       yield* fs.writeFileString(linkedSettingsPath, `{ "responseStreamingMode": "turn" }`);
       yield* fs.remove(config.settingsPath, { force: true });
@@ -724,7 +724,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
       Layer.provideMerge(
         Layer.fresh(
-          ServerConfig.layerTest(process.cwd(), { prefix: "t3code-settings-secret-cache-test-" }),
+          ServerConfig.layerTest(process.cwd(), {
+            prefix: "meshrouter-settings-secret-cache-test-",
+          }),
         ),
       ),
     );
@@ -2567,7 +2569,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       const shared = ServerSecretStore.layer.pipe(
         Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
         Layer.provideMerge(
-          Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-hidden-secret-" })),
+          Layer.fresh(
+            ServerConfig.layerTest(process.cwd(), { prefix: "meshrouter-hidden-secret-" }),
+          ),
         ),
       );
       const withPolicy = <A, E>(
@@ -2749,7 +2753,7 @@ it.effect("publishes edits made before the restored settings watch is registered
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
+    const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-settings-dotfiles-" });
     const active = path.join(dotfiles, "active");
     const restored = path.join(dotfiles, "restored");
     const target = path.join(active, "settings.json");

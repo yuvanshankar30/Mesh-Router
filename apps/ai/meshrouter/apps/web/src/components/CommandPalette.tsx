@@ -1,15 +1,15 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { SUPPORTED_LOCALES } from "../i18n/locales";
 import { type MessageResolver } from "../i18n/messages";
-import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
-import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
+import { threadPullRequestLinkMode } from "@meshrouter/client-runtime/thread-pull-request-compatibility";
+import { visibleThreadPullRequests } from "@meshrouter/shared/threadPullRequests";
 
 import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import {
   canCreateProjectInEnvironment,
   getCloneDestinationBrowsePath,
@@ -31,37 +31,37 @@ import {
   sortAddProjectProviderSources,
   type AddProjectRemoteSource,
   type AddProjectRemoteSourceReadiness,
-} from "@t3tools/client-runtime/operations/projects";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { connectionStatusText } from "@t3tools/client-runtime/connection";
-import { languageSearchTerms } from "@t3tools/client-runtime/locales";
+} from "@meshrouter/client-runtime/operations/projects";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { connectionStatusText } from "@meshrouter/client-runtime/connection";
+import { languageSearchTerms } from "@meshrouter/client-runtime/locales";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
   filterFilesystemBrowseEntries,
   getFilesystemBrowsePath,
   getFilesystemBrowseTabCompletion,
-} from "@t3tools/client-runtime/state/filesystem";
+} from "@meshrouter/client-runtime/state/filesystem";
 import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import type { FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
-import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { Project } from "@t3tools/contracts/project";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import type { FilesystemBrowseResult } from "@meshrouter/contracts/filesystem";
+import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@meshrouter/contracts/ipc";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import type { Project } from "@meshrouter/contracts/project";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
@@ -175,8 +175,8 @@ import {
   useThreadHasSubagents,
   waitForProject,
 } from "../state/entities";
-import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { visibleLinkedThreads } from "@meshrouter/client-runtime/state/threads";
+import { filterSearchableThreads } from "@meshrouter/client-runtime/state/thread-search";
 import {
   resolveThreadActionProjectRef,
   startNewThreadFromContext,
@@ -195,9 +195,9 @@ import {
   isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
-} from "@t3tools/client-runtime/state/projects";
-import { billsPerUse } from "@t3tools/shared/apiProviders";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@meshrouter/client-runtime/state/projects";
+import { billsPerUse } from "@meshrouter/shared/apiProviders";
+import { resolvePastedPath } from "@meshrouter/shared/path";
 import {
   getCommandPaletteReturnFocus,
   useCommandPalettePopupMount,
@@ -209,8 +209,11 @@ import {
   selectActiveRightPanel,
   useRightPanelStore,
 } from "../rightPanelStore";
-import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  getLatestThreadForProject,
+  sortThreads,
+} from "@meshrouter/client-runtime/state/thread-sort";
+import { effectiveSnoozed } from "@meshrouter/client-runtime/state/thread-settled";
 import {
   cn,
   getLocalFileManagerName,
@@ -315,15 +318,15 @@ import { Badge } from "./ui/badge";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
 import { useComposerHandleContext } from "../composerHandleContext";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { projectHasReadyProvider } from "@t3tools/client-runtime/state/new-thread-project";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
+import { projectHasReadyProvider } from "@meshrouter/client-runtime/state/new-thread-project";
 import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
-import { threadRecentUse } from "@t3tools/shared/paletteSearch";
+import { threadRecentUse } from "@meshrouter/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
@@ -1046,7 +1049,7 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates the browse navigation coordinator and in-flight clone lookups when the palette session unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- invalidates the browse navigation coordinator and in-flight clone lookups when the palette session unmounts
   useEffect(
     () => () => {
       browseNavigation.invalidate();
@@ -3712,7 +3715,7 @@ function OpenCommandPaletteDialog(props: {
     }
   });
   const folderRequestStarted = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the folder step this palette was opened for, once
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts the folder step this palette was opened for, once
   useEffect(() => {
     if (folderRequestStarted.current) return;
     folderRequestStarted.current = true;

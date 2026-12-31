@@ -1,21 +1,21 @@
-import { AuthRelayReadScope, AuthRelayWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   EnvironmentHttpBadRequestError,
   EnvironmentHttpConflictError,
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
-} from "@t3tools/contracts/environmentConnectHttp";
+} from "@meshrouter/contracts/environmentConnectHttp";
 import {
   EnvironmentCloudEndpointUnavailableError,
   type EnvironmentCloudLinkStateResult,
-} from "@t3tools/contracts/environmentHttp";
+} from "@meshrouter/contracts/environmentHttp";
 import type {
   RelayEnvironmentLinkResponse,
   RelayManagedEndpointProviderKind,
-} from "@t3tools/contracts/relay";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/relay";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -38,7 +38,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "./state/runtime.ts";
-import { cloudChangeReplacesLink } from "./t3ConnectState.ts";
+import { cloudChangeReplacesLink } from "./meshConnectState.ts";
 
 export class CloudEnvironmentLinkError extends Schema.TaggedError<CloudEnvironmentLinkError>()(
   "CloudEnvironmentLinkError",
@@ -340,7 +340,7 @@ const linkEnvironmentToCloud = Effect.fn("linkEnvironment.linkEnvironmentToCloud
   const { relayUrl, m } = host;
   if (!relayUrl) {
     return yield* new CloudEnvironmentLinkError({
-      message: m(msg`${{ name: "T3CODE_RELAY_URL" }} is not configured.`),
+      message: m(msg`${{ name: "MESHROUTER_RELAY_URL" }} is not configured.`),
     });
   }
   const managedTunnelsEnabled = (input.mode ?? "managed") === "managed";

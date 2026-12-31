@@ -3,18 +3,18 @@ import * as NodeCrypto from "node:crypto";
 export type {
   ProviderMaintenanceCapabilities,
   ProviderMaintenanceCommandAction,
-} from "@t3tools/provider-core/server/maintenance";
+} from "@meshrouter/provider-core/server/maintenance";
 import type {
   ProviderMaintenanceCapabilities,
   ProviderMaintenanceCommandAction,
-} from "@t3tools/provider-core/server/maintenance";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider, ServerProviderVersionAdvisory } from "@t3tools/contracts/server";
-import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
-import { compareSemverVersions, satisfiesSemverRange } from "@t3tools/shared/semver";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { causeErrorTag } from "@t3tools/shared/observability";
-import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
+} from "@meshrouter/provider-core/server/maintenance";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider, ServerProviderVersionAdvisory } from "@meshrouter/contracts/server";
+import { stripAppImageRuntimeEnv } from "@meshrouter/shared/appImageRuntimeEnv";
+import { compareSemverVersions, satisfiesSemverRange } from "@meshrouter/shared/semver";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { causeErrorTag } from "@meshrouter/shared/observability";
+import { resolveCommandPath, resolveSpawnCommand } from "@meshrouter/shared/shell";
 import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Config from "effect/Config";

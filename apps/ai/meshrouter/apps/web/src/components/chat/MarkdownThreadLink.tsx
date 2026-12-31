@@ -1,8 +1,8 @@
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/models";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
@@ -12,9 +12,9 @@ import {
   guessThreadLinkRef,
   threadLinkCandidates,
   type ThreadLink,
-} from "@t3tools/shared/threadLinks";
-import { unknownThreadLinkLabel } from "@t3tools/shared/threadLinksCopy";
-import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
+} from "@meshrouter/shared/threadLinks";
+import { unknownThreadLinkLabel } from "@meshrouter/shared/threadLinksCopy";
+import { resolveLinkedThreadOpen } from "@meshrouter/client-runtime/linked-thread";
 
 import { configuredHostedAppUrl } from "../../hostedPairing";
 import { useThreadRefs } from "../../state/entities";

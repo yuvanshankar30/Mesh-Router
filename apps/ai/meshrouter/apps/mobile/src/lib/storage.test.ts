@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -118,7 +119,7 @@ describe("mobile connection storage", () => {
     () =>
       Effect.gen(function* () {
         mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);
-        yield* setSecureItem("t3code.preferences", JSON.stringify({ baseFontSize: 19 }));
+        yield* setSecureItem(`${OLD_KEY}.preferences`, JSON.stringify({ baseFontSize: 19 }));
 
         const launch = yield* Effect.all(
           Array.from({ length: 5 }, () => loadPreferences),
@@ -168,7 +169,7 @@ describe("mobile connection storage", () => {
 
         expect(yield* loadPreferences).toEqual({ baseFontSize: 19 });
         expect(JSON.parse(mocks.getPreferencesJson() ?? "")).toEqual({ baseFontSize: 19 });
-        expect(mocks.getStoredValue("t3code.preferences.fallback")).toBeNull();
+        expect(mocks.getStoredValue(`${OLD_KEY}.preferences.fallback`)).toBeNull();
         yield* savePreferencesPatch({ codeWordBreak: true });
         expect(yield* loadPreferences).toEqual({ baseFontSize: 19, codeWordBreak: true });
       }).pipe(Effect.provide(PreferencesLayer)),
@@ -192,7 +193,9 @@ describe("mobile connection storage", () => {
     Effect.gen(function* () {
       mocks.setDatabaseFailures(true, true);
       expect(yield* savePreferencesPatch({ baseFontSize: 19 })).toEqual({ baseFontSize: 19 });
-      const fallback = JSON.parse(mocks.getStoredValue("t3code.preferences.fallback") ?? "") as {
+      const fallback = JSON.parse(
+        mocks.getStoredValue(`${OLD_KEY}.preferences.fallback`) ?? "",
+      ) as {
         readonly payload: string;
         readonly updatedAt: number;
       };
@@ -261,7 +264,7 @@ describe("mobile connection storage", () => {
   it.effect("keeps SQLite authoritative when stale legacy preferences remain", () =>
     Effect.gen(function* () {
       mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 21 }), 30);
-      yield* setSecureItem("t3code.preferences", JSON.stringify({ baseFontSize: 19 }));
+      yield* setSecureItem(`${OLD_KEY}.preferences`, JSON.stringify({ baseFontSize: 19 }));
 
       expect(yield* loadPreferences).toEqual({ baseFontSize: 21 });
       expect(JSON.parse(mocks.getPreferencesJson() ?? "")).toEqual({ baseFontSize: 21 });

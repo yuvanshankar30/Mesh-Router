@@ -1,18 +1,18 @@
-import { OLD_CLAUDE_ENTRYPOINT } from "@t3tools/contracts/legacyNames";
-import type { ProviderInstanceEnvironment } from "@t3tools/contracts/providerInstance";
-import type { ClaudeSettings } from "@t3tools/contracts/settings";
+import { OLD_CLAUDE_ENTRYPOINT } from "@meshrouter/contracts/legacyNames";
+import type { ProviderInstanceEnvironment } from "@meshrouter/contracts/providerInstance";
+import type { ClaudeSettings } from "@meshrouter/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { inheritedProviderCredentialNames } from "@t3tools/provider-core/server/accountFolder";
+import { inheritedProviderCredentialNames } from "@meshrouter/provider-core/server/accountFolder";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
-} from "@t3tools/provider-core/server/instanceEnvironment";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";

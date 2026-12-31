@@ -2,10 +2,10 @@ import {
   type AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts/environment";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@meshrouter/contracts/environment";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";

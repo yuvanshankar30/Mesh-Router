@@ -72,7 +72,7 @@ you switch or sign out of an account.
 
 Your chats and settings are saved in `~/.meshrouter`. An older install keeps the folder it has. If you also use the
 program MeshRouter was made from, start MeshRouter with its own folder, because it opens that program's folder if it
-finds one and has none of its own yet: `T3CODE_HOME=~/.meshrouter pnpm start`.
+finds one and has none of its own yet: `MESHROUTER_HOME=~/.meshrouter pnpm start`.
 
 MeshRouter sends no usage data to anyone. See [what it collects and contacts](../../apps/ai/meshrouter/docs/user/telemetry.md).
 
@@ -90,7 +90,7 @@ PowerShell can't put a setting in front of a command. Set it first, on its own l
 MeshRouter with its own folder:
 
 ```powershell
-$env:T3CODE_HOME = "$HOME\.meshrouter"
+$env:MESHROUTER_HOME = "$HOME\.meshrouter"
 pnpm start
 ```
 
@@ -125,7 +125,7 @@ must be running, and the phone must be able to reach it.
    If you start MeshRouter yourself:
    - Same Wi-Fi: stop it, then `node apps/ai/meshrouter/apps/server/dist/bin.mjs serve --lan`.
    - Tailscale: leave it running and run `node apps/ai/meshrouter/apps/server/dist/bin.mjs pair --tailscale`.
-     It prints its own QR code to scan, so skip step 2. If you use your own folder (`T3CODE_HOME`), add
+     It prints its own QR code to scan, so skip step 2. If you use your own folder (`MESHROUTER_HOME`), add
      `--base-dir` and that folder.
 2. In the web app on the computer, open the account menu at the bottom left and choose **Connect a phone**.
 3. On your phone, open MeshRouter, choose **Add a computer** and scan the code. The code and **Copy link**

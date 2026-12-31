@@ -1,18 +1,18 @@
 import {
   getProviderSignInEndWarning,
   providerSignInEndMessage,
-} from "@t3tools/client-runtime/provider-status";
+} from "@meshrouter/client-runtime/provider-status";
 import {
   apiProgramInstaller,
   apiProgramMissingText,
   apiProgramName,
   isApiProgramMissing,
-} from "@t3tools/client-runtime/api-accounts";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/api-accounts";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@meshrouter/contracts/managedPolicy";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { mSource, msg, T, useGT, useLocale, useMessages } from "gt-react";

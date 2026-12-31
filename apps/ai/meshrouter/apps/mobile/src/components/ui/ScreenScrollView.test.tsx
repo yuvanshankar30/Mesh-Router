@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real page title, scroll view and header title; only the native views they draw with are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real page title, scroll view and header title; only the native views they draw with are stood in */
 import { RegistryContext } from "@effect/atom-react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";

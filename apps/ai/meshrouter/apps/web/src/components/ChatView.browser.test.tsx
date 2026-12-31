@@ -2,14 +2,14 @@ import {
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
-} from "@t3tools/client-runtime/environment";
+} from "@meshrouter/client-runtime/environment";
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
   BearerConnectionTarget,
-} from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/connection";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
 import {
   EnvironmentId,
   EventId,
@@ -19,24 +19,24 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadLaunchInput,
-} from "@t3tools/contracts/orchestrationV2";
-import { OLD_CONTEXT_LINK } from "@t3tools/contracts/legacyNames";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { ApiProviderCheckError } from "@t3tools/contracts/apiProvider";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OLD_CONTEXT_LINK } from "@meshrouter/contracts/legacyNames";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { ApiProviderCheckError } from "@meshrouter/contracts/apiProvider";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import { DEFAULT_CLIENT_SETTINGS } from "@meshrouter/contracts/settings";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { NO_PROVIDER_MODEL_SELECTION } from "~/providerInstances";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextClipboard";
+import { formatComposerContextReference } from "@meshrouter/shared/composerContextReferences";
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -369,7 +369,7 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
 
   using _files = answerRpc(WS_METHODS.projectsReadFile, () =>
     Effect.succeed({
-      relativePath: "t3.json",
+      relativePath: "meshrouter.json",
       contents: "",
       byteLength: 0,
       truncated: false,
@@ -1691,7 +1691,7 @@ async function openBootstrapThread(codex: Record<string, unknown>) {
   return stack.move();
 }
 
-// `t3` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
+// `meshrouter` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
 it("the empty thread the server made on Codex uses the agent that is set up", async () => {
   await using _app = await openBootstrapThread({
     ...CODEX_PROVIDER,

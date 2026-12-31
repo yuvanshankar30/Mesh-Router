@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { OLD_SESSION_COOKIE } from "@t3tools/contracts/legacyNames";
+import { OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -23,7 +23,7 @@ const layerEnvironmentAuthPolicy = (overrides?: Partial<ServerConfig.ServerConfi
           } satisfies ServerConfig.ServerConfig["Service"];
         }),
       ).pipe(
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-policy-test-" })),
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-auth-policy-test-" })),
       ),
     ),
   );

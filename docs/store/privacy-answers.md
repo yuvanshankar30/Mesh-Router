@@ -56,5 +56,5 @@ requests to show content and not data we or a partner keep. That is a judgement,
 [what it says](../../apps/ai/meshrouter/docs/user/telemetry.md)). Without an address the level stays off, whatever
 is saved.
 
-Only someone who runs their own report service and sets `T3CODE_TELEMETRY_HOST` on a computer can turn reports on.
+Only someone who runs their own report service and sets `MESHROUTER_TELEMETRY_HOST` on a computer can turn reports on.
 If you do that on any computer, also declare Device ID, Product Interaction and Other Diagnostic Data.

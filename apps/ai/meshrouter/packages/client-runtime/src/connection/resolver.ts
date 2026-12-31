@@ -1,7 +1,7 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { withRelayClientTracing } from "@t3tools/shared/relayTracing";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
+import { withRelayClientTracing } from "@meshrouter/shared/relayTracing";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -52,6 +52,7 @@ import {
 import { describeGateComputer, readGateSession } from "./gateComputers.ts";
 import { credentialConnectionId } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
+import { OLD_CONNECT } from "@meshrouter/contracts/legacyNames";
 
 /** A computer behind the gate that this device has connected to before. */
 export interface KnownGateConnection {
@@ -93,7 +94,7 @@ export class ConnectionResolver extends Context.Service<
       ConnectionAttemptError
     >;
   }
->()("@t3tools/client-runtime/connection/resolver/ConnectionResolver") {}
+>()("@meshrouter/client-runtime/connection/resolver/ConnectionResolver") {}
 
 const isBearerProfile = Schema.is(BearerConnectionProfile);
 const isSshProfile = Schema.is(SshConnectionProfile);
@@ -197,7 +198,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
         descriptor,
       } satisfies PreparedConnection;
     }
-    if (profile.authorization === "t3-connect") {
+    if (profile.authorization === OLD_CONNECT) {
       const authorized = yield* remote.authorizeDpop({
         expectedEnvironmentId: target.environmentId,
         directEndpoint: { httpBaseUrl: profile.httpBaseUrl, wsBaseUrl: profile.wsBaseUrl },

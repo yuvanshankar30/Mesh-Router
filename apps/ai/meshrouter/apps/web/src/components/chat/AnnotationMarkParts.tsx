@@ -6,7 +6,7 @@ import {
   labelDirection,
   labelOutlineWidth,
   type TextLabel,
-} from "@t3tools/client-runtime/preview/annotation-marks";
+} from "@meshrouter/client-runtime/preview/annotation-marks";
 import { PRIMARY_COLOR, STROKE_COLORS } from "~/lib/annotationColors";
 import { cn } from "~/lib/utils";
 

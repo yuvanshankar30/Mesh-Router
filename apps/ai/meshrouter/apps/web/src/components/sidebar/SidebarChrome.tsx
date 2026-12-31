@@ -251,7 +251,7 @@ function usePageRows() {
   const configs = useServerConfigs();
   const [saved] = useLocalStorage(PAGE_ROWS_KEY, null, SavedPageRows);
   const answered = connected.some((id) => configs.has(id));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the saved rows in step with what the computers answered, for the next load
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- keeps the saved rows in step with what the computers answered, for the next load
   useEffect(() => {
     if (!answered) return;
     writeLocalStorageValue(PAGE_ROWS_KEY, { pullRequests, issues }, null, SavedPageRows);

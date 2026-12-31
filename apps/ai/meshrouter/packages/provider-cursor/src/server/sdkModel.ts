@@ -3,9 +3,9 @@ import type {
   ModelParameterValue,
   SDKModel,
 } from "@cursor/sdk";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
-import { getProviderOptionCurrentValue } from "@t3tools/shared/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
+import { getProviderOptionCurrentValue } from "@meshrouter/shared/model";
 
 const CURSOR_SDK_PARAMETER_TO_PROVIDER_OPTION: Readonly<Record<string, string>> = {
   context: "contextWindow",

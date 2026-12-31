@@ -1,6 +1,6 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { API_PROVIDERS } from "@t3tools/shared/apiProviders";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { API_PROVIDERS } from "@meshrouter/shared/apiProviders";
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "@effect/vitest";
 

@@ -28,7 +28,7 @@ elif name == "xcodebuild":
     elif scene["no_account"] and "-allowProvisioningUpdates" in args: fail("error: No Accounts: Add a new account")
     else:
         env = os.environ
-        app_id, group = env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID"]
+        app_id, group = env["MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID"], "group." + env["MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID"]
         gate = env.get("MESHROUTER_GATE_URL", "https://meshrouter.example.com")
         app = pathlib.Path(value("-derivedDataPath")) / "Build/Products/Release-iphoneos/MeshRouter.app"
         common = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1", "NSMicrophoneUsageDescription": "x"}

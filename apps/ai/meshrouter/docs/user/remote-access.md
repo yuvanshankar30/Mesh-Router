@@ -47,17 +47,17 @@ Browser tabs belong to one computer so you and your agents share them from any d
 - **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
 - **Disable preview tunnel**: In the phone app, turn off **Settings → Sharing & access → Preview tunnel** for that computer (or via [managed policy](./managed-policy.md#other-capabilities)) to disable **Open on this device** (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
-- **Local servers**: MeshRouter lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
+- **Local servers**: MeshRouter lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `MESHROUTER_PORT_DISCOVERY=0`.
 
 ### Browser setup
 
 The first server browser tab downloads ~120 MB headless Chromium (shared with [HTML renders](./html-renders.md)). On Ubuntu 23.10+ or minimal Linux containers, run the one-time setup command on that computer:
 
 ```sh
-sudo t3 browser setup
+sudo meshrouter browser setup
 ```
 
-This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the MeshRouter server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your computer, set `T3CODE_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
+This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the MeshRouter server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your computer, set `MESHROUTER_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
 
 ## Link another computer
 
@@ -95,7 +95,7 @@ Git LFS files arrive as pointers. To download their contents, the other computer
 
 Let subagents finish or stop them before moving. Their chats stay on the original computer. The chat brings their tasks and last reports, with shorter summaries for older tasks when space is limited.
 
-If a subagent’s separate checkout has only pushed commits that the chat’s branch lacks, the report gives the remote commit. Unpushed work travels as a branch named `t3code/moved/…`. Its last commit includes any uncommitted changes. If the staged version differed, the preceding commit preserves it. These branches travel with the chat on later moves. The report lists work left behind, for example when a checkout contains unpushed LFS files or the bundle would exceed 50 MB.
+If a subagent’s separate checkout has only pushed commits that the chat’s branch lacks, the report gives the remote commit. Unpushed work travels as a branch named `meshrouter/moved/…`. Its last commit includes any uncommitted changes. If the staged version differed, the preceding commit preserves it. These branches travel with the chat on later moves. The report lists work left behind, for example when a checkout contains unpushed LFS files or the bundle would exceed 50 MB.
 
 If the other computer has one of these subagent branches checked out at a different commit, the move is refused. Switch that worktree to another branch before you try again.
 

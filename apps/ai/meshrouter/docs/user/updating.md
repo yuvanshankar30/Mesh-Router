@@ -30,11 +30,11 @@ MeshRouter has no published releases. A download, from GitHub, npm or a mirror, 
 
 So these stop with a message and install nothing:
 
-- `t3 update`
-- `t3 service install` and `t3 service update`
+- `meshrouter update`
+- `meshrouter service install` and `meshrouter service update`
 - updates sent to this server from another app
 
-`t3 up` carries on, but reports that the background service could not be set up.
+`meshrouter up` carries on, but reports that the background service could not be set up.
 
 To keep MeshRouter running in the background, use the scripts in [`apps/ai/ops`](https://github.com/yuvanshankar30/Mesh-Router/blob/main/apps/ai/ops/README.md).
 
@@ -55,7 +55,7 @@ Turn on **Automatically update provider CLIs** (**Automatic updates** in the pho
 ## Troubleshooting
 
 - **Version mismatch**: Update the side (app or server) that the notice names.
-- **You also use the program MeshRouter was made from**: MeshRouter opens that program's data folder if it finds one and has none of its own yet. Give MeshRouter its own folder: `T3CODE_HOME=~/.meshrouter pnpm start`.
+- **You also use the program MeshRouter was made from**: MeshRouter opens that program's data folder if it finds one and has none of its own yet. Give MeshRouter its own folder: `MESHROUTER_HOME=~/.meshrouter pnpm start`.
 
 ### Update refused: old service launcher
 

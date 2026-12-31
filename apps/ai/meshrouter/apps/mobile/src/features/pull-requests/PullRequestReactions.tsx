@@ -8,12 +8,12 @@ import {
   pullRequestReactionTooltip,
   retainPendingPullRequestReactions,
   togglePullRequestReaction,
-} from "@t3tools/client-runtime/pull-request-reactions";
+} from "@meshrouter/client-runtime/pull-request-reactions";
 import type {
   PullRequestComment,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -68,7 +68,7 @@ export function ReactionPills(props: {
           <Text className="text-sm">{pullRequestReactionEmoji(reaction.content)}</Text>
           <Text
             className={cn(
-              "text-xs font-t3-medium",
+              "text-xs font-mesh-medium",
               reaction.viewerHasReacted ? "text-primary-foreground" : "text-foreground-muted",
             )}
           >
@@ -199,7 +199,7 @@ export function PullRequestCommentFooter(props: {
           className={cn(PILL, "ml-auto")}
         >
           <SymbolView name="pencil" size={13} tintColorClassName="accent-icon-muted" />
-          <Text className="text-xs font-t3-medium text-foreground-muted">
+          <Text className="text-xs font-mesh-medium text-foreground-muted">
             <T context="verb, edit a comment">Edit</T>
           </Text>
         </Pressable>

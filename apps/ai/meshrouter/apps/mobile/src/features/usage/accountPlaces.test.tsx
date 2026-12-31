@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- real rows rendered to text; what they read and draw with is stood in */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- real rows rendered to text; what they read and draw with is stood in */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@meshrouter/contracts/providerUsageLimits";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";

@@ -2,8 +2,8 @@
  * The loopback bridge every API account goes through. Claude Code and Codex get its address and a
  * random token; the provider's key stays in the server process.
  */
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ApiProviderEndpoint } from "@t3tools/shared/apiProviders";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ApiProviderEndpoint } from "@meshrouter/shared/apiProviders";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Redacted from "effect/Redacted";
@@ -49,4 +49,4 @@ export class ApiBridge extends Context.Service<
       route: ApiBridgeRoute,
     ) => Effect.Effect<ApiBridgeAddress, ApiBridgeError, Scope.Scope>;
   }
->()("t3/apiProviders/ApiBridge") {}
+>()("meshrouter/apiProviders/ApiBridge") {}

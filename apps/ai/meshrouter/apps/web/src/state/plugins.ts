@@ -1,9 +1,9 @@
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";

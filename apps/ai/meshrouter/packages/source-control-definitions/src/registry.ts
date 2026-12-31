@@ -1,15 +1,15 @@
-import * as AzureDevOps from "@t3tools/source-control-azure-devops/shared/definition";
-import * as Bitbucket from "@t3tools/source-control-bitbucket/shared/definition";
-import * as BitbucketDataCenter from "@t3tools/source-control-bitbucket-data-center/shared/definition";
-import { makeSourceControlDefinitionRegistry } from "@t3tools/source-control-core/shared/definition";
-import * as CursorOrigin from "@t3tools/source-control-cursor-origin/shared/definition";
-import * as Forgejo from "@t3tools/source-control-forgejo/shared/definition";
-import * as GitCafe from "@t3tools/source-control-gitcafe/shared/definition";
-import * as GitHub from "@t3tools/source-control-github/shared/definition";
-import * as GitLab from "@t3tools/source-control-gitlab/shared/definition";
-import * as TanStackSource from "@t3tools/source-control-tanstack-source/shared/definition";
+import * as AzureDevOps from "@meshrouter/source-control-azure-devops/shared/definition";
+import * as Bitbucket from "@meshrouter/source-control-bitbucket/shared/definition";
+import * as BitbucketDataCenter from "@meshrouter/source-control-bitbucket-data-center/shared/definition";
+import { makeSourceControlDefinitionRegistry } from "@meshrouter/source-control-core/shared/definition";
+import * as CursorOrigin from "@meshrouter/source-control-cursor-origin/shared/definition";
+import * as Forgejo from "@meshrouter/source-control-forgejo/shared/definition";
+import * as GitCafe from "@meshrouter/source-control-gitcafe/shared/definition";
+import * as GitHub from "@meshrouter/source-control-github/shared/definition";
+import * as GitLab from "@meshrouter/source-control-gitlab/shared/definition";
+import * as TanStackSource from "@meshrouter/source-control-tanstack-source/shared/definition";
 
-export { canonicalizePullRequestUrl as canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-gitcafe/shared/definition";
+export { canonicalizePullRequestUrl as canonicalizeGitCafePullRequestUrl } from "@meshrouter/source-control-gitcafe/shared/definition";
 
 /**
  * GitHub comes first as the client default for unknown hosts. GitCafe, TanStack Source and Origin

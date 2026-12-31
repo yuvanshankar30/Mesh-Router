@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as ServerSettings from "../serverSettings.ts";
 import { makeHelperPlaces } from "./HelperPlaces.ts";

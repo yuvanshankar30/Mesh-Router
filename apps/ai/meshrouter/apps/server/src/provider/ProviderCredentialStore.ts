@@ -1,4 +1,4 @@
-import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
+import { OLD_OWNER } from "@meshrouter/contracts/legacyNames";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";

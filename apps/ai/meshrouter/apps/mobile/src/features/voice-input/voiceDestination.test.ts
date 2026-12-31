@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { VoiceTranscriber } from "@meshrouter/client-runtime/voice-input";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Atom from "effect/reactivity/Atom";
 import * as Effect from "effect/Effect";

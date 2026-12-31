@@ -5,7 +5,7 @@ import {
   PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
   type PreviewStreamHostSetup,
   type PreviewViewportSetting,
-} from "@t3tools/contracts/preview";
+} from "@meshrouter/contracts/preview";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -623,7 +623,7 @@ const decodeHostSetup = (reason: string): PreviewStreamHostSetup => {
       return { need: value.need, command: value.command };
     }
   } catch {}
-  // Run in the MeshRouter folder. `npx t3` would run the upstream project as root.
+  // Run in the MeshRouter folder. `npx` would run someone else's code as root.
   return { need: "sandbox", command: "sudo node apps/server/dist/bin.mjs browser setup" };
 };
 

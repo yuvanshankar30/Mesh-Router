@@ -15,7 +15,7 @@ export function HomeHeaderTitle(props: {
 }) {
   const shown = useAtomValue(workspaceTitleShownAtom(props.tab));
   const [opacity] = useState(() => new Animated.Value(shown ? 1 : 0));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the Animated opacity fade and stops it on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- runs the Animated opacity fade and stops it on cleanup
   useEffect(() => {
     // The native driver blanks views UIKit hosts in its header.
     const fade = Animated.timing(opacity, {
@@ -30,7 +30,7 @@ export function HomeHeaderTitle(props: {
     <Animated.View accessibilityElementsHidden={!shown} style={{ opacity }}>
       <Text
         accessibilityRole="header"
-        className="text-row-title font-t3-semibold text-header-foreground"
+        className="text-row-title font-mesh-semibold text-header-foreground"
         maxFontSizeMultiplier={1.4}
         numberOfLines={1}
       >

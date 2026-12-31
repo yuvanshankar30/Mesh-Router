@@ -1,4 +1,4 @@
-import { OLD_CITATION_LINK } from "@t3tools/contracts/legacyNames";
+import { OLD_CITATION_LINK } from "@meshrouter/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 

@@ -1,16 +1,16 @@
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { EditorId } from "@t3tools/contracts/editor";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
-import type { ProjectScript } from "@t3tools/contracts/project";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { EditorId } from "@meshrouter/contracts/editor";
+import type { ResolvedKeybindingsConfig } from "@meshrouter/contracts/keybindings";
+import type { ProjectScript } from "@meshrouter/contracts/project";
 
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type { ThreadOutput } from "@t3tools/client-runtime/state/thread-panel";
-import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
+import { scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
+import { isScratchProject } from "@meshrouter/client-runtime/state/projects";
+import type { ThreadOutput } from "@meshrouter/client-runtime/state/thread-panel";
+import type { OrchestrationV2PendingBackgroundTask } from "@meshrouter/contracts/orchestrationV2";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
-import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
+import { useMeshProjectFileState } from "../../hooks/useMeshProjectFileScripts";
 import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
@@ -139,7 +139,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const t3File = useT3ProjectFileState(
+  const meshFile = useMeshProjectFileState(
     props.environmentId,
     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
   );
@@ -274,8 +274,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           environmentId={props.environmentId}
           displayMode="panel"
           scripts={props.activeProjectScripts}
-          fileScripts={t3File.scripts}
-          onActionsMenuOpen={t3File.refresh}
+          fileScripts={meshFile.scripts}
+          onActionsMenuOpen={meshFile.refresh}
           preferredScriptId={props.preferredScriptId}
           onRunScript={props.onRunProjectScript}
           onAddScript={props.onAddProjectScript}

@@ -1,12 +1,12 @@
-import { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
+import { EnvironmentRegistry } from "@meshrouter/client-runtime/connection";
 import {
   EnvironmentRpcSubscriptionObserver,
   request,
   type EnvironmentRpcSubscriptionObservation,
-} from "@t3tools/client-runtime/rpc";
-import type { BackgroundScope, ClientActivityReportInput } from "@t3tools/contracts/background";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/client-runtime/rpc";
+import type { BackgroundScope, ClientActivityReportInput } from "@meshrouter/contracts/background";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -19,8 +19,9 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { randomUUID } from "./utils";
+import { OLD_SHORT_KEY } from "@meshrouter/contracts/legacyNames";
 
-const CLIENT_ID_STORAGE_KEY = "t3.backgroundActivity.clientId";
+const CLIENT_ID_STORAGE_KEY = `${OLD_SHORT_KEY}.backgroundActivity.clientId` as const;
 const REPORT_INTERVAL_MS = 75_000;
 // Capped tightly so a stalled lookup cannot push renewals past the 120s lease.
 const STATE_LOOKUP_TIMEOUT_MS = 2_000;

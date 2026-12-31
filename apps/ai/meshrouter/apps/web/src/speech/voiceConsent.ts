@@ -6,8 +6,8 @@ import {
   pendingAudioGrant as pendingGrant,
   VOICE_AUDIO_GRANT_STORAGE_KEY as AUDIO_KEY,
   voiceAudioGrantSavedKey as savedKey,
-} from "@t3tools/client-runtime/voice-input";
-import type { VoiceTranscriptionDestination } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/voice-input";
+import type { VoiceTranscriptionDestination } from "@meshrouter/contracts/settings";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import { randomUUID } from "../lib/utils";
@@ -18,13 +18,14 @@ import {
   useLocalStorage,
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export type { AudioDestination };
 
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
-const CLEANUP_KEY = "t3code:voice-cleanup-grant:v1";
+const CLEANUP_KEY = `${OLD_KEY}:voice-cleanup-grant:v1` as const;
 const sameGrant = Schema.toEquivalence(Schema.NullOr(Grant));
-const RAW_AUDIO_KEY = "t3code:voice-raw-audio:v1";
+const RAW_AUDIO_KEY = `${OLD_KEY}:voice-raw-audio:v1` as const;
 const RawAudioChoice = Schema.NullOr(Schema.Boolean);
 
 /** Unset and false both dictate. Only unset still needs the first-use hint. */

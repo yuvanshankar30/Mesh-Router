@@ -1,9 +1,14 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
-import { type CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { threadMoveMessageId } from "@t3tools/contracts/orchestratorMcp";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import {
+  type CommandId,
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+} from "@meshrouter/contracts/baseSchemas";
+import { threadMoveMessageId } from "@meshrouter/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";

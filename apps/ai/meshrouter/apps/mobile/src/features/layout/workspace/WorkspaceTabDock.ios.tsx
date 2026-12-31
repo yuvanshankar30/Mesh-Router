@@ -42,7 +42,7 @@ const NativeSidebarTabBar = requireNativeView<
     onSelectionChange: (event: NativeSyntheticEvent<{ tab: string }>) => void;
     onCompose: () => void;
   }
->("T3NativeControls", "SidebarTabBar");
+>("MeshNativeControls", "SidebarTabBar");
 
 const TAB_BAR_HEIGHT = 128;
 

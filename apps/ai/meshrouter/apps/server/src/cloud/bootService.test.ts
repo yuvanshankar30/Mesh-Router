@@ -1,9 +1,9 @@
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
+import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@meshrouter/contracts/desktopBootstrap";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { envNamesOf } from "@t3tools/contracts/envNames";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
@@ -41,27 +41,27 @@ const TASKKILL = "D:\\WinNT\\System32\\taskkill.exe";
 const POWERSHELL = "D:\\WinNT\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
 
 const windowsTaskOptions = {
-  userId: "PC\\theo",
-  homeDir: "C:\\Users\\theo",
+  userId: "PC\\tara",
+  homeDir: "C:\\Users\\tara",
   conhostPath: "C:\\Windows\\System32\\conhost.exe",
 };
 
 it.each([
-  ["a unit", "/home/theo/T3 Data/100%$x", BootService.renderBootServiceUnit],
+  ["a unit", "/home/tara/MeshRouter Data/100%$x", BootService.renderBootServiceUnit],
   [
     "a plist",
-    "/Users/theo/a&b <c>",
+    "/Users/tara/a&b <c>",
     (plan: BootService.BootServicePlan) =>
-      BootService.renderBootServicePlist(plan, { homeDir: "/Users/theo", environmentPath: "" }),
+      BootService.renderBootServicePlist(plan, { homeDir: "/Users/tara", environmentPath: "" }),
   ],
   [
     "a task",
-    "C:\\Users\\theo\\T3 a&b <c>",
+    "C:\\Users\\tara\\MeshRouter a&b <c>",
     (plan: BootService.BootServicePlan) =>
       BootService.renderBootServiceTask(plan, windowsTaskOptions),
   ],
 ] as const)("reads the launcher back out of %s", (_, baseDir, render) => {
-  const program = `${baseDir}/runtime/versions/1.2.3/t3`;
+  const program = `${baseDir}/runtime/versions/1.2.3/meshrouter`;
   expect(
     BootService.bootServiceProgramOf(
       render({ program: [program, "__service-launcher"], baseDir, logPath: "/log", unitPath: "" }),
@@ -70,7 +70,7 @@ it.each([
 });
 
 const macInstallerPath =
-  "/opt/homebrew/bin:/Users/theo/.npm-global/bin:/Users/theo/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
+  "/opt/homebrew/bin:/Users/tara/.npm-global/bin:/Users/tara/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
 
 const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   platform: NodeJS.Platform = "linux",
@@ -81,7 +81,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-boot-service-test-" });
+  const home = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-boot-service-test-" });
   const managerUnitDir = path.join(
     managerXdgConfigHome !== undefined && path.isAbsolute(managerXdgConfigHome)
       ? managerXdgConfigHome
@@ -89,7 +89,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     "systemd",
     "user",
   );
-  const baseDir = path.join(home, ".t3");
+  const baseDir = path.join(home, ".meshrouter");
   const statePath = path.join(baseDir, "runtime", "service-state.json");
   const runtime = pinnedRuntimePaths(path, baseDir, "1.2.3", platform);
   yield* fs.makeDirectory(path.dirname(runtime.entryPath), { recursive: true });
@@ -270,7 +270,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     cliVersion = "1.2.3",
     serviceBaseDir = baseDir,
     insideService = false,
-    hostExecPath = "/usr/bin/t3",
+    hostExecPath = "/usr/bin/meshrouter",
     underSudo = false,
   ) =>
     Effect.gen(function* () {
@@ -304,14 +304,14 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 LOCALAPPDATA: path.join(home, "AppData", "Local"),
                 USERDOMAIN: "PC",
                 windir: "D:\\WinNT",
-                USERNAME: "theo",
+                USERNAME: "tara",
                 ...(installerPwd === undefined ? {} : { PWD: installerPwd }),
                 ...(environmentPath === undefined || environmentPath === ""
                   ? {}
                   : { PATH: environmentPath }),
                 ...(insideService
                   ? {
-                      T3_BOOT_SERVICE_UNIT:
+                      MESH_BOOT_SERVICE_UNIT:
                         platform === "win32"
                           ? "meshrouter-task.xml"
                           : platform === "darwin"
@@ -319,7 +319,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                             : "meshrouter.service",
                     }
                   : {}),
-                ...(underSudo ? { SUDO_USER: "julius" } : {}),
+                ...(underSudo ? { SUDO_USER: "jordan" } : {}),
               },
             }),
           ),
@@ -503,7 +503,7 @@ it.layer(withReleases)("boot service install", (it) => {
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
-      const configRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-xdg-config-" });
+      const configRoot = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-xdg-config-" });
       const xdgConfigHome = {
         unset: undefined,
         empty: "",
@@ -545,7 +545,7 @@ it.layer(withReleases)("boot service install", (it) => {
       });
       expect(plan.program).toEqual([runtime.entryPath, "__service-launcher"]);
       const unit = yield* fs.readFileString(plan.unitPath);
-      expect(unit).not.toContain("T3CODE_INSTALL_BIN_DIR");
+      expect(unit).not.toContain("MESHROUTER_INSTALL_BIN_DIR");
       expect(unit).toContain(`ExecStart=${runtime.entryPath} __service-launcher`);
       expect(unit).not.toContain("ManagedOOMPreference=");
       expect(yield* service.status).toMatchObject({
@@ -706,7 +706,9 @@ it.layer(withReleases)("boot service install", (it) => {
 
       expect(error).toMatchObject({
         _tag: "BootServiceUpdatePendingError",
-        recoveryCommand: expect.stringContaining("/runtime/versions/1.2.3/t3' __service-launcher"),
+        recoveryCommand: expect.stringContaining(
+          "/runtime/versions/1.2.3/meshrouter' __service-launcher",
+        ),
       });
       expect(yield* fs.readFileString(statePath)).toBe(pendingState);
     }),
@@ -749,7 +751,7 @@ it.layer(withReleases)("boot service install", (it) => {
         const path = yield* Path.Path;
         const envPath = path.join(baseDir, SERVICE_ENV_FILE);
         const envBytes = new TextEncoder().encode(
-          '# user configuration\r\nT3CODE_TOKEN="literal $HOME # token"',
+          '# user configuration\r\nMESHROUTER_TOKEN="literal $HOME # token"',
         );
         yield* fs.writeFile(envPath, envBytes);
         yield* service.install();
@@ -766,7 +768,7 @@ it.layer(withReleases)("boot service install", (it) => {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
           activeVersion: "1.2.4",
         });
-        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.4/t3");
+        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.4/meshrouter");
         expect(
           commands.filter(
             (command) => command.startsWith("systemctl ") && !command.includes("show-environment"),
@@ -787,7 +789,7 @@ it.layer(withReleases)("boot service install", (it) => {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
           activeVersion: "1.2.5",
         });
-        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.5/t3");
+        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.5/meshrouter");
         expect((yield* latest.status).current).toBe(true);
         expect(
           yield* fs.exists(path.join(path.dirname(statePath), SERVICE_RESTART_PENDING_FILE)),
@@ -849,7 +851,7 @@ it.layer(withReleases)("boot service install", (it) => {
       control.active = true;
 
       const fs = yield* FileSystem.FileSystem;
-      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-doctor-other-" });
+      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-doctor-other-" });
       const other = yield* makeService(undefined, "1.2.3", otherHome);
       commands.length = 0;
       expect(yield* other.withStopped(Effect.sync(() => control.active))).toBe(true);
@@ -857,15 +859,15 @@ it.layer(withReleases)("boot service install", (it) => {
     }),
   );
 
-  it.effect("restart and install leave a service that serves another T3 home alone", () =>
+  it.effect("restart and install leave a service that serves another MeshRouter home alone", () =>
     Effect.gen(function* () {
       const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
       const plan = yield* service.install();
       const unit = yield* fs.readFileString(plan.unitPath);
       const path = yield* Path.Path;
-      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "t3-other-home-" });
+      const otherHome = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-other-home-" });
 
-      const other = yield* makeService(undefined, "1.2.3", path.join(otherHome, ".t3"));
+      const other = yield* makeService(undefined, "1.2.3", path.join(otherHome, ".meshrouter"));
       commands.length = 0;
       expect(yield* other.restart).toBe("skipped");
       const refused = yield* other.install().pipe(Effect.flip);
@@ -876,7 +878,11 @@ it.layer(withReleases)("boot service install", (it) => {
       expect(commands).toEqual([]);
       expect((yield* other.status).otherBaseDir).toBe(baseDir);
 
-      const quoted = yield* makeService(undefined, "1.2.3", path.join(otherHome, 'T3 "Data"'));
+      const quoted = yield* makeService(
+        undefined,
+        "1.2.3",
+        path.join(otherHome, 'MeshRouter "Data"'),
+      );
       commands.length = 0;
       const unloadable = yield* quoted.install().pipe(Effect.flip);
       expect(unloadable._tag).toBe("BootServiceBaseDirUnsupportedError");
@@ -890,8 +896,8 @@ it.layer(withReleases)("boot service install", (it) => {
     Effect.gen(function* () {
       const { fs, commands, invocations, control, makeService } = yield* makeHarness();
       const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-handoff-" });
-      const baseDir = path.join(home, "T3 Data 100%", "${UNSET}", "$literal");
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-handoff-" });
+      const baseDir = path.join(home, "MeshRouter Data 100%", "${UNSET}", "$literal");
       const outside = yield* makeService(undefined, "1.2.3", baseDir);
       const plan = yield* outside.install();
       const statePath = path.join(baseDir, "runtime", "service-state.json");
@@ -915,12 +921,12 @@ it.layer(withReleases)("boot service install", (it) => {
         "--quiet",
         `--property=StandardOutput=append:${plan.logPath}`,
         `--property=StandardError=append:${plan.logPath}`,
-        ...envNamesOf("T3_BOOT_SERVICE_UNIT").map((name) => `--setenv=${name}=`),
+        ...envNamesOf("MESH_BOOT_SERVICE_UNIT").map((name) => `--setenv=${name}=`),
         pinnedRuntimePaths(path, baseDir, "1.2.4", "linux").entryPath,
         "service",
         "install",
         "--base-dir",
-        path.join(home, "T3 Data 100%", "$${UNSET}", "$$literal"),
+        path.join(home, "MeshRouter Data 100%", "$${UNSET}", "$$literal"),
         "--allow-downgrade",
       ]);
 
@@ -1034,12 +1040,12 @@ it.layer(withReleases)("boot service install", (it) => {
     }),
   );
 
-  it.effect("keeps macOS service logs in Library when the T3 home is elsewhere", () =>
+  it.effect("keeps macOS service logs in Library when the MeshRouter home is elsewhere", () =>
     Effect.gen(function* () {
       const { makeService, fs, home } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
-      const volume = yield* fs.makeTempDirectoryScoped({ prefix: "t3-external-home-" });
-      const baseDir = path.join(volume, "T3Code");
+      const volume = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-external-home-" });
+      const baseDir = path.join(volume, "MeshRouter");
       const service = yield* makeService(undefined, "1.2.3", baseDir);
 
       const plan = yield* service.install();
@@ -1053,7 +1059,7 @@ it.layer(withReleases)("boot service install", (it) => {
     }),
   );
 
-  it.effect("repairs a macOS service whose logs are still in the T3 home", () =>
+  it.effect("repairs a macOS service whose logs are still in the MeshRouter home", () =>
     Effect.gen(function* () {
       const { service, fs, home, baseDir } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
@@ -1091,7 +1097,7 @@ it.layer(withReleases)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
-        `    <string>${path.join(launcherDir, "t3")}</string>\n    <string>__service-launcher</string>`,
+        `    <string>${path.join(launcherDir, "meshrouter")}</string>\n    <string>__service-launcher</string>`,
       );
       expect(yield* service.status).toMatchObject({
         current: true,
@@ -1135,7 +1141,7 @@ it.layer(withReleases)("boot service install", (it) => {
       const running = yield* fs.open(program ?? "", { flag: "r" });
 
       const newer = yield* makeService(undefined, "1.2.4");
-      const newerEntry = path.join(plan.baseDir, "runtime", "versions", "1.2.4", "t3");
+      const newerEntry = path.join(plan.baseDir, "runtime", "versions", "1.2.4", "meshrouter");
       yield* fs.writeFileString(newerEntry, "#!/bin/sh\n# 1.2.4\n");
       yield* newer.install();
 
@@ -1170,7 +1176,7 @@ it.layer(withReleases)("boot service install", (it) => {
       );
       expect(BootService.bootServiceProgramOf(task)).toBe(runtime.entryPath);
       expect(BootService.bootServiceBaseDirOf(task)).toBe(plan.baseDir);
-      expect(task).toContain("<UserId>PC\\theo</UserId>");
+      expect(task).toContain("<UserId>PC\\tara</UserId>");
       expect(task).toContain("<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>");
       // schtasks decodes undeclared UTF-8 with the ANSI code page; UTF-16LE with a BOM is read as is.
       expect([...(yield* fs.readFile(plan.unitPath)).subarray(0, 2)]).toEqual([0xff, 0xfe]);
@@ -1179,8 +1185,8 @@ it.layer(withReleases)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(commands.filter((command) => command.startsWith(`${SCHTASKS} `))).toEqual([
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN meshrouter-PC-theo /F`,
-        `${SCHTASKS} /Run /TN meshrouter-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN meshrouter-PC-tara /F`,
+        `${SCHTASKS} /Run /TN meshrouter-PC-tara`,
       ]);
       // No launcher holds the lock here.
       expect(yield* service.status).toMatchObject({
@@ -1190,7 +1196,7 @@ it.layer(withReleases)("boot service install", (it) => {
       });
 
       // A task that Task Scheduler refuses to delete stays installed, so a retry finds it.
-      control.failCommand = `${SCHTASKS} /Delete /TN meshrouter-PC-theo /F`;
+      control.failCommand = `${SCHTASKS} /Delete /TN meshrouter-PC-tara /F`;
       expect((yield* service.uninstall.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
       expect((yield* service.status).installed).toBe(true);
       control.failCommand = undefined;
@@ -1198,9 +1204,9 @@ it.layer(withReleases)("boot service install", (it) => {
       commands.length = 0;
       expect(yield* service.uninstall).toBe(true);
       expect(commands).toEqual([
-        `${SCHTASKS} /Change /TN meshrouter-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN meshrouter-PC-theo`,
-        `${SCHTASKS} /Delete /TN meshrouter-PC-theo /F`,
+        `${SCHTASKS} /Change /TN meshrouter-PC-tara /DISABLE`,
+        `${SCHTASKS} /End /TN meshrouter-PC-tara`,
+        `${SCHTASKS} /Delete /TN meshrouter-PC-tara /F`,
       ]);
       expect(control.task).toBeUndefined();
       expect((yield* service.status).installed).toBe(false);
@@ -1240,11 +1246,11 @@ it.layer(withReleases)("boot service install", (it) => {
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands.filter((command) => !command.includes("/Query"))).toEqual([
-        `${SCHTASKS} /Change /TN meshrouter-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN meshrouter-PC-theo`,
+        `${SCHTASKS} /Change /TN meshrouter-PC-tara /DISABLE`,
+        `${SCHTASKS} /End /TN meshrouter-PC-tara`,
         "repair",
-        `${SCHTASKS} /Change /TN meshrouter-PC-theo /ENABLE`,
-        `${SCHTASKS} /Run /TN meshrouter-PC-theo`,
+        `${SCHTASKS} /Change /TN meshrouter-PC-tara /ENABLE`,
+        `${SCHTASKS} /Run /TN meshrouter-PC-tara`,
       ]);
     }),
   );
@@ -1258,9 +1264,9 @@ it.layer(withReleases)("boot service install", (it) => {
       control.launcher = launcher;
       // As Win32_Process reports them: conhost quotes only the launcher arguments that need it.
       const host = (baseDir: string) =>
-        `C:\\Windows\\System32\\conhost.exe --headless "C:\\t3\\t3.exe" "__service-launcher" "--base-dir" "${baseDir}" "--log-file" "C:\\t3\\x.log"`;
+        `C:\\Windows\\System32\\conhost.exe --headless "C:\\meshrouter\\meshrouter.exe" "__service-launcher" "--base-dir" "${baseDir}" "--log-file" "C:\\meshrouter\\x.log"`;
       const launcherOf = (baseDir: string) =>
-        `C:\\t3\\t3.exe __service-launcher --base-dir ${baseDir} --log-file C:\\t3\\x.log`;
+        `C:\\meshrouter\\meshrouter.exe __service-launcher --base-dir ${baseDir} --log-file C:\\meshrouter\\x.log`;
       control.processes = [
         {
           ProcessId: 4242,
@@ -1271,7 +1277,7 @@ it.layer(withReleases)("boot service install", (it) => {
         {
           ProcessId: 4243,
           ParentProcessId: 4242,
-          Name: "t3.exe",
+          Name: "meshrouter.exe",
           CommandLine: launcherOf(plan.baseDir),
         },
         // Another home's launcher keeps running.
@@ -1284,7 +1290,7 @@ it.layer(withReleases)("boot service install", (it) => {
         {
           ProcessId: 5253,
           ParentProcessId: 5252,
-          Name: "t3.exe",
+          Name: "meshrouter.exe",
           CommandLine: launcherOf(`${plan.baseDir}2`),
         },
       ];
@@ -1312,9 +1318,9 @@ it.layer(withReleases)("boot service install", (it) => {
           ProcessId: 4242,
           ParentProcessId: 8,
           Name: "conhost.exe",
-          CommandLine: `C:\\Windows\\System32\\conhost.exe --headless "C:\\t3\\t3.exe" "__service-launcher" "--base-dir" "${plan.baseDir}"`,
+          CommandLine: `C:\\Windows\\System32\\conhost.exe --headless "C:\\meshrouter\\meshrouter.exe" "__service-launcher" "--base-dir" "${plan.baseDir}"`,
         },
-        { ProcessId: 4243, ParentProcessId: 4242, Name: "t3.exe", CommandLine: null },
+        { ProcessId: 4243, ParentProcessId: 4242, Name: "meshrouter.exe", CommandLine: null },
       ];
       delete control.task;
       commands.length = 0;
@@ -1325,7 +1331,7 @@ it.layer(withReleases)("boot service install", (it) => {
       expect(repaired).toMatchObject({ _tag: "Success", value: "repaired" });
       expect(commands).toContain(`${TASKKILL} /PID 4242 /F`);
       expect(control.task).toMatchObject({ enabled: true });
-      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN meshrouter-PC-theo`);
+      expect(commands.at(-1)).toBe(`${SCHTASKS} /Run /TN meshrouter-PC-tara`);
     }),
   );
 
@@ -1345,9 +1351,9 @@ it.layer(withReleases)("boot service install", (it) => {
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
       const relayMarker = `${plan.baseDir}/runtime/${DESKTOP_UPDATE_RESTART_MARKER_FILE}`;
       const handoff = [
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN meshrouter-PC-theo /F`,
-        `${SCHTASKS} /End /TN meshrouter-PC-theo`,
-        `${SCHTASKS} /Run /TN meshrouter-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN meshrouter-PC-tara /F`,
+        `${SCHTASKS} /End /TN meshrouter-PC-tara`,
+        `${SCHTASKS} /Run /TN meshrouter-PC-tara`,
       ];
       commands.length = 0;
 
@@ -1457,11 +1463,11 @@ it.layer(withReleases)("boot service install", (it) => {
     }),
   );
 
-  it.effect("puts the runtime an update installs on PATH through a symlinked T3 home", () =>
+  it.effect("puts the runtime an update installs on PATH through a symlinked MeshRouter home", () =>
     Effect.gen(function* () {
       const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
-      const linkedBaseDir = path.join(home, "t3-link");
+      const linkedBaseDir = path.join(home, "mesh-link");
       yield* fs.symlink(baseDir, linkedBaseDir);
       const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
       // The update runs through the link while PATH still names 1.2.3 by its physical path.
@@ -1510,8 +1516,8 @@ it.layer(withReleases)("boot service install", (it) => {
         [
           "/opt/homebrew/bin",
           `${project}/node_modules/.bin`,
-          "/Users/theo/node_modules/.bin",
-          "/Users/theo/.npm/_npx/0123abcd/node_modules/.bin",
+          "/Users/tara/node_modules/.bin",
+          "/Users/tara/.npm/_npx/0123abcd/node_modules/.bin",
           `${project}/bin`,
           "relative/bin",
           "/usr/bin",
@@ -1529,7 +1535,7 @@ it.layer(withReleases)("boot service install", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-boot-service-project-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-boot-service-project-" });
       const project = path.join(root, "project");
       const linked = path.join(root, "linked");
       yield* fs.makeDirectory(path.join(project, ".git"), { recursive: true });

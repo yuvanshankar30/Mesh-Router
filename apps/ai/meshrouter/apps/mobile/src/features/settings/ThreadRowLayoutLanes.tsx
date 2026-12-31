@@ -5,7 +5,7 @@ import {
   type SidebarRowLayout,
   type SidebarRowLine,
   type SidebarRowToken,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@meshrouter/client-runtime/thread-row-layout";
 import * as Haptics from "expo-haptics";
 import { useGT, useMessages } from "gt-react-native";
 import {
@@ -355,7 +355,7 @@ export function ThreadRowLayoutLanes(props: {
             <LayoutChip token={dragged} content={props.sample} />
           </View>
           <View className="rounded-full bg-foreground px-2.5 py-1 shadow-md">
-            <Text className="text-xs font-t3-medium text-screen">{itemLabel(dragged)}</Text>
+            <Text className="text-xs font-mesh-medium text-screen">{itemLabel(dragged)}</Text>
           </View>
         </Reanimated.View>
       ) : null}
@@ -449,7 +449,7 @@ function LayoutChip(props: {
         style={{ maxWidth: token.id === "title" ? 170 : 150 }}
       >
         {token.id === "title" ? (
-          <Text className="shrink font-t3-medium text-foreground" numberOfLines={1}>
+          <Text className="shrink font-mesh-medium text-foreground" numberOfLines={1}>
             {content.title}
           </Text>
         ) : (

@@ -1,6 +1,6 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 
-import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
+import { canonicalJsonDigest } from "@meshrouter/contracts/canonicalDigest";
 import {
   CommandId,
   MessageId,
@@ -9,9 +9,12 @@ import {
   ThreadId,
   type RunId,
   type ProjectId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type {
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+} from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   sideChatContextThreadId,
   idleCompactionOf,
@@ -27,7 +30,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpFailure,
@@ -74,44 +77,44 @@ import {
   type OrchestratorMcpThreadTimelineItem,
   type OrchestratorMcpThreadWaitInput,
   type OrchestratorMcpThreadWaitResult,
-} from "@t3tools/contracts/orchestratorMcp";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestratorMcp";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import {
   type ProviderInteractionMode,
   type RuntimeMode,
   ProviderRequestKind,
-} from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/providerPolicy";
 import {
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
-} from "@t3tools/contracts/scheduledTask";
-import { SECRET_REQUEST_UNSAVED_NOTE } from "@t3tools/contracts/secretRequest";
+} from "@meshrouter/contracts/scheduledTask";
+import { SECRET_REQUEST_UNSAVED_NOTE } from "@meshrouter/contracts/secretRequest";
 import {
   isProviderAvailable,
   type ServerProvider,
   type ServerProviderModel,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import {
   resolveProjectProviderInstanceEnabled,
   type ServerSettings as ServerSettingsValues,
-} from "@t3tools/contracts/settings";
-import { ownAccountsFirst } from "@t3tools/shared/apiProviders";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+} from "@meshrouter/contracts/settings";
+import { ownAccountsFirst } from "@meshrouter/shared/apiProviders";
+import { expandAssistantCitationsForProvider } from "@meshrouter/shared/assistantCitations";
 import {
   getProviderOptionCurrentValue,
   selectableProviderOptionChoices,
   withLegacyUltracodeEffort,
-} from "@t3tools/shared/model";
-import { foldSearchText, isNetworkPath, workspaceRelativeFilePath } from "@t3tools/shared/path";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
-import { fileChangeOperation } from "@t3tools/shared/toolActivity";
+} from "@meshrouter/shared/model";
+import { foldSearchText, isNetworkPath, workspaceRelativeFilePath } from "@meshrouter/shared/path";
+import { backgroundWorkHoldsCompletion } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
+import { runRanAfter } from "@meshrouter/shared/orchestrationV2ThreadError";
+import { resolveProjectSettings } from "@meshrouter/shared/projectSettings";
+import { resolveModelFavoriteSlug } from "@meshrouter/shared/serverSettings";
+import { formatThreadLink } from "@meshrouter/shared/threadLinks";
+import { threadPullRequestUpdatedAtMs } from "@meshrouter/shared/threadPullRequests";
+import { fileChangeOperation } from "@meshrouter/shared/toolActivity";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -147,7 +150,7 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 import {
   DispatchModeLimit,
   type DispatchModeRefusal,
@@ -173,7 +176,7 @@ import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingEr
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { closeAccountOffers, writeAccountOfferNotice } from "./accountOfferNotice.ts";
@@ -333,7 +336,7 @@ export interface OrchestratorMcpServiceShape {
 export class OrchestratorMcpService extends Context.Service<
   OrchestratorMcpService,
   OrchestratorMcpServiceShape
->()("t3/mcp/OrchestratorMcpService") {}
+>()("meshrouter/mcp/OrchestratorMcpService") {}
 
 export const isThreadManagementError = Schema.is(ThreadManagementService.ThreadManagementError);
 

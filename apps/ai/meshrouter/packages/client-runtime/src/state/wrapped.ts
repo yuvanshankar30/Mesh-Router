@@ -3,22 +3,22 @@ import {
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { UsageDay, type UsageSummary } from "@t3tools/contracts/usage";
-import { WRAPPED_UNTIL } from "@t3tools/shared/wrappedEveryone";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { RelayClientEnvironmentRecord } from "@meshrouter/contracts/relay";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { UsageDay, type UsageSummary } from "@meshrouter/contracts/usage";
+import { WRAPPED_UNTIL } from "@meshrouter/shared/wrappedEveryone";
 import {
   type WrappedMachineSource,
   wrappedMachines,
   wrappedSpendSince,
-} from "@t3tools/shared/wrappedMachines";
+} from "@meshrouter/shared/wrappedMachines";
 import {
   buildWrappedReport,
   WRAPPED_MIN_PROMPTS,
   type WrappedReport,
-} from "@t3tools/shared/wrappedReport";
+} from "@meshrouter/shared/wrappedReport";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
@@ -70,7 +70,7 @@ export const WRAPPED_START = {
   accent: "#3B1A9E",
 } as const;
 
-export const T3_WORDMARK_PATH =
+export const MESH_WORDMARK_PATH =
   "M27 93V37H41L62.7 68L84.4 37H98.4V93H85.4V57L68 82H57.4L40 57V93H27Z";
 
 const STATUS_ORDER = ["ready", "loading", "outdated", "denied", "failed", "offline"] as const;
@@ -140,7 +140,7 @@ export function wrappedWebDocument(input: {
     __WRAPPED_SAVES__: input.savesImages === true,
   };
   const translations = input.bundle.translations[input.locale] ?? "{}";
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- page markup, not copy
+  // oxlint-disable-next-line meshrouter/no-untranslated-copy -- page markup, not copy
   return `<!doctype html>
 <html>
 <head>

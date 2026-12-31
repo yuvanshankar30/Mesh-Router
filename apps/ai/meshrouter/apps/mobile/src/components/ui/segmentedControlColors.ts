@@ -8,6 +8,7 @@ import {
   type MobileThemeVariables,
 } from "../../lib/mobileTheme";
 import type { SegmentedControlProps } from "./SegmentedControl.types";
+import { OLD_THEME_DEFAULT } from "@meshrouter/contracts/legacyNames";
 
 // UIKit draws this (tertiarySystemFill) over a segmented control's own background.
 const UIKIT_TRACK_FILL = {
@@ -61,7 +62,7 @@ export function segmentedControlColors(
     : flattenThemeColor(themeColorWithAlpha(accent, dark ? 0.1 : 0.07), colors["--color-screen"]);
   let selectedColor = colors["--color-secondary"];
   if (card && !dark) selectedColor = colors["--color-screen"];
-  if (dark && (!card || themeId === "t3-code")) {
+  if (dark && (!card || themeId === OLD_THEME_DEFAULT)) {
     selectedColor = flattenThemeColor(themeColorWithAlpha(accent, 0.32), colors["--color-screen"]);
   }
   let selectedTextColor =

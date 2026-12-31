@@ -1,5 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@meshrouter/contracts/composerContext";
 import {
   composerChipSizeSuffix,
   contextChipIcon,
@@ -9,7 +9,7 @@ import {
   UNAVAILABLE_CONTEXT_CHIP_PRESENTATION,
 } from "./composerChipPresentation";
 import type { MessageResolver } from "../i18n/messages";
-import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
+import { formatComposerModelMention } from "@meshrouter/client-runtime/composer-model-mentions";
 import type {
   SelectableMarkdownModel,
   SelectableMarkdownSkill,
@@ -17,10 +17,10 @@ import type {
 import {
   formatComposerContextHref,
   parseComposerContextHref,
-} from "@t3tools/shared/composerContextReferences";
-import { OLD_THREAD_LINK } from "@t3tools/contracts/legacyNames";
-import { hasThreadLinks, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
-import { INLINE_CODE_FILE_LINK_REGEX } from "@t3tools/shared/markdownLinks";
+} from "@meshrouter/shared/composerContextReferences";
+import { OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
+import { hasThreadLinks, parseThreadLinkHref } from "@meshrouter/shared/threadLinks";
+import { INLINE_CODE_FILE_LINK_REGEX } from "@meshrouter/shared/markdownLinks";
 
 export function enrichedContextLinkPresentation(
   href: string,

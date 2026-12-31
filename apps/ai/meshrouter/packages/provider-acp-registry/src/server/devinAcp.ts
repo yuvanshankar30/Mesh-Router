@@ -1,7 +1,7 @@
 import type * as AcpSchema from "effect-acp/compat";
-import type { AcpToolCallState } from "@t3tools/provider-acp/server/runtimeModel";
-import type { AcpAdapterSubagentUpdate } from "@t3tools/provider-acp/server/adapter";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import type { AcpToolCallState } from "@meshrouter/provider-acp/server/runtimeModel";
+import type { AcpAdapterSubagentUpdate } from "@meshrouter/provider-acp/server/adapter";
+import { SKILL_MENTION_PATTERN } from "@meshrouter/shared/composerInlineTokens";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -56,7 +56,7 @@ export function extractDevinSubagentUpdate(
   };
 }
 
-// Devin invokes skills as `/name`; T3 composers insert `$name`.
+// Devin invokes skills as `/name`; MeshRouter composers insert `$name`.
 export function rewriteDevinSkillMentions(text: string, skillNames: ReadonlySet<string>): string {
   return text.replace(SKILL_MENTION_PATTERN, (match, prefix: string, name: string) =>
     skillNames.has(name) ? `${prefix}/${name}` : match,

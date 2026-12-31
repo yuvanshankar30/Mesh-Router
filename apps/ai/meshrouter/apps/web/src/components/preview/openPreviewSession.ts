@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import type {
   PreviewAppearancePreference,
   PreviewOpenInput,
@@ -7,8 +7,8 @@ import type {
   PreviewSessionSnapshot,
   PreviewViewportSetting,
   PreviewZoomFactor,
-} from "@t3tools/contracts/preview";
-import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/contracts/preview";
+import type { AtomCommandResult } from "@meshrouter/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 

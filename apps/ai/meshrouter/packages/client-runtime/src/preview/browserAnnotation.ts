@@ -3,7 +3,7 @@ import type {
   PreviewAnnotationPayload,
   PreviewAnnotationPoint,
   PreviewAnnotationRect,
-} from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/ipc";
 
 import type {
   PreviewStreamInput,

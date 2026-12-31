@@ -3493,7 +3493,7 @@
   "643ce90b70e3e880": "工作树",
   "bc8eac5a8919c85d": "维护",
   "e6535d88f90039cc": "继承",
-  "750644884d474a34": "使用仓库的 t3.json，或当前工作副本。",
+  "48df7f1ddc16c85c": "使用仓库的 meshrouter.json，或当前工作副本。",
   "112aa42155af0019": "执行命令和修改文件前询问。",
   "3f046b9e4db36b46": "自动批准编辑，其他操作前询问。",
   "9fcf43f2644e7fe9": "支持此模式的提供方会自动批准常规操作，其他提供方仍会询问。",
@@ -3502,7 +3502,7 @@
   "5289ecdc32c9f73d": "智能体完成后显示回答。",
   "edb858c509e59378": "已完成的段落",
   "4049cded13bd35e9": "每个段落或代码块完成后即显示。",
-  "daf7725a67ee91fe": "使用仓库的 t3.json，或递归初始化。",
+  "f3bc27831119e641": "使用仓库的 meshrouter.json，或递归初始化。",
   "4f2415e4e64f745b": "递归",
   "ce56f2b3158d3b23": "同时初始化嵌套的子模块。",
   "6da640c1bb806b85": "仅顶层",
@@ -9636,12 +9636,12 @@
     ],
     " 的隧道"
   ],
-  "f3e316ff9ac84c8f": [
+  "13f989aa4d730f89": [
     "或在 ",
     [
       "host"
     ],
-    " 上运行 `t3 auth connect-device approve ",
+    " 上运行 `meshrouter auth connect-device approve ",
     [
       "code"
     ],
@@ -10061,9 +10061,9 @@
   "fb761922741fe1c4": "中继注销移动设备超时。",
   "3f2f592f75954336": "中继注册实时活动超时。",
   "0cf612f686bb2491": "中继获取智能体活动快照超时。",
-  "aac81e62cf8cd19b": "中继查询 T3 Chat 关联超时。",
-  "fd16edb8e14be650": "中继请求 T3 Chat 关联超时。",
-  "3757a7e7e6614061": "中继取消 T3 Chat 关联超时。",
+  "d390b53fef4dca42": "中继查询 partner chat 关联超时。",
+  "acd63ef5022ecc46": "中继请求 partner chat 关联超时。",
+  "7c6b63607b34e7ef": "中继取消 partner chat 关联超时。",
   "3972e190f347696f": "中继 URL 必须是安全的绝对 HTTPS 源地址。",
   "ea5ada135b0ccf17": "无法通过中继交换 DPoP 访问 token。",
   "737d3906ffff5cc6": "无法交换中继 DPoP 访问 token：",
@@ -10077,20 +10077,20 @@
   "ec24a20f52d9a3a9": "无法注册中继实时活动：",
   "3b970dd08cd01ad7": "无法通过中继获取智能体活动快照。",
   "07e22f29bc10acdc": "无法读取中继智能体活动快照：",
-  "63e5559bcec057a3": "无法读取已关联的 T3 Chat 账户。",
-  "023665709a4a8cce": "无法读取已关联的 T3 Chat 账户：",
-  "95d4efeeb910db27": "无法通过中继请求 T3 Chat 关联。",
-  "2a84feba2a5a0f50": "无法开始关联 T3 Chat：",
-  "2574c185a04794cc": "无法通过中继取消 T3 Chat 关联。",
-  "9aede2e3f482a399": "无法取消关联 T3 Chat 账户：",
+  "db14691353d99802": "无法读取已关联的 partner chat 账户。",
+  "137e68c8d50bf259": "无法读取已关联的 partner chat 账户：",
+  "b9edc40fb7158ad1": "无法通过中继请求 partner chat 关联。",
+  "347b1a7506c0feac": "无法开始关联 partner chat：",
+  "4ea535837b5ba17f": "无法通过中继取消 partner chat 关联。",
+  "ca5cdbe1b04cf96f": "无法取消关联 partner chat 账户：",
   "732a89aba392f0e2": "中继授予了意外的 DPoP 访问 token 权限范围。",
   "5f452876d6f22e93": "无法创建中继 token 的 DPoP 证明。",
   "5ccb5d6ac62fb4c4": "无法创建中继请求的 DPoP 证明。",
   "93dd3fd5e552cbb6": "无法获取 MeshRouter Connect 登录 token。",
   "e82251adffac1404": "获取 MeshRouter Connect 登录 token 超时。",
   "00bbe9c6c4e63b2c": "MeshRouter Connect 登录 token 不可用。",
-  "367d1247074399a3": "请先登录 MeshRouter Connect，再关联 T3 Chat。",
-  "91c81dea59828927": "请先登录 MeshRouter Connect，再取消关联 T3 Chat。",
+  "dafab451ddd5d539": "请先登录 MeshRouter Connect，再关联 partner chat。",
+  "3a7ffbccf1264d1b": "请先登录 MeshRouter Connect，再取消关联 partner chat。",
   "df65b02e7f02c282": "请先登录 MeshRouter Connect，再加载中继数据。",
   "0d35f20f8b280725": "无法加载 MeshRouter Connect 数据。",
   "3d04fa76db44a4c8": [
@@ -10629,22 +10629,22 @@
   "35dbd4fa0d95b57e": "此项目组中的其他条目不受影响。",
   "0e54bead1984a4c7": "此操作无法撤销。",
   "a21dc78925a16ea3": "桌面应用已恢复，但未安装准备好的更新。",
-  "a39fc2719a7760d6": [
-    "t3@",
+  "780b264e580e382e": [
+    "meshrouter@",
     [
       "version"
     ],
     " 更新已提交。"
   ],
-  "94a4108f41bb9fa7": [
-    "t3@",
+  "0d191056fa8ef25c": [
+    "meshrouter@",
     [
       "version"
     ],
     " 更新已回滚。"
   ],
-  "b0e78051d0f50f7d": [
-    "t3@",
+  "d81913718a0fdff0": [
+    "meshrouter@",
     [
       "version"
     ],
@@ -14831,12 +14831,12 @@
       "environment"
     ]
   ],
-  "063bcb497a48e505": [
+  "70a47508047e685e": [
     "在 ",
     [
       "environment"
     ],
-    " 的设置 → 共享与访问中或使用 `t3 auth pairing create` 创建配对码，然后在此输入。"
+    " 的设置 → 共享与访问中或使用 `meshrouter auth pairing create` 创建配对码，然后在此输入。"
   ],
   "7faad0b047fe4aa9": "扫描二维码",
   "5aecefdf7630f733": "轻点以扫描",
@@ -18319,12 +18319,12 @@
     ],
     " 上的 MeshRouter 没有响应"
   ],
-  "223de83399806c79": [
+  "a37bdbf4e538e6fd": [
     "在 ",
     [
       "host"
     ],
-    " 上运行 `t3 connect status`。"
+    " 上运行 `meshrouter connect status`。"
   ],
   "a00e4fd5791e0731": "请将此设备连接到互联网。MeshRouter 会自动重新连接。",
   "807d8ef42718c456": "请稍等。MeshRouter 会自动重试。",
@@ -23145,12 +23145,12 @@
     ],
     "）。"
   ],
-  "0587d40098701289": [
+  "a6c4a65176549d9e": [
     "中继拒绝了关联：此账户的托管隧道已达上限 ",
     [
       "maxTunnels"
     ],
-    " 个。请取消关联一台电脑，或在网页版或桌面版的 MeshRouter Connect 账户设置中关联付费 T3 Chat 账户。Pro 会将默认上限提高到 ",
+    " 个。请取消关联一台电脑，或在网页版或桌面版的 MeshRouter Connect 账户设置中关联付费 partner chat 账户。Pro 会将默认上限提高到 ",
     [
       "pro"
     ],
@@ -23289,15 +23289,15 @@
     ],
     " 未连接。"
   ],
-  "1c2af7d21756e0a3": [
-    "无法确认 MeshRouter 已在 t3@",
+  "3ed727cd09670129": [
+    "无法确认 MeshRouter 已在 meshrouter@",
     [
       "version"
     ],
     " 上恢复。请重新连接以查看更新结果。"
   ],
-  "124b4e4cbda5cb94": [
-    "t3@",
+  "8136fcaa408ed4fd": [
+    "meshrouter@",
     [
       "version"
     ],

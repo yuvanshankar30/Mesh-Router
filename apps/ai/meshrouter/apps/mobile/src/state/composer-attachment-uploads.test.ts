@@ -1,4 +1,4 @@
-import { CommandId, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -152,10 +152,10 @@ vi.mock("./attachments", async () => {
   };
 });
 vi.mock("./assets", () => ({ assetEnvironment: { createUrl: (input: unknown) => input } }));
-vi.mock("@t3tools/client-runtime/state/runtime", async (importOriginal) => {
+vi.mock("@meshrouter/client-runtime/state/runtime", async (importOriginal) => {
   const Effect = await import("effect/Effect");
   return {
-    ...(await importOriginal<typeof import("@t3tools/client-runtime/state/runtime")>()),
+    ...(await importOriginal<typeof import("@meshrouter/client-runtime/state/runtime")>()),
     createEnvironmentRpcCommand: () => Symbol("rpc-command"),
     awaitAtomResult: (
       _registry: unknown,

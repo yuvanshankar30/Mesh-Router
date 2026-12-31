@@ -1,9 +1,9 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2SearchThreadsInput,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import type { OrchestrationSearchThreadsResult } from "@t3tools/contracts/threadSearch";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { OrchestrationSearchThreadsResult } from "@meshrouter/contracts/threadSearch";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -39,7 +39,7 @@ it("matches thread titles regardless of accents and case, like the server search
   expect(threadTitleMatchesQuery("Fix mobile sidebar scroll", '"mobile  sidebar"')).toBe(true);
   expect(threadTitleMatchesQuery("Fix mobile sidebar scroll", '"fix scroll"')).toBe(false);
   expect(threadTitleMatchesQuery("Fix mobile sidebar scroll", "fix invoice")).toBe(false);
-  expect(threadTitleMatchesQuery("Julius\u2019s PR", "julius's")).toBe(true);
+  expect(threadTitleMatchesQuery("Jordan\u2019s PR", "jordan's")).toBe(true);
 
   const toLocaleLowerCase = String.prototype.toLocaleLowerCase;
   String.prototype.toLocaleLowerCase = function () {
@@ -215,7 +215,7 @@ describe("searchThreadList", () => {
       },
     ];
     const result = searchThreadList(multiEnvThreads, "beebox auth", new Map(), now, {
-      projectTitleOf: () => "t3code",
+      projectTitleOf: () => "meshrouter",
       environmentLabelOf: (thread) => (thread.environmentId === envB ? "BeeBox" : "MacBook"),
     });
     expect(result.results.map((thread) => thread.id)).toEqual(["thread-remote"]);

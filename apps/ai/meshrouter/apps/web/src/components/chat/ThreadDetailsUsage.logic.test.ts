@@ -1,10 +1,10 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import type {
   ServerProviderUsageLimits,
   UsageLimitSourceSnapshot,
-} from "@t3tools/contracts/providerUsageLimits";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
+} from "@meshrouter/contracts/providerUsageLimits";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { UsageLimitSourceId } from "@meshrouter/contracts/usageLimitSourceId";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";

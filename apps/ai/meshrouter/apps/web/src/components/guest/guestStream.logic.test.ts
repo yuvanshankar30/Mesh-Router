@@ -5,12 +5,12 @@ import {
   MessageId,
   RunId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
-import type { ThreadGuestMessage } from "@t3tools/contracts/guestShare";
-import type { GuestShareView, GuestStreamEvent } from "@t3tools/contracts/guestStream";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/baseSchemas";
+import { ChatAttachmentId } from "@meshrouter/contracts/chatAttachment";
+import type { ThreadGuestMessage } from "@meshrouter/contracts/guestShare";
+import type { GuestShareView, GuestStreamEvent } from "@meshrouter/contracts/guestStream";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

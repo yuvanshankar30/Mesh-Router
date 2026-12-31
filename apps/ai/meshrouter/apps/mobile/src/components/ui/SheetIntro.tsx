@@ -12,7 +12,7 @@ export function SheetIntro(props: SheetIntroProps) {
           {props.eyebrow}
         </Text>
       ) : null}
-      <Text textRole="pageTitle" className="text-center font-t3-semibold">
+      <Text textRole="pageTitle" className="text-center font-mesh-semibold">
         {props.title}
       </Text>
       <Text className="text-center text-sm leading-normal text-foreground-secondary">

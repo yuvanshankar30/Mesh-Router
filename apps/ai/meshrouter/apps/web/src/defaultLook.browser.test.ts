@@ -1,6 +1,7 @@
+import { OLD_THEME_ROSE } from "@meshrouter/contracts/legacyNames";
 import "./index.css";
 
-import { OCEAN_THEME, T3_CHAT_THEME } from "@t3tools/shared/themePalettes";
+import { OCEAN_THEME, ROSE_THEME } from "@meshrouter/shared/themePalettes";
 import { describe, expect, it } from "vite-plus/test";
 
 import indexHtml from "../index.html?raw";
@@ -99,8 +100,8 @@ describe.each(["light", "dark"] as const)("default look, %s", (appearance) => {
     expect(token("--primary")).toEqual(rgb(colors.messageAction));
     expect(token("--ring")).toEqual(rgb(colors.focus));
     expect(spread(token("--primary"))).toBeGreaterThan(12);
-    applyThemePalette("t3-chat", appearance);
-    expect(T3_CHAT_THEME.id).toBe(root.dataset.themeId);
+    applyThemePalette(OLD_THEME_ROSE, appearance);
+    expect(ROSE_THEME.id).toBe(root.dataset.themeId);
     expect(spread(token("--primary"))).toBeGreaterThan(12);
   });
 });

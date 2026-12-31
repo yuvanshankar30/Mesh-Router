@@ -1,27 +1,30 @@
 import { getMessages, msg } from "gt-react-native";
-import { translatableError } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { translatableError } from "@meshrouter/client-runtime/errors";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/chatAttachment";
 import {
   type ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
-} from "@t3tools/contracts/composerContext";
-import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
+} from "@meshrouter/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@meshrouter/contracts/composerContextClipboard";
 import {
   decodeComposerContextClipboardHtml,
   decodeComposerContextFragment,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
+} from "@meshrouter/shared/composerContextClipboard";
 import {
   threadContextsOutsideEnvironment,
   threadLinkContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { executeAtomQuery, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
+} from "@meshrouter/shared/composerContextReferences";
+import {
+  executeAtomQuery,
+  squashAtomCommandFailure,
+} from "@meshrouter/client-runtime/state/runtime";
+import { resolveAssetUrl } from "@meshrouter/client-runtime/state/assets";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";

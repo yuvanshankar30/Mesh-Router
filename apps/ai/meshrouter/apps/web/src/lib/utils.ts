@@ -1,6 +1,6 @@
-import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { normalizeSearchText } from "@t3tools/shared/searchRanking";
+import { MessageId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { isMacPlatform } from "@meshrouter/shared/keybindings";
+import { normalizeSearchText } from "@meshrouter/shared/searchRanking";
 import { type CxOptions, cx } from "class-variance-authority";
 import * as Hex from "effect/encoding/Hex";
 import { mSource, msg } from "gt-react";

@@ -36,6 +36,6 @@ describe("modules run at launch", () => {
   it("still runs the modules that register at load", () => {
     const app = source("./App.tsx");
     expect(app).toContain('import "./state/use-selected-thread-requests";');
-    expect(app).toContain('import "@t3tools/client-runtime/highlighting-extensions";');
+    expect(app).toContain('import "@meshrouter/client-runtime/highlighting-extensions";');
   });
 });

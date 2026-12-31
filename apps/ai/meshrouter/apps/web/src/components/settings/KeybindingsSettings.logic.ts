@@ -3,9 +3,9 @@ import {
   ctrlShiftPunctuationKey,
   duplicateSymbolLetterKey,
   US_SHIFTED_TO_UNSHIFTED_KEYS,
-} from "@t3tools/shared/keybindings";
+} from "@meshrouter/shared/keybindings";
 import { shortcutKeyFromEvent } from "../../keybindings";
-import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
+import { getKeyboardLayoutMap } from "@meshrouter/shared/keyboardLayout";
 import { isMacPlatform } from "../../lib/utils";
 
 function recordedLayoutShortcutKey(

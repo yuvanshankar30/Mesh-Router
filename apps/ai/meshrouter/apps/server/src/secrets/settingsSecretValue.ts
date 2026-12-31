@@ -4,8 +4,8 @@ import {
   SettingsSecretUnresolvedError,
   withSettingsSecrets,
   type SettingsSecretValue,
-} from "@t3tools/contracts/settingsSecretValue";
-import type * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+} from "@meshrouter/contracts/settingsSecretValue";
+import type * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 

@@ -1,5 +1,5 @@
-import type { ProviderInstallState } from "@t3tools/contracts/providerSetup";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ProviderInstallState } from "@meshrouter/contracts/providerSetup";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import { type M, mSource, msg, type Msg } from "gt-i18n";
 
 import { providerClients } from "./providerClients.ts";

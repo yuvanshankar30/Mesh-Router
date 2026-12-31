@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { textDirection } from "~/textDirection";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   sideThreadComposer,
   sideThreadKindOf,
   type SideThreadOpenIntent,
-} from "@t3tools/client-runtime/side-thread";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+} from "@meshrouter/client-runtime/side-thread";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
 import {
   buildJobLeadRow,
   mergeJobOverviewRows,
@@ -21,34 +21,34 @@ import {
   resumesAfterLimit,
   type JobAgentFacts,
   type JobLeadRow,
-} from "@t3tools/client-runtime/state/job-tree";
+} from "@meshrouter/client-runtime/state/job-tree";
 import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
   subagentDetailPreview,
   summarizeSubagentStatuses,
-} from "@t3tools/client-runtime/state/subagent-display";
+} from "@meshrouter/client-runtime/state/subagent-display";
 import {
   isTerminalSubagentStatus,
   promptTitle,
   workflowMemberModelSelection,
   type RuntimeSubagent,
-} from "@t3tools/client-runtime/state/subagentRuntime";
+} from "@meshrouter/client-runtime/state/subagentRuntime";
 import {
   deriveThreadSubagentsOverview,
   type ThreadSubagentOverviewRow,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+} from "@meshrouter/client-runtime/state/thread-subagents";
+import { subagentRequest, threadFamilyRead } from "@meshrouter/client-runtime/state/threads";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import type {
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { formatTokens } from "@t3tools/shared/usageFormat";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { deriveSubagentElapsedMs } from "@meshrouter/shared/orchestrationTiming";
+import { formatTokens } from "@meshrouter/shared/usageFormat";
 import { LegendList } from "@legendapp/list/react";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";

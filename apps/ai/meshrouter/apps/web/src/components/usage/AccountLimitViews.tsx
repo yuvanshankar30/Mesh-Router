@@ -8,8 +8,8 @@ import {
   resetCountdown,
   usageLimitDisplayPercent,
   withReadableLimits,
-} from "@t3tools/shared/usageLimits";
-import { formatDuration, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+} from "@meshrouter/shared/usageLimits";
+import { formatDuration, resetCreditChoices } from "@meshrouter/shared/usageLimitsCopy";
 import * as Atom from "effect/reactivity/Atom";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { TicketIcon } from "lucide-react";

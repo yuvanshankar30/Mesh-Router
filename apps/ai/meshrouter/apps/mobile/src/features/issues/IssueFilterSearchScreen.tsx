@@ -1,7 +1,7 @@
 import { useAtom } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues";
-import { foldSearchText } from "@t3tools/shared/path";
+import type { IssueCandidatesTarget } from "@meshrouter/client-runtime/state/issues";
+import { foldSearchText } from "@meshrouter/shared/path";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 
@@ -10,8 +10,8 @@ import { PullRequestLabelDot } from "../pull-requests/PullRequestLabelDot";
 import { PullRequestAvatar } from "../pull-requests/PullRequestPresentation";
 import { pullRequestLabelColor } from "../pull-requests/pullRequestList";
 import { IssueCandidatesSheet } from "./IssueCandidatesSheet";
-import { unofferedIssueFilters } from "@t3tools/client-runtime/issue-list";
-import { withTextDirectionMark } from "@t3tools/shared/textDirection";
+import { unofferedIssueFilters } from "@meshrouter/client-runtime/issue-list";
+import { withTextDirectionMark } from "@meshrouter/shared/textDirection";
 import { issueListFiltersAtom } from "./issueListFilters";
 
 const matches = (needle: string, ...fields: ReadonlyArray<string | null | undefined>) =>

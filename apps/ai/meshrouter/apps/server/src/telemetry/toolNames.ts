@@ -1,4 +1,7 @@
-import { resolveT3McpToolId, T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  resolveMeshMcpToolId,
+  MESH_MCP_TOOL_NAMES,
+} from "@meshrouter/shared/meshMcpToolPresentation";
 
 /**
  * Provider tools that reach MeshRouter as a generic tool call. A tool with its own kind, such as a
@@ -40,18 +43,18 @@ const OTHER_TOOL = "other";
 const MAX_TOOL_NAME_KEYS = 24;
 const BUILT_IN: ReadonlySet<string> = new Set(BUILT_IN_TOOL_NAMES);
 
-/** Every key `toolNameCounts` can hold. MeshRouter's own MCP tools carry the `t3.` prefix. */
+/** Every key `toolNameCounts` can hold. MeshRouter's own MCP tools carry the `meshrouter.` prefix. */
 export const TOOL_NAME_KEYS: ReadonlySet<string> = new Set([
   ...BUILT_IN_TOOL_NAMES,
-  ...Array.from(T3_MCP_TOOL_NAMES, (tool) => `t3.${tool}`),
+  ...Array.from(MESH_MCP_TOOL_NAMES, (tool) => `meshrouter.${tool}`),
   OTHER_TOOL,
 ]);
 
 /** The key a generic tool call is counted under. Never an MCP server or a custom tool name. */
 export function toolNameKey(toolName: string | null): string {
   if (toolName !== null && BUILT_IN.has(toolName)) return toolName;
-  const t3Tool = resolveT3McpToolId(toolName);
-  return t3Tool === null ? OTHER_TOOL : `t3.${t3Tool}`;
+  const meshTool = resolveMeshMcpToolId(toolName);
+  return meshTool === null ? OTHER_TOOL : `meshrouter.${meshTool}`;
 }
 
 /** Counts by key for one turn. The most used keys stay, and the rest go to `other`. */

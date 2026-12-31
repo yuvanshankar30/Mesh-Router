@@ -2,8 +2,8 @@ import { Button } from "../../components/ui/Button";
 import {
   projectCloneDisplayName,
   type ProjectCloneSnapshot,
-} from "@t3tools/contracts/projectClone";
-import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
+} from "@meshrouter/contracts/projectClone";
+import { projectCloneProgressSummary } from "@meshrouter/client-runtime/contract-labels";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { View } from "react-native";
 
@@ -26,7 +26,7 @@ export function ProjectCloneBanner(props: {
       <View className="flex-row items-center gap-3 rounded-[20px] bg-grouped-card px-4 py-3">
         <AppActivityIndicator size="small" />
         <View className="min-w-0 flex-1">
-          <Text className="font-t3-medium text-sm" numberOfLines={1}>
+          <Text className="font-mesh-medium text-sm" numberOfLines={1}>
             <T>
               Cloning <Var>{name}</Var>
             </T>
@@ -44,7 +44,7 @@ export function ProjectCloneBanner(props: {
     <View className={cn("rounded-[20px] px-4 py-3", cancelled ? "bg-warning" : "bg-danger")}>
       <Text
         className={cn(
-          "font-t3-medium text-sm",
+          "font-mesh-medium text-sm",
           cancelled ? "text-warning-foreground" : "text-danger-foreground",
         )}
         numberOfLines={1}

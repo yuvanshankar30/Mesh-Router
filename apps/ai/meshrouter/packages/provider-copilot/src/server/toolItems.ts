@@ -1,9 +1,9 @@
 import type {
   OrchestrationV2PlanStep,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
-import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivity";
+} from "@meshrouter/contracts/orchestrationV2";
+import { mcpToolPresentation } from "@meshrouter/provider-core/server/mcpToolPresentation";
+import { formatReadToolLabel, formatSearchToolLabel } from "@meshrouter/shared/toolActivity";
 
 import type { CopilotEventOf, CopilotTodo } from "./sdk.ts";
 

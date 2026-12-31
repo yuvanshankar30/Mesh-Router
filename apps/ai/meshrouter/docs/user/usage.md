@@ -15,9 +15,9 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 - **Cache savings** compare the price of cached input with the full input price. A provider can report the total charge even when those rates are missing. Usage then shows **Unavailable** for savings. A partial amount covers only the cached input with known rates.
 - **Show in Usage**: MeshRouter reads an agent's local history only for agents you have turned on and allowed. The first time you open Usage, it asks which agents to include; change your answer per agent with **Show in Usage** in **Settings → Providers**. Grok Build, OpenCode Go, and Antigravity limits, Claude reset credits, and matching Claude limits to your account read the agent's sign-in, so they also wait for this permission.
-- **Retention**: Computers keep scanned usage history indefinitely by default, including history read before Claude deletes transcripts. To limit cache growth, set `usageHistoryRetentionDays` in `<t3-home>/userdata/settings.json` to a number of days, such as `365`. Set it to `"unlimited"` to restore the default.
+- **Retention**: Computers keep scanned usage history indefinitely by default, including history read before Claude deletes transcripts. To limit cache growth, set `usageHistoryRetentionDays` in `<mesh-home>/userdata/settings.json` to a number of days, such as `365`. Set it to `"unlimited"` to restore the default.
 - **Legacy Grok Build ACP**: Usage history stays visible for instances previously granted usage access.
-- **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `GROK_HOME`, `COPILOT_HOME`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse). Use absolute or `~/` paths. Set `T3CODE_HOST_ID` to pin a container's host identity.
+- **Custom data directories**: Honors `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `GROK_HOME`, `COPILOT_HOME`, `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse). Use absolute or `~/` paths. Set `MESHROUTER_HOST_ID` to pin a container's host identity.
 - **Exclusions**: Codex and Claude Code 2.0.63+ text-generation runs (titles, commits, PR text, review guides) are not included.
 
 ## See your year in Wrapped
@@ -32,12 +32,12 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 ## Read usage from the CLI
 
-Run these commands on the computer that runs MeshRouter. Each prints one JSON object for the running local computer. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
+Run these commands on the computer that runs MeshRouter. Each prints one JSON object for the running local computer. Use `--base-dir /path/to/mesh-home` or `MESHROUTER_HOME` to select another local server.
 
 ```sh
-t3 usage limits
-t3 usage tokens
-t3 usage cost --since 2026-09-01 --until 2026-09-26
+meshrouter usage limits
+meshrouter usage tokens
+meshrouter usage cost --since 2026-09-01 --until 2026-09-26
 ```
 
 `limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
@@ -47,7 +47,7 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 ## Custom model prices and filtering
 
 - **Custom prices & model mapping**: Open the computer dropdown on **Usage → Model prices** (or click **Set price** on an unpriced model) to set USD per million input/output/cache tokens, or set **Map to** to merge a preview/alias model ID into a target model's totals.
-- **Filter models**: Add `usageModelFilter` to `<t3-home>/userdata/settings.json` (applied before **Map to**):
+- **Filter models**: Add `usageModelFilter` to `<mesh-home>/userdata/settings.json` (applied before **Map to**):
 
 ```json
 {

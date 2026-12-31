@@ -267,7 +267,7 @@ unset_fake no-pnpm port-busy free
 run install
 check "install works" ok
 check "install runs the server" running $server
-check "the iPhone app's packages are not fetched" grep -qxF -- "install --frozen-lockfile --filter !@t3tools/mobile" "$fake/packages"
+check "the iPhone app's packages are not fetched" grep -qxF -- "install --frozen-lockfile --filter !@meshrouter/mobile" "$fake/packages"
 check "the server is trimmed before it is installed" test -f "$runner/app/trimmed"
 check "the unit carries the marker" test "$(head -n 1 "$unit")" = "# MeshRouterInstall"
 check "the server's pairing output is discarded" has_line "$unit" "StandardOutput=null"

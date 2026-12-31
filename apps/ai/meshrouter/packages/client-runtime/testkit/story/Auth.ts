@@ -1,4 +1,4 @@
-import { EnvironmentId, type ClientConnectionMethod } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, type ClientConnectionMethod } from "@meshrouter/contracts/baseSchemas";
 import { expect } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -21,6 +21,7 @@ import type { FakeHost } from "../FakeHost.ts";
 import type { LinkedRelayEnvironment } from "../FakeRelay.ts";
 import { doStep, expectStep } from "./Actors.ts";
 import { createStoryStore, type ClientStoryState, type HostRef, type StoryStep } from "./Runner.ts";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 interface CountSnapshot {
   readonly descriptorFetches: number;
@@ -80,7 +81,7 @@ const takeCountSnapshot = (state: ClientStoryState, ref: HostRef): CountSnapshot
   const host = state.host(ref);
   const byPath = (path: string) => host.httpRequests.filter((r) => r.pathname === path).length;
   return {
-    descriptorFetches: byPath("/.well-known/t3/environment"),
+    descriptorFetches: byPath(`${OLD_WELL_KNOWN}environment`),
     wsTicketFetches: byPath("/api/auth/websocket-ticket/rpc"),
     tokenExchanges: byPath("/oauth/token"),
     hostHttpRequests: host.httpRequests.length,

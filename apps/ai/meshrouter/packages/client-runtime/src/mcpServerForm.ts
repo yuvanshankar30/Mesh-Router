@@ -5,11 +5,11 @@ import {
   type McpServerConfig,
   type McpServerTransport,
   type McpServerVariable,
-} from "@t3tools/contracts/agentTools";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { mcpServerStartsEagerly } from "@t3tools/shared/agentTools";
-import { isWebUrl } from "@t3tools/shared/url";
+} from "@meshrouter/contracts/agentTools";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { mcpServerStartsEagerly } from "@meshrouter/shared/agentTools";
+import { isWebUrl } from "@meshrouter/shared/url";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
@@ -378,7 +378,7 @@ export function draftConfig(
 }
 
 /**
- * Saves a draft that `draftProblem` accepts. T3's sign-in belongs to the server's address: a new one
+ * Saves a draft that `draftProblem` accepts. MeshRouter's sign-in belongs to the server's address: a new one
  * would strand the old grant, out of reach of Sign out and Remove, and moving back would revive it.
  * So it goes first. The result is null, with nothing saved, when the server is removed meanwhile:
  * saving would add it back.

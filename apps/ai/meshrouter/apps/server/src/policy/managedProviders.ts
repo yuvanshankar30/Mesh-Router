@@ -2,16 +2,16 @@ import type {
   ManagedProviderInstance,
   ManagedProviderLimits,
   ManagedPolicySummary,
-} from "@t3tools/contracts/managedPolicy";
+} from "@meshrouter/contracts/managedPolicy";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import { envNamesOf } from "@t3tools/contracts/envNames";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/providerInstance";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import type { RuntimeMode } from "@meshrouter/contracts/providerPolicy";
 import {
   AntigravitySettings,
   ClaudeSettings,
@@ -19,16 +19,16 @@ import {
   disallowedProviderMessage,
   resolveProviderInstanceEnabled,
   type ServerSettings,
-} from "@t3tools/contracts/settings";
-import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
-import { copilotClient } from "@t3tools/provider-copilot/client";
-import { cursorClient } from "@t3tools/provider-cursor/client";
-import { fxClient } from "@t3tools/provider-fx/client";
-import { kiroClient } from "@t3tools/provider-kiro/client";
-import { museClient } from "@t3tools/provider-muse/client";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
-import { piClient } from "@t3tools/provider-pi/client";
-import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
+} from "@meshrouter/contracts/settings";
+import { acpRegistryClient } from "@meshrouter/provider-acp-registry/client";
+import { copilotClient } from "@meshrouter/provider-copilot/client";
+import { cursorClient } from "@meshrouter/provider-cursor/client";
+import { fxClient } from "@meshrouter/provider-fx/client";
+import { kiroClient } from "@meshrouter/provider-kiro/client";
+import { museClient } from "@meshrouter/provider-muse/client";
+import { openCodeClient } from "@meshrouter/provider-opencode/client";
+import { piClient } from "@meshrouter/provider-pi/client";
+import type { ProviderClientDefinition } from "@meshrouter/provider-core/client";
 
 interface KnownDriver {
   readonly label: string;
@@ -159,7 +159,7 @@ export const disallowedDriverReason = (
  * server they are ignored under any policy, which can lock launch arguments in more than one way;
  * from an instance's own variables they are ignored when the policy locks launch arguments.
  */
-const LAUNCH_OVERRIDE_VARIABLES = envNamesOf("T3CODE_CODEX_LAUNCH_ARGS");
+const LAUNCH_OVERRIDE_VARIABLES = envNamesOf("MESHROUTER_CODEX_LAUNCH_ARGS");
 
 /** The environment provider drivers launch from under the policy clients were told about. */
 export const providerHostEnvironment = (

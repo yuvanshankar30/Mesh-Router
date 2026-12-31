@@ -1,7 +1,7 @@
-import { BearerConnectionTarget } from "@t3tools/client-runtime/connection";
+import { BearerConnectionTarget } from "@meshrouter/client-runtime/connection";
 import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
-import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
+import { findRevertCheckpoint } from "@meshrouter/client-runtime/state/thread-checkpoints";
+import { rewindFileRestore } from "@meshrouter/client-runtime/state/thread-repositories";
 import { rewindToMessage } from "./chat/chatViewSend";
 import * as session from "../state/session";
 import {
@@ -19,7 +19,7 @@ import {
 import {
   environmentContextRecord,
   threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextReferences";
 import {
   planComposerTurn,
   deriveAvailableRevertTurnCounts,
@@ -47,18 +47,18 @@ import {
   ProviderThreadId,
   ThreadId,
   RunId,
-} from "@t3tools/contracts/baseSchemas";
-import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
-import { ComposerContextId } from "@t3tools/contracts/composerContext";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/baseSchemas";
+import { ChatAttachmentId } from "@meshrouter/contracts/chatAttachment";
+import { ComposerContextId } from "@meshrouter/contracts/composerContext";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { canSwitchEnvironmentOff, resolveThreadErrorBanner } from "./ChatView.logic";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import {
   ensureInlineContextReferences,
   formatInlineContextReference,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@meshrouter/client-runtime/composer-editor/inline-context-references";
 import * as Option from "effect/Option";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

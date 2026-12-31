@@ -1,3 +1,4 @@
+import { OLD_ACP_META } from "@meshrouter/contracts/legacyNames";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -17,10 +18,10 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { GitCommandError } from "@t3tools/contracts/git";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@meshrouter/contracts/environment";
+import { GitCommandError } from "@meshrouter/contracts/git";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
 import {
   isLiveSubagentShell,
   type OrchestrationV2ContextTransfer,
@@ -34,19 +35,19 @@ import {
   type OrchestrationV2ServerCommand,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpTarget,
   OrchestratorMcpCapabilitiesResult,
   type OrchestratorMcpThreadListResult,
-} from "@t3tools/contracts/orchestratorMcp";
-import type { Project } from "@t3tools/contracts/project";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@meshrouter/contracts/orchestratorMcp";
+import type { Project } from "@meshrouter/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@meshrouter/contracts/scheduledTask";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import * as ProviderContinuationRequests from "@meshrouter/provider-core/server/ProviderContinuationRequests";
+import { checkpointWorkspace } from "@meshrouter/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -104,7 +105,7 @@ import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode, taskPrompt } from "./delegatedTaskModes.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 const decodeCapabilities = Schema.decodeEffect(OrchestratorMcpCapabilitiesResult);
@@ -382,7 +383,7 @@ const makeShellSnapshot = (
 type TestServerSettingsInput = Parameters<typeof ServerSettings.layerTest>[0];
 
 const layerMcpSupportBase = McpToolkitSupport.makeMcpTestBaseLayer({
-  prefix: "t3-mcp-service-support-",
+  prefix: "mesh-mcp-service-support-",
   name: "mcp-service-support",
   environmentDescriptor: defaultEnvDescriptor,
 });
@@ -513,7 +514,7 @@ const layerIsolatedMcpEnvironment = (options: {
   ) => RemoteDelegation.RemoteDelegation["Service"];
 }) => {
   const layerConfig = ServerConfig.layerTest(process.cwd(), {
-    prefix: `t3-${options.name}-`,
+    prefix: `mesh-${options.name}-`,
   }).pipe(Layer.provide(NodeServices.layer));
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerSettings = ServerSettings.layerTest(options.settings ?? {});
@@ -2930,7 +2931,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const fileSystem = yield* FileSystem.FileSystem;
           const git = yield* GitVcsDriver.GitVcsDriver;
           const workspaceRoot = yield* fileSystem.realPath(
-            yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-delegate-base-" }),
+            yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-mcp-delegate-base-" }),
           );
           for (const args of [
             ["init", "-b", "main"],
@@ -3033,7 +3034,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const fileSystem = yield* FileSystem.FileSystem;
           const git = yield* GitVcsDriver.GitVcsDriver;
           const workspaceRoot = yield* fileSystem.realPath(
-            yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-mcp-delegate-nested-" }),
+            yield* fileSystem.makeTempDirectoryScoped({ prefix: "mesh-mcp-delegate-nested-" }),
           );
           for (const args of [
             ["init", "-b", "main"],
@@ -4255,7 +4256,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       runCount: 0,
       webhook: {
         path: "/hooks/scheduled-task/secret",
-        url: "https://t3.example/hooks/secret",
+        url: "https://meshrouter.example/hooks/secret",
         hasSecret: false,
       },
       ...overrides,
@@ -4382,7 +4383,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           ),
           Effect.provide(service([hook], null)),
         );
-        assert.equal(created.webhookUrl, "https://t3.example/hooks/secret");
+        assert.equal(created.webhookUrl, "https://meshrouter.example/hooks/secret");
         const converted = yield* OrchestratorMcpService.OrchestratorMcpService.pipe(
           Effect.flatMap((mcp) =>
             mcp.updateScheduledTask(supervisedClient, {
@@ -4999,7 +5000,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
   it.effect("a task may pick the agent's own mode only from a full-access parent", () =>
     Effect.gen(function* () {
       const agentId = ProviderInstanceId.make("acp-agent");
-      const mode = [{ id: "_t3/session-mode", value: "yolo" }] as const;
+      const mode = [{ id: `${OLD_ACP_META}session-mode`, value: "yolo" }] as const;
       const delegateFrom = (
         runtimeMode: "approval-required" | "full-access",
         held: ModelSelection["options"],
@@ -5050,7 +5051,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                       capabilities: {
                         optionDescriptors: [
                           {
-                            id: "_t3/session-mode",
+                            id: `${OLD_ACP_META}session-mode`,
                             label: "Mode",
                             type: "select",
                             role: "mode",
@@ -5629,7 +5630,7 @@ describe("OrchestratorMcpService thread stop", () => {
   });
 
   it.effect(
-    "t3_thread_interrupt stop reports the run it interrupted on a running turn with a queued message",
+    "mesh_thread_interrupt stop reports the run it interrupted on a running turn with a queued message",
     () =>
       Effect.gen(function* () {
         const cwd = yield* checkpointWorkspace("mcp-thread-stop");
@@ -5750,7 +5751,7 @@ describe("OrchestratorMcpService thread stop", () => {
   );
 
   // A linked workflow keeps the run it started, so its stop names the one the restart cut off.
-  it.effect("t3_thread_interrupt of a run that a restart cut off stops its continuation", () =>
+  it.effect("mesh_thread_interrupt of a run that a restart cut off stops its continuation", () =>
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("mcp-thread-interrupt-restarted");
       const layerTest = layerIsolatedMcpEnvironment({
@@ -5819,7 +5820,7 @@ describe("OrchestratorMcpService thread stop", () => {
           commandId: CommandId.make("continue"),
           threadId,
           messageId: MessageId.make("message:continue"),
-          text: "Note: the T3 server restarted.",
+          text: "Note: the MeshRouter server restarted.",
           attachments: [],
           dispatchMode: { type: "start_immediately" },
           restartContinuationOfRunId: cut.id,
@@ -5846,95 +5847,98 @@ describe("OrchestratorMcpService thread stop", () => {
     }),
   );
 
-  it.effect("t3_thread_send refuses a different message under a clientRequestId already used", () =>
-    Effect.gen(function* () {
-      const cwd = yield* checkpointWorkspace("mcp-thread-send-reused-key");
-      const layerTest = layerIsolatedMcpEnvironment({
-        name: "mcp-thread-send-reused-key",
-        adapters: [liveAdapter(cwd)],
-      });
-      yield* Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        yield* orchestrator.dispatch({
-          type: "thread.create",
-          commandId: CommandId.make("create"),
-          threadId,
-          projectId: ProjectId.make("project:mcp-send-reused-key"),
-          title: "Reused key",
-          modelSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          branch: null,
-          worktreePath: cwd,
-          createdBy: "user",
-          creationSource: "web",
+  it.effect(
+    "mesh_thread_send refuses a different message under a clientRequestId already used",
+    () =>
+      Effect.gen(function* () {
+        const cwd = yield* checkpointWorkspace("mcp-thread-send-reused-key");
+        const layerTest = layerIsolatedMcpEnvironment({
+          name: "mcp-thread-send-reused-key",
+          adapters: [liveAdapter(cwd)],
         });
-        const running = yield* orchestrator.streamDomainEvents.pipe(
-          Stream.filter(
-            (event) => event.type === "provider-turn.updated" && event.payload.status === "running",
-          ),
-          Stream.take(1),
-          Stream.runDrain,
-          Effect.forkScoped,
-        );
-        yield* orchestrator.dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make("send:work"),
-          threadId,
-          messageId: MessageId.make("message:work"),
-          text: "work",
-          attachments: [],
-          dispatchMode: { type: "start_immediately" },
-          createdBy: "user",
-          creationSource: "web",
-        });
-        yield* worker.drain();
-        yield* Fiber.join(running);
-
-        const first = yield* service.sendToThread(client, {
-          threadId,
-          message: "Message A",
-          mode: "queue",
-          clientRequestId: "k1",
-        });
-        assert.equal(first.delivery, "queued");
-        yield* orchestrator.dispatch({
-          type: "queued-run.edit",
-          commandId: CommandId.make("edit:k1"),
-          threadId,
-          runId: RunId.make(first.runId),
-          text: "Message A, edited by the user",
-        });
-
-        // The same call again is a retry and returns the first result, even after an edit.
-        const retried = yield* service.sendToThread(client, {
-          threadId,
-          message: "Message A",
-          mode: "queue",
-          clientRequestId: "k1",
-        });
-        assert.equal(retried.runId, first.runId);
-
-        const reused = yield* service
-          .sendToThread(client, {
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make("create"),
             threadId,
-            message: "Message B",
+            projectId: ProjectId.make("project:mcp-send-reused-key"),
+            title: "Reused key",
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+            createdBy: "user",
+            creationSource: "web",
+          });
+          const running = yield* orchestrator.streamDomainEvents.pipe(
+            Stream.filter(
+              (event) =>
+                event.type === "provider-turn.updated" && event.payload.status === "running",
+            ),
+            Stream.take(1),
+            Stream.runDrain,
+            Effect.forkScoped,
+          );
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make("send:work"),
+            threadId,
+            messageId: MessageId.make("message:work"),
+            text: "work",
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+            createdBy: "user",
+            creationSource: "web",
+          });
+          yield* worker.drain();
+          yield* Fiber.join(running);
+
+          const first = yield* service.sendToThread(client, {
+            threadId,
+            message: "Message A",
             mode: "queue",
             clientRequestId: "k1",
-          })
-          .pipe(Effect.result);
-        const texts = (yield* orchestrator.getThreadProjection(threadId)).messages.map(
-          (message) => message.text,
-        );
-        // Either B is refused with an error, or it is delivered; never dropped in silence.
-        assert.isTrue(
-          Result.isFailure(reused) || texts.includes("Message B"),
-          `Message B was neither refused nor delivered: ${JSON.stringify({ reused, texts })}`,
-        );
-      }).pipe(Effect.provide(layerTest));
-    }),
+          });
+          assert.equal(first.delivery, "queued");
+          yield* orchestrator.dispatch({
+            type: "queued-run.edit",
+            commandId: CommandId.make("edit:k1"),
+            threadId,
+            runId: RunId.make(first.runId),
+            text: "Message A, edited by the user",
+          });
+
+          // The same call again is a retry and returns the first result, even after an edit.
+          const retried = yield* service.sendToThread(client, {
+            threadId,
+            message: "Message A",
+            mode: "queue",
+            clientRequestId: "k1",
+          });
+          assert.equal(retried.runId, first.runId);
+
+          const reused = yield* service
+            .sendToThread(client, {
+              threadId,
+              message: "Message B",
+              mode: "queue",
+              clientRequestId: "k1",
+            })
+            .pipe(Effect.result);
+          const texts = (yield* orchestrator.getThreadProjection(threadId)).messages.map(
+            (message) => message.text,
+          );
+          // Either B is refused with an error, or it is delivered; never dropped in silence.
+          assert.isTrue(
+            Result.isFailure(reused) || texts.includes("Message B"),
+            `Message B was neither refused nor delivered: ${JSON.stringify({ reused, texts })}`,
+          );
+        }).pipe(Effect.provide(layerTest));
+      }),
   );
 
   it.effect(
@@ -5959,7 +5963,7 @@ describe("OrchestratorMcpService thread stop", () => {
         const layerTest = OrchestratorMcpService.layer.pipe(
           Layer.provideMerge(
             McpToolkitSupport.makeMcpTestBaseLayer({
-              prefix: "t3-task-cancel-and-list-",
+              prefix: "mesh-task-cancel-and-list-",
               name: "task-cancel-and-list",
               adapterRegistry: ProviderAdapterRegistry.layerSingle(adapter),
               environmentDescriptor: defaultEnvDescriptor,
@@ -6043,7 +6047,7 @@ describe("OrchestratorMcpService thread stop", () => {
           const childTurn = (yield* orchestrator.getThreadProjection(childThreadId))
             .providerTurns[0]!;
 
-          // Parent ends its turn while delegate runs: t3_thread_list exposes an id task_status accepts.
+          // Parent ends its turn while delegate runs: mesh_thread_list exposes an id task_status accepts.
           const parent = turns.find((entry) => entry.turn.threadId === parentThreadId)!;
           const parentTurn = (yield* orchestrator.getThreadProjection(parentThreadId))
             .providerTurns[0]!;

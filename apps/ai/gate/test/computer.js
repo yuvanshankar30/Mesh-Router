@@ -1,4 +1,4 @@
-// A stand-in T3 server. test/harness.ts puts the OLD_ names in front.
+// A stand-in MeshRouter server. test/harness.ts puts the OLD_ names in front.
 const closes = [];
 const calls = [];
 /** What the other computer does when asked for its list: "refuse", "silent" or nothing, for an empty list. */
@@ -139,7 +139,7 @@ export default {
       stall = Number(url.search.slice(1));
       return new Response("");
     }
-    // Packed when asked for, as a T3 server packs a big answer.
+    // Packed when asked for, as a MeshRouter server packs a big answer.
     if (path === "/packed") {
       const body = new Blob([JSON.stringify({ asked: headers["accept-encoding"] })]).stream();
       return headers["accept-encoding"] === "gzip"
@@ -339,8 +339,8 @@ export default {
       return new Response("", { headers: { "x-meshrouter-signin": "1" } });
     if (path === "/noisy")
       return reply("ok", "text/plain", {
-        "set-cookie": "t3=1",
-        server: "t3",
+        "set-cookie": "meshrouter=1",
+        server: "meshrouter",
         "access-control-allow-origin": "*",
         "access-control-allow-credentials": "true",
         "clear-site-data": '"*"',

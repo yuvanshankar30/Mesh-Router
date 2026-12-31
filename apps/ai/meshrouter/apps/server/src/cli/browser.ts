@@ -1,11 +1,11 @@
-import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentPreviewOpenUrl } from "@t3tools/contracts/environmentHttp";
-import type { BrowserLinkTarget } from "@t3tools/contracts/settings";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { AuthPreviewOperateScope } from "@meshrouter/contracts/auth";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { EnvironmentPreviewOpenUrl } from "@meshrouter/contracts/environmentHttp";
+import type { BrowserLinkTarget } from "@meshrouter/contracts/settings";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Console from "effect/Console";
-import { defaultDataHome } from "@t3tools/shared/dataHome";
-import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
+import { defaultDataHome } from "@meshrouter/shared/dataHome";
+import { directoryCandidateNames } from "@meshrouter/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -65,7 +65,7 @@ const runStep = Effect.fn("browserSetup.runStep")(function* (
 /** Under sudo, an unspecified data folder is the invoking user's. */
 const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Option.Option<string>) {
   const env = yield* HostProcess.Environment;
-  const raw = Option.getOrUndefined(explicit) ?? env.T3CODE_HOME;
+  const raw = Option.getOrUndefined(explicit) ?? env.MESHROUTER_HOME;
   if (raw !== undefined || env.SUDO_USER === undefined) return yield* resolveBaseDir(raw);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const entry = yield* spawner
@@ -167,7 +167,9 @@ const browserSetupCommand = Command.make("setup", { baseDir: baseDirFlag }).pipe
       // sudo resets the environment, so a chosen home has to be on the command line.
       const setupCommand = yield* resolveRootCliCommand(
         PreviewBrowserHost.SETUP_SUBCOMMAND,
-        Option.isSome(baseDir) || env.T3CODE_HOME !== undefined ? ["--base-dir", baseDirPath] : [],
+        Option.isSome(baseDir) || env.MESHROUTER_HOME !== undefined
+          ? ["--base-dir", baseDirPath]
+          : [],
       );
       // Root, unless sudo came from another user, is likely the server's own account.
       const rootWarning =
@@ -311,7 +313,7 @@ const isPreviewOpenUrl = Schema.is(EnvironmentPreviewOpenUrl);
 const OPEN_IN_THREAD_TIMEOUT = "30 seconds";
 
 /**
- * Opens `url` in the browser of the thread whose terminal runs this command. A page T3's browser
+ * Opens `url` in the browser of the thread whose terminal runs this command. A page MeshRouter's browser
  * can't take, a server that answers `"system"`, or a failure to reach it goes to this host's
  * browser. No path can confirm a page is shown, so it always prints the URL and succeeds.
  */

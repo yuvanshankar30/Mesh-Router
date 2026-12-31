@@ -1,7 +1,10 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
-import type { PullRequestDiffInput, PullRequestDiffResult } from "@t3tools/contracts/pullRequest";
+import { EnvironmentAuthInvalidError } from "@meshrouter/contracts/environmentHttp";
+import type {
+  PullRequestDiffInput,
+  PullRequestDiffResult,
+} from "@meshrouter/contracts/pullRequest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -95,7 +98,7 @@ export class PullRequestDiffLoader extends Context.Service<
       input: PullRequestDiffInput,
     ) => Effect.Effect<PullRequestDiffResult, PullRequestDiffLoadError>;
   }
->()("@t3tools/client-runtime/state/pullRequestDiffHttp/PullRequestDiffLoader") {}
+>()("@meshrouter/client-runtime/state/pullRequestDiffHttp/PullRequestDiffLoader") {}
 
 export const layer: Layer.Layer<PullRequestDiffLoader, never, HttpClient.HttpClient> = Layer.effect(
   PullRequestDiffLoader,

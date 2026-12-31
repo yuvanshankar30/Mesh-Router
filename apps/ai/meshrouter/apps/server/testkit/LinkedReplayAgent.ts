@@ -27,8 +27,8 @@ runAgent(async (cwd, prompt) => {
   try {
     if (role === "lead") {
       const lines = NodeReadline.createInterface({ input: socket });
-      const endpoint = process.env.T3_ACP_MCP_ENDPOINT!;
-      const authorization = process.env.T3_ACP_MCP_AUTHORIZATION!;
+      const endpoint = process.env.MESH_ACP_MCP_ENDPOINT!;
+      const authorization = process.env.MESH_ACP_MCP_AUTHORIZATION!;
       await Effect.runPromise(
         Effect.scoped(
           Effect.gen(function* () {
@@ -75,7 +75,7 @@ runAgent(async (cwd, prompt) => {
     );
     socket.write(
       JSON.stringify({
-        threadId: process.env.T3CODE_THREAD_ID,
+        threadId: process.env.MESHROUTER_THREAD_ID,
         commit: git("rev-parse", "HEAD"),
         pause,
       }) + "\n",

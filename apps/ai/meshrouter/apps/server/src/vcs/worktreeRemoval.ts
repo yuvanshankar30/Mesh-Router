@@ -1,6 +1,6 @@
-import { GitCommandError } from "@t3tools/contracts/git";
-import { OLD_WORKTREE_NOTE } from "@t3tools/contracts/legacyNames";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { GitCommandError } from "@meshrouter/contracts/git";
+import { OLD_WORKTREE_NOTE } from "@meshrouter/contracts/legacyNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -23,7 +23,7 @@ const CREATION_LOCK_REASON = new RegExp(
 );
 // Kept in the worktree's Git admin folder while its files move out, naming where they go. It
 // outlasts a killed server and leaves with the worktree.
-export const REMOVAL_MARK = "t3-removing";
+export const REMOVAL_MARK = `${OLD_WORKTREE_NOTE}removing` as const;
 // Git's own removal and the checks that mirror it share one bound.
 export const WORKTREE_REMOVE_TIMEOUT_MS = 5 * 60_000;
 

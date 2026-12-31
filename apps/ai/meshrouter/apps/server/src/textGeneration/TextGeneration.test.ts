@@ -1,16 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
-import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
-import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-import * as Quiescence from "@t3tools/shared/Quiescence";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER } from "@meshrouter/contracts/model";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ProviderInstance } from "@meshrouter/provider-core/server/driver";
+import type { ManagedServerProvider } from "@meshrouter/provider-core/server/snapshot";
+import * as TextGenerationOperations from "@meshrouter/provider-core/server/textGenerationOperations";
+import * as Quiescence from "@meshrouter/shared/Quiescence";
+import * as TestSourceControlHost from "@meshrouter/source-control-testing/TestSourceControlHost";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -88,7 +88,7 @@ const layerEmptySourceControlRegistry = Layer.effect(
     Layer.mergeAll(
       VcsDriverRegistry.layer.pipe(Layer.provide(VcsProcess.layer)),
       TestSourceControlHost.layer(),
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3code-text-generation-test-" }),
+      ServerConfig.layerTest(process.cwd(), { prefix: "meshrouter-text-generation-test-" }),
     ),
   ),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

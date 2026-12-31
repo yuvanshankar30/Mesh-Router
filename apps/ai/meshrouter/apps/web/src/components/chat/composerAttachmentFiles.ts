@@ -1,27 +1,27 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts/chatAttachment";
-import type { ServerConfig } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/chatAttachment";
+import type { ServerConfig } from "@meshrouter/contracts/server";
 import {
   indirectUploadRoute,
   type IndirectUploadRoute,
   isDirectUploadConnection,
   type PreparedConnection,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import {
   directFileAttachmentUploadBytes,
   uploadTooLargeMessage,
-} from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/client-runtime/state/attachments";
 import { mSource, msg } from "gt-react";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
 import type { MessageResolver } from "../../i18n/messages";
 import { isHeicImageFile } from "../../lib/imageCompression";
 import { isVideoAttachment, videoMimeType } from "../../types";
-import { GENERIC_MIME_TYPES, imageMimeType, isSvgAttachment } from "@t3tools/shared/image";
-import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
+import { GENERIC_MIME_TYPES, imageMimeType, isSvgAttachment } from "@meshrouter/shared/image";
+import { isWorkspaceImagePreviewPath } from "@meshrouter/shared/mediaPreview";
 
 type ComposerAttachmentFileKind = "image" | "file" | "unsupported-image";
 

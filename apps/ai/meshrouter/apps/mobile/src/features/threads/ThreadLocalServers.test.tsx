@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- draws the native section in jsdom: the section and its hook are real */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- draws the native section in jsdom: the section and its hook are real */
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

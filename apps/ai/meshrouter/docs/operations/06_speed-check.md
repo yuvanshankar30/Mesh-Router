@@ -9,7 +9,7 @@ Needs macOS or Linux, Google Chrome, Node 26.15.1 and pnpm 12.26.0. The gate has
 ```sh
 cd apps/ai/meshrouter
 pnpm install --frozen-lockfile
-pnpm --filter @t3tools/web build
+pnpm --filter @meshrouter/web build
 (cd ../gate && pnpm install --frozen-lockfile)
 node scripts/metrics/gate/gate-metrics.ts
 ```
@@ -38,7 +38,7 @@ Limits and labels live in `scripts/metrics/gate/report.ts`. The numbers are mach
 - Everything it writes is under a fresh directory in the system temp dir: the database, settings, replay projects, server log, built gate assets, and a `home`/`tmp` for child processes. A private `bin` holding only `node`, put first on `PATH`, keeps the server from finding real agents or their sign-ins.
 - The server runs on a random loopback port with `--base-dir` in that temp dir; the gate and relays get random local ports. The gate gets a short-lived session token issued by that server.
 - Chrome runs in a fresh profile with its resolver set to reach only `127.0.0.1`.
-- The real MeshRouter home is never opened: nothing here uses `~/.t3` or `$T3CODE_HOME`. The seed refuses a directory inside either, and the gate's assets are built into the temp dir, not `apps/ai/gate/assets-dist`.
+- The real MeshRouter home is never opened: nothing here uses `~/.meshrouter` or `$MESHROUTER_HOME`. The seed refuses a directory inside either, and the gate's assets are built into the temp dir, not `apps/ai/gate/assets-dist`.
 - The only files outside the temp dir are in `--out`, if given.
 - Success, failure and SIGINT/SIGTERM all stop the server and its agents, Miniflare, Chrome and the relays, then delete the temp dir unless `--keep` was passed.
 

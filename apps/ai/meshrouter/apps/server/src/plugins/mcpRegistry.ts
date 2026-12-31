@@ -7,15 +7,15 @@ import {
   type McpServerTransport,
   type McpServerVariable,
   suggestMcpServerName,
-} from "@t3tools/contracts/agentTools";
+} from "@meshrouter/contracts/agentTools";
 import {
   type PluginItem,
   type PluginMcpServer,
   PluginsError,
   type PluginsRegistrySearchInput,
   type PluginsRegistrySearchResult,
-} from "@t3tools/contracts/plugins";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+} from "@meshrouter/contracts/plugins";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,9 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import { EnvironmentId, RuntimeRequestId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  EnvironmentId,
+  RuntimeRequestId,
+  ScheduledTaskId,
+} from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 
 describe("Spec: Steering & Completion Races", () => {
@@ -690,12 +694,12 @@ describe("Regressions: Steering & Stop Safety", () => {
       return story(
         Story.runningTurn(t, "first"),
         ...steer("update one", /update one$/),
-        ...steer("long update ".repeat(200), /t3_thread_read .*"itemId":"turn-item:message:/),
+        ...steer("long update ".repeat(200), /mesh_thread_read .*"itemId":"turn-item:message:/),
         Story.when(Thread.restart(t, "replacement")),
         Story.turnInterrupts(t),
         Story.turnStarts(
           t,
-          /worker[^\n]*\n\nupdate one\n\n[^\n]*worker[^\n]*\n\n[^\n]*t3_thread_read [^\n]*\n\nUser message:\nreplacement$/,
+          /worker[^\n]*\n\nupdate one\n\n[^\n]*worker[^\n]*\n\n[^\n]*mesh_thread_read [^\n]*\n\nUser message:\nreplacement$/,
         ),
         Story.emit(Provider.restartPromptRecorded(t)),
         Story.emit(Provider.turnCompleted(t)),

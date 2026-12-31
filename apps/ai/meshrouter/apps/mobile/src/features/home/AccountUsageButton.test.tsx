@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real header item rendered to text; what it reads and draws with is stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real header item rendered to text; what it reads and draws with is stood in */
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 

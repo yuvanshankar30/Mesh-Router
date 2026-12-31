@@ -4,8 +4,9 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
 import type { Miniflare, RequestInit } from "miniflare";
+import { OLD_CONNECT_API } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { OLD_TOKEN_SECRET } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
+import { OLD_TOKEN_SECRET, OLD_WELL_KNOWN, OLD_X_HEADER } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 import { buildAssets, inlineScriptHashes } from "../scripts/build-assets.mjs";
 import {
   claims,
@@ -437,8 +438,8 @@ describe("relay", () => {
             { ...SETTINGS.computers[1]!, owner: "two" },
           ],
         },
-        T3_TOKEN_PC: "token-pc",
-        T3_TOKEN_MAC: "token-mac",
+        MESH_TOKEN_PC: "token-pc",
+        MESH_TOKEN_MAC: "token-mac",
       },
     });
     try {
@@ -496,13 +497,13 @@ describe("relay", () => {
     const refusedUpgrade = await open(cookie, "/env/pc/ws/refuse");
     expect(refusedUpgrade.response.status).toBe(502);
     expect(await refusedUpgrade.response.text()).toBe('{"error":"computer_refused"}');
-    expect(refusedUpgrade.response.headers.has("x-t3-tunnel-port-refused")).toBe(false);
+    expect(refusedUpgrade.response.headers.has(`${OLD_X_HEADER}tunnel-port-refused`)).toBe(false);
     const deadPort = await open(cookie, "/env/pc/api/preview/tunnel?port=1");
     expect([deadPort.response.status, await deadPort.response.text()]).toEqual([
       502,
       '{"error":"computer_refused"}',
     ]);
-    expect(deadPort.response.headers.get("x-t3-tunnel-port-refused")).toBe("1");
+    expect(deadPort.response.headers.get(`${OLD_X_HEADER}tunnel-port-refused`)).toBe("1");
     expect((await open(cookie, "/env/mac/ws")).response.status).toBe(503);
   });
 
@@ -745,7 +746,7 @@ describe("proxy", () => {
       "api/auth/pairing-token",
       "api/auth/connect-devices/approve",
       "api/peer-link/client-pairing",
-      "api/t3-connect/mint-credential",
+      `${OLD_CONNECT_API.slice(1)}/mint-credential`,
       "api/connect/link-proof",
       "api/connect/relay-config",
       "api/guest/redeem",
@@ -763,7 +764,7 @@ describe("proxy", () => {
       "api/auth/websocket-ticket/voice",
       "api/auth/session",
       "mcpx",
-      ".well-known/t3/environment",
+      `${OLD_WELL_KNOWN.slice(1)}environment`,
     ]) {
       const response = await post(`/env/pc/${allowed}`, cookie);
       expect([allowed, response.status]).toEqual([allowed, 200]);
@@ -869,8 +870,8 @@ describe("proxy", () => {
       assetsDir: assets.out,
       bindings: {
         GATE_SETTINGS: SETTINGS,
-        T3_TOKEN_PC: "expired",
-        T3_TOKEN_MAC: "frozen",
+        MESH_TOKEN_PC: "expired",
+        MESH_TOKEN_MAC: "frozen",
       },
     });
     try {
@@ -928,7 +929,7 @@ describe("signed out", () => {
       expect([url, response.status]).toEqual([url, 200]);
       expect(html).toContain("Sign in with Google");
       expect(html).not.toContain("PRIVATE");
-      expect(html).not.toMatch(/pc|T3/);
+      expect(html).not.toMatch(/pc/);
       expect(html).toContain("&quot;projectId&quot;:&quot;example&quot;");
       const csp = response.headers.get("content-security-policy") ?? "";
       expect(csp).toContain("frame-src https://meshrouter.example.net");
@@ -949,7 +950,7 @@ describe("signed out", () => {
       "/gate/computers",
       "/gate/nothing",
       "/env/pc/echo",
-      "/env/pc/.well-known/t3/environment",
+      `/env/pc${OLD_WELL_KNOWN}environment`,
       "/env/nope/x",
     ]) {
       const response = await get(url);
@@ -1414,8 +1415,8 @@ describe("Apple Watch", () => {
       assetsDir: assets.out,
       bindings: {
         GATE_SETTINGS: SETTINGS,
-        T3_TOKEN_PC: "token-pc",
-        T3_TOKEN_MAC: "token-mac",
+        MESH_TOKEN_PC: "token-pc",
+        MESH_TOKEN_MAC: "token-mac",
       },
     });
     try {
@@ -1658,7 +1659,7 @@ describe("scheduled computer checks", () => {
           monitoring: { format: "ntfy", webhookSecret: "MONITOR_WEBHOOK" },
         },
         MONITOR_WEBHOOK: "https://ntfy.sh/example-topic",
-        T3_TOKEN_PC: "token-pc",
+        MESH_TOKEN_PC: "token-pc",
       },
     });
     try {

@@ -4,11 +4,11 @@ import {
   positionLabel,
   startLiveStroke,
   STROKE_SCREEN_WIDTH,
-} from "@t3tools/client-runtime/preview/annotation-marks";
+} from "@meshrouter/client-runtime/preview/annotation-marks";
 import {
   type BrowserAnnotationLink,
   browserAnnotationPayload,
-} from "@t3tools/client-runtime/preview/browser-annotation";
+} from "@meshrouter/client-runtime/preview/browser-annotation";
 import {
   ELEMENT_COLOR,
   elementLabel,
@@ -17,13 +17,13 @@ import {
   type PageMarks,
   shownMark,
   visibleBox,
-} from "@t3tools/client-runtime/preview/page-marks";
+} from "@meshrouter/client-runtime/preview/page-marks";
 import type {
   PreviewAnnotationPayload,
   PreviewAnnotationPoint,
   PreviewAnnotationRect,
-} from "@t3tools/contracts/ipc";
-import { resolveEventKeys } from "@t3tools/shared/keybindingMatching";
+} from "@meshrouter/contracts/ipc";
+import { resolveEventKeys } from "@meshrouter/shared/keybindingMatching";
 import { useGT } from "gt-react";
 import {
   ImageIcon,
@@ -226,7 +226,7 @@ export function BrowserAnnotator({
   });
   const currentPageUrl = useEffectEvent(() => pageUrl);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the streamed page and the canvas's place while the tools are open
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- follows the streamed page and the canvas's place while the tools are open
   useEffect(() => {
     aliveRef.current = true;
     const canvas = canvasRef.current;
@@ -247,7 +247,7 @@ export function BrowserAnnotator({
   }, [canvasRef, link, pageMarks]);
 
   const holding = hasMarks || draft !== null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the stream to keep the page's size while marks sit on it
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tells the stream to keep the page's size while marks sit on it
   useEffect(() => {
     if (!holding) return;
     onHoldPageSize(true);
@@ -297,7 +297,7 @@ export function BrowserAnnotator({
     if (event.shiftKey) redo();
     else undo();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for Escape and undo while the browser or nothing has focus
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- listens for Escape and undo while the browser or nothing has focus
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => handleKey(event);
     ownerDocument.addEventListener("keydown", onKeyDown, true);

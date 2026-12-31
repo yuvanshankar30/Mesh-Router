@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { CHATGPT_USAGE_URL } from "@t3tools/shared/usageLimits";
-import { collectExternalUsageLinks } from "@t3tools/shared/usageLimitsCopy";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { CHATGPT_USAGE_URL } from "@meshrouter/shared/usageLimits";
+import { collectExternalUsageLinks } from "@meshrouter/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";
 import { use } from "react";
 import { View } from "react-native";

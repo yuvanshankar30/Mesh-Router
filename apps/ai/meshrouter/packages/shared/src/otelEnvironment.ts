@@ -6,12 +6,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import type { OtlpEndpointSource, ServerTelemetryStatus } from "@t3tools/contracts/server";
+import type { OtlpEndpointSource, ServerTelemetryStatus } from "@meshrouter/contracts/server";
 import {
   DEFAULT_TELEMETRY_TIER,
   isTelemetryTier,
   type TelemetryTier,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 
@@ -82,8 +82,8 @@ const flag = (
   );
 
 // `Config.Boolean`'s literals, which effect does not export on their own.
-const T3CODE_TRUE = ["true", "yes", "on", "1", "y"];
-const T3CODE_FALSE = ["false", "no", "off", "0", "n"];
+const MESHROUTER_TRUE = ["true", "yes", "on", "1", "y"];
+const MESHROUTER_FALSE = ["false", "no", "off", "0", "n"];
 
 const RESOURCE_ATTRIBUTES = "OTEL_RESOURCE_ATTRIBUTES";
 
@@ -258,11 +258,11 @@ const endpointSignal = (name: OtlpSignalName, own: Settings, generic: Settings):
 };
 
 const sdkFlags = {
-  t3: flag(
-    "T3CODE_OTEL_SDK_DISABLED",
-    T3CODE_TRUE,
-    T3CODE_FALSE,
-    (value) => `T3CODE_OTEL_SDK_DISABLED=${value} is not a yes or a no and was ignored`,
+  meshrouter: flag(
+    "MESHROUTER_OTEL_SDK_DISABLED",
+    MESHROUTER_TRUE,
+    MESHROUTER_FALSE,
+    (value) => `MESHROUTER_OTEL_SDK_DISABLED=${value} is not a yes or a no and was ignored`,
   ),
   // OTEL booleans are true only for case-insensitive true; warn on unrecognized values.
   spec: flag(
@@ -270,7 +270,7 @@ const sdkFlags = {
     ["true"],
     ["false"],
     (value) =>
-      `OTEL_SDK_DISABLED=${value} was read as false; the OpenTelemetry specification recognizes only the string true, so use OTEL_SDK_DISABLED=true or T3CODE_OTEL_SDK_DISABLED to say it any other way`,
+      `OTEL_SDK_DISABLED=${value} was read as false; the OpenTelemetry specification recognizes only the string true, so use OTEL_SDK_DISABLED=true or MESHROUTER_OTEL_SDK_DISABLED to say it any other way`,
   ),
 };
 
@@ -287,8 +287,8 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
     logs: exporter("OTEL_LOGS_EXPORTER"),
   }),
 }).pipe(
-  Effect.map(({ t3, spec, resource, generic, exporters, ...own }) => {
-    const disabled = t3.value ?? spec.value ?? false;
+  Effect.map(({ meshrouter, spec, resource, generic, exporters, ...own }) => {
+    const disabled = meshrouter.value ?? spec.value ?? false;
     const signals = disabled
       ? undefined
       : {
@@ -300,16 +300,16 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
       signals === undefined ? [] : Object.values(signals).flatMap((resolved) => resolved.used),
     );
     const warnings = [
-      t3.warning,
+      meshrouter.warning,
       spec.warning,
       resource.warning,
       ...Array.from(used, (setting) => setting.warning),
     ].filter((warning) => warning !== undefined);
     if (disabled) {
       warnings.push(
-        t3.value
-          ? "T3CODE_OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it"
-          : "OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it; set T3CODE_OTEL_SDK_DISABLED=false to export anyway",
+        meshrouter.value
+          ? "MESHROUTER_OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it"
+          : "OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it; set MESHROUTER_OTEL_SDK_DISABLED=false to export anyway",
       );
     }
     return {
@@ -350,8 +350,8 @@ const isCiEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
 
 /**
  * The tier a host runs at and what locks it. Precedence: managed policy, `DO_NOT_TRACK`,
- * `T3CODE_TELEMETRY_ENABLED=false`, a missing `T3CODE_TELEMETRY_HOST`, `T3CODE_TELEMETRY_TIER`,
- * `T3CODE_TELEMETRY_ENABLED=true`, CI detection, then the saved choice. An opt-out always wins
+ * `MESHROUTER_TELEMETRY_ENABLED=false`, a missing `MESHROUTER_TELEMETRY_HOST`, `MESHROUTER_TELEMETRY_TIER`,
+ * `MESHROUTER_TELEMETRY_ENABLED=true`, CI detection, then the saved choice. An opt-out always wins
  * over an opt-in.
  */
 export function resolveTelemetryStatus(input: {
@@ -377,18 +377,18 @@ export function resolveTelemetryStatus(input: {
   if (input.deniedByPolicy !== undefined) {
     return locked("off", input.deniedByPolicy.trim(), "managed_policy");
   }
-  if (T3CODE_TRUE.includes(read("DO_NOT_TRACK"))) return locked("off", "DO_NOT_TRACK");
-  const enabled = read("T3CODE_TELEMETRY_ENABLED");
-  if (T3CODE_FALSE.includes(enabled)) return locked("off", "T3CODE_TELEMETRY_ENABLED");
-  // MeshRouter has no telemetry service, and a shared `~/.t3` home can hold a saved opt-in.
-  if (read("T3CODE_TELEMETRY_HOST") === "") return locked("off", "T3CODE_TELEMETRY_HOST");
-  const tier = read("T3CODE_TELEMETRY_TIER");
+  if (MESHROUTER_TRUE.includes(read("DO_NOT_TRACK"))) return locked("off", "DO_NOT_TRACK");
+  const enabled = read("MESHROUTER_TELEMETRY_ENABLED");
+  if (MESHROUTER_FALSE.includes(enabled)) return locked("off", "MESHROUTER_TELEMETRY_ENABLED");
+  // MeshRouter has no telemetry service, and a shared `~/.meshrouter` home can hold a saved opt-in.
+  if (read("MESHROUTER_TELEMETRY_HOST") === "") return locked("off", "MESHROUTER_TELEMETRY_HOST");
+  const tier = read("MESHROUTER_TELEMETRY_TIER");
   // A value we cannot read may be an opt-out, so it never turns telemetry on.
-  if (tier !== "") return locked(isTelemetryTier(tier) ? tier : "off", "T3CODE_TELEMETRY_TIER");
-  if (T3CODE_TRUE.includes(enabled)) {
+  if (tier !== "") return locked(isTelemetryTier(tier) ? tier : "off", "MESHROUTER_TELEMETRY_TIER");
+  if (MESHROUTER_TRUE.includes(enabled)) {
     return locked(
       configuredTier === "off" ? "minimal" : configuredTier,
-      "T3CODE_TELEMETRY_ENABLED",
+      "MESHROUTER_TELEMETRY_ENABLED",
     );
   }
   if (isCiEnvironment(input.env)) return locked("off", "CI");
@@ -402,9 +402,9 @@ export const isRelayTracingEnabled = (
 ) =>
   Config.all(sdkFlags).pipe(
     Effect.map(
-      ({ t3, spec }) =>
+      ({ meshrouter, spec }) =>
         resolveTelemetryStatus({ env, ...telemetry }).effectiveTier !== "off" &&
-        !(t3.value ?? spec.value ?? false),
+        !(meshrouter.value ?? spec.value ?? false),
     ),
     Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))),
     Effect.orDie,
@@ -424,25 +424,25 @@ export interface SignalEndpoint {
 export const resolveSignalEndpoint = (
   otel: OtelEnvironment,
   signal: SignalName,
-  t3: { readonly url: string | undefined; readonly export: SignalExport },
+  meshrouter: { readonly url: string | undefined; readonly export: SignalExport },
   fallback: { readonly bootstrapUrl: string | undefined; readonly settingsUrl: string | undefined },
 ): SignalEndpoint | undefined => {
   if (otel.disabled) {
     return undefined;
   }
-  const t3Url = blankAsUnset(t3.url);
-  if (t3Url !== undefined) {
+  const meshUrl = blankAsUnset(meshrouter.url);
+  if (meshUrl !== undefined) {
     return {
-      url: t3Url,
-      export: t3.export,
+      url: meshUrl,
+      export: meshrouter.export,
       source: "environment",
-      variable: `T3CODE_OTLP_${signal.toUpperCase()}_URL`,
+      variable: `MESHROUTER_OTLP_${signal.toUpperCase()}_URL`,
     };
   }
   return OtelSignal.$match(otel[signal], {
     Export: ({ url, variable, protocol, headers }): SignalEndpoint => ({
       url,
-      export: { protocol, headers, exportIntervalMs: t3.export.exportIntervalMs },
+      export: { protocol, headers, exportIntervalMs: meshrouter.export.exportIntervalMs },
       source: "environment",
       variable,
     }),
@@ -453,9 +453,9 @@ export const resolveSignalEndpoint = (
       // the desktop's own.
       const url = blankAsUnset(fallback.bootstrapUrl) ?? settingsUrl;
       if (url === undefined) return undefined;
-      if (url !== settingsUrl) return { url, export: t3.export, source: "bootstrap" };
-      // A saved endpoint is not the operator's, so it does not get their T3CODE_OTLP_HEADERS.
-      return { url, export: { ...t3.export, headers: undefined }, source: "settings" };
+      if (url !== settingsUrl) return { url, export: meshrouter.export, source: "bootstrap" };
+      // A saved endpoint is not the operator's, so it does not get their MESHROUTER_OTLP_HEADERS.
+      return { url, export: { ...meshrouter.export, headers: undefined }, source: "settings" };
     },
   });
 };

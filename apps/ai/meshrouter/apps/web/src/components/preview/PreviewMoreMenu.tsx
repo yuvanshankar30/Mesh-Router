@@ -1,5 +1,5 @@
-import type { DesktopPreviewColorScheme } from "@t3tools/contracts/ipc";
-import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
+import type { DesktopPreviewColorScheme } from "@meshrouter/contracts/ipc";
+import type { PreviewViewportSetting } from "@meshrouter/contracts/preview";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { Minus, MoreVertical, Plus as PlusIcon, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";

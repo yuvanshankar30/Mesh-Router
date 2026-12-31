@@ -75,7 +75,7 @@ const REFUSAL_REASON_WAIT_MS = 2_500;
  * routes a shared head start, trading slower relay fallback for saved priority.
  */
 export const ConnectionRouteOrder = Context.Reference<RouteOrder>(
-  "@t3tools/client-runtime/connection/driver/ConnectionRouteOrder",
+  "@meshrouter/client-runtime/connection/driver/ConnectionRouteOrder",
   { defaultValue: () => "responsive" },
 );
 
@@ -120,7 +120,7 @@ export class ConnectionDriver extends Context.Service<
     /** Asks the host behind a live session to answer a fresh request on the session's own origin. */
     readonly checkHost: (prepared: PreparedConnection) => Effect.Effect<RouteCheck>;
   }
->()("@t3tools/client-runtime/connection/driver/ConnectionDriver") {}
+>()("@meshrouter/client-runtime/connection/driver/ConnectionDriver") {}
 
 const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")(function* <R>(
   entry: ConnectionCatalogEntry,

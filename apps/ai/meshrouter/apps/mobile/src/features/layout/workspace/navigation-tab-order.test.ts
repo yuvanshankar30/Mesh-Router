@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the tab order asks `expo` for a native module, and `expo` cannot load in node
+// oxlint-disable-next-line meshrouter/no-mock-soup-in-tests -- the tab order asks `expo` for a native module, and `expo` cannot load in node
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 
 import {

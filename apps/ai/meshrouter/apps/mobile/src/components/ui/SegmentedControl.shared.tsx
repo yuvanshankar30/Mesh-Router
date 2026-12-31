@@ -127,7 +127,7 @@ export function SegmentedControl<Value extends string | number>(
               });
             }}
           >
-            <ControlText textRole="footnote" className="font-t3-medium" numberOfLines={1}>
+            <ControlText textRole="footnote" className="font-mesh-medium" numberOfLines={1}>
               {option.label}
             </ControlText>
           </View>
@@ -176,7 +176,7 @@ export function SegmentedControl<Value extends string | number>(
             >
               <ControlText
                 textRole="footnote"
-                className="text-center font-t3-medium"
+                className="text-center font-mesh-medium"
                 style={{
                   color: selected ? selectedTextColor : mutedColor,
                 }}

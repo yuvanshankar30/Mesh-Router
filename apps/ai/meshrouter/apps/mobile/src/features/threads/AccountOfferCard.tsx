@@ -3,8 +3,8 @@ import {
   type EnvironmentId,
   MessageId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2AccountOffer } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2AccountOffer } from "@meshrouter/contracts/orchestrationV2";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -51,7 +51,7 @@ export function AccountOfferCard({
 
   return (
     <View className="my-1 gap-2 rounded-[20px] border-continuous bg-grouped-card p-[16px]">
-      <Text className="text-sm font-t3-medium text-foreground">
+      <Text className="text-sm font-mesh-medium text-foreground">
         {gt`${{ name: offer.full.name }} is full`}
       </Text>
       <Text className="text-sm text-foreground-muted">

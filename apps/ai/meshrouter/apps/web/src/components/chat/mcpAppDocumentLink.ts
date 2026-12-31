@@ -1,5 +1,5 @@
-import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
-import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@t3tools/shared/mcpApp";
+import { OLD_FRAME_FIELD } from "@meshrouter/contracts/legacyNames";
+import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@meshrouter/shared/mcpApp";
 
 const MAX_UNCONFIRMED_MESSAGES = 256;
 

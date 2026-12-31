@@ -1,6 +1,6 @@
-import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
+import { createWorktreeWhileTyping } from "@meshrouter/client-runtime/state/vcs";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
@@ -14,19 +14,19 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
+import type { ThreadGroup } from "@meshrouter/contracts/orchestrationV2";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@meshrouter/contracts/providerPolicy";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { pickableProjectGroups } from "@meshrouter/client-runtime/state/project-grouping";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   CommonActions,
   StackActions,
@@ -55,7 +55,7 @@ import {
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { LARGE_TEXT_SCALE } from "../../lib/typography";
 import { AppText as Text } from "../../components/ui/AppText";
-import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
+import { threadContextsOutsideEnvironment } from "@meshrouter/shared/composerContextReferences";
 
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 
@@ -455,7 +455,7 @@ export function NewTaskDraftScreen(props: {
     (hasImportedIncomingShare && !incomingShare) ||
     isIncomingShareUnavailable;
   const appliedInitialProjectKeyRef = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- ends the picker return once the project arrives, else replaces the route with the picker next frame
   useEffect(() => {
     if (isReturningToProjectPicker && hasProject) {
       // oxlint-disable-next-line react/set-state-in-effect -- Ends the return-to-picker flow once the requested project arrives from the catalog.
@@ -488,7 +488,7 @@ export function NewTaskDraftScreen(props: {
   const lastInitialProjectRefRef = useRef(props.initialProjectRef);
   const initialPickerRef = useRef<"open" | "dismissed" | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the route or catalog project to the draft once projects load, or opens the picker in the navigator
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- applies the route or catalog project to the draft once projects load, or opens the picker in the navigator
   useEffect(() => {
     // Reapplying the initial project would silently retarget a draft waiting for a choice.
     if (props.draftId || (flow.draftKey !== null && !selectedProject)) {
@@ -597,7 +597,7 @@ export function NewTaskDraftScreen(props: {
   ]);
 
   const { loadBranches } = flow;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- requests the selected project's branch list from the server once per project
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- requests the selected project's branch list from the server once per project
   useEffect(() => {
     if (!selectedProject) {
       loadedBranchesProjectKeyRef.current = null;
@@ -668,7 +668,9 @@ export function NewTaskDraftScreen(props: {
     locked: isComposerInteractionLocked,
   });
 
-  async function handleStart(): Promise<import("@t3tools/contracts/baseSchemas").MessageId | null> {
+  async function handleStart(): Promise<
+    import("@meshrouter/contracts/baseSchemas").MessageId | null
+  > {
     const selectedProject = flow.selectedProject;
     const draftKey = flow.draftKey;
     if (
@@ -866,7 +868,7 @@ export function NewTaskDraftScreen(props: {
   );
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
-      <Text className="text-center text-2xl font-t3-medium text-foreground">
+      <Text className="text-center text-2xl font-mesh-medium text-foreground">
         <T>What should we work on?</T>
       </Text>
       <View className="flex-row flex-wrap items-center justify-center gap-x-1">
@@ -894,7 +896,7 @@ export function NewTaskDraftScreen(props: {
           onPress={chooseProject}
           className="w-full active:opacity-65"
         >
-          <Text className="text-center text-2xl font-t3-medium text-foreground">
+          <Text className="text-center text-2xl font-mesh-medium text-foreground">
             {headingBefore}
             {selectedProjectLabel ?? selectedProject.title}
             {headingAfter}
@@ -902,11 +904,11 @@ export function NewTaskDraftScreen(props: {
         </Pressable>
       ) : (
         <View className="w-full items-center gap-1.5">
-          <Text className="text-center text-2xl font-t3-medium text-foreground">
+          <Text className="text-center text-2xl font-mesh-medium text-foreground">
             {headingFirstLine}
           </Text>
           <View className="max-w-full flex-row items-center justify-center">
-            <Text className="text-2xl font-t3-medium text-foreground">{headingLead}</Text>
+            <Text className="text-2xl font-mesh-medium text-foreground">{headingLead}</Text>
             <Pressable
               accessibilityHint={gt`Opens the project picker`}
               accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
@@ -916,11 +918,11 @@ export function NewTaskDraftScreen(props: {
               onPress={chooseProject}
               className="min-w-0 max-w-[250px] active:opacity-65"
             >
-              <Text className="text-2xl font-t3-medium text-foreground" numberOfLines={1}>
+              <Text className="text-2xl font-mesh-medium text-foreground" numberOfLines={1}>
                 {selectedProjectLabel ?? selectedProject.title}
               </Text>
             </Pressable>
-            <Text className="text-2xl font-t3-medium text-foreground">{headingAfter}</Text>
+            <Text className="text-2xl font-mesh-medium text-foreground">{headingAfter}</Text>
           </View>
         </View>
       )}

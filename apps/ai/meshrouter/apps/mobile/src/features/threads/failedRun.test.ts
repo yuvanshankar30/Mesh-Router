@@ -1,6 +1,6 @@
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
-import { RunId } from "@t3tools/contracts/baseSchemas";
-import { CHATGPT_USAGE_LIMIT_CODE } from "@t3tools/shared/usageLimits";
+import type { ThreadFeedEntry } from "@meshrouter/client-runtime/work-log/thread-feed";
+import { RunId } from "@meshrouter/contracts/baseSchemas";
+import { CHATGPT_USAGE_LIMIT_CODE } from "@meshrouter/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
 import { failedFoldRunIds, failedRunNotice } from "./failedRun";

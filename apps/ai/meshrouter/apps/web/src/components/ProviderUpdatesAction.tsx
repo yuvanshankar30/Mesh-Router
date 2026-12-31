@@ -1,11 +1,11 @@
 import { useAtomSet } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { useRef } from "react";
 import { useMessages, useGT } from "gt-react";
 
@@ -17,7 +17,7 @@ import {
   getProviderUpdateRunToastView,
   type ProviderUpdateRun,
   updateProvidersOn,
-} from "@t3tools/client-runtime/provider-update-all";
+} from "@meshrouter/client-runtime/provider-update-all";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 
 export const providerUpdateCheckFailedAtom = Atom.make(false).pipe(

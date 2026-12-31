@@ -1,6 +1,6 @@
 import { assert } from "@effect/vitest";
-import { OLD_OPENCODE_MESSAGE } from "@t3tools/contracts/legacyNames";
-import type { ProviderReplayTranscript } from "@t3tools/contracts/orchestrationV2";
+import { OLD_OPENCODE_MESSAGE } from "@meshrouter/contracts/legacyNames";
+import type { ProviderReplayTranscript } from "@meshrouter/contracts/orchestrationV2";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";
 import {

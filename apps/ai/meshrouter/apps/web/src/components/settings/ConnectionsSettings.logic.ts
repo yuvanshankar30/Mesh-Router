@@ -1,6 +1,6 @@
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-import type { AuthClientMetadata } from "@t3tools/contracts/auth";
+import type { AuthClientMetadata } from "@meshrouter/contracts/auth";
 
 /** How a MeshRouter Connect device describes itself. It can say anything, so the code is what to trust. */
 export function describeConnectDeviceClient(

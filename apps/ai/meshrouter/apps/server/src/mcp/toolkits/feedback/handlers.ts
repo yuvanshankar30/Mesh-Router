@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
 import {
@@ -11,7 +11,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import { FeedbackToolkit } from "./tools.ts";
 
 export const layer = McpToolAccess.toLayer(FeedbackToolkit, {
-  t3_feedback: McpToolAccess.writes(
+  mesh_feedback: McpToolAccess.writes(
     (input) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;

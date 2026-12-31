@@ -1,9 +1,10 @@
+import { OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
 import {
   ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION,
   COMPACT_THREAD_CACHE_SCHEMA_VERSION,
   type ConnectionPersistenceError,
   StoredOrchestrationThreadSnapshot,
-} from "@t3tools/client-runtime/platform";
+} from "@meshrouter/client-runtime/platform";
 import {
   CommandId,
   EnvironmentId,
@@ -11,13 +12,13 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadDetailSnapshot,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import { describe, expect, it, vi } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -309,7 +310,7 @@ function storedServerConfig(cwd: string) {
         policy: "loopback-browser",
         bootstrapMethods: [],
         sessionMethods: ["browser-session-cookie"],
-        sessionCookieName: "t3_session",
+        sessionCookieName: OLD_SESSION_COOKIE,
       },
       cwd,
       keybindingsConfigPath: "/tmp/keybindings.json",
@@ -570,9 +571,9 @@ describe("mobile SQLite environment cache store", () => {
       );
       const link: ThreadPullRequestLink = {
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "acme/meshrouter",
         number: 42,
-        url: "https://github.com/pingdotgg/t3code/pull/42",
+        url: "https://github.com/acme/meshrouter/pull/42",
         source: "agent",
         linkedAt: "2026-07-29T12:00:00.000Z",
         snapshot: null,

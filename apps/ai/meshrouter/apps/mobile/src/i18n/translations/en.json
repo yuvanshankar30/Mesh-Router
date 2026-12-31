@@ -3202,6 +3202,13 @@
     ],
     " did not answer at that address. Check the address, that it is running on the computer, and that both are on the same network or tailnet."
   ],
+  "70a47508047e685e": [
+    "Create a pairing code on ",
+    [
+      "environment"
+    ],
+    ", in its Settings → Sharing & access or with `meshrouter auth pairing create`, and enter it here."
+  ],
   "3837d6bb419c3031": "Show technical details",
   "cdc79f89cc7f2c36": "Technical details",
   "93e80f6c7eeec2a3": [
@@ -3792,7 +3799,7 @@
   "643ce90b70e3e880": "Worktrees",
   "bc8eac5a8919c85d": "Maintenance",
   "e6535d88f90039cc": "Inherit",
-  "750644884d474a34": "Use the repository's t3.json, or the current checkout.",
+  "f3bc27831119e641": "Use the repository's meshrouter.json, or initialize recursively.",
   "112aa42155af0019": "Ask before commands and file changes.",
   "3f046b9e4db36b46": "Auto-approve edits, ask before other actions.",
   "9fcf43f2644e7fe9": "Supported providers approve routine actions; others still ask.",
@@ -3801,13 +3808,13 @@
   "5289ecdc32c9f73d": "Show the answer when the agent finishes.",
   "edb858c509e59378": "Finished paragraphs",
   "4049cded13bd35e9": "Show each paragraph or code block as it completes.",
-  "daf7725a67ee91fe": "Use the repository's t3.json, or initialize recursively.",
   "4f2415e4e64f745b": "Recursive",
   "ce56f2b3158d3b23": "Initialize nested submodules too.",
   "6da640c1bb806b85": "Top level only",
   "8049865375899930": "Skip submodules declared inside other submodules.",
   "09df30a74c408235": "Skip",
   "e414418592c89ec9": "Leave submodules empty for a setup script.",
+  "48df7f1ddc16c85c": "Use the repository's meshrouter.json, or the current checkout.",
   "f9808ed6776e5b04": "Static prefix",
   "6744cde782dac8f4": "Add your prefix to the generated branch name.",
   "902116e86a4329e5": "Semantic prefix",
@@ -11225,17 +11232,6 @@
     ],
     "'s tunnel"
   ],
-  "f3e316ff9ac84c8f": [
-    "Or run `t3 auth connect-device approve ",
-    [
-      "code"
-    ],
-    "` on ",
-    [
-      "host"
-    ],
-    "."
-  ],
   "8d2c9a3bfe445fb7": [
     "Update MeshRouter on ",
     [
@@ -11634,6 +11630,21 @@
     ],
     ")."
   ],
+  "a6c4a65176549d9e": [
+    "Relay refused the link: this account already has its maximum of ",
+    [
+      "maxTunnels"
+    ],
+    " managed tunnels. Unlink a computer, or link a paid partner chat account in your MeshRouter Connect account settings on web or desktop. Pro raises the default limit to ",
+    [
+      "pro"
+    ],
+    " and Premier to ",
+    [
+      "premier"
+    ],
+    "."
+  ],
   "0711643f9d3fb731": "Relay rejected an expired agent activity publish proof.",
   "57a2b2f0a8bbe64e": [
     "Relay rejected the agent activity publish proof (",
@@ -11668,9 +11679,9 @@
   "fb761922741fe1c4": "Relay mobile device unregistration timed out.",
   "3f2f592f75954336": "Relay Live Activity registration timed out.",
   "0cf612f686bb2491": "Relay agent activity snapshot timed out.",
-  "aac81e62cf8cd19b": "Relay T3 Chat link lookup timed out.",
-  "fd16edb8e14be650": "Relay T3 Chat link request timed out.",
-  "3757a7e7e6614061": "Relay T3 Chat unlinking timed out.",
+  "d390b53fef4dca42": "Relay partner chat link lookup timed out.",
+  "acd63ef5022ecc46": "Relay partner chat link request timed out.",
+  "7c6b63607b34e7ef": "Relay partner chat unlinking timed out.",
   "3972e190f347696f": "Relay URL must be a secure absolute HTTPS origin.",
   "ea5ada135b0ccf17": "Could not exchange relay DPoP access token.",
   "737d3906ffff5cc6": "Could not exchange relay DPoP access token:",
@@ -11684,20 +11695,18 @@
   "ec24a20f52d9a3a9": "Could not register relay live activity:",
   "3b970dd08cd01ad7": "Could not read relay agent activity snapshot.",
   "07e22f29bc10acdc": "Could not read relay agent activity snapshot:",
-  "63e5559bcec057a3": "Could not read linked T3 Chat account.",
-  "023665709a4a8cce": "Could not read linked T3 Chat account:",
-  "95d4efeeb910db27": "Could not start T3 Chat linking.",
-  "2a84feba2a5a0f50": "Could not start T3 Chat linking:",
-  "2574c185a04794cc": "Could not unlink T3 Chat account.",
-  "9aede2e3f482a399": "Could not unlink T3 Chat account:",
+  "db14691353d99802": "Could not read linked partner chat account.",
+  "137e68c8d50bf259": "Could not read linked partner chat account:",
+  "b9edc40fb7158ad1": "Could not start partner chat linking.",
+  "347b1a7506c0feac": "Could not start partner chat linking:",
+  "4ea535837b5ba17f": "Could not unlink partner chat account.",
+  "ca5cdbe1b04cf96f": "Could not unlink partner chat account:",
   "732a89aba392f0e2": "Relay granted unexpected DPoP access token scopes.",
   "5f452876d6f22e93": "Could not create relay token DPoP proof.",
   "5ccb5d6ac62fb4c4": "Could not create relay request DPoP proof.",
   "93dd3fd5e552cbb6": "Could not obtain the MeshRouter Connect session token.",
   "e82251adffac1404": "Timed out obtaining the MeshRouter Connect session token.",
   "00bbe9c6c4e63b2c": "The MeshRouter Connect session token is unavailable.",
-  "367d1247074399a3": "Sign in to MeshRouter Connect before linking T3 Chat.",
-  "91c81dea59828927": "Sign in to MeshRouter Connect before unlinking T3 Chat.",
   "df65b02e7f02c282": "Sign in to MeshRouter Connect before loading relay data.",
   "0d35f20f8b280725": "Could not load MeshRouter Connect data.",
   "3d04fa76db44a4c8": [
@@ -12253,22 +12262,22 @@
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "0e54bead1984a4c7": "This action cannot be undone.",
   "a21dc78925a16ea3": "The desktop app resumed without installing the prepared update.",
-  "a39fc2719a7760d6": [
-    "The t3@",
+  "780b264e580e382e": [
+    "The meshrouter@",
     [
       "version"
     ],
     " update committed."
   ],
-  "94a4108f41bb9fa7": [
-    "The t3@",
+  "0d191056fa8ef25c": [
+    "The meshrouter@",
     [
       "version"
     ],
     " update rolled-back."
   ],
-  "b0e78051d0f50f7d": [
-    "The t3@",
+  "d81913718a0fdff0": [
+    "The meshrouter@",
     [
       "version"
     ],
@@ -16747,13 +16756,6 @@
       "environment"
     ]
   ],
-  "063bcb497a48e505": [
-    "Create a pairing code on ",
-    [
-      "environment"
-    ],
-    ", in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here."
-  ],
   "7faad0b047fe4aa9": "Scan QR code",
   "5aecefdf7630f733": "Tap to scan",
   "84612fadbee54841": "Linked",
@@ -20456,12 +20458,12 @@
     ],
     " did not answer"
   ],
-  "223de83399806c79": [
+  "a37bdbf4e538e6fd": [
     "On ",
     [
       "host"
     ],
-    ", run `t3 connect status`."
+    ", run `meshrouter connect status`."
   ],
   "a00e4fd5791e0731": "Connect this device to the internet. MeshRouter reconnects on its own.",
   "807d8ef42718c456": "Wait a moment. MeshRouter retries on its own.",
@@ -20485,6 +20487,17 @@
       "host"
     ],
     ", approve this device."
+  ],
+  "13f989aa4d730f89": [
+    "Or run `meshrouter auth connect-device approve ",
+    [
+      "code"
+    ],
+    "` on ",
+    [
+      "host"
+    ],
+    "."
   ],
   "296de0abdaad2844": [
     "This device's session on ",
@@ -25925,21 +25938,6 @@
     ],
     ")."
   ],
-  "0587d40098701289": [
-    "Relay refused the link: this account already has its maximum of ",
-    [
-      "maxTunnels"
-    ],
-    " managed tunnels. Unlink a computer, or link a paid T3 Chat account in your MeshRouter Connect account settings on web or desktop. Pro raises the default limit to ",
-    [
-      "pro"
-    ],
-    " and Premier to ",
-    [
-      "premier"
-    ],
-    "."
-  ],
   "8db79a713480ba1f": [
     "Relay refused the link: this account already has its maximum of ",
     [
@@ -25987,6 +25985,8 @@
   "6e84ab90f74d8be1": "Could not reject the computer.",
   "4e1eb884193ef6dd": "Could not reject the computer:",
   "eb9dd3ee805b1b7a": "Sign in to MeshRouter Connect before deregistering a computer.",
+  "dafab451ddd5d539": "Sign in to MeshRouter Connect before linking partner chat.",
+  "3a7ffbccf1264d1b": "Sign in to MeshRouter Connect before unlinking partner chat.",
   "0a6120a914f58ac4": "Sign in to MeshRouter Connect before adding or rejecting a computer.",
   "06d5d3ca87ed51e2": [
     "Remote computer endpoint ",
@@ -26069,15 +26069,15 @@
     ],
     " is not connected."
   ],
-  "1c2af7d21756e0a3": [
-    "Could not confirm that MeshRouter resumed on t3@",
+  "3ed727cd09670129": [
+    "Could not confirm that MeshRouter resumed on meshrouter@",
     [
       "version"
     ],
     ". Reconnect to check the update outcome."
   ],
-  "124b4e4cbda5cb94": [
-    "The t3@",
+  "8136fcaa408ed4fd": [
+    "The meshrouter@",
     [
       "version"
     ],

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { CheckpointScopeId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
-import type { OrchestratorMcpTaskVerification } from "@t3tools/contracts/orchestratorMcp";
+import { CheckpointScopeId, RunId, ThreadId, TurnItemId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
+import type { OrchestratorMcpTaskVerification } from "@meshrouter/contracts/orchestratorMcp";
 import * as DateTime from "effect/DateTime";
 
 import { makeCheckpoint, makeCheckpointScope } from "../../testkit/CheckpointFixtures.ts";
@@ -180,7 +180,7 @@ describe("taskVerification", () => {
       {
         command: "pnpm lint",
         outcome: "not_checked",
-        reason: "T3 did not see the child run this exact command on its own.",
+        reason: "MeshRouter did not see the child run this exact command on its own.",
       },
     ]);
   });

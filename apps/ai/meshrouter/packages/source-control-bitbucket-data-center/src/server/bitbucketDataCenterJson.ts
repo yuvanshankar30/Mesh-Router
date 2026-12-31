@@ -10,8 +10,8 @@ import type {
   PullRequestOverviewThread,
   PullRequestState,
   PullRequestThreadComment,
-} from "@t3tools/contracts/pullRequest";
-import type { ProviderCheck } from "@t3tools/source-control-core/server/PullRequestProvider";
+} from "@meshrouter/contracts/pullRequest";
+import type { ProviderCheck } from "@meshrouter/source-control-core/server/PullRequestProvider";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

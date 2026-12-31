@@ -1,19 +1,19 @@
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@meshrouter/client-runtime/environment";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceBadges,
   resolveProviderInstanceDisplayName,
-} from "@t3tools/client-runtime/state/provider-instance-display";
-import { resolveSubagentMetadata } from "@t3tools/client-runtime/state/subagent-display";
-import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
+import { resolveSubagentMetadata } from "@meshrouter/client-runtime/state/subagent-display";
+import { formatSubagentEffort } from "@meshrouter/client-runtime/state/thread-execution";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
 import type {
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerConfig } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig } from "@meshrouter/contracts/server";
 import { msg, T, useMessages, Var } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";

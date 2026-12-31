@@ -2,7 +2,7 @@
 
 **MeshRouter collects no usage data.** Telemetry is off, and the server has no address to send it to. MeshRouter runs no analytics service, and nothing goes to MeshRouter's.
 
-Your chats, settings and logs stay on the computer that runs MeshRouter, in `~/.t3` or in the folder you set with `T3CODE_HOME`. Your prompts and files go to the AI provider you choose, under that provider's own privacy policy.
+Your chats, settings and logs stay on the computer that runs MeshRouter, in `~/.meshrouter` or in the folder you set with `MESHROUTER_HOME`. Your prompts and files go to the AI provider you choose, under that provider's own privacy policy.
 
 ## What a new server contacts by itself
 
@@ -17,9 +17,9 @@ Everything else, such as pull requests, provider installs and voice models, is c
 
 ## Environment variables and managed policies
 
-The welcome page shows telemetry as locked by `T3CODE_TELEMETRY_HOST`. That variable is the address of a telemetry service, and it has no default. Without it the level is Off, whatever was saved before or set in another variable. A setting saved by MeshRouter in a shared `~/.t3` is ignored too.
+The welcome page shows telemetry as locked by `MESHROUTER_TELEMETRY_HOST`. That variable is the address of a telemetry service, and it has no default. Without it the level is Off, whatever was saved before or set in another variable. A setting saved by MeshRouter in a shared `~/.meshrouter` is ignored too.
 
-If you run your own service that accepts these events, set `T3CODE_TELEMETRY_HOST` to its address. The level is then decided in this order: managed policy, `DO_NOT_TRACK`, `T3CODE_TELEMETRY_ENABLED=false`, `T3CODE_TELEMETRY_TIER=off|minimal|full`, `T3CODE_TELEMETRY_ENABLED=true`, CI detection, then the saved setting, which starts at Off. An unknown `T3CODE_TELEMETRY_TIER` value means Off.
+If you run your own service that accepts these events, set `MESHROUTER_TELEMETRY_HOST` to its address. The level is then decided in this order: managed policy, `DO_NOT_TRACK`, `MESHROUTER_TELEMETRY_ENABLED=false`, `MESHROUTER_TELEMETRY_TIER=off|minimal|full`, `MESHROUTER_TELEMETRY_ENABLED=true`, CI detection, then the saved setting, which starts at Off. An unknown `MESHROUTER_TELEMETRY_TIER` value means Off.
 
 ## Agent feedback
 
@@ -31,6 +31,6 @@ This sends traces, metrics, and logs to a receiver that you run. It is separate 
 
 Open the phone app's **Settings → Maintenance → Diagnostics** (per computer), enter OTLP HTTP endpoints (for example `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to check the connection.
 
-`T3CODE_OTLP_*_URL` and the standard `OTEL_EXPORTER_OTLP_*` variables override saved settings. For auth and protobuf, use `T3CODE_OTLP_HEADERS` / `T3CODE_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents.
+`MESHROUTER_OTLP_*_URL` and the standard `OTEL_EXPORTER_OTLP_*` variables override saved settings. For auth and protobuf, use `MESHROUTER_OTLP_HEADERS` / `MESHROUTER_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents.
 
-Saved endpoints are sent without headers. For a receiver that needs auth headers, set its endpoint with `T3CODE_OTLP_*_URL` plus `T3CODE_OTLP_HEADERS`, or with `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` plus the matching `OTEL_EXPORTER_OTLP_[<SIGNAL>_]HEADERS`.
+Saved endpoints are sent without headers. For a receiver that needs auth headers, set its endpoint with `MESHROUTER_OTLP_*_URL` plus `MESHROUTER_OTLP_HEADERS`, or with `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` plus the matching `OTEL_EXPORTER_OTLP_[<SIGNAL>_]HEADERS`.

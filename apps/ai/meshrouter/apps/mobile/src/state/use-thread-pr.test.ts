@@ -1,10 +1,10 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,
   selectInlineLinkedPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@meshrouter/client-runtime/thread-pull-requests";
 import { describe, expect, it } from "vite-plus/test";
 
 import { PullRequestGlyph } from "../features/pull-requests/pullRequestGlyphs";
@@ -20,9 +20,9 @@ function linkedPr(
 ): ThreadPullRequestLink {
   return {
     host: "github.com",
-    repository: "t3tools/t3code",
+    repository: "acme/meshrouter",
     number,
-    url: `https://github.com/t3tools/t3code/pull/${number}`,
+    url: `https://github.com/acme/meshrouter/pull/${number}`,
     source: "manual",
     linkedAt: "2026-09-08T00:00:00.000Z",
     stack: null,
@@ -42,11 +42,11 @@ function linkedPr(
 describe("resolveThreadPrSource compatibility", () => {
   const legacyRef = {
     projectId: ProjectId.make("project"),
-    repository: "t3tools/t3code",
+    repository: "acme/meshrouter",
     number: 1,
-    url: "https://github.com/t3tools/t3code/pull/1",
+    url: "https://github.com/acme/meshrouter/pull/1",
   };
-  const branchRef = { ...legacyRef, number: 2, url: "https://github.com/t3tools/t3code/pull/2" };
+  const branchRef = { ...legacyRef, number: 2, url: "https://github.com/acme/meshrouter/pull/2" };
 
   it("uses snapshots without polling once the server config loads", () => {
     expect(
@@ -134,7 +134,7 @@ describe("git menu linked pull requests", () => {
 
     const plan = selectInlineLinkedPullRequests(
       links,
-      "https://github.com/t3tools/t3code/pull/10/",
+      "https://github.com/acme/meshrouter/pull/10/",
       "open_pr",
     );
     expect(plan.inline.map((line) => line.link.number)).toEqual([10, 11, 12]);
@@ -145,7 +145,7 @@ describe("git menu linked pull requests", () => {
 
     const dirtyPlan = selectInlineLinkedPullRequests(
       links,
-      "https://github.com/t3tools/t3code/pull/10",
+      "https://github.com/acme/meshrouter/pull/10",
       "run_action",
     );
     expect(dirtyPlan.quickActionDuplicatesLinkedPr).toBe(false);
@@ -179,9 +179,9 @@ describe("git menu linked pull requests", () => {
       selectInlineLinkedPullRequests(links, link.url, "open_pr").quickActionDuplicatesLinkedPr,
     ).toBe(true);
     for (const url of [
-      "https://github.example.com/t3tools/t3code/pull/10",
+      "https://github.example.com/acme/meshrouter/pull/10",
       "https://github.com/other/repo/pull/10",
-      "https://github.com/t3tools/t3code/pull/11",
+      "https://github.com/acme/meshrouter/pull/11",
     ]) {
       expect(
         selectInlineLinkedPullRequests(links, url, "open_pr").quickActionDuplicatesLinkedPr,

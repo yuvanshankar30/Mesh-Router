@@ -10,10 +10,10 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
-import { envNamesOf, fillNewEnv, withBothEnvNames } from "@t3tools/contracts/envNames";
-import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
-import { COMMAND } from "@t3tools/contracts/names";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
+import { envNamesOf, fillNewEnv, withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { OLD_COMMAND } from "@meshrouter/contracts/legacyNames";
+import { COMMAND } from "@meshrouter/contracts/names";
+import { windowsSystem32Path } from "@meshrouter/shared/windowsSystem";
 import { isNoCopyOnWrite, markNoCopyOnWrite, onBtrfs, setNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
 import type {
@@ -87,10 +87,10 @@ interface ManagedChild {
 
 const runtimePaths = (baseDir: string, version: string) => {
   const versionDir = NodePath.join(baseDir, "runtime", "versions", version);
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const extension = process.platform === "win32" ? ".exe" : "";
   const [entryPath, oldEntryPath] = [
-    NodePath.join(versionDir, `t3${extension}`),
+    NodePath.join(versionDir, `meshrouter${extension}`),
     NodePath.join(versionDir, `${OLD_COMMAND}${extension}`),
   ];
   return {
@@ -144,7 +144,7 @@ function appendOutput(source: NodeJS.ReadableStream, fd: number): void {
 }
 
 /**
- * The unit or launch agent that `t3 service install` wrote. Its program names
+ * The unit or launch agent that `meshrouter service install` wrote. Its program names
  * the runtime that ran the install, and a remote update never replaces it, so
  * after a commit the launcher points it at the committed runtime. Otherwise the
  * next start lands on a runtime that nothing in the service state records.
@@ -296,7 +296,7 @@ const withProgram = (suffix: string, program: string): string =>
 
 /**
  * The unit contents with their program pointed at `version`'s runtime. A unit
- * already at that version or a newer one is returned unchanged: `t3 update`
+ * already at that version or a newer one is returned unchanged: `meshrouter update`
  * may have repointed it to a later version while this commit was in flight.
  */
 function repointServiceUnit(contents: string, version: string, name: string): string {
@@ -395,7 +395,7 @@ async function pathExists(target: string): Promise<boolean> {
 }
 
 const MANAGED_SERVICE_ENV_NAMES = new Set(
-  ["PATH", "T3CODE_HOME", SERVICE_UNIT_ENV, SERVICE_LAUNCHER_CONTEXT_ENV].flatMap(envNamesOf),
+  ["PATH", "MESHROUTER_HOME", SERVICE_UNIT_ENV, SERVICE_LAUNCHER_CONTEXT_ENV].flatMap(envNamesOf),
 );
 
 export async function readServiceEnvironment(
@@ -462,7 +462,7 @@ async function copyDatabaseFile(
     destination,
   ) => NodeFSP.copyFile(source, destination),
 ): Promise<void> {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   // cp -c replaces files and breaks hard links; copy into hard-linked destinations instead.
   const hardLinked =
@@ -505,7 +505,7 @@ async function statDatabaseFiles(dbPath: string): Promise<ReadonlyArray<NodeFS.S
 
 // cp -c silently copies across volumes; require one device matching the APFS system volume's filesystem type.
 async function backupCanClone(dbPath: string, backupRoot: string): Promise<boolean> {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   if (platform === "darwin") {
     const [backupDirectory, backupFs, systemFs] = await Promise.all([
@@ -753,7 +753,7 @@ async function copyWithoutOpening(
   signal?: AbortSignal,
   cpFlags: ReadonlyArray<string> = [],
 ): Promise<void> {
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   if (process.platform === "win32") return copyInChunks(source, destination, signal);
   if (!(await runCp([...cpFlags, source, destination], signal))) {
     throw new Error(`cp ${[...cpFlags, source].join(" ")} failed.`);
@@ -774,7 +774,7 @@ async function startOnlineDatabaseBackup(
   const backupDir = databaseBackupDir(baseDir, pending.id);
   if (await pathExists(backupDir)) return undefined;
   const { canClone, cloneBlocksReads } = { ...filesystemBackupSpaceProbe, ...probe };
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   let clone: boolean;
   try {
@@ -919,7 +919,7 @@ async function checkpointUpToSnapshot(
   }
 }
 
-// A read transaction stops another process (a `t3` CLI command) closing the database from
+// A read transaction stops another process (a `meshrouter` CLI command) closing the database from
 // checkpointing past the snapshot and deleting the WAL mid-copy. Leave out `-shm`, as the online
 // backup does: its backfill count could make SQLite trust pages the copy caught mid-checkpoint.
 async function openDatabaseSnapshot(
@@ -1152,7 +1152,7 @@ async function restoreDatabaseBackup(
   await removeStagedRestore(staged);
 
   // Windows file locks are mandatory, and this lock is untested there: copy in place as before.
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const lock = process.platform === "win32" ? undefined : await lockDatabase(mainTarget);
   if (lock !== "busy") {
     const copyWal = async () => {
@@ -1179,7 +1179,7 @@ async function restoreDatabaseBackup(
         // on it, which drops the lock, and macOS `cp -c` replaces the file the lock is on.
         // Empty the old file first, so the WAL has the space a main-file-first copy frees. Not
         // on macOS: a connection left on an emptied old file would delete the WAL beside it.
-        // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+        // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
         if (process.platform !== "darwin") await runCp(["/dev/null", mainTarget]);
         await copyWal();
         await copyDatabaseFile(mainBackup, mainTarget);
@@ -1543,7 +1543,7 @@ export async function stateDirOwned(baseDir: string): Promise<boolean> {
     "startedAt" in record && typeof record.startedAt === "string" ? record.startedAt : "",
   );
   if (!Number.isFinite(recordedAt)) return true;
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const platform = process.platform;
   const { command, args, env } = legacyOwnerStartTimeCommand(pid, platform, process.env);
   const output = await new Promise<string | undefined>((resolve) =>
@@ -1619,7 +1619,7 @@ export class Launcher {
     this.#onChildSpawn = options.onChildSpawn;
     this.#removeBackupStaging = options.removeBackupStaging;
     this.#lockPath = options.lockPath;
-    // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+    // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
     this.#stopChildOverIpc = options.stopChildOverIpc ?? process.platform === "win32";
     this.#statePath = NodePath.join(baseDir, "runtime", SERVICE_STATE_FILE);
     this.#state = state;
@@ -2195,7 +2195,7 @@ export class Launcher {
       }
     } catch (error) {
       process.stderr.write(
-        `[service-launcher] Could not point ${unit.path} at t3@${version}: ${error instanceof Error ? error.message : String(error)}\n`,
+        `[service-launcher] Could not point ${unit.path} at meshrouter@${version}: ${error instanceof Error ? error.message : String(error)}\n`,
       );
     }
   }
@@ -2370,13 +2370,13 @@ export interface LauncherOptions {
 
 export async function main(options: LauncherOptions = {}): Promise<void> {
   fillNewEnv(process.env);
-  const baseDir = options.baseDir ?? process.env.T3CODE_HOME;
+  const baseDir = options.baseDir ?? process.env.MESHROUTER_HOME;
   if (baseDir === undefined || baseDir.trim() === "") {
-    throw new Error("T3CODE_HOME is required by the MeshRouter service launcher.");
+    throw new Error("MESHROUTER_HOME is required by the MeshRouter service launcher.");
   }
   const output =
     options.logFile === undefined ? undefined : NodeFS.openSync(options.logFile, "a", 0o600);
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  // oxlint-disable-next-line meshrouter/no-global-process-runtime -- Standalone launcher has no Effect runtime.
   const windows = process.platform === "win32";
   let logTimer: NodeJS.Timeout | undefined;
   // A failed stderr write (ENOSPC on a redirected log) is emitted asynchronously; without a listener it is fatal.
@@ -2386,7 +2386,7 @@ export async function main(options: LauncherOptions = {}): Promise<void> {
     // changes only what the server gets.
     const managerEnvironment = {
       ...process.env,
-      T3CODE_HOME: baseDir,
+      MESHROUTER_HOME: baseDir,
       ...(options.serviceUnit === undefined ? {} : { [SERVICE_UNIT_ENV]: options.serviceUnit }),
     };
     const environment = await readServiceEnvironment(baseDir, managerEnvironment);

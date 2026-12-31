@@ -2,7 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { AuthMcpClientAccess } from "@meshrouter/contracts/auth";
 import {
   CommandId,
   EnvironmentId,
@@ -10,11 +10,11 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { checkpointWorkspace } from "@meshrouter/provider-testing/replayWorkspace";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -292,7 +292,7 @@ const launch = Effect.fn("launch")(function* (
   key: string,
 ) {
   const result = yield* from.call(
-    "t3_thread_launch",
+    "mesh_thread_launch",
     {
       environmentId: to.environmentId,
       projectId: to.projectId,
@@ -455,7 +455,7 @@ it.effect(
 
         // Another link, which names the lead's computer as its sender.
         const result = yield* bravo.call(
-          "t3_thread_interrupt",
+          "mesh_thread_interrupt",
           {
             threadId: lead,
             job: { environmentId: alpha.environmentId, threadId: lead },

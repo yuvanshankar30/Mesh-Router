@@ -3,6 +3,7 @@ import { useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
 import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 /** Settings and Usage open as a modal over the last main-app view. */
 export function isAppModalPage(pathname: string) {
@@ -47,7 +48,7 @@ let initialHistoryIndex = 0;
 let appModalEntryKeys: string[] = [];
 // Modal entries left as forward history when a modal closed on the document's first entry. Kept
 // in session storage because going Back past that entry and Forward again reloads the document.
-const DISMISSED_APP_MODAL_ENTRIES_KEY = "t3code:dismissed-app-modal-entries";
+const DISMISSED_APP_MODAL_ENTRIES_KEY = `${OLD_KEY}:dismissed-app-modal-entries` as const;
 
 function readDismissedAppModalEntryKeys(): string[] {
   try {

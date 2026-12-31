@@ -1,7 +1,7 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   FILL_PREVIEW_VIEWPORT,
@@ -11,7 +11,7 @@ import {
   type PreviewAdjustInput,
   type PreviewSessionSnapshot,
   type PreviewViewportSetting,
-} from "@t3tools/contracts/preview";
+} from "@meshrouter/contracts/preview";
 import {
   DESKTOP_VIEWPORTS,
   DEVICE_VIEWPORTS,
@@ -20,7 +20,7 @@ import {
   viewportRow,
   viewportSizeKey,
   viewportSizeLabel,
-} from "@t3tools/client-runtime/preview/viewport-rows";
+} from "@meshrouter/client-runtime/preview/viewport-rows";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";

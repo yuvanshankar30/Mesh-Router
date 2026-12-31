@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@t3tools/contracts/auth";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import type { AuthSessionState } from "@meshrouter/contracts/auth";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import React, { startTransition, useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -13,7 +13,7 @@ import {
   takePairingTokenFromUrl,
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
-import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
+import { resolveRemotePairingTarget } from "@meshrouter/shared/remote";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -84,7 +84,7 @@ export function PairingRouteSurface({
     void submitCredential(token);
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- strips the pairing token from the URL and submits it once when the route carries one
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- strips the pairing token from the URL and submits it once when the route carries one
   useEffect(() => {
     if (!autoPairToken || autoSubmitAttemptedRef.current) {
       return;
@@ -96,7 +96,7 @@ export function PairingRouteSurface({
   }, [autoPairToken]);
 
   // A pairing link pasted over this page changes only the part after "#", so nothing reloads.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens to the address bar while this page is open
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- listens to the address bar while this page is open
   useEffect(() => {
     const onHashChange = () => {
       const token = takePairingTokenFromUrl();

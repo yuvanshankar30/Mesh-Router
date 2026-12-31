@@ -1,11 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import type { HostPowerSnapshot } from "@t3tools/contracts/background";
-import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import * as ProviderHost from "@meshrouter/provider-core/server/ProviderHost";
+import type { HostPowerSnapshot } from "@meshrouter/contracts/background";
+import type { ServerProviderUsageLimits } from "@meshrouter/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -225,7 +225,7 @@ const layerHost = ProviderHostLive.layer.pipe(
   ),
   Layer.provide(ServerSettings.layerTest()),
   Layer.provide(ServerSecretStore.layer),
-  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-provider-upkeep-" })),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "mesh-provider-upkeep-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 

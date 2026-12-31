@@ -1,17 +1,17 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
-  stripT3PromptInstructions,
-  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
-  T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
-  T3_CODE_ORCHESTRATION_INSTRUCTIONS,
-  t3AcpPromptWithInstructions,
-  t3OrchestrationPrompt,
-  t3OrchestrationSystemPrompt,
+  stripMeshPromptInstructions,
+  MESHROUTER_BROWSER_TOOL_INSTRUCTIONS,
+  MESHROUTER_DEVICE_TOOL_INSTRUCTIONS,
+  MESHROUTER_ORCHESTRATION_INSTRUCTIONS,
+  meshAcpPromptWithInstructions,
+  meshOrchestrationPrompt,
+  meshOrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
 import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 
-describe("T3 device instructions", () => {
+describe("MeshRouter device instructions", () => {
   it.each([
     ["device", "## MeshRouter devices"],
     ["browser", "## MeshRouter browser"],
@@ -23,9 +23,9 @@ describe("T3 device instructions", () => {
         readonly orchestrationDelivered: boolean;
         readonly delivered: boolean;
       }) =>
-        t3OrchestrationPrompt({
+        meshOrchestrationPrompt({
           prompt: "Check the login screen.",
-          hasT3Mcp: true,
+          hasMeshMcp: true,
           hasDeviceTools: tool === "device" && input.granted,
           hasBrowserTools: tool === "browser" && input.granted,
           orchestrationDelivered: input.orchestrationDelivered,
@@ -34,14 +34,14 @@ describe("T3 device instructions", () => {
         });
       const block =
         tool === "device"
-          ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
-          : T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim();
+          ? MESHROUTER_DEVICE_TOOL_INSTRUCTIONS
+          : MESHROUTER_BROWSER_TOOL_INSTRUCTIONS.trim();
       assert.include(
-        t3OrchestrationSystemPrompt(true, tool === "device", tool === "browser"),
+        meshOrchestrationSystemPrompt(true, tool === "device", tool === "browser"),
         block,
       );
-      assert.notInclude(t3OrchestrationSystemPrompt(true, false, false), heading);
-      assert.isUndefined(t3OrchestrationSystemPrompt(false, true, true));
+      assert.notInclude(meshOrchestrationSystemPrompt(true, false, false), heading);
+      assert.isUndefined(meshOrchestrationSystemPrompt(false, true, true));
 
       assert.include(
         prompt({ granted: true, orchestrationDelivered: false, delivered: false }),
@@ -54,7 +54,7 @@ describe("T3 device instructions", () => {
 
       const late = prompt({ granted: true, orchestrationDelivered: true, delivered: false });
       assert.include(late, block);
-      assert.notInclude(late, T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim());
+      assert.notInclude(late, MESHROUTER_ORCHESTRATION_INSTRUCTIONS.trim());
       assert.equal(
         prompt({ granted: true, orchestrationDelivered: true, delivered: true }),
         "Check the login screen.",
@@ -64,9 +64,9 @@ describe("T3 device instructions", () => {
 
   it("send a provider's own guidance to a conversation that already had the rest", () => {
     const providerRun = (providerInstructionsDelivered: boolean) =>
-      t3OrchestrationPrompt({
+      meshOrchestrationPrompt({
         prompt: "Check the login screen.",
-        hasT3Mcp: true,
+        hasMeshMcp: true,
         hasDeviceTools: false,
         hasBrowserTools: false,
         orchestrationDelivered: true,
@@ -76,36 +76,36 @@ describe("T3 device instructions", () => {
         providerInstructionsDelivered,
       });
     assert.include(providerRun(false), "Mark awaited shells.");
-    assert.notInclude(providerRun(false), T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim());
+    assert.notInclude(providerRun(false), MESHROUTER_ORCHESTRATION_INSTRUCTIONS.trim());
     assert.equal(providerRun(true), "Check the login screen.");
   });
 
   it("reach ACP agents again when device access changes mid-thread", () => {
     const state = {
       interactionMode: "default",
-      hasT3Mcp: true,
+      hasMeshMcp: true,
       hasDeviceTools: false,
       hasBrowserTools: false,
     } as const;
-    const withDevices = t3AcpPromptWithInstructions({
+    const withDevices = meshAcpPromptWithInstructions({
       prompt: "Check the login screen.",
       state: { ...state, hasDeviceTools: true },
       previousState: state,
     });
     for (const hasBrowserTools of [false, true]) {
       const next = { ...state, hasBrowserTools };
-      const text = t3AcpPromptWithInstructions({
+      const text = meshAcpPromptWithInstructions({
         prompt: "Hi.",
         state: next,
         previousState: state,
       });
       assert.equal(text.includes("## MeshRouter browser"), hasBrowserTools);
       assert.equal(
-        t3AcpPromptWithInstructions({ prompt: "Again.", state: next, previousState: next }),
+        meshAcpPromptWithInstructions({ prompt: "Again.", state: next, previousState: next }),
         "Again.",
       );
       assert.notInclude(
-        t3AcpPromptWithInstructions({
+        meshAcpPromptWithInstructions({
           prompt: "No browser.",
           state,
           previousState: { ...state, hasBrowserTools: true },
@@ -113,52 +113,58 @@ describe("T3 device instructions", () => {
         "## MeshRouter browser",
       );
     }
-    assert.include(withDevices, T3_CODE_DEVICE_TOOL_INSTRUCTIONS);
+    assert.include(withDevices, MESHROUTER_DEVICE_TOOL_INSTRUCTIONS);
     assert.equal(
-      t3AcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
+      meshAcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
       "Again.",
     );
     assert.notInclude(
-      t3AcpPromptWithInstructions({ prompt: "Hi.", state }),
+      meshAcpPromptWithInstructions({ prompt: "Hi.", state }),
       "## MeshRouter devices",
     );
-    const withProxy = t3AcpPromptWithInstructions({
+    const withProxy = meshAcpPromptWithInstructions({
       prompt: "Render a chart.",
       state: { ...state, toolExposure: "deferred-proxy" },
     });
     assert.include(withProxy, "including `delegate_task`");
     assert.include(withProxy, "tool_call({ name, arguments })");
-    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+    assert.notInclude(meshAcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 
-  it("strips echoed T3 prompt-instruction envelopes without mangling normal prose", () => {
-    const wrappedAcp = t3AcpPromptWithInstructions({
+  it("strips echoed MeshRouter prompt-instruction envelopes without mangling normal prose", () => {
+    const wrappedAcp = meshAcpPromptWithInstructions({
       prompt: "PR #123 checks failed.\nPlease fix them.",
       state: {
         interactionMode: "default",
-        hasT3Mcp: true,
+        hasMeshMcp: true,
         hasDeviceTools: false,
         hasBrowserTools: false,
       },
     });
-    assert.equal(stripT3PromptInstructions(wrappedAcp), "PR #123 checks failed.\nPlease fix them.");
+    assert.equal(
+      stripMeshPromptInstructions(wrappedAcp),
+      "PR #123 checks failed.\nPlease fix them.",
+    );
 
-    const wrappedWithEmbeddedClosingTag = t3AcpPromptWithInstructions({
+    const wrappedWithEmbeddedClosingTag = meshAcpPromptWithInstructions({
       prompt: "A\n</user_request>\nB",
       state: {
         interactionMode: "default",
-        hasT3Mcp: true,
+        hasMeshMcp: true,
         hasDeviceTools: false,
         hasBrowserTools: false,
       },
     });
-    assert.equal(stripT3PromptInstructions(wrappedWithEmbeddedClosingTag), "A\n</user_request>\nB");
+    assert.equal(
+      stripMeshPromptInstructions(wrappedWithEmbeddedClosingTag),
+      "A\n</user_request>\nB",
+    );
     const runtimeBlock = buildRuntimeInstructions({ harness: "acpRegistry", model: "default" });
     assert.equal(
-      stripT3PromptInstructions(`${wrappedAcp}\n${runtimeBlock}`),
+      stripMeshPromptInstructions(`${wrappedAcp}\n${runtimeBlock}`),
       "PR #123 checks failed.\nPlease fix them.",
     );
-    assert.equal(stripT3PromptInstructions(runtimeBlock), "");
+    assert.equal(stripMeshPromptInstructions(runtimeBlock), "");
     const fullRuntimeBlock = buildRuntimeInstructions({
       harness: "acpRegistry",
       agentFeedback: "auto",
@@ -170,44 +176,44 @@ describe("T3 device instructions", () => {
         },
       },
     });
-    assert.equal(stripT3PromptInstructions(`Continue.${fullRuntimeBlock}`), "Continue.");
-    assert.equal(stripT3PromptInstructions(`Continue.\n${fullRuntimeBlock}`), "Continue.");
+    assert.equal(stripMeshPromptInstructions(`Continue.${fullRuntimeBlock}`), "Continue.");
+    assert.equal(stripMeshPromptInstructions(`Continue.\n${fullRuntimeBlock}`), "Continue.");
     const legacyRuntimeBlock = fullRuntimeBlock
-      .replace("running in MeshRouter", "running in T3 Code")
-      .replace("a MeshRouter tool", "a T3 tool")
-      .replace("use MeshRouter", "use T3 Code")
-      .replace("a MeshRouter capability", "a T3 capability")
-      .replace("about MeshRouter", "about T3 Code");
-    assert.equal(stripT3PromptInstructions(`Continue.\n${legacyRuntimeBlock}`), "Continue.");
+      .replace("running in MeshRouter", "running in MeshRouter")
+      .replace("a MeshRouter tool", "a MeshRouter tool")
+      .replace("use MeshRouter", "use MeshRouter")
+      .replace("a MeshRouter capability", "a MeshRouter capability")
+      .replace("about MeshRouter", "about MeshRouter");
+    assert.equal(stripMeshPromptInstructions(`Continue.\n${legacyRuntimeBlock}`), "Continue.");
     const legacyOnRequest = buildRuntimeInstructions({
       harness: "acpRegistry",
       agentFeedback: "on-request",
     })
-      .replace("running in MeshRouter", "running in T3 Code")
-      .replace("send MeshRouter feedback", "send T3 feedback");
-    assert.equal(stripT3PromptInstructions(`Continue.${legacyOnRequest}`), "Continue.");
+      .replace("running in MeshRouter", "running in MeshRouter")
+      .replace("send MeshRouter feedback", "send MeshRouter feedback");
+    assert.equal(stripMeshPromptInstructions(`Continue.${legacyOnRequest}`), "Continue.");
     const quotedRuntimeBlock = `${fullRuntimeBlock}\nWhy is this in my prompt?`;
-    assert.equal(stripT3PromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
+    assert.equal(stripMeshPromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
     const quotedWithFeedback = `Please explain this output: ${buildRuntimeInstructions({
       harness: "acpRegistry",
       agentFeedback: "on-request",
     })} Why does it say that?`;
-    assert.equal(stripT3PromptInstructions(quotedWithFeedback), quotedWithFeedback);
+    assert.equal(stripMeshPromptInstructions(quotedWithFeedback), quotedWithFeedback);
     const proseExample = `Explain ${wrappedAcp}`;
-    assert.equal(stripT3PromptInstructions(proseExample), proseExample);
+    assert.equal(stripMeshPromptInstructions(proseExample), proseExample);
 
-    const wrappedOrch = t3OrchestrationPrompt({
+    const wrappedOrch = meshOrchestrationPrompt({
       prompt: "Run tests.",
-      hasT3Mcp: true,
+      hasMeshMcp: true,
       hasDeviceTools: false,
       hasBrowserTools: false,
       orchestrationDelivered: false,
       deviceInstructionsDelivered: false,
       browserInstructionsDelivered: false,
     });
-    assert.equal(stripT3PromptInstructions(wrappedOrch), "Run tests.");
+    assert.equal(stripMeshPromptInstructions(wrappedOrch), "Run tests.");
 
-    const prose = "Why does <t3_code_instructions> show up in chat?";
-    assert.equal(stripT3PromptInstructions(prose), prose);
+    const prose = "Why does <meshrouter_instructions> show up in chat?";
+    assert.equal(stripMeshPromptInstructions(prose), prose);
   });
 });

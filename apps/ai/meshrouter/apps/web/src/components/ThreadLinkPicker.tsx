@@ -1,20 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopedProjectKey, scopeProjectRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { filterSearchableThreads } from "@meshrouter/client-runtime/state/thread-search";
 import {
   threadLinkCandidates,
   threadLinkMatcher,
   threadLinkPickerNotice,
-} from "@t3tools/client-runtime/thread-link-picker";
+} from "@meshrouter/client-runtime/thread-link-picker";
 import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type ThreadIssueLink, threadIssueKeysEqual } from "@t3tools/contracts/issue";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/client-runtime/thread-pull-requests";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { type ThreadIssueLink, threadIssueKeysEqual } from "@meshrouter/contracts/issue";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import * as Atom from "effect/reactivity/Atom";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
 import { T, useGT, useMessages, Var } from "gt-react";

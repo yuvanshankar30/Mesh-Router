@@ -5,33 +5,33 @@ import {
   trimAsciiWhitespace,
   type ProjectId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { GitCommandError } from "@t3tools/contracts/git";
+} from "@meshrouter/contracts/baseSchemas";
+import { GitCommandError } from "@meshrouter/contracts/git";
 import {
   OrchestrationV2AppThreadJson,
   OrchestrationV2ProviderSessionJson,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import {
   StorageCleanupReportEntry,
   type ServerSettings,
   type ServerSettingsError,
   type WorktreeCleanupRules,
   type StorageCleanupReport,
-} from "@t3tools/contracts/settings";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
-import type { TaskFolder } from "@t3tools/contracts/workspaceFolders";
+} from "@meshrouter/contracts/settings";
+import { OLD_FOLDER, OLD_REFS } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
+import type { TaskFolder } from "@meshrouter/contracts/workspaceFolders";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { usageLimitNoticeResetAt } from "@t3tools/shared/orchestrationV2ThreadError";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import { unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
-import { resolveGitWorktreePath } from "@t3tools/shared/devHome";
-import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
+import { usageLimitNoticeResetAt } from "@meshrouter/shared/orchestrationV2ThreadError";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
+import { unquoteGitPatchPath } from "@meshrouter/shared/gitPatchPath";
+import { resolveWorktreeCleanup } from "@meshrouter/shared/projectSettings";
+import { resolveGitWorktreePath } from "@meshrouter/shared/devHome";
+import { makeDrainableWorker } from "@meshrouter/shared/DrainableWorker";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Layer from "effect/Layer";
@@ -84,9 +84,9 @@ import {
 } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { isNetworkPath, isWslSharePath } from "@t3tools/shared/path";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NodeSqliteClient from "@meshrouter/shared/nodeSqliteClient";
+import { isNetworkPath, isWslSharePath } from "@meshrouter/shared/path";
 
 const decodeCleanupThread = Schema.decodeUnknownEffect(
   Schema.fromJsonString(OrchestrationV2AppThreadJson),
@@ -371,7 +371,7 @@ export class StorageCleanup extends Context.Service<
     readonly reports: Stream.Stream<StorageCleanupReport | null>;
     readonly drain: Effect.Effect<void>;
   }
->()("t3/storageCleanup") {}
+>()("meshrouter/storageCleanup") {}
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -1499,7 +1499,7 @@ const make = Effect.gen(function* () {
             "--max-count=1",
             "HEAD",
             // Checkpoint refs hold workspace snapshots, not commits a user could lose.
-            "--exclude=refs/t3/*",
+            `--exclude=${OLD_REFS}*`,
             "--all",
             "--reflog",
             "--not",
@@ -3057,7 +3057,7 @@ const make = Effect.gen(function* () {
     for (const row of rows) {
       // Derive ownership from tombstones, never from absence in this database:
       // another MeshRouter home can own refs in the same Git repository.
-      const prefixes = [`refs/t3/checkpoints/${Base64Url.encode(row.threadId)}/turn/`];
+      const prefixes = [`${OLD_REFS}checkpoints/${Base64Url.encode(row.threadId)}/turn/`];
       if (row.scopeId !== null) {
         prefixes.push(
           (yield* checkpointRefForScopeOrdinal({
@@ -3145,7 +3145,7 @@ const make = Effect.gen(function* () {
       const patterns =
         prefixes.size <= 64
           ? [...prefixes].map((prefix) => prefix.slice(0, -1))
-          : ["refs/t3/checkpoints/", "refs/t3/orchestration-v2/checkpoints/"];
+          : [`${OLD_REFS}checkpoints/`, `${OLD_REFS}orchestration-v2/checkpoints/`];
       // Live threads' refs can outgrow any output cap, so keep only owned refs as lines arrive.
       const ownedRefs: string[] = [];
       const result = yield* git

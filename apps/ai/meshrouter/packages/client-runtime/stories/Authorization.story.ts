@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import type { StoryStep } from "../testkit/story/Runner.ts";
 import * as Story from "../testkit/story/Story.ts";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 const { Auth } = Story;
 
@@ -337,7 +338,7 @@ describe("Spec: Authorization, DPoP Renewal, and Relay Auth", () => {
         );
         expect(requests[exchange - 1]).toMatchObject({
           method: "GET",
-          url: `${lanEndpoint.httpBaseUrl}/.well-known/t3/environment`,
+          url: `${lanEndpoint.httpBaseUrl}${OLD_WELL_KNOWN}environment`,
           cache: "no-store",
         });
         const cached = state.storage.dpopTokens.get(lanBox.environmentId);

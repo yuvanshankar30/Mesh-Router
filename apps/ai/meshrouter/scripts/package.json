@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/scripts",
+  "name": "@meshrouter/scripts",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,10 +7,10 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-testing": "workspace:*",
-    "@t3tools/shared": "workspace:*",
-    "@t3tools/tailscale": "workspace:*",
+    "@meshrouter/contracts": "workspace:*",
+    "@meshrouter/provider-testing": "workspace:*",
+    "@meshrouter/shared": "workspace:*",
+    "@meshrouter/tailscale": "workspace:*",
     "effect": "catalog:",
     "playwright-core": "1.64.1",
     "sharp": "0.35.5"

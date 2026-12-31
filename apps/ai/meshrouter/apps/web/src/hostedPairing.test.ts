@@ -25,7 +25,7 @@ describe("behind the gate", () => {
   });
 
   it("is always the hosted app and takes no backend from a link", () => {
-    vi.stubEnv("VITE_T3_GATE", "1");
+    vi.stubEnv("VITE_MESH_GATE", "1");
     const url = new URL("https://ai.example.com/pair?host=https://evil.example.com#token=abc");
 
     expect(isHostedStaticApp(url)).toBe(true);

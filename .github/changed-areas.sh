@@ -35,7 +35,7 @@ if $server; then types+=('{"area":"server","paths":"apps/server"}'); fi
 if $web; then types+=('{"area":"web","paths":"apps/web"}'); fi
 if $phone; then types+=('{"area":"phone","paths":"apps/mobile"}'); fi
 if $shared; then
-  types+=('{"area":"shared","paths":"packages oxlint-plugin-t3code native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts"}')
+  types+=('{"area":"shared","paths":"packages oxlint-plugin-meshrouter native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts"}')
 fi
 
 for area in web server phone shared gate mac iphone; do echo "$area=${!area}"; done

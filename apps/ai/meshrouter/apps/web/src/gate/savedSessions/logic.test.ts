@@ -170,7 +170,7 @@ describe("merge", () => {
     const saved = [
       session(),
       session({ sessionId: "t2" }),
-      session({ sessionId: "t3", computer: "mac" }),
+      session({ sessionId: "meshrouter", computer: "mac" }),
     ];
     const rows = offlineSessions(saved, new Set<Computer>(["pc"]), new Set(["t2"]));
     expect(rows.map((row) => row.sessionId)).toEqual(["t1"]);

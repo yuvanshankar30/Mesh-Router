@@ -1,10 +1,10 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
-import { OLD_PROJECT_FILE } from "@t3tools/contracts/legacyNames";
-import type { ProjectReadFileResult } from "@t3tools/contracts/project";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
+import { OLD_PROJECT_FILE } from "@meshrouter/contracts/legacyNames";
+import type { ProjectReadFileResult } from "@meshrouter/contracts/project";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -30,8 +30,11 @@ import {
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
-import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
-import { normalizeProjectPathForComparison, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { MESH_PROJECT_FILE_NAME } from "@meshrouter/contracts/meshProjectFile";
+import {
+  normalizeProjectPathForComparison,
+  resolveWorkspaceFilePath,
+} from "@meshrouter/shared/path";
 
 export type {
   CreateProjectInput,
@@ -107,7 +110,7 @@ export const projectFileWriteRevision = (environmentId: EnvironmentId, cwd: stri
 const readFileOrOlder = (input: EnvironmentRpcInput<typeof WS_METHODS.projectsReadFile>) =>
   request(WS_METHODS.projectsReadFile, input).pipe(
     Effect.filterOrElse(
-      (result) => result.exists !== false || input.relativePath !== T3_PROJECT_FILE_NAME,
+      (result) => result.exists !== false || input.relativePath !== MESH_PROJECT_FILE_NAME,
       () => request(WS_METHODS.projectsReadFile, { ...input, relativePath: OLD_PROJECT_FILE }),
     ),
   );

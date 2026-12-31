@@ -6,17 +6,17 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { launchOrReuseRemoteServer, type RemoteT3RunnerOptions } from "./tunnel.ts";
+import { launchOrReuseRemoteServer, type RemoteMeshRunnerOptions } from "./tunnel.ts";
 
 // Capture exactly the script sent over SSH, then run it with fake remote commands.
 export const captureLauncherFor = Effect.fn("test.captureLauncher")(function* (
-  runner: RemoteT3RunnerOptions,
+  runner: RemoteMeshRunnerOptions,
 ) {
   let script = "";
   const spawner = ChildProcessSpawner.make((command) =>
@@ -191,7 +191,7 @@ fi`,
   case " $* " in *" -p "*) printf 'ps: unrecognized option: p\\n' >&2; exit 1 ;; esac
 fi
 if [ "$*" = "-ww -o args= -p $TEST_SERVER_PID" ]; then
-  printf '/bin/sh %s/${OLD_FOLDER}/ssh-launch/test-target/run-t3.sh serve --host 127.0.0.1 --port 5999\\n' "$HOME"
+  printf '/bin/sh %s/${OLD_FOLDER}/ssh-launch/test-target/run-meshrouter.sh serve --host 127.0.0.1 --port 5999\\n' "$HOME"
   exit 0
 fi
 if [ -n "$TEST_SERVER_STAT" ] && [ "$*" = "-o stat= -p $TEST_SERVER_PID" ]; then
@@ -223,7 +223,7 @@ PATH=/usr/bin:/bin exec ps "$@"`,
       NodeFS.writeFileSync(NodePath.join(state, "managed"), options.recordedKind);
       const runner = script.split("cat >\"$RUNNER_NEXT\" <<'SH'\n")[1]?.split("\nSH\n")[0];
       if (!runner) throw new Error("runner missing");
-      NodeFS.writeFileSync(NodePath.join(state, "run-t3.sh"), runner + "\n");
+      NodeFS.writeFileSync(NodePath.join(state, "run-meshrouter.sh"), runner + "\n");
     }
     if (options.archive) {
       executable("node", 'printf "unexpected host node invocation\\n" >&2; exit 1');
@@ -241,7 +241,7 @@ await Effect.runPromise(Command.runWith(sshHelperCommand, { version: "1.2.3" })(
 `,
       );
       NodeFS.writeFileSync(
-        NodePath.join(version, "t3"),
+        NodePath.join(version, "meshrouter"),
         `#!/bin/sh
 set -eu
 if [ "$1" = --version ]; then printf "MeshRouter v1.2.3"; exit; fi

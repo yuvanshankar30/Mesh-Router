@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { DeviceId, type SimlockDeviceHostConfig } from "@t3tools/contracts/device";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { DeviceId, type SimlockDeviceHostConfig } from "@meshrouter/contracts/device";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Exit from "effect/Exit";
@@ -161,7 +161,7 @@ const makeSecretResolver = (values: Record<string, string> = {}) =>
 
 const layerWith = (secrets: Layer.Layer<SecretResolver.SecretResolver>) =>
   Layer.mergeAll(
-    ServerConfig.layerTest(process.cwd(), { prefix: "t3-simlock-host-" }),
+    ServerConfig.layerTest(process.cwd(), { prefix: "mesh-simlock-host-" }),
     secrets,
   ).pipe(Layer.provideMerge(NodeServices.layer));
 

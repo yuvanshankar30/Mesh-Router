@@ -1,18 +1,18 @@
-import { providerModelKey } from "@t3tools/client-runtime/model-ordering";
+import { providerModelKey } from "@meshrouter/client-runtime/model-ordering";
 import {
   groupPickerAccounts,
   groupFavoriteModels,
   favoriteRowTarget,
   tightestUsageWindow,
-} from "@t3tools/client-runtime/model-picker-accounts";
-import { remainingPercent } from "@t3tools/shared/usageLimits";
-import { isProviderSnapshotPickerReady } from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@meshrouter/client-runtime/model-picker-accounts";
+import { remainingPercent } from "@meshrouter/shared/usageLimits";
+import { isProviderSnapshotPickerReady } from "@meshrouter/client-runtime/state/provider-instance-display";
 import type { pickerAccounts } from "../../lib/modelOptions";
-import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
+import { rankModelPickerSearch } from "@meshrouter/client-runtime/model-search";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
-import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import type { MessageResolver } from "../../i18n/messages";
 import { quotaLabel, usableWindows } from "../usage/usageLimitCards";
 

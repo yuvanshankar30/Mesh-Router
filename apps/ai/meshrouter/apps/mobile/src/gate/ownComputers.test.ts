@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real session and hook in node; only the phone's storage, the website and the registry are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real session and hook in node; only the phone's storage, the website and the registry are stood in */
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({
@@ -32,7 +32,7 @@ vi.mock("gt-react-native", () => ({
   msg: (text: string) => text,
 }));
 vi.mock("../components/ui/Dialog", () => ({ alert: mocks.alert }));
-vi.mock("@t3tools/client-runtime/connection", () => ({
+vi.mock("@meshrouter/client-runtime/connection", () => ({
   isGateTarget: (target: { readonly gate: boolean }) => target.gate,
 }));
 vi.mock("../connection/catalog", async () => {
@@ -52,7 +52,7 @@ vi.mock("../connection/catalog", async () => {
     },
   };
 });
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+vi.mock("@meshrouter/client-runtime/state/runtime", () => ({
   runAtomCommand: async (registry: unknown, _command: unknown, id: string) => {
     if (mocks.removeFails) return { _tag: "Failure" };
     mocks.onRemove?.();

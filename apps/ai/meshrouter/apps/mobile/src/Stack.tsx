@@ -750,14 +750,14 @@ function NotFoundScreen() {
       }}
       style={[{ flex: 1 }, screenBgStyle]}
     >
-      <Text textRole="pageTitle" className="font-t3-semibold text-foreground" selectable>
+      <Text textRole="pageTitle" className="font-mesh-semibold text-foreground" selectable>
         <T>Route not found</T>
       </Text>
       <Pressable
         style={returnHomeButtonStyle}
         onPress={() => navigation.dispatch(StackActions.replace("Home"))}
       >
-        <Text className="text-base font-t3-medium text-primary-foreground">
+        <Text className="text-base font-mesh-medium text-primary-foreground">
           <T>Return home</T>
         </Text>
       </Pressable>

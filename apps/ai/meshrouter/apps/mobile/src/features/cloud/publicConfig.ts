@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+import { normalizeSecureRelayUrl } from "@meshrouter/shared/relayUrl";
 
 export interface CloudPublicConfig {
   readonly relay: {

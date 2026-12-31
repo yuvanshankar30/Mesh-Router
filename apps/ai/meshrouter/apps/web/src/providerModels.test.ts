@@ -1,6 +1,6 @@
-import type { ModelCapabilities } from "@t3tools/contracts/model";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderModel } from "@t3tools/contracts/server";
+import type { ModelCapabilities } from "@meshrouter/contracts/model";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderModel } from "@meshrouter/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { getProviderModelCapabilities } from "./providerModels";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { BearerConnectionCredential, CredentialStore } from "@t3tools/client-runtime/connection";
+import { BearerConnectionCredential, CredentialStore } from "@meshrouter/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";

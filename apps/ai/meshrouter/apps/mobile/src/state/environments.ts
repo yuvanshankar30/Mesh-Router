@@ -3,10 +3,10 @@ import {
   connectionCatalogDisplayUrl,
   hasRelayRoute,
   type EnvironmentPresentation as BaseEnvironmentPresentation,
-} from "@t3tools/client-runtime/connection";
-import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/connection";
+import type { ComposerEnvironmentCandidate } from "@meshrouter/client-runtime/composerThreadItems";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "./presentation";

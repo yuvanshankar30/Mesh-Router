@@ -1,6 +1,6 @@
-import { CommandId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { CommandId, EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -28,7 +28,7 @@ const LaunchIntent = Schema.Struct({
     capabilities: Schema.Array(Schema.String),
     issuedAt: Schema.Number,
   }),
-  /** The `t3_thread_launch` parameters, with the request id that makes asking again safe. */
+  /** The `mesh_thread_launch` parameters, with the request id that makes asking again safe. */
   launch: Schema.Unknown,
   task: Schema.String,
   checks: Schema.optional(Schema.Array(Schema.String)),

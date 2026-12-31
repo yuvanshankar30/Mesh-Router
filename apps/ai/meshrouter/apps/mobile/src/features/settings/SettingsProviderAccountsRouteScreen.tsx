@@ -1,4 +1,7 @@
-import { newProviderEnvironments, newProviderOptions } from "@t3tools/client-runtime/new-provider";
+import {
+  newProviderEnvironments,
+  newProviderOptions,
+} from "@meshrouter/client-runtime/new-provider";
 import { useMessages, T, useGT } from "gt-react-native";
 import {
   type ProviderAccountRow,
@@ -6,10 +9,10 @@ import {
   providerRowNote,
   providerRowVersion,
   providersReadOnlyNote,
-} from "@t3tools/client-runtime/providers-matrix";
-import { apiHarnessLabel } from "@t3tools/client-runtime/api-accounts";
-import { resolveProviderInstanceBadges } from "@t3tools/client-runtime/state/provider-instance-display";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/client-runtime/providers-matrix";
+import { apiHarnessLabel } from "@meshrouter/client-runtime/api-accounts";
+import { resolveProviderInstanceBadges } from "@meshrouter/client-runtime/state/provider-instance-display";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

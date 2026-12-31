@@ -10,15 +10,15 @@
 
 This app has three variants:
 
-- `development`: Expo dev client, installable side-by-side as `T3 Code Dev`
-- `preview`: persistent internal preview build, installable side-by-side as `T3 Code Preview`
-- `production`: store/release build as `T3 Code`
+- `development`: Expo dev client, installable side-by-side as `MeshRouter Dev`
+- `preview`: persistent internal preview build, installable side-by-side as `MeshRouter Preview`
+- `production`: store/release build as `MeshRouter`
 
 Run commands from `apps/mobile`.
 
-T3 Connect is optional and disabled in a fresh clone. Public configuration belongs in the
+MeshRouter Connect is optional and disabled in a fresh clone. Public configuration belongs in the
 repository-root `.env` or `.env.local`, not an `apps/mobile/.env` file. See
-[`../../.env.example`](https://github.com/pingdotgg/t3code/blob/cc5d6e613c2d91f64993571bc1a32c112c942278/.env.example).
+`../../.env.example`.
 
 ## Computers and websites
 
@@ -70,8 +70,8 @@ reduced-capability local build. Personal Team builds omit the widget and share e
 entitlement, and native Sign in with Apple entitlement; builds without this opt-in are unchanged.
 
 ```bash
-T3CODE_IOS_PERSONAL_TEAM=1 \
-T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.t3code.dev \
+MESHROUTER_IOS_PERSONAL_TEAM=1 \
+MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter.dev \
 vp run ios:dev
 ```
 
@@ -84,8 +84,8 @@ vp run ios:release
 The Personal Team equivalent also needs a unique bundle identifier:
 
 ```bash
-T3CODE_IOS_PERSONAL_TEAM=1 \
-T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.t3code \
+MESHROUTER_IOS_PERSONAL_TEAM=1 \
+MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter \
 vp run ios:release
 ```
 

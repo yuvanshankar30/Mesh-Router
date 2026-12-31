@@ -4,12 +4,12 @@ import { Button } from "../../components/ui/Button";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import { LegendList } from "@legendapp/list/react-native";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@meshrouter/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
 import { useNavigation } from "@react-navigation/native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar, listSearchMode } from "../../components/ui/AppBar";
@@ -217,7 +217,7 @@ function ArchivedThreadRow(props: {
       <View className="min-w-0 flex-1 gap-1">
         <View className="flex-row items-center gap-2">
           <Text
-            className="min-w-0 flex-1 text-base font-t3-medium leading-snug text-foreground"
+            className="min-w-0 flex-1 text-base font-mesh-medium leading-snug text-foreground"
             numberOfLines={1}
           >
             {title}
@@ -282,7 +282,7 @@ function ArchiveError(props: { readonly message: string; readonly onRetry: () =>
   const gt = useGT();
   return (
     <View className="mb-4 rounded-[20px] border border-danger-border bg-danger p-4">
-      <Text className="text-base font-t3-medium text-danger-foreground">
+      <Text className="text-base font-mesh-medium text-danger-foreground">
         <T>Could not load every archive</T>
       </Text>
       <Text className="mt-1 text-sm text-foreground-muted">{props.message}</Text>

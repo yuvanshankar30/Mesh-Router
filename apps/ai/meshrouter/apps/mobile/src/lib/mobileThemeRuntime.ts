@@ -9,7 +9,7 @@ import {
   shownThemeId,
   type BuiltInThemeId,
   type ShownThemeId,
-} from "@t3tools/shared/themePalettes";
+} from "@meshrouter/shared/themePalettes";
 import {
   DEFAULT_MOBILE_THEME_ID,
   type MobileThemeAppearance,

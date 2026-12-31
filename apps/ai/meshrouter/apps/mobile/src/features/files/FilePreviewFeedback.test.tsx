@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- only the 300 ms wait is under test; the native views cannot load in node */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- only the 300 ms wait is under test; the native views cannot load in node */
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";

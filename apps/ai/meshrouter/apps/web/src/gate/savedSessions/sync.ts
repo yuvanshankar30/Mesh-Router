@@ -1,7 +1,7 @@
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { presentThreadShell } from "@meshrouter/client-runtime/state/models";
+import { resolveThreadListStatus } from "@meshrouter/client-runtime/state/thread-status";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@meshrouter/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -9,7 +9,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { listedComputersAtom, offlineComputersAtom } from "../computers";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentShell } from "../../state/shell";
-import { connectionCatalogDisplayUrl } from "@t3tools/client-runtime/connection";
+import { connectionCatalogDisplayUrl } from "@meshrouter/client-runtime/connection";
 import {
   computerFromUrl,
   deletedIds,

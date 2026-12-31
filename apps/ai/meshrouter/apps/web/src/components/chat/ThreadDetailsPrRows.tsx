@@ -1,23 +1,23 @@
 import { ThreadDetailsMoreButton } from "./ThreadDetailsControl";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
+import type { EnvironmentProject } from "@meshrouter/client-runtime/state/shell";
 import {
   pullRequestListLines,
   resolveThreadPullRequestChains,
   threadPullRequestKeyOf,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import { THREAD_PANEL_ROWS_VISIBLE } from "@t3tools/client-runtime/state/thread-panel";
+} from "@meshrouter/client-runtime/thread-pull-requests";
+import { THREAD_PANEL_ROWS_VISIBLE } from "@meshrouter/client-runtime/state/thread-panel";
 import { useMessages } from "gt-react";
 import type { ComponentProps, MouseEvent as ReactMouseEvent } from "react";
 
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import {
   findProjectForChangeRequest,
   findProjectOnChangeRequestHost,
-} from "@t3tools/client-runtime/change-request-links";
+} from "@meshrouter/client-runtime/change-request-links";
 
 import {
   type ComposerThreadTarget,

@@ -134,7 +134,7 @@ tests parts of the Windows script.
 ## Mac (`mac/`)
 
 The Mac runs its own MeshRouter server (`install-runner.sh`) on port 47821, with its own threads
-and settings, so it can be chosen whenever it is awake. T3 Code, its data and its port 3773 are
+and settings, so it can be chosen whenever it is awake. MeshRouter, its data and its port 3773 are
 not touched. A second LaunchAgent runs `cloudflared` only while that server answers (checked every
 5 s; two misses mean stopped).
 
@@ -171,7 +171,7 @@ apps/ai/ops/mac/uninstall.sh          # --remove-token also deletes the token fi
 ```
 
 `install.sh` stores full paths to `node` and `cloudflared`; run it again if they move, or with
-`--port 3773` to share T3 Code itself instead.
+`--port 3773` to share MeshRouter itself instead.
 
 | Installed                                                        | Undo                                  |
 | ---------------------------------------------------------------- | ------------------------------------- |
@@ -245,7 +245,7 @@ revoke that token.
 
 ## Update
 
-MeshRouter has no published releases, so a server never updates itself and `t3 update` refuses.
+MeshRouter has no published releases, so a server never updates itself and `meshrouter update` refuses.
 
 - Mac, Linux and Windows PC: the `update` command under [Install and update](#install-and-update).
 - Any other computer: `git pull`, then in `apps/ai/meshrouter` run `pnpm install --frozen-lockfile`

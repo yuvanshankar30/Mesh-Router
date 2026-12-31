@@ -1,17 +1,20 @@
-import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
-import { serverUpdateFailureText, splitMoreInfoLink } from "@t3tools/client-runtime/state/server";
+import { providerSignInEndMessage } from "@meshrouter/client-runtime/provider-status";
+import { errorDisplayMessage } from "@meshrouter/client-runtime/errors";
+import { isProviderCheckPending } from "@meshrouter/client-runtime/state/provider-instance-display";
+import {
+  serverUpdateFailureText,
+  splitMoreInfoLink,
+} from "@meshrouter/client-runtime/state/server";
 import { T, useGT, useLocale, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { AuthProvidersManageScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
-import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
+import { AuthProvidersManageScope, AuthOrchestrationReadScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { settlePromise, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { managedUpdatesDenial } from "@meshrouter/client-runtime/contract-labels";
+import { sessionPermissionsUnavailableMessage } from "@meshrouter/shared/authScopeOptions";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -433,7 +436,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                               displayName={provider.displayName}
                               size={18}
                             />
-                            <Text className="min-w-0 flex-1 text-base font-t3-medium text-foreground">
+                            <Text className="min-w-0 flex-1 text-base font-mesh-medium text-foreground">
                               {provider.displayName ?? provider.driver}
                             </Text>
                           </View>

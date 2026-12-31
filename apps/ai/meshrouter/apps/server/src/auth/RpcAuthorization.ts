@@ -1,4 +1,4 @@
-import { AssetCreateUrlInput } from "@t3tools/contracts/assets";
+import { AssetCreateUrlInput } from "@meshrouter/contracts/assets";
 import {
   authScopeRequiredResponse,
   AuthAccessReadScope,
@@ -17,27 +17,30 @@ import {
   AuthTerminalReadScope,
   EnvironmentAuthorizationError,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   CLIENT_GUARDED_RPC_SCOPES,
   clientRpcRequiredScopes,
-} from "@t3tools/contracts/clientRpcPermissions";
-import type { DeviceListInput } from "@t3tools/contracts/device";
+} from "@meshrouter/contracts/clientRpcPermissions";
+import type { DeviceListInput } from "@meshrouter/contracts/device";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
   type OrchestrationV2ThreadLaunchInput,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProjectMutation } from "@t3tools/contracts/project";
-import { ProviderInstanceMutation } from "@t3tools/contracts/providerInstance";
-import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
-import { SecretRequestAnswerInput, SecretStorePastedInput } from "@t3tools/contracts/secretRequest";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProjectMutation } from "@meshrouter/contracts/project";
+import { ProviderInstanceMutation } from "@meshrouter/contracts/providerInstance";
+import { RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@meshrouter/contracts/rpc";
+import {
+  SecretRequestAnswerInput,
+  SecretStorePastedInput,
+} from "@meshrouter/contracts/secretRequest";
 import {
   ServerSettingsPatch,
   requiredScopesForServerSettingsPatch,
   requiredScopesForProjectMutation,
-} from "@t3tools/contracts/settings";
-import { containsSecretReference } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/settings";
+import { containsSecretReference } from "@meshrouter/contracts/settingsSecretValue";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";

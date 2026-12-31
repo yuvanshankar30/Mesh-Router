@@ -5,9 +5,9 @@ import {
   type AcpRegistrySearchInput,
   type AcpRegistrySearchResult,
   resolveOfficialAcpRegistryIconUrl,
-} from "@t3tools/contracts/acpRegistry";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/acpRegistry";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

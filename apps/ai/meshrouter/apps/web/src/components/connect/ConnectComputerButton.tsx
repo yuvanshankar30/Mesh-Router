@@ -1,4 +1,4 @@
-import { MESHROUTER_WEBSITE_COMPUTERS_URL } from "@t3tools/contracts/meshrouterLinks";
+import { MESHROUTER_WEBSITE_COMPUTERS_URL } from "@meshrouter/contracts/meshrouterLinks";
 import { T, useGT } from "gt-react";
 
 import { isGateApp } from "../../env";

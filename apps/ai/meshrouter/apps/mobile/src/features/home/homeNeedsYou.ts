@@ -1,9 +1,9 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveProjectFolderDot } from "@t3tools/client-runtime/state/thread-list";
-import type { ThreadListRowStatusInput } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { effectiveSnoozed } from "@meshrouter/client-runtime/state/thread-settled";
+import { resolveProjectFolderDot } from "@meshrouter/client-runtime/state/thread-list";
+import type { ThreadListRowStatusInput } from "@meshrouter/client-runtime/state/thread-status";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@meshrouter/contracts/environment";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
 

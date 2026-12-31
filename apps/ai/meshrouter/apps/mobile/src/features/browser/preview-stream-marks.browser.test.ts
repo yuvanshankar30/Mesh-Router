@@ -1,9 +1,9 @@
 import {
   createBrowserAnnotationLink,
   type BrowserAnnotationLink,
-} from "@t3tools/client-runtime/preview/browser-annotation";
-import { ELEMENT_COLOR } from "@t3tools/client-runtime/preview/page-marks";
-import type { PreviewStreamInput } from "@t3tools/client-runtime/preview/server-browser-stream";
+} from "@meshrouter/client-runtime/preview/browser-annotation";
+import { ELEMENT_COLOR } from "@meshrouter/client-runtime/preview/page-marks";
+import type { PreviewStreamInput } from "@meshrouter/client-runtime/preview/server-browser-stream";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { type AnnotateMessage, createStreamMarks } from "./preview-stream-marks";

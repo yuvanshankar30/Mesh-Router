@@ -1,7 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { expect, it } from "@effect/vitest";
-import { OLD_TOOL } from "@t3tools/contracts/legacyNames";
-import { TOOL } from "@t3tools/contracts/names";
+import { OLD_TOOL } from "@meshrouter/contracts/legacyNames";
+import { TOOL } from "@meshrouter/contracts/names";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

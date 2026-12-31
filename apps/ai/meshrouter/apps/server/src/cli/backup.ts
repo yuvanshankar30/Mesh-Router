@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- backup homes are plain paths handed to node:fs code.
 import * as NodeFSP from "node:fs/promises";
 
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -222,7 +222,7 @@ const runRestore = Effect.fn("cli.restore")(
     yield* Console.log(
       [
         `Restored ${manifest.files.length} files into ${target}`,
-        `Start the server with: t3 --base-dir "${target}"`,
+        `Start the server with: meshrouter --base-dir "${target}"`,
         "",
         "Not restored:",
         "- Sign-ins, API keys, tokens and server secrets. Sign in again.",

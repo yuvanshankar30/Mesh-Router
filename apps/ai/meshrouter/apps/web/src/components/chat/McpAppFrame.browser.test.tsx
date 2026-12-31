@@ -1,12 +1,12 @@
-import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { OLD_FRAME_FIELD } from "@meshrouter/contracts/legacyNames";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
 import {
   EnvironmentId,
   ProviderThreadId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -16,7 +16,7 @@ import {
   injectMcpAppDocumentBootstrap,
   MCP_APP_DOCUMENT_MESSAGE,
   MCP_APP_DOCUMENT_TIMEOUT_MS,
-} from "@t3tools/shared/mcpApp";
+} from "@meshrouter/shared/mcpApp";
 
 import "~/index.css";
 import { fakeTimers, render } from "../../../test/render";

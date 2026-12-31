@@ -1,6 +1,6 @@
-import { jobOutcomeCounts } from "@t3tools/client-runtime/state/job-tree";
-import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { jobOutcomeCounts } from "@meshrouter/client-runtime/state/job-tree";
+import type { ThreadSubagentOverviewRow } from "@meshrouter/client-runtime/state/thread-subagents";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { agentsSheetFailureCount } from "./agentsSheetSummary";

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveMarkedText } from "@t3tools/client-runtime/errors";
+import { resolveMarkedText } from "@meshrouter/client-runtime/errors";
 import * as Clipboard from "expo-clipboard";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
@@ -189,7 +189,7 @@ function TryItSection() {
   const [copied, setCopied] = useState(false);
   const [heard, setHeard] = useState<DictationOutcome | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows results published by the voice session, keeping only those started here
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- follows results published by the voice session, keeping only those started here
   useEffect(
     () =>
       appAtomRegistry.subscribe(lastDictationAtom, (finished) => {
@@ -334,7 +334,7 @@ function SpeechSection(props: {
   const { phone, onPhone, hasKey } = props;
   const [asked, setAsked] = useState(false);
   const busy = phone.state === "downloading" || phone.state === "waiting";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a locked screen would stop the download
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a locked screen would stop the download
   useEffect(() => {
     if (!busy) return;
     const awake = activateKeepAwakeAsync(MODEL_KEEP_AWAKE).catch(() => {});
@@ -407,7 +407,7 @@ function SpeechSection(props: {
       footer={footer || undefined}
     >
       <ListChoiceRow
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- a product name
+        // oxlint-disable-next-line meshrouter/no-untranslated-copy -- a product name
         label="Groq"
         description={gt`Fast. Needs internet and your ${{ provider: "Groq" }} key.`}
         selected={!onPhone}
@@ -489,7 +489,7 @@ function DictationContent() {
   const state = useAtomValue(dictationStateAtom);
   const [microphone, setMicrophone] = useState<MicrophonePermission | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads microphone permission and re-checks when returning from Settings
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- reads microphone permission and re-checks when returning from Settings
   useEffect(() => {
     let active = true;
     const read = () => {
@@ -543,7 +543,7 @@ function DictationPage({
   const [keyFailed, setKeyFailed] = useState(false);
   const [ownDraft, setOwnDraft] = useState<string | null>(null);
   const [wordsDraft, setWordsDraft] = useState<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- history lives in the native module and may have changed with the state
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- history lives in the native module and may have changed with the state
   useEffect(() => {
     if (!state.settings.keepsHistory) return;
     let active = true;
@@ -1076,7 +1076,7 @@ function DictationPage({
         <View>
           <ListInputRow
             accessibilityLabel={gt`Words`}
-            // oxlint-disable-next-line t3code/no-untranslated-copy -- example word-list entries stay literal
+            // oxlint-disable-next-line meshrouter/no-untranslated-copy -- example word-list entries stay literal
             placeholder={"Kubernetes\ncooper netties = Kubernetes"}
             keyboard="verbatim"
             value={wordsText}

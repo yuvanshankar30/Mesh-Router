@@ -1,6 +1,9 @@
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { isLinkedThreadWorking, linkedThreadFailure } from "@t3tools/client-runtime/linked-thread";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import {
+  isLinkedThreadWorking,
+  linkedThreadFailure,
+} from "@meshrouter/client-runtime/linked-thread";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
@@ -108,7 +111,7 @@ export function LinkedThread(props: {
     autoConnectTried.add(surface.environmentId);
     void connection.connect();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- pairing starts a network exchange with another machine, once when a moved thread opens
   useEffect(() => autoConnect(), []);
   const connect = async () => {
     const outcome = await connection.connect();

@@ -67,7 +67,7 @@ export async function startGate(
           bindings: {
             GATE_SETTINGS: settings,
             DEV_COMPUTER_PC: `http://127.0.0.1:${computerPort}`,
-            T3_TOKEN_PC: token,
+            MESH_TOKEN_PC: token,
             ...options.bindings,
           },
           assets: {

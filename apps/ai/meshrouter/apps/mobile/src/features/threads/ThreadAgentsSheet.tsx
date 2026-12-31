@@ -13,9 +13,12 @@ import {
   planJobStop,
   type JobTotals,
   type JobTree,
-} from "@t3tools/client-runtime/state/job-tree";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { scopeThreadShell, type EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/job-tree";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import {
+  scopeThreadShell,
+  type EnvironmentThreadShell,
+} from "@meshrouter/client-runtime/state/shell";
 import {
   deriveThreadSubagentsOverview,
   deriveThreadTurnSubagents,
@@ -24,20 +27,20 @@ import {
   type SubagentThreadTarget,
   type ThreadSubagentOverviewRow,
   type ThreadTurnSubagents,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import type { SubagentWorkflowGroup } from "@t3tools/client-runtime/state/subagentRuntime";
-import { threadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+} from "@meshrouter/client-runtime/state/thread-subagents";
+import type { SubagentWorkflowGroup } from "@meshrouter/client-runtime/state/subagentRuntime";
+import { threadFamilyRead } from "@meshrouter/client-runtime/state/threads";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
 import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { formatTokens } from "@t3tools/shared/usageFormat";
+} from "@meshrouter/contracts/orchestrationV2";
+import { deriveSubagentElapsedMs } from "@meshrouter/shared/orchestrationTiming";
+import { formatDuration, formatLiveDuration } from "@meshrouter/shared/orchestrationTimingCopy";
+import { formatTokens } from "@meshrouter/shared/usageFormat";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

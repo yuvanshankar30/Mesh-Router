@@ -1,7 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import {
+  hostReportsMoveBlockers,
+  threadCanMoveNow,
+} from "@meshrouter/client-runtime/state/peerLinks";
 import {
   canHideHostPressureUntilClear,
   type HostPressureHide,
@@ -12,15 +15,15 @@ import {
   hostPressureTitle,
   macOSMemoryMessage,
   shownHostPressureKinds,
-} from "@t3tools/client-runtime/host-pressure-dismissals";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/host-pressure-dismissals";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   HOST_PRESSURE_KINDS,
   hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-} from "@t3tools/contracts/resourceTelemetry";
+} from "@meshrouter/contracts/resourceTelemetry";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react";
@@ -39,6 +42,7 @@ import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 type GT = ReturnType<typeof useGT>;
 type Strained = {
@@ -49,7 +53,7 @@ type Strained = {
   readonly kinds: ReadonlyArray<HostPressureKind>;
 };
 
-const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
+const DISMISSALS_KEY = `${OLD_KEY}:host-pressure-dismissals` as const;
 
 export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
   const m = useMessages();

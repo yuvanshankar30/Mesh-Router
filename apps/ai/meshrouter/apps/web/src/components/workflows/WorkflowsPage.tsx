@@ -1,13 +1,13 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import {
   atomCommandFailureMessage,
   isAtomCommandInterrupted,
-} from "@t3tools/client-runtime/state/runtime";
-import { workflowReferenceThreadId } from "@t3tools/client-runtime/workflows";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { WorkflowRunSubject } from "@t3tools/contracts/workflow";
+} from "@meshrouter/client-runtime/state/runtime";
+import { workflowReferenceThreadId } from "@meshrouter/client-runtime/workflows";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import type { WorkflowRunSubject } from "@meshrouter/contracts/workflow";
 import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { getMessages, T, useGT, useMessages } from "gt-react";
 import { FileCode2Icon } from "lucide-react";
@@ -225,7 +225,7 @@ export function WorkflowsPage() {
   };
   const { lendRoom } = useSidebar();
   // Workflows wants the width the threads sidebar takes, in either view; leaving gives it back.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- collapses the app sidebar while Workflows is open and restores it after
   useEffect(() => lendRoom(), [lendRoom]);
   // An open file stays open while its environment is away, so a draft in it is not lost.
   const fileEnvironmentId =

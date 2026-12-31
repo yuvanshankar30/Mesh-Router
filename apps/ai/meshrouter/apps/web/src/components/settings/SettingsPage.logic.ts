@@ -1,5 +1,5 @@
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentConnectionPhase } from "@meshrouter/client-runtime/connection";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 
 interface SettingsEnvironment {
   readonly environmentId: EnvironmentId;

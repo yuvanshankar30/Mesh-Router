@@ -18,14 +18,14 @@ const page = (tagged: boolean) => ({
 
 describe("isGateApp", () => {
   it("is true only for a page with the gate's tag, or the flag tests set", () => {
-    vi.stubEnv("VITE_T3_GATE", "");
+    vi.stubEnv("VITE_MESH_GATE", "");
     expect(isGateApp()).toBe(false);
     vi.stubGlobal("document", page(false));
     expect(isGateApp()).toBe(false);
     vi.stubGlobal("document", page(true));
     expect(isGateApp()).toBe(true);
     vi.stubGlobal("document", page(false));
-    vi.stubEnv("VITE_T3_GATE", "1");
+    vi.stubEnv("VITE_MESH_GATE", "1");
     expect(isGateApp()).toBe(true);
   });
 });

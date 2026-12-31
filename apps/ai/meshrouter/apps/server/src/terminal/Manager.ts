@@ -4,12 +4,12 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeChildProcess from "node:child_process";
 
 import { withTerminalLease } from "../workspace/workspaceLease.ts";
-import { withBothEnvNames } from "@t3tools/contracts/envNames";
-import { OLD_ENV } from "@t3tools/contracts/legacyNames";
-import { ENV } from "@t3tools/contracts/names";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ResourceMonitorProcessTableEntry } from "@t3tools/contracts/resourceTelemetry";
-import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { OLD_ENV } from "@meshrouter/contracts/legacyNames";
+import { ENV } from "@meshrouter/contracts/names";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ResourceMonitorProcessTableEntry } from "@meshrouter/contracts/resourceTelemetry";
+import { ClaudeSettings, CodexSettings } from "@meshrouter/contracts/settings";
 import {
   DEFAULT_TERMINAL_ID,
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
@@ -45,16 +45,16 @@ import {
   type TerminalSessionStatus,
   type TerminalSummary,
   type TerminalWriteInput,
-} from "@t3tools/contracts/terminal";
-import { makeKeyedCoalescingWorker } from "@t3tools/shared/KeyedCoalescingWorker";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { AgentScope } from "@t3tools/shared/AgentScope";
-import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution, mergePathEntries } from "@t3tools/shared/shell";
+} from "@meshrouter/contracts/terminal";
+import { makeKeyedCoalescingWorker } from "@meshrouter/shared/KeyedCoalescingWorker";
+import * as KeyedLock from "@meshrouter/shared/KeyedLock";
+import { AgentScope } from "@meshrouter/shared/AgentScope";
+import { stripAppImageRuntimeEnv } from "@meshrouter/shared/appImageRuntimeEnv";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { SpawnExecutableResolution, mergePathEntries } from "@meshrouter/shared/shell";
 
-import { acpRegistryManagedBinaryDirectories } from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
+import { acpRegistryManagedBinaryDirectories } from "@meshrouter/provider-acp-registry/server/AcpRegistrySupport";
+import { getTerminalLabel } from "@meshrouter/shared/terminalLabels";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -85,7 +85,7 @@ import { writeTerminalBrowserCommand } from "./browserCommand.ts";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
-} from "@t3tools/provider-core/server/instanceEnvironment";
+} from "@meshrouter/provider-core/server/instanceEnvironment";
 import {
   resolveCodexHomeLayout,
   withCodexSqliteHome,
@@ -95,13 +95,13 @@ import { inheritedTerminalCredentialNames } from "../provider/providerAccountFol
 import type { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { increment, terminalSessionsTotal } from "../observability/Metrics.ts";
-import { expandHomeVariable } from "@t3tools/provider-core/server/pathExpansion";
+import { expandHomeVariable } from "@meshrouter/provider-core/server/pathExpansion";
 import * as ProcessRunner from "../processRunner.ts";
 import * as WindowsProcessTable from "../process/windowsProcessTable.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as NativeTelemetryClient from "../resourceTelemetry/NativeTelemetryClient.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
-import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
+import * as PtyAdapter from "@meshrouter/shared/PtyAdapter";
 
 export {
   TerminalCwdError,
@@ -201,7 +201,9 @@ class TerminalProcessSignalError extends Schema.TaggedError<TerminalProcessSigna
 
 export class TerminalCwdRecovery extends Context.Reference<
   (error: TerminalCwdNotFoundError) => Effect.Effect<void, TerminalCwdNotFoundError>
->("t3/terminal/TerminalCwdRecovery", { defaultValue: () => (error) => Effect.fail(error) }) {}
+>("meshrouter/terminal/TerminalCwdRecovery", {
+  defaultValue: () => (error) => Effect.fail(error),
+}) {}
 
 export class TerminalManager extends Context.Service<
   TerminalManager,
@@ -295,7 +297,7 @@ export class TerminalManager extends Context.Service<
       listener: (event: TerminalMetadataStreamEvent) => Effect.Effect<void>,
     ) => Effect.Effect<() => void>;
   }
->()("t3/terminal/Manager/TerminalManager") {}
+>()("meshrouter/terminal/Manager/TerminalManager") {}
 
 interface TerminalSubprocessInspectResult {
   readonly hasRunningSubprocess: boolean;
@@ -2115,7 +2117,7 @@ function shouldExcludeTerminalEnvKey(key: string): boolean {
   return TERMINAL_ENV_BLOCKLIST.has(normalizedKey);
 }
 
-// `npx t3` exports the launching Node's own prefix as npm_config_prefix. In a terminal it makes nvm
+// `npx meshrouter` exports the launching Node's own prefix as npm_config_prefix. In a terminal it makes nvm
 // refuse to switch, or sends global installs to that Node. Any other prefix is the user's choice.
 function launcherNpmPrefix(
   baseEnv: NodeJS.ProcessEnv,
@@ -2165,7 +2167,7 @@ function createTerminalSpawnEnv(
   }
   // The server inherits its launcher's identity (e.g. Apple_Terminal); shells
   // and tools inside the integrated terminal should see MeshRouter instead.
-  spawnEnv.TERM_PROGRAM = "t3code";
+  spawnEnv.TERM_PROGRAM = "meshrouter";
   spawnEnv.TERM_PROGRAM_VERSION = packageJson.version;
   if (runtimeEnv) {
     for (const [key, value] of Object.entries(withBothEnvNames(runtimeEnv))) {
@@ -3755,7 +3757,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
               shellResolver,
               platform,
               baseEnv,
-              session.runtimeEnv?.T3CODE_TERMINAL_SHELL ?? baseEnv.T3CODE_TERMINAL_SHELL,
+              session.runtimeEnv?.MESHROUTER_TERMINAL_SHELL ?? baseEnv.MESHROUTER_TERMINAL_SHELL,
             ).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
               withShellPreparationTimeout,

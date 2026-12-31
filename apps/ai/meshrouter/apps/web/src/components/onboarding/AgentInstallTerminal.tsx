@@ -1,11 +1,11 @@
 /**
  * A terminal in the page with a setup command typed into it, which the person runs themselves.
  */
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { AuthTerminalOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerConfig, ServerProvider } from "@meshrouter/contracts/server";
 import * as Schema from "effect/Schema";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -76,7 +76,7 @@ export function AgentInstallTerminal({
   const commandStartedRef = useRef(false);
   const handleCommandFinished = useEffectEvent(onCommandFinished);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the shell stays open after an install or sign-in, so its command exiting is the only signal to check the agent again
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- the shell stays open after an install or sign-in, so its command exiting is the only signal to check the agent again
   useEffect(() => {
     if (commandRunning) {
       commandStartedRef.current = true;
@@ -88,7 +88,7 @@ export function AgentInstallTerminal({
 
   // StrictMode can finish a cancelled open after replacement setup; it must not close or pre-type into that
   // session.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the setup PTY, types the command into it, and closes it on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- opens the setup PTY, types the command into it, and closes it on cleanup
   useEffect(() => {
     const generation = setupGenerationRef.current + 1;
     setupGenerationRef.current = generation;

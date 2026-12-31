@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
+import { environmentIdsKey, refreshUsageLimits } from "@meshrouter/client-runtime/state/usage";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -62,13 +62,13 @@ function useLimitRefresh() {
     );
   });
   const schedule = useRef<ReturnType<typeof limitsRefreshSchedule> | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the computers' limits on a timer
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- polls the computers' limits on a timer
   useEffect(() => {
     const started = limitsRefreshSchedule(() => refreshLimits(false), SETTLE_MS, REFRESH_MS);
     schedule.current = started;
     return started.stop;
   }, [refreshLimits]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a computer that connects later is read then
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a computer that connects later is read then
   useEffect(() => {
     if (connectedKey !== "") schedule.current?.connectionsChanged();
   }, [connectedKey]);

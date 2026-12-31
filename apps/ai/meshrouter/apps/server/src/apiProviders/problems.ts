@@ -1,4 +1,4 @@
-import type { ApiHarness, ApiProviderEndpointProblem } from "@t3tools/shared/apiProviders";
+import type { ApiHarness, ApiProviderEndpointProblem } from "@meshrouter/shared/apiProviders";
 
 export const apiHarnessOf = (driver: string): ApiHarness | undefined =>
   driver === "claudeAgent" || driver === "codex" || driver === "pi" ? driver : undefined;

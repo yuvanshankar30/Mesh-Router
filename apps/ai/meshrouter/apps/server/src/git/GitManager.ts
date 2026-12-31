@@ -22,7 +22,11 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as NodeUtil from "node:util";
-import { type ProjectId, type ThreadId, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+import {
+  type ProjectId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@meshrouter/contracts/baseSchemas";
 import {
   GitActionProgressEvent,
   GitActionProgressPhase,
@@ -44,23 +48,26 @@ import {
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
   type GitManagerFailureReason,
-} from "@t3tools/contracts/git";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { BRANCH_PREFIX } from "@t3tools/contracts/names";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/git";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { BRANCH_PREFIX } from "@meshrouter/contracts/names";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import type {
   PullRequestDetail,
   PullRequestDiffResult,
   PullRequestRef,
-} from "@t3tools/contracts/pullRequest";
-import type { SourceControlWritingStyleSettings } from "@t3tools/contracts/settings";
-import { SourceControlProviderError, type ChangeRequest } from "@t3tools/contracts/sourceControl";
-import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/contracts/pullRequest";
+import type { SourceControlWritingStyleSettings } from "@meshrouter/contracts/settings";
+import {
+  SourceControlProviderError,
+  type ChangeRequest,
+} from "@meshrouter/contracts/sourceControl";
+import type { ThreadPullRequestKey } from "@meshrouter/contracts/threadPullRequest";
 import {
   hasProjectSettingsOverrides,
   resolveProjectSettings,
-} from "@t3tools/shared/projectSettings";
+} from "@meshrouter/shared/projectSettings";
 import {
   mergeGitStatusParts,
   pullRequestBranchName,
@@ -68,12 +75,12 @@ import {
   sanitizeBranchFragment,
   sanitizeFeatureBranchName,
   WORKTREE_BRANCH_PREFIXES,
-} from "@t3tools/shared/git";
-import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
+} from "@meshrouter/shared/git";
+import { isSshRemoteUrl } from "@meshrouter/shared/sourceControl";
 import {
   type ChangeRequestTerminology,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/source-control-core/shared/definition";
 import {
   normalizeThreadPullRequestKey,
   threadPullRequestKeyOf,
@@ -85,7 +92,7 @@ import {
   renderHistory,
   limitCommandOutput,
   selectHistory,
-} from "@t3tools/provider-core/server/handoffBudget";
+} from "@meshrouter/provider-core/server/handoffBudget";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import {
   conventionalCommitsTextGenerationPolicy,
@@ -95,20 +102,21 @@ import {
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import type { ProviderChangeRequestActivity } from "@t3tools/source-control-core/server/PullRequestProvider";
+import type { ProviderChangeRequestActivity } from "@meshrouter/source-control-core/server/PullRequestProvider";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { extractBranchNameFromRemoteRef } from "./remoteRefs.ts";
 import { detachStackFrame } from "./detachStackFrame.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isAliasOfUpstreamHead, isNonRepositoryGitStderr } from "../vcs/GitVcsDriverCore.ts";
-import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as SourceControlProvider from "@meshrouter/source-control-core/server/SourceControlProvider";
+import * as SourceControlRateLimit from "@meshrouter/source-control-core/server/SourceControlRateLimit";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import type { WithLocalChanges } from "../workspace/workspaceLease.ts";
+import { OLD_BRANCH_CONFIG } from "@meshrouter/contracts/legacyNames";
 
 export interface GitActionProgressReporter {
   readonly publish: (event: GitActionProgressEvent) => Effect.Effect<void, never>;
@@ -330,7 +338,7 @@ export class GitManager extends Context.Service<
       Scope.Scope
     >;
   }
->()("t3/git/GitManager") {}
+>()("meshrouter/git/GitManager") {}
 
 const COMMIT_TIMEOUT_MS = 10 * 60_000;
 const MAX_PROGRESS_TEXT_LENGTH = 500;
@@ -386,7 +394,7 @@ interface SharedPrLookupGitReads {
 }
 
 const prLookupGitReads = Context.Reference<SharedPrLookupGitReads | null>(
-  "t3/GitManager/prLookupGitReads",
+  "meshrouter/GitManager/prLookupGitReads",
   { defaultValue: () => null },
 );
 
@@ -2871,7 +2879,10 @@ export const make = Effect.gen(function* () {
     upstreamRef: string | null,
     headContext: Pick<BranchHeadContext, "isCrossRepository" | "remoteName">,
   ) {
-    const configuredRef = yield* gitCore.readConfigValue(cwd, `branch.${branch}.t3-merge-base-ref`);
+    const configuredRef = yield* gitCore.readConfigValue(
+      cwd,
+      `branch.${branch}.${OLD_BRANCH_CONFIG}merge-base-ref`,
+    );
     if (configuredRef?.startsWith("refs/heads/") || configuredRef?.startsWith("refs/remotes/")) {
       const configuredBranch = yield* gitCore.resolveBranchName(cwd, configuredRef);
       if (configuredBranch) return { baseBranch: configuredBranch, baseRef: configuredRef };
@@ -3330,7 +3341,7 @@ export const make = Effect.gen(function* () {
     });
     const bodyFile = path.join(
       tempDir,
-      `t3code-pr-body-${process.pid}-${yield* randomUUIDv4(cwd)}.md`,
+      `meshrouter-pr-body-${process.pid}-${yield* randomUUIDv4(cwd)}.md`,
     );
     yield* fileSystem.writeFileString(bodyFile, generated.body).pipe(
       Effect.mapError(
@@ -3541,7 +3552,7 @@ export const make = Effect.gen(function* () {
       preferredName: companion.repository.split("/")[0] || "private",
       url: companion.url,
     });
-    // Recorded before the push, so a later push of this branch, by T3 or by plain `git push`,
+    // Recorded before the push, so a later push of this branch, by MeshRouter or by plain `git push`,
     // goes to the companion too and never publishes the branch.
     const pushRemoteKey = `branch.${branch}.pushRemote`;
     const readPushRemote = gitCore
@@ -3620,7 +3631,7 @@ export const make = Effect.gen(function* () {
     }
     const bodyFile = path.join(
       tempDir,
-      `t3code-pr-body-${process.pid}-${yield* randomUUIDv4(cwd)}.md`,
+      `meshrouter-pr-body-${process.pid}-${yield* randomUUIDv4(cwd)}.md`,
     );
     yield* fileSystem.writeFileString(bodyFile, input.body).pipe(
       Effect.mapError((cause) =>
@@ -4249,7 +4260,8 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const checkedOutPullRequestKey = (branch: string) => `branch.${branch}.t3-pull-request`;
+  const checkedOutPullRequestKey = (branch: string) =>
+    `branch.${branch}.${OLD_BRANCH_CONFIG}pull-request`;
 
   const branchPullRequest: GitManager["Service"]["branchPullRequest"] = Effect.fn(
     "branchPullRequest",

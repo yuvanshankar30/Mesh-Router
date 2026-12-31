@@ -1,5 +1,5 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 
 import { welcomeAgentState } from "../onboarding/welcomePage.logic";
 import { welcomeSetupFor } from "../onboarding/welcomeSetup.logic";

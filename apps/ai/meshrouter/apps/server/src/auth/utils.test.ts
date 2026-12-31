@@ -1,4 +1,4 @@
-import { OLD_SESSION_COOKIE } from "@t3tools/contracts/legacyNames";
+import { OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -110,7 +110,7 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 5775,
       host: "127.0.0.1",
-      instanceKey: "/tmp/t3-agent-one",
+      instanceKey: "/tmp/mesh-agent-one",
       environmentId: "environment-one",
       development: true,
     });
@@ -118,7 +118,7 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 5775,
       host: "127.0.0.1",
-      instanceKey: "/tmp/t3-agent-two",
+      instanceKey: "/tmp/mesh-agent-two",
       environmentId: "environment-two",
       development: true,
     });
@@ -134,7 +134,7 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 3773,
       host: "192.168.1.50",
-      instanceKey: "/srv/t3-one",
+      instanceKey: "/srv/mesh-one",
       environmentId: "environment-one",
       development: false,
     });
@@ -142,7 +142,7 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 5775,
       host: "192.168.1.50",
-      instanceKey: "/srv/t3-two",
+      instanceKey: "/srv/mesh-two",
       environmentId: "environment-two",
       development: false,
     });

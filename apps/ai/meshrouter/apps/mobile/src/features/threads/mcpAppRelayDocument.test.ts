@@ -1,5 +1,5 @@
-import { OLD_FRAME_FIELD } from "@t3tools/contracts/legacyNames";
-import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@t3tools/shared/mcpApp";
+import { OLD_FRAME_FIELD } from "@meshrouter/contracts/legacyNames";
+import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@meshrouter/shared/mcpApp";
 import { expect, it, vi } from "vite-plus/test";
 
 import { mcpAppRelayDocument } from "./mcpAppRelayDocument";
@@ -40,7 +40,7 @@ function runRelay() {
     addEventListener: (type: string, listener: Listener) => {
       listeners.set(type, listener);
     },
-    __t3McpAppReceive: undefined as ((message: unknown) => void) | undefined,
+    __meshMcpAppReceive: undefined as ((message: unknown) => void) | undefined,
   };
   // The relay exists only as page source; this runs that source.
   new Function("window", "document", "navigator", "location", script)(
@@ -55,7 +55,7 @@ function runRelay() {
     fromFrame: (data: unknown, ports: ReadonlyArray<unknown> = []) =>
       listeners.get("message")!({ source: frameWindow, data, ports }),
     frameLoaded: () => listeners.get("frame:load")!({}),
-    toApp: (message: unknown) => page.__t3McpAppReceive!(message),
+    toApp: (message: unknown) => page.__meshMcpAppReceive!(message),
   };
 }
 

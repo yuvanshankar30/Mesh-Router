@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Runs the generated runner in a real shell.
-import { NOT_OUR_RELEASES_SH } from "@t3tools/contracts/legacyNames";
+import { NOT_OUR_RELEASES_SH } from "@meshrouter/contracts/legacyNames";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
@@ -10,11 +10,11 @@ import * as NodePath from "node:path";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
-import { DATABASE_MIGRATION_PROGRESS_MESSAGE } from "@t3tools/shared/databaseMigrationLog";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
+import { DATABASE_MIGRATION_PROGRESS_MESSAGE } from "@meshrouter/shared/databaseMigrationLog";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import * as NetService from "@meshrouter/shared/Net";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -129,22 +129,22 @@ describe("ssh tunnel scripts", () => {
       "v1.2.3",
     ]) {
       assert.throws(
-        () => SshTunnel.buildRemoteT3RunnerScript({ archiveVersion }),
+        () => SshTunnel.buildRemoteMeshRunnerScript({ archiveVersion }),
         SshTunnel.SshInvalidArchiveVersionError,
         undefined,
         archiveVersion,
       );
     }
     assert.include(
-      SshTunnel.buildRemoteT3RunnerScript(ARCHIVE),
-      "T3_ARCHIVE_VERSION='1.2.3-preview.20260911.4'",
+      SshTunnel.buildRemoteMeshRunnerScript(ARCHIVE),
+      "MESH_ARCHIVE_VERSION='1.2.3-preview.20260911.4'",
     );
   });
 
   it.each([false, true])(
     "checks mirror failures and upstream redirects (redirect: %s)",
     (redirect) => {
-      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-runner-"));
       try {
         const bin = NodePath.join(root, "bin");
         NodeFS.mkdirSync(bin);
@@ -161,12 +161,12 @@ describe("ssh tunnel scripts", () => {
             : "#!/bin/sh\nexit 22\n",
           { mode: 0o755 },
         );
-        const runner = NodePath.join(root, "run-t3.sh");
+        const runner = NodePath.join(root, "run-meshrouter.sh");
         NodeFS.writeFileSync(
           runner,
-          SshTunnel.buildRemoteT3RunnerScript({
+          SshTunnel.buildRemoteMeshRunnerScript({
             ...ARCHIVE,
-            releaseBaseUrl: "https://mirror-user:mirror-secret@mirror.example/t3",
+            releaseBaseUrl: "https://mirror-user:mirror-secret@mirror.example/meshrouter",
           }),
         );
         const result = NodeChildProcess.spawnSync("sh", [runner, "--version"], {
@@ -174,7 +174,7 @@ describe("ssh tunnel scripts", () => {
           env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
         });
         assert.notEqual(result.status, 0);
-        assert.include(result.stderr, redirect ? "Download refused" : "mirror.example/t3");
+        assert.include(result.stderr, redirect ? "Download refused" : "mirror.example/meshrouter");
         assert.notInclude(result.stderr, "mirror-secret");
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });
@@ -187,7 +187,7 @@ describe("ssh tunnel scripts", () => {
     `https://github.com/${NOT_OUR_OWNER}/app/releases/download`,
     `https://Releases.${NOT_OUR_SITE?.toUpperCase()}/download`,
   ])("does not download from a missing or upstream release address %s", (releaseBaseUrl) => {
-    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-runner-"));
     try {
       const bin = NodePath.join(root, "bin");
       NodeFS.mkdirSync(bin);
@@ -199,10 +199,10 @@ describe("ssh tunnel scripts", () => {
           mode: 0o755,
         });
       }
-      const runner = NodePath.join(root, "run-t3.sh");
+      const runner = NodePath.join(root, "run-meshrouter.sh");
       NodeFS.writeFileSync(
         runner,
-        SshTunnel.buildRemoteT3RunnerScript(
+        SshTunnel.buildRemoteMeshRunnerScript(
           releaseBaseUrl === undefined ? ARCHIVE : { ...ARCHIVE, releaseBaseUrl },
         ),
       );
@@ -241,7 +241,12 @@ describe("ssh tunnel scripts", () => {
       NodeFS.writeFileSync(NodePath.join(home, "ssh-executable"), launcher + "\n");
       const result = NodeChildProcess.spawnSync(
         "sh",
-        ["-c", SshTunnel.buildRemoteT3RunnerScript({ archiveVersion: version }), "runner", "serve"],
+        [
+          "-c",
+          SshTunnel.buildRemoteMeshRunnerScript({ archiveVersion: version }),
+          "runner",
+          "serve",
+        ],
         {
           encoding: "utf8",
           timeout: 25_000,
@@ -263,12 +268,12 @@ describe("ssh tunnel scripts", () => {
   it.each([
     { product: "MeshRouter", native: true, installed: ARCHIVE.archiveVersion, reuses: true },
     { product: "MeshRouter", native: true, installed: "9.9.9", reuses: false },
-    { product: "t3", native: true, installed: ARCHIVE.archiveVersion, reuses: false },
-    { product: "t3", native: false, installed: ARCHIVE.archiveVersion, reuses: false },
+    { product: "meshrouter", native: true, installed: ARCHIVE.archiveVersion, reuses: false },
+    { product: "meshrouter", native: false, installed: ARCHIVE.archiveVersion, reuses: false },
   ])(
     "reuses an installed $product binary only when it identifies as MeshRouter at the requested version ($installed, native: $native)",
     ({ product, native, installed, reuses }) => {
-      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mesh-ssh-runner-"));
       try {
         const bin = NodePath.join(root, "bin");
         NodeFS.mkdirSync(bin);
@@ -286,12 +291,12 @@ describe("ssh tunnel scripts", () => {
           });
         }
         NodeFS.writeFileSync(
-          NodePath.join(bin, "t3"),
-          `#!/bin/sh\ncase "$1" in --version) : > "$HOME/../probed"; echo "${product} v${installed}"; exit 0 ;; *) echo "host t3 $*" ;; esac\n`,
+          NodePath.join(bin, "meshrouter"),
+          `#!/bin/sh\ncase "$1" in --version) : > "$HOME/../probed"; echo "${product} v${installed}"; exit 0 ;; *) echo "host meshrouter $*" ;; esac\n`,
           { mode: 0o755 },
         );
-        const runner = NodePath.join(root, "run-t3.sh");
-        NodeFS.writeFileSync(runner, SshTunnel.buildRemoteT3RunnerScript(ARCHIVE));
+        const runner = NodePath.join(root, "run-meshrouter.sh");
+        NodeFS.writeFileSync(runner, SshTunnel.buildRemoteMeshRunnerScript(ARCHIVE));
         const result = NodeChildProcess.spawnSync("sh", [runner, "serve"], {
           encoding: "utf8",
           env: { HOME: NodePath.join(root, "home"), PATH: `${bin}:${process.env.PATH ?? ""}` },
@@ -299,7 +304,7 @@ describe("ssh tunnel scripts", () => {
         assert.equal(NodeFS.existsSync(probed), native);
         if (reuses) {
           assert.equal(result.status, 0);
-          assert.equal(result.stdout, "host t3 serve\n");
+          assert.equal(result.stdout, "host meshrouter serve\n");
         } else {
           assert.notEqual(result.status, 0);
           assert.include(result.stderr, "MeshRouter has no downloads yet");
@@ -349,7 +354,7 @@ describe("ssh tunnel scripts", () => {
     const target = {
       alias: "devbox",
       hostname: "devbox.example.com",
-      username: "julius",
+      username: "jordan",
       port: 2222,
     } as const;
     const spawner = ChildProcessSpawner.make(() =>
@@ -372,7 +377,7 @@ describe("ssh tunnel scripts", () => {
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ssh-login-" });
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-ssh-login-" });
         const startupFile = `${directory}/bash-env`;
         const bash = `${directory}/bash`;
         // System profiles can reset HOME. Suppress profile reads while BASH_ENV
@@ -381,7 +386,7 @@ describe("ssh tunnel scripts", () => {
         yield* fs.chmod(bash, 0o755);
         yield* fs.writeFileString(
           startupFile,
-          "if shopt -q login_shell; then export T3_SSH_LOGIN_ENV=loaded; fi\n",
+          "if shopt -q login_shell; then export MESH_SSH_LOGIN_ENV=loaded; fi\n",
         );
         const target = { alias: "login-test", hostname: "login-test", username: null, port: null };
         const remoteCommands: string[] = [];
@@ -400,7 +405,7 @@ describe("ssh tunnel scripts", () => {
         );
         yield* fs.writeFileString(
           `${directory}/.zprofile`,
-          "if [[ -o login ]]; then export T3_SSH_LOGIN_ENV=loaded; fi\n",
+          "if [[ -o login ]]; then export MESH_SSH_LOGIN_ENV=loaded; fi\n",
         );
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const cases = [
@@ -437,11 +442,11 @@ describe("ssh tunnel scripts", () => {
                 SHELL: shell,
                 BASH_ENV: startupFile,
                 ZDOTDIR: directory,
-                T3_SSH_LOGIN_ENV: "",
+                MESH_SSH_LOGIN_ENV: "",
               },
               stdin: {
                 stream: Stream.make(
-                  new TextEncoder().encode('printf "%s:%s" "${T3_SSH_LOGIN_ENV:-missing}" "$1"'),
+                  new TextEncoder().encode('printf "%s:%s" "${MESH_SSH_LOGIN_ENV:-missing}" "$1"'),
                 ),
                 endOnDone: true,
               },
@@ -901,7 +906,7 @@ describe("ssh tunnel scripts", () => {
     },
     {
       name: "asks for a password when the server rejects every key",
-      stderr: "julius@devbox: Permission denied (publickey,password).\r\n",
+      stderr: "jordan@devbox: Permission denied (publickey,password).\r\n",
       expectedPromptAttempts: [1],
     },
   ])("$name", ({ stderr, expectedPromptAttempts }) =>
@@ -1071,7 +1076,7 @@ describe("ssh tunnel scripts", () => {
     "when the tunnel cannot sign in again, $name",
     ({ masterLive }) =>
       Effect.gen(function* () {
-        const denied = "julius@devbox: Permission denied (publickey,keyboard-interactive).\n";
+        const denied = "jordan@devbox: Permission denied (publickey,keyboard-interactive).\n";
         const openedForwards: Array<string | undefined> = [];
         const cancelledForwards: Array<string | undefined> = [];
         const spawner = ChildProcessSpawner.make((command) =>
@@ -1085,7 +1090,7 @@ describe("ssh tunnel scripts", () => {
               stderr: Stream.make(new TextEncoder().encode(stderr)),
             });
             if (args.includes("-G")) {
-              return makeSuccessfulProcess("hostname devbox\ncontrolpath /tmp/t3-cm\n");
+              return makeSuccessfulProcess("hostname devbox\ncontrolpath /tmp/mesh-cm\n");
             }
             if (muxCommand === "check") {
               return masterLive
@@ -1195,9 +1200,9 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stale-pid-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-stale-pid-" });
       const home = `${root}/home`;
-      const fakeServer = `${root}/fake-t3.cjs`;
+      const fakeServer = `${root}/fake-meshrouter.cjs`;
       yield* fs.makeDirectory(home, { recursive: true });
       yield* fs.writeFileString(fakeServer, FAKE_SERVER);
       // Runs the remote command locally under the temp HOME. setsid keeps a launched server alive
@@ -1416,10 +1421,10 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
 
 // Reuse decisions live in generated shell, so drive the real launch script in
 // a temporary HOME. Each archive version gets a pre-installed fake runtime
-// whose server writes the default runtime file the way `t3 serve` does.
+// whose server writes the default runtime file the way `meshrouter serve` does.
 describe("archive launch script", () => {
   const windowsHost = HostProcess.Platform.defaultValue() === "win32";
-  const FAKE_T3 = `const fs = require("node:fs");
+  const FAKE_MESH = `const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
@@ -1543,22 +1548,22 @@ const canBind = (port) =>
   const prepareLaunch = (versions: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-archive-launch-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-archive-launch-" });
       const home = `${root}/home`;
       const stateDir = `${home}/${OLD_FOLDER}/ssh-launch/test-state`;
-      const fakeT3 = `${root}/fake-t3.cjs`;
+      const fakeMesh = `${root}/fake-meshrouter.cjs`;
       yield* fs.makeDirectory(stateDir, { recursive: true });
       yield* fs.writeFileString(`${stateDir}/port`, `${yield* freeLoopbackPort}\n`);
-      yield* fs.writeFileString(fakeT3, FAKE_T3);
+      yield* fs.writeFileString(fakeMesh, FAKE_MESH);
       for (const version of versions) {
         const runtimeDir = `${home}/${OLD_FOLDER}/runtime/versions/${version}`;
         yield* fs.makeDirectory(runtimeDir, { recursive: true });
         // The runner gets only HOME, so `node` would resolve on sh's default PATH, which may not have it.
         yield* fs.writeFileString(
-          `${runtimeDir}/t3`,
-          `#!/bin/sh\nexec '${process.execPath}' '${fakeT3}' '${version}' "$@"\n`,
+          `${runtimeDir}/meshrouter`,
+          `#!/bin/sh\nexec '${process.execPath}' '${fakeMesh}' '${version}' "$@"\n`,
         );
-        yield* fs.chmod(`${runtimeDir}/t3`, 0o755);
+        yield* fs.chmod(`${runtimeDir}/meshrouter`, 0o755);
         yield* fs.writeFileString(`${runtimeDir}/.install-complete`, `${version}\n`);
       }
       const readManagedPid = fs
@@ -1908,7 +1913,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const realSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stop-zombie-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "mesh-stop-zombie-" });
       const home = `${root}/home`;
       const target = { alias: "devbox", hostname: "devbox", username: null, port: null } as const;
       const stateDir = `${home}/${OLD_FOLDER}/ssh-launch/${yield* remoteStateKey(target)}`;

@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { PLUGINS_PAGE_SIZE } from "@t3tools/contracts/plugins";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { PLUGINS_PAGE_SIZE } from "@meshrouter/contracts/plugins";
 
 import { cn } from "../../lib/utils";
 import { pluginsEnvironment } from "../../state/plugins";

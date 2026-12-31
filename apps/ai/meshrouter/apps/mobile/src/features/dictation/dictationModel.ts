@@ -58,7 +58,7 @@ export interface DictationLanguageOption {
   readonly label: string;
 }
 
-/* oxlint-disable t3code/no-untranslated-copy -- each language is listed under its own name */
+/* oxlint-disable meshrouter/no-untranslated-copy -- each language is listed under its own name */
 export const DICTATION_LANGUAGES: readonly DictationLanguageOption[] = [
   { code: "en", label: "English" },
   { code: "es", label: "Español" },
@@ -90,7 +90,7 @@ export const DICTATION_LANGUAGES: readonly DictationLanguageOption[] = [
   { code: "hu", label: "Magyar" },
   { code: "ca", label: "Català" },
 ];
-/* oxlint-enable t3code/no-untranslated-copy */
+/* oxlint-enable meshrouter/no-untranslated-copy */
 
 /** What the model on the iPhone doesn't know, of the languages above. The engine has its whole list. */
 const NOT_ON_PHONE = new Set([

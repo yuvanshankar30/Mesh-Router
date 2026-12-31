@@ -109,7 +109,7 @@ export function RenderFailureView(
       <Text
         textRole="pageTitle"
         accessibilityRole="header"
-        className="text-center font-t3-semibold"
+        className="text-center font-mesh-semibold"
       >
         {title}
       </Text>

@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginItem } from "@t3tools/contracts/plugins";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PluginItem } from "@meshrouter/contracts/plugins";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { CheckIcon } from "lucide-react";

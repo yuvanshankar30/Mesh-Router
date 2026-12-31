@@ -12,11 +12,11 @@ import {
   type McpServerDraftProblem,
   type McpServerFormMode,
   type McpVariableDraft,
-} from "@t3tools/client-runtime/mcp-server-form";
-import { canSetMcpStartup } from "@t3tools/client-runtime/tools-settings";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { PluginMcpServer } from "@t3tools/contracts/plugins";
+} from "@meshrouter/client-runtime/mcp-server-form";
+import { canSetMcpStartup } from "@meshrouter/client-runtime/tools-settings";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { isManagedSettingPath } from "@meshrouter/contracts/managedPolicy";
+import type { PluginMcpServer } from "@meshrouter/contracts/plugins";
 import { getMessages, T, useGT, useMessages } from "gt-react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";

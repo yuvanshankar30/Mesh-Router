@@ -6,13 +6,13 @@ import {
   COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   type ComposerContextId,
   type PreviewAnnotationContextRecord,
-} from "@t3tools/contracts/composerContext";
-import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@meshrouter/contracts/ipc";
 import {
   sanitizeComposerContextLabel,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
+} from "@meshrouter/shared/composerContextReferences";
+import { graphemeCutIndex, trimCutPrefix } from "@meshrouter/shared/String";
 import { type M, mSource, msg } from "gt-i18n";
 
 import {

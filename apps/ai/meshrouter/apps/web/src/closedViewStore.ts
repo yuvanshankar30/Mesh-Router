@@ -1,8 +1,8 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { INCOGNITO_BROWSER_PROFILE_ID } from "@t3tools/contracts/browserProfile";
-import { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
-import { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@meshrouter/contracts/browserProfile";
+import { ChatFileAttachment } from "@meshrouter/contracts/chatAttachment";
+import { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { PreviewSessionSnapshot } from "@meshrouter/contracts/preview";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -11,6 +11,7 @@ import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
 import { createMemoryStorage, resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export type ClosedView =
   | {
@@ -159,7 +160,7 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
         }),
     }),
     {
-      name: "t3code:closed-views:v2",
+      name: `${OLD_KEY}:closed-views:v2`,
       storage: createJSONStorage(() => {
         try {
           return resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);

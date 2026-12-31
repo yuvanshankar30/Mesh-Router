@@ -1,6 +1,6 @@
 import { act, render, type Screen } from "../../../test/render";
-import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { AuthSourceControlWriteScope } from "@meshrouter/contracts/auth";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -35,8 +35,8 @@ vi.mock(import("~/state/pullRequests"), async (original) => ({
       targets.length === 0
         ? []
         : [
-            { login: "julius", name: "Julius", avatarUrl: null },
-            { login: "theo", name: "Theo", avatarUrl: null },
+            { login: "jordan", name: "Jordan", avatarUrl: null },
+            { login: "tara", name: "Tara", avatarUrl: null },
           ],
     references:
       targets.length === 0
@@ -123,30 +123,30 @@ it("completes @mentions, also in parentheses, and !references on Enter, and Esca
   await using screen = await openEditor({ value: "" });
   const textarea = screen.container.querySelector("textarea")!;
   await userEvent.type(textarea, "Thanks @ju");
-  await expect.element(page.getByRole("option", { name: /julius/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /jordan/ })).toBeVisible();
 
   await userEvent.keyboard("{Enter}");
-  expect(textarea.value).toBe("Thanks @julius ");
+  expect(textarea.value).toBe("Thanks @jordan ");
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
 
   await userEvent.type(textarea, "and @");
-  await expect.element(page.getByRole("option", { name: /theo/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /tara/ })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
   await userEvent.type(textarea, "t");
-  await expect.element(page.getByRole("option", { name: /theo/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /tara/ })).toBeVisible();
 
   await userEvent.type(textarea, " fixes !1");
   await expect.element(page.getByRole("option", { name: /Fix/ })).toBeVisible();
   await userEvent.keyboard("{Enter}");
-  expect(textarea.value).toBe("Thanks @julius and @t fixes !12 ");
+  expect(textarea.value).toBe("Thanks @jordan and @t fixes !12 ");
 
   await userEvent.type(textarea, "()");
   await userEvent.keyboard("{ArrowLeft}");
   await userEvent.type(textarea, "@th");
-  await expect.element(page.getByRole("option", { name: /theo/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /tara/ })).toBeVisible();
   await userEvent.keyboard("{Enter}");
-  expect(textarea.value).toBe("Thanks @julius and @t fixes !12 (@theo)");
+  expect(textarea.value).toBe("Thanks @jordan and @t fixes !12 (@tara)");
   expect(textarea.selectionStart).toBe(textarea.value.length - 1);
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
   expect(onCancel).not.toHaveBeenCalled();

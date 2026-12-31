@@ -1,5 +1,5 @@
-import type { InstalledPlugin } from "@t3tools/contracts/plugins";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { InstalledPlugin } from "@meshrouter/contracts/plugins";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

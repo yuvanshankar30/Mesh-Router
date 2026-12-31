@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- pairing asks the app registry; its modules cannot load in node */
-import { ListedComputerError } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- pairing asks the app registry; its modules cannot load in node */
+import { ListedComputerError } from "@meshrouter/client-runtime/connection";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
@@ -17,7 +17,7 @@ vi.mock("gt-react-native", () => ({
   useMessages: () => (text: string) => text,
   msg: (text: string) => text,
 }));
-vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+vi.mock("@meshrouter/client-runtime/state/runtime", () => ({
   runAtomCommand: async (_registry: unknown, _command: unknown, input: never) => mocks.pair(input),
 }));
 vi.mock("../connection/catalog", async () => {

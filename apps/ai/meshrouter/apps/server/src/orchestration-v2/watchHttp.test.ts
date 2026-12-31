@@ -5,13 +5,13 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
-import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@meshrouter/contracts/auth";
+import { EventId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@meshrouter/contracts/environmentHttp";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type * as ProviderAdapter from "@meshrouter/provider-core/server/ProviderAdapter";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -69,7 +69,7 @@ const serve = Effect.fnUntraced(function* (options?: {
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "watch-http-" });
   const database = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const support = McpToolkitSupport.makeMcpTestBaseLayer({
-    prefix: "t3-watch-test-",
+    prefix: "mesh-watch-test-",
     name: "watch-http",
     baseDir: root,
     adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([adapter]),
@@ -104,7 +104,7 @@ const serve = Effect.fnUntraced(function* (options?: {
       ),
     ).pipe(
       Layer.provideMerge(support),
-      Layer.provideMerge(ServerConfig.layerTest(root, { prefix: "t3-watch-test-" })),
+      Layer.provideMerge(ServerConfig.layerTest(root, { prefix: "mesh-watch-test-" })),
       Layer.provideMerge(
         HttpPlatform.layer.pipe(
           Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

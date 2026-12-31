@@ -1,6 +1,6 @@
-import { gateMountPath } from "@t3tools/shared/remote";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { gateMountPath } from "@meshrouter/shared/remote";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { isLocalLoopbackHost } from "@meshrouter/shared/hostClassification";
 import * as Option from "effect/Option";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

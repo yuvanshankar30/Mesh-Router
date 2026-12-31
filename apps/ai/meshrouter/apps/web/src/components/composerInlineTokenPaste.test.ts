@@ -1,11 +1,12 @@
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ComposerContextClipboardFragment } from "@t3tools/contracts/composerContextClipboard";
+import { OLD_CONTEXT_LINK, OLD_THREAD_LINK } from "@meshrouter/contracts/legacyNames";
+import { threadChipCopyTarget } from "@meshrouter/client-runtime/thread-reference";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ComposerContextClipboardFragment } from "@meshrouter/contracts/composerContextClipboard";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+} from "@meshrouter/shared/composerContextClipboard";
+import { threadContextRecord } from "@meshrouter/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
 import { importPastedComposerText, readPastedComposerClipboard } from "./composerInlineTokenPaste";
@@ -17,7 +18,7 @@ const thread = {
 const clipboard = (data: Record<string, string>) =>
   readPastedComposerClipboard({ getData: (type) => data[type] ?? "" });
 const chip = (title: string) =>
-  `[${title}](t3-context://v1/thread/${threadContextRecord(thread, title).contextId})`;
+  `[${title}](${OLD_CONTEXT_LINK}://v1/thread/${threadContextRecord(thread, title).contextId})`;
 
 /** Imports every record it is offered, as the composer does for a thread its agent can read. */
 const importAll =
@@ -54,9 +55,9 @@ describe("importPastedComposerText", () => {
     expect(paste(`${other} ${target.value}`).hasCopiedContext).toBe(true);
   });
 
-  it("makes a chip of a v2 link pasted without T3's clipboard format", () => {
+  it("makes a chip of a v2 link pasted without MeshRouter's clipboard format", () => {
     const text = importPastedComposerText(
-      clipboard({ "text/plain": "[Login](t3-thread://v2/env-1/thread-1)" }),
+      clipboard({ "text/plain": `[Login](${OLD_THREAD_LINK}://v2/env-1/thread-1)` }),
       importAll([]),
     );
     expect(text).toBe(chip("Login"));

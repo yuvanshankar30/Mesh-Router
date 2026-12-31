@@ -3,22 +3,22 @@ import {
   resolveSubagentMetadata,
   subagentCardDetail,
   subagentCardPreview,
-} from "@t3tools/client-runtime/state/subagent-display";
+} from "@meshrouter/client-runtime/state/subagent-display";
 import {
   isActiveSubagentStatus,
   promptTitle,
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
-} from "@t3tools/client-runtime/state/subagentRuntime";
-import { REASONING_EFFORT_OPTION_IDS } from "@t3tools/client-runtime/state/thread-execution";
+} from "@meshrouter/client-runtime/state/subagentRuntime";
+import { REASONING_EFFORT_OPTION_IDS } from "@meshrouter/client-runtime/state/thread-execution";
 import {
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { resolveSelectableModel } from "@t3tools/shared/model";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { ThreadSubagentOverviewRow } from "@meshrouter/client-runtime/state/thread-subagents";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { resolveSelectableModel } from "@meshrouter/shared/model";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

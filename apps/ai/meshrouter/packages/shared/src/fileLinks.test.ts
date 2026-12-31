@@ -55,8 +55,8 @@ describe("fileLinkLabelParts", () => {
 describe("parseFileUrlHref", () => {
   it.each([
     [
-      "file:///D:/Programme/t3code/OpenInPicker.tsx#L69",
-      "D:/Programme/t3code/OpenInPicker.tsx",
+      "file:///D:/Programme/meshrouter/OpenInPicker.tsx#L69",
+      "D:/Programme/meshrouter/OpenInPicker.tsx",
       "#L69",
     ],
     ["file://localhost/home/me/notes.md", "/home/me/notes.md", ""],
@@ -127,8 +127,8 @@ describe("resolvePathLinkTarget", () => {
 
   it("keeps Windows absolute paths with forward slashes unchanged", () => {
     expect(
-      resolvePathLinkTarget("C:/Users/julius/project/src/main.ts:12", "C:\\Users\\julius\\project"),
-    ).toBe("C:/Users/julius/project/src/main.ts:12");
+      resolvePathLinkTarget("C:/Users/jordan/project/src/main.ts:12", "C:\\Users\\jordan\\project"),
+    ).toBe("C:/Users/jordan/project/src/main.ts:12");
   });
 
   // regression: #19627 Windows home paths match case-insensitively

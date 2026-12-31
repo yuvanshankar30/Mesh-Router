@@ -1,14 +1,14 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
-import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
-import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@meshrouter/contracts/environment";
+import type { DesktopUpdateChannel } from "@meshrouter/contracts/ipc";
+import { managedUpdatesDenial } from "@meshrouter/client-runtime/contract-labels";
 import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { environmentSession } from "~/state/session";
 import {
@@ -16,12 +16,12 @@ import {
   splitMoreInfoLink,
   type ServerUpdateStage,
   type ServerUpdateState,
-} from "@t3tools/client-runtime/state/server";
+} from "@meshrouter/client-runtime/state/server";
 import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 import { CircleArrowUpIcon } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { type M, mSource, msg, T, useGT, useMessages } from "gt-react";
@@ -35,7 +35,7 @@ import { useServerConfigs } from "~/state/entities";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { environmentPresentations } from "~/state/presentation";
 import { ManagedControl } from "./ManagedPolicy";
-import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
+import { crossesReleaseTrack } from "@meshrouter/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -200,7 +200,7 @@ export function useServerUpdate() {
         description:
           selfUpdate === "desktop-managed"
             ? m(msg`Desktop app relaunched on ${{ version: result.value.targetVersion }}.`)
-            : m(msg`Reconnected on t3@${{ version: result.value.targetVersion }}.`),
+            : m(msg`Reconnected on meshrouter@${{ version: result.value.targetVersion }}.`),
       });
     }
     return { status: "updated" };
@@ -357,7 +357,7 @@ export function ServerUpdateAction({
     });
   };
 
-  // MeshRouter publishes no packages: `npx t3` would start the upstream project instead.
+  // MeshRouter publishes no packages: never run it with `npx`.
   const refusal = updatesDenial ?? (selfUpdate === null ? messages(rebuildNote) : undefined);
   if (refusal !== undefined) {
     return appearance === "icon" ? (

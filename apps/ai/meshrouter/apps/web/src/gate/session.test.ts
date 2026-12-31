@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const reload = vi.fn();
@@ -38,7 +39,7 @@ function fakeIndexedDb(blocked: boolean) {
   };
   return {
     databases: async () => [
-      { name: "t3code:connection-runtime" },
+      { name: `${OLD_KEY}:connection-runtime` },
       { name: "firebaseLocalStorageDb" },
     ],
     open: () => request({ objectStoreNames: [], close: () => {} }),
@@ -108,7 +109,7 @@ describe("gate session", () => {
       );
       Object.assign(window, { addEventListener: vi.fn() });
       session.installGateGuards();
-      local.setItem("t3code:composer-drafts:v1", "draft");
+      local.setItem(`${OLD_KEY}:composer-drafts:v1`, "draft");
       return {
         asked,
         request: (path: string) => {
@@ -116,7 +117,7 @@ describe("gate session", () => {
         },
       };
     }
-    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- a zero-delay macrotask boundary: the guard has then had its chance to wipe, which nothing else marks
+    // oxlint-disable-next-line meshrouter/no-real-time-wait-in-tests -- a zero-delay macrotask boundary: the guard has then had its chance to wipe, which nothing else marks
     const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     it("wipes nothing when only a computer says signed out", async () => {
@@ -124,7 +125,7 @@ describe("gate session", () => {
       await Promise.all([request("/env/pc/a"), request("/env/pc/b"), request("/env/pc/c")]);
       await settled();
       expect(asked).toHaveBeenCalledOnce();
-      expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
+      expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("draft");
       expect(reload).not.toHaveBeenCalled();
       // The next refusal is a new question.
       await request("/env/pc/a");
@@ -137,7 +138,7 @@ describe("gate session", () => {
       const { request } = guard(() => Promise.reject(new TypeError("offline")));
       await request("/env/pc/a");
       await settled();
-      expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
+      expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("draft");
       expect(reload).not.toHaveBeenCalled();
     });
 
@@ -146,7 +147,7 @@ describe("gate session", () => {
       await request("/env/pc/a");
       await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
       expect(asked).toHaveBeenCalledOnce();
-      expect(local.getItem("t3code:composer-drafts:v1")).toBeNull();
+      expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBeNull();
     });
 
     it("believes the gate's own answer without asking", async () => {
@@ -221,30 +222,30 @@ describe("gate session", () => {
       notificationMode: "notifications-and-sound",
       notificationsOnlyWhenNeeded: true,
     };
-    local.setItem("t3code:client-settings:v1", JSON.stringify(kept));
+    local.setItem(`${OLD_KEY}:client-settings:v1`, JSON.stringify(kept));
     await session.reloadSignedOut();
-    expect(JSON.parse(local.getItem("t3code:client-settings:v1")!)).toEqual(kept);
+    expect(JSON.parse(local.getItem(`${OLD_KEY}:client-settings:v1`)!)).toEqual(kept);
   });
 
   it("clears content, keeps view preferences and the sign-in, and blocks late saves", async () => {
-    local.setItem("t3code:composer-drafts:v1", "secret");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "secret");
     local.setItem("meshrouter:computers", "[]");
-    local.setItem("t3code:theme", "dark");
+    local.setItem(`${OLD_KEY}:theme`, "dark");
     local.setItem(
-      "t3code:client-settings:v1",
+      `${OLD_KEY}:client-settings:v1`,
       JSON.stringify({ timestampFormat: "24-hour", speechCustomWords: ["secret"] }),
     );
-    tab.setItem("t3code:sidebar-project-scope:v1", "secret");
+    tab.setItem(`${OLD_KEY}:sidebar-project-scope:v1`, "secret");
 
     await session.reloadSignedOut();
-    local.setItem("t3code:composer-drafts:v1", "written back");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "written back");
 
     expect(Object.fromEntries(local.items)).toEqual({
-      "t3code:theme": "dark",
-      "t3code:client-settings:v1": JSON.stringify({ timestampFormat: "24-hour" }),
+      [`${OLD_KEY}:theme` as const]: "dark",
+      [`${OLD_KEY}:client-settings:v1` as const]: JSON.stringify({ timestampFormat: "24-hour" }),
     });
     expect([...tab.items.keys()]).toEqual(["meshrouter:signed-out-reload"]);
-    expect(deleted).toEqual(["t3code:connection-runtime"]);
+    expect(deleted).toEqual([`${OLD_KEY}:connection-runtime`]);
   });
 
   it.each(["email", "expired", "signed out"])(
@@ -255,7 +256,7 @@ describe("gate session", () => {
         url === "/gate/session" ? Response.json(info) : new Response(null, { status: 204 }),
       );
       await session.clearEarlierSession();
-      const keys = ["t3code:composer-drafts:v1", "meshrouter:computers", "thread-title"];
+      const keys = [`${OLD_KEY}:composer-drafts:v1`, "meshrouter:computers", "thread-title"];
       for (const key of keys) local.setItem(key, "old");
       tab.setItem("thread", "old");
       if (change === "signed out") await session.signOut();
@@ -266,7 +267,7 @@ describe("gate session", () => {
       expect(await session.clearEarlierSession()).toBe(false);
       for (const key of keys) expect(local.getItem(key)).toBeNull();
       expect(tab.getItem("thread")).toBeNull();
-      expect(deleted).toContain("t3code:connection-runtime");
+      expect(deleted).toContain(`${OLD_KEY}:connection-runtime`);
       expect(reload).toHaveBeenCalledOnce();
     },
   );
@@ -276,19 +277,19 @@ describe("gate session", () => {
     vi.stubGlobal("fetch", async () => Response.json(info));
     await session.clearEarlierSession();
     const oldTab = tab;
-    oldTab.setItem("t3code:sidebar-project-scope:v1", "old");
+    oldTab.setItem(`${OLD_KEY}:sidebar-project-scope:v1`, "old");
 
     // Another tab signs in again and gets a draft.
     stubBrowser();
     info = { email: "b@example.com", createdAt: "second" };
     await session.clearEarlierSession();
-    local.setItem("t3code:composer-drafts:v1", "new draft");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "new draft");
     deleted.length = 0;
 
     Object.assign(window, { sessionStorage: oldTab });
     expect(await session.clearEarlierSession()).toBe(true);
-    expect(oldTab.getItem("t3code:sidebar-project-scope:v1")).toBeNull();
-    expect(local.getItem("t3code:composer-drafts:v1")).toBe("new draft");
+    expect(oldTab.getItem(`${OLD_KEY}:sidebar-project-scope:v1`)).toBeNull();
+    expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("new draft");
     expect(deleted).toEqual([]);
     expect(reload).not.toHaveBeenCalled();
   });
@@ -297,14 +298,14 @@ describe("gate session", () => {
     "clears cached chats after a saved list %s gets a 401",
     async (action) => {
       const { readSaved, writeSaved } = await import("./savedSessions/remote");
-      local.setItem("t3code:composer-drafts:v1", "old draft");
+      local.setItem(`${OLD_KEY}:composer-drafts:v1`, "old draft");
       const refused = async () => Response.json({ error: "signed_out" }, { status: 401 });
       if (action === "read") {
         expect(await readSaved(refused, new Set(["lab"]))).toEqual({ kind: "signed-out" });
       } else {
         expect(await writeSaved(refused, [{ id: "lab_one", session: null }])).toBe("signed-out");
       }
-      expect(local.getItem("t3code:composer-drafts:v1")).toBeNull();
+      expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBeNull();
       expect(reload).toHaveBeenCalledOnce();
     },
   );
@@ -352,20 +353,20 @@ describe("gate session", () => {
       expiresAt: "2026-01-01T08:00:00.000Z",
     };
     vi.stubGlobal("fetch", async () => Response.json(info));
-    local.setItem("t3code:composer-drafts:v1", "draft");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "draft");
     local.setItem("meshrouter:gate-session", "2026-01-01T08:00:00.000Z");
 
     // The first sign-in seen only records itself, and a reload of it changes nothing.
     await session.clearEarlierSession();
     await session.clearEarlierSession();
-    expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
+    expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("draft");
     expect(local.getItem("meshrouter:gate-session")).toBeNull();
     expect(reload).not.toHaveBeenCalled();
 
     // A new time limit moves the end, not the start, so the data is still this sign-in's.
     info = { ...info, expiresAt: "2026-01-02T00:00:00.000Z" };
     await session.clearEarlierSession();
-    expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
+    expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("draft");
     expect(reload).not.toHaveBeenCalled();
 
     info = {
@@ -375,7 +376,7 @@ describe("gate session", () => {
     };
     await session.clearEarlierSession();
     expect([...local.items.keys()]).toEqual([]);
-    expect(deleted).toEqual(["t3code:connection-runtime"]);
+    expect(deleted).toEqual([`${OLD_KEY}:connection-runtime`]);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -387,7 +388,7 @@ describe("gate session", () => {
         expiresAt: "2026-01-03T08:00:00.000Z",
       }),
     );
-    local.setItem("t3code:composer-drafts:v1", "draft");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "draft");
     local.setItem("meshrouter:gate-session", "2026-01-02T08:00:00.000Z");
 
     await session.clearEarlierSession();
@@ -400,9 +401,9 @@ describe("gate session", () => {
     let info = { email: "a@example.com", expiresAt: "2026-01-01T08:00:00.000Z" };
     vi.stubGlobal("fetch", async () => Response.json(info));
     await session.clearEarlierSession();
-    local.setItem("t3code:composer-drafts:v1", "draft");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "draft");
     await session.clearEarlierSession();
-    expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
+    expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("draft");
     expect(local.getItem("meshrouter:gate-session")).toBe("2026-01-01T08:00:00.000Z");
     expect(reload).not.toHaveBeenCalled();
 
@@ -443,9 +444,9 @@ describe("gate session", () => {
 
   it("keeps everything when the gate refuses to sign out", async () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
-    local.setItem("t3code:composer-drafts:v1", "draft");
+    local.setItem(`${OLD_KEY}:composer-drafts:v1`, "draft");
     await expect(session.signOut()).rejects.toThrow("500");
-    expect(local.getItem("t3code:composer-drafts:v1")).toBe("draft");
+    expect(local.getItem(`${OLD_KEY}:composer-drafts:v1`)).toBe("draft");
     expect(reload).not.toHaveBeenCalled();
   });
 

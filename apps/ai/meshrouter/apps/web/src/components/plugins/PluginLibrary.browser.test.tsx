@@ -3,9 +3,9 @@ import {
   type PluginItem,
   type PluginsOverview,
   type PluginsSearchInput,
-} from "@t3tools/contracts/plugins";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/plugins";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
@@ -26,7 +26,7 @@ import { openApp } from "../../../test/openApp";
 // The socket is the only fake layer.
 const access = vi.hoisted(() => ({ mayChange: true }));
 
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- a session without the right: the app keeps the first `fetch` it used, so its answer cannot be swapped per test
+// oxlint-disable-next-line meshrouter/no-mock-soup-in-tests -- a session without the right: the app keeps the first `fetch` it used, so its answer cannot be swapped per test
 vi.mock("../../state/session", async (original) => {
   const session = await original<typeof import("../../state/session")>();
   return {
@@ -38,7 +38,7 @@ vi.mock("../../state/session", async (original) => {
   };
 });
 
-// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- swaps the WebSocket driver for fakeEnvironment
+// oxlint-disable-next-line meshrouter/no-mock-soup-in-tests -- swaps the WebSocket driver for fakeEnvironment
 vi.mock(
   "../../../../../packages/client-runtime/src/connection/driver.ts",
   async (importOriginal) => {

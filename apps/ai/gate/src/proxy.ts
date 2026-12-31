@@ -1,9 +1,10 @@
 import { type Env, type GateConfig, LIMITS } from "./config.ts";
 import { tokenNames, type Computer } from "./settings.ts";
 import { COMPUTER_CSP, json, secure } from "./http.ts";
+import { OLD_CONNECT_API } from "../../meshrouter/packages/contracts/src/legacyNames.ts";
 
 /**
- * T3 server paths the browser may not reach: the gate replaces its sign-in, and the rest create
+ * MeshRouter server paths the browser may not reach: the gate replaces its sign-in, and the rest create
  * credentials or are meant for outsiders. See README.md before changing.
  */
 export const BLOCKED_PATHS = [
@@ -13,7 +14,7 @@ export const BLOCKED_PATHS = [
   "/api/auth/pairing-token",
   "/api/auth/connect-devices/approve",
   "/api/peer-link",
-  "/api/t3-connect",
+  OLD_CONNECT_API,
   "/api/connect/link-proof",
   "/api/connect/relay-config",
   "/api/guest",
@@ -47,7 +48,7 @@ export function target(pathname: string, search: string, computers: readonly Com
   // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is refused.
   if (/[\u0000-\u001f\\]/.test(decoded)) return bad;
   if (decoded.split("/").some((segment) => segment === "." || segment === "..")) return bad;
-  // The T3 router ignores letter case and a trailing slash, and ";" may end a path.
+  // The MeshRouter router ignores letter case and a trailing slash, and ";" may end a path.
   const lower = decoded.toLowerCase();
   const forms = [lower, lower.split(";", 1)[0] ?? ""].map((form) => form.replace(/\/+$/, ""));
   if (BLOCKED_PATHS.some((p) => forms.some((form) => form === p || form.startsWith(`${p}/`))))

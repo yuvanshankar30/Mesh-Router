@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- only the pull spinner is under test; the sheet's hooks and native views cannot load in node */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- only the pull spinner is under test; the sheet's hooks and native views cannot load in node */
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

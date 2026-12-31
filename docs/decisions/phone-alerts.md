@@ -8,7 +8,7 @@ answer" straight to Apple's push service. It needs a paid Apple account. Size: *
 ## How alerts work in the code today
 
 This is the original design ([user guide](../../apps/ai/meshrouter/docs/user/mobile-notifications.md),
-[MeshRouter Connect](../../apps/ai/meshrouter/docs/internals/06_t3-connect.md)):
+[MeshRouter Connect](../../apps/ai/meshrouter/docs/internals/06_meshrouter-connect.md)):
 
 1. The phone signs in to MeshRouter Connect and registers its push token with a hosted relay
    ([remoteRegistration.ts](../../apps/ai/meshrouter/apps/mobile/src/features/agent-awareness/remoteRegistration.ts)).
@@ -24,7 +24,7 @@ This is the original design ([user guide](../../apps/ai/meshrouter/docs/user/mob
 
 - The relay address and sign-in key are built as `null`, so the phone never registers
   ([app.config.ts](../../apps/ai/meshrouter/apps/mobile/app.config.ts)).
-- The gate blocks the linking routes `/api/t3-connect` and `/api/connect/*`, so a computer cannot be linked through it
+- The gate blocks the linking routes (MeshRouter Connect and `/api/connect/*`), so a computer cannot be linked through it
   ([proxy.ts](../../apps/ai/gate/src/proxy.ts)).
 - The relay's own code is not in this repo.
 - The gate has no push code and stores no push token ([gate.ts](../../apps/ai/gate/src/gate.ts)).

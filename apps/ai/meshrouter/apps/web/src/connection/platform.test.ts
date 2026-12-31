@@ -1,12 +1,13 @@
-import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { OLD_DESKTOP_SCHEME, OLD_SESSION_COOKIE } from "@meshrouter/contracts/legacyNames";
+import { AuthStandardClientScopes } from "@meshrouter/contracts/auth";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
-} from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/ipc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,7 +18,7 @@ import { afterEach, vi } from "vite-plus/test";
 import {
   ConnectionBlockedError,
   ConnectionTransientError,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 
 import {
   canRetainCachedPlatformRegistrationAfterRefreshFailure,
@@ -445,7 +446,7 @@ describe("desktop primary bearer refresh", () => {
       "desktop-bearer-token",
   ) {
     vi.stubGlobal("window", {
-      location: { origin: "t3code://app", href: "t3code://app/" },
+      location: { origin: `${OLD_DESKTOP_SCHEME}://app`, href: `${OLD_DESKTOP_SCHEME}://app/` },
       desktopBridge: {
         getLocalEnvironmentEnabled: () => true,
         getLocalEnvironmentBootstraps,
@@ -495,7 +496,7 @@ describe("desktop primary bearer refresh", () => {
               policy: "desktop-managed-local",
               bootstrapMethods: ["desktop-bootstrap"],
               sessionMethods: ["bearer-access-token"],
-              sessionCookieName: "t3_session",
+              sessionCookieName: OLD_SESSION_COOKIE,
             },
           });
         }),

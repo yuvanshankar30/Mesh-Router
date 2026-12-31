@@ -1,6 +1,6 @@
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
-import type { LimitAccount } from "@t3tools/shared/usageLimits";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@meshrouter/contracts/providerUsageLimits";
+import type { LimitAccount } from "@meshrouter/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
 import { accountLimitSections, limitTone, tightestAccountWindow } from "./accountLimits";

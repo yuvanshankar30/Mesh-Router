@@ -1,5 +1,5 @@
-import { hostRequestCode, maskHostRequestAddress } from "@t3tools/shared/hostRequest";
-import * as RelayClient from "@t3tools/shared/relayClient";
+import { hostRequestCode, maskHostRequestAddress } from "@meshrouter/shared/hostRequest";
+import * as RelayClient from "@meshrouter/shared/relayClient";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -83,7 +83,7 @@ const ensureBackgroundServer = Effect.fn("cli.connect.request_service")(function
           ),
     ),
     Effect.catch((error) =>
-      // `t3 doctor` holds the ownership lock too, but only a server publishes a runtime record.
+      // `meshrouter doctor` holds the ownership lock too, but only a server publishes a runtime record.
       readPersistedServerRuntimeState(serverRuntimeStatePath).pipe(
         Effect.map((record) =>
           Option.isSome(record) && isServerOwnershipHeld(serverRuntimeStatePath)
@@ -97,7 +97,7 @@ const ensureBackgroundServer = Effect.fn("cli.connect.request_service")(function
 });
 
 /**
- * `t3 connect --for <email>`: files a request, makes sure the background server runs, and exits.
+ * `meshrouter connect --for <email>`: files a request, makes sure the background server runs, and exits.
  * The server links after approval, even across restarts.
  */
 export const requestHostEnrollment = Effect.fn("cli.connect.request_host")(function* (flags: {
@@ -181,7 +181,7 @@ const describeStatus = (record: HostEnrollment.LocalHostRequest) => {
     case "expired":
     case "failed":
       return `${record.status[0]!.toUpperCase()}${record.status.slice(1)}. ${
-        record.lastError ?? "Run `t3 connect --for <email>` to ask again."
+        record.lastError ?? "Run `meshrouter connect --for <email>` to ask again."
       }`;
   }
 };
@@ -265,6 +265,6 @@ const requestCancelCommand = Command.make("cancel", {
 );
 
 export const connectRequestCommand = Command.make("request").pipe(
-  Command.withDescription("Check or cancel a request made with `t3 connect --for`."),
+  Command.withDescription("Check or cancel a request made with `meshrouter connect --for`."),
   Command.withSubcommands([requestStatusCommand, requestCancelCommand]),
 );

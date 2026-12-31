@@ -2,7 +2,7 @@ import {
   terminalOutputText,
   type TerminalGrid,
   type TerminalOutputState,
-} from "@t3tools/client-runtime/state/terminal";
+} from "@meshrouter/client-runtime/state/terminal";
 import { useGT } from "gt-react-native";
 import {
   memo,
@@ -201,7 +201,7 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
           })}
           onPress={() => props.onInput("\u0003")}
         >
-          <Text className="text-2xs font-t3-medium text-secondary-foreground">Ctrl-C</Text>
+          <Text className="text-2xs font-mesh-medium text-secondary-foreground">Ctrl-C</Text>
         </Pressable>
       </View>
     </View>
@@ -249,7 +249,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
     },
   }));
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- creates the output writer for the native terminal view once it is ready and disposes it on cleanup
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- creates the output writer for the native terminal view once it is ready and disposes it on cleanup
   useEffect(() => {
     const view = nativeRef.current;
     if (!streaming || !nativeReady || view === null) return;
@@ -261,7 +261,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
     };
   }, [nativeReady, streaming]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- streams new terminal output into the native terminal view through its writer
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- streams new terminal output into the native terminal view through its writer
   useEffect(() => {
     if (!streaming || !nativeReady || props.output === null) return;
     void writerRef.current?.write(props.output).catch((error: unknown) => {
@@ -274,7 +274,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
   const typedEarly = useRef<string | null>("");
   const { isRunning, output } = props;
   const sendTypedEarly = useEffectEvent((typed: string) => onInput(typed));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends what was typed before the shell was there, once it is
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- sends what was typed before the shell was there, once it is
   useEffect(() => {
     if (!isRunning && output === null) return;
     const typed = typedEarly.current;

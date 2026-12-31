@@ -3,23 +3,23 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import { API_ACCOUNT_KEY_VARIABLE, type ApiHarness } from "@t3tools/contracts/apiProvider";
-import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import { API_ACCOUNT_KEY_VARIABLE, type ApiHarness } from "@meshrouter/contracts/apiProvider";
+import type { ManagedPolicyDocument } from "@meshrouter/contracts/managedPolicy";
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   ProviderInstanceId,
   type ResolvedProviderInstanceEnvironment,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { AnyProviderDriver, ProviderInstance } from "@meshrouter/provider-core/server/driver";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
@@ -55,7 +55,9 @@ const layerSettings = (policy?: ManagedPolicyDocument) =>
     Layer.provide(ManagedPolicy.layerTest(policy)),
     Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
     Layer.provideMerge(
-      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "t3code-api-accounts-test-" })),
+      Layer.fresh(
+        ServerConfig.layerTest(process.cwd(), { prefix: "meshrouter-api-accounts-test-" }),
+      ),
     ),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
@@ -237,7 +239,7 @@ const inherited = {
   CODEX_HOME: "/somewhere/codex",
   ANTHROPIC_API_KEY: "own-anthropic-credential",
   OPENAI_API_KEY: "own-openai-credential",
-  T3CODE_CODEX_LAUNCH_ARGS: "-c x=1",
+  MESHROUTER_CODEX_LAUNCH_ARGS: "-c x=1",
   NO_PROXY: "corp.test",
   PATH: "/usr/bin",
 };
@@ -260,7 +262,9 @@ const makePrepare = (
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const stateDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3code-api-launch-" });
+    const stateDir = yield* fileSystem.makeTempDirectoryScoped({
+      prefix: "meshrouter-api-launch-",
+    });
     return makePrepareApiAccount({
       bridge: fakeBridge(routes, options.failure),
       fileSystem,
@@ -301,7 +305,7 @@ describe("launching an API account", () => {
         MESHROUTER_API_ACCOUNT: "1",
         ANTHROPIC_API_KEY: "",
         OPENAI_API_KEY: "",
-        T3CODE_CODEX_LAUNCH_ARGS: "",
+        MESHROUTER_CODEX_LAUNCH_ARGS: "",
         ANTHROPIC_BASE_URL: "http://127.0.0.1:4111",
         ANTHROPIC_AUTH_TOKEN: TOKEN,
         ANTHROPIC_MODEL: "z-ai/glm-5.4",
@@ -330,7 +334,7 @@ describe("launching an API account", () => {
     Effect.gen(function* () {
       const { environment, config } = yield* launch(account({}, "codex"));
       assert.strictEqual(environment.MESHROUTER_BRIDGE_TOKEN, TOKEN);
-      for (const name of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "T3CODE_CODEX_LAUNCH_ARGS"]) {
+      for (const name of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "MESHROUTER_CODEX_LAUNCH_ARGS"]) {
         assert.strictEqual(environment[name], "");
       }
       assert.notProperty(environment, "CODEX_HOME");

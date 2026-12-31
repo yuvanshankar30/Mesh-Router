@@ -2,14 +2,14 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import { assert, it } from "@effect/vitest";
-import { OLD_OWNER } from "@t3tools/contracts/legacyNames";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { OLD_OWNER } from "@meshrouter/contracts/legacyNames";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import {
   ProviderSetupError,
   type ProviderAuthInteraction,
   type ProviderAuthResponse,
   type ProviderAuthState,
-} from "@t3tools/contracts/providerSetup";
+} from "@meshrouter/contracts/providerSetup";
 import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";

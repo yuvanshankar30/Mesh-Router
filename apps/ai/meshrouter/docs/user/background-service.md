@@ -27,7 +27,7 @@ Run one of these from your MeshRouter folder, with a word after it:
 
 The [install guide for the scripts](../../../ops/README.md#install-and-update) says what each one needs and keeps.
 
-The `t3 up`, `t3 service install` and `t3 update` commands need published releases. MeshRouter publishes none, so
+The `meshrouter up`, `meshrouter service install` and `meshrouter update` commands need published releases. MeshRouter publishes none, so
 they refuse to run.
 
 ## Local network access
@@ -37,7 +37,7 @@ HTTP, so turn it on only on a network you trust. Tailscale is the safer way: see
 
 ## Configure the service environment
 
-`service.env` is read only by a service that `t3 service install` made. The server these scripts set up does not
+`service.env` is read only by a service that `meshrouter service install` made. The server these scripts set up does not
 read it. For a setting that needs an environment variable, start the server by hand from a shell that has it:
 
 ```sh
@@ -96,4 +96,4 @@ node apps/server/dist/bin.mjs doctor --fix    # recommended repairs, without que
 ```
 
 - Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
-- `t3 doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and chats exist in the current database (`--fix` never deletes it automatically).
+- `meshrouter doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and chats exist in the current database (`--fix` never deletes it automatically).

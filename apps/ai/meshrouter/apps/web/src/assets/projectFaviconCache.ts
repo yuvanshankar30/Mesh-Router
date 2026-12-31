@@ -3,9 +3,10 @@ import {
   createProjectFaviconImageLoader,
   PROJECT_FAVICON_MAX_DATA_URL_LENGTH,
   PROJECT_FAVICON_THUMBNAIL_SIZE,
-} from "@t3tools/client-runtime/project-favicon-cache";
+} from "@meshrouter/client-runtime/project-favicon-cache";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const DATABASE_NAME = "t3code:project-favicons";
+const DATABASE_NAME = `${OLD_KEY}:project-favicons` as const;
 const DATABASE_VERSION = 2;
 const STORE_NAME = "images";
 let database: Promise<IDBDatabase> | undefined;

@@ -1,4 +1,4 @@
-import type { AgentMcpServer, McpServerConfig } from "@t3tools/contracts/agentTools";
+import type { AgentMcpServer, McpServerConfig } from "@meshrouter/contracts/agentTools";
 import type {
   InstalledPlugin,
   InstalledSkill,
@@ -6,8 +6,8 @@ import type {
   PluginKindFilter,
   PluginMcpServer,
   PluginPart,
-} from "@t3tools/contracts/plugins";
-import type { McpGatewayServer } from "@t3tools/contracts/provider";
+} from "@meshrouter/contracts/plugins";
+import type { McpGatewayServer } from "@meshrouter/contracts/provider";
 
 /** Why a row wants attention, most urgent first. */
 export type Need = "sign-in" | "setup" | "update" | "failed";

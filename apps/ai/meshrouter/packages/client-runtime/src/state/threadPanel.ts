@@ -1,17 +1,17 @@
 /** What a chat's side panel lists: outputs, connectors and background tasks. No React. */
-import type { AgentToolsList } from "@t3tools/contracts/agentTools";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
+import type { AgentToolsList } from "@meshrouter/contracts/agentTools";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ChatFileAttachment } from "@meshrouter/contracts/chatAttachment";
 import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts/orchestrationV2";
-import type { McpGatewayServer, McpGatewayServers } from "@t3tools/contracts/provider";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { McpStartupFailure, ServerProvider } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
-import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/contracts/orchestrationV2";
+import type { McpGatewayServer, McpGatewayServers } from "@meshrouter/contracts/provider";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { McpStartupFailure, ServerProvider } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { isAgentMcpServerOff } from "@meshrouter/shared/agentTools";
+import { isPullRequestWatchTask } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 

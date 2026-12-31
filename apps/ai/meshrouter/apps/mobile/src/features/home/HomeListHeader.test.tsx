@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real header rendered to text; the native views it draws with and the connection it reads are stood in */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real header rendered to text; the native views it draws with and the connection it reads are stood in */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";

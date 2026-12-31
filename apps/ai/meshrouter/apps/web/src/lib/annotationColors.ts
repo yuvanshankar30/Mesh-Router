@@ -1,4 +1,4 @@
-import { labelOutline, MARK_COLORS } from "@t3tools/client-runtime/preview/annotation-marks";
+import { labelOutline, MARK_COLORS } from "@meshrouter/client-runtime/preview/annotation-marks";
 
 export const PRIMARY_COLOR = "var(--primary)";
 export const STROKE_COLORS: ReadonlyArray<string> = [PRIMARY_COLOR, ...MARK_COLORS];

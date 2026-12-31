@@ -1,6 +1,6 @@
-import { browserAnnotationPayload } from "@t3tools/client-runtime/preview/browser-annotation";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
+import { browserAnnotationPayload } from "@meshrouter/client-runtime/preview/browser-annotation";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { PreviewSessionSnapshot } from "@meshrouter/contracts/preview";
 import * as Clipboard from "expo-clipboard";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
@@ -51,7 +51,7 @@ export function useBrowserAnnotate({
       hadMarks: state?.hasMarks === true,
     }),
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the WebView's viewer whether to show its marks layer and which address it is on
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tells the WebView's viewer whether to show its marks layer and which address it is on
   useEffect(() => {
     if (!streaming) return;
     if (active) start(pageUrl);

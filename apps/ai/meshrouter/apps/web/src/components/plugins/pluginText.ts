@@ -1,5 +1,5 @@
-import type { PluginItem, PluginPart } from "@t3tools/contracts/plugins";
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { PluginItem, PluginPart } from "@meshrouter/contracts/plugins";
+import type { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

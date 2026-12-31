@@ -16,11 +16,11 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { defaultDataHomes } from "@t3tools/shared/dataHome";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { defaultDataHomes } from "@meshrouter/shared/dataHome";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -284,7 +284,7 @@ const turnEvents = (
         parentCheckpointId: null,
         ordinalWithinScope: turn + 1,
         appRunOrdinal: turn + 1,
-        ref: CheckpointRef.make(`refs/t3/bench/${threadId}/${turn + 1}`),
+        ref: CheckpointRef.make(`refs/meshrouter/bench/${threadId}/${turn + 1}`),
         status: "ready",
         files: [
           {
@@ -331,7 +331,7 @@ const seed = Effect.fn("gateSeed.run")(function* (input: {
   const dir = path.resolve(input.dir);
   const live = [
     ...(yield* defaultDataHomes(environment.HOME ?? environment.USERPROFILE ?? "/")),
-    ...(environment.T3CODE_HOME ? [path.resolve(environment.T3CODE_HOME)] : []),
+    ...(environment.MESHROUTER_HOME ? [path.resolve(environment.MESHROUTER_HOME)] : []),
   ];
   const real = live.find((base) => dir === base || dir.startsWith(`${base}${path.sep}`));
   if (real !== undefined) {

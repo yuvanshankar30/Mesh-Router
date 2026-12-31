@@ -1,12 +1,13 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { scopedThreadKey } from "@meshrouter/client-runtime/environment";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
 import { useSyncExternalStore } from "react";
 
 import { createMemoryStorage } from "./lib/storage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
 export type ThreadDetailsExpandableSection = "pullRequests" | "issues";
 
-const THREAD_DETAILS_EXPANDED_KEY_PREFIX = "t3code:thread-details-expanded:v1:";
+const THREAD_DETAILS_EXPANDED_KEY_PREFIX = `${OLD_KEY}:thread-details-expanded:v1:` as const;
 const SECTIONS: ReadonlyArray<ThreadDetailsExpandableSection> = ["pullRequests", "issues"];
 
 const fallbackStorage = createMemoryStorage();

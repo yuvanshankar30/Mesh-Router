@@ -1,7 +1,7 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ServerConfig } from "@t3tools/contracts/server";
-import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
-import type { AttachmentUploadStatus } from "@t3tools/client-runtime/state/attachment-uploads";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ServerConfig } from "@meshrouter/contracts/server";
+import { clampFileAttachmentUploadBytes } from "@meshrouter/client-runtime/state/attachments";
+import type { AttachmentUploadStatus } from "@meshrouter/client-runtime/state/attachment-uploads";
 import { mSource, msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
 

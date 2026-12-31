@@ -1,10 +1,10 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { isOwnMcpServer } from "@t3tools/contracts/mcpNames";
-import { MCP_SERVER } from "@t3tools/contracts/names";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { isOwnMcpServer } from "@meshrouter/contracts/mcpNames";
+import { MCP_SERVER } from "@meshrouter/contracts/names";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@meshrouter/contracts/settings";
+import { isAgentMcpServerOff } from "@meshrouter/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 
 import { listAgentTools, resolveAgentTools } from "./resolveAgentTools.ts";
@@ -100,7 +100,7 @@ describe("resolveAgentTools", () => {
     expect(isOwnMcpServer(servers[0]!.name)).toBe(false);
   });
 
-  it("turns off only the agents' own servers, never one T3 gives them", () => {
+  it("turns off only the agents' own servers, never one MeshRouter gives them", () => {
     const off = { ...settings, disabledAgentMcpServers: ["figma", "docs", "tracker", "figma"] };
     const tools = resolveAgentTools(off, projectId);
     expect(tools.disabledAgentMcpServers).toEqual(["figma"]);

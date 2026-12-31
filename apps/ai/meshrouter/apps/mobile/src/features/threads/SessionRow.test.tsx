@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real row and its glyph rendered to text; the native views they draw with are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real row and its glyph rendered to text; the native views they draw with are stood in */
 import { mSource } from "gt-react-native";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

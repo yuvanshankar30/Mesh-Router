@@ -21,7 +21,7 @@
       "label": "Test PC",
       "owner": "owner",
       "vpcServiceId": "YOUR_TEST_VPC_SERVICE_ID",
-      "tokenSecret": "T3_TOKEN_TEST_PC"
+      "tokenSecret": "MESH_TOKEN_TEST_PC"
     }
   ],
   "appBundleId": "com.example.meshrouter.test",

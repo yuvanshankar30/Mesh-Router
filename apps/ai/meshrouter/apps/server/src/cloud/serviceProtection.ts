@@ -1,5 +1,5 @@
-import { OLD_PROTECT_FILE } from "@t3tools/contracts/legacyNames";
-import { PROTECT_FILE } from "@t3tools/contracts/names";
+import { OLD_PROTECT_FILE } from "@meshrouter/contracts/legacyNames";
+import { PROTECT_FILE } from "@meshrouter/contracts/names";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -124,9 +124,9 @@ export function renderPrivilegedScript(plan: ProtectionPlan, mode: "apply" | "un
     for (const { path, contents } of plan.system) {
       lines.push(
         `mkdir -p ${quoteShell(directoryOf(path))}`,
-        `cat >${quoteShell(path)} <<'T3CODE_PROTECT'`,
+        `cat >${quoteShell(path)} <<'MESHROUTER_PROTECT'`,
         contents.trimEnd(),
-        "T3CODE_PROTECT",
+        "MESHROUTER_PROTECT",
       );
     }
   } else {

@@ -4,7 +4,7 @@ import {
   type LinkPairing,
   linkDestination,
   linkPairingNotice,
-} from "@t3tools/client-runtime/link-request";
+} from "@meshrouter/client-runtime/link-request";
 import { T, useGT, useMessages } from "gt-react";
 import { CloudOffIcon } from "lucide-react";
 import { useId } from "react";
@@ -18,7 +18,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
-const T3_CONNECT_NAME = "MeshRouter Connect";
+const MESH_CONNECT_NAME = "MeshRouter Connect";
 
 /**
  * Shown wherever a link goes to an address this app does not already have for a
@@ -116,7 +116,7 @@ export function LinkMachineBadge({ machine }: { readonly machine: LinkableMachin
   if (machine.connected) return null;
   return (
     <Badge variant="outline" size="sm">
-      {machine.connectOnly ? T3_CONNECT_NAME : gt`Not connected`}
+      {machine.connectOnly ? MESH_CONNECT_NAME : gt`Not connected`}
     </Badge>
   );
 }

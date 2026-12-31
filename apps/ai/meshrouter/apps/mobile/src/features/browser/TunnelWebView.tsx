@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { OLD_X_HEADER } from "@t3tools/contracts/legacyNames";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { OLD_X_HEADER } from "@meshrouter/contracts/legacyNames";
 import { requireNativeModule, requireNativeView } from "expo";
 import { useRef, type Ref } from "react";
 import {
@@ -53,7 +53,7 @@ const PreviewTunnel = requireNativeModule<{
   /** iOS only. */
   setPortRefusedHeader?(name: string): void;
   resolveAccess(requestId: string, url: string | null): void;
-}>("T3PreviewTunnel");
+}>("MeshPreviewTunnel");
 PreviewTunnel.setPortRefusedHeader?.(`${OLD_X_HEADER}tunnel-port-refused`);
 
 const NativeTunnelWebView = requireNativeView<
@@ -78,7 +78,7 @@ const NativeTunnelWebView = requireNativeView<
     ) => void;
     readonly onPageScroll: (event: NativeSyntheticEvent<{ y: number }>) => void;
   }
->("T3PreviewTunnel");
+>("MeshPreviewTunnel");
 
 /** A native webview whose localhost is the environment's loopback, reached through its tunnel. */
 export function TunnelWebView({

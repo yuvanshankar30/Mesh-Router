@@ -1,5 +1,5 @@
-import { jobOutcomeCounts } from "@t3tools/client-runtime/state/job-tree";
-import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
+import { jobOutcomeCounts } from "@meshrouter/client-runtime/state/job-tree";
+import type { ThreadSubagentOverviewRow } from "@meshrouter/client-runtime/state/thread-subagents";
 
 type JobOutcomeNode = Parameters<typeof jobOutcomeCounts>[0][number];
 

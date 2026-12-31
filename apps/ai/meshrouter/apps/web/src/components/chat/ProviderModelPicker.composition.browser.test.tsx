@@ -1,6 +1,6 @@
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@meshrouter/contracts/settings";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { expect, it, vi } from "vite-plus/test";

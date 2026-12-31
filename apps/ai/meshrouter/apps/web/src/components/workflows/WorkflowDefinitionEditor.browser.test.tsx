@@ -1,6 +1,6 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the whole app is mounted; the connection and the sign-in gate are stood in */
-import { WS_METHODS } from "@t3tools/contracts/rpc";
-import type { WorkflowDefinitionFiles } from "@t3tools/contracts/workflow";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the whole app is mounted; the connection and the sign-in gate are stood in */
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
+import type { WorkflowDefinitionFiles } from "@meshrouter/contracts/workflow";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";

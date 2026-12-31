@@ -2,9 +2,9 @@
  * Keeps the agents' lists: in memory while the page is used, on disk for the next start. An old
  * list is served at once and renewed behind it; nothing is read before somebody opens the page.
  */
-import type { PluginPart, PluginSourceState } from "@t3tools/contracts/plugins";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import type { PluginPart, PluginSourceState } from "@meshrouter/contracts/plugins";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

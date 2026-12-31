@@ -6,7 +6,7 @@ import {
   collectLimitPools,
   type LimitPool,
   withReadableLimits,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 import { T, useGT, useMessages } from "gt-react";
 import { AlertTriangleIcon, ExternalLinkIcon, InfoIcon } from "lucide-react";
 
@@ -24,7 +24,7 @@ import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
-} from "@t3tools/shared/usageLimitsCopy";
+} from "@meshrouter/shared/usageLimitsCopy";
 
 type LimitPresentations = Parameters<typeof collectLimitAccounts>[0];
 

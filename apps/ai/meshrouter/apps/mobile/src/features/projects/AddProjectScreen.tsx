@@ -1,4 +1,4 @@
-import { errorDisplayMessage, type MarkedText } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, type MarkedText } from "@meshrouter/client-runtime/errors";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import * as Dialog from "../../components/ui/Dialog";
@@ -35,39 +35,39 @@ import {
   sortAddProjectProviderSources,
   type OfferedSourceControlProviders,
   type AddProjectRemoteSource,
-} from "@t3tools/client-runtime/operations/projects";
+} from "@meshrouter/client-runtime/operations/projects";
 import {
   connectionStatusText,
   type EnvironmentConnectionPhase,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
   filterFilesystemBrowseEntries,
   getFilesystemBrowsePath,
   resolveFilesystemReadAccess,
-} from "@t3tools/client-runtime/state/filesystem";
+} from "@meshrouter/client-runtime/state/filesystem";
 import {
   appendBrowsePathSegment,
   inferProjectTitleFromPath,
   isExplicitRelativeProjectPath,
   isWindowsPlatform,
-} from "@t3tools/client-runtime/state/projects";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@meshrouter/client-runtime/state/projects";
+import { resolvePastedPath } from "@meshrouter/shared/path";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
-} from "@t3tools/contracts/auth";
+} from "@meshrouter/contracts/auth";
 import {
   CommandId,
   ProjectId,
   type EnvironmentId,
   type TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import { SourceControlProviderKind } from "@meshrouter/contracts/sourceControl";
 import {
   StackActions,
   useNavigation,
@@ -100,7 +100,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { SourceControlIcon } from "./SourceControlIcon";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { uuidv4 } from "../../lib/uuid";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -187,7 +187,7 @@ function SectionTitle(props: { readonly children: string }) {
     <Text
       className={
         Platform.OS === "android"
-          ? "px-4 text-sm font-t3-medium text-primary-text"
+          ? "px-4 text-sm font-mesh-medium text-primary-text"
           : "px-1 text-row-detail text-foreground-muted"
       }
     >
@@ -305,7 +305,7 @@ function ListRow(props: {
           {props.icon}
         </View>
         <View className="flex-1 gap-0.5">
-          <Text className="text-base leading-snug font-t3-medium">{props.title}</Text>
+          <Text className="text-base leading-snug font-mesh-medium">{props.title}</Text>
           {props.subtitle ? (
             // Four lines, so a hint that says what to install is read to its end.
             <Text className="text-sm leading-snug text-foreground-muted" numberOfLines={4}>
@@ -444,7 +444,7 @@ function useBrowsePathInput(
     return committed;
   };
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- invalidates the browse navigation coordinator on unmount so in-flight browses do not commit
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- invalidates the browse navigation coordinator on unmount so in-flight browses do not commit
   useEffect(
     () => () => {
       browseNavigation.invalidate();
@@ -559,7 +559,7 @@ function EmptyEnvironmentState() {
 
   return (
     <View className="items-center gap-3 rounded-2xl bg-grouped-card px-5 py-8">
-      <Text className="text-center text-lg font-t3-medium">{gt`Computer unavailable`}</Text>
+      <Text className="text-center text-lg font-mesh-medium">{gt`Computer unavailable`}</Text>
       <Text className="text-center text-sm leading-normal text-foreground-muted">
         {gt`Start or reconnect a computer before adding a project.`}
       </Text>
@@ -1020,7 +1020,7 @@ export function AddProjectRepositoryScreen(props: {
   const gt = useGT();
   const messages = useMessages();
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the repository lookup when its screen unmounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- cancels the repository lookup when its screen unmounts
   useEffect(() => () => pendingLookup.current?.abort(), []);
 
   const changeRepositoryInput = (nextInput: string) => {
@@ -1850,7 +1850,7 @@ export function AddProjectDestinationScreen(props: {
       {error ? <ErrorBanner message={error} /> : null}
       {repositoryTitle ? (
         <View className="rounded-[24px] bg-grouped-card px-4 py-3">
-          <Text className="text-base font-t3-medium">{repositoryTitle}</Text>
+          <Text className="text-base font-mesh-medium">{repositoryTitle}</Text>
           <Text
             className="mt-0.5 text-xs text-foreground-muted"
             numberOfLines={2}

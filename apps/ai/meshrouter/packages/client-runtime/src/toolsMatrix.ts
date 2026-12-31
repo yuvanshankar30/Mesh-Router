@@ -6,18 +6,21 @@ import {
   type McpServerTransport,
   mcpServerTransportSummary,
   suggestMcpServerName,
-} from "@t3tools/contracts/agentTools";
+} from "@meshrouter/contracts/agentTools";
 import {
   type AuthSessionState,
   AuthSettingsWriteScope,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { type ManagedPolicySummary, isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
-import type { McpGatewayServer, McpGatewayServers } from "@t3tools/contracts/provider";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
+} from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import {
+  type ManagedPolicySummary,
+  isManagedSettingPath,
+} from "@meshrouter/contracts/managedPolicy";
+import type { McpGatewayServer, McpGatewayServers } from "@meshrouter/contracts/provider";
+import { resolveEnvironmentMachineKind } from "@meshrouter/contracts/server";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { isAgentMcpServerOff, isMeshMcpServer } from "@meshrouter/shared/agentTools";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -54,7 +57,7 @@ import {
   type EnvironmentMcpFailures,
   GATEWAY_OFF_MESSAGES,
   gatewayOffImpact,
-  isAgentMcpServerInT3,
+  isAgentMcpServerInMesh,
   type McpServerCommands,
   type McpServerFailure,
   mcpServerNote,
@@ -247,7 +250,7 @@ export interface ToolRow extends MatrixRow {
 }
 
 const isServerName = Schema.is(McpServerName);
-/** Agents name servers more freely than T3, which adds "Linear Docs" as "linear-docs". */
+/** Agents name servers more freely than MeshRouter, which adds "Linear Docs" as "linear-docs". */
 const sharedName = (name: string) =>
   isServerName(name) ? name : suggestMcpServerName(name, new Set());
 const projectRowKey = (groupKey: string, name: string) => JSON.stringify([groupKey, name]);
@@ -745,7 +748,7 @@ const agentLock = (environment: ToolsEnvironment, projectSelected: boolean): Too
  */
 const canTurnCopyOff = ({ settings }: ToolsEnvironment, copy: AgentMcpServer) =>
   settings !== null &&
-  !isT3McpServer(settings, copy.name) &&
+  !isMeshMcpServer(settings, copy.name) &&
   copy.sources.some(
     ({ driver }) =>
       driver === "claudeAgent" ||
@@ -784,7 +787,7 @@ export function toolCopySource({ environment, copies, config }: ToolCell): ToolA
     config === undefined
       ? undefined
       : copies.find(
-          (entry) => entry.transport !== undefined && !isAgentMcpServerInT3(entry, configs),
+          (entry) => entry.transport !== undefined && !isAgentMcpServerInMesh(entry, configs),
         );
   return copy === undefined
     ? null
@@ -1033,7 +1036,7 @@ export const toolRemovalClearsRow = (row: ToolRow, removed: ReadonlyArray<ToolCe
     // The server drops the failures of a config that's removed, but not an agent's own.
     if (failures.some(({ definedBy }) => definedBy === "agent")) return false;
     if (project !== undefined || environment.settings === null) return true;
-    // `agentNamesOff` leaves out a name for as long as T3 has a server by it.
+    // `agentNamesOff` leaves out a name for as long as MeshRouter has a server by it.
     const { [row.name]: _removed, ...mcpServers } = environment.settings.mcpServers;
     return !isAgentMcpServerOff({ ...environment.settings, mcpServers }, row.name);
   });

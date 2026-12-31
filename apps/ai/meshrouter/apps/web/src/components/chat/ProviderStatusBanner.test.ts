@@ -1,8 +1,8 @@
-import { providerSignInEndMessage } from "@t3tools/client-runtime/provider-status";
+import { providerSignInEndMessage } from "@meshrouter/client-runtime/provider-status";
 import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
 import {
   dismissProviderStatusBannerForSession,
   getProviderStatusBannerKey,

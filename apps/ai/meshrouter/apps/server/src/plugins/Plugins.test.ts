@@ -1,8 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { PluginsChange } from "@t3tools/contracts/plugins";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { PluginsChange } from "@meshrouter/contracts/plugins";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

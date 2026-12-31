@@ -1,9 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import type { LimitAccount } from "@t3tools/shared/usageLimits";
-import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@meshrouter/contracts/providerUsageLimits";
+import type { TimestampFormat } from "@meshrouter/contracts/settings";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import type { LimitAccount } from "@meshrouter/shared/usageLimits";
+import { limitsNotice } from "@meshrouter/shared/usageLimitsCopy";
 import { mSource, msg, T, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 

@@ -2,7 +2,7 @@ import {
   GATE_POLL_MS,
   gatePollPace,
   makeGateRegistrations,
-} from "@t3tools/client-runtime/connection";
+} from "@meshrouter/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";

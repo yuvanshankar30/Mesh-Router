@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real button and empty state; the computers, their rights and saving are stood in */
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real button and empty state; the computers, their rights and saving are stood in */
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -48,7 +48,7 @@ vi.mock(import("../ui/toast"), async (original) => ({
   ...(await original()),
   toastManager: { add: state.toast } as never,
 }));
-vi.mock(import("@t3tools/contracts/managedPolicy"), async (original) => ({
+vi.mock(import("@meshrouter/contracts/managedPolicy"), async (original) => ({
   ...(await original()),
   isManagedSettingPath: (() => state.managedBy !== null) as never,
 }));

@@ -1,26 +1,26 @@
-import { threadPullRequestKeyOf } from "@t3tools/client-runtime/thread-pull-requests";
+import { threadPullRequestKeyOf } from "@meshrouter/client-runtime/thread-pull-requests";
 import {
   composerSearchQuery,
   type ComposerTriggerSnapshot,
   continueComposerTrigger,
   sameComposerTrigger,
   settleComposerSearch,
-} from "@t3tools/client-runtime/composer-editor/trigger-continuation";
+} from "@meshrouter/client-runtime/composer-editor/trigger-continuation";
 import * as Dialog from "../../components/ui/Dialog";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { COMPOSER_CONTEXT_MAX_RECORDS } from "@t3tools/contracts/composerContext";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { COMPOSER_CONTEXT_MAX_RECORDS } from "@meshrouter/contracts/composerContext";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   type ComposerEnvironmentCandidate,
   type ComposerProjectCandidate,
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
-} from "@t3tools/client-runtime/composerThreadItems";
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
-import type { ForkLatest } from "@t3tools/client-runtime/state/composer-dispatch";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+} from "@meshrouter/client-runtime/composerThreadItems";
+import { projectPanelPath } from "@meshrouter/client-runtime/project-entry-path";
+import type { ForkLatest } from "@meshrouter/client-runtime/state/composer-dispatch";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/models";
 
 const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = [];
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
@@ -30,8 +30,8 @@ import {
   formatComposerContextReference,
   isInsideMarkdownCode,
   threadContextRecord,
-} from "@t3tools/shared/composerContextReferences";
-import { pullRequestComposerContext } from "@t3tools/client-runtime/pull-request-agent-tasks";
+} from "@meshrouter/shared/composerContextReferences";
+import { pullRequestComposerContext } from "@meshrouter/client-runtime/pull-request-agent-tasks";
 import {
   assistantCitationDraftWithinLimit,
   environmentComposerContext,
@@ -45,20 +45,20 @@ import {
   setComposerDraftContext,
   useComposerDraftSelection,
 } from "../../state/use-composer-drafts";
-import { foldSearchText } from "@t3tools/shared/path";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { foldSearchText } from "@meshrouter/shared/path";
+import { USAGE_LIMITS_COMMAND } from "@meshrouter/shared/usageLimits";
 import {
   detectComposerTrigger,
   isTriggerAtPromptStart,
   replaceTextRange,
   serializeComposerFileLink,
   type ComposerTrigger,
-} from "@t3tools/shared/composerTrigger";
+} from "@meshrouter/shared/composerTrigger";
 import {
   insertRankedSearchResult,
   normalizeSearchQuery,
   scoreQueryMatch,
-} from "@t3tools/shared/searchRanking";
+} from "@meshrouter/shared/searchRanking";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
@@ -70,11 +70,11 @@ import {
   providerSkillSearchText,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
-} from "@t3tools/client-runtime/providerSkills";
+} from "@meshrouter/client-runtime/providerSkills";
 import {
   formatComposerModelMention,
   rankComposerModelMentions,
-} from "@t3tools/client-runtime/composer-model-mentions";
+} from "@meshrouter/client-runtime/composer-model-mentions";
 import { useAtomRefresh } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg, useGT, useMessages } from "gt-react-native";
@@ -92,7 +92,7 @@ import type { ModelOption } from "../../lib/modelOptions";
 import type { MessageResolver } from "../../i18n/messages";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
-import { awaitAtomResult, settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
+import { awaitAtomResult, settleAsyncResult } from "@meshrouter/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
@@ -153,7 +153,7 @@ export function buildComposerSlashCommandItems(
     readonly hasThread: boolean;
     readonly hasCompactableConversation?: boolean;
     readonly offersUsageLimits?: boolean;
-    /** T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live. */
+    /** MeshRouter's `/clear` replaces the provider's, which would clear a session MeshRouter still treats as live. */
     readonly offersFreshSession?: boolean;
     readonly offersFork?: boolean;
     readonly offersSideChat?: boolean;
@@ -417,7 +417,7 @@ export function useComposerCommandMenu({
   );
   // Every draft change rechecks a stale snapshot, including drafts written by
   // another surface (a prompt link) that never move the editor selection.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes the provider workspace snapshot atom whenever the draft text changes from any surface
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- refreshes the provider workspace snapshot atom whenever the draft text changes from any surface
   useEffect(() => {
     refreshWorkspaceSnapshot();
   }, [

@@ -1,6 +1,6 @@
-import { OLD_FOLDER } from "@t3tools/contracts/legacyNames";
-import { FOLDER } from "@t3tools/contracts/names";
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { OLD_FOLDER } from "@meshrouter/contracts/legacyNames";
+import { FOLDER } from "@meshrouter/contracts/names";
+import { graphemePrefix } from "@meshrouter/shared/graphemes";
 import * as NodeOS from "node:os";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeZlib from "node:zlib";
@@ -11,24 +11,24 @@ import {
   type AgentSessionProjectCandidate,
   type AgentSessionProjectGit,
   type AgentSessionScanResult,
-} from "@t3tools/contracts/agentSessions";
-import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/agentSessions";
+import { trimAsciiWhitespace } from "@meshrouter/contracts/baseSchemas";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   ClaudeSettings,
   CodexSettings,
   resolveProviderInstanceEnabled,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as NodeStream from "@effect/platform-node/NodeStream";
-import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
+import { directoryCandidateNames } from "@meshrouter/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -39,10 +39,10 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-import { isBareGitConfig, parseOriginUrlFromGitConfig } from "@t3tools/shared/git";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isAbsolutePath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
-import { repositoryPathFromRemoteUrl } from "@t3tools/source-control-core/server/SourceControlProvider";
+import { isBareGitConfig, parseOriginUrlFromGitConfig } from "@meshrouter/shared/git";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { isAbsolutePath, normalizeProjectPathForComparison } from "@meshrouter/shared/path";
+import { repositoryPathFromRemoteUrl } from "@meshrouter/source-control-core/server/SourceControlProvider";
 
 import { savedApiAccountVariables } from "../apiProviders/apiAccountSettings.ts";
 import * as ServerConfig from "../config.ts";
@@ -51,9 +51,9 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { isClaudeCompactionTitle } from "../orchestration-v2/Adapters/claudePreparedCompaction.ts";
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
 import { resolveCodexHomeLayout } from "../provider/Drivers/CodexHomeLayout.ts";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import { piHome, resolvePiSessionsDir } from "@t3tools/provider-pi/server/usage";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import { piHome, resolvePiSessionsDir } from "@meshrouter/provider-pi/server/usage";
 import * as ServerSettings from "../serverSettings.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { parseGitfileTarget } from "./worktreeContainer.ts";
@@ -351,7 +351,7 @@ export class AgentSessionScanner extends Context.Service<
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
     ) => Stream.Stream<AgentSessionRecentThread, AgentSessionScanError>;
   }
->()("t3/project/AgentSessionScanner") {}
+>()("meshrouter/project/AgentSessionScanner") {}
 
 type AgentSessionSource = AgentSessionProjectCandidate["sources"][number];
 
@@ -1059,7 +1059,7 @@ function normalizeForWorktreeMatch(value: string, caseFold: boolean): string {
   return caseFold ? normalized.toLowerCase() : normalized;
 }
 
-function isT3ManagedWorktree(
+function isMeshManagedWorktree(
   candidatePath: string,
   worktreesDir: string,
   caseFold: boolean,
@@ -1187,16 +1187,16 @@ export const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const projectStore = yield* ProjectStore.ProjectStoreV2;
   const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
-  const configuredT3Dirs = {
+  const configuredMeshDirs = {
     baseDir: path.resolve(serverConfig.baseDir),
     worktreesDir: path.resolve(serverConfig.worktreesDir),
   };
   // Resolved candidates are compared with MeshRouter's folders as resolved too, so a symlinked base still matches.
   const realPathOf = (directory: string) =>
     fileSystem.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
-  const realT3Dirs = {
-    baseDir: yield* realPathOf(configuredT3Dirs.baseDir),
-    worktreesDir: yield* realPathOf(configuredT3Dirs.worktreesDir),
+  const realMeshDirs = {
+    baseDir: yield* realPathOf(configuredMeshDirs.baseDir),
+    worktreesDir: yield* realPathOf(configuredMeshDirs.worktreesDir),
   };
   const platform = yield* HostProcess.Platform;
   const isWindows = platform === "win32";
@@ -1221,19 +1221,19 @@ export const make = Effect.gen(function* () {
         normalizeForWorktreeMatch(ancestor, foldWorktreeCase),
       ),
     );
-  const isT3OwnedPath = (candidatePath: string, t3Dirs = configuredT3Dirs) =>
+  const isMeshOwnedPath = (candidatePath: string, meshDirs = configuredMeshDirs) =>
     normalizeForWorktreeMatch(candidatePath, foldWorktreeCase).startsWith(
-      normalizeForWorktreeMatch(t3Dirs.baseDir, foldWorktreeCase),
-    ) || isT3ManagedWorktree(candidatePath, t3Dirs.worktreesDir, foldWorktreeCase);
+      normalizeForWorktreeMatch(meshDirs.baseDir, foldWorktreeCase),
+    ) || isMeshManagedWorktree(candidatePath, meshDirs.worktreesDir, foldWorktreeCase);
   // Scratch roots are never discovered, but one the user added as a project imports like any other.
   const isExcludedProjectPath = (
     candidatePath: string,
     explicitRoots: ReadonlySet<string>,
-    t3Dirs = configuredT3Dirs,
+    meshDirs = configuredMeshDirs,
   ) =>
     (isScratchPath(candidatePath) &&
       !explicitRoots.has(normalizeProjectPathForComparison(candidatePath))) ||
-    isT3OwnedPath(candidatePath, t3Dirs);
+    isMeshOwnedPath(candidatePath, meshDirs);
 
   /** Reads the stored projects once per operation, with the comparison keys of their roots. */
   const listProjects = Effect.fn("AgentSessionScanner.listProjects")(function* () {
@@ -1326,7 +1326,7 @@ export const make = Effect.gen(function* () {
       .realPath(directory)
       .pipe(Effect.orElseSucceed(() => directory));
     // Symlinks can disguise excluded worktree paths; re-check their targets.
-    return isExcludedProjectPath(realPath, explicitRoots, realT3Dirs) ? Option.none() : stats;
+    return isExcludedProjectPath(realPath, explicitRoots, realMeshDirs) ? Option.none() : stats;
   });
 
   // Paths whose own read outlived the deadline, mapped to when they may be read
@@ -2078,7 +2078,7 @@ export const make = Effect.gen(function* () {
   });
 
   const isMovableScratchPath = (resolved: string) =>
-    isScratchPath(resolved) && !isT3OwnedPath(resolved);
+    isScratchPath(resolved) && !isMeshOwnedPath(resolved);
 
   // Only chats left in a scratch folder, such as Codex's, take their project's root; MeshRouter's own stay excluded.
   const projectCwd = Effect.fnUntraced(function* (
@@ -2089,7 +2089,7 @@ export const make = Effect.gen(function* () {
     const resolved = path.resolve(expandHomePath(cwd, homeDir));
     if (!isMovableScratchPath(resolved)) return cwd;
     const realCwd = yield* realPathOf(resolved);
-    return isT3OwnedPath(realCwd, realT3Dirs) ? cwd : projectRoots[0]!;
+    return isMeshOwnedPath(realCwd, realMeshDirs) ? cwd : projectRoots[0]!;
   });
 
   const discoverCodexTranscripts = Effect.fn("AgentSessionScanner.discoverCodexTranscripts")(
@@ -2619,7 +2619,7 @@ export const make = Effect.gen(function* () {
     const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
     if (
       isExcludedProjectPath(root, explicitRoots) ||
-      isExcludedProjectPath(realRoot, explicitRoots, realT3Dirs)
+      isExcludedProjectPath(realRoot, explicitRoots, realMeshDirs)
     ) {
       return Stream.empty;
     }

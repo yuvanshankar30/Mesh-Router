@@ -44,7 +44,7 @@ Remap **Copy Link or Chat** and **Copy Number** in the keybindings file.
 
 ## Edit the configuration file
 
-Keybindings are stored on that computer at `~/.t3/userdata/keybindings.json` as a JSON array:
+Keybindings are stored on that computer at `~/.meshrouter/userdata/keybindings.json` as a JSON array:
 
 ```json
 [

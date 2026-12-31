@@ -1,12 +1,12 @@
 import {
   API_ACCOUNT_KEY_VARIABLE,
   API_ACCOUNT_MARKER_VARIABLE,
-} from "@t3tools/contracts/apiProvider";
-import { deleteEnv, envNamesOf } from "@t3tools/contracts/envNames";
-import type { ProviderInstanceEnvironment } from "@t3tools/contracts/providerInstance";
-import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { vendorCliInstallDirectories } from "@t3tools/shared/vendorCliInstall";
+} from "@meshrouter/contracts/apiProvider";
+import { deleteEnv, envNamesOf } from "@meshrouter/contracts/envNames";
+import type { ProviderInstanceEnvironment } from "@meshrouter/contracts/providerInstance";
+import { stripAppImageRuntimeEnv } from "@meshrouter/shared/appImageRuntimeEnv";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { vendorCliInstallDirectories } from "@meshrouter/shared/vendorCliInstall";
 import * as Effect from "effect/Effect";
 
 import { expandHomeVariable } from "./pathExpansion.ts";

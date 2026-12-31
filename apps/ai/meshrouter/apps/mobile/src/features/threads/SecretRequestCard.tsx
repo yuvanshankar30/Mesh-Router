@@ -12,23 +12,23 @@ import {
   type SecretRequestItem,
   type SecretRequestReply,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@meshrouter/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
-import type { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+} from "@meshrouter/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@meshrouter/client-runtime/state/server";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
+import type { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 import {
   POP_DIRECTIONAL_ISOLATE,
   textDirection,
   textDirectionIsolate,
   withTextDirectionMark,
-} from "@t3tools/shared/textDirection";
+} from "@meshrouter/shared/textDirection";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -152,7 +152,7 @@ function PendingSecretRequestForm(props: {
     return true;
   });
   const requestKey = `${props.environmentId}\u0000${item.threadId}`;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
   useEffect(() => {
     const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
     const take = (value: string) => fill(value);
@@ -322,7 +322,7 @@ function PendingSecretRequestForm(props: {
             return multiple ? (
               <View key={input.key} className="gap-1.5">
                 <Text
-                  className="font-t3-medium text-sm text-foreground-muted"
+                  className="font-mesh-medium text-sm text-foreground-muted"
                   style={{ writingDirection: input.labelDirection }}
                 >
                   {withTextDirectionMark(input.label, input.labelDirection)}

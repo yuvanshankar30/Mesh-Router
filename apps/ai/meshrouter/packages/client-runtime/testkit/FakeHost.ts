@@ -1,18 +1,18 @@
-import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@t3tools/contracts/auth";
-import { ClientActivityReportInput } from "@t3tools/contracts/background";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@meshrouter/contracts/auth";
+import { ClientActivityReportInput } from "@meshrouter/contracts/background";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts/environment";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/environment";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import {
   ServerConfig,
   ServerConfigStreamEvent,
   type ServerConfig as ServerConfigType,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
-} from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -23,6 +23,7 @@ import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
+import { OLD_SESSION_COOKIE, OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 export class FakeHostNetworkError extends Schema.TaggedError<FakeHostNetworkError>()(
   "FakeHostNetworkError",
@@ -252,7 +253,7 @@ export interface HostEndpointBehavior {
   httpDelay: Duration.Input | null;
   /** Reject HTTP requests with a network/DNS error (`TypeError: Failed to fetch`). */
   httpNetworkError: boolean;
-  /** Artificial HTTP error status (e.g. 503) for `/.well-known/t3/environment`. */
+  /** Artificial HTTP error status (e.g. 503) for the environment descriptor. */
   descriptorStatus: number | null;
   /** Override descriptor returned by this origin (e.g. wrong machine on a LAN IP). */
   descriptorOverride: ExecutionEnvironmentDescriptor | null;
@@ -420,7 +421,7 @@ export const makeDefaultServerConfig = (
     policy: "loopback-browser",
     bootstrapMethods: ["one-time-token"],
     sessionMethods: ["browser-session-cookie", "bearer-access-token"],
-    sessionCookieName: "t3_session",
+    sessionCookieName: OLD_SESSION_COOKIE,
   },
   cwd: "/tmp/workspace",
   keybindingsConfigPath: "/tmp/workspace/keybindings.json",
@@ -635,7 +636,7 @@ export const makeFakeHost = Effect.fn("ClientTestkit.makeFakeHost")(function* (
         }
       }
 
-      if (url.pathname === "/.well-known/t3/environment") {
+      if (url.pathname === `${OLD_WELL_KNOWN}environment`) {
         if (behavior.descriptorStatus !== null) {
           return new Response("service unavailable", { status: behavior.descriptorStatus });
         }

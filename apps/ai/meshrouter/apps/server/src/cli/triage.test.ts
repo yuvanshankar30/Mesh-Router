@@ -6,8 +6,8 @@ import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeURL from "node:url";
 import { assert, it } from "@effect/vitest";
-import { TRIAGE_PROMPT_FILE_NAME } from "@t3tools/contracts/server";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { TRIAGE_PROMPT_FILE_NAME } from "@meshrouter/contracts/server";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";
 import { hostShellWord } from "./invocation.ts";
@@ -19,7 +19,7 @@ async function fixture(commands: ReadonlyArray<string>) {
   // The launched agent reports its folder with links resolved, and a Mac's temp folder sits
   // behind a link.
   const root = await NodeFSP.realpath(
-    await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-triage-")),
+    await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "mesh-triage-")),
   );
   const bin = NodePath.join(root, "bin");
   const record = NodePath.join(root, "launch.json");

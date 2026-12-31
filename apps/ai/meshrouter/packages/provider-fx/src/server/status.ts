@@ -2,10 +2,10 @@ import type {
   ServerProviderAuth,
   ServerProviderModel,
   ServerProviderSubProvider,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import type { FxSettings } from "../settings.ts";
-import { createModelCapabilities } from "@t3tools/shared/model";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import { createModelCapabilities } from "@meshrouter/shared/model";
+import { resolveSpawnCommand } from "@meshrouter/shared/shell";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -39,7 +39,7 @@ import {
   providerProbeEnvironment,
   resolveProviderProbeTimeoutMs,
   spawnAndCollect,
-} from "@t3tools/provider-core/server/snapshotProbe";
+} from "@meshrouter/provider-core/server/snapshotProbe";
 
 const fxPresentation = (fullAccess: boolean) => ({
   displayName: "fx",

@@ -25,7 +25,7 @@ export async function publishSubscriptionUsage(snapshot: SubscriptionUsageSnapsh
   widget.updateSnapshot(snapshot);
   // Android lacks timelines; alarms re-render snapshots at expiry to mark readings stale.
   requireOptionalNativeModule<{ schedule: (name: string, deadlines: number[]) => void }>(
-    "T3WidgetExpiry",
+    "MeshWidgetExpiry",
   )?.schedule(
     "SubscriptionUsage",
     [...new Set(subscriptionUsageDeadlines(snapshot))].filter((at) => at > 0),

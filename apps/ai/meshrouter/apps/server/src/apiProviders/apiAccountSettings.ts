@@ -2,13 +2,13 @@
  * The rules every saved API account follows, whatever a client sent: its own config folder, no
  * launch overrides, and one key variable that is always secret.
  */
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
+import { API_ACCOUNT_KEY_VARIABLE } from "@meshrouter/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerSettings } from "@t3tools/contracts/settings";
-import { getApiProvider, resolveApiProviderEndpoint } from "@t3tools/shared/apiProviders";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
+import { getApiProvider, resolveApiProviderEndpoint } from "@meshrouter/shared/apiProviders";
 import * as Equal from "effect/Equal";
 import type * as Path from "effect/Path";
 

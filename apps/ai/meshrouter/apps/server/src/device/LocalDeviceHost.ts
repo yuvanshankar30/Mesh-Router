@@ -7,16 +7,16 @@ import {
   type DeviceHostSummary,
   type DevicePlatform,
   type DevicePlatformAvailability,
-} from "@t3tools/contracts/device";
+} from "@meshrouter/contracts/device";
 // The hub runs at origin root; MeshRouter strips its prefix and the Device panel derives stream URLs from it.
-import { waitForHttpReady } from "@t3tools/shared/httpReadiness";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { waitForHttpReady } from "@meshrouter/shared/httpReadiness";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   resolveNodeExecutable,
   type NodeRuntimeUnavailableError,
-} from "@t3tools/shared/nodeRuntime";
-import * as NetService from "@t3tools/shared/Net";
-import { isCommandAvailable } from "@t3tools/shared/shell";
+} from "@meshrouter/shared/nodeRuntime";
+import * as NetService from "@meshrouter/shared/Net";
+import { isCommandAvailable } from "@meshrouter/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -35,7 +35,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";

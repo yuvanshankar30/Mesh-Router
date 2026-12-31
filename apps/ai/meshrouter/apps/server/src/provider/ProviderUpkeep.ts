@@ -3,8 +3,8 @@
  * start an agent's program, so they wait out a server start or a new connection, take turns and
  * grow further apart while nothing changes. A person's own refresh never comes here.
  */
-import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+import type { ServerProviderUsageLimits } from "@meshrouter/contracts/providerUsageLimits";
+import { resolveServerBackgroundActivitySettings } from "@meshrouter/shared/backgroundActivitySettings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -141,7 +141,7 @@ export class ProviderUpkeep extends Context.Service<
       viewed: boolean,
     ) => Effect.Effect<void, E, R>;
   }
->()("t3/provider/ProviderUpkeep") {}
+>()("meshrouter/provider/ProviderUpkeep") {}
 
 // Waits and spacing must not follow a wall clock that is set back or forward.
 const elapsed = Effect.map(Clock.monotonicTimeNanos, (nanos) => Number(nanos / 1_000_000n));

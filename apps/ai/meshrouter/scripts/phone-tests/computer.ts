@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, t3code/no-global-process-runtime -- A script around files and child processes; it runs no Effect.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, meshrouter/no-global-process-runtime -- A script around files and child processes; it runs no Effect.
 // The computer the iPhone UI tests talk to: a real MeshRouter server full of made-up chats, a small
 // page on localhost that the very long chat started, and made-up accounts with usage limits.
 //   node scripts/phone-tests/computer.ts --out FILE
@@ -55,7 +55,7 @@ process.stdin.on("end", () => process.exit()).resume();
 const computer = createComputer("meshrouter-phone-");
 // Pictures of the app show it, and without this it is the real name of this computer.
 const computerName = "Test computer";
-computer.env.T3CODE_ENVIRONMENT_LABEL = computerName;
+computer.env.MESHROUTER_ENVIRONMENT_LABEL = computerName;
 
 /**
  * The server lists a local server under a chat when its process carries that chat's id, as
@@ -66,7 +66,7 @@ async function startPage() {
   NodeFS.writeFileSync(NodePath.join(project, "dev-server.cjs"), DEV_SERVER);
   const child = NodeChildProcess.spawn(process.execPath, ["dev-server.cjs"], {
     cwd: project,
-    env: { ...computer.env, T3CODE_THREAD_ID: LONG_THREAD_ID },
+    env: { ...computer.env, MESHROUTER_THREAD_ID: LONG_THREAD_ID },
     stdio: ["pipe", "pipe", "inherit"],
   });
   cleanups.push(() => child.kill("SIGKILL"));
@@ -177,7 +177,7 @@ async function main() {
     if (!isStopping()) await fail(new Error("the server stopped"));
   });
   // The same access as "Connect a phone" in the Mac app, good for two hours.
-  const pairing = await computer.t3("auth", "pairing", "create", "--ttl", "2h", "--json");
+  const pairing = await computer.meshrouter("auth", "pairing", "create", "--ttl", "2h", "--json");
   const ready = {
     address: `127.0.0.1:${port}`,
     code: (JSON.parse(pairing.stdout) as { credential: string }).credential,

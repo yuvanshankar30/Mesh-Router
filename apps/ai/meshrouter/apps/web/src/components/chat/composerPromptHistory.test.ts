@@ -1,4 +1,5 @@
-import { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { OLD_CONTEXT_LINK } from "@meshrouter/contracts/legacyNames";
+import { ScheduledTaskId } from "@meshrouter/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -26,16 +27,18 @@ function forward(position: ComposerPromptHistoryPosition | null, currentPrompt: 
 describe("recallableComposerPrompt", () => {
   it("removes canonical references without restoring dangling chips", () => {
     const sent =
-      "Look at [Terminal](t3-context://v1/terminal/term-1) please\n    indented  code\n![image](t3-context://v1/image/img-1)";
+      `Look at [Terminal](${OLD_CONTEXT_LINK}://v1/terminal/term-1) please\n    indented  code\n![image](${OLD_CONTEXT_LINK}://v1/image/img-1)` as const;
     expect(recallableComposerPrompt(sent)).toBe("Look at please\n    indented  code");
-    expect(recallableComposerPrompt("![image](t3-context://v1/image/img-1)")).toBe("");
+    expect(recallableComposerPrompt(`![image](${OLD_CONTEXT_LINK}://v1/image/img-1)`)).toBe("");
   });
 
   it("keeps the first line's indentation", () => {
     const code = '    if ready:\n        print("go")';
     expect(recallableComposerPrompt(code)).toBe(code);
     expect(recallableComposerPrompt(`Ultrathink:\n${code}`)).toBe(code);
-    expect(recallableComposerPrompt(`![image](t3-context://v1/image/img-1)\n${code}`)).toBe(code);
+    expect(
+      recallableComposerPrompt(`![image](${OLD_CONTEXT_LINK}://v1/image/img-1)\n${code}`),
+    ).toBe(code);
   });
 
   it("strips only real trailing review comments", () => {

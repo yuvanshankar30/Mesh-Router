@@ -1,7 +1,7 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
-import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import type { ThreadListStatus } from "@meshrouter/client-runtime/state/thread-list";
+import { resolveThreadListRowStatus } from "@meshrouter/client-runtime/state/thread-status";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 

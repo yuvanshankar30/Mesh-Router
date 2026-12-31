@@ -2,16 +2,16 @@ import type * as CopilotSdkModule from "@microsoft/copilot-sdk";
 import {
   ProviderDriverKind,
   type ProviderInstanceEnvironment,
-} from "@t3tools/contracts/providerInstance";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+} from "@meshrouter/contracts/providerInstance";
+import { mergeProviderInstanceEnvironment } from "@meshrouter/provider-core/server/instanceEnvironment";
 import {
   parseCliVersionResult,
   spawnAndCollect,
-} from "@t3tools/provider-core/server/snapshotProbe";
-import { AgentScope, createScopeStopper, trackAgentProcess } from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath } from "@t3tools/shared/shell";
-import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
+} from "@meshrouter/provider-core/server/snapshotProbe";
+import { AgentScope, createScopeStopper, trackAgentProcess } from "@meshrouter/shared/AgentScope";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { resolveCommandPath } from "@meshrouter/shared/shell";
+import { windowsSystem32Path } from "@meshrouter/shared/windowsSystem";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1038,6 +1038,6 @@ export class CopilotSdk extends Context.Reference<{
     CopilotSdkError,
     ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope
   >;
-}>("@t3tools/provider-copilot/server/CopilotSdk", {
+}>("@meshrouter/provider-copilot/server/CopilotSdk", {
   defaultValue: () => ({ open: openClient }),
 }) {}

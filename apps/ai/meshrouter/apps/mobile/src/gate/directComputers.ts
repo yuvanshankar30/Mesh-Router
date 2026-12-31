@@ -1,6 +1,6 @@
-import { isGateTarget } from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isGateTarget } from "@meshrouter/client-runtime/connection";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 import { getMessages, msg } from "gt-react-native";
 

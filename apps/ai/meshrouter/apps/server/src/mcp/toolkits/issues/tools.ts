@@ -1,4 +1,4 @@
-import { ProjectId, ThreadId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { ProjectId, ThreadId, TrimmedNonEmptyString } from "@meshrouter/contracts/baseSchemas";
 import {
   IssueCapabilities,
   IssueCommentAudience,
@@ -8,9 +8,9 @@ import {
   IssueTrackerKind,
   IssueUnavailableError,
   ThreadIssueLinkSource,
-} from "@t3tools/contracts/issue";
-import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
-import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
+} from "@meshrouter/contracts/issue";
+import { OrchestratorMcpFailure } from "@meshrouter/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@meshrouter/contracts/previewAutomation";
 import * as Schema from "effect/Schema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";

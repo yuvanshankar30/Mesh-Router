@@ -2,11 +2,11 @@ import type {
   PullRequestActivity,
   PullRequestCheck,
   PullRequestComment,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 import { pullRequestChecksSummary, pullRequestReviewSummary } from "./pullRequestStatus";
 
-const author = { login: "julius", name: null, avatarUrl: null };
+const author = { login: "jordan", name: null, avatarUrl: null };
 function review(state: string, at: string): PullRequestComment {
   return {
     id: `${state}:${at}`,
@@ -53,7 +53,7 @@ describe("mobile overview review status", () => {
       { reviewers: [author] },
       { ...activity([{ ...approved, approvalConfirmed: false }]), currentApprovers: [author] },
     );
-    expect(partial.title).toBe("Approved by julius");
+    expect(partial.title).toBe("Approved by jordan");
     const result = pullRequestReviewSummary(
       { reviewers: [author] },
       {
@@ -75,7 +75,7 @@ describe("mobile overview review status", () => {
         review("COMMENTED", "2026-10-10T10:00:00Z"),
       ]),
     );
-    expect(result.title).toBe("Approved by julius");
+    expect(result.title).toBe("Approved by jordan");
     expect(result.reviews).toHaveLength(1);
     expect(
       pullRequestReviewSummary(

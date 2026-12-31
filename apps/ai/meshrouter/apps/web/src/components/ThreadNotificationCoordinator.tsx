@@ -1,19 +1,19 @@
 import { getMessages, msg, mSource } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import {
   type EnvironmentThreadShell,
   type PendingSubagentRequest,
   presentThreadShell,
-} from "@t3tools/client-runtime/state/models";
-import { resolveThreadAlertKinds } from "@t3tools/client-runtime/state/thread-alert-kinds";
-import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+} from "@meshrouter/client-runtime/state/models";
+import { resolveThreadAlertKinds } from "@meshrouter/client-runtime/state/thread-alert-kinds";
+import { isShownUnderParent } from "@meshrouter/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
-import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import { parseThreadKey, threadKey } from "@meshrouter/client-runtime/state/entities";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@meshrouter/contracts/orchestrationV2";
+import { monitorHoldsWakeCompletion } from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
+import type { ClientSettings } from "@meshrouter/contracts/settings";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
@@ -43,8 +43,8 @@ import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
 import {
   resolveThreadListStatus,
   type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
-import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
+} from "@meshrouter/client-runtime/state/thread-status";
+import { hasUnseenRunFailure } from "@meshrouter/client-runtime/state/thread-settled";
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
@@ -53,7 +53,7 @@ import {
 } from "./ThreadNotificationCoordinator.logic";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
-import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
+import { selectProjectGroupingSettings } from "@meshrouter/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectSnapshots,
   resolveSidebarProjectScope,

@@ -1,3 +1,4 @@
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -192,7 +193,7 @@ describe("canReloadNow", () => {
     const target = DraftId.make("draft-live-update");
     store.setPrompt(target, "Not sent yet");
     expect(canReloadNow()).toBe(true);
-    expect(localStorage.getItem("t3code:composer-drafts:v1")).toContain("Not sent yet");
+    expect(localStorage.getItem(`${OLD_KEY}:composer-drafts:v1`)).toContain("Not sent yet");
 
     const file = new File(["notes"], "notes.txt", { type: "text/plain" });
     store.addFiles(target, [

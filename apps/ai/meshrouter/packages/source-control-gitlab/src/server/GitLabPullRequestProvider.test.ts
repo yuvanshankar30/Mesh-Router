@@ -1,4 +1,4 @@
-import { VcsProcessExitError } from "@t3tools/contracts/vcs";
+import { VcsProcessExitError } from "@meshrouter/contracts/vcs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -6,7 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import * as TestSourceControlHost from "@meshrouter/source-control-testing/TestSourceControlHost";
 
 import * as GitLabCli from "./GitLabCli.ts";
 import * as GitLabPullRequestCli from "./GitLabPullRequestCli.ts";
@@ -690,7 +690,7 @@ describe("optional activity reads", () => {
         reactionsByNoteId: new Map(),
         editedAtByNoteId: new Map(),
         botLogins: new Set<string>(),
-        approvers: new Map([["julius", { login: "Julius", name: null, avatarUrl: null }]]),
+        approvers: new Map([["jordan", { login: "Jordan", name: null, avatarUrl: null }]]),
         approvalHeadSha: currentRefs.headSha,
       }),
   };
@@ -738,7 +738,7 @@ describe("optional activity reads", () => {
     Effect.gen(function* () {
       let commits = [commit];
       let truncated = false;
-      const approvals = ["Julius", "Sasha", "Julius"].map((login, index) => ({
+      const approvals = ["Jordan", "Sasha", "Jordan"].map((login, index) => ({
         ...comment,
         id: String(index),
         kind: "review" as const,
@@ -764,7 +764,7 @@ describe("optional activity reads", () => {
       ]);
       truncated = true;
       const partial = yield* provider.getChangeRequestActivity(reference);
-      expect(partial.currentApprovers?.map((actor) => actor.login)).toEqual(["Julius"]);
+      expect(partial.currentApprovers?.map((actor) => actor.login)).toEqual(["Jordan"]);
       expect(partial.comments.some((entry) => entry.approvalConfirmed)).toBe(false);
       commits = [commit, { ...commit, oid: "head3" }];
       const moved = yield* provider.getChangeRequestActivity(reference);
@@ -963,7 +963,7 @@ describe("review decisions", () => {
     host: "gitlab.com",
     state: "open" as const,
     involvement: "all" as const,
-    viewer: "julius",
+    viewer: "jordan",
     limit: 2,
   };
 

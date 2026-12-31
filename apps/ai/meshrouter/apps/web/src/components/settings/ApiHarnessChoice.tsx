@@ -1,6 +1,6 @@
-import { apiProgramName } from "@t3tools/client-runtime/api-accounts";
-import type { ApiHarness } from "@t3tools/contracts/apiProvider";
-import type { ApiProviderDefinition } from "@t3tools/shared/apiProviders";
+import { apiProgramName } from "@meshrouter/client-runtime/api-accounts";
+import type { ApiHarness } from "@meshrouter/contracts/apiProvider";
+import type { ApiProviderDefinition } from "@meshrouter/shared/apiProviders";
 import { useGT } from "gt-react";
 import type { ReactNode } from "react";
 

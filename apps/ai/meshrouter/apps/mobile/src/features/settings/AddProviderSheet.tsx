@@ -2,7 +2,7 @@ import {
   environmentFormProblem,
   settleFormSave,
   startFormSave,
-} from "@t3tools/client-runtime/environment-form";
+} from "@meshrouter/client-runtime/environment-form";
 import {
   addProviderTo,
   applyNewProviderInstance,
@@ -36,7 +36,7 @@ import {
   updateNewProvider,
   updateNewProviderSecret,
   updateNewProviderText,
-} from "@t3tools/client-runtime/new-provider";
+} from "@meshrouter/client-runtime/new-provider";
 import {
   apiAccountProblems,
   apiAccountsAllowed,
@@ -44,17 +44,17 @@ import {
   newApiAccountId,
   newApiAccountInstance,
   suggestedApiAccountName,
-} from "@t3tools/client-runtime/api-accounts";
-import { providerInstanceFailureText } from "@t3tools/client-runtime/provider-instance-settings";
-import { getApiProvider } from "@t3tools/shared/apiProviders";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { type ProviderSecretSetting } from "@t3tools/client-runtime/provider-secret-forms";
-import type { ProvidersEnvironment } from "@t3tools/client-runtime/providers-matrix";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { managedPolicyKeepsAccountFolder } from "@t3tools/contracts/managedPolicy";
-import { acpAgentChoices, acpAgentSearchKey } from "@t3tools/client-runtime/acp-agents";
-import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
+} from "@meshrouter/client-runtime/api-accounts";
+import { providerInstanceFailureText } from "@meshrouter/client-runtime/provider-instance-settings";
+import { getApiProvider } from "@meshrouter/shared/apiProviders";
+import { runAtomCommand } from "@meshrouter/client-runtime/state/runtime";
+import { type ProviderSecretSetting } from "@meshrouter/client-runtime/provider-secret-forms";
+import type { ProvidersEnvironment } from "@meshrouter/client-runtime/providers-matrix";
+import { normalizeProviderAccentColor } from "@meshrouter/client-runtime/state/provider-instance-display";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { managedPolicyKeepsAccountFolder } from "@meshrouter/contracts/managedPolicy";
+import { acpAgentChoices, acpAgentSearchKey } from "@meshrouter/client-runtime/acp-agents";
+import type { AcpRegistrySearchAgent } from "@meshrouter/contracts/acpRegistry";
 import { useAtomValue } from "@effect/atom-react";
 import { useDebouncedValue } from "../../state/queries";
 import { acpAgentSearchAtom } from "./providers";

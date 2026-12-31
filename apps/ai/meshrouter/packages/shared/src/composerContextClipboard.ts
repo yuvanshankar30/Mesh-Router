@@ -1,8 +1,8 @@
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   ComposerContextClipboardFragment,
-} from "@t3tools/contracts/composerContextClipboard";
-import { OLD_CONTEXT_FRAGMENT } from "@t3tools/contracts/legacyNames";
+} from "@meshrouter/contracts/composerContextClipboard";
+import { OLD_CONTEXT_FRAGMENT } from "@meshrouter/contracts/legacyNames";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -27,9 +27,9 @@ export function encodeComposerContextClipboardHtml(
   html?: string,
 ): string {
   if (html !== undefined)
-    return `<div data-t3-context-fragment="${encodeURIComponent(fragment)}">${html}</div>`;
+    return `<div data-${OLD_CONTEXT_FRAGMENT}="${encodeURIComponent(fragment)}">${html}</div>`;
   const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return `<pre data-t3-context-fragment="${encodeURIComponent(fragment)}">${escaped}</pre>`;
+  return `<pre data-${OLD_CONTEXT_FRAGMENT}="${encodeURIComponent(fragment)}">${escaped}</pre>`;
 }
 
 export function decodeComposerContextClipboardHtml(

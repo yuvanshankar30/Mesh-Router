@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginContents, PluginDetail } from "@t3tools/contracts/plugins";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PluginContents, PluginDetail } from "@meshrouter/contracts/plugins";
 import { useEffectEvent, useLayoutEffect, useState } from "react";
 
 import { pluginsEnvironment } from "../../state/plugins";
@@ -73,7 +73,7 @@ export function usePluginLook({
   };
   if (apart !== null && !pending && apart !== asked) setAsked(apart);
   const askAgain = useEffectEvent(refresh);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the computer once per mismatch
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the computer once per mismatch
   useLayoutEffect(() => {
     if (asked !== null) askAgain();
   }, [asked]);

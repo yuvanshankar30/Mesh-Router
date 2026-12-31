@@ -1,4 +1,4 @@
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@meshrouter/client-runtime/errors";
 import { msg } from "gt-react-native";
 
 import type {

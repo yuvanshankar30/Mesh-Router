@@ -102,7 +102,7 @@ export function ComposerInlineControl(props: {
             <Text
               maxFontSizeMultiplier={MAX_CONTROL_TEXT_SCALE}
               className={cn(
-                props.size === "large" ? "text-base font-t3-medium" : "text-sm font-t3-medium",
+                props.size === "large" ? "text-base font-mesh-medium" : "text-sm font-mesh-medium",
                 props.tone === "warning"
                   ? "text-warning-foreground"
                   : props.emphasized || props.selected
@@ -420,7 +420,7 @@ export function ComposerToolbarButton(props: {
         <Text
           maxFontSizeMultiplier={MAX_CONTROL_TEXT_SCALE}
           className={cn(
-            "shrink text-center text-sm font-t3-medium",
+            "shrink text-center text-sm font-mesh-medium",
             variant === "primary"
               ? props.disabled
                 ? "text-foreground-muted"

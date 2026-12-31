@@ -4,10 +4,10 @@ import {
   connectReachabilityHelpUrl,
   formatConnectReachable,
   type EnvironmentConnectReachability,
-} from "@t3tools/contracts/environmentHttp";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
-import { readTailscaleExitNode, type TailscaleExitNode } from "@t3tools/tailscale";
+} from "@meshrouter/contracts/environmentHttp";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { SpawnExecutableResolution } from "@meshrouter/shared/shell";
+import { readTailscaleExitNode, type TailscaleExitNode } from "@meshrouter/tailscale";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -35,6 +35,7 @@ import {
   decodeRuntimeConfig,
 } from "./config.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 // cloudflared finds the edge through the SRV record `_v2-origintunneld._tcp.argotunnel.com`,
 // which names these two hosts on port 7844. QUIC and HTTP/2 both use that port.
@@ -110,14 +111,14 @@ export function classifyReachability(
     fix: string,
     hint: string | null = null,
   ): Unreachable => ({ status: "unreachable", checkedAt, cause, reason, hint, fix });
-  const restart = "Restart MeshRouter. If it stays, run `t3 connect` again.";
+  const restart = "Restart MeshRouter. If it stays, run `meshrouter connect` again.";
 
   if (!facts.managedTunnelConfigured) {
-    // A running server reads the link `t3 connect` stores only at startup.
+    // A running server reads the link `meshrouter connect` stores only at startup.
     return fail(
       "not_linked",
       "The server has not set up a MeshRouter Connect tunnel.",
-      "Run `t3 connect`, then restart MeshRouter so it applies the link.",
+      "Run `meshrouter connect`, then restart MeshRouter so it applies the link.",
     );
   }
   if (connector === null) {
@@ -196,7 +197,7 @@ export function classifyReachability(
     return fail(
       "dns_failed",
       "The MeshRouter Connect address no longer points to this machine's tunnel (Cloudflare error 1016). MeshRouter Connect may have removed this environment.",
-      "Link this environment again. Turn MeshRouter Connect off and on in Settings > Sharing & access, or run `t3 connect link` and then restart MeshRouter.",
+      "Link this environment again. Turn MeshRouter Connect off and on in Settings > Sharing & access, or run `meshrouter connect link` and then restart MeshRouter.",
     );
   }
   if (status !== null) {
@@ -315,7 +316,7 @@ const canOpenTcp = (host: string, port: number) =>
 
 export const TcpConnector = Context.Reference<
   (host: string, port: number) => Effect.Effect<boolean>
->("t3/cloud/ConnectReachability/TcpConnector", {
+>("meshrouter/cloud/ConnectReachability/TcpConnector", {
   defaultValue: () => canOpenTcp,
 });
 
@@ -338,7 +339,7 @@ export class ConnectReachability extends Context.Service<
       tunnel: CheckedTunnel,
     ) => Effect.Effect<Option.Option<EnvironmentConnectReachability>>;
   }
->()("t3/cloud/ConnectReachability") {}
+>()("meshrouter/cloud/ConnectReachability") {}
 
 const make = Effect.gen(function* () {
   const runtime = yield* ManagedEndpointRuntime.CloudManagedEndpointRuntime;
@@ -446,7 +447,7 @@ const make = Effect.gen(function* () {
       yield* awaitPublication(pid, hostname);
       // Like the relay's health check, a redirect is the endpoint's answer, never followed.
       const response = yield* httpClient
-        .get(`https://${hostname}/.well-known/t3/environment`, { acceptJson: true })
+        .get(`https://${hostname}${OLD_WELL_KNOWN}environment`, { acceptJson: true })
         .pipe(
           Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
           Effect.timeoutOption(ENDPOINT_REQUEST_TIMEOUT),

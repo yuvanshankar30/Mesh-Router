@@ -1,5 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { PluginsSkillCheck } from "@t3tools/contracts/plugins";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { PluginsSkillCheck } from "@meshrouter/contracts/plugins";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";
 

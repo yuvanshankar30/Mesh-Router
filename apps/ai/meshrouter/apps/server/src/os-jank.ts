@@ -1,5 +1,5 @@
-import { envNamesOf } from "@t3tools/contracts/envNames";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
   extractEnvironmentValues,
@@ -17,8 +17,8 @@ import {
   setWindowsPath,
   WindowsPathRegistry,
   WindowsShellEnvironment,
-} from "@t3tools/shared/shell";
-import { defaultDataHome } from "@t3tools/shared/dataHome";
+} from "@meshrouter/shared/shell";
+import { defaultDataHome } from "@meshrouter/shared/dataHome";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -52,17 +52,17 @@ const LOGIN_SHELL_ENV_NAMES = [
   "FNM_MULTISHELL_PATH",
   "JAVA_HOME",
   // A profile from before the new name still exports the old one.
-  ...envNamesOf("T3CODE_FEATURE_FLAGS"),
+  ...envNamesOf("MESHROUTER_FEATURE_FLAGS"),
 ];
 const LOGIN_SHELL_TIMEOUT = Duration.seconds(5);
 const SLOW_LOGIN_SHELL_TIMEOUT = Duration.seconds(20);
 
-export const PosixShellProbe = Context.Reference<PosixProbe>("t3/os-jank/PosixShellProbe", {
+export const PosixShellProbe = Context.Reference<PosixProbe>("meshrouter/os-jank/PosixShellProbe", {
   defaultValue: () => runPosixProbe,
 });
 
 export const PosixAccountShell = Context.Reference<() => string | undefined>(
-  "t3/os-jank/PosixAccountShell",
+  "meshrouter/os-jank/PosixAccountShell",
   { defaultValue: () => readUserLoginShell },
 );
 
@@ -104,11 +104,11 @@ function applyLoginShellEnvironment(
     env.JAVA_HOME = shellEnvironment.JAVA_HOME;
   }
   // A headless server (systemd, launchd) reads no profile, yet flags belong where users export them.
-  const featureFlags = envNamesOf("T3CODE_FEATURE_FLAGS")
+  const featureFlags = envNamesOf("MESHROUTER_FEATURE_FLAGS")
     .map((name) => shellEnvironment[name])
     .find(Boolean);
-  if (env.T3CODE_FEATURE_FLAGS === undefined && featureFlags) {
-    env.T3CODE_FEATURE_FLAGS = featureFlags;
+  if (env.MESHROUTER_FEATURE_FLAGS === undefined && featureFlags) {
+    env.MESHROUTER_FEATURE_FLAGS = featureFlags;
   }
 }
 

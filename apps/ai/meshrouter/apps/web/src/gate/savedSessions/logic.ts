@@ -1,4 +1,4 @@
-import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type { ThreadListStatus } from "@meshrouter/client-runtime/state/thread-status";
 
 /** A computer's id in the gate's settings. */
 export type Computer = string;

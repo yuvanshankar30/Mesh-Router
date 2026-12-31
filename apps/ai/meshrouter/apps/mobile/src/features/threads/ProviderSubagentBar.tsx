@@ -1,9 +1,9 @@
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
-} from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/thread-execution";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@meshrouter/contracts/orchestrationV2";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -59,7 +59,10 @@ export function ProviderSubagentBar(props: {
               size={16}
             />
           ) : null}
-          <Text numberOfLines={1} className="min-w-0 shrink font-t3-medium text-sm text-foreground">
+          <Text
+            numberOfLines={1}
+            className="min-w-0 shrink font-mesh-medium text-sm text-foreground"
+          >
             {props.modelLabel}
           </Text>
           {props.effortLabel === null ? null : (

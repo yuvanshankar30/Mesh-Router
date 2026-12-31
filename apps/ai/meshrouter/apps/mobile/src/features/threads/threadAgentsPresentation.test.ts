@@ -2,13 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
-} from "@t3tools/client-runtime/state/subagentRuntime";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/client-runtime/state/subagentRuntime";
+import { ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2SubagentWorkflow,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { mSource } from "gt-react-native";
 

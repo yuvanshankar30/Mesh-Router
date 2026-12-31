@@ -1,9 +1,9 @@
-import { withBothEnvNames } from "@t3tools/contracts/envNames";
-import { OLD_COMMAND } from "@t3tools/contracts/legacyNames";
-import { COMMAND } from "@t3tools/contracts/names";
-import { updatingTroubleshootingUrl } from "@t3tools/contracts/server";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import { OLD_COMMAND } from "@meshrouter/contracts/legacyNames";
+import { COMMAND } from "@meshrouter/contracts/names";
+import { updatingTroubleshootingUrl } from "@meshrouter/contracts/server";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
+import { windowsPowerShellPath } from "@meshrouter/shared/windowsSystem";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -18,7 +18,7 @@ import {
   checkMigrationHistory,
   LATEST_DEADLINE_BREAKING_MIGRATION_ID,
 } from "../persistence/Migrations.ts";
-import { NO_CLI_RELEASES_MESSAGE } from "@t3tools/shared/cliRelease";
+import { NO_CLI_RELEASES_MESSAGE } from "@meshrouter/shared/cliRelease";
 import * as ProcessRunner from "../processRunner.ts";
 import { bootServiceUnitPath } from "./bootService.ts";
 import {
@@ -70,7 +70,7 @@ export type ServicePreflightResult =
     };
 
 /** What a trial risks under a launcher that may have a fixed deadline. Absent for a local
-    `t3 update` and under a launcher that says it waits for migrations. */
+    `meshrouter update` and under a launcher that says it waits for migrations. */
 export interface ServicePreflightTrial {
   /** Updates the same MeshRouter home from a shell on the host. */
   readonly updateCommand: string;
@@ -110,7 +110,7 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `The installed service launcher speaks protocol ${launcherProtocol}, but meshrouter@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
         NO_CLI_RELEASES_MESSAGE,
       ].join(" "),
     };
@@ -139,7 +139,7 @@ export function runServicePreflight(input: {
       reason: [
         running === null
           ? "Could not verify that the running service launcher can update safely."
-          : `The running t3@${running} service launcher cannot update safely.`,
+          : `The running meshrouter@${running} service launcher cannot update safely.`,
         "Update manually on the server; nothing was changed.",
         moreInfo,
       ].join(" "),
@@ -151,7 +151,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm t3@${version} supports it.`,
+      reason: `Could not read this database to confirm meshrouter@${version} supports it.`,
     };
   }
   if ("message" in recorded) return { status: "blocked", version, reason: recorded.message };
@@ -178,8 +178,8 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `The background service still runs the service launcher from t3@${launcherVersion}, which rolls an update back if it is not ready within 2 minutes.`,
-        `t3@${version} has database migrations to run, and they can take longer than that.`,
+        `The background service still runs the service launcher from meshrouter@${launcherVersion}, which rolls an update back if it is not ready within 2 minutes.`,
+        `meshrouter@${version} has database migrations to run, and they can take longer than that.`,
         ...runLocally,
       ].join(" "),
     };
@@ -190,7 +190,7 @@ export function runServicePreflight(input: {
       version,
       reason: [
         "The last update from the app was rolled back because the server was not ready in time.",
-        `The background service's launcher does not confirm that it waits for a long database upgrade, so t3@${version} could be rolled back the same way.`,
+        `The background service's launcher does not confirm that it waits for a long database upgrade, so meshrouter@${version} could be rolled back the same way.`,
         ...runLocally,
       ].join(" "),
     };
@@ -205,7 +205,7 @@ export function runServicePreflight(input: {
       status: "blocked",
       version,
       reason: [
-        `Upgrading this ${Math.round(liveBytes / 1024 ** 3)} GiB database to t3@${version} is likely to take more than 30 minutes.`,
+        `Upgrading this ${Math.round(liveBytes / 1024 ** 3)} GiB database to meshrouter@${version} is likely to take more than 30 minutes.`,
         "The background service's launcher does not confirm that it waits that long, so the update could be rolled back.",
         ...runLocally,
       ].join(" "),
@@ -237,7 +237,7 @@ export const versionInAnswer = (answer: string): string =>
   answer.trim().replace(VERSION_ANSWER, "");
 
 /** The version of the launcher process whose server runs this command: undefined when the caller is
-    not a server, as for a local `t3 update`, and null when it is one whose launcher cannot be told.
+    not a server, as for a local `meshrouter update`, and null when it is one whose launcher cannot be told.
     A committed update repoints the unit while the old launcher keeps running. */
 export const runningLauncherVersion = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;

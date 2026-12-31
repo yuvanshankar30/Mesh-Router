@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real heading rows rendered to text; the native views they draw with, and what the chat rows beside them need, are stood in */
-import type { ThreadListProjectFolderListItem } from "@t3tools/client-runtime/state/thread-list";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real heading rows rendered to text; the native views they draw with, and what the chat rows beside them need, are stood in */
+import type { ThreadListProjectFolderListItem } from "@meshrouter/client-runtime/state/thread-list";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";

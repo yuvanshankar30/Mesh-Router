@@ -50,7 +50,7 @@ export function UsageLine({ line }: { readonly line: UsageLimitLine }) {
           textRole="rowDetail"
           className={cn(
             "shrink tabular-nums",
-            line.window ? cn("font-t3-medium", QUOTA[line.tone]) : "text-foreground-muted",
+            line.window ? cn("font-mesh-medium", QUOTA[line.tone]) : "text-foreground-muted",
           )}
         >
           {line.quota}

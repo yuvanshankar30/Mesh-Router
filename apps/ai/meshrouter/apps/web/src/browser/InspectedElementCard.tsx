@@ -1,4 +1,4 @@
-import type { InspectedElement } from "@t3tools/client-runtime/preview/browser-annotation";
+import type { InspectedElement } from "@meshrouter/client-runtime/preview/browser-annotation";
 import { T, useGT, Var } from "gt-react";
 import { CopyIcon, Trash2Icon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";

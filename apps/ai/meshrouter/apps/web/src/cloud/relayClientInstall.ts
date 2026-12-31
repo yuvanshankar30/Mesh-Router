@@ -1,8 +1,8 @@
-import { CloudEnvironmentLinkError } from "@t3tools/client-runtime/cloud-link";
-import { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
-import { request, runStream } from "@t3tools/client-runtime/rpc";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { CloudEnvironmentLinkError } from "@meshrouter/client-runtime/cloud-link";
+import { EnvironmentRegistry } from "@meshrouter/client-runtime/connection";
+import { request, runStream } from "@meshrouter/client-runtime/rpc";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";

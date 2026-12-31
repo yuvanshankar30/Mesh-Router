@@ -1,6 +1,7 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import { sourceControlClients } from "@meshrouter/client-runtime/source-control-clients";
+import { PullRequestDetail } from "@meshrouter/contracts/pullRequest";
 import * as Schema from "effect/Schema";
+import { OLD_SHORT_KEY } from "@meshrouter/contracts/legacyNames";
 
 export const UNDATED_PULL_REQUEST_UPDATED_AT = "1970-01-01T00:00:00.000Z";
 
@@ -22,8 +23,8 @@ const pullRequestDetailSnapshotKey = (
   reference: PullRequestDetailSnapshotRef,
 ) =>
   reference.host
-    ? `t3.pullRequests.detail:${JSON.stringify([environmentId, reference.projectId, reference.host.toLowerCase(), reference.repository.toLowerCase(), reference.number])}`
-    : `t3.pullRequests.detail:${environmentId}:${reference.projectId}:${reference.repository}#${reference.number}`;
+    ? `${OLD_SHORT_KEY}.pullRequests.detail:${JSON.stringify([environmentId, reference.projectId, reference.host.toLowerCase(), reference.repository.toLowerCase(), reference.number])}`
+    : `${OLD_SHORT_KEY}.pullRequests.detail:${environmentId}:${reference.projectId}:${reference.repository}#${reference.number}`;
 
 const decodeDetailSnapshot = Schema.decodeUnknownOption(PullRequestDetail);
 
@@ -71,7 +72,8 @@ export function readPullRequestDetailSnapshot(
   }
 }
 
-const PULL_REQUEST_DETAIL_SNAPSHOT_INDEX_KEY = "t3.pullRequests.recentDetails";
+const PULL_REQUEST_DETAIL_SNAPSHOT_INDEX_KEY =
+  `${OLD_SHORT_KEY}.pullRequests.recentDetails` as const;
 const PULL_REQUEST_DETAIL_SNAPSHOT_LIMIT = 20;
 
 function readPullRequestDetailSnapshotIndex(storage: PullRequestSnapshotStorage): string[] {

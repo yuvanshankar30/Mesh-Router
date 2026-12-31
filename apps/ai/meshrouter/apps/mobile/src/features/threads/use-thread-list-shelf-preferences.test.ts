@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- one pure rule is under test; the hook beside it reads native storage */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- one pure rule is under test; the hook beside it reads native storage */
 import { expect, it, vi } from "vite-plus/test";
 
 import { resolveGroupByProject } from "./use-thread-list-shelf-preferences";

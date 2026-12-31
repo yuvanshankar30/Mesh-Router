@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the whole app is mounted; the connection, the sign-in gate and the device's rights are stood in */
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the whole app is mounted; the connection, the sign-in gate and the device's rights are stood in */
 import {
   PluginsError,
   type PluginContents,
@@ -6,9 +6,9 @@ import {
   type PluginsChange,
   type PluginsChangeResult,
   type PluginsInstalled,
-} from "@t3tools/contracts/plugins";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { WS_METHODS } from "@t3tools/contracts/rpc";
+} from "@meshrouter/contracts/plugins";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { WS_METHODS } from "@meshrouter/contracts/rpc";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";

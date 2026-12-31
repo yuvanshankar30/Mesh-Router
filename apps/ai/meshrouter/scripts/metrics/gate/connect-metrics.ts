@@ -12,9 +12,9 @@ import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { MessageId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -471,7 +471,14 @@ async function main() {
   const server = await computer.startServer();
   // A held server cannot end by itself.
   cleanups.push(() => setBusy(false));
-  const issued = await computer.t3("auth", "session", "issue", "--ttl", "2h", "--token-only");
+  const issued = await computer.meshrouter(
+    "auth",
+    "session",
+    "issue",
+    "--ttl",
+    "2h",
+    "--token-only",
+  );
   const tunnel = await delayedLink(server.port, COMPUTER_DELAY_MS);
   const assets = NodePath.join(computer.home, "assets");
   NodeFS.mkdirSync(assets);

@@ -1,5 +1,5 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { useState } from "react";
 
 import { useComposerDraftStore } from "../composerDraftStore";

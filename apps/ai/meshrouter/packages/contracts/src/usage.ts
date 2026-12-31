@@ -67,7 +67,7 @@ export const UsageBucket = Schema.Struct({
   totals: UsageTokenTotals,
   costUsd: Schema.Number,
   /** The part of `costUsd` from sessions MeshRouter is known to have run. Absent when there is none. */
-  t3CostUsd: Schema.optional(Schema.Number),
+  meshCostUsd: Schema.optional(Schema.Number),
   cacheSavingsUsd: Schema.Number,
   /** Cached input with a known rate, even when the provider supplies the total. Absent on older servers. */
   pricedCachedInputTokens: Schema.optional(NonNegativeInt),
@@ -83,7 +83,7 @@ export const UsageBucket = Schema.Struct({
   sessions: NonNegativeInt,
   /** Worked out from a provider's own totals, not counted from records. */
   estimated: Schema.optional(Schema.Boolean),
-}).pipe(Schema.encodeKeys({ t3CostUsd: OLD_OWN_COST_KEY }));
+}).pipe(Schema.encodeKeys({ meshCostUsd: OLD_OWN_COST_KEY }));
 export type UsageBucket = typeof UsageBucket.Type;
 
 export const UsageSourceFingerprint = Schema.Struct({

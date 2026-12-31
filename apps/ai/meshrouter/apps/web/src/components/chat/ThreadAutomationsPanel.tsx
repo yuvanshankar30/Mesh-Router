@@ -1,19 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { CalendarClockIcon, PlayIcon, RotateCwIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 import { textDirection } from "~/textDirection";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { type ScheduledTask, reportedScheduledRunStatus } from "@t3tools/contracts/scheduledTask";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+import { AuthOrchestrationOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import {
+  type ScheduledTask,
+  reportedScheduledRunStatus,
+} from "@meshrouter/contracts/scheduledTask";
+import type { TimestampFormat } from "@meshrouter/contracts/settings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/state/runtime";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatTimeLeft } from "./AgentElapsed";

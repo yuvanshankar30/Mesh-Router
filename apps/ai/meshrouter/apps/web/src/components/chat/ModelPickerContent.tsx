@@ -1,27 +1,30 @@
 import { useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts/keybindings";
-import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
-import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import { resolveSelectableModel } from "@t3tools/shared/model";
+} from "@meshrouter/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@meshrouter/contracts/model";
+import type {
+  ProviderInstanceId,
+  ProviderDriverKind,
+} from "@meshrouter/contracts/providerInstance";
+import { resolveSelectableModel } from "@meshrouter/shared/model";
 import { useAtomValue } from "@effect/atom-react";
-import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
+import { formatProviderUpdateRequiredNotice } from "@meshrouter/client-runtime/providerUpdateRequiredModels";
 import {
   apiProgramInstaller,
   apiProgramName,
   isApiProgramMissing,
-} from "@t3tools/client-runtime/api-accounts";
+} from "@meshrouter/client-runtime/api-accounts";
 import {
   favoriteRowTarget,
   groupFavoriteModels,
   groupPickerAccounts,
   providerGroupKey,
-} from "@t3tools/client-runtime/model-picker-accounts";
-import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+} from "@meshrouter/client-runtime/model-picker-accounts";
+import { groupModelsBySubProvider } from "@meshrouter/client-runtime/providerSubProviders";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   memo,
@@ -46,7 +49,7 @@ import {
   parseModelPickerLegacySectionKey,
   parseModelPickerModelKey,
 } from "./modelPickerKeys";
-import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
+import { rankModelPickerSearch } from "@meshrouter/client-runtime/model-search";
 import {
   Combobox,
   ComboboxEmpty,
@@ -82,7 +85,10 @@ import {
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { providerModelKey, sortProviderModelItems } from "@t3tools/client-runtime/model-ordering";
+import {
+  providerModelKey,
+  sortProviderModelItems,
+} from "@meshrouter/client-runtime/model-ordering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 
 type ModelPickerItem = {
@@ -339,7 +345,7 @@ function ModelPickerList({
 function WindowKeyDownListener({ onKeyDown }: { onKeyDown: (event: KeyboardEvent) => void }) {
   const view = useOwnerWindow();
   const handleKeyDown = useEffectEvent(onKeyDown);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for the picker's lifetime
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for the picker's lifetime
   useEffect(() => {
     const listener = (event: KeyboardEvent) => handleKeyDown(event);
     view.addEventListener("keydown", listener, true);
@@ -400,7 +406,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   const view = useOwnerWindow();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
   useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
   const highlightedModelKeyRef = useRef<string | null>(null);
   const [accountAnchor, setAccountAnchor] = useState<string | null>(null);

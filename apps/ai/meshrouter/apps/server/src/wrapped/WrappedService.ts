@@ -2,10 +2,10 @@ import {
   type WrappedHistory,
   type WrappedModel,
   WrappedReadError,
-} from "@t3tools/contracts/wrapped";
-import { readOnly } from "@t3tools/shared/nodeSqliteClient";
-import { COMPARED_FROM, WRAPPED_FROM, WRAPPED_UNTIL } from "@t3tools/shared/wrappedEveryone";
-import { wrappedFamilyOf } from "@t3tools/shared/wrappedReport";
+} from "@meshrouter/contracts/wrapped";
+import { readOnly } from "@meshrouter/shared/nodeSqliteClient";
+import { COMPARED_FROM, WRAPPED_FROM, WRAPPED_UNTIL } from "@meshrouter/shared/wrappedEveryone";
+import { wrappedFamilyOf } from "@meshrouter/shared/wrappedReport";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -32,7 +32,7 @@ export class WrappedService extends Context.Service<
     /** This machine's year, from MeshRouter's own history. Reads no provider files. */
     readonly read: () => Effect.Effect<WrappedHistory, WrappedReadError>;
   }
->()("t3/wrapped/WrappedService") {}
+>()("meshrouter/wrapped/WrappedService") {}
 
 interface PromptRow {
   readonly messageId: string;

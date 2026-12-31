@@ -1,5 +1,5 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { EnvironmentId, ProjectId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -60,8 +60,8 @@ vi.mock("./chat/rightPanelSurfacePreload", async (original) => ({
 vi.mock("../state/server", async (original) => {
   const actual = await original<typeof import("../state/server")>();
   const { Atom } = await import("effect/reactivity");
-  const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
-  const { THREAD_JUMP_KEYBINDING_COMMANDS } = await import("@t3tools/contracts/keybindings");
+  const { compileResolvedKeybindingsConfig } = await import("@meshrouter/shared/keybindings");
+  const { THREAD_JUMP_KEYBINDING_COMMANDS } = await import("@meshrouter/contracts/keybindings");
   // The default jump bindings are desktop-only; these hold in the browser too.
   const jumpBindings = compileResolvedKeybindingsConfig(
     THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
@@ -276,7 +276,7 @@ describe("CommandPalette open intents", () => {
     openCommandPalette({ query: ">another app" });
     await expect.element(option).toBeVisible();
     await userEvent.keyboard("{Escape}");
-    vi.stubEnv("VITE_T3_GATE", "1");
+    vi.stubEnv("VITE_MESH_GATE", "1");
     using _env = { [Symbol.dispose]: () => vi.unstubAllEnvs() };
     openCommandPalette({ query: ">another app" });
     await expect.element(page.getByText("No matching actions.")).toBeVisible();

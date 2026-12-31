@@ -6,7 +6,11 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Git's own object ids are sha1, which must match here.
 import * as NodeCrypto from "node:crypto";
 
-import { type PluginContents, type PluginOption, PluginsError } from "@t3tools/contracts/plugins";
+import {
+  type PluginContents,
+  type PluginOption,
+  PluginsError,
+} from "@meshrouter/contracts/plugins";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

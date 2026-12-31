@@ -1,13 +1,13 @@
-import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AcpRegistrySearchAgent } from "@meshrouter/contracts/acpRegistry";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import { SecretProviderId } from "@t3tools/contracts/secretReference";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/providerInstance";
+import { SecretProviderId } from "@meshrouter/contracts/secretReference";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@meshrouter/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mSource } from "gt-i18n";

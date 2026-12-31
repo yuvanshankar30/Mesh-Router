@@ -1,4 +1,4 @@
-import { OLD_DESKTOP_SCHEME } from "@t3tools/contracts/legacyNames";
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
 
 // `URL.parse` and `URL.canParse` are missing before Safari 17/18, and client code ships unpolyfilled.
 export function parseUrl(value: string, base?: string): URL | null {

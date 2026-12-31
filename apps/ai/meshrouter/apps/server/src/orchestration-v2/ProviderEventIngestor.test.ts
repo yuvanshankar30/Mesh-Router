@@ -10,18 +10,18 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import {
   OrchestrationV2DomainEventJson,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts/orchestrationV2";
-import { OLD_MCP_SERVER, OLD_TOOL } from "@t3tools/contracts/legacyNames";
-import { MCP_SERVER, TOOL } from "@t3tools/contracts/names";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@meshrouter/contracts/orchestrationV2";
+import { OLD_MCP_SERVER, OLD_TOOL } from "@meshrouter/contracts/legacyNames";
+import { MCP_SERVER, TOOL } from "@meshrouter/contracts/names";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

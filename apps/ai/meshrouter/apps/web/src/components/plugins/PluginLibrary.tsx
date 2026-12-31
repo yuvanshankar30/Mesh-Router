@@ -1,6 +1,6 @@
-import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isAtomCommandInterrupted } from "@meshrouter/client-runtime/state/runtime";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import {
   PLUGINS_PAGE_SIZE,
   type PluginCategory,
@@ -8,7 +8,7 @@ import {
   type PluginSectionId,
   type PluginsOverview,
   type PluginsRegistrySearchInput,
-} from "@t3tools/contracts/plugins";
+} from "@meshrouter/contracts/plugins";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { ArrowRightIcon, EllipsisIcon, LaptopIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
@@ -140,7 +140,7 @@ export function PluginLibrary({
     // A query searches everything, so it leaves a section or a page of tiles.
     searchFor({ ...current, q, view: q === undefined ? current.view : undefined });
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a debounce timer for the address
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a debounce timer for the address
   useEffect(() => {
     const q = queryOf(draft);
     if (hidden || q === search.q) return;
@@ -783,7 +783,7 @@ function Results({
 /** `value` once it has stayed the same for a moment; null before the first. */
 function useSettled(value: string, delayMs: number): string | null {
   const [settled, setSettled] = useState<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer, restarted while typing goes on
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- a timer, restarted while typing goes on
   useEffect(() => {
     const timer = setTimeout(() => setSettled(value), delayMs);
     return () => clearTimeout(timer);

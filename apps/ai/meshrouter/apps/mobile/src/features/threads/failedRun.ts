@@ -1,10 +1,10 @@
-import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/models";
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
-import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadRuntimeSummary } from "@meshrouter/client-runtime/state/models";
+import type { ThreadFeedEntry } from "@meshrouter/client-runtime/work-log/thread-feed";
+import type { RunId } from "@meshrouter/contracts/baseSchemas";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
-} from "@t3tools/shared/usageLimits";
+} from "@meshrouter/shared/usageLimits";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

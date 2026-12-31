@@ -1,5 +1,5 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { OLD_DESKTOP_SCHEME } from "@t3tools/contracts/legacyNames";
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { OLD_DESKTOP_SCHEME } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -128,18 +128,18 @@ describe("link round trips", () => {
       prompt: "Swear count & rating?",
       repository: {
         host: "bitbucket.org",
-        path: "pingdotgg/t3code",
-        url: "https://bitbucket.org/pingdotgg/t3code",
+        path: "acme/meshrouter",
+        url: "https://bitbucket.org/acme/meshrouter",
       },
       provider: "claudeAgent",
       model: "opus",
     });
     const path = promptLinkAppPath(link);
     expect(path).toBe(new URL(link).pathname + new URL(link).search);
-    expect(new URL(link).searchParams.get("repo")).toBe("https://bitbucket.org/pingdotgg/t3code");
+    expect(new URL(link).searchParams.get("repo")).toBe("https://bitbucket.org/acme/meshrouter");
     const parsed = parseNewThreadLink(new URL(link).search, {
       ...noSourceControl,
-      repository: (url) => ({ host: "bitbucket.org", path: "pingdotgg/t3code", url }),
+      repository: (url) => ({ host: "bitbucket.org", path: "acme/meshrouter", url }),
     });
     expect(parsed.ok && parsed.value.kind === "new" && parsed.value.prompt.text).toBe(
       "Swear count & rating?",
@@ -177,7 +177,7 @@ describe("link round trips", () => {
     expect(promptLinkAppPath("https://meshrouter.example.com/threads/env-1")).toBeNull();
     expect(promptLinkAppPath("https://meshrouter.example.com/settings/general")).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
-    expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
+    expect(promptLinkAppPath(`${OLD_DESKTOP_SCHEME}://app/index.html`)).toBeNull();
   });
 
   it("maps links in browsers without URL.canParse, such as Safari before 17", () => {

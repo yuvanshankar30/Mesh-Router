@@ -13,7 +13,7 @@ import { LOOPBACK, RECORDER } from "../testkit/LoopbackOnly.ts";
 
 const serverDir = NodePath.resolve(import.meta.dirname, "..");
 const webDir = NodePath.resolve(serverDir, "../web");
-const T3_CODE = /\bt3\.(?:codes|chat|gg|tools)\b|t3tools|pingdotgg|\/t3(?:@|\/|$)/i;
+const MESHROUTER = /\bt3\.(?:codes|chat|gg|tools)\b|meshrouter|acme|\/meshrouter(?:@|\/|$)/i;
 
 const freePort = () =>
   new Promise<number>((resolve) => {
@@ -91,8 +91,8 @@ it("a clean start of server and web contacts no MeshRouter service", async () =>
     [NodePath.join(webDir, "node_modules/vite-plus/bin/vp"), "dev"],
     {
       PORT: String(webPort),
-      T3CODE_PORT: String(serverPort),
-      T3CODE_SINGLE_ORIGIN_DEV: "1",
+      MESHROUTER_PORT: String(serverPort),
+      MESHROUTER_SINGLE_ORIGIN_DEV: "1",
     },
     /Local:/,
   );
@@ -100,9 +100,9 @@ it("a clean start of server and web contacts no MeshRouter service", async () =>
     serverDir,
     ["src/bin.ts"],
     {
-      T3CODE_HOME: NodePath.join(dir, "home"),
-      T3CODE_PORT: String(serverPort),
-      T3CODE_NO_BROWSER: "1",
+      MESHROUTER_HOME: NodePath.join(dir, "home"),
+      MESHROUTER_PORT: String(serverPort),
+      MESHROUTER_NO_BROWSER: "1",
       VITE_DEV_SERVER_URL: webOrigin,
     },
     /pairingUrl: (\S+)/,
@@ -138,5 +138,5 @@ it("a clean start of server and web contacts no MeshRouter service", async () =>
   const outgoing = [...asked, ...NodeFS.readFileSync(log, "utf8").split("\n").filter(Boolean)];
   // The model list is read at every start, so an empty record would mean the recorder is broken.
   expect(outgoing).toContainEqual(expect.stringContaining("model-manifest.json"));
-  expect(outgoing.filter((address) => T3_CODE.test(address))).toEqual([]);
+  expect(outgoing.filter((address) => MESHROUTER.test(address))).toEqual([]);
 });

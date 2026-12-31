@@ -192,7 +192,7 @@ function InlineSheetHeader(props: SheetHeaderProps) {
           textRole="rowTitle"
           accessibilityRole="header"
           numberOfLines={1}
-          className="text-center font-t3-semibold text-foreground"
+          className="text-center font-mesh-semibold text-foreground"
         >
           {props.title}
         </AppText>

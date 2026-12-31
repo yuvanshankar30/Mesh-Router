@@ -12,23 +12,23 @@ import {
   withFoundModels,
   type ApiAccountCheck,
   type ApiAccountDraft,
-} from "@t3tools/client-runtime/api-accounts";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+} from "@meshrouter/client-runtime/api-accounts";
+import { runAtomCommand, squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
 import {
   type ApiHarness,
   ApiProviderCheckError,
   type ApiProviderModel,
   type CheckApiProviderInput,
-} from "@t3tools/contracts/apiProvider";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
-import type { ServerConfig } from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/apiProvider";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceConfig } from "@meshrouter/contracts/providerInstance";
+import type { ServerConfig } from "@meshrouter/contracts/server";
 import {
   accountUsesSmallestContextWindow,
   API_PROVIDERS,
   getApiProvider,
-} from "@t3tools/shared/apiProviders";
-import { piInstallCommand } from "@t3tools/shared/vendorCliInstall";
+} from "@meshrouter/shared/apiProviders";
+import { piInstallCommand } from "@meshrouter/shared/vendorCliInstall";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

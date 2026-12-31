@@ -119,7 +119,7 @@ export function wranglerConfig(settings, environment = "live") {
     observability: { enabled: true, logs: { invocation_logs: false }, traces: { enabled: false } },
     // Nothing in the settings is a secret. The Worker checks them again.
     vars: { GATE_SETTINGS: settings },
-    // Private links (no public host name) to T3 on each computer, through its own tunnel. A
+    // Private links (no public host name) to MeshRouter on each computer, through its own tunnel. A
     // computer without its token secret (MESH_TOKEN_<ID>, never in this file) is offline.
     vpc_services: settings.computers.map(({ id, vpcServiceId }) => ({
       binding: `COMPUTER_${bindingName(id)}`,

@@ -45,7 +45,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 ### Getting started
 
 - [Install MeshRouter](./install.md) — Commands for a source install, and provider setup.
-- [Back up and restore your chats](./backup-and-restore.md) — `t3 backup` and `t3 restore`, and what is left out.
+- [Back up and restore your chats](./backup-and-restore.md) — `meshrouter backup` and `meshrouter restore`, and what is left out.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 - [Chats from older MeshRouter versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
@@ -75,7 +75,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 ### Projects, automation & customization
 
 - [Settings and project overrides](./project-settings.md) — Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
-- [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
+- [Project configuration (`meshrouter.json`) and actions](./project-file.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, and PR descriptions.
@@ -105,18 +105,18 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 - [Mobile notifications](./mobile-notifications.md) — Phones get no alerts yet; what the widget shows.
 - [Home Screen widgets](./home-screen-widgets.md) — Phone widgets that agents build from your data, refreshed by scheduled tasks.
 - [Guest links](./guest-links.md) — Sharing a live chat with a teammate in their browser (no account needed).
-- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to MeshRouter over MCP, plus `t3 thread` scripting.
+- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to MeshRouter over MCP, plus `meshrouter thread` scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
 ### Operations, monitoring & admin
 
-- [Running MeshRouter in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
+- [Running MeshRouter in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `meshrouter doctor`.
 - [Updating MeshRouter](./updating.md) — Updating servers, providers, Stable/Nightly tracks, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
-- [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.
+- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `meshrouter trace`.
+- [CLI reference (`meshrouter`)](./cli.md) — Complete overview of `meshrouter` subcommands.
 - [Product usage data and diagnostics](./telemetry.md) — Telemetry opt-outs, agent feedback, mobile diagnostics, and OTLP export.
 - [Triage an issue](./triage.md) — Letting an agent investigate a MeshRouter bug and draft an issue.
 - [Managed policy](./managed-policy.md) — Computer-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.

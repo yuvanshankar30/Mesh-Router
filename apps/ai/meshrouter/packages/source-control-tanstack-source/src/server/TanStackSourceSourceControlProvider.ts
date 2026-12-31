@@ -1,20 +1,20 @@
-import { requireSettingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
+import { requireSettingsSecretLiteral } from "@meshrouter/contracts/settingsSecretValue";
 import {
   SourceControlProviderError,
   type ChangeRequest,
   type SourceControlProviderAuth,
   type SourceControlProviderDiscoveryItem,
-} from "@t3tools/contracts/sourceControl";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/contracts/sourceControl";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import {
   isExecutableOnPath,
   isMissingExecutable,
   providerAuth,
   type SourceControlManagedCliDiscoverySpec,
-} from "@t3tools/source-control-core/server/discovery";
-import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
-import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
-import { readSourceControlHostSettings } from "@t3tools/source-control-core/shared/definition";
+} from "@meshrouter/source-control-core/server/discovery";
+import * as SourceControlHost from "@meshrouter/source-control-core/server/SourceControlHost";
+import * as SourceControlProvider from "@meshrouter/source-control-core/server/SourceControlProvider";
+import { readSourceControlHostSettings } from "@meshrouter/source-control-core/shared/definition";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -28,6 +28,7 @@ import { parseTanStackSourceAuthStatus } from "./tanStackSourceAuthStatus.ts";
 import * as TanStackSourceCredentials from "./TanStackSourceCredentials.ts";
 import * as Hosts from "./tanStackSourceHosts.ts";
 import * as Json from "./tanStackSourceJson.ts";
+import { OLD_STACK_PULL_KEY } from "@meshrouter/contracts/legacyNames";
 
 const HOST = TanStackSource.TANSTACK_SOURCE_HOST;
 /** Pull requests from one branch name, across forks, read in full when looking one up. */
@@ -611,10 +612,10 @@ export const make = Effect.gen(function* () {
             args: ["fetch", "--no-tags", remoteName, `+refs/pull/${pull.number}/head:${tracking}`],
           });
           const exists = branches.includes(localBranch);
-          // T3 records which pull request it made `pr-<n>` for, and reuses only that branch, and
+          // MeshRouter records which pull request it made `pr-<n>` for, and reuses only that branch, and
           // only while it holds nothing the pull request lacks: an unrelated branch of the name,
           // or local commits, are never switched to, moved or lost.
-          const ownerKey = `branch.${localBranch}.t3TanstackSourcePull`;
+          const ownerKey = `branch.${localBranch}.${OLD_STACK_PULL_KEY}`;
           const owner = `${pullRepository ?? ""}#${pull.number}`;
           if (exists && input.force !== true) {
             const recorded = yield* git

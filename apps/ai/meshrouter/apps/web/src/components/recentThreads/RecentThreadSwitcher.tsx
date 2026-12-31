@@ -1,19 +1,19 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { threadSearchRecency } from "@t3tools/client-runtime/state/thread-search";
-import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
-import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { movedThreadCopyKeys } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { threadRecentUse } from "@t3tools/shared/paletteSearch";
+} from "@meshrouter/client-runtime/environment";
+import { threadKey } from "@meshrouter/client-runtime/state/entities";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
+import { threadSearchRecency } from "@meshrouter/client-runtime/state/thread-search";
+import { threadWokeAt } from "@meshrouter/client-runtime/state/thread-settled";
+import { resolveThreadActivityTimestamp } from "@meshrouter/client-runtime/state/thread-sort";
+import { movedThreadCopyKeys } from "@meshrouter/client-runtime/state/threads";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@meshrouter/contracts/environment";
+import { isMacPlatform } from "@meshrouter/shared/keybindings";
+import { threadRecentUse } from "@meshrouter/shared/paletteSearch";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";

@@ -1,15 +1,15 @@
 import {
   clampFileAttachmentUploadBytes,
   fileAttachmentTooLargeMessage,
-} from "@t3tools/client-runtime/state/attachments";
-import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/client-runtime/state/attachments";
+import { VoiceTranscriptionError } from "@meshrouter/client-runtime/voice-input";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
 import {
   encodeSpeechWav,
   m4aRecordingName,
   type SelectableAudioModel,
-} from "@t3tools/shared/speech";
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+} from "@meshrouter/shared/speech";
+import { translatableMessage } from "@meshrouter/client-runtime/errors";
 import { getMessages, msg } from "gt-react-native";
 
 import {

@@ -1,5 +1,5 @@
-/* oxlint-disable t3code/no-mock-soup-in-tests -- the real hook and port rule; the computer and its session are stood in */
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+/* oxlint-disable meshrouter/no-mock-soup-in-tests -- the real hook and port rule; the computer and its session are stood in */
+import { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

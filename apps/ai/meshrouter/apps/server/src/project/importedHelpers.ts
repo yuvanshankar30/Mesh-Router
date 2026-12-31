@@ -3,19 +3,19 @@ import {
   NodeId,
   type ProviderThreadId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
+} from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2AppThread,
   OrchestrationV2ConversationMessage,
   OrchestrationV2DomainEvent,
   OrchestrationV2Subagent,
-} from "@t3tools/contracts/orchestrationV2";
-import type * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@meshrouter/contracts/orchestrationV2";
+import type * as IdAllocator from "@meshrouter/provider-core/server/IdAllocator";
 import {
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@meshrouter/provider-core/server/subagentProjection";
 import * as DateTime from "effect/DateTime";
 
 import {

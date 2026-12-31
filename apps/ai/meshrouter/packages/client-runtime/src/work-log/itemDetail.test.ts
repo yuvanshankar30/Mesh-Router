@@ -1,3 +1,4 @@
+import { OLD_MCP_APP_KEY } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 import {
   CheckpointId,
@@ -5,9 +6,9 @@ import {
   NodeId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@meshrouter/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -395,7 +396,7 @@ describe("MCP app tool output", () => {
   it("shows the tool result, not the app wrapper", () => {
     const text = "Notice\nview\tcount\n/home\t42";
     const item = toolItem({
-      t3McpApp: {
+      [OLD_MCP_APP_KEY]: {
         attachmentId: "app-html",
         server: "repro",
         tool: "aggregate_rum_events",

@@ -220,7 +220,7 @@ check "install works" ok
 check "install runs the server" loaded $server
 check "the server's pairing output is discarded" grep -qx /dev/null \
   <(plutil -extract StandardOutPath raw -o - "$agents/$server.plist")
-check "the iPhone app's packages are not fetched" grep -qxF -- "install --frozen-lockfile --filter !@t3tools/mobile" "$fake/packages"
+check "the iPhone app's packages are not fetched" grep -qxF -- "install --frozen-lockfile --filter !@meshrouter/mobile" "$fake/packages"
 check "the server is trimmed before it is installed" test -f "$runner/app/trimmed"
 check "Node takes no second room on the disk" grep -qF -- "-c $bin/node $runner/MeshRouter.new" "$fake/cp.log"
 check "the reminder folder is private without a tunnel" test "$(stat -f %Lp "$app")" = 700

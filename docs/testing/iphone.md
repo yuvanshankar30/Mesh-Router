@@ -12,8 +12,8 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
       stops when both are set and differ). For a test build, set `MESHROUTER_SETTINGS` to the full path of
       `apps/ai/settings.test.json`. Without it the app says
       **This copy has no web app address.** The gate is the new one: `apps/ai/ops/check-gate.sh <site-url>` says `OK`.
-- [ ] With a free Apple account, also set `T3CODE_IOS_PERSONAL_TEAM=1` and
-      `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The
+- [ ] With a free Apple account, also set `MESHROUTER_IOS_PERSONAL_TEAM=1` and
+      `MESHROUTER_IOS_PERSONAL_TEAM_BUNDLE_ID=com.example.meshrouter` with your own id (same file). The
       install [stops opening after 7 days](https://developer.apple.com/support/compare-memberships/).
 - [ ] Both computers are on. Each has a project and a signed-in AI account.
 - [ ] One computer has two API accounts, for the account marks check.

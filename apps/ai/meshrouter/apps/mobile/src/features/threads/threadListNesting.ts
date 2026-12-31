@@ -1,8 +1,8 @@
 import {
   threadListRowsAreEqual,
   type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-list";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/thread-list";
+import type { EnvironmentThreadShell } from "@meshrouter/client-runtime/state/shell";
 import { msg, mSource, part, plural } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 

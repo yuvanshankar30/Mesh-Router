@@ -4,7 +4,7 @@ import { resolveMarkdownLinkPresentation } from "./markdownLinks";
 
 describe("resolveMarkdownLinkPresentation", () => {
   it.each([
-    ["file:///Users/julius/project/src/main.ts#L42C7", "/Users/julius/project/src/main.ts"],
+    ["file:///Users/jordan/project/src/main.ts#L42C7", "/Users/jordan/project/src/main.ts"],
   ])("preserves the file URL path and position for %s", (href, path) => {
     expect(resolveMarkdownLinkPresentation(href)).toEqual({
       kind: "file",

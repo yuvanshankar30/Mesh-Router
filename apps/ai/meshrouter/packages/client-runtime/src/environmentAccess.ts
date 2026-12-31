@@ -19,15 +19,15 @@ import {
   AuthTerminalReadScope,
   type ServerAuthSessionMethod,
   sessionGrantsScope,
-} from "@t3tools/contracts/auth";
-import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { AdvertisedEndpoint } from "@t3tools/contracts/remoteAccess";
-import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
-import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
-import { isLocalLoopbackHost, isWildcardHost } from "@t3tools/shared/hostClassification";
-import { gateMountPath, setPairingTokenOnUrl } from "@t3tools/shared/remote";
-import { parseUrl } from "@t3tools/shared/url";
-import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
+} from "@meshrouter/contracts/auth";
+import type { AuthSessionId, EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { AdvertisedEndpoint } from "@meshrouter/contracts/remoteAccess";
+import type { ServerDirectEndpoint } from "@meshrouter/contracts/server";
+import { createAdvertisedEndpoint } from "@meshrouter/shared/advertisedEndpoint";
+import { isLocalLoopbackHost, isWildcardHost } from "@meshrouter/shared/hostClassification";
+import { gateMountPath, setPairingTokenOnUrl } from "@meshrouter/shared/remote";
+import { parseUrl } from "@meshrouter/shared/url";
+import { sessionPermissionsUnavailableMessage } from "@meshrouter/shared/authScopeOptions";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, part as gtPart, plural, type M } from "gt-i18n";
 
@@ -39,7 +39,7 @@ import {
   directAddressKind,
   isLearned,
   routeHttpBaseUrl,
-  T3_CONNECT_NAME,
+  MESH_CONNECT_NAME,
 } from "./connection/routes.ts";
 
 // Sessions MeshRouter Connect minted for a device signed in to the linked account.
@@ -494,7 +494,7 @@ export function resolveAdvertisedEndpointPairingUrl(
 
 /** Whether `url` names the same machine on another device, rather than that device itself. */
 function namesThisMachineElsewhere(url: URL): boolean {
-  // The packaged desktop window loads from t3code://app, which no other device can open.
+  // The packaged desktop window loads from meshrouter://app, which no other device can open.
   if (
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     isLocalLoopbackHost(url.hostname) ||
@@ -645,7 +645,7 @@ export function connectedPairingEndpoints(
       url.origin,
       createAdvertisedEndpoint({
         id: `connected:${url.origin}`,
-        label: relay ? T3_CONNECT_NAME : addressLabelText(kind, httpBaseUrl, resolve),
+        label: relay ? MESH_CONNECT_NAME : addressLabelText(kind, httpBaseUrl, resolve),
         provider: { id: "connected", label: "connected", kind: "core", isAddon: false },
         httpBaseUrl,
         reachability: kind === "tailnet" || kind === "vpn" ? "private-network" : kind,

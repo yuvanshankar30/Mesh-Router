@@ -1,7 +1,7 @@
-import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { ProviderSessionId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import { ModelSelection } from "@meshrouter/contracts/modelSelection";
+import { OrchestrationV2ThreadProjection } from "@meshrouter/contracts/orchestrationV2";
+import { modelSelectionsEqual } from "@meshrouter/shared/model";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -43,7 +43,7 @@ export interface ProviderSwitchServiceV2Shape {
 export class ProviderSwitchServiceV2 extends Context.Service<
   ProviderSwitchServiceV2,
   ProviderSwitchServiceV2Shape
->()("t3/orchestration-v2/ProviderSwitchService/ProviderSwitchServiceV2") {}
+>()("meshrouter/orchestration-v2/ProviderSwitchService/ProviderSwitchServiceV2") {}
 
 const isLiveProviderSession = (
   session: OrchestrationV2ThreadProjection["providerSessions"][number],

@@ -1,5 +1,5 @@
-import { NOT_OUR_RELEASES } from "@t3tools/contracts/legacyNames";
-import { MESHROUTER_REPOSITORY } from "@t3tools/contracts/meshrouterLinks";
+import { NOT_OUR_RELEASES } from "@meshrouter/contracts/legacyNames";
+import { MESHROUTER_REPOSITORY } from "@meshrouter/contracts/meshrouterLinks";
 
 import { compareSemverVersions } from "./semver.ts";
 
@@ -12,21 +12,21 @@ export const NO_CLI_RELEASES_MESSAGE =
   "MeshRouter has no downloads yet. Build from source using the setup guide at https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/meshrouter-setup.md";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${MESHROUTER_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
-export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
+export const CLI_RELEASE_BASE_URL_ENV = "MESHROUTER_RELEASE_BASE_URL";
 
 /**
  * Whether a release address is MeshRouter's own, which a mirror setting must not bring back.
  * Standalone installers and the npm launcher use the same environment switch and address check.
  */
-export function isT3CodeReleaseAddress(url: string): boolean {
+export function isMeshRouterReleaseAddress(url: string): boolean {
   return NOT_OUR_RELEASES.test(url);
 }
 
 /** An explicit mirror is the opt-in for standalone installers and SSH. */
 export function cliReleaseMirrorError(baseUrl: string | undefined): string | undefined {
   if (!baseUrl) return NO_CLI_RELEASES_MESSAGE;
-  return isT3CodeReleaseAddress(baseUrl)
-    ? "T3CODE_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
+  return isMeshRouterReleaseAddress(baseUrl)
+    ? "MESHROUTER_RELEASE_BASE_URL must point to a MeshRouter release mirror. Nothing was downloaded."
     : undefined;
 }
 
@@ -63,7 +63,7 @@ export function cliArchiveTarCommand(
 }
 
 export function cliArchiveFileName(version: string, platformKey: CliArchivePlatformKey): string {
-  return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
+  return `mesh-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
 const CLI_RELEASE_DEFAULT_BASE_URL = `${CLI_RELEASES_PAGE_URL}/download`;

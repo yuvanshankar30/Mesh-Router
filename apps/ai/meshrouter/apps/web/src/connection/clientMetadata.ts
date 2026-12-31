@@ -1,9 +1,9 @@
 import type {
   AuthClientMetadataDeviceType,
   AuthClientPresentationMetadata,
-} from "@t3tools/contracts/auth";
-import type { ClientOs } from "@t3tools/contracts/baseSchemas";
-import type { DesktopBridge } from "@t3tools/contracts/ipc";
+} from "@meshrouter/contracts/auth";
+import type { ClientOs } from "@meshrouter/contracts/baseSchemas";
+import type { DesktopBridge } from "@meshrouter/contracts/ipc";
 
 export interface BrowserIdentity {
   readonly userAgent: string;
@@ -77,7 +77,7 @@ export function clientPresentationMetadata(input: {
 }): AuthClientPresentationMetadata {
   if (input.desktopBridge !== undefined) {
     return {
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- client label stored on the server
+      // oxlint-disable-next-line meshrouter/no-untranslated-copy -- client label stored on the server
       label: "MeshRouter Desktop",
       deviceType: "desktop",
       os: clientOsFromElectronPlatform(input.desktopBridge.getClientPlatform()),
@@ -87,7 +87,7 @@ export function clientPresentationMetadata(input: {
   }
 
   return {
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- client label stored on the server
+    // oxlint-disable-next-line meshrouter/no-untranslated-copy -- client label stored on the server
     label: "MeshRouter Web",
     deviceType: browserDeviceType(input.identity),
     os: browserClientOs(input.identity),

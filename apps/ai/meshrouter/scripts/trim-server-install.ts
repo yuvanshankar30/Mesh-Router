@@ -13,7 +13,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 
 import { pruneCursorSdkBuilds, pruneOnnxBindings } from "./build-cli-archive.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
@@ -122,7 +122,7 @@ export const trimServerInstall = Effect.fn("trimServerInstall")(function* (
   );
   // The repository itself has a store too, so both the name and the built server are checked.
   if (
-    manifest.name !== "t3" ||
+    manifest.name !== "meshrouter" ||
     !(yield* fs.exists(path.join(root, "node_modules/.pnpm"))) ||
     !(yield* fs.exists(path.join(root, "dist/bin.mjs")))
   ) {

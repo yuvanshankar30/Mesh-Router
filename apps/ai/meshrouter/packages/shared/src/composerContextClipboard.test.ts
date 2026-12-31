@@ -1,3 +1,4 @@
+import { OLD_CONTEXT_FRAGMENT } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -42,7 +43,7 @@ describe("composerContextClipboard", () => {
     expect(html).not.toContain("<script>");
     expect(decodeComposerContextClipboardHtml(html)).toEqual(JSON.parse(raw));
     expect(
-      decodeComposerContextClipboardHtml('<pre data-t3-context-fragment="%ZZ">bad</pre>'),
+      decodeComposerContextClipboardHtml(`<pre data-${OLD_CONTEXT_FRAGMENT}="%ZZ">bad</pre>`),
     ).toBeNull();
     expect(decodeComposerContextClipboardHtml("<p>Ordinary clipboard</p>")).toBeNull();
   });
@@ -68,7 +69,7 @@ describe("composerContextClipboard", () => {
     expect(decodeComposerContextClipboardHtml(html)).toEqual(JSON.parse(raw));
     expect(
       decodeComposerContextClipboardHtml(
-        `<pre data-t3-context-fragment='${encodeURIComponent(raw).replaceAll("'", "%27")}'>x</pre>`,
+        `<pre data-${OLD_CONTEXT_FRAGMENT}='${encodeURIComponent(raw).replaceAll("'", "%27")}'>x</pre>`,
       ),
     ).toEqual(JSON.parse(raw));
   });

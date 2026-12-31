@@ -8,7 +8,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { HostPowerSnapshot } from "./background.ts";
-import { OLD_OWN_STORAGE_KEY, OLD_OWN_TOTAL_KEY } from "./legacyNames.ts";
+import { OLD_OWN_STORAGE_KEY, OLD_OWN_TOTAL_KEY, OLD_UNKNOWN_PROCESS } from "./legacyNames.ts";
 import { DesktopUpdateChannelSchema, DesktopUpdateStateSchema } from "./ipc.ts";
 
 export const RESOURCE_MONITOR_PROTOCOL_VERSION = 3 as const;
@@ -129,10 +129,10 @@ export const HostDiskSnapshot = Schema.Struct({
   freeBytes: NonNegativeInt,
   totalBytes: NonNegativeInt,
   /** True when MeshRouter keeps its data or worktrees on this volume. */
-  isT3Storage: Schema.optionalKey(Schema.Boolean),
+  isMeshStorage: Schema.optionalKey(Schema.Boolean),
   /** A Windows drive mounted in WSL can also hold the distro's virtual disk. */
   isWslDrive: Schema.optionalKey(Schema.Boolean),
-}).pipe(Schema.encodeKeys({ isT3Storage: OLD_OWN_STORAGE_KEY }));
+}).pipe(Schema.encodeKeys({ isMeshStorage: OLD_OWN_STORAGE_KEY }));
 export type HostDiskSnapshot = typeof HostDiskSnapshot.Type;
 
 export const HostResourcesSnapshot = Schema.Struct({
@@ -167,7 +167,7 @@ export const ResourceTelemetryProcessCategory = Schema.Literals([
   "electron-gpu",
   "electron-utility",
   "resource-monitor",
-  "unknown-t3",
+  OLD_UNKNOWN_PROCESS,
 ]);
 export type ResourceTelemetryProcessCategory = typeof ResourceTelemetryProcessCategory.Type;
 
@@ -479,11 +479,11 @@ export const ShellEnvironmentPatch = Schema.Struct({
   SSL_CERT_FILE: Schema.optionalKey(Schema.NullOr(Schema.String)),
   SSL_CERT_DIR: Schema.optionalKey(Schema.NullOr(Schema.String)),
   NODE_EXTRA_CA_CERTS: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  T3CODE_TELEMETRY_ENABLED: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  T3CODE_TELEMETRY_TIER: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  MESHROUTER_TELEMETRY_ENABLED: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  MESHROUTER_TELEMETRY_TIER: Schema.optionalKey(Schema.NullOr(Schema.String)),
   DO_NOT_TRACK: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  T3CODE_FEATURE_FLAGS: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  T3CODE_RELEASE_BASE_URL: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  MESHROUTER_FEATURE_FLAGS: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  MESHROUTER_RELEASE_BASE_URL: Schema.optionalKey(Schema.NullOr(Schema.String)),
   __MISE_DIFF: Schema.optionalKey(Schema.NullOr(Schema.String)),
   JAVA_HOME: Schema.optionalKey(Schema.NullOr(Schema.String)),
   PNPM_HOME: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -648,8 +648,8 @@ export const ResourceTelemetryGroups = Schema.Struct({
   backend: ResourceTelemetryAggregate,
   electron: ResourceTelemetryAggregate,
   monitor: ResourceTelemetryAggregate,
-  allT3: ResourceTelemetryAggregate,
-}).pipe(Schema.encodeKeys({ allT3: OLD_OWN_TOTAL_KEY }));
+  allMesh: ResourceTelemetryAggregate,
+}).pipe(Schema.encodeKeys({ allMesh: OLD_OWN_TOTAL_KEY }));
 export type ResourceTelemetryGroups = typeof ResourceTelemetryGroups.Type;
 
 export const ResourceTelemetrySourceHealth = Schema.Struct({

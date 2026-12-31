@@ -14,7 +14,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 /**
  * MCP servers and skill switches that MeshRouter applies to every provider session.
  *
- * A server here is injected into each session next to the built-in `t3-code`
+ * A server here is injected into each session next to the built-in `meshrouter`
  * server; MeshRouter never writes a provider's own config files. Servers a provider
  * already loads from its own config keep working untouched.
  */
@@ -265,7 +265,7 @@ export type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
 export const AgentMcpServer = Schema.Struct({
   /** The agent's name for it, which MeshRouter may not accept as is. */
   name: Schema.String,
-  /** Absent when T3 can't run it: `sse` servers predate the HTTP transport T3 speaks. */
+  /** Absent when MeshRouter can't run it: `sse` servers predate the HTTP transport MeshRouter speaks. */
   transport: Schema.optionalKey(McpServerTransport),
   unsupported: Schema.optionalKey(Schema.Literal("sse")),
   /** Variables and headers whose written values the user enters again. */
@@ -292,7 +292,7 @@ const mcpServerNameBase = (name: string) =>
 const numberedMcpServerName = (base: string, suffix: number) =>
   `${base.slice(0, MCP_SERVER_NAME_MAX_CHARS - String(suffix).length - 1)}-${suffix}`;
 
-/** A name T3 accepts for a server an agent named `name`, unused among `taken`. */
+/** A name MeshRouter accepts for a server an agent named `name`, unused among `taken`. */
 export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): string {
   const base = mcpServerNameBase(name);
   const free = (candidate: string) =>

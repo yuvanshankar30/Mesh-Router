@@ -1,7 +1,7 @@
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
-import { withBothEnvNames } from "@t3tools/contracts/envNames";
-import type { ProjectScript } from "@t3tools/contracts/project";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { ProjectId } from "@meshrouter/contracts/baseSchemas";
+import { withBothEnvNames } from "@meshrouter/contracts/envNames";
+import type { ProjectScript } from "@meshrouter/contracts/project";
+import type { ServerSettings } from "@meshrouter/contracts/settings";
 
 type ProjectScriptSettings = Pick<
   ServerSettings,
@@ -44,10 +44,10 @@ export function projectScriptRuntimeEnv(
   input: ProjectScriptRuntimeEnvInput,
 ): Record<string, string> {
   const env: Record<string, string> = {
-    T3CODE_PROJECT_ROOT: input.project.cwd,
+    MESHROUTER_PROJECT_ROOT: input.project.cwd,
   };
   if (input.worktreePath) {
-    env.T3CODE_WORKTREE_PATH = input.worktreePath;
+    env.MESHROUTER_WORKTREE_PATH = input.worktreePath;
   }
   return withBothEnvNames({ ...env, ...input.extraEnv });
 }

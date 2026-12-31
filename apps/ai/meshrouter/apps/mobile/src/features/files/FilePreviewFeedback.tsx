@@ -16,7 +16,7 @@ function useLoaderShown(): boolean {
   const [takesOver] = useState(() => loadersShown > 0 || Date.now() - lastShownAt < TAKEOVER_MS);
   const waited = useWaitShown();
   const shown = waited || takesOver;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- counts the loaders on screen for the next one that mounts
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- counts the loaders on screen for the next one that mounts
   useEffect(() => {
     if (!shown) return;
     loadersShown += 1;
@@ -52,7 +52,7 @@ export function FilePreviewNotice(props: { readonly title?: string; readonly chi
   return (
     <View className="bg-warning px-4 py-2">
       {props.title ? (
-        <Text className="text-2xs font-t3-medium text-warning-foreground">{props.title}</Text>
+        <Text className="text-2xs font-mesh-medium text-warning-foreground">{props.title}</Text>
       ) : null}
       <Text className="text-xs leading-snug text-warning-foreground">{props.children}</Text>
     </View>

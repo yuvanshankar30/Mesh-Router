@@ -36,7 +36,7 @@ export function WorkspacePageTitle(props: {
         <AppText
           accessibilityRole="header"
           textRole="pageTitle"
-          className="font-t3-semibold text-foreground"
+          className="font-mesh-semibold text-foreground"
         >
           {props.title}
         </AppText>
@@ -59,7 +59,7 @@ export function useWorkspaceTitleScroll(
 ) {
   const active = titled ? tab : null;
   const startOffset = useEffectEvent(getOffset);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the header where the page starts out before it draws, and that there is no title to show once the page is gone
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- tells the header where the page starts out before it draws, and that there is no title to show once the page is gone
   useLayoutEffect(() => {
     if (active === null) return;
     const shown = workspaceTitleShownAtom(active);

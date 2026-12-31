@@ -1,10 +1,10 @@
 import { Button } from "../../components/ui/Button";
-import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { AuthSettingsWriteScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ProviderApprovalDecision,
   ProviderApprovalOption,
-} from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/providerPolicy";
 import {
   type ApprovalTextPart,
   approvalTextParts,
@@ -13,7 +13,7 @@ import {
   PROJECT_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
   pushHooksApprovalRows,
-} from "@t3tools/client-runtime/state/thread-requests";
+} from "@meshrouter/client-runtime/state/thread-requests";
 import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, Fragment, useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
@@ -21,7 +21,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { RequestCard } from "../../components/ui/RequestCard";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import type { PendingApproval } from "@t3tools/client-runtime/work-log/thread-feed";
+import type { PendingApproval } from "@meshrouter/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
 import {
   APPROVAL_ANSWER_GAP,
@@ -112,7 +112,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
                   <Text
                     key={option.decision}
                     numberOfLines={1}
-                    className="font-t3-medium"
+                    className="font-mesh-medium"
                     onLayout={(event) => {
                       const { width } = event.nativeEvent.layout;
                       setLabelWidths((widths) => ({ ...widths, [option.decision]: width }));
@@ -140,7 +140,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         </View>
       }
     >
-      <Text className="font-t3-medium text-base text-foreground">
+      <Text className="font-mesh-medium text-base text-foreground">
         {pushHooks
           ? m(PUSH_HOOKS_APPROVAL_QUESTION)
           : (props.approval.appName ?? props.approval.requestKind)}
@@ -188,7 +188,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
           accessibilityState={{ expanded: explanationOpen }}
           onPress={() => setExplanationOpen((open) => !open)}
         >
-          <Text className="font-t3-medium text-xs text-foreground-secondary underline">
+          <Text className="font-mesh-medium text-xs text-foreground-secondary underline">
             {m(FULL_ACCESS_OVERRIDE_QUESTION)}
           </Text>
           {explanationOpen ? (

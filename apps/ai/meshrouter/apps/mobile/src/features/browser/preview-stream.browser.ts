@@ -1,4 +1,4 @@
-import { createBrowserAnnotationLink } from "@t3tools/client-runtime/preview/browser-annotation";
+import { createBrowserAnnotationLink } from "@meshrouter/client-runtime/preview/browser-annotation";
 import {
   createPreviewFramePainter,
   createPreviewStreamClient,
@@ -8,7 +8,7 @@ import {
   type PreviewStreamInput,
   type PreviewStreamPointer,
   type PreviewStreamViewport,
-} from "@t3tools/client-runtime/preview/server-browser-stream";
+} from "@meshrouter/client-runtime/preview/server-browser-stream";
 
 import { type AnnotateCommand, createStreamMarks } from "./preview-stream-marks";
 import {

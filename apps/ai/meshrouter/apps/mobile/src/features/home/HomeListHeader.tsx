@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
@@ -130,7 +130,7 @@ function FilterLine(props: {
         onPress={props.onClear}
         className="h-[44px] min-w-[44px] items-center justify-center px-[12px] active:opacity-60"
       >
-        <ControlText textRole="rowDetail" className="font-t3-medium text-foreground">
+        <ControlText textRole="rowDetail" className="font-mesh-medium text-foreground">
           {gt({ context: "verb, turns a list filter off" })`Clear`}
         </ControlText>
       </Pressable>

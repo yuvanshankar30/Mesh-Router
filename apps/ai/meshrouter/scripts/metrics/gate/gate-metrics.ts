@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-fetch, t3code/no-global-process-runtime -- A script around raw sockets, child processes and Chrome; it runs no Effect.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-fetch, meshrouter/no-global-process-runtime -- A script around raw sockets, child processes and Chrome; it runs no Effect.
 // Measures MeshRouter as a person meets it: Chrome, a local copy of the sign-in gate (the real
 // Worker code in workerd) and a real server full of made-up chats with agents at work.
 // See docs/operations/06_speed-check.md.
@@ -48,7 +48,7 @@ const windowSeconds = whole("window");
 const gate = NodePath.resolve(app, "../gate");
 
 const computer = createComputer("meshrouter-speed-", flags.keep);
-const { home, data, t3 } = computer;
+const { home, data, meshrouter } = computer;
 
 interface Traffic {
   /** Bytes toward the browser, and away from it, over plain requests. */
@@ -148,7 +148,7 @@ async function startGate(computerPort: number, token: string) {
           bindings: {
             GATE_SETTINGS: dev.vars.GATE_SETTINGS,
             DEV_COMPUTER_PC: `http://127.0.0.1:${computerPort}`,
-            T3_TOKEN_PC: token,
+            MESH_TOKEN_PC: token,
           },
           assets: {
             directory: assets,
@@ -198,7 +198,7 @@ async function startAgents(count: number) {
     const args = ["thread", "start", project, "Start", "--title", `Working agent ${index + 1}`];
     args.push("--provider", PROVIDER_INSTANCE, "--model", "bench-stream", "--local", "--json");
     // The model list arrives in the background, so the first agent may have to ask again.
-    const { stdout } = await until(`agent ${index + 1} to start`, 180, () => t3(...args));
+    const { stdout } = await until(`agent ${index + 1} to start`, 180, () => meshrouter(...args));
     ids.push((JSON.parse(stdout) as { threadId: string }).threadId);
   }
   return ids;
@@ -356,7 +356,7 @@ async function main() {
 
   say("starting the server and the gate...");
   server = await computer.startServer();
-  const issued = await t3(
+  const issued = await meshrouter(
     "auth",
     "session",
     "issue",
@@ -390,7 +390,14 @@ async function main() {
     say(`round ${round} of ${rounds}, load ${NodeOS.loadavg()[0]!.toFixed(1)}`);
     readings.push(await measure(browser, origin, cookie, working));
   }
-  const { stdout } = await t3("thread", "show", working.at(-1)!, "--messages", "0", "--json");
+  const { stdout } = await meshrouter(
+    "thread",
+    "show",
+    working.at(-1)!,
+    "--messages",
+    "0",
+    "--json",
+  );
   const status = (JSON.parse(stdout) as { thread: { status: string } }).thread.status;
   if (status !== "running")
     throw new Error(`The agents stopped early (${status}): use fewer rounds.`);

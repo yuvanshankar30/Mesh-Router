@@ -2,7 +2,7 @@ import {
   isProviderAvailable,
   type ServerProvider,
   type ServerProviderSignInEnd,
-} from "@t3tools/contracts/server";
+} from "@meshrouter/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, type M } from "gt-i18n";
 

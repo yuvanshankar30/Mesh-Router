@@ -1,7 +1,7 @@
-import { shownThreadTitle } from "@t3tools/client-runtime/operations";
-import { threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadReference } from "@t3tools/contracts/orchestrationV2";
+import { shownThreadTitle } from "@meshrouter/client-runtime/operations";
+import { threadReferenceRef } from "@meshrouter/client-runtime/thread-origin";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ThreadReference } from "@meshrouter/contracts/orchestrationV2";
 import { useGT, useMessages } from "gt-react";
 import { use, type KeyboardEvent } from "react";
 

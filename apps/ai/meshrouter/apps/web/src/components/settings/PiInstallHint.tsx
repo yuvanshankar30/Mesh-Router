@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { piInstallCommand } from "@t3tools/shared/vendorCliInstall";
+import { AuthTerminalOperateScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
+import { piInstallCommand } from "@meshrouter/shared/vendorCliInstall";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

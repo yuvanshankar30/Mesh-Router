@@ -1,17 +1,18 @@
-import type { ProjectIconColor } from "@t3tools/contracts/project";
+import type { ProjectIconColor } from "@meshrouter/contracts/project";
 import {
   BUILT_IN_THEMES,
-  T3_CHAT_THEME,
-  T3_CODE_LIGHT_THEME_COLORS,
-  T3_CODE_DARK_THEME_COLORS,
+  ROSE_THEME,
+  DEFAULT_LIGHT_THEME_COLORS,
+  DEFAULT_DARK_THEME_COLORS,
   getThemeColorsForAppearance,
   MOBILE_DEFAULT_THEME_ID,
   MOBILE_THEME_IDS as SHARED_MOBILE_THEME_IDS,
   type MobileThemeId as SharedMobileThemeId,
   type ThemeAppearance,
   type ThemeColors,
-} from "@t3tools/shared/themePalettes";
-import type { ThemePreviewColors } from "@t3tools/shared/themePreview";
+} from "@meshrouter/shared/themePalettes";
+import type { ThemePreviewColors } from "@meshrouter/shared/themePreview";
+import { OLD_THEME_ROSE } from "@meshrouter/contracts/legacyNames";
 
 export const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
   gray: "#6b7280",
@@ -50,9 +51,9 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
   ...BUILT_IN_THEMES.map((theme) => ({ id: theme.id as MobileThemeId, label: theme.label })),
 ];
 
-/** The phone's own default palette. The web keeps the T3 Code one. */
+/** The phone's own default palette. The web keeps the MeshRouter one. */
 const MOBILE_NEUTRAL_DARK: ThemeColors = {
-  ...T3_CODE_DARK_THEME_COLORS,
+  ...DEFAULT_DARK_THEME_COLORS,
   canvas: "#191919",
   chrome: "#191919",
   toolbar: "#191919",
@@ -113,7 +114,7 @@ const MOBILE_NEUTRAL_DARK: ThemeColors = {
 };
 
 const MOBILE_NEUTRAL_LIGHT: ThemeColors = {
-  ...T3_CODE_LIGHT_THEME_COLORS,
+  ...DEFAULT_LIGHT_THEME_COLORS,
   canvas: "#ffffff",
   chrome: "#ffffff",
   toolbar: "#ffffff",
@@ -874,7 +875,7 @@ export function getMobileThemeColors(
   if (themeId === DEFAULT_MOBILE_THEME_ID) {
     return appearance === "dark" ? MOBILE_NEUTRAL_DARK : MOBILE_NEUTRAL_LIGHT;
   }
-  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? T3_CHAT_THEME;
+  const theme = BUILT_IN_THEMES.find((candidate) => candidate.id === themeId) ?? ROSE_THEME;
   return getThemeColorsForAppearance(theme, appearance) ?? theme.colors;
 }
 
@@ -889,7 +890,7 @@ export function getMobileThemeVariables(
       ? appearance === "light"
         ? colors.toolbarControlHover
         : colors.sidebarRowActive
-      : themeId === "t3-chat"
+      : themeId === OLD_THEME_ROSE
         ? appearance === "light"
           ? colors.toolbarControl
           : colors.surface
@@ -911,9 +912,9 @@ export function getMobileThemeVariables(
     mobileColors,
     appearance,
     groupedCard,
-    themeId === "t3-chat" && appearance === "dark"
+    themeId === OLD_THEME_ROSE && appearance === "dark"
       ? [colors.messageActionForeground, colors.messageAction]
-      : themeId !== DEFAULT_MOBILE_THEME_ID && themeId !== "t3-chat"
+      : themeId !== DEFAULT_MOBILE_THEME_ID && themeId !== OLD_THEME_ROSE
         ? [colors.messageAction, colors.messageActionForeground]
         : undefined,
   );

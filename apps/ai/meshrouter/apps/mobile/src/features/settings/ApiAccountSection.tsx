@@ -15,14 +15,14 @@ import {
   withApiAccountModels,
   withFoundModels,
   type ApiAccountDraft,
-} from "@t3tools/client-runtime/api-accounts";
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
+} from "@meshrouter/client-runtime/api-accounts";
+import { API_ACCOUNT_KEY_VARIABLE } from "@meshrouter/contracts/apiProvider";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import { accountUsesSmallestContextWindow, getApiProvider } from "@t3tools/shared/apiProviders";
+} from "@meshrouter/contracts/providerInstance";
+import type { ServerProvider } from "@meshrouter/contracts/server";
+import { accountUsesSmallestContextWindow, getApiProvider } from "@meshrouter/shared/apiProviders";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
@@ -30,7 +30,7 @@ import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
 import { ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRow } from "../../components/ui/ListRow";

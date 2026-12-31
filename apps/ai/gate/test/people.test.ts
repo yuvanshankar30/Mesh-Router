@@ -38,8 +38,8 @@ const optionsFor = (settings: Settings) => ({
   apart: ["a-mac", "b-mac"],
   bindings: {
     GATE_SETTINGS: settings,
-    T3_TOKEN_A_MAC: "token-a",
-    T3_TOKEN_B_MAC: "token-b",
+    MESH_TOKEN_A_MAC: "token-a",
+    MESH_TOKEN_B_MAC: "token-b",
     GROQ_API_KEY: "groq-key",
   },
 });

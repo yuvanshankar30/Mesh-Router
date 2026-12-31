@@ -39,7 +39,7 @@ export function SharedSlotTitle(props: {
     <Text
       accessibilityRole={switchable ? undefined : "header"}
       textRole="pageTitle"
-      className="shrink font-t3-semibold text-foreground"
+      className="shrink font-mesh-semibold text-foreground"
     >
       {messages(TITLES[props.tab])}
     </Text>
@@ -48,7 +48,7 @@ export function SharedSlotTitle(props: {
       allowFontScaling={Platform.OS === "ios"}
       maxFontSizeMultiplier={1.4}
       numberOfLines={1}
-      className="font-t3-semibold text-foreground"
+      className="font-mesh-semibold text-foreground"
       style={{ fontSize: Platform.OS === "ios" ? 17 : 20 * scale }}
     >
       {messages(TITLES[props.tab])}

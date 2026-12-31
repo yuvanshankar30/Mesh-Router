@@ -6,10 +6,10 @@ import {
   providerInstanceGlyphs,
   providerInstanceInitials,
   providerInstanceTabMetrics,
-} from "@t3tools/client-runtime/state/provider-instance-display";
-import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
+import { apiProviderLogo } from "@meshrouter/client-runtime/api-provider-logos";
 
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import {
   AnthropicIcon,
   AntigravityIcon,

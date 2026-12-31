@@ -7,7 +7,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
 
-import { apiEffortLevels } from "@t3tools/shared/apiProviders";
+import { apiEffortLevels } from "@meshrouter/shared/apiProviders";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";

@@ -9,6 +9,7 @@ import {
   type MobileThemeId,
   type MobileThemeVariables,
 } from "./mobileTheme";
+import type { OLD_THEME_DEFAULT } from "@meshrouter/contracts/legacyNames";
 
 const defaults = defaultThemeVariables as Readonly<
   Record<MobileThemeAppearance, MobileThemeVariables>
@@ -42,7 +43,9 @@ function withVisibleSelection(variables: MobileThemeVariables): MobileThemeVaria
   };
 }
 
-function usesDefaultPalette(themeId: MobileThemeId): themeId is "t3-code" | "material-you" {
+function usesDefaultPalette(
+  themeId: MobileThemeId,
+): themeId is typeof OLD_THEME_DEFAULT | "material-you" {
   return themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you";
 }
 

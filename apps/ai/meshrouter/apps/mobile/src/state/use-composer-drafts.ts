@@ -1,12 +1,12 @@
-import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
-import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { previewAnnotationContextRecord } from "@t3tools/client-runtime/preview/annotation-context";
-import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
+import type { AssistantCitation } from "@meshrouter/contracts/assistantCitations";
+import { serializeAssistantCitation } from "@meshrouter/shared/assistantCitations";
+import { leadingBoundary } from "@meshrouter/client-runtime/composer-editor/inline-context-references";
+import { previewAnnotationContextRecord } from "@meshrouter/client-runtime/preview/annotation-context";
+import { withoutVoiceReferences } from "@meshrouter/client-runtime/user-message";
 import {
   type AttachmentAddition,
   insertInAddedOrder,
-} from "@t3tools/client-runtime/state/attachments";
+} from "@meshrouter/client-runtime/state/attachments";
 import { useAtomValue } from "@effect/atom-react";
 import { getMessages, msg } from "gt-react-native";
 
@@ -18,48 +18,51 @@ import {
   type EnvironmentId,
   type ProjectId,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+} from "@meshrouter/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@meshrouter/contracts/chatAttachment";
 import {
   ComposerContextId,
   ComposerContextRecord,
   COMPOSER_CONTEXT_MAX_RECORDS,
   OrchestrationMessageContext,
-} from "@t3tools/contracts/composerContext";
-import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
-import { ModelOptionMemory } from "@t3tools/client-runtime/model-option-memory";
+} from "@meshrouter/contracts/composerContext";
+import type { ScopedThreadRef } from "@meshrouter/contracts/environment";
+import type { PreviewAnnotationPayload } from "@meshrouter/contracts/ipc";
+import { ModelOptionMemory } from "@meshrouter/client-runtime/model-option-memory";
 import {
   ModelSelection as ModelSelectionSchema,
   type ModelSelection,
-} from "@t3tools/contracts/modelSelection";
+} from "@meshrouter/contracts/modelSelection";
 import {
   ProviderInteractionMode as ProviderInteractionModeSchema,
   RuntimeMode as RuntimeModeSchema,
   type ProviderInteractionMode,
   type RuntimeMode,
-} from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/providerPolicy";
 import {
   ThreadGroup as ThreadGroupSchema,
   type ThreadGroup,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Option from "effect/Option";
-import { lazyScopedThreadKeySet, parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  lazyScopedThreadKeySet,
+  parseScopedThreadKey,
+} from "@meshrouter/client-runtime/environment";
 import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@meshrouter/client-runtime/state/shell";
 import {
   mergeSavedDraftAttachments,
   readSavedDrafts,
   UnreadableSavedDraft,
-} from "@t3tools/client-runtime/state/saved-drafts";
-import { draftModelPickMatchesThread } from "@t3tools/shared/model";
+} from "@meshrouter/client-runtime/state/saved-drafts";
+import { draftModelPickMatchesThread } from "@meshrouter/shared/model";
 
 import { writeFileAtomically } from "../lib/atomic-file";
 import {
@@ -74,10 +77,10 @@ import {
   sanitizeComposerContextLabel,
   replaceComposerContextReferences,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
-import { imageMimeType } from "@t3tools/shared/image";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { videoMimeType } from "@t3tools/shared/video";
+} from "@meshrouter/shared/composerContextReferences";
+import { imageMimeType } from "@meshrouter/shared/image";
+import { voiceMessageDuration } from "@meshrouter/shared/speech";
+import { videoMimeType } from "@meshrouter/shared/video";
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
 import {
   composerAttachmentFileReferenceKey,
@@ -2596,7 +2599,7 @@ export function useComposerDraftSettings(draftKey: string | null): ComposerDraft
   const settings = useAtomValue(
     draftKey ? composerDraftSettingsAtom(draftKey) : EMPTY_DRAFT_SETTINGS_ATOM,
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts loading persisted composer drafts from native storage on first use
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts loading persisted composer drafts from native storage on first use
   useEffect(() => {
     ensureComposerDraftsLoaded();
   }, []);
@@ -2605,7 +2608,7 @@ export function useComposerDraftSettings(draftKey: string | null): ComposerDraft
 
 export function useComposerDraft(draftKey: string | null): ComposerDraft {
   const draft = useAtomValue(draftKey ? composerDraftAtom(draftKey) : EMPTY_DRAFT_ATOM);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts loading persisted composer drafts from native storage on first use
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts loading persisted composer drafts from native storage on first use
   useEffect(() => {
     ensureComposerDraftsLoaded();
   }, []);
@@ -2614,7 +2617,7 @@ export function useComposerDraft(draftKey: string | null): ComposerDraft {
 
 export function useStickyComposerModelSelection(): ModelSelection | null {
   const selection = useAtomValue(stickyComposerModelSelectionAtom);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts loading persisted composer drafts from native storage on first use
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- starts loading persisted composer drafts from native storage on first use
   useEffect(() => {
     ensureComposerDraftsLoaded();
   }, []);

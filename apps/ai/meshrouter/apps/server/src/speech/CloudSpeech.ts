@@ -5,10 +5,10 @@ import {
   type SpeechSynthesisRequest,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisWord,
-} from "@t3tools/contracts/readAloud";
-import type { SecretReference } from "@t3tools/contracts/secretReference";
-import type { ServerSettingsError } from "@t3tools/contracts/settings";
-import { SettingsSecretValue, isSecretReference } from "@t3tools/contracts/settingsSecretValue";
+} from "@meshrouter/contracts/readAloud";
+import type { SecretReference } from "@meshrouter/contracts/secretReference";
+import type { ServerSettingsError } from "@meshrouter/contracts/settings";
+import { SettingsSecretValue, isSecretReference } from "@meshrouter/contracts/settingsSecretValue";
 import {
   CloudSpeechApiKey,
   CloudSpeechError,
@@ -19,14 +19,14 @@ import {
   type CloudSpeechProvider,
   type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
-} from "@t3tools/contracts/speech";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import { splitReadAloudSpans } from "@t3tools/shared/read-aloud";
+} from "@meshrouter/contracts/speech";
+import * as SecretResolver from "@meshrouter/secret-provider-core/server/SecretResolver";
+import { splitReadAloudSpans } from "@meshrouter/shared/read-aloud";
 import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,
   encodeSpeechWav,
-} from "@t3tools/shared/speech";
+} from "@meshrouter/shared/speech";
 import * as Context from "effect/Context";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -307,7 +307,7 @@ export class CloudSpeech extends Context.Service<
       encoding?: SpeechAudioEncoding | "m4a",
     ) => Effect.Effect<string, CloudSpeechError | SpeechInvalidAudioError | ServerSettingsError>;
   }
->()("t3/speech/CloudSpeech") {}
+>()("meshrouter/speech/CloudSpeech") {}
 
 export const layer = Layer.effect(
   CloudSpeech,

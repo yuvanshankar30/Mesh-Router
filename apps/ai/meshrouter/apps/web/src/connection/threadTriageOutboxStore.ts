@@ -1,12 +1,13 @@
 import {
   makeThreadTriageOutboxStore,
   ThreadTriageOutboxStorageError,
-} from "@t3tools/client-runtime/platform";
+} from "@meshrouter/client-runtime/platform";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const KEY = "t3code:thread-triage-outbox";
+const KEY = `${OLD_KEY}:thread-triage-outbox` as const;
 
 async function withOutboxLock(signal: AbortSignal, modify: () => void) {
   if (navigator.locks) return navigator.locks.request(KEY, { signal }, modify);

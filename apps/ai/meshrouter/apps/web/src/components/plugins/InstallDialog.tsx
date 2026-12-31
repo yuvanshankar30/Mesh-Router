@@ -3,8 +3,8 @@ import type {
   PluginContents,
   PluginDetail,
   PluginsChangeResult,
-} from "@t3tools/contracts/plugins";
-import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/plugins";
+import type { ProviderInstanceId } from "@meshrouter/contracts/providerInstance";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

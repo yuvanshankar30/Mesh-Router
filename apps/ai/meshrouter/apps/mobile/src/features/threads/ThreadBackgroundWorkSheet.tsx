@@ -1,20 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { subagentCardDetail } from "@t3tools/client-runtime/state/subagent-display";
-import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import { subagentCardDetail } from "@meshrouter/client-runtime/state/subagent-display";
+import { presentPendingBackgroundWork } from "@meshrouter/client-runtime/state/thread-execution";
 import {
   subagentThreadTarget,
   type SubagentThreadTarget,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+} from "@meshrouter/client-runtime/state/thread-subagents";
+import { pullRequestAuthorPriority } from "@meshrouter/client-runtime/thread-pull-requests";
+import { commandDisplayText } from "@meshrouter/client-runtime/work-log/command-label";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@meshrouter/contracts/threadPullRequest";
 import {
   isPullRequestWatchTask,
   pullRequestWatchTaskId,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@meshrouter/shared/orchestrationV2PendingBackgroundWork";
 import * as Haptics from "expo-haptics";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react-native";
 import { useState, type ReactNode } from "react";
@@ -179,7 +179,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                     className="min-h-14 justify-center gap-0.5 py-1.5 active:opacity-60"
                   >
                     <View className="flex-row items-center gap-2">
-                      <Text numberOfLines={1} className="min-w-0 flex-1 font-t3-medium text-sm">
+                      <Text numberOfLines={1} className="min-w-0 flex-1 font-mesh-medium text-sm">
                         {title}
                       </Text>
                       {status ? (
@@ -226,7 +226,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                             tintColorClassName="accent-status-waiting"
                           />
                         ) : null}
-                        <Text className="min-w-0 flex-1 font-t3-medium text-sm" numberOfLines={2}>
+                        <Text className="min-w-0 flex-1 font-mesh-medium text-sm" numberOfLines={2}>
                           {item.needsUserAction ? (
                             <T>
                               Waiting on you · <Var>{actionLabel}</Var>
@@ -402,7 +402,7 @@ function WatchRow({
     >
       {state ? <SymbolView name={state.icon} size={16} tintColorClassName={state.tint} /> : null}
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text className="font-t3-medium text-sm" numberOfLines={2}>
+        <Text className="font-mesh-medium text-sm" numberOfLines={2}>
           {title}
         </Text>
         <View className="flex-row items-center gap-2">

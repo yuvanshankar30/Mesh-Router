@@ -2,10 +2,10 @@ import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts/auth";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
-import type { WorktreeLayoutCommand } from "@t3tools/contracts/workspaceFolders";
+} from "@meshrouter/contracts/auth";
+import { EnvironmentId, ProjectId } from "@meshrouter/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@meshrouter/contracts/managedPolicy";
+import type { WorktreeLayoutCommand } from "@meshrouter/contracts/workspaceFolders";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const environmentId = EnvironmentId.make("environment:layout");
@@ -19,7 +19,7 @@ const state = vi.hoisted(() => ({
   approved: [] as unknown[],
 }));
 
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+vi.mock(import("@meshrouter/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   runAtomCommand: (async (_registry: unknown, command: string, value: { input: unknown }) => {
     if (command === "read") {

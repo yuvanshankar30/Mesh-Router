@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Synchronous fingerprint and session identifiers.
 import * as NodeCrypto from "node:crypto";
 
-import type { McpStdioTransport } from "@t3tools/contracts/agentTools";
-import { envNamesOf } from "@t3tools/contracts/envNames";
-import { ENV } from "@t3tools/contracts/names";
-import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
+import type { McpStdioTransport } from "@meshrouter/contracts/agentTools";
+import { envNamesOf } from "@meshrouter/contracts/envNames";
+import { ENV } from "@meshrouter/contracts/names";
+import type { McpProviderSessionConfig } from "@meshrouter/provider-core/server/mcpSession";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

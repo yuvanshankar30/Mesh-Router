@@ -1,4 +1,4 @@
-import type { WrappedFamily, WrappedHistory, WrappedModel } from "@t3tools/contracts/wrapped";
+import type { WrappedFamily, WrappedHistory, WrappedModel } from "@meshrouter/contracts/wrapped";
 import * as DateTime from "effect/DateTime";
 
 import { formatUsageDay } from "./usageFormat.ts";

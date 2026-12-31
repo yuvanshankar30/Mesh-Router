@@ -1,8 +1,9 @@
-import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts/settings";
+import { ClientSettingsSchema, type ClientSettings } from "@meshrouter/contracts/settings";
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
+import { OLD_KEY } from "@meshrouter/contracts/legacyNames";
 
-const CLIENT_SETTINGS_STORAGE_KEY = "t3code:client-settings:v1";
+const CLIENT_SETTINGS_STORAGE_KEY = `${OLD_KEY}:client-settings:v1` as const;
 // Set once project folders became the default: settings are saved whole, so an older copy holds
 // the old default and not a choice.
 const FOLDERS_DEFAULT_KEY = "meshrouter:folders-default";

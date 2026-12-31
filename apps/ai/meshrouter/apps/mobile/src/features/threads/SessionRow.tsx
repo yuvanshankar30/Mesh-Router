@@ -39,7 +39,7 @@ const LEAD_CLASS_NAME: Record<SessionRowPresentation["leadTone"], string> = {
 };
 
 const TITLE_CLASS_NAME = {
-  unread: "font-t3-medium text-foreground",
+  unread: "font-mesh-medium text-foreground",
   read: "text-foreground",
   settled: "text-foreground-muted",
 } as const;

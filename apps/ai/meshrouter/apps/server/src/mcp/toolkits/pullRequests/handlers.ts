@@ -4,11 +4,11 @@ import {
   PositiveInt,
   TrimmedNonEmptyString,
   type ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import { GitCommandError, GitManagerError } from "@t3tools/contracts/git";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import type { ProviderApprovalPushHooks } from "@t3tools/contracts/providerPolicy";
+} from "@meshrouter/contracts/baseSchemas";
+import { GitCommandError, GitManagerError } from "@meshrouter/contracts/git";
+import type { OrchestrationProjectShell } from "@meshrouter/contracts/orchestrationProject";
+import type { OrchestrationV2ThreadShell } from "@meshrouter/contracts/orchestrationV2";
+import type { ProviderApprovalPushHooks } from "@meshrouter/contracts/providerPolicy";
 import {
   type PullRequestActivity,
   type PullRequestDetail,
@@ -19,16 +19,16 @@ import {
   type PullRequestReviewThread,
   type PullRequestState,
   PullRequestListCursors,
-} from "@t3tools/contracts/pullRequest";
+} from "@meshrouter/contracts/pullRequest";
 import {
   type SourceControlFailureReason,
   SourceControlProviderError,
-} from "@t3tools/contracts/sourceControl";
+} from "@meshrouter/contracts/sourceControl";
 import type {
   PullRequestWatchUntil,
   ThreadPullRequestLink,
-} from "@t3tools/contracts/threadPullRequest";
-import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
+} from "@meshrouter/contracts/threadPullRequest";
+import { PullRequestProviderError } from "@meshrouter/source-control-core/server/PullRequestProvider";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -133,7 +133,7 @@ const decodeListCursorsJson = Schema.decodeUnknownEffect(ListCursorsJson);
 
 const decodeCursorText = (cursor: string) =>
   Effect.fromResult(Base64Url.decodeString(cursor)).pipe(
-    // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; a malformed cursor's decode detail adds nothing
+    // oxlint-disable-next-line meshrouter/require-error-cause -- tool failure is encoded to the agent; a malformed cursor's decode detail adds nothing
     Effect.mapError(() => new PullRequestCursorInvalidError({})),
   );
 
@@ -142,7 +142,7 @@ const readCursors = {
   decode: (cursor: string) =>
     decodeCursorText(cursor).pipe(
       Effect.flatMap(decodeReadCursorJson),
-      // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; a malformed cursor's decode detail adds nothing
+      // oxlint-disable-next-line meshrouter/require-error-cause -- tool failure is encoded to the agent; a malformed cursor's decode detail adds nothing
       Effect.mapError(() => new PullRequestCursorInvalidError({})),
     ),
 };
@@ -152,7 +152,7 @@ const listCursors = {
   decode: (cursor: string) =>
     decodeCursorText(cursor).pipe(
       Effect.flatMap(decodeListCursorsJson),
-      // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; a malformed cursor's decode detail adds nothing
+      // oxlint-disable-next-line meshrouter/require-error-cause -- tool failure is encoded to the agent; a malformed cursor's decode detail adds nothing
       Effect.mapError(() => new PullRequestCursorInvalidError({})),
     ),
 };

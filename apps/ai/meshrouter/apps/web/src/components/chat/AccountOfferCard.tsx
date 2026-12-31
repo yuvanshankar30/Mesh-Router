@@ -1,6 +1,6 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2AccountOffer } from "@t3tools/contracts/orchestrationV2";
+import { scopeThreadRef } from "@meshrouter/client-runtime/environment";
+import type { EnvironmentId, ThreadId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2AccountOffer } from "@meshrouter/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 import { useState } from "react";

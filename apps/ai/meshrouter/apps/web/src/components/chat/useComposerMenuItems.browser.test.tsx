@@ -1,5 +1,5 @@
-import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import { ProviderDriverKind } from "@meshrouter/contracts/providerInstance";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

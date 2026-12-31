@@ -15,14 +15,14 @@ import {
   linkRequestTarget,
   linkRequestTargetName,
   rankMachinesByHint,
-} from "@t3tools/client-runtime/link-request";
+} from "@meshrouter/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/client-runtime/state/runtime";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@meshrouter/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { textDirection } from "~/textDirection";
@@ -475,13 +475,13 @@ function LinkRequestDialog(props: {
                         <span className="block text-xs text-muted-foreground">
                           {unnamed ? (
                             <T>
-                              Run <code>t3 auth pairing create</code> on a computer, then paste its
-                              code here.
+                              Run <code>meshrouter auth pairing create</code> on a computer, then
+                              paste its code here.
                             </T>
                           ) : (
                             <T>
-                              Run <code>t3 auth pairing create</code> on <Var>{targetName}</Var>,
-                              then paste its code here.
+                              Run <code>meshrouter auth pairing create</code> on{" "}
+                              <Var>{targetName}</Var>, then paste its code here.
                             </T>
                           )}
                         </span>

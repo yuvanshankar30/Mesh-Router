@@ -11,19 +11,22 @@ import {
   newApiAccountInstance,
   suggestedApiAccountName,
   withFoundModels,
-} from "@t3tools/client-runtime/api-accounts";
+} from "@meshrouter/client-runtime/api-accounts";
 import { useAtomValue } from "@effect/atom-react";
-import { missingApiProgramNote } from "@t3tools/client-runtime/new-provider";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { missingApiProgramNote } from "@meshrouter/client-runtime/new-provider";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@meshrouter/contracts/providerInstance";
 import {
   accountUsesSmallestContextWindow,
   type ApiProviderDefinition,
   getApiProvider,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
 import { msg, useGT, useMessages } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type Ref, useId, useRef, useState } from "react";

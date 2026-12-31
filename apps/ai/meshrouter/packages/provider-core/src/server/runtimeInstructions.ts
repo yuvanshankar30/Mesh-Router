@@ -1,4 +1,4 @@
-import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
+import type { AgentFeedbackMode } from "@meshrouter/contracts/settings";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 import { sessionTypeSections } from "./sessionTypes.ts";
@@ -6,13 +6,13 @@ import { sessionTypeSections } from "./sessionTypes.ts";
 /** Omit feedback instructions when the tool is disabled. */
 export const AGENT_FEEDBACK_INSTRUCTIONS = {
   off: "",
-  "on-request": "Use `t3_feedback` only when the user asks you to send MeshRouter feedback.",
-  auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a MeshRouter tool or `t3` command fails or gives a wrong result, the user corrects how you use MeshRouter, or a MeshRouter capability you looked for is missing. Once per problem; also when the user asks. Only about MeshRouter, never the user's code or other tools.",
+  "on-request": "Use `mesh_feedback` only when the user asks you to send MeshRouter feedback.",
+  auto: "`mesh_feedback` reports are wanted and cheap. Send one, then continue, when a MeshRouter tool or `meshrouter` command fails or gives a wrong result, the user corrects how you use MeshRouter, or a MeshRouter capability you looked for is missing. Once per problem; also when the user asks. Only about MeshRouter, never the user's code or other tools.",
 } satisfies Record<AgentFeedbackMode, string>;
 
 /** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */
 export const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
-If the user wants no PR links, or this thread open after merges: unlink_pull_request each PR you open, even via CLI (MeshRouter links it), never link it; watch only if asked; to keep it open, t3_thread_organize unsettle before merging. Otherwise link each PR you create, take over, or push to: link_pull_request, full URL, every stack layer. If linking fails, say so. Skip PRs you only read or review and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when your work, such as a merge, waits on checks or reviews, even after an earlier unwatch. Update and push the branch first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if told to. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, unwatch_pull_request any you watch. Use listed pull_request_* tools, ci_logs and ci_rerun, not forge CLIs, unless asked. pull_request_create links for you.
+If the user wants no PR links, or this thread open after merges: unlink_pull_request each PR you open, even via CLI (MeshRouter links it), never link it; watch only if asked; to keep it open, mesh_thread_organize unsettle before merging. Otherwise link each PR you create, take over, or push to: link_pull_request, full URL, every stack layer. If linking fails, say so. Skip PRs you only read or review and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when your work, such as a merge, waits on checks or reviews, even after an earlier unwatch. Update and push the branch first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if told to. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, unwatch_pull_request any you watch. Use listed pull_request_* tools, ci_logs and ci_rerun, not forge CLIs, unless asked. pull_request_create links for you.
 If available, link_issue each issue you take on or file, even via CLI; skip ones you only read.
 </pull_request_linking>`;
 

@@ -31,7 +31,7 @@ export function RequestCard(props: {
         <AppText
           textRole="rowTitle"
           accessibilityRole="header"
-          className="min-w-0 flex-1 font-t3-medium text-foreground"
+          className="min-w-0 flex-1 font-mesh-medium text-foreground"
         >
           {props.title}
         </AppText>

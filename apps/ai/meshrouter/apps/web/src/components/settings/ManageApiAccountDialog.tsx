@@ -13,24 +13,24 @@ import {
   withApiAccountKey,
   withApiAccountModels,
   withFoundModels,
-} from "@t3tools/client-runtime/api-accounts";
+} from "@meshrouter/client-runtime/api-accounts";
 import { useAtomValue } from "@effect/atom-react";
-import { missingApiProgramNote } from "@t3tools/client-runtime/new-provider";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { withProviderAccentColor } from "@t3tools/client-runtime/provider-instance-settings";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { API_ACCOUNT_KEY_VARIABLE } from "@t3tools/contracts/apiProvider";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { missingApiProgramNote } from "@meshrouter/client-runtime/new-provider";
+import { thrownErrorMessage } from "@meshrouter/client-runtime/errors";
+import { withProviderAccentColor } from "@meshrouter/client-runtime/provider-instance-settings";
+import { squashAtomCommandFailure } from "@meshrouter/client-runtime/state/runtime";
+import { API_ACCOUNT_KEY_VARIABLE } from "@meshrouter/contracts/apiProvider";
+import { AuthProvidersManageScope } from "@meshrouter/contracts/auth";
+import type { EnvironmentId } from "@meshrouter/contracts/baseSchemas";
 import type {
   ProviderInstanceConfig,
   ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   accountUsesSmallestContextWindow,
   getApiProvider,
   resolveApiProviderEndpoint,
-} from "@t3tools/shared/apiProviders";
+} from "@meshrouter/shared/apiProviders";
 import { useGT, useMessages } from "gt-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 

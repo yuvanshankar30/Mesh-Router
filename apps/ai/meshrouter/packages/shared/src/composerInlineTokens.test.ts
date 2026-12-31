@@ -1,3 +1,4 @@
+import { OLD_CONTEXT_LINK } from "@meshrouter/contracts/legacyNames";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -82,7 +83,7 @@ describe("collectComposerInlineTokens", () => {
 
   it("ignores `$` in file links and context references wherever they sit", () => {
     const text =
-      "$a$ [cost $a+b$](t3-context://v1/image/ctx_abc) [posts.$id.tsx](posts.$id.tsx) and $x$ ok";
+      `$a$ [cost $a+b$](${OLD_CONTEXT_LINK}://v1/image/ctx_abc) [posts.$id.tsx](posts.$id.tsx) and $x$ ok` as const;
     expect(
       composerMathRanges(text, markdownMathRanges).map(({ source, start }) => [source, start]),
     ).toEqual([
@@ -366,11 +367,11 @@ describe("collectComposerInlineTokens", () => {
 
   it("leaves a context reference link alone", () => {
     expect(
-      collectComposerInlineTokens("see [checkout.png](t3-context://v1/image/ctx_abc) ok"),
+      collectComposerInlineTokens(`see [checkout.png](${OLD_CONTEXT_LINK}://v1/image/ctx_abc) ok`),
     ).toEqual([]);
-    expect(collectComposerInlineTokens("see ![ctx_abc](t3-context://v1/image/ctx_abc) ok")).toEqual(
-      [],
-    );
+    expect(
+      collectComposerInlineTokens(`see ![ctx_abc](${OLD_CONTEXT_LINK}://v1/image/ctx_abc) ok`),
+    ).toEqual([]);
   });
 
   it.each(["app/routes/posts.$postId.tsx", "pages/posts/[id].tsx"])(

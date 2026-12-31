@@ -2,26 +2,26 @@
  * The agent accounts plugins can go to. Accounts that share a settings folder share its plugins, so
  * they are one target.
  */
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
-import { PluginsError } from "@t3tools/contracts/plugins";
+import { PROVIDER_DISPLAY_NAMES } from "@meshrouter/contracts/model";
+import { PluginsError } from "@meshrouter/contracts/plugins";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
-} from "@t3tools/contracts/providerInstance";
+} from "@meshrouter/contracts/providerInstance";
 import {
   ClaudeSettings,
   CodexSettings,
   resolveProviderInstanceEnabled,
   type ServerSettings,
-} from "@t3tools/contracts/settings";
+} from "@meshrouter/contracts/settings";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
-} from "@t3tools/provider-core/server/instanceEnvironment";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@meshrouter/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@meshrouter/provider-core/server/pathExpansion";
+import * as HostProcess from "@meshrouter/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

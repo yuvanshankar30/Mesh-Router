@@ -30,7 +30,7 @@ part_types-server() { pnpm run check --no-fmt apps/server; }
 part_types-web() { pnpm run check --no-fmt apps/web; }
 part_types-phone() { pnpm run check --no-fmt apps/mobile; }
 part_types-shared() {
-  pnpm run check --no-fmt packages oxlint-plugin-t3code native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts
+  pnpm run check --no-fmt packages oxlint-plugin-meshrouter native .pnpmfile.cjs vite.config.ts vite.i18n-audit.config.ts
 }
 
 part_translations-phone() { node scripts/i18n-check.ts apps/mobile; }
@@ -49,7 +49,7 @@ part_server() {
 # Each package starts its own test workers, so only two packages run at once.
 part_shared() {
   pnpm exec vp run --no-cache --fail-if-no-match --parallel --concurrency-limit 2 \
-    --filter './packages/*' --filter ./oxlint-plugin-t3code test
+    --filter './packages/*' --filter ./oxlint-plugin-meshrouter test
 }
 part_phone() {
   cd apps/mobile

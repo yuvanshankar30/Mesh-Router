@@ -1,12 +1,12 @@
-import type { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, NodeId, ThreadId } from "@meshrouter/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2HelperJob,
   OrchestrationV2ServerCommand,
-} from "@t3tools/contracts/orchestrationV2";
-import { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
-export { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+} from "@meshrouter/contracts/orchestrationV2";
+import { helperLink, type HelperLink } from "@meshrouter/contracts/orchestrationV2";
+export { helperLink, type HelperLink } from "@meshrouter/contracts/orchestrationV2";
+import { writeFileStringAtomically } from "@meshrouter/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -49,16 +49,19 @@ export class OrchestratorHelperLimitError extends Schema.TaggedError<Orchestrato
 
 /** The thread whose agent is making a call that does not itself say so, such as running a schedule. */
 export const StartedByAgent = Context.Reference<ThreadId | undefined>(
-  "t3/HelperPlaces/StartedByAgent",
+  "meshrouter/HelperPlaces/StartedByAgent",
   {
     defaultValue: () => undefined,
   },
 );
 
 /** Set while the caller already holds the place of the helper it is starting elsewhere. */
-export const HelperPlaceHeld = Context.Reference<boolean>("t3/HelperPlaces/HelperPlaceHeld", {
-  defaultValue: () => false,
-});
+export const HelperPlaceHeld = Context.Reference<boolean>(
+  "meshrouter/HelperPlaces/HelperPlaceHeld",
+  {
+    defaultValue: () => false,
+  },
+);
 
 /** Work that holds a place: a helper thread, or a task whose helper runs in a linked environment. */
 export interface HelperHolder {

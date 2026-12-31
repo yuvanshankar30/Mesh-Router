@@ -13,7 +13,7 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeWorkerThreads from "node:worker_threads";
 
-import { compareSemverVersions } from "@t3tools/shared/semver";
+import { compareSemverVersions } from "@meshrouter/shared/semver";
 import * as Schema from "effect/Schema";
 
 import { parseAttachmentUuid } from "../attachmentStore.ts";

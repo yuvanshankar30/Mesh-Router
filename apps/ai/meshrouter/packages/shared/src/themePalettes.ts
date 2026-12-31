@@ -1,8 +1,8 @@
-import { OLD_THEME_DEFAULT, OLD_THEME_ROSE } from "@t3tools/contracts/legacyNames";
+import { OLD_THEME_DEFAULT, OLD_THEME_ROSE, OLD_THEME } from "@meshrouter/contracts/legacyNames";
 
-export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
+export const BUILT_IN_THEME_IDS = [OLD_THEME_ROSE, "grove", "ocean", "ember", "iris"] as const;
 
-export const MOBILE_DEFAULT_THEME_ID = "t3-code";
+export const MOBILE_DEFAULT_THEME_ID = OLD_THEME_DEFAULT;
 
 export const MOBILE_THEME_IDS = [MOBILE_DEFAULT_THEME_ID, ...BUILT_IN_THEME_IDS] as const;
 
@@ -38,11 +38,11 @@ export const RESERVED_THEME_IDS: ReadonlySet<string> = new Set([
   "light",
   "dark",
   ...BUILT_IN_THEME_IDS,
-  "t3-chat-dark",
-  "t3-grove",
-  "t3-ocean",
-  "t3-ember",
-  "t3-iris",
+  `${OLD_THEME}chat-dark`,
+  `${OLD_THEME}grove`,
+  `${OLD_THEME}ocean`,
+  `${OLD_THEME}ember`,
+  `${OLD_THEME}iris`,
 ]);
 
 /** The mobile default id is valid in saved themes but cannot be published because web/desktop cannot resolve it. */
@@ -143,7 +143,7 @@ export type ThemeDefinition = Readonly<{
   css?: string;
 }>;
 
-export const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {
+export const DEFAULT_LIGHT_THEME_COLORS: ThemeColors = {
   searchMatchBackground: "#ffde8b",
   searchMatchForeground: "#21180a",
   searchMatchActiveBackground: "#eea52b",
@@ -207,7 +207,7 @@ export const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {
   terminalScrollbarHover: "#bdbdbd",
 };
 
-export const T3_CODE_DARK_THEME_COLORS: ThemeColors = {
+export const DEFAULT_DARK_THEME_COLORS: ThemeColors = {
   searchMatchBackground: "#8c6c1f",
   searchMatchForeground: "#f5f5f5",
   searchMatchActiveBackground: "#eea52b",
@@ -335,8 +335,8 @@ const fillPalette = (
   palette: Omit<ThemeColors, keyof ReturnType<typeof followingRoles>> & Partial<ThemeColors>,
 ): ThemeColors => ({ ...followingRoles(palette), ...palette });
 
-export const T3_CHAT_THEME: ThemeDefinition = {
-  id: "t3-chat",
+export const ROSE_THEME: ThemeDefinition = {
+  id: OLD_THEME_ROSE,
   label: "Rose",
   appearance: "light",
   colors: fillPalette({
@@ -765,7 +765,7 @@ export const IRIS_THEME: ThemeDefinition = {
 };
 
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
-  T3_CHAT_THEME,
+  ROSE_THEME,
   GROVE_THEME,
   OCEAN_THEME,
   EMBER_THEME,

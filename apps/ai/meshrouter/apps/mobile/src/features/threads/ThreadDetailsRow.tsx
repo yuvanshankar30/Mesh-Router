@@ -21,7 +21,7 @@ export function DetailSection(props: {
           <Text
             textRole="footnote"
             accessibilityRole="header"
-            className="min-w-0 shrink font-t3-medium text-foreground-muted"
+            className="min-w-0 shrink font-mesh-medium text-foreground-muted"
           >
             {props.title}
           </Text>
@@ -157,7 +157,7 @@ export function DetailSectionAction(props: {
       hitSlop={12}
       className="shrink-0 active:opacity-60"
     >
-      <Text textRole="footnote" className="font-t3-medium text-primary-text">
+      <Text textRole="footnote" className="font-mesh-medium text-primary-text">
         {props.label}
       </Text>
     </Pressable>

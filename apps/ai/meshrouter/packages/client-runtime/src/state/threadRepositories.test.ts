@@ -1,3 +1,4 @@
+import { OLD_REFS } from "@meshrouter/contracts/legacyNames";
 import {
   CheckpointId,
   CheckpointRef,
@@ -5,12 +6,12 @@ import {
   NodeId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts/baseSchemas";
-import type { VcsStatusResult } from "@t3tools/contracts/git";
+} from "@meshrouter/contracts/baseSchemas";
+import type { VcsStatusResult } from "@meshrouter/contracts/git";
 import type {
   OrchestrationV2Checkpoint,
   OrchestrationV2CheckpointScope,
-} from "@t3tools/contracts/orchestrationV2";
+} from "@meshrouter/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -74,7 +75,7 @@ function checkpoint(
     parentCheckpointId: null,
     ordinalWithinScope: ordinal,
     appRunOrdinal: null,
-    ref: CheckpointRef.make(`refs/t3/${id}`),
+    ref: CheckpointRef.make(`${OLD_REFS}${id}`),
     status: "ready",
     files: [],
     capturedAt: now,

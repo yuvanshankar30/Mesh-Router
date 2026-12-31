@@ -6,11 +6,11 @@ import {
   providerAccentForegroundColor,
   providerInstanceInitials,
   providerInstanceTabMetrics,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@meshrouter/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
 
-export { providerInstanceNameLabel } from "@t3tools/client-runtime/state/thread-provider-instance";
-import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts/acpRegistry";
+export { providerInstanceNameLabel } from "@meshrouter/client-runtime/state/thread-provider-instance";
+import { resolveOfficialAcpRegistryIconUrl } from "@meshrouter/contracts/acpRegistry";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import {
@@ -18,9 +18,9 @@ import {
   getProviderClient,
   openRouterIcon,
   xaiIcon,
-} from "@t3tools/client-runtime/provider-clients";
-import { apiProviderLogo } from "@t3tools/client-runtime/api-provider-logos";
-import { getApiProvider } from "@t3tools/shared/apiProviders";
+} from "@meshrouter/client-runtime/provider-clients";
+import { apiProviderLogo } from "@meshrouter/client-runtime/api-provider-logos";
+import { getApiProvider } from "@meshrouter/shared/apiProviders";
 
 type ProviderIconProps = {
   readonly provider: string | null | undefined;

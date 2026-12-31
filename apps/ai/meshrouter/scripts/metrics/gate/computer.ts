@@ -10,6 +10,7 @@ import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 
 import { PROVIDER_INSTANCE } from "./fixture.ts";
+import { OLD_WELL_KNOWN } from "@meshrouter/contracts/legacyNames";
 
 export const app = NodePath.resolve(import.meta.dirname, "../../..");
 const serverDir = NodePath.join(app, "apps/server");
@@ -83,9 +84,9 @@ export function createComputer(prefix: string, keep = false) {
     PATH: `${bin}:/usr/bin:/bin`,
     HOME: NodePath.join(home, "home"),
     TMPDIR: NodePath.join(home, "tmp"),
-    T3CODE_TELEMETRY_ENABLED: "false",
-    T3CODE_NO_BROWSER: "1",
-    T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
+    MESHROUTER_TELEMETRY_ENABLED: "false",
+    MESHROUTER_NO_BROWSER: "1",
+    MESHROUTER_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     OTEL_SDK_DISABLED: "true",
     // Nothing here needs the internet, so requests to it fail at once instead of adding noise.
     NODE_USE_ENV_PROXY: "1",
@@ -106,7 +107,7 @@ export function createComputer(prefix: string, keep = false) {
       running.delete(run.child);
     }
   };
-  const t3 = (...args: string[]) => node(["src/bin.ts", ...args, "--base-dir", base]);
+  const meshrouter = (...args: string[]) => node(["src/bin.ts", ...args, "--base-dir", base]);
 
   /** Writes the made-up chats. */
   const seed = (chats: number, projects: number, longTurns: number) =>
@@ -168,12 +169,12 @@ export function createComputer(prefix: string, keep = false) {
     });
     const answered = await until("the server to answer", 240, async () => {
       if (ended()) return false;
-      const response = await fetch(`http://127.0.0.1:${port}/.well-known/t3/environment`);
+      const response = await fetch(`http://127.0.0.1:${port}${OLD_WELL_KNOWN}environment`);
       return response.ok ? true : undefined;
     });
     if (!answered) throw new Error("the server stopped");
     return { port, pid: child.pid!, child };
   }
 
-  return { home, data, base, env, serverLog, node, t3, seed, writeSettings, startServer };
+  return { home, data, base, env, serverLog, node, meshrouter, seed, writeSettings, startServer };
 }

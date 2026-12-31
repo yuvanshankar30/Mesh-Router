@@ -3,12 +3,12 @@ import {
   clientSessionName,
   resolveDirectPairingUrl,
   revokeClientConsequence,
-} from "@t3tools/client-runtime/environment-access";
-import { qrCodePath } from "@t3tools/client-runtime/qr-code-path";
-import type { AuthClientSession } from "@t3tools/contracts/auth";
-import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { ExecutionEnvironmentPlatformOs } from "@t3tools/contracts/environment";
-import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
+} from "@meshrouter/client-runtime/environment-access";
+import { qrCodePath } from "@meshrouter/client-runtime/qr-code-path";
+import type { AuthClientSession } from "@meshrouter/contracts/auth";
+import type { AuthSessionId, EnvironmentId } from "@meshrouter/contracts/baseSchemas";
+import type { ExecutionEnvironmentPlatformOs } from "@meshrouter/contracts/environment";
+import type { ServerDirectEndpoint } from "@meshrouter/contracts/server";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -146,7 +146,7 @@ function PairingCode({
     asked.current = true;
     void mint();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks the server for one link
+  // oxlint-disable-next-line meshrouter/no-unreasoned-state-sync -- asks the server for one link
   useEffect(() => onMount(), []);
 
   // Same network first, then Tailscale.

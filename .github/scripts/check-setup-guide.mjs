@@ -35,11 +35,11 @@ const server = spawn("pnpm start", {
   stdio: ["ignore", "pipe", "pipe"],
   env: {
     ...process.env,
-    T3CODE_HOME: home,
-    T3CODE_HOST: "127.0.0.1",
-    T3CODE_PORT: String(port),
-    T3CODE_NO_BROWSER: "true",
-    T3CODE_TELEMETRY_ENABLED: "false",
+    MESHROUTER_HOME: home,
+    MESHROUTER_HOST: "127.0.0.1",
+    MESHROUTER_PORT: String(port),
+    MESHROUTER_NO_BROWSER: "true",
+    MESHROUTER_TELEMETRY_ENABLED: "false",
   },
 });
 let output = "";
