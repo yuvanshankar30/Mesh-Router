@@ -146,13 +146,40 @@ describe("resolveThreadStatusPill", () => {
     (connectionPhase, status, label) => {
       const thread = { ...baseThread, connectionPhase };
       expect(resolveThreadListStatus(thread)).toBe(status);
-      expect(resolveThreadStatusPill({ thread })).toMatchObject({
-        label,
-        pulse: status === "working",
-      });
+      expect(resolveThreadStatusPill({ thread })).toMatchObject({ label, pulse: false });
       expect(thread.runtime.status).toBe("running");
     },
   );
+
+  it("shows work in the foreground colour, without pulsing", () => {
+    const working = { dotClass: "bg-foreground", colorClass: "text-foreground", pulse: false };
+    expect(resolveThreadStatusPill({ thread: baseThread })).toMatchObject(working);
+    const starting = { ...baseThread.runtime, status: "starting" as const };
+    expect(resolveThreadStatusPill({ thread: { ...baseThread, runtime: starting } })).toMatchObject(
+      { label: "Connecting", ...working },
+    );
+  });
+
+  it("shows everything that waits for a person in one amber", () => {
+    const approval = resolveThreadStatusPill({
+      thread: { ...baseThread, hasPendingApprovals: true },
+    })!;
+    expect(approval.dotClass).toContain("amber");
+    const amber = { dotClass: approval.dotClass, colorClass: approval.colorClass };
+    expect(
+      resolveThreadStatusPill({ thread: { ...baseThread, hasPendingUserInput: true } }),
+    ).toMatchObject({ label: "Awaiting Input", ...amber });
+    expect(
+      resolveThreadStatusPill({
+        thread: {
+          ...baseThread,
+          hasActionableProposedPlan: true,
+          latestRun: makeLatestRun(),
+          runtime: { ...baseThread.runtime, status: "completed", activeRunId: null },
+        },
+      }),
+    ).toMatchObject({ label: "Plan Ready", ...amber });
+  });
 
   it("keeps cached requests and terminal outcomes when the connection is lost", () => {
     const thread = { ...baseThread, connectionPhase: "reconnecting" as const };

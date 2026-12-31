@@ -667,7 +667,7 @@ function LiveActivityContent({
           className={cn(
             "block truncate",
             highlighted && "text-foreground",
-            active && "live-tool-shine relative",
+            active && "relative",
           )}
           dir={dir}
         >
