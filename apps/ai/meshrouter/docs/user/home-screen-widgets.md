@@ -1,16 +1,16 @@
 # Home Screen widgets
 
-> Home Screen widgets are in preview. Start the MeshRouter server with `T3CODE_FEATURE_FLAGS=home_widgets` to give agents the widget tools. Placing a widget also needs a mobile app built from this source.
+> Home Screen widgets are in preview. Start the MeshRouter server with `T3CODE_FEATURE_FLAGS=home_widgets` to give agents the widget tools. Placing a widget also needs the iPhone app built from this source and signed with a paid Apple developer account: an install signed with a free Apple ID has no widgets.
 
-Ask any agent to make a widget for your phone, such as "a widget with my open PRs and which ones fail CI" or "a scoreboard for tonight's game". The agent gathers the data and lays it out as text, gauges and checklists. You then place it on your iOS or Android Home Screen with the MeshRouter app.
+Ask any agent to make a widget for your phone, such as "a widget with my open PRs and which ones fail CI" or "a scoreboard for tonight's game". The agent gathers the data and lays it out as text, gauges and checklists. You then place it on your iPhone Home Screen with the MeshRouter app.
 
 ## Add a widget
 
 1. In a thread, describe the widget you want. The agent saves it to that environment.
 2. On your phone, open that thread in MeshRouter. The widget shows up as a card in the conversation.
-3. Tap **Add to Home Screen**. On Android, confirm, and the widget lands on your Home Screen already showing it. If your launcher can't place widgets for apps, follow the steps the app shows instead. On iOS, which doesn't let apps place widgets, follow the steps it shows: add the **Custom Widget** from MeshRouter, then edit it and pick your widget by title.
+3. Tap **Add to Home Screen**. iOS doesn't let apps place widgets, so follow the steps the app shows: add the **Custom Widget** from MeshRouter, then edit it and pick your widget by title.
 
-You can also add any widget from **Settings → Home Screen widgets** in the app. The web and desktop apps show the card, but only the phone app can place it.
+The website and Mac app show the card, but only the iPhone app can place it.
 
 Tapping a widget opens the thread that made it.
 
@@ -29,4 +29,4 @@ A widget shows what the agent last wrote. To refresh it on a schedule, ask for t
 
 ## Remove a widget
 
-Remove it from your Home Screen as usual. To delete it everywhere, open **Settings → Home Screen widgets** in the mobile app, or ask an agent to delete it.
+Remove it from your Home Screen as usual. To delete it everywhere, ask an agent to delete it.

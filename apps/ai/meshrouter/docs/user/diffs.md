@@ -4,7 +4,7 @@ Inspect changes, browse or edit workspace files, and send line-specific feedback
 
 ## Diff pane
 
-Open the Diff pane in the right panel (web and desktop) and choose a source from the source picker:
+Open the Diff pane in the right panel (web and Mac) and choose a source from the source picker:
 
 - **Turn changes**: Files edited, committed, or conflict-resolved by a specific turn (excludes unrelated files brought in by `git pull`/`merge`/`rebase`).
 - **Uncommitted**: Current working-tree changes.
@@ -19,7 +19,7 @@ In [multi-repo projects](./multi-repo-projects.md), use the repository picker be
 
 Open files from agent file links, the file picker, or the Diff pane to read or edit them (editing over a remote connection requires `filesystem:write`).
 
-On web and desktop, a file link in the chat opens in a dialog, so the right panel keeps what it was showing. **Open in panel** moves the file beside the conversation, and folder links always open there. To open files in the panel every time, change **Settings → Chat → Open file links in**.
+On web and Mac, a file link in the chat opens in a dialog, so the right panel keeps what it was showing. **Open in panel** moves the file beside the conversation, and folder links always open there. The **Open file links in** setting opens them in the panel every time. This build has no page for that setting.
 
 - Supports syntax-highlighted code/JSON, rendered and raw views for Markdown, HTML, CSV, and TSV, PDF previews, and ZIP browsing. Large files open automatically when the app and environment run on the same machine. If a remote file exceeds the preview download limit, select **Load anyway**.
 - Files outside the workspace open read-only.
@@ -31,7 +31,7 @@ Select lines in any diff or workspace file to leave a review comment. Comments a
 
 ## Diff settings
 
-Configure defaults in **Settings → Diffs & pull requests**:
+The defaults are settings this build has no page for:
 
 - **Diff layout**: Unified (stacked) or split (side-by-side).
 - **Diff colors**: Standard or colorblind-friendly palettes.

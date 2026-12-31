@@ -4,7 +4,7 @@ Control how aggressively MeshRouter runs background checks, keep your computer a
 
 ## Background activity and power
 
-Configure under **Settings → Maintenance** (per environment):
+Configure under the phone app's **Settings → Maintenance** (per environment):
 
 - **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**—or expand **Advanced** to customize pausing on host lock / low-power / battery, **Git fetch interval**, and provider health check intervals.
 
@@ -18,14 +18,14 @@ Configure under **Settings → Maintenance** (per environment):
 
 ## Diagnostics view
 
-Open **Settings → Maintenance → Diagnostics** (select an environment) to inspect:
+Open the phone app's **Settings → Maintenance → Diagnostics** (select an environment) to inspect:
 
 - Live server logs and recent failures
 - Trace spans and CPU/memory resource history
 - Running child processes (with controls to signal or stop them)
 - **OpenTelemetry export** (OTLP HTTP endpoints; see [Export diagnostics](./telemetry.md#export-diagnostics-to-your-own-opentelemetry-receiver))
 
-On mobile, startup crashes from the last 7 days are recorded under **Settings → Diagnostics** for bug reports.
+On mobile, startup crashes from the last 7 days are recorded on the phone app's diagnostics screen for bug reports.
 
 ## Inspect local trace files (`t3 trace`)
 

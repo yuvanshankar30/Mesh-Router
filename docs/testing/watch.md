@@ -11,6 +11,17 @@ Use a real Apple Watch (watchOS 10 or later) with its iPhone. Tick each box only
 - [ ] Connect the iPhone with a code from your website. Both computers are on, with a project and a signed-in AI account.
 - [ ] You have your own Groq key from console.groq.com, not added on the iPhone yet. Voice typing is set up on the gate.
 
+## A computer added on the iPhone, without a website (3 min)
+
+Do this first, on an iPhone that is not connected to a website.
+
+- [ ] Open MeshRouter on the watch. **Expect:** **Add a computer in MeshRouter on your iPhone. It shows here by itself.**
+- [ ] On the iPhone, [add a computer](iphone.md#a-computer-added-on-the-iphone-without-a-website-3-min), with the watch nearby. **Expect:** the watch shows its chats by itself.
+- [ ] Open a chat, reply, then stop a long reply. **Expect:** both work.
+- [ ] Switch the iPhone off, watch on the same Wi-Fi as the computer. Pull the list to refresh. **Expect:** it still lists and sends. Switch the iPhone on.
+- [ ] On the computer, remove the **Apple Watch** device. **Expect:** the watch says **Open MeshRouter on your iPhone to connect NAME again.** with the computer's name, and works again after you open the iPhone app.
+- [ ] Remove the computer on the iPhone. **Expect:** it and its chats leave the watch.
+
 ## Sign in (1 min)
 
 - [ ] Open MeshRouter on the iPhone, then on the watch. **Expect:** the watch signs in by itself and shows **New chat** and your chats.

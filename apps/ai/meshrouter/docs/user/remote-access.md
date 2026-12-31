@@ -1,6 +1,6 @@
 # Remote access
 
-Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+Drive MeshRouter from your phone, browser (`meshrouter.example.com`), or another computer while your agents run on a host computer or server. The host must stay awake and running while you work.
 
 ## Name your environments
 
@@ -20,7 +20,7 @@ No website is needed. Run these commands on the host, from `apps/ai/meshrouter`.
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
+A host can have multiple routes (LAN, Tailscale, VPN, public URL). MeshRouter learns LAN and Tailscale routes from any host that lets other devices reach it. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session.
 
 ### Tailscale HTTPS
 
@@ -30,33 +30,20 @@ Run `node apps/server/dist/bin.mjs serve --tailscale-serve`, and **Connect a pho
 
 ### Balance new threads across machines
 
-On web and desktop with 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
+With two or more connected machines, new threads in a shared project can pick a host by themselves (**Load
+balancing**, kept per client). This build has no page to turn it on.
 
 ### Machines that are often offline
 
 MeshRouter learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
-## Desktop-managed SSH
-
-In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). MeshRouter starts or reuses a server and manages port forwarding automatically.
-
-For a source install, put the absolute path of your executable MeshRouter launcher in
-`~/.t3/ssh-executable` on the remote host. The launcher must report the requested MeshRouter
-version when run with `--version`. MeshRouter downloads a runtime only when a release mirror is configured.
-
-- Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).
-- For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.
-- Revoke unused SSH sessions in **Settings → Sharing & access** or `t3 auth session revoke <id>`.
-- If you open the MeshRouter app on the host itself while a server started over SSH uses the host's default MeshRouter home, the app stops that server and uses the home, and the SSH environment reconnects to the app's server. This interrupts work running on that server. A server from a newer MeshRouter version is left running, and the app explains how to stop it.
-
 ## Browser on a remote environment
 
 Browser tabs belong to the host environment so you and your agents share them from any device.
 
-- **Streaming & local loading**: Web and mobile stream tabs from the host. In the desktop app, tabs you open for a remote environment load locally while routing `localhost` requests to the host over the **preview tunnel** (so element picker and annotations work locally).
-- **Port forwarding (desktop)**: Forward any remote host port to your local `localhost` via the thread's **Servers** list or **Forwarded ports** in the command palette (`Cmd/Ctrl-click` forwards and opens in your browser).
+- **Streaming**: Web and mobile stream tabs from the host.
 - **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
-- **Disable preview tunnel**: Turn off **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding and **Open on this device** (streamed tabs continue working).
+- **Disable preview tunnel**: Turn off the phone app's **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable **Open on this device** (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
 - **Local servers**: MeshRouter lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
 
@@ -121,9 +108,6 @@ From `apps/ai/meshrouter`, `node apps/server/dist/bin.mjs auth session list` sho
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `node apps/server/dist/bin.mjs pair`, `auth pairing create`, or `auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
-## Desktop app as a remote only
-
-Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same MeshRouter home, **Open in** still works locally).
 
 ## Troubleshooting
 

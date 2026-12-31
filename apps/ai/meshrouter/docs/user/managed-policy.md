@@ -74,7 +74,7 @@ To change the signing key, deploy both public keys in `publicKeys`, publish a po
 
 ## Check what the server loaded
 
-Run `t3 policy show` as the user running MeshRouter to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `t3 service restart`. Removing a policy restores the user's own saved settings.
+Run `t3 policy show` as the user running MeshRouter to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the server, for example with `t3 service restart`. Removing a policy restores the user's own saved settings.
 
 > Note: MeshRouter **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `t3 policy check` and upgrade MeshRouter before deploying newer keys.
 
@@ -142,7 +142,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
 - `linkedEnvironments: false`: Disables [linked environments](remote-access.md), including existing links: MeshRouter stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
 - `mcpGateway: false`: Leaves [MCP](tools.md) sign-in to the agents, and starts MeshRouter's command servers with every Claude session. Policies that lock the older `mcpGatewayEnabled` setting to `false` keep working and mean the same.
-- `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control `meshrouter.example.com` or mobile).
+- `telemetry: false`: Disables product usage data and relay tracing for the server and server-opened browsers (does not control `meshrouter.example.com` or mobile).
 
 ### Providers
 

@@ -16,7 +16,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 
 ### Core concepts
 
-- **Host (Environment) vs. Clients**: A MeshRouter **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
+- **Host (Environment) vs. Clients**: A MeshRouter **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your Mac app, browser, and phone are **clients** connected to one or more environments.
 - **MeshRouter is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
@@ -66,12 +66,9 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 
 ### Workspace tools & media
 
-- [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
-- [Import browser sessions](./browser-import.md) — Copying cookies from Chrome, Safari, Firefox, Zen, or Helium into the desktop preview browser.
-- [Use MeshRouter as your default browser](./default-browser.md) — Opening links and HTML files in MeshRouter on macOS.
+- [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, and agent browser access.
 - [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
-- [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.
 - [Prompt links](./prompt-links.md) — Shareable prefilled draft links and thread links.
 
@@ -84,7 +81,6 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
 - [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
-- [Custom frontends on desktop](./custom-frontends.md) — Hot reload a worktree or use your own build with your existing environments.
 - [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
 - [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
 
@@ -105,8 +101,8 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 
 ### Remote, mobile & integrations
 
-- [Remote access](./remote-access.md) — LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
-- [Mobile notifications](./mobile-notifications.md) — Push alerts, iOS Live Activities/widgets, and Android Live Updates.
+- [Remote access](./remote-access.md) — LAN and Tailscale pairing, several routes to one machine, load balancing, and linked environments.
+- [Mobile notifications](./mobile-notifications.md) — Phones get no alerts yet; what the widget shows.
 - [Home Screen widgets](./home-screen-widgets.md) — Phone widgets that agents build from your data, refreshed by scheduled tasks.
 - [Guest links](./guest-links.md) — Sharing a live thread with a teammate in their browser (no account needed).
 - [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to MeshRouter over MCP, plus `t3 thread` host scripting.
@@ -117,7 +113,7 @@ To install it, use the [MeshRouter guides](../../../../../docs/README.md). `mesh
 ### Operations, monitoring & admin
 
 - [Running MeshRouter in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
-- [Updating MeshRouter](./updating.md) — Updating desktop, servers, providers, Stable/Nightly tracks, and restart continuation.
+- [Updating MeshRouter](./updating.md) — Updating servers, providers, Stable/Nightly tracks, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
 - [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
 - [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.

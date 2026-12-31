@@ -1,6 +1,6 @@
 # Install MeshRouter
 
-MeshRouter runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install MeshRouter on the machine where your agents will run first.
+MeshRouter runs coding agents on your computer (or server) and lets you control them from the Mac app, web app, or iPhone and Watch apps. Install MeshRouter on the machine where your agents will run first.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ Where these docs show a `t3` command, use `node apps/server/dist/bin.mjs` instea
 
 ## Mobile app
 
-The iPhone app, with the Watch app inside, is built from source too. It connects through [your own website](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/web-app.md). Follow [Put MeshRouter on your iPhone and Apple Watch](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/install-iphone.md).
+The iPhone app, with the Watch app inside, is built from source too. It needs no website: add a computer to it with a pairing link ([Remote access](./remote-access.md)), or connect it to [your own website](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/web-app.md). Follow [Put MeshRouter on your iPhone and Apple Watch](https://github.com/yuvanshankar30/Mesh-Router/blob/main/docs/guides/install-iphone.md).
 
 ## Providers
 

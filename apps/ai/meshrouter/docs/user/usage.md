@@ -2,8 +2,8 @@
 
 Track token usage, cache hit rates, estimated API-equivalent costs, and pooled subscription quotas across all connected environments.
 
-- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile. On iPhone, the round button at the top left of **Chats** also opens it. The button gets an amber or red arc when little usage is left.
-- **Quick shortcuts** (web/desktop on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4/5` (24h / 7d / 30d / 90d / All time, use `mod+Alt` for 3–5 on macOS), `Esc` (back).
+- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/Mac outside terminals), or pick **Usage** on mobile. On iPhone, the round button at the top left of **Chats** also opens it. The button gets an amber or red arc when little usage is left.
+- **Quick shortcuts** (web/Mac on Usage): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4/5` (24h / 7d / 30d / 90d / All time, use `mod+Alt` for 3–5 on macOS), `Esc` (back).
 
 ## Understand your usage
 
@@ -63,25 +63,25 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
 - **On mobile**: Each provider has one card. A bar shows what is left in each limit, all accounts together, and turns amber at 30% left and red at 10%. Below it is when usage comes back. With two or more accounts, **Accounts** lists what each one has left. Tap an account for its details.
-- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
-- **Reset credits**: Click an account segment (web/desktop) or tap an account (mobile) to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
+- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or show **Usage limits** on the thread details card (web and Mac). Drag the grip at an item's left edge to move it on the thread details card.
+- **Reset credits**: Click an account segment (web/Mac) or tap an account (mobile) to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
   - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
   - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment. Managed accounts for which Google returns no quota numbers show a single note with a link instead.
   - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
   - Pure API-key accounts generally do not report subscription limits.
-- **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
+- **Mobile widget**: Add the **Subscription usage** widget on iPhone to monitor Codex and Claude quotas from your Home Screen. Widgets are not in an install signed with a free Apple ID.
 
 ## Connect a CLIProxyAPI hub
 
-Open **Settings → Providers → Usage sources → Add source → CLIProxyAPI hub** (**Add usage source** on mobile), choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
+In the phone app, choose **Add usage source**, then **CLIProxyAPI hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
 
 If Claude threads run through the hub, also [set it up to keep Claude's prompt cache](./providers-claude.md#openrouter-and-local-routers).
 
 ## Connect an HTTP quota source
 
-Open **Settings → Providers → Usage sources → Add source → HTTP quota source** (**Add usage source** on mobile) with a GET endpoint (and optional bearer token) returning:
+In the phone app, choose **Add usage source**, then **HTTP quota source**, with a GET endpoint (and optional bearer token) returning:
 
 ```json
 {

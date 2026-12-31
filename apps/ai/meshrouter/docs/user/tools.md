@@ -1,7 +1,7 @@
 # MCP servers and skills
 
 MeshRouter can add MCP servers to the agent sessions on an environment and hide skills from its
-agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
+agents. Add, edit and remove servers in the phone app's **Settings → Tools**, or ask an agent to add one: it asks you
 for any key in a private card. Either way, a value marked **Secret** goes to MeshRouter's secret store,
 never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
 (`~/.t3/userdata/settings.json` by default) yourself. MeshRouter reads the file as soon as it's saved.
@@ -41,7 +41,7 @@ works as written. Never put a key or token in this file. Name an environment var
 
 MeshRouter fills in variables when an agent session starts, from the environment MeshRouter runs in. On
 macOS and Linux it also reads them from your login shell, so an `export` in your shell profile works
-for the desktop app too. A server that names a variable that isn't set is left out of the session,
+for a server that runs in the background too. A server that names a variable that isn't set is left out of the session,
 and the server log says which variable.
 
 A key an agent saved shows in the file as an empty value with `"valueRedacted": true`. Leave that
@@ -52,7 +52,7 @@ and the next settings save moves them to the secret store.
 
 Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
 a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
-them yourself. In Settings → Tools, edit the server and fill in **OAuth client**, or give that
+them yourself. In the phone app's **Settings → Tools**, edit the server and fill in **OAuth client**, or give that
 client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
 agent like any other key:
 
@@ -99,7 +99,7 @@ start it on demand. Claude also handles startup for MeshRouter's servers if an a
 your settings allow or deny specific servers, your project sets `env` in Claude settings, or launch
 flags change which servers or settings Claude loads.
 
-If a server must start right away, such as to watch files or open a port, edit it in Settings → Tools
+If a server must start right away, such as to watch files or open a port, edit it in the phone app's **Settings → Tools**
 and turn on **Start with every session**. A server only one project uses has its
 own choice; select the project first.
 
@@ -122,7 +122,7 @@ can still use it.
 ## Per project
 
 Ask an agent to add a server for one project only, or to switch one off there. Select the project
-in **Settings → Tools** to see the servers it adds, edit or remove one, or sign in to or out of it. In the
+in the phone app's **Settings → Tools** to see the servers it adds, edit or remove one, or sign in to or out of it. In the
 file, `projectSettingsOverrides`, keyed by project id, changes these for one project:
 
 ```json
