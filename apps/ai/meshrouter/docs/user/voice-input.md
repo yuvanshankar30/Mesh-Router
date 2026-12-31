@@ -128,6 +128,7 @@ It looks and works much like iPhone's keyboard. It is our own: Apple's keyboard 
 - Hold a letter for accents. Hold **space** and slide to move the cursor sideways. Hold delete to repeat; after two and a half seconds it deletes two words at a time.
 - Slide your finger over the letters to write a word (English).
 - Three suggestions stand above the keys. A word on a light pill is what **space** will put in place of what you typed. Delete right after that brings your own word back.
+- British, American, Canadian and Australian spellings all stay as you type them. Suggestions follow the region of your iPhone's English.
 - The keys change for web addresses, email, search and number fields, and the return key says what it does.
 
 Password, PIN and phone-number fields keep iOS's own keyboard. Some apps, such as some banks, block other keyboards. MeshRouter cannot change either.
