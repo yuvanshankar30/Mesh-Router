@@ -171,6 +171,8 @@ final class Dictation {
     /// How long a dictation without a key waits for the iPhone to give one.
     @ObservationIgnored var phoneWait = Duration.seconds(2)
     @ObservationIgnored private var keyRefused = false
+    /// Whether the website may write speech down when there is no key. `Model` knows who is signed in.
+    @ObservationIgnored var asksWebsite: () -> Bool = { true }
     /// While signed out nothing is asked of the iPhone and nothing from it is kept.
     @ObservationIgnored private var signedOut: Bool
     @ObservationIgnored private let store: DictationStore
@@ -190,7 +192,7 @@ final class Dictation {
     init(
         store: DictationStore = .shared, engine: any DictationWriting = DictationEngine.shared, gate: Gate = .shared,
         recording: URL = Dictation.recordingFile,
-        signedOut: Bool = UserDefaults.standard.bool(forKey: "signedOut")
+        signedOut: Bool = Dictation.isSignedOut(.standard, .shared)
     ) {
         self.store = store
         self.engine = engine
@@ -206,6 +208,11 @@ final class Dictation {
         store.dropOldThings(now: .now)
         // The app may have ended halfway through a sign-out.
         if signedOut { signOut() } else { hasLeftOver = isFresh(now: .now) }
+    }
+
+    /// Signed out of the website, and with no computer from the iPhone that needs the key too.
+    static func isSignedOut(_ store: UserDefaults, _ direct: Direct) -> Bool {
+        store.bool(forKey: "signedOut") && (direct.vault.read() ?? []).isEmpty
     }
 
     /// Removes the key, the tone and other settings, the last text and the sound.
@@ -371,6 +378,8 @@ final class Dictation {
     private func write(_ recording: URL) async throws -> Heard {
         switch store.keyState {
         case .none:
+            // Signed out of the website, with one's own computers only: a key helps, and signing in again is not needed.
+            guard asksWebsite() else { throw GateError.refused("voice_unavailable") }
             return Heard(text: try await gate.transcribe(recording))
         case .key, .unreadable:
             let result = try await engine.write(recording, evenIfQuiet: false, onStage: nil)

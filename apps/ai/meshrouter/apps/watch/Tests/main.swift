@@ -1373,6 +1373,24 @@ check(both.home.computers.map(\.id) == ["env-s"] && both.phase == .ready, "signi
 check(both.screen == screenBefore + 1, "and closes what was open from it")
 check(both.remembered("project.mac") == nil && both.remembered("project.env-s") == "p1", "and only its choices")
 check(bothVault.read() == [handed[0]] && bothKey.read() == .key("gsk_watch_test"), "one's own computers and the voice key stay")
+// The next start of the app: the key and a recording not yet written down are still there.
+check(bothStore.bool(forKey: "signedOut") && !Dictation.isSignedOut(bothStore, direct(bothVault)), "a restart signs dictation out of nothing")
+check(Dictation.isSignedOut(bothStore, direct(MemoryComputers([]))), "with no computers a cut-off sign-out is finished")
+record()
+bothDictation.keepRecording()
+let bothAgain = Dictation(
+    store: DictationStore(folder: folder, suite: suite, vault: bothKey), engine: engine, gate: gate,
+    recording: recording, signedOut: Dictation.isSignedOut(bothStore, direct(bothVault)))
+check(bothAgain.usesEngine && bothAgain.hasLeftOver, "after a restart the key and the recording stay")
+bothAgain.discard()
+// With no key only a key helps: the website has nothing to say to someone who signed out of it.
+bothDictation.receive(.removed)
+PhoneLink.shared.dictationReply = nil
+record()
+expect(["transcribe": signedOut])
+got = await thrown { try await bothDictation.transcribe(recording) }
+check(got.flatMap(Dictation.words) == tab && !bothDictation.canRetry && sent().isEmpty, "signed out, with one's own computers and no key")
+bothDictation.receive(keyed)
 await both.computersChanged([])
 check(both.phase == .signedOut && bothKey.read() == .none, "with neither left the voice key goes too")
 expect([:])
