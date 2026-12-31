@@ -1,3 +1,4 @@
+import { OLD_MCP_SERVER_DIRECT } from "@t3tools/contracts/legacyNames";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
@@ -122,7 +123,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const approval = {
         projectId: ProjectId.make("project-first"),
         instanceId: ProviderInstanceId.make("codex"),
-        server: "t3-code-direct",
+        server: OLD_MCP_SERVER_DIRECT,
         tool: "delegate_task",
       } as const;
       const other = { ...approval, projectId: ProjectId.make("project-other") };

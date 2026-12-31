@@ -1,3 +1,4 @@
+import { OLD_MCP_SERVER_DIRECT } from "@t3tools/contracts/legacyNames";
 import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
@@ -1236,7 +1237,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       const saved = {
         projectId: first.thread.appThread.projectId,
         instanceId: CODEX_DEFAULT_INSTANCE_ID,
-        server: "t3-code-direct",
+        server: OLD_MCP_SERVER_DIRECT,
         tool: "delegate_task",
       } as const;
       assert.deepEqual((yield* serverSettings.getSettings).codexMcpToolApprovals, [saved]);
