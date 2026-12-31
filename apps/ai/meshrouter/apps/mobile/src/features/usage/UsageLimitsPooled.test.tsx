@@ -140,7 +140,7 @@ it("keeps an unavailable provider with empty windows in the no-limits list", () 
   const markup = renderLimits();
   expect(markup).toContain("alex");
   expect(markup).toContain("No limits reported.");
-  expect(markup).not.toContain("No session limit reported");
+  expect(markup).not.toContain("No 5-hour limit reported");
 });
 
 it.each(["claudeAgent", "codex"])(
@@ -153,7 +153,7 @@ it.each(["claudeAgent", "codex"])(
       }),
     );
     const markup = renderLimits();
-    expect(markup).toContain("No session limit reported");
+    expect(markup).toContain("No 5-hour limit reported");
     expect(markup).toContain("No weekly limit reported");
     expect(markup).not.toContain("No limits reported.");
   },
@@ -175,7 +175,7 @@ it("keeps the actual limits when a second computer has a newer empty report", ()
   });
   const markup = renderLimits();
   expect(count(markup, "bg-bar-track")).toBe(2);
-  expect(markup).not.toContain("No session limit reported");
+  expect(markup).not.toContain("No 5-hour limit reported");
   expect(markup).not.toContain("No limits reported.");
 });
 

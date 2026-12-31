@@ -176,11 +176,11 @@ describe("usageLimitCard", () => {
     ]);
     expect(accounts.map((row) => row.lines.map((line) => [line.label, line.quota]))).toEqual([
       [
-        ["5-hour", "No session limit reported"],
+        ["5-hour", "No 5-hour limit reported"],
         ["Weekly", "5% left"],
       ],
       [
-        ["5-hour", "No session limit reported"],
+        ["5-hour", "No 5-hour limit reported"],
         ["Weekly", "No weekly limit reported"],
       ],
       [
