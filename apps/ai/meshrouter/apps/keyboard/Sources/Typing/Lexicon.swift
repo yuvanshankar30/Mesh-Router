@@ -85,6 +85,24 @@ nonisolated struct Lexicon: Sendable {
         }
     }
 
+    /// What a common misspelling becomes. Nil for everything else.
+    func fix(_ lower: String) -> String? {
+        let words = followers("=" + lower)
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+
+    /// Whether these letters are an everyday word, whatever they are the name of.
+    func isEveryday(_ key: [UInt8]) -> Bool {
+        read { view in
+            var i = view.boundary(key)
+            while view.matches(i, key) {
+                if view.weight(i) >= 98, !view.bytes(i).contains(where: { $0 < 97 }) { return true }
+                i += 1
+            }
+            return false
+        }
+    }
+
     func read<T>(_ body: (View) -> T) -> T {
         data.withUnsafeBytes { body(View(raw: $0, count: count)) }
     }
@@ -100,6 +118,12 @@ nonisolated struct Lexicon: Sendable {
         func id(_ i: Int) -> Int { number(indices + 4 * i) }
         func start(_ group: Int) -> Int { number(buckets + 4 * group) }
         func weight(_ i: Int) -> Int { Int(raw[17 + i * 8]) }
+        /// Only ever what the person wrote, as "sooo" and "stdin": no guess for another word.
+        func isAsIs(_ i: Int) -> Bool { raw[19 + i * 8] & 1 != 0 }
+        /// Of a person, a place or a brand.
+        func isName(_ i: Int) -> Bool { raw[19 + i * 8] & 2 != 0 }
+        /// Listed with a capital, but a word without one too, as "March".
+        func isSmallToo(_ i: Int) -> Bool { raw[19 + i * 8] & 4 != 0 }
         func length(_ i: Int) -> Int { Int(raw[16 + i * 8]) }
         func bytes(_ i: Int) -> Slice<UnsafeRawBufferPointer> {
             let base = letters + number(12 + 8 * i)

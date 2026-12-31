@@ -48,7 +48,7 @@ Jade Jake Javier Jay Jean Jeff Jeremy Jerry Jesse Jill
 Jim Jimmy Joan Joe Joel Joey Johnny Jon Jonathan Jose
 Julie Kai Karen Kayla Kelly Ken Kenneth Kim Kimberly Kylie
 Lana Larry Layla Lewis Liz Lola Louis Luke Luna Lydia
-Maggie Marcus Marie Matt Max Melissa Mila Molly Morgan Nancy
+Maggie Marcus Marie Matt max Melissa Mila Molly Morgan Nancy
 Natalie Nate Nicole Nina Nora Oliver Owen Paige Parker Patrick
 Penny Peyton Philip Quinn Ralph Ray Rebecca Riley Rob Robin
 Rose Ruby Ruth Sara Savannah Scott Sean Sebastian Sofia Sophie
@@ -75,7 +75,7 @@ Moscow Istanbul Stockholm Copenhagen Oslo Budapest Ottawa Montreal Calgary Cancu
 Rio Lima Santiago Buenos Argentina Dubai Tokyo Osaka Kyoto Seoul
 Hong Kong Singapore Taiwan Taipei Beijing Shanghai Bangkok Melbourne Brisbane
 Perth Auckland Delhi Mumbai Chennai Kolkata Hyderabad Bengaluru Bangalore Pune
-Ahmedabad Pakistan Manila Jakarta Hanoi Microsoft Meta Hulu HBO Spotify
+Ahmedabad Pakistan Manila Jakarta Hanoi Microsoft meta Hulu HBO Spotify
 Messenger Discord Outlook Yahoo Chrome Firefox Safari Samsung Galaxy Pixel
 Kindle Fitbit Tesla Grubhub Postmates Instacart Zelle Stripe Mastercard Airbnb
 Expedia Dunkin McDonalds Chipotle Hut Domino King Wendys Panera Pepsi
@@ -111,7 +111,7 @@ Manuel Marco Mariana Mario Martin Maurice Michelle Milo Natalia Neil
 Nolan Patricia Paula Phoebe Piper Rafael Raymond Richard Roger Rowan
 Rudy Samantha Sandra Selena Seth Sharon Silas Simon Spencer Stanley
 Susan Sylvia Teresa Timothy Tina Todd Vernon Vincent Vivian Wayne
-Zachary Zane Amaya Aneesh Anushka Arman Dev Dhruv Divya Farah
+Zachary Zane Amaya Aneesh Anushka Arman dev Dhruv Divya Farah
 Gauri Isha Ishaan Jai Kavya Kiara Lakshmi Mira Naveen Nikhil
 Nisha Om Pranav Reyansh Riya Sai Sanya Shreya Siddharth Varun
 Ved Vihaan Vijay Vikram Vishal Yasmin Zahra Zain Amina Ayesha
@@ -172,7 +172,7 @@ Bangladesh Afghanistan Abu Dhabi Jeddah Oman Tehran Iran Iraq Israel
 Cape Johannesburg Pretoria Morocco Ghana Ethiopia Rwanda Laos Singaporean Portuguese
 Dutch Turkish iMessages FaceTimed AirDropped AirDropping iMovie QuickTime Snapchats TikToks
 TikToker TikTokers YouTuber YouTubers HomeKit CarPlay AirPrint Pixar Marvel DocuSign
-Audible Duolingo Headspace Evernote Grammarly Git Boeing facepalm faves thnx
+Audible Duolingo Headspace Evernote Grammarly git Boeing facepalm faves thnx
 bc coz tryna ttys ik yolo wdym lolol omgg yess
 awwww nahh hehehe yayyy vibey relatable hangry adulting bingeing unboxing
 unbox coworker nonbinary inclusivity neurodivergent telework offboarding deadlines geolocation hyperlinks

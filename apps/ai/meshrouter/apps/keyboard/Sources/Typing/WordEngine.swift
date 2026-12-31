@@ -67,7 +67,10 @@ nonisolated struct Candidates {
         guard typed.first?.isUppercase == true else { return items }
         let caps = typed.count > 1 && typed == typed.uppercased()
         return items.map { guess in
-            let word = caps ? guess.word.uppercased() : guess.word.prefix(1).uppercased() + guess.word.dropFirst()
+            // "iPhone" has its capital already.
+            let isMixed = guess.word.dropFirst().contains(where: \.isUppercase)
+            let word = caps ? guess.word.uppercased()
+                : isMixed ? guess.word : guess.word.prefix(1).uppercased() + guess.word.dropFirst()
             return WordGuess(word: word, score: guess.score)
         }
     }
@@ -78,7 +81,8 @@ nonisolated struct UserWord: Sendable {
     let lower: String
     let bytes: [UInt8]
     let count: Int
-    var weight: Int { count == 1 ? 160 : min(255, 215 + count * 4) }
+    // Names from Contacts stand behind the common words, of which the least has 170.
+    var weight: Int { count == 0 ? 165 : count == 1 ? 160 : min(255, 215 + count * 4) }
 
     init?(_ word: String, count: Int) {
         guard (1...48).contains(word.utf8.count),
@@ -129,6 +133,8 @@ nonisolated final class WordEngine: @unchecked Sendable {
     func addPersonal(_ words: [String]) {
         lock.withLock {
             for word in words {
+                // "bill" and "art" stay words. Shift gives the name.
+                if lexicon.isEveryday(Self.key(word)) { continue }
                 guard state.personal.count < 1024 else { break }
                 if let entry = UserWord(word, count: 0), !lexicon.excluded(entry.lower) {
                     state.personal[entry.lower] = entry
@@ -233,7 +239,8 @@ nonisolated final class WordEngine: @unchecked Sendable {
             }
         }
         vocabulary.each { entry in
-            if entry.lower.hasPrefix(lower) { best.add(entry.word, Double(entry.weight + 40)) }
+            let kept = entry.count > 0 ? 40 : 0
+            if entry.lower.hasPrefix(lower) { best.add(entry.word, Double(entry.weight + kept)) }
         }
         return best.cased(prefix)
     }

@@ -42,6 +42,10 @@ Tests/typing/typing-test.sh
 
 The builder combines the tiers with hand-ranked phone English, a modern supplement, and one- and
 two-word contexts. Weights estimate usefulness in messages. They are not measured corpus counts.
+`asis.txt` lists short tokens (`env`, `npx`, `tmux`) that are never changed and never offered for another word.
+`fixes.txt` lists common misspellings with the words they stand for, also where that is two words (`alot`).
+A name whose small form is an everyday word (`Will`, `Mark`) is not in the list, and an everyday word is never
+replaced by a name.
 Filtering removes unsupported spellings and excludes offensive terms from suggestions unless learned.
 The file stores letter sequences without apostrophes, original case, apostrophe positions, lookup indexes
 and a sorted context table. Longer contexts take priority. A sentence boundary uses the start row.

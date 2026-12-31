@@ -180,11 +180,14 @@ func run(_ name: String, _ words: ArraySlice<String>, seed: UInt64, total: inout
     print("seed", seed, name, words.count, "total, first/top3/fixed/changed", top, three, correct, changed, byType)
     print("mean ms swipe/10 letters 60 points/correct/complete", swipeTime / n, time, tapTime / n, completionTime / n)
     print("footprint delta bytes", footprint() - baseline)
-    if Double(top) / n < 0.9 || Double(three) / n < 0.97 || Double(correct) / n < 0.85 || Double(changed) / n >= 0.005 {
-        print("Below target", name, seed)
-    }
     print("missed top 3", misses, "false changes", falseChanges)
     if CommandLine.arguments.contains("--debug") { print("tap errors", mistakes) }
+    // Each group by itself too. Of the common words more than one slip in ten makes another word ("dog", "do"),
+    // which nothing may change, so 85 in 100 is asked of all groups together and 83 of each.
+    if Double(top) / n < 0.9 || Double(three) / n < 0.97 || Double(correct) / n < 0.83 || Double(changed) / n >= 0.005 {
+        FileHandle.standardError.write(Data("Below target: \(name), seed \(seed)\n".utf8))
+        exit(1)
+    }
 }
 for seed: UInt64 in [42, 1987] {
     var total = Accuracy()
@@ -214,6 +217,30 @@ func examples() {
     for (typed, expected) in [("dont", "don't"), ("im", "I'm"), ("DONT", "DON'T"), ("Teh", "The")] {
         check(replacement(typed) == expected, "Unexpected correction of \(typed)")
     }
+    for (typed, expected) in [
+        ("i'm", "I'm"), ("i’ll", "I'll"), ("i've", "I've"), ("i'd", "I'd"), ("monday", "Monday"), ("january", "January"),
+        ("english", "English"), ("london", "London"), ("iphone", "iPhone"), ("alot", "a lot"), ("Alot", "A lot"),
+        ("definately", "definitely"), ("seperate", "separate"), ("independant", "independent"), ("calender", "calendar"),
+        ("publically", "publicly"), ("tommorow", "tomorrow"), ("DEFINATELY", "DEFINITELY"),
+    ] {
+        check(replacement(typed) == expected, "\(typed) became \(replacement(typed) ?? "nothing")")
+    }
+    // Words of people who write code, small words that are also names, and stretched ones stay as they are.
+    for typed in [
+        "args", "npx", "todo", "env", "auth", "vm", "ur", "tmux", "dev", "git", "id", "api", "mark", "rose", "max",
+        "march", "target", "windows", "arun", "hellooo", "sooo", "it's",
+    ] {
+        check(replacement(typed) == nil, "\(typed) became \(replacement(typed) ?? "nothing")")
+    }
+    check(engine.correct([], typed: "helloo", before: "").guesses.allSatisfy { $0.word != "hellooo" })
+    var clean = Noise(seed: 5)
+    func swiped(_ word: String) -> [String] {
+        engine.swipe(clean.swipe(word, sigma: 1), before: "").map(\.word)
+    }
+    check(!swiped("hello").contains("hellooo") && !swiped("so").contains("sooo"))
+    for word in ["mark", "rose", "grace", "chase", "max"] {
+        check(swiped(word).first == word, "swiped \(word) gave \(swiped(word))")
+    }
     check(replacement("well") == nil)
     check(replacement("i") == "I")
     check(replacement("shit") == nil)
@@ -225,6 +252,16 @@ func examples() {
     var rng = Noise(seed: 77)
     check(engine.swipe(rng.swipe("zerovia"), before: "").first?.word == "Zerovia")
     check(engine.complete("zerov", before: "").first?.word == "Zerovia")
+    check(replacement("zerovia") == "Zerovia", "a name typed small")
+    let common = [engine.complete("an", before: ""), engine.complete("ma", before: "")]
+    let names = ["Anna", "Andy", "Mason", "Max", "Bill", "Art", "Drew", "Faith", "Joy", "Rich", "Summer", "Angelo", "Marge"]
+    engine.addPersonal(names)
+    check([engine.complete("an", before: ""), engine.complete("ma", before: "")] == common, "names before common words")
+    for word in ["bill", "art", "drew", "faith", "joy", "rich", "summer"] {
+        check(swiped(word).first == word, "swiped \(word) gave \(swiped(word))")
+        check(replacement(word) == nil, "\(word) became a name")
+    }
+    names.forEach(engine.forget)
     engine.learn("teh")
     engine.learn("teh")
     check(replacement("teh") == nil)

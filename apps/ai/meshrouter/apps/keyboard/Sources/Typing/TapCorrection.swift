@@ -9,7 +9,8 @@ nonisolated extension WordEngine {
         let lower = Self.normalized(typed)
         guard !lexicon.excluded(lower) else { return unchanged }
         let snapshot = vocabulary
-        let kept = snapshot.saturated || snapshot.personal[lower] != nil || (snapshot.history[lower]?.count ?? 0) >= 2
+        let kept = snapshot.saturated || (snapshot.history[lower]?.count ?? 0) >= 2
+        let isPersonal = snapshot.personal[lower] != nil
         let layout = snapshot.keys
         let context = context(before)
         let touches = keys.filter { $0.letter.isLetter }
@@ -18,8 +19,14 @@ nonisolated extension WordEngine {
         }
         var best = Candidates()
         var exact = false
+        let isSmall = typed == typed.lowercased()
+        // The same letters, listed only with a capital: "monday", "i'm".
+        var needsCapital = false
+        // A name never takes the place of a word in small letters.
+        var names = Set<String>()
+        if let fix = lexicon.fix(lower) { best.add(fix, 400) }
 
-        func score(_ word: String, _ weight: Int, cost: Double) {
+        func score(_ word: String, _ weight: Int, cost: Double, isSmallToo: Bool = false) {
             let normalized = word.lowercased()
             // Frequency breaks ties. A clear touch or transposition should
             // still beat a much more frequent but less plausible edit.
@@ -28,7 +35,8 @@ nonisolated extension WordEngine {
             if cost > 0 && normalized.contains("'") { value -= 12 }
             if cost == 0 {
                 if normalized == lower {
-                    exact = typed != "i"
+                    needsCapital = isSmall && !isSmallToo && Self.hasOwnCapital(word)
+                    exact = typed != "i" && !needsCapital
                     value += 250
                 } else if normalized.contains("'") && !lower.contains("'") {
                     value += 130
@@ -42,8 +50,11 @@ nonisolated extension WordEngine {
             func lookup(_ key: [UInt8], _ cost: Double) {
                 var i = view.boundary(key)
                 while view.matches(i, key) {
-                    let weight = view.weight(i)
-                    score(view.word(i), weight, cost: cost)
+                    if cost == 0 || !view.isAsIs(i) {
+                        let word = view.word(i)
+                        if cost > 0, view.isName(i) { names.insert(word) }
+                        score(word, view.weight(i), cost: cost, isSmallToo: view.isSmallToo(i))
+                    }
                     i += 1
                 }
             }
@@ -112,7 +123,7 @@ nonisolated extension WordEngine {
                 for cut in 1..<original.count {
                     let a = Array(original[..<cut]), b = Array(original[cut...])
                     let x = view.boundary(a), y = view.boundary(b)
-                    if view.matches(x, a), view.matches(y, b), min(view.weight(x), view.weight(y)) >= 100 {
+                    if view.matches(x, a), view.matches(y, b), !view.isAsIs(x), !view.isAsIs(y), min(view.weight(x), view.weight(y)) >= 100 {
                         let first = view.word(x), second = view.word(y)
                         let pair = lexicon.followers(first.lowercased()).contains(second)
                         let value = Double(view.weight(x) + view.weight(y)) / 2 - (pair ? 15 : 105)
@@ -123,14 +134,20 @@ nonisolated extension WordEngine {
         }
 
         let guesses = best.cased(typed)
-        guard let first = guesses.first, !kept, !exact,
+        guard let first = guesses.first, !kept, !exact, !isPersonal || needsCapital,
               first.word != typed, first.score >= 100,
               original.count > 1 || lower == "i" else {
             return TapCorrection(guesses: guesses, replacement: nil)
         }
         let mixedCase = typed.dropFirst().contains(where: \.isUppercase) && typed != typed.uppercased()
-        let replace = !mixedCase && !lower.contains("'")
+        // Without its apostrophe a word may be another, so one that has it is only given its capital.
+        let replace = !mixedCase && (!lower.contains("'") || needsCapital) && !(isSmall && names.contains(first.word))
         return TapCorrection(guesses: guesses, replacement: replace ? first.word : nil)
+    }
+
+    /// "Monday", "iPhone", "I'm". Not "API": a lower-case one may be meant.
+    private static func hasOwnCapital(_ word: String) -> Bool {
+        word.hasPrefix("I'") || word.count > 2 && word != word.lowercased() && word != word.uppercased()
     }
 
     // The small personal vocabulary has no mapped prefix index.
