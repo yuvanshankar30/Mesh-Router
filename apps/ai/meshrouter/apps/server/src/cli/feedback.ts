@@ -154,7 +154,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about MeshRouter. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+    "Send feedback about MeshRouter. To send from the CLI, set Agent feedback to Automatic in the MeshRouter phone app, Settings > Maintenance. To review a report first, ask your agent in a thread.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

@@ -6,7 +6,12 @@ import {
 } from "@t3tools/contracts/environment";
 import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { formatHostForUrl, isWildcardHost } from "@t3tools/shared/hostClassification";
+import {
+  formatHostForUrl,
+  isPrivateNetworkHost,
+  isSharedAddressSpaceHost,
+  isWildcardHost,
+} from "@t3tools/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import {
@@ -33,8 +38,10 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
+import { hasCloudPublicConfig } from "../cloud/publicConfig.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
+import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { resolveBaseDir } from "../os-jank.ts";
@@ -47,11 +54,11 @@ import {
   buildPairingUrl,
   isLoopbackHost,
   renderTerminalQrCode,
-  resolveHeadlessConnectionString,
+  unreachableLinkNote,
 } from "../startupAccess.ts";
 import { authScopesFlag } from "./authScopes.ts";
 import { baseDirFlag, DurationFromString } from "./config.ts";
-import { hostShellWord, resolveHostCliCommand, resolveHostCliHint } from "./invocation.ts";
+import { hostShellWord, resolveHostCliCommand } from "./invocation.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/t3/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -70,7 +77,8 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
     checkedStatePaths: Schema.Array(Schema.String),
     inLinkedWorktree: Schema.Boolean,
     serveCommand: Schema.String,
-    connectCommand: Schema.String,
+    /** Only in a build with MeshRouter Connect. */
+    connectCommand: Schema.optional(Schema.String),
   },
 ) {
   override get message(): string {
@@ -80,7 +88,9 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
       ...(this.inLinkedWorktree
         ? ["In a linked worktree, pass --base-dir to pair with a server outside it."]
         : []),
-      `Start one with \`${this.serveCommand}\`, or connect this machine with MeshRouter Connect: \`${this.connectCommand}\`.`,
+      this.connectCommand === undefined
+        ? `Start one with \`${this.serveCommand}\`.`
+        : `Start one with \`${this.serveCommand}\`, or connect this computer with MeshRouter Connect: \`${this.connectCommand}\`.`,
     ].join("\n");
   }
 
@@ -115,6 +125,10 @@ export class TailscaleUnavailableError extends Schema.TaggedError<TailscaleUnava
 ) {
   override get message(): string {
     return "Could not talk to Tailscale. Is tailscaled running? Try `tailscale status`.";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -164,6 +178,10 @@ export class TailscaleServeFailedError extends Schema.TaggedError<TailscaleServe
   override get message(): string {
     return `tailscale serve failed for HTTPS port ${String(this.servePort)}. Run \`tailscale serve --https=${String(this.servePort)} --bg <local-url>\` by hand to see why.`;
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class TailscaleOperatorRequiredError extends Schema.TaggedError<TailscaleOperatorRequiredError>()(
@@ -205,15 +223,40 @@ export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupied
   }
 }
 
-const resolveDirectPairingBaseUrl = (
-  state: PersistedServerRuntimeState,
-  platform: NodeJS.Platform,
-): string =>
-  state.devUrl ??
-  resolveHeadlessConnectionString(state.host, state.port, {
-    privateNetworkOnly: state.privateNetworkOnly,
-    platform,
-  });
+export class PairAddressError extends Schema.TaggedError<PairAddressError>()("PairAddressError", {
+  problem: Schema.Literals(["not-an-address", "with-tailscale"]),
+}) {
+  override get message(): string {
+    return this.problem === "with-tailscale"
+      ? "Use --tailscale or --address, not both."
+      : "--address takes an http or https address with nothing after the host and port, such as https://computer.example.com.";
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
+}
+
+/** The origin `--address` names. Anything after it would be dropped from the link, so is refused. */
+const parsePairAddress = (address: string): string | undefined => {
+  if (!URL.canParse(address)) return undefined;
+  const url = new URL(address);
+  return (url.protocol === "http:" || url.protocol === "https:") &&
+    url.hostname.length > 0 &&
+    url.pathname === "/" &&
+    url.search === "" &&
+    url.hash === "" &&
+    url.username === "" &&
+    url.password === ""
+    ? url.origin
+    : undefined;
+};
+
+/** Whether anyone on the way could read a link's code: plain HTTP past the local network. */
+const isOpenToTheInternet = (origin: string): boolean => {
+  const { protocol, hostname } = new URL(origin);
+  return protocol === "http:" && !isPrivateNetworkHost(hostname) && !hostname.endsWith(".lan");
+};
 
 export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotProxiableError>()(
   "DevServerNotProxiableError",
@@ -261,8 +304,10 @@ const formatPairOutput = (input: {
   [
     `Pairing with ${input.serverLabel} (${input.origin}).`,
     "",
-    renderTerminalQrCode(input.pairingUrl),
-    "",
+    // A code that only this computer can open is no use to scan.
+    ...(isLoopbackHost(new URL(input.pairingUrl).hostname)
+      ? []
+      : [renderTerminalQrCode(input.pairingUrl), ""]),
     `Pairing URL: ${input.pairingUrl}`,
     `Token: ${input.token}`,
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
@@ -365,7 +410,9 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
     checkedStatePaths,
     inLinkedWorktree,
     serveCommand: (yield* resolveHostCliCommand("serve", baseDirArgs)).command,
-    connectCommand: (yield* resolveHostCliCommand("connect", baseDirArgs)).command,
+    connectCommand: hasCloudPublicConfig
+      ? (yield* resolveHostCliCommand("connect", baseDirArgs)).command
+      : undefined,
   });
 });
 
@@ -560,6 +607,13 @@ const tailscaleFlag = Flag.Boolean("tailscale").pipe(
   Flag.withDefault(false),
 );
 
+const addressFlag = Flag.String("address").pipe(
+  Flag.withDescription(
+    "The http or https address other devices reach this server at, such as https://computer.example.com.",
+  ),
+  Flag.optional,
+);
+
 const tailscaleServePortFlag = Flag.Int("tailscale-serve-port").pipe(
   Flag.withSchema(PortSchema),
   Flag.withDescription("HTTPS port for Tailscale Serve when --tailscale is enabled."),
@@ -573,6 +627,7 @@ export const pairCommand = Command.make("pair", {
   label: labelFlag,
   tailscale: tailscaleFlag,
   tailscaleServePort: tailscaleServePortFlag,
+  address: addressFlag,
 }).pipe(
   Command.withDescription(
     "Mint a pairing token for a running MeshRouter server and print it as a QR code.",
@@ -581,6 +636,17 @@ export const pairCommand = Command.make("pair", {
     Effect.gen(function* () {
       const cliLogLevel = yield* GlobalFlag.LogLevel;
       const logLevel = Option.getOrElse(cliLogLevel, () => "Warn" as const);
+
+      let address: string | undefined;
+      if (Option.isSome(flags.address)) {
+        if (flags.tailscale) {
+          return yield* new PairAddressError({ problem: "with-tailscale" });
+        }
+        address = parsePairAddress(flags.address.value);
+        if (address === undefined) {
+          return yield* new PairAddressError({ problem: "not-an-address" });
+        }
+      }
 
       const explicitBaseDir = Option.getOrUndefined(flags.baseDir);
       const target = yield* discoverPairTarget(explicitBaseDir);
@@ -619,22 +685,38 @@ export const pairCommand = Command.make("pair", {
         });
         pairingBaseUrl = resolved.baseUrl;
         notes.push(...resolved.notes);
-      } else {
-        pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
-        if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
-          const upCommand = yield* resolveHostCliHint(
-            "up",
-            Option.filter(flags.baseDir, (dir) => dir.trim().length > 0),
-          );
+      } else if (address !== undefined) {
+        pairingBaseUrl = address;
+        if (isLoopbackHost(new URL(address).hostname)) {
+          notes.push("Only this computer can open this link.");
+        } else if (isOpenToTheInternet(address)) {
           notes.push(
-            `This URL is only reachable from this machine. To reach it from your other devices, run \`${upCommand}\`, or re-run with --tailscale.`,
-          );
-        } else if (target.state.privateNetworkOnly) {
-          notes.push(
-            "This URL works only from this machine's local network. From elsewhere, re-run with --tailscale or use MeshRouter Connect.",
+            "This address is not encrypted. Anyone between the two computers can read the code.",
           );
         }
-        if (target.variant === "dev" && target.state.devUrl === undefined) {
+      } else {
+        const { state } = target;
+        pairingBaseUrl =
+          state.devUrl ??
+          (yield* DirectEndpoints.resolvePairingOrigin({
+            host: state.host,
+            port: state.port,
+            privateNetworkOnly: state.privateNetworkOnly,
+          }));
+        const { hostname } = new URL(pairingBaseUrl);
+        if (isLoopbackHost(hostname)) {
+          notes.push(
+            unreachableLinkNote(
+              state.privateNetworkOnly === true ||
+                (state.host !== undefined && isWildcardHost(state.host)),
+            ),
+          );
+        } else if (state.privateNetworkOnly && !isSharedAddressSpaceHost(hostname)) {
+          notes.push(
+            `This URL works only from this computer's local network. From elsewhere, re-run with --tailscale${hasCloudPublicConfig ? " or use MeshRouter Connect" : ""}.`,
+          );
+        }
+        if (target.variant === "dev" && state.devUrl === undefined) {
           notes.push(
             "This dev server did not record its web URL; restart it so pairing can go through the web origin.",
           );

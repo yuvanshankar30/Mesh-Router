@@ -350,6 +350,44 @@ it.layer(
       expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe(input.envAfter);
     }),
   );
+
+  it.effect("without published releases stops before it saves anything, naming the script", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-up-test-" });
+      const untouched = Effect.die("the service must not be touched");
+      const error = yield* Command.runWith(upCommand, { version: packageJson.version })([
+        "--base-dir",
+        baseDir,
+        "--lan",
+      ]).pipe(
+        Effect.provideService(
+          BootService.BootService,
+          BootService.BootService.of({
+            status: untouched,
+            withStopped: (operation) => operation,
+            restart: untouched,
+            install: () => untouched,
+            uninstall: untouched,
+          }),
+        ),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(ReleasesPublished, false),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+        Effect.flip,
+      );
+      expect(String(error)).toContain(
+        "MeshRouter has no downloads yet. To keep it running in the background, run apps/ai/ops/linux/meshrouter.sh install in your MeshRouter folder.",
+      );
+      expect(yield* fs.readDirectory(baseDir)).toEqual([]);
+    }),
+  );
 });
 
 it("rewrites only the named service.env keys and keeps the user's lines", () => {

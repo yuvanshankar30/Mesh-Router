@@ -66,6 +66,8 @@ import {
 
 export function makeReplayServerConfig(
   scenario: string,
+  /** The data folder, such as one a restart keeps. By default a temporary one. */
+  home?: string,
 ): Effect.Effect<
   ServerConfig.ServerConfig["Service"],
   PlatformError.PlatformError,
@@ -75,9 +77,11 @@ export function makeReplayServerConfig(
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const baseDir = yield* fs.makeTempDirectoryScoped({
-      prefix: `t3-orchestration-v2-replay-${safeScenario}-`,
-    });
+    const baseDir =
+      home ??
+      (yield* fs.makeTempDirectoryScoped({
+        prefix: `t3-orchestration-v2-replay-${safeScenario}-`,
+      }));
     const stateDir = path.join(baseDir, "userdata");
     const logsDir = path.join(stateDir, "logs");
     const providerLogsDir = path.join(logsDir, "provider");
@@ -224,6 +228,8 @@ export interface ProviderReplayLayerOptions {
    * orchestrator offers. It is a reference, so the layer's type cannot name it.
    */
   readonly continuationRequests?: Layer.Layer<never>;
+  /** The data folder, such as one a restart keeps. By default a temporary one. */
+  readonly home?: string;
 }
 
 export function runOrchestratorV2ProviderReplayScenario<
@@ -292,7 +298,7 @@ export function layerWithRegistry<Error>(
 ) {
   const layerServerConfig = Layer.effect(
     ServerConfig.ServerConfig,
-    makeReplayServerConfig(scenario.name).pipe(Effect.orDie),
+    makeReplayServerConfig(scenario.name, options.home).pipe(Effect.orDie),
   ).pipe(Layer.provide(NodeServices.layer));
   // A thread without a worktree would otherwise fall back to process.cwd(), so checkpoints
   // would run git against the checkout running the tests and race its other users.

@@ -18,7 +18,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import packageJson from "../package.json" with { type: "json" };
 import type { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
-import type { appCommand } from "./cli/app.ts";
 import type { authCommand } from "./cli/auth.ts";
 import type { backupCommand, restoreCommand } from "./cli/backup.ts";
 import type { browserCommand } from "./cli/browser.ts";
@@ -129,7 +128,6 @@ type LoadedCliSubcommand =
   | typeof acpMcpCallCommand
   | typeof startCommand
   | typeof serveCommand
-  | typeof appCommand
   | typeof pairCommand
   | typeof authCommand
   | typeof backupCommand
@@ -202,11 +200,6 @@ function makeSubcommandEntries(
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
-      name: "app",
-      description: "Open a project in the running MeshRouter desktop app.",
-      load: () => import("./cli/app.ts").then((m) => m.appCommand),
-    },
-    {
       name: "pair",
       description:
         "Mint a pairing token for a running MeshRouter server and print it as a QR code.",
@@ -262,7 +255,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about MeshRouter. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+        "Send feedback about MeshRouter. To send from the CLI, set Agent feedback to Automatic in the MeshRouter phone app, Settings > Maintenance. To review a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {

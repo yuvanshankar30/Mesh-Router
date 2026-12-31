@@ -196,6 +196,18 @@ export class RemoteDelegation extends Context.Service<
       task: OrchestrationV2Subagent,
     ) => Effect.Effect<OrchestratorMcpThreadRun["status"] | { readonly problem: string } | null>;
     /**
+     * Passes another environment's "Stop whole job" on to the linked environments that have not
+     * had it: a helper this one launched there leaves no record here either. Returns the labels of
+     * those that could not be told.
+     */
+    readonly passJobStop: (input: {
+      readonly scope: McpInvocationContext.McpInvocationScope;
+      readonly job: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+      /** The environments that passed the stop on before this one. */
+      readonly via: ReadonlyArray<EnvironmentId>;
+      readonly requestId: string;
+    }) => Effect.Effect<ReadonlyArray<string>>;
+    /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
      */
@@ -224,6 +236,10 @@ const isSpentBudget = (error: unknown) => isHelperLimitError(error) && error.lim
 
 // Shorter than the effect's own limit, so a silent computer is named rather than timing it out.
 const LINKED_JOB_STOP_TIMEOUT = Duration.seconds(15);
+/** Each environment that passes the stop on waits this much less than the one before it. */
+const JOB_STOP_TIMEOUT_STEP = Duration.seconds(5);
+/** How many environments may pass one stop on, as many as its `via` carries. */
+const MAX_JOB_STOP_PASSES = 8;
 const STATUS_TIMEOUT = Duration.seconds(10);
 // Together under a minute, after which common MCP clients give up on the lead's call.
 const CHECK_TIMEOUT_MS = 30_000;
@@ -2017,38 +2033,46 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * This computer's "Stop whole job", sent to every linked one: a helper launched there leaves
-   * no record here, so only the computer running it knows. A read-only link never ran one.
+   * Sends a job's stop to every linked environment that may run helpers for it: a helper launched
+   * there leaves no record here, so only the environment running it knows. A read-only link never
+   * ran one. Returns the labels of those that could not be told, here or further on.
    */
-  yield* threads.registerLinkedJobStop(({ lead, commandId }) =>
-    Effect.gen(function* () {
-      const listed = yield* links.list;
-      if (listed.length === 0) return [];
-      const { thread } = yield* threads.getThreadRecords(lead, []);
-      const scope: ThreadScope = {
-        environmentId: hereId,
-        requestNamespace: `job-stop:${lead}`,
-        thread: {
-          threadId: lead,
-          providerSessionId: `job-stop:${lead}`,
-          providerInstanceId: thread.providerInstanceId,
-        },
-        client: undefined,
-        capabilities: new Set(["orchestration"]),
-        issuedAt: 0,
-      };
+  const sendJobStop = Effect.fn("RemoteDelegation.sendJobStop")(
+    function* (input: {
+      readonly scope: McpInvocationContext.McpInvocationScope;
+      readonly job: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+      /** The environments the stop has passed through, this one last. Empty in the lead's own. */
+      readonly via: ReadonlyArray<EnvironmentId>;
+      readonly requestId: string;
+    }) {
+      const targets = (yield* links.list).filter(
+        (link) =>
+          link.access !== "read-only" &&
+          link.environmentId !== input.job.environmentId &&
+          !input.via.includes(link.environmentId),
+      );
+      // A longer chain than the request can carry ends here.
+      if (input.via.length > MAX_JOB_STOP_PASSES) return targets.map((link) => link.label);
+      // So a silent environment further on is named rather than timing out the one that asked.
+      const timeout = Duration.max(
+        Duration.millis(
+          Duration.toMillis(LINKED_JOB_STOP_TIMEOUT) -
+            input.via.length * Duration.toMillis(JOB_STOP_TIMEOUT_STEP),
+        ),
+        JOB_STOP_TIMEOUT_STEP,
+      );
       const unreached = yield* Effect.forEach(
-        listed.filter((link) => link.access !== "read-only"),
+        targets,
         (link) =>
           forwarding
-            .interruptThread(scope, link.environmentId, {
-              threadId: lead,
-              job: { environmentId: hereId, threadId: lead },
-              clientRequestId: `${commandId}:${link.environmentId}`,
+            .interruptThread(input.scope, link.environmentId, {
+              threadId: input.job.threadId,
+              job: { ...input.job, ...(input.via.length === 0 ? {} : { via: input.via }) },
+              clientRequestId: `${input.requestId}:${link.environmentId}`,
             })
             .pipe(
-              Effect.timeout(LINKED_JOB_STOP_TIMEOUT),
-              Effect.as([]),
+              Effect.timeout(timeout),
+              Effect.map((result) => result.unreached ?? []),
               Effect.catch((error) =>
                 Effect.logWarning("Unable to stop a job on a linked computer", {
                   environmentId: link.environmentId,
@@ -2058,7 +2082,40 @@ const make = Effect.gen(function* () {
             ),
         { concurrency: "unbounded" },
       );
-      return unreached.flat();
+      return [...new Set(unreached.flat())];
+    },
+    Effect.catch((error) =>
+      Effect.logWarning("Unable to read the linked computers", error).pipe(
+        Effect.as(["linked computers"]),
+      ),
+    ),
+  );
+
+  const passJobStop: RemoteDelegation["Service"]["passJobStop"] = (input) =>
+    sendJobStop({ ...input, via: [...input.via, hereId] });
+
+  // This computer's own "Stop whole job".
+  yield* threads.registerLinkedJobStop(({ lead, commandId }) =>
+    Effect.gen(function* () {
+      if ((yield* links.list).length === 0) return [];
+      const { thread } = yield* threads.getThreadRecords(lead, []);
+      return yield* sendJobStop({
+        scope: {
+          environmentId: hereId,
+          requestNamespace: `job-stop:${lead}`,
+          thread: {
+            threadId: lead,
+            providerSessionId: `job-stop:${lead}`,
+            providerInstanceId: thread.providerInstanceId,
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 0,
+        },
+        job: { environmentId: hereId, threadId: lead },
+        via: [],
+        requestId: commandId,
+      });
     }).pipe(
       Effect.catch((error) =>
         Effect.logWarning("Unable to read the linked computers", error).pipe(
@@ -2068,7 +2125,15 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return RemoteDelegation.of({ delegate, sending, followUp, cancel, runStatus, start });
+  return RemoteDelegation.of({
+    delegate,
+    sending,
+    followUp,
+    cancel,
+    runStatus,
+    passJobStop,
+    start,
+  });
 });
 
 /** A defect, logged, as a failure, so a retry covers it. */

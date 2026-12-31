@@ -69,3 +69,10 @@ it("offers a way past the website's computers before any computer was added", ()
   harness.website = false;
   expect(renderToStaticMarkup(<WelcomeRouteScreen />)).not.toContain("Use only my own computers");
 });
+
+it("says what to do on a computer that has no screen", () => {
+  harness.website = false;
+  const page = renderToStaticMarkup(<WelcomeRouteScreen />);
+  expect(page).toContain("choose Connect a phone.");
+  expect(page).toContain("No screen there? Run its link command.");
+});

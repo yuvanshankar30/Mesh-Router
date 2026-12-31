@@ -266,6 +266,74 @@ const layerServeConfig = (host: string) =>
     ),
   );
 
+describe("resolvePairingOrigin", () => {
+  const card = (address: string): ReadonlyArray<NodeOS.NetworkInterfaceInfo> => [
+    {
+      address,
+      netmask: "255.255.255.0",
+      family: "IPv4",
+      mac: "aa:bb:cc:dd:ee:ff",
+      internal: false,
+      cidr: `${address}/24`,
+    },
+  ];
+  const tailscale = { tailscale0: [...card("100.101.102.103")] };
+  const origin = (
+    interfaces: ReturnType<typeof NodeOS.networkInterfaces>,
+    options: { readonly cloud?: boolean; readonly privateNetworkOnly?: boolean } = {},
+  ) =>
+    DirectEndpoints.resolvePairingOrigin({
+      host: "0.0.0.0",
+      port: 3773,
+      privateNetworkOnly: options.privateNetworkOnly ?? true,
+    }).pipe(
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.NetworkInterfaces, () => interfaces),
+      Effect.provideService(DirectEndpoints.RunsInCloud, Effect.succeed(options.cloud === true)),
+      Effect.provide(NodeFileSystem.layer),
+    );
+  const NONE = "http://127.0.0.1:3773";
+
+  effectIt.effect("names an address another device can use, or none", () =>
+    Effect.gen(function* () {
+      const cloud = { eth0: [...card("10.0.0.5")] };
+      expect(yield* origin(cloud, { cloud: true })).toBe(NONE);
+      expect(yield* origin({ ...cloud, ...tailscale }, { cloud: true })).toBe(
+        "http://100.101.102.103:3773",
+      );
+      const open = { eth0: [...card("203.0.113.7")] };
+      expect(yield* origin(open)).toBe(NONE);
+      expect(yield* origin({ ...open, ...tailscale })).toBe("http://100.101.102.103:3773");
+      expect(yield* origin({ ...tailscale, en0: [...card("192.168.1.42")] })).toBe(
+        "http://192.168.1.42:3773",
+      );
+      expect(
+        yield* origin({
+          docker0: [...card("172.17.0.1")],
+          "br-3f2a1b4c5d6e": [...card("172.18.0.1")],
+        }),
+      ).toBe(NONE);
+      // A host bridge carries the LAN; a proxy's fake addresses never do.
+      expect(
+        yield* origin({
+          Mihomo: [...card("198.18.0.1")],
+          "br-3f2a1b4c5d6e": [...card("172.18.0.1")],
+          "br-lan": [...card("192.168.10.20")],
+        }),
+      ).toBe("http://192.168.10.20:3773");
+      expect(yield* origin({ Mihomo: [...card("198.18.0.1")] })).toBe(NONE);
+    }),
+  );
+
+  effectIt.effect("leaves a listener open to every network naming its own address", () =>
+    Effect.gen(function* () {
+      expect(yield* origin({ eth0: [...card("203.0.113.7")] }, { privateNetworkOnly: false })).toBe(
+        "http://203.0.113.7:3773",
+      );
+    }),
+  );
+});
+
 describe("DirectEndpoints Tailscale Serve", () => {
   effectIt.effect(
     "returns bound endpoints during validation and reuses only a completed Serve result",

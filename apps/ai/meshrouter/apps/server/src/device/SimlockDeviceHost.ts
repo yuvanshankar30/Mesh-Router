@@ -294,7 +294,11 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     Effect.flatMap((token) =>
       token
         ? Effect.succeed(token.agentToken)
-        : Effect.fail(unavailable(`Add an agent token for ${config.label} in Settings.`)),
+        : Effect.fail(
+            unavailable(
+              `${config.label} has no agent token. Set agentToken for it under simlockDeviceHosts in settings.json.`,
+            ),
+          ),
     ),
   );
 

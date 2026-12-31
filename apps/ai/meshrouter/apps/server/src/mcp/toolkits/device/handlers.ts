@@ -108,7 +108,7 @@ const requireDeviceAccess = McpInvocationContext.requireThreadMcpCapability("dev
       // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; this instruction replaces the capability denial
       new DeviceToolUnavailableError({
         reason:
-          "Agent device access is turned off for this environment. Ask the user to turn on the Device hub and Agent device access in Settings > Integrations > Devices; it applies when the agent session next starts, such as in a new thread.",
+          "Agent device access is turned off for this computer. Ask the user to turn on the Device hub and Agent access in the Device panel at the right of a chat; it applies when the agent session next starts, such as in a new thread.",
       }),
   ),
 );

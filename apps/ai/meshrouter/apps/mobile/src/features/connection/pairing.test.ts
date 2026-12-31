@@ -14,6 +14,20 @@ describe("buildPairingUrl", () => {
     expect(buildPairingUrl("remote.example.com", "pairing-token")).toBe(
       "https://remote.example.com/#token=pairing-token",
     );
+    expect(buildPairingUrl("box.local.example.com", "pairing-token")).toBe(
+      "https://box.local.example.com/#token=pairing-token",
+    );
+  });
+
+  it.each([
+    ["myserver:47821", "http://myserver:47821/"],
+    ["localhost:47821", "http://localhost:47821/"],
+    ["Studio.local:47821", "http://studio.local:47821/"],
+    ["studio.lan", "http://studio.lan/"],
+    ["studio.home.arpa", "http://studio.home.arpa/"],
+    ["[fd7a:115c::1]:47821", "http://[fd7a:115c::1]:47821/"],
+  ])("uses HTTP for %s, which only a local network answers", (host, url) => {
+    expect(buildPairingUrl(host, "pairing-token")).toBe(`${url}#token=pairing-token`);
   });
 
   it("pairs with the address's own origin when the address carries a query", () => {

@@ -6,9 +6,12 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
 export { helperLink, type HelperLink } from "@t3tools/contracts/orchestrationV2";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -66,6 +69,12 @@ export interface HelperHolder {
 
 const jobKey = (job: OrchestrationV2HelperJob) => `${job.environmentId ?? ""}/${job.threadId}`;
 
+/** The most jobs remembered as having sent work elsewhere; the oldest are forgotten first. */
+const MAX_SENT_JOBS = 1000;
+const SentJobsFile = Schema.fromJsonString(Schema.Array(Schema.String));
+const decodeSentJobs = Schema.decodeUnknownEffect(SentJobsFile);
+const encodeSentJobs = Schema.encodeSync(SentJobsFile);
+
 export interface HelperPlaces {
   /** The job `threadId` belongs to, with the thread's depth in it: 0 for the job's first chat. */
   readonly jobOf: (
@@ -105,6 +114,12 @@ export interface HelperPlaces {
     threadId: ThreadId,
     count: number,
   ) => Effect.Effect<void, OrchestratorHelperLimitError | ProjectionStoreV2Error>;
+  /** Those of `threadIds` that work, or worked, for the job `lead` leads. */
+  readonly inJob: (
+    lead: ThreadId,
+    environmentId: EnvironmentId | undefined,
+    threadIds: ReadonlyArray<ThreadId>,
+  ) => Effect.Effect<ReadonlyArray<ThreadId>, ProjectionStoreV2Error>;
   /**
    * Holds a place for a helper of `threadId` that starts in a linked environment, until the effect
    * it returns runs. A task recorded by a command with the id `id` takes the place over.
@@ -150,6 +165,37 @@ const plannedStarts = (events: ReadonlyArray<OrchestrationV2DomainEvent>) => {
   return { created, working };
 };
 
+/**
+ * The small file that keeps which jobs sent work to other computers, so a restart does not forget.
+ * A file that cannot be read or written is logged and costs only that memory.
+ */
+export const makeSentJobsFile = Effect.fn("HelperPlaces.sentJobsFile")(function* (
+  filePath: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return {
+    read: fileSystem.readFileString(filePath).pipe(
+      Effect.flatMap(decodeSentJobs),
+      Effect.catch((error) =>
+        error._tag === "PlatformError" && error.reason._tag === "NotFound"
+          ? Effect.succeed<ReadonlyArray<string>>([])
+          : Effect.logWarning("Unable to read which jobs sent work to other computers", error).pipe(
+              Effect.as<ReadonlyArray<string>>([]),
+            ),
+      ),
+    ),
+    write: (jobs: ReadonlyArray<string>) =>
+      writeFileStringAtomically({ filePath, contents: encodeSentJobs(jobs) }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+        Effect.catch((error) =>
+          Effect.logWarning("Unable to keep which jobs sent work to other computers", error),
+        ),
+      ),
+  };
+});
+
 export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (options: {
   readonly projectionStore: Pick<
     ProjectionStoreV2Shape,
@@ -162,14 +208,27 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
   >;
   readonly serverSettings: ServerSettings.ServerSettingsService["Service"];
   readonly jobUsageState: EventSinkV2Shape["jobUsageState"];
+  /** Keeps the jobs that sent work elsewhere across a restart. */
+  readonly sentJobsFile?: Effect.Success<ReturnType<typeof makeSentJobsFile>> | undefined;
 }): Effect.fn.Return<HelperPlaces> {
-  const { projectionStore, serverSettings, jobUsageState } = options;
+  const { projectionStore, serverSettings, jobUsageState, sentJobsFile } = options;
   const lock = yield* Semaphore.make(1);
   let freed = 0;
   // Helpers being started in a linked environment, whose tasks are recorded here only afterwards.
   const reserved = new Map<string, { readonly job: string; readonly calls: number }>();
   // A thread launched in a linked environment leaves no record here, so its job is remembered.
-  const sentJobs = new Set<string>();
+  const sentJobs = new Set<string>(sentJobsFile === undefined ? [] : yield* sentJobsFile.read);
+  /** Called under `lock`, so writes follow one another. */
+  const rememberSentJob = (key: string) =>
+    Effect.suspend(() => {
+      if (sentJobs.has(key)) return Effect.void;
+      sentJobs.add(key);
+      for (const oldest of sentJobs) {
+        if (sentJobs.size <= MAX_SENT_JOBS) break;
+        sentJobs.delete(oldest);
+      }
+      return sentJobsFile === undefined ? Effect.void : sentJobsFile.write([...sentJobs]);
+    });
   const stoppingJobs = new Map<string, number>();
   const checkStopping = (key: string, count: number) =>
     stoppingJobs.has(key)
@@ -408,6 +467,13 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
           .sort((a, b) => jobOfThread(a).depth - jobOfThread(b).depth);
       },
     ),
+    inJob: Effect.fn("HelperPlaces.inJob")(function* (lead, environmentId, threadIds) {
+      const jobOfThread = yield* jobsOf(threadIds);
+      return threadIds.filter((id) => {
+        const job = jobOfThread(id);
+        return job.environmentId === environmentId && job.threadId === lead;
+      });
+    }),
     beginJobStop: (lead, environmentId) =>
       lock.withPermit(
         Effect.sync(() => {
@@ -445,8 +511,8 @@ export const makeHelperPlaces = Effect.fn("HelperPlaces.make")(function* (option
           const held = reserved.get(id);
           if (held === undefined) yield* assertRoom(threadId, 1);
           const job = held?.job ?? jobKey(yield* jobOf(threadId));
+          yield* rememberSentJob(job);
           reserved.set(id, { job, calls: (held?.calls ?? 0) + 1 });
-          sentJobs.add(job);
         }),
       );
       return Effect.sync(() => {

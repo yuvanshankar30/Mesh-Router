@@ -129,6 +129,9 @@ it.layer(layerTest)("service commands", (it) => {
           Effect.flip,
         );
         expect(error).toMatchObject({ _tag: "NoReleaseSourceError" });
+        expect(String(error)).toMatch(
+          /run .*meshrouter\.(sh|ps1) install in your MeshRouter folder\./,
+        );
         expect(installOptions).toEqual([]);
         expect(yield* fs.exists(`${baseDir}/service.env`)).toBe(false);
       }),

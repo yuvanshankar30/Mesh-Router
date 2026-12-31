@@ -6,6 +6,7 @@ import {
   CheckpointRef,
   CheckpointScopeId,
   CommandId,
+  ContextTransferId,
   EnvironmentId,
   MessageId,
   EventId,
@@ -5282,4 +5283,172 @@ it.effect("a wake reads a delegated child's history only to join an open follow-
     assert.equal((yield* send("joins-owner", "wake")).delegatedTaskId, first.delegatedTaskId);
     assert.lengthOf(yield* tasks, 4);
   }).pipe(Effect.provide(layerTest)),
+);
+
+/** A fork of `sourceThreadId` whose own first run has completed. */
+const forkWithRun = Effect.fn(function* (
+  name: string,
+  sourceThreadId: ThreadId,
+  sourceRunId: RunId,
+) {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const threadId = ThreadId.make(`thread:${name}`);
+  yield* orchestrator.dispatch({
+    type: "thread.fork",
+    commandId: CommandId.make(`fork-${name}`),
+    sourceThreadId,
+    targetThreadId: threadId,
+    sourcePoint: { type: "run", runId: sourceRunId },
+    createdBy: "user",
+    creationSource: "web",
+  });
+  yield* orchestrator.dispatch({
+    type: "message.dispatch",
+    commandId: CommandId.make(`send-${name}`),
+    threadId,
+    messageId: MessageId.make(`message:${name}`),
+    text: name,
+    attachments: [],
+    dispatchMode: { type: "start_immediately" },
+    createdBy: "user",
+    creationSource: "web",
+  });
+  const { runs, providerThreads } = yield* projections.getThreadRecords(threadId, [
+    "runs",
+    "providerThreads",
+  ]);
+  const now = yield* DateTime.now;
+  const run = {
+    ...runs.at(-1)!,
+    status: "completed" as const,
+    startedAt: now,
+    completedAt: now,
+  };
+  yield* projections.apply({
+    id: EventId.make(`${name}:run`),
+    type: "run.updated",
+    threadId,
+    runId: run.id,
+    occurredAt: now,
+    payload: run,
+  });
+  yield* projections.apply({
+    id: EventId.make(`${name}:provider-thread`),
+    type: "provider-thread.updated",
+    threadId,
+    occurredAt: now,
+    payload: {
+      ...providerThreads.at(-1)!,
+      nativeThreadRef: { driver: adapter.driver, nativeId: `native:${name}`, strength: "strong" },
+    },
+  });
+  return { threadId, run };
+});
+
+it.effect("merges from two forks leave no dead end: the newest one is used", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const { threadId, run } = yield* forkSourceThread();
+    const first = yield* forkWithRun("merge-first", threadId, run.id);
+    const second = yield* forkWithRun("merge-second", threadId, run.id);
+    yield* orchestrator.dispatch({
+      type: "thread.merge_back",
+      commandId: CommandId.make("merge-first"),
+      sourceThreadId: first.threadId,
+      targetThreadId: threadId,
+      sourcePoint: { type: "run", runId: first.run.id },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const transfers = projections
+      .getThreadRecords(threadId, ["contextTransfers"])
+      .pipe(Effect.map((records) => records.contextTransfers));
+    const pending = (yield* transfers).find((transfer) => transfer.type === "merge_back")!;
+    // The server refuses to make a second one now; a database from before that can hold two.
+    const later = DateTime.add(pending.updatedAt, { seconds: 1 });
+    yield* projections.apply({
+      id: EventId.make("merge-second:transfer"),
+      type: "context-transfer.created",
+      threadId,
+      occurredAt: later,
+      payload: {
+        ...pending,
+        id: ContextTransferId.make("context-transfer:merge-second"),
+        sourceThreadId: second.threadId,
+        sourcePoint: { threadId: second.threadId, runId: second.run.id },
+        createdAt: later,
+        updatedAt: later,
+      },
+    });
+
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("send-after-two-merges"),
+      threadId,
+      messageId: MessageId.make("message:after-two-merges"),
+      text: "Continue",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+
+    assert.deepEqual(
+      (yield* transfers)
+        .filter((transfer) => transfer.type === "merge_back")
+        .map((transfer) => [transfer.sourceThreadId, transfer.status])
+        .toSorted(),
+      [
+        [first.threadId, "superseded"],
+        [second.threadId, "consumed"],
+      ],
+    );
+  }).pipe(Effect.provide(makeTestLayer())),
+);
+
+it.effect("a message queued while a merge waits says to wait, in plain words", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const { threadId, run } = yield* forkSourceThread();
+    const fork = yield* forkWithRun("merge-queued", threadId, run.id);
+    yield* orchestrator.dispatch({
+      type: "thread.merge_back",
+      commandId: CommandId.make("merge-queued"),
+      sourceThreadId: fork.threadId,
+      targetThreadId: threadId,
+      sourcePoint: { type: "run", runId: fork.run.id },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    // A reply that was still running when the merge arrived.
+    yield* projections.apply({
+      id: EventId.make("merge-queued:running"),
+      type: "run.updated",
+      threadId,
+      runId: run.id,
+      occurredAt: yield* DateTime.now,
+      payload: { ...run, status: "running", completedAt: null },
+    });
+
+    const error = yield* orchestrator
+      .dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("queue-behind-merge"),
+        threadId,
+        messageId: MessageId.make("message:queue-behind-merge"),
+        text: "Next",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      })
+      .pipe(Effect.flip);
+    assert.include(
+      String(error.cause),
+      "A merge from another chat is waiting. Wait for the reply to finish, then send your message.",
+    );
+  }).pipe(Effect.provide(makeTestLayer())),
 );
