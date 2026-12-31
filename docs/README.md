@@ -10,7 +10,7 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 | Reach my computers from anywhere | [Set up your own website](guides/web-app.md) |
 | Use it on my iPhone and Apple Watch | [iPhone and Apple Watch](guides/install-iphone.md) |
 | Have a Mac app | [MeshRouter for Mac](../apps/ai/meshrouter/apps/mac/README.md) |
-| Keep the server running in the background | [One command for Mac or Windows](../apps/ai/ops/README.md#install-and-update) |
+| Keep the server running in the background | [One command for Mac, Linux or Windows](../apps/ai/ops/README.md#install-and-update) |
 | Get a newer version | [Update it](guides/meshrouter-setup.md#update-it) |
 
 ## Use it
@@ -42,5 +42,7 @@ New here? Start with [Set up on one computer](guides/meshrouter-setup.md). Every
 - [Bring in updates from the original project](guides/update-from-upstream.md)
 - [Security review for 1.0](security-review.md)
 - [Release a version, or undo one](guides/production.md)
+- [Report a security problem](../SECURITY.md)
+- [Plan: a relay for each person](guides/relay-per-person-plan.md), not built
 - [Move a live site from an older private copy](guides/one-copy-plan.md)
 - [Apple builds](guides/apple-release.md)

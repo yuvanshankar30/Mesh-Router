@@ -111,7 +111,7 @@ import {
   useRemoteEnvironmentRuntime,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { chooserDraftKey } from "./AddProjectScreen.logic";
+import { chooserDraftKey, chooserRequestId } from "./AddProjectScreen.logic";
 import { readNewTaskFlowState } from "../threads/new-task-flow-state";
 import {
   createNewTaskDraft,
@@ -823,9 +823,16 @@ function useOpenNewTaskDraft() {
         projectId: params.projectId,
       }).catch(() => false));
     if (!isActiveRoute(navigation, originRoute)) return;
+    const requestId = chooserRequestId(navigation.getState()?.routes ?? []);
     selectDetail({
       name: "Thread",
-      params: { draft: carried ? { ...params, draftId: chooserDraft } : params },
+      params: {
+        draft: {
+          ...params,
+          ...(carried ? { draftId: chooserDraft } : {}),
+          ...(requestId ? { requestId } : {}),
+        },
+      },
     });
   };
 }

@@ -165,6 +165,10 @@ out. The table below the list names that rule.
 10. By hand on the test copy (#12), with two real Google accounts and two test computers: tests 1, 2 and 7. This is
     the only proof that a real deploy closes live connections, and how fast.
 
+`node apps/ai/gate/scripts/two-people.mjs` runs tests 1, 2 and 7 on this computer, with a local gate and two local
+servers. With `--site URL` it runs them on the test copy, for test 10; the top of the script says how. A deploy
+restarts the gate, so it closes every live connection, B's too: B's must open again without a sign-in.
+
 | Test | Fails when this is taken out |
 |---|---|
 | 1 | `computersOf`. For the saved list, the check that a row belongs to the caller |

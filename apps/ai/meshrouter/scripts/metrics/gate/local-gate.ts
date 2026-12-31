@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-fetch, effecttsgo/global-timers -- Helpers for scripts around raw sockets; they run no Effect.
-// A local gate in Miniflare, its made-up sign-in and a link with a set delay. Used by connect-metrics.ts.
+// A local gate in Miniflare, its made-up sign-in and a link with a set delay. Used by
+// connect-metrics.ts and ../../../../../gate/scripts/two-people.mjs.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeNet from "node:net";
@@ -10,8 +11,22 @@ import { app, cleanups, freePort } from "./computer.ts";
 
 const gate = NodePath.resolve(app, "../gate");
 
+export interface GateOptions {
+  /** Instead of the dev gate's own, which lists the one computer "pc". */
+  readonly settings?: object;
+  /** More addresses and tokens of computers. */
+  readonly bindings?: Record<string, string>;
+  /** Gets a way to start the gate again with other settings, on what it stored, as a deploy does. */
+  readonly onStart?: (deploy: (settings: object) => Promise<void>) => void;
+}
+
 /** The dev gate with one computer, "pc". `assets` may be an empty folder: a phone reads no page. */
-export async function startGate(computerPort: number, token: string, assets: string) {
+export async function startGate(
+  computerPort: number,
+  token: string,
+  assets: string,
+  options: GateOptions = {},
+) {
   const require = NodeModule.createRequire(NodePath.join(gate, "package.json"));
   const load = (name: string) => import(NodeURL.pathToFileURL(require.resolve(name)).href);
   const [{ build }, { Miniflare, convertV4MiniflareOptions }] = await Promise.all([
@@ -35,9 +50,9 @@ export async function startGate(computerPort: number, token: string, assets: str
       "",
     ),
   ) as { vars: { GATE_SETTINGS: { computers: ReadonlyArray<{ id: string }> } } };
-  const settings = dev.vars.GATE_SETTINGS;
+  const devSettings = dev.vars.GATE_SETTINGS;
   const port = await freePort();
-  const mf = new Miniflare(
+  const optionsFor = (settings: object) =>
     convertV4MiniflareOptions({
       host: "127.0.0.1",
       port,
@@ -50,12 +65,10 @@ export async function startGate(computerPort: number, token: string, assets: str
           compatibilityFlags: ["no_websocket_standard_binary_type"],
           durableObjects: { GATE: { className: "Gate", useSQLite: true } },
           bindings: {
-            GATE_SETTINGS: {
-              ...settings,
-              computers: settings.computers.filter(({ id }) => id === "pc"),
-            },
+            GATE_SETTINGS: settings,
             DEV_COMPUTER_PC: `http://127.0.0.1:${computerPort}`,
             T3_TOKEN_PC: token,
+            ...options.bindings,
           },
           assets: {
             directory: assets,
@@ -66,10 +79,21 @@ export async function startGate(computerPort: number, token: string, assets: str
           },
         },
       ],
-    }),
+    });
+  const mf = new Miniflare(
+    optionsFor(
+      options.settings ?? {
+        ...devSettings,
+        computers: devSettings.computers.filter(({ id }) => id === "pc"),
+      },
+    ),
   );
   cleanups.push(() => mf.dispose());
   await mf.ready;
+  options.onStart?.(async (settings) => {
+    await mf.setOptions(optionsFor(settings));
+    await mf.ready;
+  });
   return port;
 }
 

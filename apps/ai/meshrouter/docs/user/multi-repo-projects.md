@@ -10,9 +10,9 @@ The project folder itself does not need to be a Git repository.
 
 ## Discovery and configuration
 
-MeshRouter automatically discovers every Git repository inside the project folder—one level down, plus one level deeper inside non-repo folders (such as `src/` or `packages/`). Cloned or deleted repos update automatically; worktrees of other repos are ignored. View covered repos in **Settings → Projects → Repositories**.
+MeshRouter automatically discovers every Git repository inside the project folder—one level down, plus one level deeper inside non-repo folders (such as `src/` or `packages/`). Cloned or deleted repos update automatically; worktrees of other repos are ignored. View covered repos in the phone app's **Settings → Projects → Repositories**.
 
-- **Add external folders**: Use **Add folder** in **Settings → Projects → Repositories** (web/desktop), import entries from a `.code-workspace` file (web/desktop/mobile), or run `t3 project add <path> --track <folder>`. Added folders are per machine (up to 128 folders per project); removing one never deletes files.
+- **Add external folders**: Import entries from a `.code-workspace` file, or run `t3 project add <path> --track <folder>`. Added folders are per machine (up to 128 folders per project); removing one never deletes files.
 - **Ignore a repository**: Add relative paths to `t3.json` in the project folder (applies on every machine):
 
 ```json
@@ -25,15 +25,15 @@ MeshRouter automatically discovers every Git repository inside the project folde
 
 ## Review, commit, and open pull requests
 
-- **Turn diffs**: Each turn groups changed files by repository. In the Diff pane (web/desktop), **Uncommitted**, **Changes**, and **Commits** read one repository at a time via the repository picker. See [Review turn changes](./source-control.md#review-turn-changes).
-- To commit, push, or open a PR on web and desktop, expand a repository in the thread details card. If it has no buttons, [turn on Git actions](./source-control.md#show-git-actions). If the list is hidden, turn on **Repositories** too. On mobile, open **Git controls**. Use **Other repositories…** to include untouched repos. PRs link under their own repository.
+- **Turn diffs**: Each turn groups changed files by repository. In the Diff pane (web/Mac), **Uncommitted**, **Changes**, and **Commits** read one repository at a time via the repository picker. See [Review turn changes](./source-control.md#review-turn-changes).
+- To commit, push, or open a PR on web and Mac, expand a repository in the thread details card. If it has no buttons, [turn on Git actions](./source-control.md#show-git-actions). If the list is hidden, turn on **Repositories** too. On mobile, open **Git controls**. Use **Other repositories…** to include untouched repos. PRs link under their own repository.
 
 ## Worktree threads
 
 **New worktree** creates a thread folder matching the project layout, giving each selected repository its own worktree on the thread's branch.
 
 - Choose repositories from the repositories control next to the workspace picker before sending (all repos are selected by default when there are 8 or fewer; none when more; repos with no commits are excluded).
-- Add more repositories to a running thread from **Other repositories…** (web/desktop) or the mobile Git sheet.
+- Add more repositories to a running thread from **Other repositories…** (web/Mac) or the mobile Git sheet.
 - Each repository branches from the thread's base branch if it has one, otherwise its own default branch.
 - In a plain project folder, files outside repositories are linked (shared) rather than copied—editing them affects all threads.
 
@@ -79,7 +79,7 @@ Example (`sh`) for a single repo that also initializes submodules:
 
 #### Command approval and security
 
-MeshRouter prompts you to approve the exact `create` and `remove` command strings on web/desktop before running them (manage approvals in **Settings → Projects → Worktree layout**; requires `terminal:operate`). Approvals are stored per environment and invalidated if the command string in `t3.json` changes.
+MeshRouter prompts you to approve the exact `create` and `remove` command strings on web/Mac before running them (changing approvals requires `terminal:operate`). Approvals are stored per environment and invalidated if the command string in `t3.json` changes.
 
 - Unapproved commands block worktree creation from mobile, scheduled tasks, and agents.
 - Agents can never approve commands and must be in **Full access** to trigger `worktreeLayout` or worktree-creation setup scripts.
@@ -88,4 +88,4 @@ MeshRouter prompts you to approve the exact `create` and `remove` command string
 ## Rewind and limits
 
 - **Rewind**: Restores every repository with an earlier snapshot. Plain-folder files outside repositories and repositories with no earlier snapshot keep their current contents (the rewind reports any skipped repos).
-- **Limits**: Git actions run one repository at a time; only the project folder's `t3.json` is read; the Diff pane repository picker and plain-folder base branch field are web/desktop only.
+- **Limits**: Git actions run one repository at a time; only the project folder's `t3.json` is read; the Diff pane repository picker and plain-folder base branch field are web/Mac only.

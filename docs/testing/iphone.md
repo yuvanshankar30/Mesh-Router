@@ -21,6 +21,16 @@ Words in **bold** are what the app shows. The two computers appear as **pc** and
 - [ ] Voice typing is set up on the gate (`GROQ_API_KEY`, see the [gate README](../../apps/ai/gate/README.md)).
 - [ ] You have your own Groq key from console.groq.com, not added to the app yet. The keyboard needs iOS 26.
 
+## A computer added on the iPhone, without a website (3 min)
+
+On the computer, show a code: **Connect a phone** in the account menu, or the `link` word of the
+[install script](../../apps/ai/ops/README.md#install-and-update).
+
+- [ ] On a phone that is not connected, tap **Add a computer**, then **Scan QR code** and scan it. **Expect:** the computer's chats show. No sign-in.
+- [ ] Send a message there. **Expect:** the answer appears as it is written.
+- [ ] Also connect your website (below), then **Sign out**. **Expect:** the computer you added yourself stays, and still answers.
+- [ ] Remove the computer on the phone and add it again. Swipe the app away and open it. **Expect:** it is still there.
+
 ## Connect with a code (3 min)
 
 Have your website open and signed in on a computer. Start with a phone that is not connected and was never

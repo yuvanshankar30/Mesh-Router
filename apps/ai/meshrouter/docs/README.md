@@ -1,6 +1,6 @@
 # MeshRouter app docs
 
-To set MeshRouter up, start with the [MeshRouter guides](../../../../docs/README.md). These pages describe the app itself. Many come from T3 Code, so some name features that MeshRouter leaves out, such as T3 Connect, Android and the Windows and Linux desktop app. Where you see `t3`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`.
+To set MeshRouter up, start with the [MeshRouter guides](../../../../docs/README.md). These pages describe the app itself. Many come from the project MeshRouter is a fork of, so some name features that MeshRouter leaves out, such as its Connect service, Android and desktop apps for Windows and Linux. Where you see `t3`, run `node apps/server/dist/bin.mjs` in `apps/ai/meshrouter`.
 
 ## Using MeshRouter
 
@@ -15,8 +15,8 @@ Start with the **[User Guide & Index](./user/README.md)** for how MeshRouter wor
 
 ### Workspace tools & automation
 
-- [Built-in browser](./user/browser.md) ([import sessions](./user/browser-import.md) · [default browser](./user/default-browser.md)) · [Devices](./user/devices.md)
-- [Terminal](./user/terminal.md) · [Visual replies & MCP apps](./user/html-renders.md) · [SnapShots](./user/snap-shot.md) · [Voice input](./user/voice-input.md)
+- [Built-in browser](./user/browser.md) · [Devices](./user/devices.md)
+- [Terminal](./user/terminal.md) · [Visual replies & MCP apps](./user/html-renders.md) · [Voice input](./user/voice-input.md)
 - [Workflows](./user/workflows.md) · [Text generation models](./user/text-generation.md) · [Prompt links](./user/prompt-links.md) · [MCP servers and skills](./user/tools.md)
 - [Activity log](./user/activity-log.md) · [Appearance and themes](./user/appearance.md) · [Keybindings](./user/keybindings.md) · [Keyboard focus](./user/keyboard-focus.md)
 

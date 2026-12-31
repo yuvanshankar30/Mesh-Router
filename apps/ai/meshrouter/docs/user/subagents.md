@@ -19,13 +19,13 @@ When an agent delegates a task on the same machine, the account is chosen in thi
 
 1. The account you name. It is never replaced, even when it is full.
 2. The chat's own account, unless it is full. If you ask for another provider, your first account there.
-3. If that one is full, nothing starts and the agent asks you. When another account of the same provider has usage left, the chat also shows **Use** and its name on web, desktop, and mobile. Tap it to send your choice to the agent. Older apps show a short message without the buttons; tell the agent which account to use.
+3. If that one is full, nothing starts and the agent asks you. When another account of the same provider has usage left, the chat also shows **Use** and its name on web, Mac, and mobile. Tap it to send your choice to the agent. Older apps show a short message without the buttons; tell the agent which account to use.
 
-To let tasks move by themselves, turn on **Switch accounts for helpers** in the phone's thread settings, or run **Let helpers switch to another account when one is full** from the command palette on web and desktop. A task then moves only to an account of the same provider that reports usage left and has the same model, and never to one billed per use.
+To let tasks move by themselves, turn on **Switch accounts for helpers** in the phone's thread settings, or run **Let helpers switch to another account when one is full** from the command palette on web and Mac. A task then moves only to an account of the same provider that reports usage left and has the same model, and never to one billed per use.
 
 An account that does not report its usage counts as unknown, not as free, so a task never moves to one by itself. To keep an account out of a project, turn it off for that project. For a linked task, turn the account off in the project on the computer that runs the helper. On a linked machine the agent also never picks an account that costs extra, such as an API account or one past its plan with paid use; it asks you which account to use.
 
-The reason is kept with the task: hover over it on web and desktop, or open **Agents** on mobile.
+The reason is kept with the task: hover over it on web and Mac, or open **Agents** on mobile.
 
 ## How many helpers a job can have
 
@@ -38,9 +38,9 @@ These limits count only the helpers that MeshRouter starts. A provider's own sub
 ## Follow and manage subagents
 
 - Expand the work duration and select a subagent to see its timeline. Use **Show more** to reveal the remaining agents in place and **Show less** to shorten the list. On mobile, tap the agent count beside the collapsed duration to open **Agents**.
-- **Side panel vs. main view**: On web and desktop, subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
+- **Side panel vs. main view**: On web and Mac, subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). The **Open subagents and side chats in** setting changes that default. This build has no page for that setting.
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
-- **Deleting**: On web and desktop, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
+- **Deleting**: On web and Mac, open the subagent in the main view and choose **Delete** from its title menu. On mobile, touch and hold a finished subagent in **Agents** and choose **Delete**.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
 - **Read-only tasks**: "Read-only" is an instruction to the helper, not a lock. It can still write files. Its permission mode is what limits it.
 - **Session type**: A delegated subagent starts as Normal, whatever its parent [works as](./session-types.md), unless the agent gives it a type. Under a parent in Plan it stays in Plan.

@@ -190,4 +190,55 @@ describe("a computer the person added themselves", () => {
       expect(back !== undefined && isGateTarget(back.target)).toBe(true);
     }),
   );
+
+  it.effect("takes over the website's listing, and survives a sign-out there", () =>
+    Effect.gen(function* () {
+      const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
+      const { registry, entry, cleared } = yield* openRegistry(disk);
+      yield* registry.reconcilePlatform([website]);
+
+      expect(yield* registry.register(direct, { knownAddressOnly: true })).toBe(true);
+      expect((yield* entry)?.target).toEqual(direct.target);
+      expect((yield* entry)?.alternateRoutes ?? []).toEqual([]);
+      expect(disk.document.targets).toEqual([direct.target]);
+
+      yield* registry.reconcilePlatform([]);
+      expect((yield* entry)?.target).toEqual(direct.target);
+      yield* registry.reconcilePlatform([website]);
+      expect((yield* entry)?.target).toEqual(direct.target);
+      expect(disk.document.targets).toEqual([direct.target]);
+      expect(cleared).toEqual([]);
+
+      // It is the person's own now, so they can remove it.
+      yield* registry.remove(ID);
+      expect(disk.document.targets).toEqual([]);
+    }),
+  );
+
+  it.effect("does not take over a computer the app itself runs", () =>
+    Effect.gen(function* () {
+      const disk = { document: EMPTY_CONNECTION_CATALOG_DOCUMENT };
+      const { registry, entry } = yield* openRegistry(disk);
+      const local = new BearerConnectionRegistration({
+        target: new BearerConnectionTarget({
+          environmentId: ID,
+          label: "This computer",
+          connectionId: "desktop:computer-1",
+        }),
+        profile: new BearerConnectionProfile({
+          connectionId: "desktop:computer-1",
+          environmentId: ID,
+          label: "This computer",
+          httpBaseUrl: "http://127.0.0.1:3000/",
+          wsBaseUrl: "ws://127.0.0.1:3000/",
+        }),
+        credential: new BearerConnectionCredential({ token: "local" }),
+      });
+      yield* registry.reconcilePlatform([local]);
+
+      expect(yield* registry.register(direct)).toBe(false);
+      expect((yield* entry)?.target).toEqual(local.target);
+      expect(disk.document.targets).toEqual([]);
+    }),
+  );
 });
