@@ -118,8 +118,8 @@ export class ProviderRegistry extends Context.Service<
       /** Skip providers whose scan finds only skills and commands. */
       readonly modelsOnly?: boolean;
       /**
-       * Answer at once with a complete but expired scan and rescan afterwards. Clients are told
-       * to fetch again only if the rescan differs.
+       * Answer at once with an expired or incomplete scan and rescan afterwards. Clients are told
+       * to fetch again only if the rescan differs or completes it.
        */
       readonly allowStale?: boolean;
     }) => Effect.Effect<ReadonlyArray<ServerProvider>>;
@@ -1467,10 +1467,15 @@ export const layer = Layer.effect(
       readonly allowStale?: boolean;
     }
     type WorkspaceCatalog = NonNullable<ServerProvider["workspaceSnapshots"]>[number] | undefined;
-    const sameWorkspaceCatalog = (left: WorkspaceCatalog, right: WorkspaceCatalog) =>
-      Equal.equals(left?.skills, right?.skills) &&
-      Equal.equals(left?.models, right?.models) &&
-      Equal.equals(left?.slashCommands, right?.slashCommands);
+    const sameWorkspaceCatalog = (rescanned: WorkspaceCatalog, held: WorkspaceCatalog) =>
+      // One that was incomplete is asked for again until clients see it complete.
+      (!held ||
+        !rescanned ||
+        !isProviderWorkspaceSnapshotPending(held) ||
+        isProviderWorkspaceSnapshotPending(rescanned)) &&
+      Equal.equals(rescanned?.skills, held?.skills) &&
+      Equal.equals(rescanned?.models, held?.models) &&
+      Equal.equals(rescanned?.slashCommands, held?.slashCommands);
     const scanWorkspaceSnapshot = (
       input: WorkspaceSnapshotRefresh,
     ): Effect.Effect<ReadonlyArray<ServerProvider>, ProviderDriverError> =>
@@ -1527,7 +1532,6 @@ export const layer = Layer.effect(
         !input.fresh &&
         !input.rescan &&
         scannedFrom &&
-        !isProviderWorkspaceSnapshotPending(scannedFrom) &&
         (scannedFrom.fallbackCwd === undefined || scannedFrom.fallbackCwd === fallbackCwd)
       ) {
         // Compared with the answer given here, so a change is told whichever scan found it.

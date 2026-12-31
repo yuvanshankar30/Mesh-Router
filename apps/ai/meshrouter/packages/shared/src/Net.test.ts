@@ -106,6 +106,32 @@ it.layer(NetService.layer)("NetService", (it) => {
       ),
     );
 
+    it.effect("hasListenerOnHost finds the listener when a busy computer answers late", () =>
+      Effect.acquireUseRelease(
+        openServer("127.0.0.1"),
+        (server) =>
+          Effect.gen(function* () {
+            const net = yield* NetService.NetService;
+            const setTimeout = NodeNet.Socket.prototype.setTimeout;
+            const spy = vi
+              .spyOn(NodeNet.Socket.prototype, "setTimeout")
+              .mockImplementation(function (this: NodeNet.Socket, ...args) {
+                // Nothing is handled until past the probe's limit, though the connection is made.
+                setImmediate(() =>
+                  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400),
+                );
+                return setTimeout.apply(this, args);
+              });
+            try {
+              assert.equal(yield* net.hasListenerOnHost(getPort(server), "127.0.0.1"), true);
+            } finally {
+              spy.mockRestore();
+            }
+          }),
+        closeServer,
+      ),
+    );
+
     it.effect("findAvailablePort falls back when a wildcard listener occupies IPv4", () =>
       Effect.acquireUseRelease(
         openServer("0.0.0.0"),

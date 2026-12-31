@@ -1,4 +1,8 @@
-import { makeGateRegistrations } from "@t3tools/client-runtime/connection";
+import {
+  GATE_POLL_MS,
+  gatePollPace,
+  makeGateRegistrations,
+} from "@t3tools/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -8,7 +12,6 @@ import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { onSocketClosed } from "./session";
 
-const POLL_MS = 15_000;
 const STORAGE_KEY = "meshrouter:computers";
 
 /** How many computers can be registered; null until the gate has first answered. */
@@ -33,7 +36,12 @@ export function onComputerCameOnline(listener: () => void): () => void {
   return () => void cameOnlineListeners.delete(listener);
 }
 
-/** A tick now, every poll interval while visible, and on focus, reconnect or a closed socket. */
+const pace = gatePollPace();
+
+/**
+ * A tick now, on focus, reconnect or a closed socket, and from a timer while visible, less often
+ * when every computer is on.
+ */
 const pollTicks = Stream.callback<void>(
   (queue) =>
     Effect.acquireRelease(
@@ -43,7 +51,9 @@ const pollTicks = Stream.callback<void>(
           if (document.visibilityState === "visible") tick();
         };
         tick();
-        const timer = window.setInterval(tickIfVisible, POLL_MS);
+        const timer = window.setInterval(() => {
+          if (pace.due(Date.now())) tickIfVisible();
+        }, GATE_POLL_MS);
         window.addEventListener("focus", tick);
         window.addEventListener("online", tick);
         document.addEventListener("visibilitychange", tickIfVisible);
@@ -74,7 +84,8 @@ export const gateRegistrations = Stream.suspend(() =>
         // Storage can be blocked. Offline computers are then forgotten on reload.
       }
     },
-    onPolled: (offline, known, unseen, offlineNames, listed) => {
+    onPolled: (offline, known, unseen, offlineNames, listed, settled) => {
+      pace.answered(settled, Date.now());
       appAtomRegistry.set(listedComputersAtom, listed.join());
       appAtomRegistry.set(offlineComputerNamesAtom, offlineNames.join("\n"));
       appAtomRegistry.set(unseenComputersAtom, unseen.join("\n"));

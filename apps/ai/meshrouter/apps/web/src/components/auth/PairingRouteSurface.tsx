@@ -10,6 +10,7 @@ import {
   peekPairingTokenFromUrl,
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
+  takePairingTokenFromUrl,
 } from "../../environments/primary";
 import { readHostedPairingRequest } from "../../hostedPairing";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
@@ -47,8 +48,10 @@ export function PairingRouteSurface({
   const [errorMessage, setErrorMessage] = useState(initialErrorMessage ?? "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const autoSubmitAttemptedRef = useRef(false);
+  const latestSubmitRef = useRef(0);
 
   const submitCredential = async (nextCredential: string) => {
+    const submit = ++latestSubmitRef.current;
     setIsSubmitting(true);
     setErrorMessage("");
 
@@ -56,6 +59,9 @@ export function PairingRouteSurface({
       () => null,
       (error) => errorMessageFromUnknown(error, messages),
     );
+
+    // A link pasted meanwhile is still being checked, so an older one's refusal says nothing.
+    if (submitError && submit !== latestSubmitRef.current) return;
 
     setIsSubmitting(false);
 
@@ -88,6 +94,19 @@ export function PairingRouteSurface({
     stripPairingTokenFromUrl();
     autoSubmit(autoPairToken);
   }, [autoPairToken]);
+
+  // A pairing link pasted over this page changes only the part after "#", so nothing reloads.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens to the address bar while this page is open
+  useEffect(() => {
+    const onHashChange = () => {
+      const token = takePairingTokenFromUrl();
+      if (!token) return;
+      setCredential(token);
+      autoSubmit(token);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   return (
     <StandalonePage>

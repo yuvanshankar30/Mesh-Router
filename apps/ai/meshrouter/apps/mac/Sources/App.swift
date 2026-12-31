@@ -165,8 +165,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         show(.loading)
         Task {
             let (local, server) = await findLocal()
-            // A server here is a good answer already, so the site gets less time.
-            let state = await checkSite(timeout: local == .running ? 3 : 15)
+            // A server here is a good answer already, so the site gets less time, and none when
+            // this Mac was chosen last.
+            let usedThisMac = UserDefaults.standard.string(forKey: Self.lastShownKey) == "mac"
+            var state: SessionState?
+            if asksSite(local: local, usedThisMac: usedThisMac) {
+                state = await checkSite(timeout: local == .running ? 3 : 15)
+            }
             guard current == generation else { return }
             await follow(state, local, server, current)
         }
@@ -179,7 +184,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .thisMac:
             guard let server, await openThisMac(server, current) else {
                 guard current == generation else { return }
-                return await follow(state, .none, nil, current)
+                var answer = state
+                if answer == nil { answer = await checkSite() }
+                guard current == generation else { return }
+                return await follow(answer, .none, nil, current)
             }
             guard current == generation else { return }
             let usedSite = showedSite(lastShown: lastShown, ranBefore: ranBefore)
