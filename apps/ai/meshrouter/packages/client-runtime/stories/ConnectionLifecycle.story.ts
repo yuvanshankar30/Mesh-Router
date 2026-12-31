@@ -198,6 +198,23 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     },
   );
 
+  it.effect("lets a busy computer answer late after a moment away from a web tab", () => {
+    const box = Story.Host.define("env-brief", {
+      label: "Workstation",
+      httpBaseUrl: "http://192.168.1.20:3773",
+    });
+
+    return Story.make({ name: "brief-tab-return-tolerates-a-busy-computer", hosts: [box] })(
+      Story.Client.registerBearer(box),
+      Story.Client.awaitConnected(box, { minGeneration: 1 }),
+
+      Story.Host.setProbeBehavior(box, { mode: "ok", delay: "5 seconds" }),
+      Story.Network.wakeup("application-active-brief"),
+      Story.advance("6 seconds"),
+      Story.Client.expectConnected(box, { generation: 1 }),
+    );
+  });
+
   it.effect(
     "switches from silent LAN HTTP origin to answering tailnet route on checkHttpOrigin",
     () => {

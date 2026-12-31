@@ -133,14 +133,15 @@ const BRIEFLY_HIDDEN_MS = 30_000;
 
 /**
  * After a short time away the probe is enough: a socket that answers it has delivered every earlier
- * update, and one that does not is replaced, which subscribes again.
+ * update, and one that does not is replaced, which subscribes again. Not the phone's
+ * "application-active-probe", which gives a busy computer only seconds before it reconnects.
  */
 export function tabActiveWakeup(
   hiddenAt: number | null,
   now: number,
-): "application-active" | "application-active-probe" {
+): "application-active" | "application-active-brief" {
   return hiddenAt !== null && now - hiddenAt < BRIEFLY_HIDDEN_MS
-    ? "application-active-probe"
+    ? "application-active-brief"
     : "application-active";
 }
 
@@ -159,7 +160,7 @@ const layerWakeups = Layer.effect(
           (unsubscribe) => Effect.sync(() => unsubscribe?.()),
         ).pipe(Effect.asVoid),
       ),
-      Stream.callback<"application-active" | "application-active-probe">((queue) =>
+      Stream.callback<"application-active" | "application-active-brief">((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
             let hiddenAt: number | null = null;

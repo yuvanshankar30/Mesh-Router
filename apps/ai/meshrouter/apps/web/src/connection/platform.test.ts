@@ -130,7 +130,7 @@ function makeBridge(
 }
 
 it.each([
-  ["a short look elsewhere only probes", 1_000, 30_999, "application-active-probe"],
+  ["a short look elsewhere only probes", 1_000, 30_999, "application-active-brief"],
   ["a long one lists the chats again", 1_000, 31_000, "application-active"],
   ["a tab never seen hidden lists them too", null, 1_000, "application-active"],
 ] as const)("%s", (_name, hiddenAt, now, expected) => {
